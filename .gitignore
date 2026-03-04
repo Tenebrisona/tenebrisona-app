@@ -23,3 +23,25 @@ dist-electron
 *.njsproj
 *.sln
 *.sw?
+
+# Segredos e configuração local
+.env*
+!.env.example
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/worktrees/
+
+# Dados locais
+*.db
+*.db-*
+*.sqlite*
+
+# Mídia local e material protegido por direitos autorais
+*.mp3
+*.wav
+*.ogg
+*.flac
+*.m4a
+*.aac
+*.opus
+*.pdf
