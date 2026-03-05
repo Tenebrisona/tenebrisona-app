@@ -4,8 +4,8 @@
         "target": "esnext",
         "module": "nodenext",
         "rootDir": "..",
-        "outDir": "../../dist-electron",
+        "outDir": "../dist-electron",
         "skipLibCheck": true
     },
-    "include": ["./**/*.ts", "../preload/**/*.cts"]
+    "include": ["./**/*.ts", "./**/*.cts"]
 }

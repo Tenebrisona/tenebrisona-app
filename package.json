@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
-  "main": "dist-electron/Electron/main.js",
+  "main": "dist-electron/electron/main/index.js",
   "scripts": {
     "dev": "npm-run-all --parallel dev:react dev:electron",
     "dev:react": "vite",
@@ -11,11 +11,11 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "transpile:electron": "tsc --project src/Electron/tsconfig.json",
+    "transpile:electron": "tsc --project electron/tsconfig.json",
     "dist:mac": "npm run transpile:electron && npm run build && electron-builder --mac --arm64",
     "dist:win": "npm run transpile:electron && npm run build && electron-builder --win --x64",
     "dist:linux": "npm run transpile:electron && npm run build && electron-builder --linux --x64",
-    "typecheck": "tsc -b && tsc -p src/Electron/tsconfig.json --noEmit",
+    "typecheck": "tsc -b && tsc -p electron/tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "postinstall": "electron-builder install-app-deps"
   },

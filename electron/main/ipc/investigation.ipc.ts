@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
-import { InvestigationRepo } from '../db/repositories/investigation.repo.js'
-import { InvestigatorRepo } from '../db/repositories/investigator.repo.js'
+import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
+import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
 
 export function registerInvestigationHandlers(): void {
   ipcMain.handle('investigation:getAll', () => {

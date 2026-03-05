@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
-import { AssetRepo } from '../db/repositories/asset.repo.js'
-import { PlaylistRepo } from '../db/repositories/playlist.repo.js'
+import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
+import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 
 export function registerLibraryHandlers(): void {
   ipcMain.handle('asset:import', (_event, data) => {
