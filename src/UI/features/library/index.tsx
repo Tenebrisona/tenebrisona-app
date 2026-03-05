@@ -34,7 +34,7 @@ export default function Library() {
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault()
     const files = Array.from(e.dataTransfer.files)
-    files.forEach((file) => handleImport(file.path ?? file.name, file.name.replace(/\.[^.]+$/, '')))
+    files.forEach((file) => handleImport(window.api.getPathForFile(file), file.name.replace(/\.[^.]+$/, '')))
   }
 
   return (

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 contextBridge.exposeInMainWorld('api', {
   // --- Investigations ---
@@ -26,6 +26,9 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.invoke('playlist:getByInvestigation', investigationId),
   addPlaylistItem: (data: object) => ipcRenderer.invoke('playlist:addItem', data),
   removePlaylistItem: (itemId: number) => ipcRenderer.invoke('playlist:removeItem', itemId),
+
+  // --- Files ---
+  getPathForFile: (file: File) => webUtils.getPathForFile(file),
 
   // --- Audio ---
   analyzeAudio: (filePath: string) => ipcRenderer.invoke('audio:analyze', filePath),

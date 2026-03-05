@@ -26,5 +26,5 @@ export const useMythosStore = create<MythosState>((set) => ({
 
   startPushRoll: () => set({ isPushRollActive: true }),
 
-  resolvePushRoll: (_result) => set({ isPushRollActive: false })
+  resolvePushRoll: () => set({ isPushRollActive: false })
 }))

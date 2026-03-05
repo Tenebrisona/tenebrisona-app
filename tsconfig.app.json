@@ -25,5 +25,5 @@
     "noUncheckedSideEffectImports": true
   },
   "include": ["src"],
-  "exclude": ["src/Electron"]
+  "exclude": ["src/Electron", "src/preload/**/*.cts"]
 }

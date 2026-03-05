@@ -1,5 +1,5 @@
-import type { Investigation, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from '../renderer/src/types/investigation.types'
-import type { AudioAnalysis } from '../renderer/src/types/audio.types'
+import type { Investigation, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from '../UI/types/investigation.types'
+import type { AudioAnalysis } from '../UI/types/audio.types'
 
 export interface TenebrisonaAPI {
   // Investigations
@@ -24,6 +24,9 @@ export interface TenebrisonaAPI {
   addPlaylistItem: (data: Omit<PlaylistItem, 'id'>) => Promise<PlaylistItem>
   removePlaylistItem: (itemId: number) => Promise<void>
 
+  // Files
+  getPathForFile: (file: File) => string
+
   // Audio
   analyzeAudio: (filePath: string) => Promise<AudioAnalysis>
   downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
@@ -34,7 +37,7 @@ export interface TenebrisonaAPI {
   onSpotifyToken: (cb: (token: string) => void) => void
 
   // Session Log
-  logEvent: (data: Omit<SessionLog, 'id' | 'timestamp'>) => Promise<void>
+  logEvent: (batch: Omit<SessionLog, 'id' | 'timestamp'>[]) => Promise<void>
   getSessionLog: (investigationId: number) => Promise<SessionLog[]>
 }
 
