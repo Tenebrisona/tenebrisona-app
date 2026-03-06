@@ -1,0 +1,40 @@
+/** Checks for data that arrives from the renderer, which is not trusted. */
+
+export function asRecord(value: unknown, name: string): Record<string, unknown> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    throw new TypeError(`${name} must be an object`)
+  }
+  return value as Record<string, unknown>
+}
+
+export function asId(value: unknown, name = 'id'): number {
+  if (!Number.isSafeInteger(value) || (value as number) < 1) {
+    throw new TypeError(`${name} must be a positive integer`)
+  }
+  return value as number
+}
+
+export function asNumber(value: unknown, name: string, min: number, max: number): number {
+  if (typeof value !== 'number' || !(value >= min && value <= max)) {
+    throw new TypeError(`${name} must be a number from ${min} to ${max}`)
+  }
+  return value
+}
+
+export function asInteger(value: unknown, name: string, min: number, max: number): number {
+  if (!Number.isInteger(value)) throw new TypeError(`${name} must be an integer`)
+  return asNumber(value, name, min, max)
+}
+
+export function asText(value: unknown, name: string, maxLength = 200): string {
+  const text = typeof value === 'string' ? value.trim() : ''
+  if (text === '' || text.length > maxLength) {
+    throw new TypeError(`${name} must be a text with 1 to ${maxLength} characters`)
+  }
+  return text
+}
+
+export function asOneOf<const T extends string>(value: unknown, name: string, options: readonly T[]): T {
+  if (!options.includes(value as T)) throw new TypeError(`${name} must be one of: ${options.join(', ')}`)
+  return value as T
+}
