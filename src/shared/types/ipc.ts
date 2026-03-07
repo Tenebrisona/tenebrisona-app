@@ -1,0 +1,53 @@
+/**
+ * Contract between the renderer and the main process. The preload script
+ * implements it and the IPC handlers use its data types.
+ */
+import type { Investigation, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
+import type { AudioAnalysis } from './audio.types.js'
+
+export type InvestigationInput = Pick<Investigation, 'title' | 'type'>
+export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
+export type AssetInput = Omit<Asset, 'id'>
+export type PlaylistInput = Omit<Playlist, 'id'>
+export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
+export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>
+
+export interface TenebrisonaAPI {
+  // Investigations
+  getInvestigations: () => Promise<Investigation[]>
+  createInvestigation: (data: InvestigationInput) => Promise<Investigation>
+  updateInvestigation: (id: number, data: Partial<InvestigationInput>) => Promise<void>
+  archiveInvestigation: (id: number) => Promise<void>
+
+  // Investigators
+  getInvestigators: (investigationId: number) => Promise<Investigator[]>
+  upsertInvestigator: (data: InvestigatorInput) => Promise<Investigator>
+
+  // Assets
+  importAsset: (data: AssetInput) => Promise<Asset>
+  getAllAssets: () => Promise<Asset[]>
+  updateAsset: (id: number, data: Partial<AssetInput>) => Promise<void>
+  deleteAsset: (id: number) => Promise<void>
+
+  // Playlists
+  createPlaylist: (data: PlaylistInput) => Promise<Playlist>
+  getPlaylists: (investigationId: number) => Promise<Playlist[]>
+  addPlaylistItem: (data: PlaylistItemInput) => Promise<PlaylistItem>
+  removePlaylistItem: (itemId: number) => Promise<void>
+
+  // Files
+  getPathForFile: (file: File) => string
+
+  // Audio
+  analyzeAudio: (filePath: string) => Promise<AudioAnalysis>
+  downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
+
+  // Spotify
+  loginSpotify: () => Promise<void>
+  searchSpotify: (query: string) => Promise<unknown>
+  onSpotifyToken: (cb: (token: string) => void) => void
+
+  // Session Log
+  logEvent: (batch: SessionLogInput[]) => Promise<void>
+  getSessionLog: (investigationId: number) => Promise<SessionLog[]>
+}
