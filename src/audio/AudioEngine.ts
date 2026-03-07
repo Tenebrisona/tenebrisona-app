@@ -1,4 +1,7 @@
+import { assetUrl } from '../shared/local-audio'
 import type { AudioBus } from '../shared/types/audio.types'
+
+type BusName = Exclude<keyof AudioBus, 'masterOutput'>
 
 /**
  * AudioEngine — singleton that owns the single Web Audio API AudioContext
@@ -7,12 +10,15 @@ import type { AudioBus } from '../shared/types/audio.types'
  * Signal graph:
  *   sources → GainNode (track) → ambientBus / sfxBus / voiceBus / madnessBus
  *                                        ↓
+ *                                inserted effects, in series
+ *                                        ↓
  *                                   masterOutput → destination
  */
 class AudioEngineClass {
   private static instance: AudioEngineClass
   ctx: AudioContext
   bus: AudioBus
+  private busTail: Record<BusName, AudioNode>
 
   private constructor() {
     this.ctx = new AudioContext()
@@ -32,6 +38,7 @@ class AudioEngineClass {
     masterOutput.connect(this.ctx.destination)
 
     this.bus = { ambientBus, sfxBus, voiceBus, madnessBus, masterOutput }
+    this.busTail = { ambientBus, sfxBus, voiceBus, madnessBus }
   }
 
   static getInstance(): AudioEngineClass {
@@ -47,8 +54,18 @@ class AudioEngineClass {
     }
   }
 
-  async decodeFile(filePath: string): Promise<AudioBuffer> {
-    const response = await fetch(`local-file://${filePath}`)
+  /** Adds an effect at the end of a bus, replacing its direct path to the master. */
+  insertEffect(busName: BusName, effect: AudioNode): void {
+    const tail = this.busTail[busName]
+    tail.disconnect(this.bus.masterOutput)
+    tail.connect(effect)
+    effect.connect(this.bus.masterOutput)
+    this.busTail[busName] = effect
+  }
+
+  async decodeAsset(id: number): Promise<AudioBuffer> {
+    const response = await fetch(assetUrl(id))
+    if (!response.ok) throw new Error(`Asset ${id} is not available (${response.status})`)
     const arrayBuffer = await response.arrayBuffer()
     return this.ctx.decodeAudioData(arrayBuffer)
   }
