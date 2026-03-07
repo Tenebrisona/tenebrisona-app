@@ -9,6 +9,11 @@ export interface DownloadResult {
 
 export const DownloaderService = {
   async download(uri: string): Promise<DownloadResult> {
+    // Only web addresses: anything else could be read by yt-dlp as an option.
+    if (!URL.canParse(uri) || !['http:', 'https:'].includes(new URL(uri).protocol)) {
+      throw new TypeError('uri must be an http(s) address')
+    }
+
     // Downloads audio via yt-dlp spawned as a child process.
     // yt-dlp binary must be bundled in resources/ or available in PATH.
     return new Promise((resolve, reject) => {
@@ -16,12 +21,13 @@ export const DownloaderService = {
       const ytDlp = 'yt-dlp' // assumes yt-dlp is in PATH or bundled
 
       const args = [
-        uri,
         '--extract-audio',
         '--audio-format', 'mp3',
         '--audio-quality', '0',
         '--output', join(outputDir, '%(title)s.%(ext)s'),
-        '--print', 'after_move:filepath'
+        '--print', 'after_move:filepath',
+        '--',
+        uri
       ]
 
       const child = spawn(ytDlp, args, { stdio: ['pipe', 'pipe', 'pipe'] })

@@ -1,43 +1,91 @@
-import { useDucking } from './useDucking'
+import { useState } from 'react'
+import { AssetPlayer } from '../../audio/AssetPlayer'
+import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
 import { useSessionLog } from '../investigations/useSessionLog'
+import type { Asset } from '../../shared/types/investigation.types'
+import './soundboard.css'
 
 /**
- * Playlists — Soundboard Imersivo com Ducking (Dentro da Investigação)
+ * Soundboard — Playlists e Soundboard Imersivo (Dentro da Investigação)
  *
- * Left side: continuous loop players (music + ambience).
- * Right side: tactical one-shot grid categorized by tags.
- * Ducking fires automatically on each one-shot trigger.
+ * Loops (music and ambience) on one side, one-shots on the other. Each one-shot
+ * ducks the loops while it plays.
  */
-export default function Playlists() {
-  const { fireEffect } = useDucking()
-  const { log } = useSessionLog()
+export default function Soundboard() {
   const assets = useAudioStore((s) => s.assets)
-  const sessionMode = useAudioStore((s) => s.sessionMode)
+  const playingIds = usePlayingIds()
+  const { log } = useSessionLog()
+  const [error, setError] = useState<string | null>(null)
 
-  const sfxAssets = assets.filter((a) => a.type === 'sfx')
-
-  const handleFireSfx = async (assetId: number) => {
-    const asset = sfxAssets.find((a) => a.id === assetId)
-    if (!asset) return
-    await fireEffect(asset)
-    log('sfx_fired', { assetId, title: asset.title })
+  const attempt = async (asset: Asset, play: () => Promise<void>) => {
+    setError(null)
+    try {
+      await play()
+    } catch (cause) {
+      console.error('[Soundboard]', cause)
+      setError(`Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
+    }
   }
 
+  const toggleLoop = (asset: Asset) => {
+    if (playingIds.has(asset.id)) {
+      AssetPlayer.stopLoop(asset.id)
+      return
+    }
+    void attempt(asset, async () => {
+      await AssetPlayer.startLoop(asset)
+      log('track_played', { assetId: asset.id, title: asset.title })
+    })
+  }
+
+  const fire = (asset: Asset) => {
+    void attempt(asset, async () => {
+      if (await AssetPlayer.fire(asset)) log('sfx_fired', { assetId: asset.id, title: asset.title })
+    })
+  }
+
+  const loopGroup = (title: string, type: Asset['type']) => {
+    const group = assets.filter((asset) => asset.type === type)
+    if (group.length === 0) return null
+    return (
+      <>
+        <h4>{title}</h4>
+        {group.map((asset) => {
+          const playing = playingIds.has(asset.id)
+          return (
+            <button key={asset.id} className="loop-button" aria-pressed={playing} onClick={() => toggleLoop(asset)}>
+              <span aria-hidden="true">{playing ? '■' : '▶'}</span>
+              {asset.title}
+            </button>
+          )
+        })}
+      </>
+    )
+  }
+
+  const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
+
   return (
-    <div className="feature-playlists">
-      <h3>Playlists &amp; Soundboard</h3>
-      {/* TODO: LoopPlayer (ambient + music), SoundboardGrid, SceneSequencer */}
-      <div className={`sfx-grid ${sessionMode === 'live' ? 'sfx-grid--live' : ''}`}>
-        {sfxAssets.map((asset) => (
-          <button
-            key={asset.id}
-            className="sfx-button"
-            onClick={() => handleFireSfx(asset.id)}
-          >
-            {asset.title}
-          </button>
-        ))}
+    <div className="feature-soundboard">
+      {error && <p className="soundboard-error" role="alert">{error}</p>}
+      {assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
+      <div className="soundboard-columns">
+        <section className="soundboard-loops" aria-label="Loops">
+          {loopGroup('Música', 'music')}
+          {loopGroup('Ambiente', 'ambience')}
+        </section>
+        <section className="soundboard-grid" aria-label="Efeitos">
+          {oneShots.map((asset) => (
+            <button
+              key={asset.id}
+              className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
+              onClick={() => fire(asset)}
+            >
+              {asset.title}
+            </button>
+          ))}
+        </section>
       </div>
     </div>
   )

@@ -1,51 +1,148 @@
-import { useEffect } from 'react'
+import { useState } from 'react'
+import { AssetPlayer } from '../../audio/AssetPlayer'
 import { useAudioStore } from '../../state/audio.store'
+import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
+import type { Asset, AssetType } from '../../shared/types/investigation.types'
+import type { AssetUpdate } from '../../shared/types/ipc'
+import './library.css'
+
+const TYPE_LABELS: Record<AssetType, string> = {
+  music: 'Música',
+  ambience: 'Ambiente',
+  sfx: 'Efeito',
+  voice: 'Voz'
+}
+const TYPE_OPTIONS = Object.entries(TYPE_LABELS).map(([value, label]) => (
+  <option key={value} value={value}>{label}</option>
+))
+const EXTENSIONS = Object.keys(AUDIO_MIME_TYPES)
 
 /**
  * Library — Liber Azathoth (Tela de Início)
  *
- * Central audio asset management. Import local files (drag-and-drop) or
- * search/download from external sources. Non-destructive editing (volume,
- * trim points). Auto-analysis: BPM + key on import.
+ * Imports local files and edits their metadata. The original files are only
+ * referenced: they are never copied, changed or deleted.
  */
 export default function Library() {
-  const { assets, setAssets } = useAudioStore()
+  const { assets, addAsset, updateAsset, removeAsset } = useAudioStore()
+  const [importType, setImportType] = useState<AssetType>('music')
+  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    window.api.getAllAssets().then(setAssets)
-  }, [setAssets])
-
-  const handleImport = async (filePath: string, title: string) => {
-    const analysis = await window.api.analyzeAudio(filePath)
-    const asset = await window.api.importAsset({
-      title,
-      file_path: filePath,
-      spotify_uri: null,
-      type: 'music',
-      volume: 1.0,
-      start_ms: 0,
-      end_ms: null,
-      bpm: analysis.bpm,
-      key: analysis.key
-    })
-    useAudioStore.getState().addAsset(asset)
+  const importFiles = async (files: File[]) => {
+    setError(null)
+    const failed: string[] = []
+    for (const file of files) {
+      try {
+        const asset = await window.api.importAsset({
+          title: file.name.replace(/\.[^.]+$/, ''),
+          type: importType,
+          file_path: window.api.getPathForFile(file)
+        })
+        addAsset(asset)
+      } catch (cause) {
+        console.error('[Library]', cause)
+        failed.push(file.name)
+      }
+    }
+    if (failed.length > 0) {
+      setError(`Não foi possível importar: ${failed.join(', ')}. Formatos aceitos: ${EXTENSIONS.join(', ')}.`)
+    }
   }
 
-  const handleDrop = (e: React.DragEvent) => {
-    e.preventDefault()
-    const files = Array.from(e.dataTransfer.files)
-    files.forEach((file) => handleImport(window.api.getPathForFile(file), file.name.replace(/\.[^.]+$/, '')))
+  const save = async (asset: Asset, change: AssetUpdate) => {
+    setError(null)
+    updateAsset(asset.id, change)
+    try {
+      await window.api.updateAsset(asset.id, change)
+    } catch (cause) {
+      console.error('[Library]', cause)
+      updateAsset(asset.id, asset)
+      setError(`Não foi possível salvar "${asset.title}".`)
+    }
+  }
+
+  const changeVolume = (asset: Asset, volume: number) => {
+    AssetPlayer.setVolume(asset.id, volume)
+    void save(asset, { volume })
+  }
+
+  const changeType = (asset: Asset, type: AssetType) => {
+    // Loops and one-shots have different controls and buses.
+    AssetPlayer.forget(asset.id)
+    void save(asset, { type })
+  }
+
+  const remove = async (asset: Asset) => {
+    setError(null)
+    try {
+      await window.api.deleteAsset(asset.id)
+      AssetPlayer.forget(asset.id)
+      removeAsset(asset.id)
+    } catch (cause) {
+      console.error('[Library]', cause)
+      setError(`Não foi possível remover "${asset.title}".`)
+    }
   }
 
   return (
     <div
       className="feature-library"
-      onDrop={handleDrop}
       onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => {
+        e.preventDefault()
+        void importFiles([...e.dataTransfer.files])
+      }}
     >
       <h2>Liber Azathoth</h2>
-      {/* TODO: AssetGrid, AssetCard, WaveformEditor, BPMBadge, SpotifySearch, DownloadQueue */}
-      <p style={{ opacity: 0.5 }}>{assets.length} assets carregados</p>
+
+      <div className="library-import">
+        <label>
+          Importar como{' '}
+          <select value={importType} onChange={(e) => setImportType(e.target.value as AssetType)}>
+            {TYPE_OPTIONS}
+          </select>
+        </label>
+        <label>
+          Escolha os arquivos ou arraste-os para cá{' '}
+          <input
+            type="file"
+            multiple
+            accept={EXTENSIONS.join(',')}
+            onChange={(e) => {
+              const files = [...(e.target.files ?? [])]
+              e.target.value = '' // lets the same file be chosen again
+              void importFiles(files)
+            }}
+          />
+        </label>
+      </div>
+
+      {error && <p className="library-error" role="alert">{error}</p>}
+
+      <ul className="library-list">
+        {assets.map((asset) => (
+          <li key={asset.id}>
+            <span className="library-title">{asset.title}</span>
+            <select
+              aria-label={`Tipo de ${asset.title}`}
+              value={asset.type}
+              onChange={(e) => changeType(asset, e.target.value as AssetType)}
+            >
+              {TYPE_OPTIONS}
+            </select>
+            <input
+              type="range"
+              aria-label={`Volume de ${asset.title}`}
+              min={0}
+              max={1}
+              step={0.01}
+              value={asset.volume}
+              onChange={(e) => changeVolume(asset, Number(e.target.value))}
+            />
+            <button onClick={() => void remove(asset)}>Remover</button>
+          </li>
+        ))}
+      </ul>
     </div>
   )
 }

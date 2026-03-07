@@ -6,8 +6,8 @@ const TIME_CONSTANT = 0.5 // setTargetAtTime smoothing (avoids zipper noise)
 /**
  * SanityDistortion — modulates audio parameters based on the sanity threshold.
  *
- * Signal chain inserted on the ambientBus output:
- *   ambientBus → lowpassFilter → detuneSource → whisperGain → madnessBus
+ * Inserted on the ambientBus, in series:  ambientBus → filter → glitchGain
+ * Whisper layer:                          whisperGain → madnessBus
  *
  * Thresholds (mapped from sanity.store):
  *   normal   (>50%) — clean audio, filter wide open
@@ -18,6 +18,7 @@ const TIME_CONSTANT = 0.5 // setTargetAtTime smoothing (avoids zipper noise)
 class SanityDistortionClass {
   private static instance: SanityDistortionClass
   private filter: BiquadFilterNode
+  private glitchGain: GainNode
   private whisperGain: GainNode
   private glitchInterval: ReturnType<typeof setInterval> | null = null
 
@@ -32,9 +33,10 @@ class SanityDistortionClass {
     this.whisperGain = ctx.createGain()
     this.whisperGain.gain.value = 0
 
-    // Re-route ambientBus through filter → madnessBus
-    AudioEngine.bus.ambientBus.connect(this.filter)
-    this.filter.connect(AudioEngine.bus.madnessBus)
+    this.glitchGain = ctx.createGain()
+
+    AudioEngine.insertEffect('ambientBus', this.filter)
+    AudioEngine.insertEffect('ambientBus', this.glitchGain)
     this.whisperGain.connect(AudioEngine.bus.madnessBus)
   }
 
@@ -81,7 +83,7 @@ class SanityDistortionClass {
     this.glitchInterval = setInterval(() => {
       const now = AudioEngine.ctx.currentTime
       const randomGain = 0.5 + Math.random() * 0.5
-      AudioEngine.bus.ambientBus.gain.setTargetAtTime(randomGain, now, 0.05)
+      this.glitchGain.gain.setTargetAtTime(randomGain, now, 0.05)
     }, 300 + Math.random() * 400)
   }
 
@@ -90,7 +92,7 @@ class SanityDistortionClass {
       clearInterval(this.glitchInterval)
       this.glitchInterval = null
       const now = AudioEngine.ctx.currentTime
-      AudioEngine.bus.ambientBus.gain.setTargetAtTime(1.0, now, 0.1)
+      this.glitchGain.gain.setTargetAtTime(1.0, now, 0.1)
     }
   }
 }
