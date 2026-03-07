@@ -1,5 +1,6 @@
 {
     "appId": "com.tenebrisona.app",
+    "npmRebuild": false,
     "files": [
         "dist-react",
         "dist-electron"
