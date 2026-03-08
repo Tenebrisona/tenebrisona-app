@@ -13,7 +13,7 @@ App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 1
 electron/
   main/         janela, ciclo de vida e handlers IPC (main/ipc/)
   preload/      implementa o contrato TenebrisonaAPI
-  services/     SQLite (services/db/), yt-dlp, análise de áudio, login do Spotify
+  services/     SQLite (services/db/), yt-dlp, login do Spotify
 src/
   audio/        AudioEngine, barramentos e efeitos
   spotify/      integração com o Spotify
@@ -63,6 +63,8 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - O terminal pode ser PowerShell. Use comandos `npm` e `git` simples, sem `jq`, `sed` ou sintaxe de Bash nos scripts do projeto.
 - O `better-sqlite3` 13 traz binários N-API que servem para o Electron e para o Node. Não precisa de recompilação, e os testes podem abrir um banco `:memory:`.
 - O `.npmrc` desliga os scripts de instalação. Sem isso, o npm tenta compilar o `better-sqlite3` e exige Visual Studio, mesmo com o binário pronto no pacote. Se uma dependência nova precisar de script, rode `npm rebuild <pacote> --ignore-scripts=false`.
+- O TypeScript fica na linha 6.0 até o `typescript-eslint` aceitar a 7, e `@types/node` acompanha o Node 24 do Electron.
+- Os `overrides` do `package.json` corrigem dependências vulneráveis do `electron-builder` 26. Ao atualizá-lo, tente removê-los e rode `npm audit`.
 - O Electron baixa o próprio binário na primeira execução, não no `npm ci`.
 - `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
 - O banco fica em `app.getPath('userData')`, fora do repositório.
