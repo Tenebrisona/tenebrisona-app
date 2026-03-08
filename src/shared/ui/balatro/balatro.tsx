@@ -17,6 +17,8 @@ interface BalatroProps {
   spinEase?: number;
   isRotate?: boolean;
   mouseInteraction?: boolean;
+  /** Desenha um quadro só, para quem prefere menos movimento. */
+  isPaused?: boolean;
 }
 
 function hexToVec4(hex: string): [number, number, number, number] {
@@ -133,7 +135,8 @@ export default function Balatro({
   pixelFilter = 745.0,
   spinEase = 1.0,
   isRotate = false,
-  mouseInteraction = true
+  mouseInteraction = true,
+  isPaused = false
 }: BalatroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -146,11 +149,14 @@ export default function Balatro({
 
     // eslint-disable-next-line prefer-const
     let program: Program;
+    // eslint-disable-next-line prefer-const
+    let mesh: Mesh;
 
     function resize() {
       renderer.setSize(container.offsetWidth, container.offsetHeight);
       if (program) {
         program.uniforms.iResolution.value = [gl.canvas.width, gl.canvas.height, gl.canvas.width / gl.canvas.height];
+        if (isPaused) renderer.render({ scene: mesh });
       }
     }
     window.addEventListener('resize', resize);
@@ -181,16 +187,20 @@ export default function Balatro({
       }
     });
 
-    const mesh = new Mesh(gl, { geometry, program });
-    let animationFrameId: number;
+    mesh = new Mesh(gl, { geometry, program });
+    let animationFrameId = 0;
 
     function update(time: number) {
       animationFrameId = requestAnimationFrame(update);
       program.uniforms.iTime.value = time * 0.001;
       renderer.render({ scene: mesh });
     }
-    animationFrameId = requestAnimationFrame(update);
     container.appendChild(gl.canvas);
+    if (isPaused) {
+      renderer.render({ scene: mesh });
+    } else {
+      animationFrameId = requestAnimationFrame(update);
+    }
 
     function handleMouseMove(e: MouseEvent) {
       if (!mouseInteraction) return;
@@ -221,7 +231,8 @@ export default function Balatro({
     pixelFilter,
     spinEase,
     isRotate,
-    mouseInteraction
+    mouseInteraction,
+    isPaused
   ]);
 
   return <div ref={containerRef} className="balatro-container" />;
