@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
 import Balatro from './shared/ui/balatro/balatro.tsx';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
@@ -15,10 +15,13 @@ import {
   GiSecretBook,
   GiGearHammer
 } from 'react-icons/gi';
+import './App.css';
+
+type ModuleId = 'investigations' | 'library' | 'settings';
 
 function App() {
 // Guarda o estado global. null = Menu Principal
-  const [activeModule, setActiveModule] = useState<string | null>(null);
+  const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
   const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
   const setAssets = useAudioStore((s) => s.setAssets);
@@ -28,31 +31,44 @@ function App() {
     window.api.getAllAssets().then(setAssets);
   }, [setAssets]);
 
-  // Lista com os botões do sistema
-  const allItems = [ 
-    { icon: <GiMagnifyingGlass size={28} />, label: 'INVESTIGAÇÕES', onClick: () => setActiveModule('INVESTIGAÇÕES') },
-    { icon: <GiSecretBook size={28} />, label: 'LIBER AZATHOTH', onClick: () => setActiveModule('LIBER AZATHOTH') }, 
-    { icon: <GiGearHammer size={28} />, label: 'CONFIGURAÇÕES', onClick: () => setActiveModule('CONFIGURAÇÕES') },
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActiveModule(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const consoleItems = [
+    {
+      id: 'investigations',
+      icon: <GiMagnifyingGlass />,
+      label: 'Investigações',
+      description: 'Campanhas e one-shots',
+      onClick: () => setActiveModule('investigations'),
+    },
+    {
+      id: 'library',
+      icon: <GiSecretBook />,
+      label: 'Liber Azathoth',
+      description: 'Sua biblioteca de sons',
+      onClick: () => setActiveModule('library'),
+    },
+    {
+      id: 'settings',
+      icon: <GiGearHammer />,
+      label: 'Configurações',
+      description: 'Ajustes do aplicativo',
+      onClick: () => setActiveModule('settings'),
+    },
   ];
 
-  // Filtra apenas os botões cruciais para a tela inicial
-  const mainItems = allItems.filter(item => 
-    ['INVESTIGAÇÕES', 'LIBER AZATHOTH', 'CONFIGURAÇÕES'].includes(item.label)
-  );
-
+  const reduceMotion = useReducedMotion() ?? false;
   const isMainMenu = activeModule === null;
 
   return (
     <div 
-      style={{ 
-        width: '100vw', 
-        height: '100vh', 
-        margin: 0, 
-        padding: 0, 
-        overflow: 'hidden',
-        position: 'relative',
-        backgroundColor: '#0d1b1e'
-      }}
+      className="app"
       onClick={() => setActiveModule(null)} 
       // Sem isto, soltar um arquivo fora da biblioteca troca a página do app pelo arquivo
       onDragOver={(e) => e.preventDefault()}
@@ -65,28 +81,18 @@ function App() {
         color1="#0d1b1e" 
         color2="#c0a080" 
         color3="#2f4f4f"
+        spinSpeed={3}
+        isPaused={reduceMotion}
       />
+      <div className="app-veil" />
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
       <AnimatePresence>
         {isMainMenu && (
           <motion.div
-            initial={{ opacity: 0, scale: 0.9, filter: 'blur(10px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-            exit={{ opacity: 0, scale: 1.1, filter: 'blur(20px)' }}
-            transition={{ duration: 0.8, ease: "easeInOut" }}
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: '6rem', // Deixa espaço para o Console do Guardião em baixo
-              display: 'flex',
-              justifyContent: 'center',
-              alignItems: 'center',
-              pointerEvents: 'none', // Permite clicar "através" da logo
-              zIndex: 5
-            }}
+            className="home-title"
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.25 }}
           >
             <TitleLogo />
           </motion.div>
@@ -100,12 +106,13 @@ function App() {
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
+            transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}
             style={{
               position: 'absolute',
               top: '1rem',
               left: '2rem',
               right: '2rem',
-              bottom: '5rem',
+              bottom: '5.25rem',
               backgroundColor: 'rgba(26, 22, 20, 0.95)',
               border: '2px solid #4a3b2c',
               borderRadius: '8px',
@@ -118,7 +125,7 @@ function App() {
             onClick={(e) => e.stopPropagation()} 
           >
             <div className="module-panel">
-              {activeModule === 'INVESTIGAÇÕES' && (activeInvestigation ? (
+              {activeModule === 'investigations' && (activeInvestigation ? (
                 <>
                   <button onClick={closeInvestigation}>← Investigações</button>
                   <h2>{activeInvestigation.title}</h2>
@@ -127,7 +134,13 @@ function App() {
               ) : (
                 <Investigations />
               ))}
-              {activeModule === 'LIBER AZATHOTH' && <Library />}
+              {activeModule === 'library' && <Library />}
+              {activeModule === 'settings' && (
+                <>
+                  <h2>Configurações</h2>
+                  <p>Ainda não há ajustes nesta versão.</p>
+                </>
+              )}
             </div>
           </motion.div>
         )}
@@ -147,25 +160,9 @@ function App() {
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          display: 'flex',
-          justifyContent: 'center',
-          alignItems: 'flex-end',
-          paddingBottom: '2rem',
-          pointerEvents: 'none',
-          zIndex: 50,
-        }}
-      >
-        <div style={{ pointerEvents: 'auto' }} onClick={(e) => e.stopPropagation()}>
-          <KeeperConsole
-            items={isMainMenu ? mainItems : allItems}
-            isMain={isMainMenu}
-          />
+      <div className={`app-console ${isMainMenu ? 'is-home' : 'is-module'}`}>
+        <div onClick={(e) => e.stopPropagation()}>
+          <KeeperConsole items={consoleItems} activeId={activeModule} />
         </div>
       </div>
     </div>
