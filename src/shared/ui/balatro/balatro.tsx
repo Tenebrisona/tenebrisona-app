@@ -143,7 +143,14 @@ export default function Balatro({
   useEffect(() => {
     if (!containerRef.current) return;
     const container = containerRef.current;
-    const renderer = new Renderer();
+    let renderer: Renderer;
+    try {
+      renderer = new Renderer();
+    } catch (error) {
+      // Sem WebGL, o app segue só com a cor de fundo
+      console.warn('WebGL unavailable, animated background disabled', error);
+      return;
+    }
     const gl = renderer.gl;
     gl.clearColor(0, 0, 0, 1);
 
