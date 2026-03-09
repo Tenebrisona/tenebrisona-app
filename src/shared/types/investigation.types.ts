@@ -1,9 +1,26 @@
+export const TITLE_MAX_LENGTH = 200
+export const NOTES_MAX_LENGTH = 500
+
 export interface Investigation {
   id: number
   title: string
   type: 'oneshot' | 'campaign'
+  /** UTC, as SQLite writes it: `YYYY-MM-DD HH:MM:SS`. */
   created_at: string
   archived: 0 | 1
+  /** Empty when there are no notes. */
+  notes: string
+}
+
+/** An investigation with totals read from its related tables. */
+export interface InvestigationSummary extends Investigation {
+  investigator_count: number
+  insane_count: number
+  dead_count: number
+  /** Sanity of the investigators who are not dead; null when there are none. */
+  average_sanity: number | null
+  lowest_sanity: number | null
+  event_count: number
 }
 
 export interface Investigator {

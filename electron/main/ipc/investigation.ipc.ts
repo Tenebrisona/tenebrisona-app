@@ -2,15 +2,17 @@ import { ipcMain } from 'electron'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
 import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
 import type { InvestigationInput } from '../../../src/shared/types/ipc.js'
-import { asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
+import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
+import { asBoolean, asId, asInteger, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 const INVESTIGATION_TYPES = ['oneshot', 'campaign'] as const
 
 export function parseInvestigationUpdate(value: unknown): Partial<InvestigationInput> {
   const data = asRecord(value, 'investigation')
   const update: Partial<InvestigationInput> = {}
-  if (data.title !== undefined) update.title = asText(data.title, 'title')
+  if (data.title !== undefined) update.title = asText(data.title, 'title', TITLE_MAX_LENGTH)
   if (data.type !== undefined) update.type = asOneOf(data.type, 'type', INVESTIGATION_TYPES)
+  if (data.notes !== undefined) update.notes = asOptionalText(data.notes, 'notes', NOTES_MAX_LENGTH)
   return update
 }
 
@@ -22,8 +24,9 @@ export function registerInvestigationHandlers(): void {
   ipcMain.handle('investigation:create', (_event, value: unknown) => {
     const data = asRecord(value, 'investigation')
     return InvestigationRepo.create({
-      title: asText(data.title, 'title'),
-      type: asOneOf(data.type, 'type', INVESTIGATION_TYPES)
+      title: asText(data.title, 'title', TITLE_MAX_LENGTH),
+      type: asOneOf(data.type, 'type', INVESTIGATION_TYPES),
+      notes: asOptionalText(data.notes, 'notes', NOTES_MAX_LENGTH)
     })
   })
 
@@ -31,8 +34,12 @@ export function registerInvestigationHandlers(): void {
     return InvestigationRepo.update(asId(id), parseInvestigationUpdate(data))
   })
 
-  ipcMain.handle('investigation:archive', (_event, id: unknown) => {
-    return InvestigationRepo.archive(asId(id))
+  ipcMain.handle('investigation:setArchived', (_event, id: unknown, archived: unknown) => {
+    return InvestigationRepo.setArchived(asId(id), asBoolean(archived, 'archived'))
+  })
+
+  ipcMain.handle('investigation:delete', (_event, id: unknown) => {
+    return InvestigationRepo.remove(asId(id))
   })
 
   ipcMain.handle('investigator:upsert', (_event, value: unknown) => {

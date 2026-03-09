@@ -1,36 +1,59 @@
 import { getDb } from '../connection.js'
+import type { InvestigationSummary } from '../../../../src/shared/types/investigation.types.js'
+import type { InvestigationInput } from '../../../../src/shared/types/ipc.js'
 
-export interface InvestigationRow {
-  id: number
-  title: string
-  type: 'oneshot' | 'campaign'
-  created_at: string
-  archived: 0 | 1
+const SELECT_SUMMARY = `
+  SELECT
+    i.*,
+    COUNT(p.id) AS investigator_count,
+    COUNT(CASE WHEN p.status = 'insane' THEN 1 END) AS insane_count,
+    COUNT(CASE WHEN p.status = 'dead' THEN 1 END) AS dead_count,
+    ROUND(AVG(CASE WHEN p.status <> 'dead' THEN p.sanity END)) AS average_sanity,
+    MIN(CASE WHEN p.status <> 'dead' THEN p.sanity END) AS lowest_sanity,
+    (SELECT COUNT(*) FROM session_logs s WHERE s.investigation_id = i.id) AS event_count
+  FROM investigations i
+  LEFT JOIN investigators p ON p.investigation_id = i.id`
+
+function assertFound(changes: number, id: number): void {
+  if (changes === 0) throw new Error(`investigation ${id} not found`)
 }
 
 export const InvestigationRepo = {
-  getAll(): InvestigationRow[] {
-    return getDb().prepare('SELECT * FROM investigations WHERE archived = 0 ORDER BY created_at DESC').all() as InvestigationRow[]
+  getAll(): InvestigationSummary[] {
+    return getDb()
+      .prepare(`${SELECT_SUMMARY} GROUP BY i.id ORDER BY i.created_at DESC, i.id DESC`)
+      .all() as InvestigationSummary[]
   },
 
-  getById(id: number): InvestigationRow | undefined {
-    return getDb().prepare('SELECT * FROM investigations WHERE id = ?').get(id) as InvestigationRow | undefined
+  getById(id: number): InvestigationSummary | undefined {
+    return getDb().prepare(`${SELECT_SUMMARY} WHERE i.id = ? GROUP BY i.id`).get(id) as InvestigationSummary | undefined
   },
 
-  create(data: { title: string; type: 'oneshot' | 'campaign' }): InvestigationRow {
-    const db = getDb()
-    const result = db.prepare('INSERT INTO investigations (title, type) VALUES (?, ?)').run(data.title, data.type)
+  create(data: InvestigationInput): InvestigationSummary {
+    const result = getDb()
+      .prepare('INSERT INTO investigations (title, type, notes) VALUES (?, ?, ?)')
+      .run(data.title, data.type, data.notes)
     return InvestigationRepo.getById(result.lastInsertRowid as number)!
   },
 
   /** Omitted fields keep their value. Column names never come from the caller. */
-  update(id: number, data: Partial<{ title: string; type: 'oneshot' | 'campaign' }>): void {
-    getDb()
-      .prepare('UPDATE investigations SET title = COALESCE(?, title), type = COALESCE(?, type) WHERE id = ?')
-      .run(data.title ?? null, data.type ?? null, id)
+  update(id: number, data: Partial<InvestigationInput>): void {
+    const { changes } = getDb()
+      .prepare(
+        'UPDATE investigations SET title = COALESCE(?, title), type = COALESCE(?, type), notes = COALESCE(?, notes) WHERE id = ?'
+      )
+      .run(data.title ?? null, data.type ?? null, data.notes ?? null, id)
+    assertFound(changes, id)
   },
 
-  archive(id: number): void {
-    getDb().prepare('UPDATE investigations SET archived = 1 WHERE id = ?').run(id)
+  setArchived(id: number, archived: boolean): void {
+    const { changes } = getDb().prepare('UPDATE investigations SET archived = ? WHERE id = ?').run(archived ? 1 : 0, id)
+    assertFound(changes, id)
+  },
+
+  /** Investigators, playlists and session logs go with it (ON DELETE CASCADE). */
+  remove(id: number): void {
+    const { changes } = getDb().prepare('DELETE FROM investigations WHERE id = ?').run(id)
+    assertFound(changes, id)
   }
 }
