@@ -32,7 +32,6 @@ const api: TenebrisonaAPI = {
   getPathForFile: (file) => webUtils.getPathForFile(file),
 
   // --- Audio ---
-  analyzeAudio: (filePath) => ipcRenderer.invoke('audio:analyze', filePath),
   downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
 
   // --- Spotify ---

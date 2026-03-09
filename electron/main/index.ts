@@ -19,7 +19,13 @@ registerAssetScheme();
 // Mantemos a referência da janela principal globalmente
 let mainWindow: BrowserWindow | null = null;
 
-function createWindow(): BrowserWindow {
+function configureSession(): void {
+  // Only the microphone is used; every other permission request is refused
+  session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
+    const wantsCamera = 'mediaTypes' in details && details.mediaTypes?.includes('video');
+    callback(permission === 'media' && !wantsCamera);
+  });
+
   if (!isDev()) {
     session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
       callback({
@@ -32,7 +38,9 @@ function createWindow(): BrowserWindow {
       });
     });
   }
+}
 
+function createWindow(): void {
   mainWindow = new BrowserWindow({
     autoHideMenuBar: true,
     webPreferences: {
@@ -42,20 +50,28 @@ function createWindow(): BrowserWindow {
     },
   });
 
-  // Carregamento da Interface 
+  mainWindow.on('closed', () => {
+    mainWindow = null;
+  });
+
+  // The interface is a single page: it never opens windows or navigates elsewhere
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event) => {
+    if (event.url !== mainWindow?.webContents.getURL()) event.preventDefault();
+  });
+
+  // Carregamento da Interface
   if (isDev()) {
     mainWindow.loadURL('http://localhost:6767');
   } else {  
     mainWindow.loadFile(path.join(app.getAppPath(), 'dist-react', 'index.html'));
   }
-
-  return mainWindow;
 }
 
 // Ciclo de Vida do App
 app.whenReady().then(() => {
-  // Define o ID do app no Windows
-  electronApp.setAppUserModelId('com.tenebrisona');
+  // Define o ID do app no Windows (o mesmo appId do electron-builder.json)
+  electronApp.setAppUserModelId('com.tenebrisona.app');
 
   // F12 para DevTools e Ctrl+R para recarregar a janela
   app.on('browser-window-created', (_, window) => {
@@ -67,20 +83,16 @@ app.whenReady().then(() => {
   registerLibraryHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();
+  registerSpotifyHandlers(() => mainWindow);
   handleAssetProtocol();
 
-  // Cria a janela e salva a referência
-  const window = createWindow();
-
-  // Registra o handler do Spotify passando a janela recém-criada
-  registerSpotifyHandlers(window);
+  configureSession();
+  createWindow();
 
   // Recria a janela no macOS se o app estiver aberto mas sem janelas ativas
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) {
-      const newWindow = createWindow();
-      // Se a janela for recriada, precisamos atrelar o Spotify a ela novamente
-      registerSpotifyHandlers(newWindow);
+      createWindow();
     }
   });
 });

@@ -1,13 +1,9 @@
 import { ipcMain } from 'electron'
-import { AudioAnalyzerService } from '../../services/audio-analyzer.service.js'
 import { DownloaderService } from '../../services/downloader.service.js'
+import { asText } from './validate.js'
 
 export function registerAudioHandlers(): void {
-  ipcMain.handle('audio:analyze', async (_event, filePath: string) => {
-    return AudioAnalyzerService.analyze(filePath)
-  })
-
-  ipcMain.handle('audio:download', async (_event, uri: string) => {
-    return DownloaderService.download(uri)
+  ipcMain.handle('audio:download', async (_event, uri: unknown) => {
+    return DownloaderService.download(asText(uri, 'uri', 2_000))
   })
 }

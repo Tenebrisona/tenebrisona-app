@@ -3,7 +3,6 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { Investigation, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
-import type { AudioAnalysis } from './audio.types.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
@@ -40,7 +39,6 @@ export interface TenebrisonaAPI {
   getPathForFile: (file: File) => string
 
   // Audio
-  analyzeAudio: (filePath: string) => Promise<AudioAnalysis>
   downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
 
   // Spotify
