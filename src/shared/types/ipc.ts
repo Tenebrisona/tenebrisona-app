@@ -2,9 +2,9 @@
  * Contract between the renderer and the main process. The preload script
  * implements it and the IPC handlers use its data types.
  */
-import type { Investigation, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
+import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
 
-export type InvestigationInput = Pick<Investigation, 'title' | 'type'>
+export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
 export type AssetImport = Pick<Asset, 'title' | 'type'> & { file_path: string }
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume'>>
@@ -14,10 +14,13 @@ export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>
 
 export interface TenebrisonaAPI {
   // Investigations
-  getInvestigations: () => Promise<Investigation[]>
-  createInvestigation: (data: InvestigationInput) => Promise<Investigation>
+  /** Includes the archived ones. */
+  getInvestigations: () => Promise<InvestigationSummary[]>
+  createInvestigation: (data: InvestigationInput) => Promise<InvestigationSummary>
   updateInvestigation: (id: number, data: Partial<InvestigationInput>) => Promise<void>
-  archiveInvestigation: (id: number) => Promise<void>
+  setInvestigationArchived: (id: number, archived: boolean) => Promise<void>
+  /** Also deletes its investigators, playlists and session log. */
+  deleteInvestigation: (id: number) => Promise<void>
 
   // Investigators
   getInvestigators: (investigationId: number) => Promise<Investigator[]>
