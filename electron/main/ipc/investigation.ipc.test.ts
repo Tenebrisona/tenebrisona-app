@@ -16,8 +16,10 @@ vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }
 
 const { registerInvestigationHandlers } = await import('./investigation.ipc.js')
 const { registerSessionLogHandlers } = await import('./session-log.ipc.js')
+const { registerLibraryHandlers } = await import('./library.ipc.js')
 registerInvestigationHandlers()
 registerSessionLogHandlers()
+registerLibraryHandlers()
 
 const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 const getAll = () => invoke('investigation:getAll') as InvestigationSummary[]
@@ -64,6 +66,19 @@ describe('investigation channels', () => {
     expect(getAll()).toMatchObject([{ archived: 1 }])
     invoke('investigation:setArchived', id, false)
     expect(getAll()).toMatchObject([{ archived: 0 }])
+  })
+
+  it('counts playlists without mixing them with the investigators', () => {
+    const { id } = create()
+    for (const name of ['Rua', 'Porão']) invoke('playlist:create', { investigation_id: id, name, mode: 'loop' })
+    for (const sanity of [40, 50, 60]) {
+      invoke('investigator:upsert', {
+        investigation_id: id, player_name: 'J', character_name: 'P', sanity, status: 'alive'
+      })
+    }
+    expect(getAll()).toMatchObject([{ playlist_count: 2, investigator_count: 3, average_sanity: 50 }])
+    invoke('investigation:delete', id)
+    expect(invoke('playlist:getByInvestigation', id)).toEqual([])
   })
 
   it('summarizes investigators and leaves the dead out of the sanity', () => {

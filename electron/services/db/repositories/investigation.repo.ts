@@ -10,6 +10,7 @@ const SELECT_SUMMARY = `
     COUNT(CASE WHEN p.status = 'dead' THEN 1 END) AS dead_count,
     ROUND(AVG(CASE WHEN p.status <> 'dead' THEN p.sanity END)) AS average_sanity,
     MIN(CASE WHEN p.status <> 'dead' THEN p.sanity END) AS lowest_sanity,
+    (SELECT COUNT(*) FROM playlists l WHERE l.investigation_id = i.id) AS playlist_count,
     (SELECT COUNT(*) FROM session_logs s WHERE s.investigation_id = i.id) AS event_count
   FROM investigations i
   LEFT JOIN investigators p ON p.investigation_id = i.id`

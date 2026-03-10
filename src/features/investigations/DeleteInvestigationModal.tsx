@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
 
+const LIST_FORMAT = new Intl.ListFormat('pt-BR')
+
 type DeleteInvestigationModalProps = {
   investigation: InvestigationSummary
   onConfirm: () => Promise<void>
@@ -11,12 +13,15 @@ type DeleteInvestigationModalProps = {
 export default function DeleteInvestigationModal({ investigation, onConfirm, onClose }: DeleteInvestigationModalProps) {
   const [failed, setFailed] = useState(false)
   const [deleting, setDeleting] = useState(false)
-  const { title, archived, investigator_count: people, event_count: events } = investigation
+  const {
+    title, archived, investigator_count: people, playlist_count: playlists, event_count: events
+  } = investigation
 
   const related = [
     people > 0 && `${people} ${people === 1 ? 'investigador' : 'investigadores'}`,
+    playlists > 0 && `${playlists} ${playlists === 1 ? 'playlist' : 'playlists'}`,
     events > 0 && `${events} ${events === 1 ? 'evento' : 'eventos'} da timeline`
-  ].filter(Boolean)
+  ].filter((part) => part !== false)
 
   const confirm = async () => {
     setFailed(false)
@@ -34,7 +39,7 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
   return (
     <Modal title="Excluir investigação?" onClose={onClose}>
       <p className="inv-delete-text">
-        <strong>{title}</strong> será apagada de vez{related.length > 0 && `, junto com ${related.join(' e ')}`}. Os
+        <strong>{title}</strong> será apagada de vez{related.length > 0 && `, junto com ${LIST_FORMAT.format(related)}`}. Os
         sons do Liber Azathoth não mudam.
       </p>
       {!archived && <p className="inv-delete-text">Para só tirar da lista, use Arquivar.</p>}
