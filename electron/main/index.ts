@@ -10,6 +10,7 @@ import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
+import { registerSettingsHandlers } from './ipc/settings.ipc.js';
 import { registerSpotifyHandlers } from './ipc/spotify.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -83,6 +84,7 @@ app.whenReady().then(() => {
   registerLibraryHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();
+  registerSettingsHandlers();
   registerSpotifyHandlers(() => mainWindow);
   handleAssetProtocol();
 
