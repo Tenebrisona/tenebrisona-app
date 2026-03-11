@@ -3,17 +3,7 @@
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: var(--color-ink);
-}
-
-/* Escurece as bordas e a faixa do título, para o texto não disputar com o fundo */
-.app-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 62% 34% at 50% 43%, rgba(6, 15, 17, 0.72), transparent),
-    radial-gradient(ellipse 85% 85% at 50% 45%, transparent 35%, rgba(6, 15, 17, 0.85));
-  pointer-events: none;
+  background: #04090a;
 }
 
 .home-title {
@@ -26,6 +16,39 @@
   pointer-events: none;
 }
 
+.home-title .abyss-mist-front {
+  inset: 0 -40%;
+}
+
+/* A luz se apaga para receber o painel do módulo */
+.app-dim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: rgba(3, 8, 9, 0.62);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 600ms ease-out;
+}
+
+.app-dim.is-on {
+  opacity: 1;
+}
+
+.module-frame {
+  position: absolute;
+  inset: 1rem 2rem 5.25rem;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #4a3b2c;
+  border-radius: 8px;
+  background: rgba(26, 22, 20, 0.95);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.8);
+}
+
+/* --console-in vai de 0 a 1 durante a abertura */
 .app-console {
   position: absolute;
   right: 0;
@@ -34,8 +57,9 @@
   z-index: 50;
   display: flex;
   justify-content: center;
+  opacity: var(--console-in, 1);
+  transform: translateY(calc((1 - var(--console-in, 1)) * 2.25rem));
   pointer-events: none;
-  animation: console-rise 700ms 500ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
 }
 
 .app-console > * {
@@ -51,15 +75,6 @@
   padding-bottom: 0.75rem;
 }
 
-@keyframes console-rise {
-  from {
-    opacity: 0;
-    transform: translateY(1.5rem);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .app-console {
-    animation: none;
-  }
+:root[data-motion='reduced'] .app-dim {
+  transition: none;
 }

@@ -1,55 +1,66 @@
 .title-logo {
-  display: flex;
+  position: relative;
+  display: grid;
+  /* Folga para a máscara da abertura não cortar as pontas das letras nem a sombra */
   margin: 0;
+  padding: 0.35em 0.4em;
   color: var(--color-bone-bright);
   font-family: var(--font-title);
   font-size: clamp(3rem, min(13vw, 32vh), 15rem);
   font-weight: normal;
+  letter-spacing: 0.04em;
   line-height: 1;
   white-space: nowrap;
   user-select: none;
+}
+
+.title-logo > span {
+  grid-area: 1 / 1;
+}
+
+.title-filter {
+  position: absolute;
+  width: 0;
+  height: 0;
+}
+
+.title-shadow {
+  color: transparent;
   text-shadow:
     0 0.02em 0 var(--color-ink),
     0 0.04em 0.12em rgba(4, 10, 11, 0.9),
-    0 0.08em 0.4em rgba(4, 10, 11, 0.7);
+    0 0.08em 0.4em rgba(4, 10, 11, 0.7),
+    0 0 0.55em rgba(222, 164, 92, 0.16);
+  animation: title-breath 7.3s ease-in-out infinite;
 }
 
-.title-letter,
-.title-glyph {
-  display: inline-block;
+/* A sombra animada cria uma camada própria: sem isto, ela cobriria as letras */
+.title-ink,
+.title-gleam {
+  z-index: 1;
 }
 
-.title-letter {
-  padding: 0 0.02em;
-  animation: title-surface 900ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
-  animation-delay: calc(var(--i) * 55ms);
+/* A luz: âmbar nas bordas e marfim no centro, recortada pelas letras */
+.title-gleam {
+  background: linear-gradient(
+      102deg,
+      transparent 40%,
+      rgba(205, 134, 62, 0.75) 46%,
+      #fffdf3 50%,
+      rgba(205, 134, 62, 0.75) 54%,
+      transparent 60%
+    )
+    120% 0 / 260% 100% no-repeat;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
 }
 
-/* Uma onda atravessa o título, como um som, e ele volta ao repouso */
-.title-glyph {
-  animation: title-wave 9s linear infinite;
-  animation-delay: calc(1.6s + var(--i) * 110ms);
+@keyframes title-breath {
+  0%, 100% { opacity: 0.82; }
+  45% { opacity: 1; }
 }
 
-@keyframes title-surface {
-  from {
-    opacity: 0;
-    transform: translateY(0.18em);
-    filter: blur(14px);
-  }
-}
-
-@keyframes title-wave {
-  0% { transform: none; animation-timing-function: ease-out; }
-  4% { transform: translateY(-0.075em); animation-timing-function: ease-in-out; }
-  10% { transform: translateY(0.035em); animation-timing-function: ease-in-out; }
-  16% { transform: translateY(-0.012em); animation-timing-function: ease-in-out; }
-  22%, 100% { transform: none; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .title-letter,
-  .title-glyph {
-    animation: none;
-  }
+:root[data-motion='reduced'] .title-shadow {
+  animation: none;
 }
