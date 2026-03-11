@@ -1,70 +1,77 @@
-import { useSanityStore } from '../../state/sanity.store'
+import { useInvestigatorsStore } from '../../state/investigators.store'
+import { boutFromRoll, rollD10 } from '../../state/bout-table'
 import { useSessionLog } from '../investigations/useSessionLog'
-import type { MadnessType } from '../../shared/types/audio.types'
+import { BOUT_KINDS } from '../../shared/types/sanity.types'
+import type { BoutKind } from '../../shared/types/sanity.types'
 
-const MADNESS_TYPES: { type: MadnessType; label: string }[] = [
-  { type: 'paranoia', label: 'Paranoia' },
-  { type: 'blindness', label: 'Cegueira' },
-  { type: 'deafness', label: 'Surdez' },
-  { type: 'violence', label: 'Violência' },
-  { type: 'flight', label: 'Fuga' },
-  { type: 'catatonia', label: 'Catatonia' },
-  { type: 'hallucination', label: 'Alucinação' },
-  { type: 'amnesia', label: 'Amnésia' },
-  { type: 'phobia', label: 'Fobia' },
-  { type: 'hysteria', label: 'Histeria' }
-]
+const BOUT_LABELS: Record<BoutKind, string> = {
+  amnesia: 'Amnésia',
+  psychosomatic_disability: 'Deficiência psicossomática',
+  violence: 'Violência',
+  paranoia: 'Paranoia',
+  significant_person: 'Pessoa significativa',
+  faint: 'Desmaio',
+  flee: 'Fuga em pânico',
+  hysteria: 'Histeria',
+  phobia: 'Fobia',
+  mania: 'Mania'
+}
 
 /**
  * MadnessPanel — Gatilhos de "Surtos de Loucura" (Dentro do Controle de Sanidade)
  *
- * Triggers specific madness sonoscapes mapped to CoC 7e sanity rules.
- * Auto-Surto rolls from the 1d10 table; each result has its own audio signature.
- * Differentiates Temporary vs. Indefinite Madness (Sonic Scar).
+ * Starts and ends the bout of madness of each investigator who can have one,
+ * rolled on the 1D10 table or chosen by the Keeper.
  */
 export default function MadnessPanel() {
-  const { triggerMadness, clearMadness, activeMadness } = useSanityStore()
+  const investigators = useInvestigatorsStore((s) => s.investigators)
+  const dispatchSanity = useInvestigatorsStore((s) => s.dispatchSanity)
   const { log } = useSessionLog()
 
-  const handleAutoSurto = () => {
-    const roll = Math.floor(Math.random() * 10)
-    const madness = MADNESS_TYPES[roll]
-    triggerMadness(madness.type)
-    log('madness_triggered', { type: madness.type, mode: 'auto' })
-    // TODO: fire corresponding audio macro via AudioEngine
-  }
+  const startBout = (investigatorId: number, kind: BoutKind, mode: 'auto' | 'manual') => {
+    const before = useInvestigatorsStore.getState()
+    const rounds = rollD10()
+    dispatchSanity(investigatorId, { type: 'bout_started', kind, rounds })
+    if (useInvestigatorsStore.getState() === before) return
 
-  const handleSpecific = (type: MadnessType) => {
-    triggerMadness(type)
-    log('madness_triggered', { type, mode: 'manual' })
-    // TODO: fire corresponding audio macro
+    log('madness_triggered', { investigatorId, type: kind, rounds, mode })
+    // TODO: fire corresponding audio macro via AudioEngine
   }
 
   return (
     <div className="feature-madness">
       <h3>Surtos de Loucura</h3>
-      {activeMadness && (
-        <div className="active-madness">
-          Ativo: <strong>{activeMadness}</strong>
-          <button onClick={clearMadness}>Encerrar</button>
-        </div>
-      )}
+      {investigators
+        .filter((investigator) => investigator.status !== 'dead')
+        .map(({ id, character_name: name, mind: { phase } }) => {
+          if (phase.name === 'bout') {
+            return (
+              <div key={id} className="active-madness">
+                {name}: <strong>{BOUT_LABELS[phase.bout.kind]}</strong> (rodadas: {phase.bout.rounds})
+                <button type="button" onClick={() => dispatchSanity(id, { type: 'bout_ended' })}>
+                  Encerrar
+                </button>
+              </div>
+            )
+          }
+          if (phase.name !== 'bout_due' && phase.name !== 'latent') return null
 
-      <button className="auto-surto-btn" onClick={handleAutoSurto}>
-        Acesso de Loucura (1d10 Auto)
-      </button>
-
-      <div className="madness-grid">
-        {MADNESS_TYPES.map(({ type, label }) => (
-          <button
-            key={type}
-            className={`madness-btn ${activeMadness === type ? 'active' : ''}`}
-            onClick={() => handleSpecific(type)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+          return (
+            <div key={id} role="group" aria-label={name}>
+              <strong>{name}</strong>
+              <button type="button" className="auto-surto-btn" onClick={() => startBout(id, boutFromRoll(rollD10()), 'auto')}>
+                Acesso de Loucura (1d10)
+              </button>
+              <div className="madness-grid">
+                {BOUT_KINDS.map((kind) => (
+                  <button key={kind} type="button" className="madness-btn" onClick={() => startBout(id, kind, 'manual')}>
+                    {BOUT_LABELS[kind]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )
+        })}
       {/* TODO: Indefinite Madness / Sonic Scar panel, Focused Hallucination (headphones mode) */}
     </div>
   )
