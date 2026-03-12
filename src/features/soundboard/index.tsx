@@ -4,6 +4,8 @@ import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
 import { useSessionLog } from '../investigations/useSessionLog'
 import type { Asset } from '../../shared/types/investigation.types'
+import { filterByTag, tagFilters } from './tag-filter'
+import type { TagFilter } from './tag-filter'
 import './soundboard.css'
 
 /**
@@ -17,6 +19,7 @@ export default function Soundboard() {
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
   const [error, setError] = useState<string | null>(null)
+  const [selected, setSelected] = useState<TagFilter>('all')
 
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
@@ -34,8 +37,7 @@ export default function Soundboard() {
       return
     }
     void attempt(asset, async () => {
-      await AssetPlayer.startLoop(asset)
-      log('track_played', { assetId: asset.id, title: asset.title })
+      if (await AssetPlayer.startLoop(asset)) log('track_played', { assetId: asset.id, title: asset.title })
     })
   }
 
@@ -65,6 +67,8 @@ export default function Soundboard() {
   }
 
   const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
+  const filters = tagFilters(oneShots)
+  const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
 
   return (
     <div className="feature-soundboard">
@@ -75,17 +79,28 @@ export default function Soundboard() {
           {loopGroup('Música', 'music')}
           {loopGroup('Ambiente', 'ambience')}
         </section>
-        <section className="soundboard-grid" aria-label="Efeitos">
-          {oneShots.map((asset) => (
-            <button
-              key={asset.id}
-              className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
-              onClick={() => fire(asset)}
-            >
-              {asset.title}
-            </button>
-          ))}
-        </section>
+        <div>
+          {filters.length > 0 && (
+            <div className="soundboard-filters" role="group" aria-label="Filtrar efeitos por tag">
+              {filters.map(({ value, label }) => (
+                <button key={value} aria-pressed={filter === value} onClick={() => setSelected(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          <section className="soundboard-grid" aria-label="Efeitos">
+            {filterByTag(oneShots, filter).map((asset) => (
+              <button
+                key={asset.id}
+                className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
+                onClick={() => fire(asset)}
+              >
+                {asset.title}
+              </button>
+            ))}
+          </section>
+        </div>
       </div>
     </div>
   )
