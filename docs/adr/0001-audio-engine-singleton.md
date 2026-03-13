@@ -16,4 +16,5 @@ Ducking, sanidade, Mythos Meter e voz agem sobre os mesmos sons. Com contextos d
 
 - Um efeito entra no barramento com `AudioEngine.insertEffect`, que troca a rota direta até o `masterOutput` pela rota em série.
 - Música e ambiente tocam por elemento de mídia, com leitura parcial do arquivo: uma faixa de uma hora decodificada ocuparia mais de 1 GB. Efeitos e falas são decodificados em memória, para disparar sem atraso.
+- Um loop com corte é a exceção: se o arquivo tem até 10 minutos, ele é decodificado e só o trecho fica em memória, para recomeçar na amostra exata. Acima disso, continua por elemento de mídia.
 - Os arquivos chegam ao renderer por `tenebris-asset://asset/<id>`. O processo principal só serve arquivos cadastrados no banco, e o caminho nunca faz parte do endereço.

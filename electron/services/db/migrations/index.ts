@@ -53,7 +53,14 @@ const MIGRATIONS: string[] = [
     payload_json TEXT
   )`,
 
-  `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`
+  `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
+
+  `CREATE TABLE asset_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    UNIQUE(asset_id, tag)
+  )`
 ]
 
 export function runMigrations(db: Database.Database): void {
