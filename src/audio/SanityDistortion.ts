@@ -9,11 +9,11 @@ const TIME_CONSTANT = 0.5 // setTargetAtTime smoothing (avoids zipper noise)
  * Inserted on the ambientBus, in series:  ambientBus → filter → glitchGain
  * Whisper layer:                          whisperGain → madnessBus
  *
- * Thresholds (mapped from sanity.store):
- *   normal   (>50%) — clean audio, filter wide open
- *   stressed (>20%) — pitch drift + lowpass rolloff (~4kHz)
- *   broken   (>10%) — heavy lowpass (~800Hz) + oscillating gain (glitch)
- *   abyss    (≤10%) — extreme lowpass (~200Hz) + whisper layer at full
+ * Thresholds (in points; the rule is in state/group-sanity.ts):
+ *   normal   (50+)  — clean audio, filter wide open
+ *   stressed (20-49) — pitch drift + lowpass rolloff (~4kHz)
+ *   broken   (10-19)   — heavy lowpass (~800Hz) + oscillating gain (glitch)
+ *   abyss    (<10)   — extreme lowpass (~200Hz) + whisper layer at full
  */
 class SanityDistortionClass {
   private static instance: SanityDistortionClass
