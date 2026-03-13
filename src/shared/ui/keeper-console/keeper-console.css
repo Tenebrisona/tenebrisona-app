@@ -161,7 +161,7 @@
 }
 
 /* O anel já marca a aba ativa */
-.is-dock .console-item[aria-current] .console-string {
+.is-dock .console-item[aria-current] .console-wave {
   display: none;
 }
 
@@ -187,8 +187,8 @@
   transform: translate(-50%, 0);
 }
 
-/* Corda: --string-glow acompanha a energia da vibração */
-.console-string {
+/* Onda sonora: --wave-glow acompanha o volume dela */
+.console-wave {
   position: absolute;
   bottom: -1.65rem;
   left: 0;
@@ -198,37 +198,38 @@
   pointer-events: none;
 }
 
-.is-dock .console-string {
+.is-dock .console-wave {
   bottom: -1.5rem;
   left: 50%;
   width: 36px;
   transform: translateX(-50%);
 }
 
-.console-string path {
+.console-wave path {
   fill: none;
   stroke-linecap: round;
+  stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
 }
 
-.string-line {
+.wave-line {
   stroke: var(--color-brass-dim);
   stroke-width: 1.5;
   transition: stroke 220ms ease-out;
 }
 
-.string-halo {
+.wave-halo {
   stroke: rgb(232, 160, 70);
   stroke-width: 4;
-  opacity: calc(var(--string-glow, 0) * 0.3);
+  opacity: calc(var(--wave-glow, 0) * 0.3);
 }
 
-.string-halo.is-wide {
+.wave-halo.is-wide {
   stroke-width: 9;
-  opacity: calc(var(--string-glow, 0) * 0.13);
+  opacity: calc(var(--wave-glow, 0) * 0.13);
 }
 
-.console-item:is(:hover, :focus-visible) .string-line {
+.console-item:is(:hover, :focus-visible) .wave-line {
   stroke: var(--color-lamp);
 }
 

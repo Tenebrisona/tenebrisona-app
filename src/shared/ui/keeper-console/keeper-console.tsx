@@ -1,6 +1,6 @@
 import { motion } from 'motion/react';
 import type { CSSProperties, FocusEvent, ReactNode } from 'react';
-import PluckedString from './plucked-string';
+import SoundWave from './sound-wave';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -18,7 +18,7 @@ type KeeperConsoleProps = {
   /** null no menu principal; nos módulos, o console vira uma barra de ícones. */
   activeId: string | null;
   isReduced: boolean;
-  /** As cordas ficam frouxas até a abertura terminar. */
+  /** As linhas ficam frouxas até a abertura terminar. */
   isSlack: boolean;
   /** Opção apontada pelo cursor ou pelo foco, ou null. */
   onHighlight: (id: string | null) => void;
@@ -68,7 +68,7 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
                 <span className="console-description">{item.description}</span>
               </span>
             )}
-            <PluckedString isReduced={isReduced} isSlack={isSlack} />
+            <SoundWave isReduced={isReduced} isSlack={isSlack} />
           </span>
           {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
         </motion.button>

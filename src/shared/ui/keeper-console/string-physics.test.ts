@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { pluckVelocity, stepString, swing } from './string-physics'
+import { stepString, swing } from './string-physics'
 import type { StringState } from './string-physics'
 
 function run(start: StringState, rest: number, seconds: number, hertz: number): StringState {
@@ -8,7 +8,7 @@ function run(start: StringState, rest: number, seconds: number, hertz: number): 
   return state
 }
 
-const plucked = { offset: 0, velocity: pluckVelocity(5) }
+const plucked = { offset: 0, velocity: 235 }
 
 it('moves the same at any refresh rate', () => {
   const at60 = run(plucked, 0, 0.5, 60)
