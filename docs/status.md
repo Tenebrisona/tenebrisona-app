@@ -2,7 +2,7 @@
 
 Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrado e a próxima tarefa.
 
-**Última atualização:** 2026-12-23, após as regras de sanidade e surtos e o corte e as tags da biblioteca.
+**Última atualização:** 2026-12-23, após as regras de sanidade e surtos, o corte e as tags da biblioteca e a abertura cinematográfica.
 
 ## Módulos
 
@@ -19,10 +19,12 @@ Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrad
 
 ## Interface
 
-- A tela inicial se adapta ao tamanho da janela, funciona pelo teclado (Tab, Enter e Esc) e respeita a opção do sistema de reduzir movimento.
+- A tela inicial se adapta ao tamanho da janela e funciona pelo teclado (Tab, Enter e Esc). A abertura dura 3,1 s, qualquer clique ou tecla a acelera, e recarregar a página usa a versão curta.
+- Movimento: Configurações oferece Automático (padrão, segue o sistema), Completas e Reduzidas. Com os efeitos de animação do Windows desligados, o Automático deixa a tela parada. O CSS deve usar `data-motion` no `<html>`, não `prefers-reduced-motion`, para a escolha valer.
+- Fundo (`src/shared/ui/abyss/`): `Scene` é o único relógio da abertura, do fluido, da poeira e do título. Sem WebGL, ou se o contexto se perder, entra o fundo em Canvas 2D.
 - Cores e fontes ficam em variáveis no início de `src/shared/assets/styles/global.css`. As telas dos módulos ainda têm valores próprios e a fonte Courier New.
 - Modais usam `src/shared/ui/modal/`, sobre o `<dialog>` nativo. Com um modal aberto, Esc fecha só o modal.
-- Configurações mostra só um aviso de que ainda não há ajustes.
+- Configurações também mostra o motor gráfico em uso e os quadros por segundo. Ainda não tem áudio nem Spotify.
 
 ## Problemas conhecidos
 
