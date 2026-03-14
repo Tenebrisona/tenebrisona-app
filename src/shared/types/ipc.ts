@@ -8,7 +8,9 @@ import type { AppSettings } from './settings.types.js'
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
 export type AssetImport = Pick<Asset, 'title' | 'type'> & { file_path: string }
-export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume'>>
+/** The two cut points always travel together. `tags` replaces the whole list. */
+export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags'>> &
+  (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
 export type PlaylistInput = Omit<Playlist, 'id'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>

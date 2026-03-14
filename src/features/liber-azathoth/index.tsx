@@ -4,6 +4,9 @@ import { useAudioStore } from '../../state/audio.store'
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
+import { isTrimmed } from '../../shared/trim'
+import AssetEditorModal from './AssetEditorModal'
+import { formatTime } from './editor'
 import './library.css'
 
 const TYPE_LABELS: Record<AssetType, string> = {
@@ -17,6 +20,11 @@ const TYPE_OPTIONS = Object.entries(TYPE_LABELS).map(([value, label]) => (
 ))
 const EXTENSIONS = Object.keys(AUDIO_MIME_TYPES)
 
+function cutLabel({ start_ms, end_ms }: Asset): string {
+  const time = (ms: number) => formatTime(ms, { compact: true })
+  return `Corte: ${time(start_ms)} ${end_ms === null ? 'até o fim' : `a ${time(end_ms)}`}`
+}
+
 /**
  * Library — Liber Azathoth (Tela de Início)
  *
@@ -27,6 +35,7 @@ export default function Library() {
   const { assets, addAsset, updateAsset, removeAsset } = useAudioStore()
   const [importType, setImportType] = useState<AssetType>('music')
   const [error, setError] = useState<string | null>(null)
+  const [editing, setEditing] = useState<Asset | null>(null)
 
   const importFiles = async (files: File[]) => {
     setError(null)
@@ -85,64 +94,75 @@ export default function Library() {
   }
 
   return (
-    <div
-      className="feature-library"
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault()
-        void importFiles([...e.dataTransfer.files])
-      }}
-    >
-      <h2>Liber Azathoth</h2>
+    <>
+      <div
+        className="feature-library"
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          e.preventDefault()
+          void importFiles([...e.dataTransfer.files])
+        }}
+      >
+        <h2>Liber Azathoth</h2>
 
-      <div className="library-import">
-        <label>
-          Importar como{' '}
-          <select value={importType} onChange={(e) => setImportType(e.target.value as AssetType)}>
-            {TYPE_OPTIONS}
-          </select>
-        </label>
-        <label>
-          Escolha os arquivos ou arraste-os para cá{' '}
-          <input
-            type="file"
-            multiple
-            accept={EXTENSIONS.join(',')}
-            onChange={(e) => {
-              const files = [...(e.target.files ?? [])]
-              e.target.value = '' // lets the same file be chosen again
-              void importFiles(files)
-            }}
-          />
-        </label>
-      </div>
-
-      {error && <p className="library-error" role="alert">{error}</p>}
-
-      <ul className="library-list">
-        {assets.map((asset) => (
-          <li key={asset.id}>
-            <span className="library-title">{asset.title}</span>
-            <select
-              aria-label={`Tipo de ${asset.title}`}
-              value={asset.type}
-              onChange={(e) => changeType(asset, e.target.value as AssetType)}
-            >
+        <div className="library-import">
+          <label>
+            Importar como{' '}
+            <select value={importType} onChange={(e) => setImportType(e.target.value as AssetType)}>
               {TYPE_OPTIONS}
             </select>
+          </label>
+          <label>
+            Escolha os arquivos ou arraste-os para cá{' '}
             <input
-              type="range"
-              aria-label={`Volume de ${asset.title}`}
-              min={0}
-              max={1}
-              step={0.01}
-              value={asset.volume}
-              onChange={(e) => changeVolume(asset, Number(e.target.value))}
+              type="file"
+              multiple
+              accept={EXTENSIONS.join(',')}
+              onChange={(e) => {
+                const files = [...(e.target.files ?? [])]
+                e.target.value = '' // lets the same file be chosen again
+                void importFiles(files)
+              }}
             />
-            <button onClick={() => void remove(asset)}>Remover</button>
-          </li>
-        ))}
-      </ul>
-    </div>
+          </label>
+        </div>
+
+        {error && <p className="library-error" role="alert">{error}</p>}
+
+        <ul className="library-list">
+          {assets.map((asset) => (
+            <li key={asset.id}>
+              <div className="library-title">
+                <span>{asset.title}</span>
+                {isTrimmed(asset) && <span className="library-meta">{cutLabel(asset)}</span>}
+                {(asset.type === 'sfx' || asset.type === 'voice') && asset.tags.length > 0 && (
+                  <span className="library-meta">Tags: {asset.tags.join(', ')}</span>
+                )}
+              </div>
+              <select
+                aria-label={`Tipo de ${asset.title}`}
+                value={asset.type}
+                onChange={(e) => changeType(asset, e.target.value as AssetType)}
+              >
+                {TYPE_OPTIONS}
+              </select>
+              <input
+                type="range"
+                aria-label={`Volume de ${asset.title}`}
+                min={0}
+                max={1}
+                step={0.01}
+                value={asset.volume}
+                onChange={(e) => changeVolume(asset, Number(e.target.value))}
+              />
+              <button aria-label={`Editar ${asset.title}`} onClick={() => setEditing(asset)}>Editar</button>
+              <button onClick={() => void remove(asset)}>Remover</button>
+            </li>
+          ))}
+        </ul>
+      </div>
+      {/* Outside the drop zone, so files dropped on the editor are not imported. */}
+      {editing && <AssetEditorModal asset={editing} onClose={() => setEditing(null)} />}
+    </>
   )
 }

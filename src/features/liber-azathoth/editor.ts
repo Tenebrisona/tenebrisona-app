@@ -1,0 +1,73 @@
+import { MAX_TAGS, TAG_MAX_LENGTH, hasTag, normalizeTags } from '../../shared/tags'
+import { MIN_TRIM_MS } from '../../shared/trim'
+import type { Trim } from '../../shared/trim'
+
+/** Cut being edited, in milliseconds. Unlike a stored trim, the end is always a number. */
+export interface Cut {
+  start: number
+  end: number
+}
+
+export type CutSide = keyof Cut
+
+/** "m:ss,mmm", or "h:mm:ss,mmm" from one hour. `compact` drops trailing zeros, keeping one decimal. */
+export function formatTime(ms: number, { compact = false } = {}): string {
+  const total = Math.max(0, Math.round(ms))
+  const hours = Math.floor(total / 3_600_000)
+  const minutes = Math.floor(total / 60_000) % 60
+  const seconds = String(Math.floor(total / 1000) % 60).padStart(2, '0')
+  let fraction = String(total % 1000).padStart(3, '0')
+  if (compact) fraction = fraction.replace(/(?<=.)0+$/, '')
+  const clock = hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}` : String(minutes)
+  return `${clock}:${seconds},${fraction}`
+}
+
+/** Reads "h:mm:ss", "m:ss" or plain seconds, with "," or "." before the fraction. */
+export function parseTime(text: string): number | null {
+  const match = /^(?:(?:(\d+):)?(\d+):)?(\d+)(?:[.,](\d{1,3}))?$/.exec(text.trim())
+  if (!match) return null
+  const [, hours, minutes, seconds, fraction = ''] = match
+  if (minutes !== undefined && Number(seconds) >= 60) return null
+  if (hours !== undefined && Number(minutes) >= 60) return null
+  const whole = Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds)
+  return whole * 1000 + Number(fraction.padEnd(3, '0'))
+}
+
+/** The stored cut inside a file of this length; the whole file if too little would be left. */
+export function toCut({ start_ms, end_ms }: Trim, duration: number): Cut {
+  const end = Math.min(end_ms ?? duration, duration)
+  const start = Math.max(0, start_ms)
+  return end - start >= MIN_TRIM_MS ? { start, end } : { start: 0, end: duration }
+}
+
+export function toTrim({ start, end }: Cut, duration: number): Trim {
+  return { start_ms: start, end_ms: end >= duration ? null : end }
+}
+
+/** The values one handle can take without crossing the other. */
+export function cutRange(cut: Cut, side: CutSide, duration: number): { min: number; max: number } {
+  return side === 'start'
+    ? { min: 0, max: Math.max(0, cut.end - MIN_TRIM_MS) }
+    : { min: Math.min(duration, cut.start + MIN_TRIM_MS), max: duration }
+}
+
+export function moveHandle(cut: Cut, side: CutSide, value: number, duration: number): Cut {
+  const { min, max } = cutRange(cut, side, duration)
+  return { ...cut, [side]: Math.round(Math.min(max, Math.max(min, value))) }
+}
+
+/** Adds the comma-separated tags in `text`, or explains why it cannot. */
+export function addTags(
+  current: readonly string[],
+  text: string,
+  known: readonly string[]
+): { tags: string[] } | { error: string } {
+  const added = normalizeTags(text.split(','), known).filter((tag) => !hasTag({ tags: current }, tag))
+  if (added.some((tag) => tag.length > TAG_MAX_LENGTH)) {
+    return { error: `Cada tag pode ter no máximo ${TAG_MAX_LENGTH} caracteres.` }
+  }
+  if (current.length + added.length > MAX_TAGS) {
+    return { error: `Cada som pode ter no máximo ${MAX_TAGS} tags.` }
+  }
+  return { tags: [...current, ...added] }
+}

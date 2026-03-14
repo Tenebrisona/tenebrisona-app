@@ -52,6 +52,51 @@ describe('asset channels', () => {
     expect(() => invoke('asset:update', '1 OR 1=1', { volume: 1 })).toThrow('id')
   })
 
+  it('saves, moves and clears the cut without touching other fields', () => {
+    const { id } = create()
+    invoke('asset:update', id, { start_ms: 1500, end_ms: 4000 })
+    expect(AssetRepo.getById(id)).toMatchObject({ title: 'Chuva', volume: 1, start_ms: 1500, end_ms: 4000 })
+    invoke('asset:update', id, { volume: 0.5 })
+    expect(AssetRepo.getById(id)).toMatchObject({ volume: 0.5, start_ms: 1500, end_ms: 4000 })
+    invoke('asset:update', id, { start_ms: 0, end_ms: null })
+    expect(AssetRepo.getById(id)).toMatchObject({ start_ms: 0, end_ms: null })
+  })
+
+  it('rejects an invalid cut', () => {
+    const { id } = create()
+    expect(() => invoke('asset:update', id, { start_ms: 4000, end_ms: 1500 })).toThrow('end_ms')
+    expect(() => invoke('asset:update', id, { start_ms: -1, end_ms: null })).toThrow('start_ms')
+    expect(() => invoke('asset:update', id, { start_ms: 1.5, end_ms: null })).toThrow('start_ms')
+    expect(() => invoke('asset:update', id, { start_ms: 100 })).toThrow('end_ms')
+    expect(() => invoke('asset:update', id, { end_ms: 100 })).toThrow('start_ms')
+  })
+
+  it('replaces the tags only when they are sent, and returns them with the asset', () => {
+    const { id } = create()
+    expect(AssetRepo.getById(id)?.tags).toEqual([])
+    invoke('asset:update', id, { tags: ['Tiros', ' tiros ', 'Armas'] })
+    invoke('asset:update', id, { volume: 0.5 })
+    expect(invoke('asset:getAll')).toMatchObject([{ id, volume: 0.5, tags: ['Tiros', 'Armas'] }])
+    invoke('asset:update', id, { tags: [] })
+    expect(AssetRepo.getById(id)?.tags).toEqual([])
+  })
+
+  it('rejects invalid tags and keeps the previous ones', () => {
+    const { id } = create()
+    invoke('asset:update', id, { tags: ['Tiros'] })
+    expect(() => invoke('asset:update', id, { tags: 'Tiros' })).toThrow('tags')
+    expect(() => invoke('asset:update', id, { tags: [1] })).toThrow('tag')
+    expect(() => invoke('asset:update', id, { tags: ['x'.repeat(31)] })).toThrow('tag')
+    expect(AssetRepo.getById(id)?.tags).toEqual(['Tiros'])
+  })
+
+  it('deletes the tags with the asset', () => {
+    const { id } = create()
+    invoke('asset:update', id, { tags: ['Tiros'] })
+    invoke('asset:delete', id)
+    expect(connection.db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
+  })
+
   it('does not import a file that is not audio', async () => {
     await expect(invoke('asset:import', { title: 'x', type: 'sfx', file_path: import.meta.filename })).rejects.toThrow()
     expect(AssetRepo.getAll()).toEqual([])
