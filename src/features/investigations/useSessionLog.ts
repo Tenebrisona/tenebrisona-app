@@ -6,14 +6,12 @@ import type { SessionEventType } from '../../shared/types/investigation.types'
 /**
  * useSessionLog — provides log(eventType, payload?) helper for any feature.
  *
- * Adds events to the in-memory store and auto-flushes to SQLite in batches of 10.
- * On unmount (session end), flushes any remaining pending events.
+ * Events are saved to SQLite in batches of 10, when the screen that uses this
+ * hook closes, and when the app closes (see App.tsx).
  */
 export function useSessionLog() {
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation)
   const addEntry = useSessionLogStore((s) => s.addEntry)
-  const flushBatch = useSessionLogStore((s) => s.flushBatch)
-  const clearPending = useSessionLogStore((s) => s.clearPending)
 
   const log = useCallback(
     (eventType: SessionEventType, payload?: object) => {
@@ -23,16 +21,7 @@ export function useSessionLog() {
     [activeInvestigation, addEntry]
   )
 
-  // Flush remaining events when session ends / component unmounts
-  useEffect(() => {
-    return () => {
-      const batch = flushBatch()
-      if (batch.length > 0) {
-        window.api.logEvent(batch)
-        clearPending()
-      }
-    }
-  }, [flushBatch, clearPending])
+  useEffect(() => () => void useSessionLogStore.getState().flush(), [])
 
   return { log }
 }

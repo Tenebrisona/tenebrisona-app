@@ -11,6 +11,7 @@ import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
 import { registerSettingsHandlers } from './ipc/settings.ipc.js';
+import { guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { registerSpotifyHandlers } from './ipc/spotify.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -59,6 +60,7 @@ function createWindow(): void {
   // Without a page there is no first paint: show the window so the failure is visible
   window.webContents.once('did-fail-load', () => window.show());
 
+  guardWindowClose(window);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

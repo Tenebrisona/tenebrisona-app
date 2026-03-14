@@ -7,6 +7,7 @@ import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import Investigations from './features/investigations/index.tsx'; 
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
+import { useSessionLogStore } from './features/investigations/session-log.store.ts';
 import Library from './features/liber-azathoth/index.tsx';
 import Settings from './features/settings/index.tsx';
 import Soundboard from './features/soundboard/index.tsx';
@@ -79,6 +80,8 @@ function App() {
       node.removeAttribute('style');
     };
   }, [scene, isIntroPlaying]);
+
+  useEffect(() => window.api.onBeforeClose(() => useSessionLogStore.getState().flush()), []);
 
   useEffect(() => {
     window.api.getAllAssets().then(setAssets);
