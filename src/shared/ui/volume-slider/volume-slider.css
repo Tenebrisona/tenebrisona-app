@@ -1,0 +1,25 @@
+.volume-slider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.volume-slider input {
+  flex: 1;
+  min-width: 4rem;
+  min-height: 1.5rem;
+  accent-color: var(--color-brass);
+}
+
+.volume-slider input:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 2px;
+}
+
+.volume-slider output {
+  min-width: 4ch;
+  color: var(--color-bone-dim);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

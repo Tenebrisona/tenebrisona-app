@@ -16,7 +16,8 @@
     "dist:win": "npm run transpile:electron && npm run build && electron-builder --win --x64",
     "dist:linux": "npm run transpile:electron && npm run build && electron-builder --linux --x64",
     "typecheck": "tsc -b && tsc -p electron/tsconfig.json --noEmit",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "e2e": "npm run transpile:electron && node --test --test-concurrency=1 \"e2e/*.e2e.mjs\""
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",

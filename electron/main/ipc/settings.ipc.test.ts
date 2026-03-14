@@ -23,19 +23,29 @@ beforeEach(() => {
 })
 
 it('follows the system until the user chooses', () => {
-  expect(invoke('settings:get')).toEqual({ motion: 'auto' })
+  expect(invoke('settings:get')).toEqual({ motion: 'auto', masterVolume: 1 })
+})
+
+it('keeps the general volume', () => {
+  invoke('settings:update', { masterVolume: 0 })
+  expect(invoke('settings:get')).toMatchObject({ masterVolume: 0 })
+  for (const masterVolume of [1.01, -1, NaN, '1']) {
+    expect(() => invoke('settings:update', { masterVolume })).toThrow('masterVolume')
+  }
+  connection.db.prepare("UPDATE settings SET value = 'loud' WHERE key = 'masterVolume'").run()
+  expect(invoke('settings:get')).toMatchObject({ masterVolume: 1 })
 })
 
 it('keeps the last choice', () => {
   invoke('settings:update', { motion: 'full' })
   invoke('settings:update', { motion: 'reduced' })
   invoke('settings:update', {})
-  expect(invoke('settings:get')).toEqual({ motion: 'reduced' })
+  expect(invoke('settings:get')).toMatchObject({ motion: 'reduced' })
 })
 
 it('rejects unknown values and ignores one already stored', () => {
   expect(() => invoke('settings:update', { motion: 'fast' })).toThrow('motion')
   expect(() => invoke('settings:update', null)).toThrow('settings')
   connection.db.prepare("INSERT INTO settings (key, value) VALUES ('motion', 'fast')").run()
-  expect(invoke('settings:get')).toEqual({ motion: 'auto' })
+  expect(invoke('settings:get')).toMatchObject({ motion: 'auto' })
 })
