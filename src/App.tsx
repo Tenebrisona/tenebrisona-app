@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import Abyss from './shared/ui/abyss/abyss.tsx';
 import { Scene } from './shared/ui/abyss/scene.ts';
@@ -9,6 +9,8 @@ import Investigations from './features/investigations/index.tsx';
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
 import { useSessionLogStore } from './features/investigations/session-log.store.ts';
 import Library from './features/liber-azathoth/index.tsx';
+import DatabaseAlert from './shared/ui/database-alert/database-alert.tsx';
+import type { DatabaseFailure } from './shared/types/ipc.ts';
 import Settings from './features/settings/index.tsx';
 import Soundboard from './features/soundboard/index.tsx';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
@@ -41,7 +43,8 @@ function App() {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
   const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
-  const setAssets = useAudioStore((s) => s.setAssets);
+  const loadAssets = useAudioStore((s) => s.loadAssets);
+  const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isAnythingPlaying = usePlayingIds().size > 0;
 
   const isReduced = useMotionStore(selectIsReduced);
@@ -88,9 +91,13 @@ function App() {
 
   useEffect(() => window.api.onBeforeClose(() => useSessionLogStore.getState().flush()), []);
 
-  useEffect(() => {
-    window.api.getAllAssets().then(setAssets);
-  }, [setAssets]);
+  const loadData = useCallback(async () => {
+    setDatabaseFailure(await window.api.checkDatabase());
+    await loadAssets();
+  }, [loadAssets]);
+
+  // eslint-disable-next-line react-hooks/set-state-in-effect -- it only sets the state after the answer arrives
+  useEffect(() => void loadData(), [loadData]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -194,6 +201,8 @@ function App() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {databaseFailure && <DatabaseAlert failure={databaseFailure} onRetry={() => void loadData()} />}
 
       {/* O som continua ao trocar de tela, então o controle fica sempre à mão */}
       {isAnythingPlaying && (

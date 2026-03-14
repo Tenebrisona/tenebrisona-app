@@ -5,11 +5,12 @@ export type SessionMode = 'prep' | 'live'
 
 interface AudioState {
   assets: Asset[]
+  assetsStatus: 'loading' | 'ready' | 'error'
   playlists: Playlist[]
   activePlaylist: Playlist | null
   sessionMode: SessionMode
 
-  setAssets: (assets: Asset[]) => void
+  loadAssets: () => Promise<void>
   addAsset: (asset: Asset) => void
   updateAsset: (id: number, data: Partial<Asset>) => void
   removeAsset: (id: number) => void
@@ -21,11 +22,20 @@ interface AudioState {
 
 export const useAudioStore = create<AudioState>((set) => ({
   assets: [],
+  assetsStatus: 'loading',
   playlists: [],
   activePlaylist: null,
   sessionMode: 'prep',
 
-  setAssets: (assets) => set({ assets }),
+  loadAssets: async () => {
+    set({ assetsStatus: 'loading' })
+    try {
+      set({ assets: await window.api.getAllAssets(), assetsStatus: 'ready' })
+    } catch (error) {
+      console.error('Could not load the library', error)
+      set({ assetsStatus: 'error' })
+    }
+  },
   addAsset: (asset) => set((state) => ({ assets: [...state.assets, asset] })),
   updateAsset: (id, data) =>
     set((state) => ({ assets: state.assets.map((a) => (a.id === id ? { ...a, ...data } : a)) })),

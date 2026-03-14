@@ -75,22 +75,26 @@ const MIGRATIONS: string[] = [
   )`
 ]
 
-export function runMigrations(db: Database.Database): void {
+export const LATEST_VERSION = MIGRATIONS.length - 1
+
+/** The last migration applied, or null in a new database. */
+export function appliedVersion(db: Database.Database): number | null {
+  const isTracked = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_migrations'").get()
+  if (!isTracked) return null
+  return db.prepare('SELECT MAX(version) FROM _migrations').pluck().get() as number | null
+}
+
+export function runMigrations(db: Database.Database, until = LATEST_VERSION): void {
   db.exec(`CREATE TABLE IF NOT EXISTS _migrations (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     version INTEGER NOT NULL UNIQUE,
     applied_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`)
 
-  const appliedRow = db.prepare('SELECT MAX(version) as v FROM _migrations').get() as {
-    v: number | null
-  }
-  const applied = appliedRow.v ?? -1
-
   // One transaction per version: a failure never leaves a change without its record.
   const apply = db.transaction((version: number) => {
     db.exec(MIGRATIONS[version])
     db.prepare('INSERT INTO _migrations (version) VALUES (?)').run(version)
   })
-  for (let i = applied + 1; i < MIGRATIONS.length; i++) apply(i)
+  for (let i = (appliedVersion(db) ?? -1) + 1; i <= until; i++) apply(i)
 }
