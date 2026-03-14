@@ -1,0 +1,203 @@
+/**
+ * Drives the real app over the DevTools protocol, with no extra dependency.
+ * Each run uses its own data folder, never the user's, and the sound is muted.
+ */
+import { spawn, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+
+const root = join(import.meta.dirname, '..')
+const electronPath = createRequire(import.meta.url)('electron')
+const BASE_URL = 'http://localhost:6767'
+
+export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
+export const removeDir = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+
+/** The Vite server is what lets a test import the app's own modules. */
+export async function startVite() {
+  const { createServer } = await import('vite')
+  const server = await createServer({ root, logLevel: 'error' })
+  await server.listen()
+  return server
+}
+
+export async function waitFor(check, message, timeout = 10_000) {
+  const deadline = Date.now() + timeout
+  let last
+  while (Date.now() < deadline) {
+    try {
+      const value = await check()
+      if (value) return value
+    } catch (error) {
+      last = error
+    }
+    await sleep(50)
+  }
+  throw new Error(`Timed out: ${message}`, { cause: last })
+}
+
+export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
+  const child = spawn(
+    electronPath,
+    [root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
+      '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream'],
+    { cwd: root, env: { ...process.env, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] }
+  )
+  const output = []
+  const exited = new Promise((resolve) => child.once('exit', resolve))
+  const port = await new Promise((resolve, reject) => {
+    const read = (chunk) => {
+      output.push(String(chunk))
+      const match = /DevTools listening on ws:\/\/[^:]+:(\d+)/.exec(output.join(''))
+      if (match) resolve(Number(match[1]))
+    }
+    child.stdout.on('data', read)
+    child.stderr.on('data', read)
+    exited.then(() => reject(new Error(`The app closed before it opened:\n${output.join('')}`)))
+  })
+
+  const target = await waitFor(async () => {
+    const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
+    return targets.find(({ type, url }) => type === 'page' && url.startsWith(BASE_URL))
+  }, 'the window did not open', 20_000)
+
+  const socket = new WebSocket(target.webSocketDebuggerUrl)
+  await new Promise((resolve, reject) => {
+    socket.addEventListener('open', resolve, { once: true })
+    socket.addEventListener('error', reject, { once: true })
+  })
+  const calls = new Map()
+  /** Errors and warnings of the page. */
+  const problems = []
+  let lastId = 0
+  socket.addEventListener('message', ({ data }) => {
+    const { id, method, params, result, error } = JSON.parse(data)
+    if (id) {
+      const { resolve, reject } = calls.get(id)
+      calls.delete(id)
+      if (error) reject(new Error(error.message))
+      else resolve(result)
+    } else if (method === 'Runtime.exceptionThrown') {
+      problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
+    } else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) {
+      problems.push(params.args.map((arg) => arg.description ?? arg.value).join(' '))
+    }
+  })
+  const send = (method, params = {}) =>
+    new Promise((resolve, reject) => {
+      const id = ++lastId
+      calls.set(id, { resolve, reject })
+      socket.send(JSON.stringify({ id, method, params }))
+    })
+
+  /** Runs an async function in the page. Arguments and result travel as JSON. */
+  const evaluate = async (fn, ...args) => {
+    const { result, exceptionDetails } = await send('Runtime.evaluate', {
+      expression: `(${fn})(...${JSON.stringify(args)})`,
+      awaitPromise: true,
+      returnByValue: true
+    })
+    if (exceptionDetails) throw new Error(exceptionDetails.exception?.description ?? exceptionDetails.text)
+    return result.value
+  }
+
+  await send('Runtime.enable')
+  await send('Page.enable')
+  await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', 20_000)
+
+  /** Finds a visible control by its accessible name, inside an optional container. */
+  const locate = (name, within = 'body') =>
+    evaluate((name, within) => {
+      const open = document.querySelector('dialog[open]')
+      const scope = open ?? document.querySelector(within)
+      const label = (node) => (node.getAttribute('aria-label') ?? node.textContent).replace(/\s+/g, ' ').trim()
+      const all = [...(scope?.querySelectorAll('button, a, [role=slider], input, select') ?? [])]
+      const node = all.find((item) => label(item) === name) ?? all.find((item) => label(item).includes(name))
+      if (!node || node.disabled) return null
+      node.scrollIntoView({ block: 'center' })
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return width > 0 ? { x: x + width / 2, y: y + height / 2 } : null
+    }, name, within)
+
+  const clickAt = async ({ x, y }) => {
+    const event = { x, y, button: 'left', clickCount: 1 }
+    await send('Input.dispatchMouseEvent', { ...event, type: 'mousePressed' })
+    await send('Input.dispatchMouseEvent', { ...event, type: 'mouseReleased' })
+  }
+
+  const app = {
+    evaluate, send, problems, output,
+    waitForText: (text, timeout) =>
+      waitFor(() => evaluate((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), text), `text "${text}"`, timeout),
+    clickAt,
+    click: async (name, within) => clickAt(await waitFor(() => locate(name, within), `control "${name}"`)),
+    press: async (key, code = key, keyCode = 0) => {
+      const event = { key, code, windowsVirtualKeyCode: keyCode, ...(key.length === 1 && { text: key }) }
+      await send('Input.dispatchKeyEvent', { ...event, type: 'keyDown' })
+      await send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' })
+    },
+    /** Types over the current value of a field, found by selector. */
+    fill: async (selector, value) => {
+      await waitFor(() => evaluate((selector) => {
+        const node = document.querySelector(selector)
+        node?.focus()
+        node?.select?.()
+        return node !== null
+      }, selector), `field ${selector}`)
+      await send('Input.insertText', { text: String(value) })
+    },
+    screenshot: async (path) => {
+      const { data } = await send('Page.captureScreenshot', { format: 'png' })
+      writeFileSync(path, Buffer.from(data, 'base64'))
+    },
+    /** Closes the window the way a user does, so the app can save. */
+    close: async () => {
+      send('Page.close').catch(() => {})
+      const isClosed = await Promise.race([exited.then(() => true), sleep(8000, false)])
+      socket.close()
+      if (!isClosed) {
+        kill(child)
+        throw new Error('The app did not close')
+      }
+    },
+    kill: () => {
+      socket.close()
+      kill(child)
+      return exited
+    }
+  }
+  return app
+}
+
+/** Ends only the process that this file started, with its children. */
+function kill(child) {
+  if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f'])
+  else child.kill('SIGKILL')
+}
+
+/** A 16-bit stereo WAV with a sine wave. */
+export function writeTone(path, { seconds, frequency = 220, amplitude = 0.5, sampleRate = 48_000 }) {
+  const frames = Math.round(seconds * sampleRate)
+  const data = Buffer.alloc(44 + frames * 4)
+  data.write('RIFF', 0)
+  data.writeUInt32LE(36 + frames * 4, 4)
+  data.write('WAVEfmt ', 8)
+  data.writeUInt32LE(16, 16)
+  data.writeUInt16LE(1, 20)
+  data.writeUInt16LE(2, 22)
+  data.writeUInt32LE(sampleRate, 24)
+  data.writeUInt32LE(sampleRate * 4, 28)
+  data.writeUInt16LE(4, 32)
+  data.writeUInt16LE(16, 34)
+  data.write('data', 36)
+  data.writeUInt32LE(frames * 4, 40)
+  const samples = new Int16Array(data.buffer, data.byteOffset + 44, frames * 2)
+  for (let i = 0; i < frames; i++) {
+    samples[i * 2] = samples[i * 2 + 1] = Math.sin((2 * Math.PI * frequency * i) / sampleRate) * amplitude * 32767
+  }
+  writeFileSync(path, data)
+}

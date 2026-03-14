@@ -11,6 +11,11 @@
   border: 2px dashed #5a4b3c;
 }
 
+.library-import .library-hint {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .library-error {
   padding: 0.6rem 0.8rem;
   border: 1px solid #a65b45;

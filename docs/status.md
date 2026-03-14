@@ -6,13 +6,13 @@
 
 - [x] 1. Timeline com o horário real de cada evento
 - [x] 2. Timeline salva ao fechar o app, com nova tentativa quando um lote falha
-- [ ] 3. Efeitos longos: limite de 10 min e latência dos maiores que 30 s
+- [x] 3. Efeitos: limite de 10 min, cache de 256 MB e decodificação antecipada (60 s: de ~150 para ~10 ms por disparo; 300 s: de ~800 para ~9 ms)
 - [ ] 4. Limitador na saída, volume geral e volume por loop
 - [ ] 5. Migração com backup e erro visível de banco ilegível
 - [ ] 6. Clique fora, instância única, duplicados, confirmação ao remover, Spotify legado, fundo pausado
 - [ ] 7. CI, `README.md` e `CLAUDE.md`
 
-**Próximo:** item 3, em `src/audio/AssetPlayer.ts` e `src/features/liber-azathoth/index.tsx`.
+**Próximo:** item 4, em `src/audio/AudioEngine.ts` e `src/features/soundboard/index.tsx`.
 **Depois:** Fase 2 (persistência dos investigadores), 3 (tela de sessão), 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
 
 ## Ainda quebrado

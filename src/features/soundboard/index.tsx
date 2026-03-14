@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AssetPlayer } from '../../audio/AssetPlayer'
+import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
@@ -23,12 +24,21 @@ export default function Soundboard() {
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
+  useEffect(() => {
+    void AssetPlayer.preload(assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice'))
+    return () => AssetPlayer.cancelPreload()
+  }, [assets])
+
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
     try {
       await play()
     } catch (cause) {
       console.error('[Soundboard]', cause)
+      if (cause instanceof EffectTooLongError) {
+        setError(`"${asset.title}" passa de 10 minutos e não pode tocar como efeito. Mude o tipo para Música ou Ambiente no Liber Azathoth.`)
+        return
+      }
       setError(`Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
     }
   }
