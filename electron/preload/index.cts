@@ -43,13 +43,6 @@ const api: TenebrisonaAPI = {
   // --- Audio ---
   downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
 
-  // --- Spotify ---
-  loginSpotify: () => ipcRenderer.invoke('spotify:login'),
-  searchSpotify: (query) => ipcRenderer.invoke('spotify:search', query),
-  onSpotifyToken: (cb) => {
-    ipcRenderer.on('spotify:token', (_event, token: string) => cb(token))
-  },
-
   // --- Lifecycle ---
   onBeforeClose: (save) => {
     const listener = () => {

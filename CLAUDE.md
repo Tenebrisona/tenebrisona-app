@@ -13,10 +13,9 @@ App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 1
 electron/
   main/         janela, ciclo de vida e handlers IPC (main/ipc/)
   preload/      implementa o contrato TenebrisonaAPI
-  services/     SQLite (services/db/), yt-dlp, login do Spotify
+  services/     SQLite (services/db/), yt-dlp
 src/
   audio/        AudioEngine, barramentos e efeitos
-  spotify/      integração com o Spotify
   state/        estado do jogo e stores compartilhados
   features/     um diretório por módulo do produto
   shared/       types/, ui/, assets/
@@ -51,7 +50,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 ## Convenções
 
-- Uma feature pode importar de `audio/`, `state/`, `spotify/` e `shared/`. Entre features, evite; a exceção atual é `useSessionLog`.
+- Uma feature pode importar de `audio/`, `state/` e `shared/`. Entre features, evite; a exceção atual é `useSessionLog`.
 - `shared/` não importa de nenhuma outra pasta de `src/`.
 - Em `electron/`, imports relativos terminam em `.js` (ESM com `nodenext`), e `__dirname` não existe. O preload é CommonJS (`.cts`).
 - Tipos usados pelos dois lados ficam em `src/shared/types/` e também importam com `.js`.

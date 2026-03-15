@@ -66,17 +66,7 @@ O banco `tenebrisona.db` fica em `%APPDATA%\tenebrisona-app`. Para fazer backup,
 
 ### Spotify
 
-A integração ainda não está pronta: não há tela de login, e o endereço de retorno usado no código (`localhost`) não é aceito pelo Spotify. O plano está no [ADR 0003](docs/adr/0003-spotify-and-local-audio.md).
-
-O código atual lê `SPOTIFY_CLIENT_ID` e `SPOTIFY_CLIENT_SECRET` do ambiente do terminal. O app **não carrega arquivos `.env`**. Para trabalhar nessa parte, defina as variáveis antes de iniciar:
-
-```powershell
-$env:SPOTIFY_CLIENT_ID = "seu-client-id"
-$env:SPOTIFY_CLIENT_SECRET = "seu-client-secret"
-npm run dev
-```
-
-Nunca versione essas credenciais. O login planejado usa PKCE e dispensa o client secret.
+A integração ainda não existe. O plano está no [ADR 0003](docs/adr/0003-spotify-and-local-audio.md): login com PKCE, sem client secret, e tokens só no processo principal.
 
 ### Download de áudio
 
