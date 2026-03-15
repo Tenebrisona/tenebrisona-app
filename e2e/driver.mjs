@@ -48,7 +48,11 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   )
   const output = []
   const exited = new Promise((resolve) => child.once('exit', resolve))
-  const port = await new Promise((resolve, reject) => {
+  const failsIfClosed = exited.then(() => {
+    throw new Error(`The app closed before it opened:\n${output.join('')}`)
+  })
+  failsIfClosed.catch(() => {}) // after it opens, closing is normal
+  const port = await Promise.race([failsIfClosed, new Promise((resolve) => {
     const read = (chunk) => {
       output.push(String(chunk))
       const match = /DevTools listening on ws:\/\/[^:]+:(\d+)/.exec(output.join(''))
@@ -56,13 +60,12 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
     }
     child.stdout.on('data', read)
     child.stderr.on('data', read)
-    exited.then(() => reject(new Error(`The app closed before it opened:\n${output.join('')}`)))
-  })
+  })])
 
-  const target = await waitFor(async () => {
+  const target = await Promise.race([failsIfClosed, waitFor(async () => {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
     return targets.find(({ type, url }) => type === 'page' && url.startsWith(BASE_URL))
-  }, 'the window did not open', 20_000)
+  }, 'the window did not open', 20_000)])
 
   const socket = new WebSocket(target.webSocketDebuggerUrl)
   await new Promise((resolve, reject) => {

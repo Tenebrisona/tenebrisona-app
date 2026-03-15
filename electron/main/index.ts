@@ -17,6 +17,10 @@ import { guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 
+// Duas cópias abertas tocariam ao mesmo tempo e disputariam o banco
+const isFirstInstance = app.requestSingleInstanceLock();
+if (!isFirstInstance) app.quit();
+
 registerAssetScheme();
 
 // Mantemos a referência da janela principal globalmente
@@ -80,8 +84,15 @@ function createWindow(): void {
   }
 }
 
+app.on('second-instance', () => {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+});
+
 // Ciclo de Vida do App
-app.whenReady().then(() => {
+if (isFirstInstance) app.whenReady().then(() => {
   // Define o ID do app no Windows (o mesmo appId do electron-builder.json)
   electronApp.setAppUserModelId('com.tenebrisona.app');
 
