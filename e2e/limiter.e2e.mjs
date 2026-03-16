@@ -48,7 +48,8 @@ test('two loud effects over an ambience do not clip', async () => {
   const peaks = await app.evaluate(async (dir) => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { AssetPlayer } = await import('/src/audio/AssetPlayer.ts')
-    const add = (title, type) => window.api.importAsset({ title, type, file_path: `${dir}/${title}.wav` })
+    const add = async (title, type) =>
+      (await window.api.importAsset({ title, type, file_path: `${dir}/${title}.wav` })).asset
     const [a, b, c] = [await add('a', 'sfx'), await add('b', 'sfx'), await add('c', 'ambience')]
     const watch = (node) => {
       const analyser = new AnalyserNode(AudioEngine.ctx, { fftSize: 32_768 })

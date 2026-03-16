@@ -20,6 +20,15 @@ export const AssetRepo = {
     return row && toAsset(row)
   },
 
+  /** The path must already be resolved. On Windows, it may differ only in letter case. */
+  getByPath(filePath: string): Asset | undefined {
+    const collation = process.platform === 'win32' ? 'COLLATE NOCASE' : ''
+    const row = getDb().prepare(`${SELECT_ASSET} WHERE a.file_path = ? ${collation} LIMIT 1`).get(filePath) as
+      | AssetRow
+      | undefined
+    return row && toAsset(row)
+  },
+
   create(data: Pick<Asset, 'title' | 'type' | 'file_path'>): Asset {
     const result = getDb()
       .prepare('INSERT INTO assets (title, type, file_path) VALUES (?, ?, ?)')

@@ -1,6 +1,10 @@
 import Database from 'better-sqlite3'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
+import type { ImportResult } from '../../../src/shared/types/ipc.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const { handlers, connection } = vi.hoisted(() => ({
@@ -95,6 +99,23 @@ describe('asset channels', () => {
     invoke('asset:update', id, { tags: ['Tiros'] })
     invoke('asset:delete', id)
     expect(connection.db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
+  })
+
+  it('imports the same file only once, however its path is written', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'tenebrisona-import-'))
+    const file = join(dir, 'Chuva.mp3')
+    writeFileSync(file, '')
+    const add = (file_path: string, title: string) =>
+      invoke('asset:import', { title, type: 'sfx', file_path }) as Promise<ImportResult>
+    try {
+      const [first, second] = await Promise.all([add(file, 'A'), add(join(dir, 'x', '..', 'Chuva.mp3'), 'B')])
+      expect([first.isNew, second.isNew]).toEqual([true, false])
+      expect(second.asset).toEqual(first.asset)
+      if (process.platform === 'win32') expect((await add(file.toUpperCase(), 'C')).isNew).toBe(false)
+      expect(AssetRepo.getAll()).toHaveLength(1)
+    } finally {
+      rmSync(dir, { recursive: true })
+    }
   })
 
   it('does not import a file that is not audio', async () => {
