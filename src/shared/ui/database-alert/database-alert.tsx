@@ -16,7 +16,7 @@ type DatabaseAlertProps = {
 
 export default function DatabaseAlert({ failure, onRetry }: DatabaseAlertProps) {
   return (
-    <div className="database-alert" role="alert" onClick={(e) => e.stopPropagation()}>
+    <div className="database-alert" role="alert">
       <h2>Não foi possível abrir o banco de dados</h2>
       <p>{EXPLANATIONS[failure.reason]} Enquanto isso, nada será salvo.</p>
       <dl>

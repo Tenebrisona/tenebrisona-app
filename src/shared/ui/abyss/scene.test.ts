@@ -69,6 +69,25 @@ it('shows the settled picture without any loop when motion is reduced', () => {
   expect(requests.size + listeners.size).toBe(0)
 })
 
+it('rests while it is covered and goes on when it is seen again', () => {
+  const scene = new Scene({ isQuick: true })
+  const { detach } = attach(scene)
+  play(2)
+  scene.setCovered(true)
+  play(0.5)
+  expect(requests.size).toBe(1)
+  play(1)
+  expect(requests.size).toBe(0)
+  scene.setCovered(true)
+  expect(requests.size).toBe(0)
+
+  scene.setCovered(false)
+  expect(requests.size).toBe(1)
+  detach()
+  scene.setCovered(false)
+  expect(requests.size).toBe(0)
+})
+
 it('can switch between full and reduced while running, and cleans up', () => {
   const scene = new Scene()
   attach(scene).detach()

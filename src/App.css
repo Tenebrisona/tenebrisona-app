@@ -78,3 +78,14 @@
 :root[data-motion='reduced'] .app-dim {
   transition: none;
 }
+
+/* Clicar fora do painel não fecha nada: a saída é sempre por aqui */
+.module-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.module-exit {
+  margin-left: auto;
+}

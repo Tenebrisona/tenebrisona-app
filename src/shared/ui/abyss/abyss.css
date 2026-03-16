@@ -54,6 +54,10 @@
   animation: vignette-breath 17s ease-in-out infinite;
 }
 
+.abyss.is-covered :is(.abyss-mist, .abyss-vignette) {
+  animation-play-state: paused;
+}
+
 @keyframes mist-appear {
   from { opacity: 0; }
 }

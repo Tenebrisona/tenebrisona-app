@@ -8,11 +8,13 @@ import './abyss.css';
 
 type AbyssProps = {
   scene: Scene;
+  /** Com algo por cima, as animações do CSS também param. */
+  isCovered: boolean;
   onEngineChange: (engine: 'webgl' | 'canvas2d', detail: string) => void;
 };
 
 /** Fundo da tela: fluido em WebGL (ou o reserva em Canvas 2D), poeira e véus. */
-export default function Abyss({ scene, onEngineChange }: AbyssProps) {
+export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) {
   const fluidRef = useRef<HTMLDivElement>(null);
   const dustRef = useRef<HTMLDivElement>(null);
   // Muda quando o contexto WebGL volta, para montar o fluido de novo
@@ -60,7 +62,7 @@ export default function Abyss({ scene, onEngineChange }: AbyssProps) {
   }, [scene]);
 
   return (
-    <div className="abyss" aria-hidden="true">
+    <div className={`abyss ${isCovered ? 'is-covered' : ''}`} aria-hidden="true">
       <div ref={fluidRef} className="abyss-layer" />
       <div className="abyss-mist" />
       <div ref={dustRef} className="abyss-layer" />
