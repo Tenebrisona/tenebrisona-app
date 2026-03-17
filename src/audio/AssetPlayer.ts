@@ -14,6 +14,10 @@ const FADE_IN = 0.5
 const FADE_OUT = 0.8
 const STOP_FADE = 0.03 // short enough to feel immediate, long enough not to click
 
+/** Why a playlist track is over: it reached its end, someone stopped it, or its file broke. */
+export type TrackEnd = 'ended' | 'stopped' | 'failed'
+
+/** Also a playlist track, which plays once and then calls `onDone`. */
 interface Loop {
   asset: Asset
   abort: AbortController
@@ -21,6 +25,7 @@ interface Loop {
   fade: GainNode
   /** The same asset with its old cut, heard until this loop is ready. */
   replaces?: Loop
+  onDone?: (end: TrackEnd) => void
 }
 
 interface OneShot {
@@ -71,7 +76,17 @@ class AssetPlayerClass {
    * Returns false if it was already on or was stopped while it loaded.
    */
   async startLoop(asset: Asset): Promise<boolean> {
-    return !this.loops.has(asset.id) && this.launchLoop(asset)
+    const current = this.loops.get(asset.id)
+    if (current && !current.onDone) return false
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id) })
+  }
+
+  /**
+   * Plays a sound of any type once, as part of a playlist. It is stopped like a
+   * loop. `onDone` is called once, unless this rejects because the file cannot be read.
+   */
+  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void): Promise<boolean> {
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone })
   }
 
   /** Call after new cut points are saved. A playing loop crossfades into them. */
@@ -81,8 +96,10 @@ class AssetPlayerClass {
     if (!current) return
     // A replacement that is still loading is dropped; the audible loop stays.
     if (current.replaces) this.retireLoop(current)
-    this.launchLoop(asset, current.replaces ?? current).catch((error: unknown) => {
+    const { onDone } = current
+    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone }).catch((error: unknown) => {
       console.error('[AssetPlayer]', error)
+      if (!this.loops.has(asset.id)) onDone?.('failed')
     })
   }
 
@@ -92,6 +109,7 @@ class AssetPlayerClass {
     this.loops.delete(id)
     this.retireLoop(loop)
     if (loop.replaces) this.retireLoop(loop.replaces)
+    loop.onDone?.('stopped')
     this.notify()
   }
 
@@ -207,7 +225,31 @@ class AssetPlayerClass {
     return isTrimmed(asset) ? clipBuffer(AudioEngine.ctx, file, resolveTrim(asset, file.duration), 'oneshot') : file
   }
 
-  private async launchLoop(asset: Asset, replaces?: Loop): Promise<boolean> {
+  /** What plays with this id now, to be replaced. The playlist that owned it learns that it lost it. */
+  private takeOver(id: number): Loop | undefined {
+    const current = this.loops.get(id)
+    if (!current) return undefined
+    const { onDone } = current
+    current.onDone = undefined
+    onDone?.('stopped')
+    if (!current.replaces) return current
+    // Still loading: only what is already heard needs a crossfade
+    this.retireLoop(current)
+    return current.replaces
+  }
+
+  /** A track reached its end, or the file broke. */
+  private finishLoop(loop: Loop, end: 'ended' | 'failed'): void {
+    this.disposeLoop(loop)
+    const { id } = loop.asset
+    if (this.loops.get(id) !== loop) return
+    this.loops.delete(id)
+    if (loop.replaces) this.retireLoop(loop.replaces)
+    loop.onDone?.(end)
+    this.notify()
+  }
+
+  private async launchLoop(asset: Asset, { replaces, onDone }: Pick<Loop, 'replaces' | 'onDone'>): Promise<boolean> {
     const ctx = AudioEngine.ctx
     const volume = ctx.createGain()
     const fade = ctx.createGain()
@@ -215,7 +257,7 @@ class AssetPlayerClass {
     fade.gain.value = 0
     volume.connect(fade).connect(busFor(asset.type))
 
-    const loop: Loop = { asset, abort: new AbortController(), volume, fade, replaces }
+    const loop: Loop = { asset, abort: new AbortController(), volume, fade, replaces, onDone }
     // Replacing a loop keeps its place in the map.
     this.loops.set(asset.id, loop)
     this.notify()
@@ -224,18 +266,19 @@ class AssetPlayerClass {
       await AudioEngine.resume()
       await startSource(asset, volume, {
         signal: loop.abort.signal,
-        onError: () => {
-          if (this.loops.get(asset.id) === loop) this.stopLoop(asset.id)
-        }
+        once: onDone !== undefined,
+        onError: () => this.finishLoop(loop, 'failed'),
+        onEnded: () => this.finishLoop(loop, 'ended')
       })
     } catch (error) {
       // Stopped or replaced while loading: whoever did it cleans up.
       if (this.loops.get(asset.id) !== loop) return false
-      if (loop.replaces) {
+      if (loop.replaces && !loop.replaces.abort.signal.aborted) {
         // The old cut is still heard: better than silence in the middle of a scene.
         this.loops.set(asset.id, loop.replaces)
         this.retireLoop(loop)
       } else {
+        loop.onDone = undefined
         this.stopLoop(asset.id)
       }
       throw error

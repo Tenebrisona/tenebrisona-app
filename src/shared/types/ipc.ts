@@ -17,7 +17,8 @@ export interface ImportResult {
 /** The two cut points always travel together. `tags` replaces the whole list. */
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags'>> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
-export type PlaylistInput = Omit<Playlist, 'id'>
+export type PlaylistInput = Omit<Playlist, 'id' | 'items'>
+export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 /** `timestamp` is when the event happened, in ISO 8601 (UTC). */
 export type SessionLogInput = Omit<SessionLog, 'id'>
@@ -69,6 +70,10 @@ export interface TenebrisonaAPI {
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
   getPlaylists: (investigationId: number) => Promise<Playlist[]>
+  updatePlaylist: (id: number, data: PlaylistUpdate) => Promise<void>
+  deletePlaylist: (id: number) => Promise<void>
+  /** `itemIds` must have every item of the playlist, once, in the new order. */
+  reorderPlaylist: (id: number, itemIds: number[]) => Promise<void>
   addPlaylistItem: (data: PlaylistItemInput) => Promise<PlaylistItem>
   removePlaylistItem: (itemId: number) => Promise<void>
 

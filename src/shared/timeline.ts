@@ -80,7 +80,9 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       if (payload.event === 'vacuum') return 'Vácuo'
       return typeof to === 'number' ? `Mythos Meter no nível ${to}` : 'O Mythos Meter mudou'
     case 'track_played':
-      return `Loop: ${text(payload.title, 'sem título')}`
+      return typeof payload.playlist === 'string' && payload.playlist !== ''
+        ? `Playlist ${payload.playlist}: ${text(payload.title, 'sem título')}`
+        : `Loop: ${text(payload.title, 'sem título')}`
     case 'sfx_fired':
       return `Efeito: ${text(payload.title, 'sem título')}`
     case 'push_roll_start':

@@ -22,6 +22,8 @@ describe('readTimeline', () => {
     expect(textOf('mythos_level_change', { from: 1, to: 3 })).toBe('Mythos Meter no nível 3')
     expect(textOf('mythos_level_change', { event: 'vacuum' })).toBe('Vácuo')
     expect(textOf('sfx_fired', { title: 'Sino' })).toBe('Efeito: Sino')
+    expect(textOf('track_played', { title: 'Chuva' })).toBe('Loop: Chuva')
+    expect(textOf('track_played', { title: 'Chuva', playlist: 'Noite' })).toBe('Playlist Noite: Chuva')
   })
 
   it('has a text for every event, even without readable details', () => {

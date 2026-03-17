@@ -1,0 +1,40 @@
+import { useState } from 'react'
+import type { ReactNode } from 'react'
+import Modal from '../../shared/ui/modal/modal'
+
+type ConfirmDeleteModalProps = {
+  title: string
+  children: ReactNode
+  onConfirm: () => Promise<void>
+  onClose: () => void
+}
+
+export default function ConfirmDeleteModal({ title, children, onConfirm, onClose }: ConfirmDeleteModalProps) {
+  const [status, setStatus] = useState<'idle' | 'deleting' | 'failed'>('idle')
+
+  const confirm = async () => {
+    setStatus('deleting')
+    try {
+      await onConfirm()
+      onClose()
+    } catch (cause) {
+      console.error('[Soundboard]', cause)
+      setStatus('failed')
+    }
+  }
+
+  return (
+    <Modal title={title} onClose={onClose}>
+      <div className="deck-form">
+        <p>{children}</p>
+        {status === 'failed' && <p className="session-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        <div className="deck-form-actions">
+          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>
+            Excluir de vez
+          </button>
+        </div>
+      </div>
+    </Modal>
+  )
+}

@@ -1,0 +1,236 @@
+/* Preparo: cada playlist ou cena é um cartão */
+.decks {
+  display: grid;
+  gap: 1rem;
+}
+
+.decks-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+
+.deck-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  align-items: start;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid #4a3b2c;
+  border-radius: 4px;
+  background: #211b17;
+}
+
+.deck p {
+  margin: 0;
+}
+
+.deck h3 {
+  margin: 0;
+  color: var(--color-bone-bright);
+  font-size: 1.5rem;
+  font-weight: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.deck-items {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: item;
+}
+
+.deck-items li {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  counter-increment: item;
+}
+
+.deck-items li::before {
+  content: counter(item);
+  flex: none;
+  min-width: 1.5rem;
+  color: var(--color-bone-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.deck-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.deck-items li[aria-current],
+.deck-items li[aria-current]::before {
+  color: var(--color-lamp);
+}
+
+.feature-session .deck-items button {
+  flex: none;
+  min-width: 2.25rem;
+  padding: 0.25rem 0.5rem;
+}
+
+.feature-session button[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.deck-add {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.deck-add select {
+  flex: 1;
+}
+
+.deck-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.feature-session .deck-buttons button {
+  padding: 0.4rem 0.7rem;
+}
+
+.deck-form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.deck-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.deck-form > label:not(:first-child) {
+  margin-top: 0.5rem;
+}
+
+.deck-form-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+/* Ao Vivo: uma faixa acima dos loops, que rola sozinha quando há muitos botões */
+.live-strip {
+  display: grid;
+  flex: none;
+  gap: 0.6rem;
+  max-height: 9.5rem;
+  margin-bottom: 0.75rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.live-strip:empty {
+  display: none;
+}
+
+.playlist-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr));
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.playlist-row {
+  display: flex;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* O tamanho não muda ao tocar, para nenhum botão sair de baixo do cursor */
+.feature-session .strip-button {
+  display: grid;
+  flex: 1;
+  align-content: center;
+  min-width: 0;
+  min-height: 3.5rem;
+  padding: 0.3rem 0.75rem;
+  text-align: left;
+}
+
+.strip-name,
+.strip-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.strip-name {
+  font-size: 1.1875rem;
+}
+
+.strip-detail {
+  color: var(--color-bone-dim);
+  font-size: 0.9375rem;
+}
+
+.feature-session .strip-button[aria-pressed='true'] {
+  border-color: var(--color-lamp);
+  color: var(--color-lamp);
+}
+
+.strip-button[aria-pressed='true'] .strip-detail {
+  color: var(--color-bone-bright);
+}
+
+.feature-session .strip-next {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  width: 3.25rem;
+  padding: 0.25rem;
+  font-size: 0.875rem;
+}
+
+.live-strip:not(:empty) + .soundboard-columns .soundboard-loops {
+  max-height: 7rem;
+}
+
+@media (max-width: 60rem) {
+  .live-strip {
+    max-height: 7rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .feature-session .strip-button {
+    min-height: 2.9rem;
+    padding: 0.15rem 0.5rem;
+  }
+
+  .strip-name {
+    font-size: 1.0625rem;
+  }
+
+  .live-strip:not(:empty) + .soundboard-columns .soundboard-loops {
+    max-height: 3.5rem;
+  }
+
+  /* As abas do Preparo continuam em uma linha */
+  .feature-session .session-tabs button {
+    padding-inline: 0.6rem;
+  }
+}
