@@ -15,7 +15,7 @@ before(async () => {
 after(async () => {
   await app?.kill()
   await vite?.close()
-  removeDir(dir)
+  await removeDir(dir)
 })
 
 test('the limiter keeps low levels and holds back any peak', async () => {

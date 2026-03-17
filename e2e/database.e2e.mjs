@@ -12,7 +12,7 @@ before(async () => {
 after(async () => {
   await app?.kill()
   await vite?.close()
-  removeDir(dir)
+  await removeDir(dir)
 })
 
 test('an unreadable database is reported, kept as it was, and opens after it is fixed', async () => {

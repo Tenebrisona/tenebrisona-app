@@ -14,7 +14,17 @@ const electronPath = createRequire(import.meta.url)('electron')
 const BASE_URL = 'http://localhost:6767'
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
-export const removeDir = (dir) => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })
+/** Windows holds the files for a moment after the app closes. */
+export async function removeDir(dir) {
+  for (let i = 0; i < 25; i++) {
+    try {
+      return rmSync(dir, { recursive: true, force: true })
+    } catch {
+      await sleep(200)
+    }
+  }
+  console.warn(`Could not remove ${dir}`)
+}
 
 /** The Vite server is what lets a test import the app's own modules. */
 export async function startVite() {
