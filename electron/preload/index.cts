@@ -60,7 +60,9 @@ const api: TenebrisonaAPI = {
   // --- Session Log ---
   logEvent: (batch) => ipcRenderer.invoke('session:log', batch),
   getSessionLog: (investigationId) =>
-    ipcRenderer.invoke('session:getLog', investigationId)
+    ipcRenderer.invoke('session:getLog', investigationId),
+  exportSession: (investigationId, format) =>
+    ipcRenderer.invoke('session:export', investigationId, format)
 }
 
 contextBridge.exposeInMainWorld('api', api)

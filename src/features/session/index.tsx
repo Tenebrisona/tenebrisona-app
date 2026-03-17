@@ -11,6 +11,7 @@ import MythosMeter from '../mythos-meter'
 import { MYTHOS_HOTKEYS } from '../mythos-meter/levels'
 import PushRoll from '../push-roll'
 import SanityRail from '../sanity'
+import Timeline from '../timeline'
 import Soundboard from '../soundboard'
 import MasterVolume from '../soundboard/MasterVolume'
 import VoicePanel from '../voice-modulator'
@@ -86,7 +87,8 @@ const TABS = [
   { id: 'investigators', label: 'Investigadores' },
   { id: 'sounds', label: 'Sons' },
   { id: 'tension', label: 'Tensão' },
-  { id: 'voice', label: 'Voz' }
+  { id: 'voice', label: 'Voz' },
+  { id: 'timeline', label: 'Linha do tempo' }
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
@@ -121,6 +123,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
       </div>
       <div id="session-tabpanel" className="session-tabpanel" role="tabpanel" aria-labelledby={`session-tab-${tab}`} tabIndex={-1}>
         {tab === 'investigators' && <InvestigatorsPanel investigationId={investigationId} />}
+        {tab === 'timeline' && <Timeline investigationId={investigationId} />}
         {tab === 'sounds' && (
           <>
             <p className="session-hint session-library">

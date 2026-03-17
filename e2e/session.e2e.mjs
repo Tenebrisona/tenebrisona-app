@@ -219,6 +219,50 @@ test('Preparo tabs', async () => {
   }
 })
 
+test('the timeline shows, filters and reports a read that fails', async () => {
+  const lines = () => app.evaluate(() => [...document.querySelectorAll('.timeline-events li')].map((li) => li.innerText.split('\n').at(-1)))
+  await app.click('Preparo', '.session-modes')
+  await app.click('Linha do tempo', '.session-tabs')
+  await app.waitForText('Exportar Markdown')
+  const all = await lines()
+  assert.ok(all.includes('Harvey Walters perdeu 10 de Sanidade (80 → 70)'), all.join(' | '))
+  await shot('timeline')
+  await app.click('Surtos', '.timeline-filters')
+  const bouts = await lines()
+  assert.ok(bouts.length === 1 && bouts[0].startsWith('Surto de Harvey Walters'))
+  await app.click('Tudo', '.timeline-filters')
+
+  // Many events: only the newest are listed, and the rest on request
+  await app.evaluate(async () => {
+    const base = Date.now() - 40 * 86400_000
+    for (let batch = 0; batch < 10; batch++) {
+      await window.api.logEvent(Array.from({ length: 500 }, (_, i) => ({
+        investigation_id: 1, event_type: 'sfx_fired', payload_json: '{"title":"Sino"}',
+        timestamp: new Date(base + (batch * 500 + i) * 1000).toISOString()
+      })))
+    }
+  })
+  await app.click('Voz', '.session-tabs')
+  await app.click('Linha do tempo', '.session-tabs')
+  await app.waitForText('Mostrar mais antigos')
+  assert.equal((await lines()).length, 300)
+  await app.click('Mostrar mais antigos')
+  assert.equal((await lines()).length, 600)
+
+  // The main process refuses this id, as it would with a broken database
+  const setId = (id) => app.evaluate(async (id) => {
+    const { useInvestigationStore } = await import('/src/features/investigations/investigation.store.ts')
+    const { activeInvestigation, setActive } = useInvestigationStore.getState()
+    setActive({ ...activeInvestigation, id })
+  }, id)
+  await setId(-1)
+  await app.waitForText('Não foi possível ler a linha do tempo')
+  await setId(1)
+  await app.click('Tentar de novo')
+  await app.waitForText('Exportar Markdown')
+  app.problems.splice(0)
+})
+
 test('an investigator is removed only after the confirmation', async () => {
   await app.click('Investigadores', '.session-tabs')
   await app.click('Excluir Joana Prado')
