@@ -72,7 +72,23 @@ const MIGRATIONS: string[] = [
   CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
-  )`
+  )`,
+
+  // The mind of each investigator. `phase_json` is a MindPhase (src/shared/types/sanity.types.ts).
+  // The old rows do not say which kind of insanity; a temporary one only lasts hours.
+  `ALTER TABLE investigators ADD COLUMN mythos INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE investigators ADD COLUMN day_start INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE investigators ADD COLUMN day_loss INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE investigators ADD COLUMN phase_json TEXT NOT NULL DEFAULT '{"name":"sane"}';
+  UPDATE investigators SET sanity = MIN(MAX(sanity, 0), 99);
+  UPDATE investigators SET
+    day_start = sanity,
+    phase_json = CASE
+      WHEN sanity = 0 THEN '{"name":"permanent"}'
+      WHEN status = 'insane' THEN '{"name":"latent","insanity":{"type":"indefinite"}}'
+      ELSE phase_json
+    END,
+    status = CASE WHEN sanity = 0 AND status = 'alive' THEN 'insane' ELSE status END`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

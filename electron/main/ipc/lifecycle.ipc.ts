@@ -27,8 +27,8 @@ export function guardWindowClose(window: BrowserWindow): void {
     }
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
-      message: 'Os últimos eventos da sessão não foram salvos.',
-      detail: 'Se fechar agora, eles não vão aparecer na linha do tempo.',
+      message: 'As últimas mudanças da sessão não foram salvas.',
+      detail: 'Se fechar agora, elas serão perdidas.',
       buttons: ['Tentar de novo', 'Voltar ao app', 'Fechar assim mesmo'],
       defaultId: 0,
       cancelId: 1,

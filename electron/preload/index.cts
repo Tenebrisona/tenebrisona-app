@@ -22,7 +22,9 @@ const api: TenebrisonaAPI = {
   // --- Investigators ---
   getInvestigators: (investigationId) =>
     ipcRenderer.invoke('investigator:getByInvestigation', investigationId),
-  upsertInvestigator: (data) => ipcRenderer.invoke('investigator:upsert', data),
+  createInvestigator: (data) => ipcRenderer.invoke('investigator:create', data),
+  updateInvestigator: (id, data) => ipcRenderer.invoke('investigator:update', id, data),
+  deleteInvestigator: (id) => ipcRenderer.invoke('investigator:delete', id),
 
   // --- Assets (Library) ---
   importAsset: (data) => ipcRenderer.invoke('asset:import', data),

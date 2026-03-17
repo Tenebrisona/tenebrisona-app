@@ -1,3 +1,5 @@
+import type { Mind } from './sanity.types.js'
+
 export const TITLE_MAX_LENGTH = 200
 export const NOTES_MAX_LENGTH = 500
 
@@ -24,13 +26,17 @@ export interface InvestigationSummary extends Investigation {
   event_count: number
 }
 
+export const INVESTIGATOR_STATUSES = ['alive', 'dead', 'insane'] as const
+
 export interface Investigator {
   id: number
   investigation_id: number
   player_name: string
   character_name: string
+  /** Same as `mind.sanity`. */
   sanity: number
-  status: 'alive' | 'dead' | 'insane'
+  status: (typeof INVESTIGATOR_STATUSES)[number]
+  mind: Mind
 }
 
 export const ASSET_TYPES = ['music', 'ambience', 'sfx', 'voice'] as const

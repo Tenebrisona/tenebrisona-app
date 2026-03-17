@@ -1,50 +1,72 @@
-import { beforeEach, describe, expect, it } from 'vitest'
-import { useInvestigatorsStore } from './investigators.store'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMind, statusOf } from './sanity-rules'
+import { flushInvestigators, useInvestigatorsStore } from './investigators.store'
 import type { Investigator } from '../shared/types/investigation.types'
 
-const row = (id: number, data: Partial<Investigator> = {}): Investigator => ({
-  id,
-  investigation_id: 1,
-  player_name: `Player ${id}`,
-  character_name: `Character ${id}`,
-  sanity: 60,
-  status: 'alive',
-  ...data
-})
+const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => {
+  const mind = createMind(sanity)
+  return {
+    id,
+    investigation_id: 1,
+    player_name: `Player ${id}`,
+    character_name: `Character ${id}`,
+    sanity: mind.sanity,
+    status: statusOf(mind, isDead),
+    mind
+  }
+}
+const updateInvestigator = vi.fn(async () => {})
 
 const store = () => useInvestigatorsStore.getState()
 const investigator = (id: number) => store().investigators.find((i) => i.id === id)!
 
 describe('investigators store', () => {
   beforeEach(() => {
+    vi.stubGlobal('window', { api: { updateInvestigator } })
+    updateInvestigator.mockClear()
     store().setInvestigators([])
     store().setGroupMode('average')
   })
+  afterEach(() => vi.unstubAllGlobals())
 
   it('has no group value when nobody counts', () => {
     expect(store().groupSanity).toBeNull()
     expect(store().groupThreshold).toBe('normal')
   })
 
-  it('loads rows with a mind', () => {
-    store().setInvestigators([row(1), row(2, { sanity: 40 })])
-
-    expect(investigator(1).mind).toMatchObject({ sanity: 60, phase: { name: 'sane' } })
+  it('loads the rows as they were saved, without saving them again', () => {
+    const saved = row(1)
+    store().setInvestigators([saved, row(2, { sanity: 40 })])
+    expect(investigator(1)).toBe(saved)
     expect(store().groupSanity).toBe(50)
+    expect(updateInvestigator).not.toHaveBeenCalled()
   })
 
-  it('loads an insane row as latent indefinite insanity', () => {
-    store().setInvestigators([row(1, { status: 'insane' })])
-
-    expect(investigator(1).status).toBe('insane')
-    expect(investigator(1).mind.phase).toEqual({ name: 'latent', insanity: { type: 'indefinite' } })
+  it('saves each change at once, with the whole mind', async () => {
+    store().setInvestigators([row(1, { sanity: 80 })])
+    store().dispatchSanity(1, { type: 'sanity_lost', amount: 10 })
+    expect(updateInvestigator).toHaveBeenLastCalledWith(1, {
+      player_name: 'Player 1',
+      character_name: 'Character 1',
+      status: 'alive',
+      mind: { sanity: 70, mythos: 0, dayStart: 80, dayLoss: 10, phase: { name: 'int_check' } }
+    })
+    expect(await flushInvestigators()).toBe(true)
   })
 
-  it('loads a row without sanity as permanently insane', () => {
-    store().setInvestigators([row(1, { sanity: 0 })])
+  it('edits the names and the death without touching the mind', () => {
+    store().setInvestigators([row(1)])
+    store().dispatchSanity(1, { type: 'sanity_lost', amount: 12 })
+    const { mind } = investigator(1)
+    const names = { player_name: 'Ana', character_name: 'Renamed' }
 
-    expect(investigator(1).mind.phase.name).toBe('permanent')
+    store().editInvestigator(1, { ...names, isDead: true })
+    expect(investigator(1)).toMatchObject({ ...names, status: 'dead' })
+    expect(store().groupSanity).toBeNull()
+
+    store().editInvestigator(1, { ...names, isDead: false })
     expect(investigator(1).status).toBe('insane')
+    expect(investigator(1).mind).toBe(mind)
   })
 
   it('mirrors the mind into sanity and status', () => {
@@ -58,32 +80,9 @@ describe('investigators store', () => {
     expect(store().groupSanity).toBe(55)
   })
 
-  it('keeps the mind on upsert', () => {
-    store().setInvestigators([row(1)])
-    store().dispatchSanity(1, { type: 'sanity_lost', amount: 2 })
-    const { mind } = investigator(1)
-
-    store().upsertInvestigator(row(1, { sanity: 58, character_name: 'Renamed' }))
-
-    expect(investigator(1).character_name).toBe('Renamed')
-    expect(investigator(1).mind).toBe(mind)
-  })
-
-  it('corrects the mind when the upserted sanity differs', () => {
-    store().setInvestigators([row(1)])
-    store().dispatchSanity(1, { type: 'sanity_lost', amount: 5 })
-    store().dispatchSanity(1, { type: 'int_check_passed', hours: 4 })
-
-    store().upsertInvestigator(row(1, { sanity: 30 }))
-
-    expect(investigator(1)).toMatchObject({ sanity: 30, status: 'insane' })
-    expect(investigator(1).mind.phase.name).toBe('bout_due')
-    expect(store().groupSanity).toBe(30)
-  })
-
   it('adds and removes investigators', () => {
-    store().upsertInvestigator(row(1))
-    store().upsertInvestigator(row(2, { sanity: 20 }))
+    store().addInvestigator(row(1))
+    store().addInvestigator(row(2, { sanity: 20 }))
     expect(store().groupSanity).toBe(40)
 
     store().removeInvestigator(2)
@@ -94,7 +93,7 @@ describe('investigators store', () => {
   })
 
   it('leaves the dead out and ignores their events', () => {
-    store().setInvestigators([row(1), row(2, { sanity: 10, status: 'dead' })])
+    store().setInvestigators([row(1), row(2, { sanity: 10, isDead: true })])
     expect(store().groupSanity).toBe(60)
 
     const before = store()

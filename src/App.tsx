@@ -17,6 +17,7 @@ import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
 import { useAudioStore } from './state/audio.store.ts';
+import { flushInvestigators } from './state/investigators.store.ts';
 import { useVolumeStore } from './state/volume.store.ts';
 import { selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
@@ -90,7 +91,10 @@ function App() {
   const masterVolume = useVolumeStore((s) => s.master);
   useEffect(() => AudioEngine.setMasterVolume(masterVolume), [masterVolume]);
 
-  useEffect(() => window.api.onBeforeClose(() => useSessionLogStore.getState().flush()), []);
+  useEffect(() => window.api.onBeforeClose(async () => {
+    const results = await Promise.all([useSessionLogStore.getState().flush(), flushInvestigators()]);
+    return results.every(Boolean);
+  }), []);
 
   const loadData = useCallback(async () => {
     setDatabaseFailure(await window.api.checkDatabase());
