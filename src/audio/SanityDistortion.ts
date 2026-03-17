@@ -1,7 +1,15 @@
 import { AudioEngine } from './AudioEngine'
+import { glideTo, rampTo } from './ramp'
 import type { SanityThreshold } from '../shared/types/audio.types'
 
-const TIME_CONSTANT = 0.5 // setTargetAtTime smoothing (avoids zipper noise)
+const CHANGE_SECONDS = 1.5
+
+const SETTINGS: Record<SanityThreshold, { cutoff: number; whisper: number }> = {
+  normal: { cutoff: 20000, whisper: 0 },
+  stressed: { cutoff: 4000, whisper: 0 },
+  broken: { cutoff: 800, whisper: 0.2 },
+  abyss: { cutoff: 200, whisper: 1 }
+}
 
 /**
  * SanityDistortion — modulates audio parameters based on the sanity threshold.
@@ -11,7 +19,7 @@ const TIME_CONSTANT = 0.5 // setTargetAtTime smoothing (avoids zipper noise)
  *
  * Thresholds (in points; the rule is in state/group-sanity.ts):
  *   normal   (50+)  — clean audio, filter wide open
- *   stressed (20-49) — pitch drift + lowpass rolloff (~4kHz)
+ *   stressed (20-49) — lowpass rolloff (~4kHz)
  *   broken   (10-19)   — heavy lowpass (~800Hz) + oscillating gain (glitch)
  *   abyss    (<10)   — extreme lowpass (~200Hz) + whisper layer at full
  */
@@ -20,6 +28,7 @@ class SanityDistortionClass {
   private filter: BiquadFilterNode
   private glitchGain: GainNode
   private whisperGain: GainNode
+  private current: SanityThreshold = 'normal'
   private glitchInterval: ReturnType<typeof setInterval> | null = null
 
   private constructor() {
@@ -38,6 +47,12 @@ class SanityDistortionClass {
     AudioEngine.insertEffect('ambientBus', this.filter)
     AudioEngine.insertEffect('ambientBus', this.glitchGain)
     this.whisperGain.connect(AudioEngine.bus.madnessBus)
+
+    // Chromium puts a filter without input to sleep and loses the ramps of that time:
+    // Sanity lost in silence would leave the next loop clean. This silent source keeps it awake.
+    const awake = new ConstantSourceNode(ctx, { offset: 0 })
+    awake.connect(this.filter)
+    awake.start()
   }
 
   static getInstance(): SanityDistortionClass {
@@ -48,35 +63,19 @@ class SanityDistortionClass {
   }
 
   applyThreshold(threshold: SanityThreshold): void {
-    const now = AudioEngine.ctx.currentTime
+    if (threshold === this.current) return
+    this.current = threshold
     this.stopGlitch()
 
-    switch (threshold) {
-      case 'normal':
-        this.filter.frequency.setTargetAtTime(20000, now, TIME_CONSTANT)
-        this.filter.detune.setTargetAtTime(0, now, TIME_CONSTANT)
-        this.whisperGain.gain.setTargetAtTime(0, now, TIME_CONSTANT)
-        break
+    const { cutoff, whisper } = SETTINGS[threshold]
+    glideTo(this.filter.frequency, cutoff, CHANGE_SECONDS)
+    rampTo(this.whisperGain.gain, whisper, CHANGE_SECONDS)
+    if (threshold === 'broken') this.startGlitch()
+  }
 
-      case 'stressed':
-        this.filter.frequency.setTargetAtTime(4000, now, TIME_CONSTANT)
-        this.filter.detune.setTargetAtTime(15, now, TIME_CONSTANT)
-        this.whisperGain.gain.setTargetAtTime(0, now, TIME_CONSTANT)
-        break
-
-      case 'broken':
-        this.filter.frequency.setTargetAtTime(800, now, TIME_CONSTANT)
-        this.filter.detune.setTargetAtTime(0, now, TIME_CONSTANT)
-        this.whisperGain.gain.setTargetAtTime(0.2, now, TIME_CONSTANT)
-        this.startGlitch()
-        break
-
-      case 'abyss':
-        this.filter.frequency.setTargetAtTime(200, now, TIME_CONSTANT)
-        this.filter.detune.setTargetAtTime(0, now, TIME_CONSTANT)
-        this.whisperGain.gain.setTargetAtTime(1.0, now, TIME_CONSTANT)
-        break
-    }
+  /** Gives back the clean sound, when the session screen closes. */
+  suspend(): void {
+    this.applyThreshold('normal')
   }
 
   private startGlitch(): void {
