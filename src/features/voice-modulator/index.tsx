@@ -1,50 +1,46 @@
-import { useState } from 'react'
+import { useSyncExternalStore } from 'react'
 import { VoiceModulator, VOICE_PRESETS } from '../../audio/VoiceModulator'
+import './voice.css'
+
+const MIC_LABELS = {
+  off: 'Abrir o microfone',
+  starting: 'Abrindo…',
+  on: 'Fechar o microfone',
+  failed: 'Abrir o microfone'
+}
 
 /**
- * VoicePanel — Modulador de Voz do Guardião (Dentro da Investigação)
- *
- * Real-time voice processing. Capture mic → apply entity preset → output.
- * Knobs allow per-session parameter tweaks without leaving the preset.
- * Only shown in Prep mode (unmounted in Live mode per architecture guideline).
+ * VoicePanel — Modulador de Voz do Guardião. It only shows the state of
+ * VoiceModulator, which owns the microphone, so the same capture goes on when
+ * the screen changes between Preparo and Ao Vivo.
  */
 export default function VoicePanel() {
-  const [active, setActive] = useState(false)
-  const [selectedPreset, setSelectedPreset] = useState<string | null>(null)
-
-  const handleToggle = async () => {
-    if (active) {
-      VoiceModulator.stop()
-      setActive(false)
-    } else {
-      await VoiceModulator.start()
-      setActive(true)
-    }
-  }
-
-  const handlePreset = (presetId: string) => {
-    setSelectedPreset(presetId)
-    VoiceModulator.applyPreset(presetId)
-  }
+  const { mic, preset } = useSyncExternalStore(VoiceModulator.subscribe, VoiceModulator.getState)
+  const isOpen = mic === 'on' || mic === 'starting'
 
   return (
-    <div className="feature-voice">
-      <h3>Modulador de Voz</h3>
-      <button onClick={handleToggle}>{active ? 'Desativar Microfone' : 'Ativar Microfone'}</button>
-
-      <div className="voice-presets">
-        {VOICE_PRESETS.map((p) => (
-          <button
-            key={p.id}
-            className={`preset-btn ${selectedPreset === p.id ? 'active' : ''}`}
-            onClick={() => handlePreset(p.id)}
-          >
-            {p.name}
+    <section className="voice-panel" aria-label="Voz do Guardião">
+      <button
+        type="button"
+        className="voice-mic"
+        aria-pressed={isOpen}
+        onClick={() => (isOpen ? VoiceModulator.stop() : void VoiceModulator.start())}
+      >
+        <span className={`voice-light ${mic === 'on' ? 'is-on' : ''}`} aria-hidden="true" />
+        {MIC_LABELS[mic]}
+      </button>
+      {mic === 'failed' && (
+        <p className="session-error" role="alert">
+          O microfone não abriu ou foi desligado. Confira se ele está conectado e liberado nas configurações do sistema.
+        </p>
+      )}
+      <div className="voice-presets" role="group" aria-label="Entidade">
+        {VOICE_PRESETS.map(({ id, name }) => (
+          <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
+            {name}
           </button>
         ))}
       </div>
-
-      {/* TODO: Knob components for real-time param adjustment */}
-    </div>
+    </section>
   )
 }

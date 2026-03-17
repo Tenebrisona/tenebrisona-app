@@ -1,0 +1,56 @@
+import { expect, it } from 'vitest'
+import { CALM, tensionReducer } from '../../state/mythos-rules'
+import { createMind, sanityReducer, statusOf } from '../../state/sanity-rules'
+import { groupSanity } from '../../state/group-sanity'
+import type { Mind } from '../../shared/types/sanity.types'
+import { groupEvents, tensionEvents } from './recorder'
+
+function group(...minds: Mind[]) {
+  const { sanity, threshold } = groupSanity(minds, 'worst')
+  return {
+    investigators: minds.map((mind, i) => ({
+      id: i + 1, investigation_id: 1, player_name: 'J', character_name: `P${i + 1}`,
+      sanity: mind.sanity, status: statusOf(mind, false), mind
+    })),
+    groupSanity: sanity,
+    groupThreshold: threshold
+  }
+}
+
+it('records who lost Sanity and the limit that was crossed', () => {
+  const other = createMind(60)
+  const before = group(createMind(52), other)
+  const after = group(sanityReducer(createMind(52), { type: 'sanity_lost', amount: 3 }), other)
+  after.investigators[1] = before.investigators[1]
+  expect(groupEvents(before, after)).toEqual([
+    { type: 'sanity_change', payload: { investigatorId: 1, name: 'P1', from: 52, to: 49, groupSanity: 49 } },
+    { type: 'threshold_crossed', payload: { from: 'normal', to: 'stressed', groupSanity: 49 } }
+  ])
+})
+
+it('records a bout once, when it starts', () => {
+  const due: Mind = { ...createMind(40), phase: { name: 'bout_due', insanity: { type: 'indefinite' } } }
+  const bout = sanityReducer(due, { type: 'bout_started', kind: 'paranoia', rounds: 3 })
+  expect(groupEvents(group(due), group(bout))).toEqual([
+    { type: 'madness_triggered', payload: { investigatorId: 1, name: 'P1', kind: 'paranoia', rounds: 3, insanity: 'indefinite' } }
+  ])
+  expect(groupEvents(group(bout), group(sanityReducer(bout, { type: 'bout_ended' })))).toEqual([])
+  expect(groupEvents(group(), group(bout))).toEqual([
+    { type: 'threshold_crossed', payload: { from: 'normal', to: 'stressed', groupSanity: 40 } }
+  ])
+})
+
+it('records levels, the vacuum and the end of a pushed roll', () => {
+  const step = (state: typeof CALM, event: Parameters<typeof tensionReducer>[1]) => {
+    const next = tensionReducer(state, event)
+    return { next, types: tensionEvents(state, next).map(({ type, payload }) => ({ type, ...payload })) }
+  }
+  const level = step(CALM, { type: 'level_set', level: 3 })
+  expect(level.types).toEqual([{ type: 'mythos_level_change', from: 1, to: 3 }])
+  const vacuum = step(level.next, { type: 'vacuum_started' })
+  expect(vacuum.types).toEqual([{ type: 'mythos_level_change', event: 'vacuum' }])
+  const push = step(vacuum.next, { type: 'push_started' })
+  expect(push.types).toEqual([{ type: 'push_roll_start' }])
+  expect(step(push.next, { type: 'push_ended', result: 'fail' }).types).toEqual([{ type: 'push_roll_fail' }])
+  expect(step(push.next, { type: 'push_ended', result: null }).types).toEqual([])
+})

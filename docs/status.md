@@ -16,15 +16,19 @@
 
 - [x] Migração 9: perícia Mythos, início e perda do dia e fase da insanidade, com teste a partir das versões 5 a 8
 - [x] Cada mudança é salva na hora, com nova tentativa; salvar um investigador que não existe dá erro
-- [ ] Confirmação ao excluir: entra com a tela da Fase 3 (o canal `investigator:delete` já existe)
+- [x] Confirmação ao excluir
 
-**Próximo:** Fase 3, tela de sessão em `src/features/session/`.
-**Depois:** Fase 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
+## Fase 3 (tela de sessão)
+
+- [x] Preparo (investigadores, sons, tensão, voz) e Ao Vivo em uma tela, com atalhos `1`–`9`, `Q` `W` `E` e `V`
+- [x] Sanidade salva; som limpo ao sair da sessão; um só microfone; qualquer nível encerra o Vácuo (`e2e/session.e2e.mjs`)
+
+**Próximo:** Fase 4, leitura da timeline.
+**Depois:** Fase 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
 
 ## Ainda quebrado
 
-- Não há tela para cadastrar investigadores.
-- A tela de sessão (`src/features/session/`) existe, mas não tem rota.
+- Os níveis II e III e o Forçar a Rolagem mudam o estado e a timeline, mas ainda não têm som próprio. No Modulador de Voz, tom e bolhas não fazem efeito (Fase 5).
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
 - Se o arquivo original for movido, é preciso importar de novo.
@@ -35,4 +39,5 @@
 
 ## Teste manual no Windows
 
+- Ouvir as mudanças de Sanidade, o Vácuo e a voz com microfone real (os testes usam um simulado).
 - Tocar sons, fechar o app logo em seguida e conferir que os eventos aparecem no banco.

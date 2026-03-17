@@ -1,136 +1,119 @@
 import { useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import { canLoseSanity, maxSanity } from '../../state/sanity-rules'
-import { rollD10 } from '../../state/bout-table'
-import { useSessionLog } from '../investigations/useSessionLog'
+import { canLoseSanity } from '../../state/sanity-rules'
+import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
-import type { GroupSanityMode, SanityEvent } from '../../shared/types/sanity.types'
+import BoutControls from '../madness'
+import './sanity.css'
+
+const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
 
 /**
- * SanityPanel — Controle de Sanidade (Dentro da Investigação)
- *
- * The Keeper records losses, corrections and INT rolls here. The audio reacts
- * through useSanityReactor in the Session parent.
+ * SanityRail — Controle de Sanidade no modo Ao Vivo. Everyone is in sight; the
+ * chosen investigator takes the loss.
  */
-export default function SanityPanel() {
+export default function SanityRail() {
   const investigators = useInvestigatorsStore((s) => s.investigators)
-  const groupSanity = useInvestigatorsStore((s) => s.groupSanity)
-  const groupThreshold = useInvestigatorsStore((s) => s.groupThreshold)
-  const groupMode = useInvestigatorsStore((s) => s.groupMode)
-  const setGroupMode = useInvestigatorsStore((s) => s.setGroupMode)
-  const dispatchSanity = useInvestigatorsStore((s) => s.dispatchSanity)
-  const { log } = useSessionLog()
+  const [chosenId, setChosenId] = useState<number | null>(null)
+  const playing = investigators.filter(({ status, mind }) => status !== 'dead' && mind.phase.name !== 'permanent')
+  const chosen = playing.find(({ id }) => id === chosenId) ?? playing[0]
+  const worst = Math.min(...playing.map(({ sanity }) => sanity))
 
-  const changeSanity = (investigatorId: number, event: SanityEvent) => {
-    const before = useInvestigatorsStore.getState()
-    dispatchSanity(investigatorId, event)
-    const after = useInvestigatorsStore.getState()
-    if (after === before) return
-
-    const newSanity = after.investigators.find((i) => i.id === investigatorId)?.sanity
-    if (newSanity === before.investigators.find((i) => i.id === investigatorId)?.sanity) return
-    log('sanity_change', { investigatorId, newSanity, groupSanity: after.groupSanity })
+  if (investigators.length === 0) {
+    return (
+      <section className="sanity-rail" aria-label="Sanidade">
+        <p className="session-hint">Nenhum investigador. Cadastre o grupo no Preparo.</p>
+      </section>
+    )
   }
 
   return (
-    <div className="feature-sanity">
-      <h3>Sanidade — Grupo: {groupSanity ?? '—'} [{groupThreshold}]</h3>
-      <label>
-        Valor do grupo{' '}
-        <select value={groupMode} onChange={(e) => setGroupMode(e.target.value as GroupSanityMode)}>
-          <option value="average">Média</option>
-          <option value="worst">Pior</option>
-        </select>
-      </label>
-      <button
-        type="button"
-        onClick={() => investigators.forEach(({ id }) => dispatchSanity(id, { type: 'day_ended' }))}
-      >
-        Encerrar o dia de jogo
-      </button>
-      {/* TODO: SanityBar component, InvestigatorSanityRow, MadnessTriggerButton */}
-      {investigators.map((investigator) => (
-        <SanityRow
-          key={investigator.id}
-          investigator={investigator}
-          onEvent={(event) => changeSanity(investigator.id, event)}
-        />
-      ))}
-    </div>
+    <section className="sanity-rail" aria-label="Sanidade">
+      <ul className="sanity-list">
+        {investigators.map((investigator) => {
+          const { id, character_name: name, sanity, status, mind } = investigator
+          const isOut = !playing.includes(investigator)
+          const isWorst = playing.length > 1 && !isOut && sanity === worst
+          return (
+            <li key={id} className={`sanity-entry ${isOut ? 'is-out' : ''}`}>
+              <button
+                type="button"
+                className="sanity-pick"
+                aria-pressed={id === chosen?.id}
+                disabled={isOut}
+                onClick={() => setChosenId(id)}
+              >
+                <span className="sanity-who">
+                  <span className="sanity-name">{name}</span>
+                  <span className="sanity-phase">{status === 'dead' ? 'Morto' : describePhase(mind.phase)}</span>
+                </span>
+                <span className="sanity-value">
+                  {sanity}
+                  {isWorst && <span className="sanity-worst">pior</span>}
+                </span>
+              </button>
+              <BoutControls investigator={investigator} />
+            </li>
+          )
+        })}
+      </ul>
+      {chosen && <LossPad key={chosen.id} investigator={chosen} />}
+    </section>
   )
 }
 
-interface SanityRowProps {
-  investigator: Investigator
-  onEvent: (event: SanityEvent) => void
-}
+function LossPad({ investigator }: { investigator: Investigator }) {
+  const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
+  const [text, setText] = useState('')
+  const { id, character_name: name, mind } = investigator
+  const canLose = canLoseSanity(mind)
+  const points = /^\d{1,2}$/.test(text) ? Number(text) : 0
 
-function SanityRow({ investigator, onEvent }: SanityRowProps) {
-  const [points, setPoints] = useState('')
-  const { mind, character_name: name, status } = investigator
-  const { phase } = mind
-  const isDead = status === 'dead'
-  const isEmpty = points.trim() === ''
-
-  const send = (event: SanityEvent) => {
-    onEvent(event)
-    setPoints('')
+  const lose = (amount: number) => {
+    dispatch(id, { type: 'sanity_lost', amount })
+    setText('')
   }
 
   return (
-    <div className="sanity-row">
-      <span>{name}</span>
-      <span>{mind.sanity}/{maxSanity(mind.mythos)}</span>
-      <input
-        type="number"
-        aria-label={`Pontos de Sanidade de ${name}`}
-        min={0}
-        step={1}
-        value={points}
-        disabled={isDead}
-        onChange={(e) => setPoints(e.target.value)}
-      />
-      <button
-        type="button"
-        disabled={isDead || isEmpty || !canLoseSanity(mind)}
-        onClick={() => send({ type: 'sanity_lost', amount: Number(points) })}
-      >
-        Perder
-      </button>
-      <button
-        type="button"
-        disabled={isDead || isEmpty}
-        onClick={() => send({ type: 'sanity_gained', amount: Number(points) })}
-      >
-        Recuperar
-      </button>
-      <button
-        type="button"
-        disabled={isDead || isEmpty}
-        onClick={() => send({ type: 'sanity_corrected', sanity: Number(points) })}
-      >
-        Corrigir valor
-      </button>
-      {!isDead && phase.name === 'int_check' && (
-        <>
-          <button type="button" onClick={() => onEvent({ type: 'int_check_passed', hours: rollD10() })}>
-            INT: passou
+    <div className="loss-pad" role="group" aria-label={`Perda de Sanidade de ${name}`}>
+      <p className="loss-title">
+        {canLose ? <>{name} perde</> : <>{name} não perde Sanidade durante o surto</>}
+      </p>
+      <div className="loss-grid">
+        {QUICK_LOSSES.map((amount) => (
+          <button
+            key={amount}
+            type="button"
+            disabled={!canLose}
+            aria-label={`Perder ${amount}`}
+            onClick={() => lose(amount)}
+          >
+            {amount}
           </button>
-          <button type="button" onClick={() => onEvent({ type: 'int_check_failed' })}>
-            INT: falhou
-          </button>
-        </>
-      )}
-      {!isDead && phase.name === 'latent' && phase.insanity.type === 'temporary' && (
-        <button type="button" onClick={() => onEvent({ type: 'temporary_insanity_ended' })}>
-          Encerrar insanidade temporária ({phase.insanity.hours} h)
+        ))}
+      </div>
+      <div className="loss-other">
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={2}
+          placeholder="Outro"
+          aria-label={`Outro valor para ${name}`}
+          value={text}
+          onChange={(e) => setText(e.target.value.trim())}
+        />
+        <button type="button" disabled={!canLose || points === 0} onClick={() => lose(points)}>Perder</button>
+        <button
+          type="button"
+          disabled={points === 0}
+          onClick={() => {
+            dispatch(id, { type: 'sanity_gained', amount: points })
+            setText('')
+          }}
+        >
+          Ganhar
         </button>
-      )}
-      {!isDead && phase.name === 'latent' && phase.insanity.type === 'indefinite' && (
-        <button type="button" onClick={() => onEvent({ type: 'indefinite_insanity_cured' })}>
-          Curar insanidade indefinida
-        </button>
-      )}
+      </div>
     </div>
   )
 }

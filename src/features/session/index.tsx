@@ -1,38 +1,150 @@
-import { useSanityReactor } from '../sanity/useSanityReactor'
+import { useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
-import Playlists from '../soundboard'
-import SanityPanel from '../sanity'
+import { useInvestigatorsStore } from '../../state/investigators.store'
+import { THRESHOLD_LABELS } from '../../shared/game-labels'
+import type { Investigation } from '../../shared/types/investigation.types'
+import { useHotkeys } from '../../shared/ui/use-hotkeys'
+import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
+import { useSessionLogStore } from '../investigations/session-log.store'
 import MythosMeter from '../mythos-meter'
+import { MYTHOS_HOTKEYS } from '../mythos-meter/levels'
+import PushRoll from '../push-roll'
+import SanityRail from '../sanity'
+import Soundboard from '../soundboard'
+import MasterVolume from '../soundboard/MasterVolume'
 import VoicePanel from '../voice-modulator'
-import MadnessPanel from '../madness'
+import { changeSessionMode } from './session-mode'
+import { useSession } from './useSession'
+import './session.css'
+
+type SessionProps = {
+  investigation: Investigation
+  /** Back to the list of investigations. */
+  onClose: () => void
+  /** To the main menu; the investigation stays open. */
+  onExit: () => void
+  onOpenLibrary: () => void
+}
 
 /**
- * Session — Main in-session screen (Dentro da Investigação)
- *
- * Composes all real-time game tools. Layout switches between
- * Prep Mode (complex controls) and Live Mode (big trigger buttons only).
+ * Session — a mesa de jogo, dentro de uma investigação. Preparo has every
+ * control, one subject at a time; Ao Vivo has only what is used in a scene, all
+ * in one screen.
  */
-export default function Session() {
-  const sessionMode = useAudioStore((s) => s.sessionMode)
-  const setSessionMode = useAudioStore((s) => s.setSessionMode)
+export default function Session({ investigation, onClose, onExit, onOpenLibrary }: SessionProps) {
+  const mode = useAudioStore((s) => s.sessionMode)
+  const groupSanity = useInvestigatorsStore((s) => s.groupSanity)
+  const groupThreshold = useInvestigatorsStore((s) => s.groupThreshold)
+  const groupMode = useInvestigatorsStore((s) => s.groupMode)
+  const investigatorError = useInvestigatorsStore((s) => s.saveError)
+  const logError = useSessionLogStore((s) => s.saveError)
 
-  // Bridge sanity store ↔ audio engine
-  useSanityReactor()
+  useSession(investigation.id)
+  useHotkeys(MYTHOS_HOTKEYS)
 
   return (
-    <div className={`feature-session mode-${sessionMode}`}>
+    <div className={`feature-session is-${mode}`}>
       <header className="session-header">
-        <button onClick={() => setSessionMode(sessionMode === 'prep' ? 'live' : 'prep')}>
-          {sessionMode === 'prep' ? 'Ir para Ao Vivo' : 'Modo Preparo'}
-        </button>
+        <button type="button" className="session-back" onClick={onClose}>← Investigações</button>
+        <h2 title={investigation.title}>{investigation.title}</h2>
+        <div className="session-modes" role="group" aria-label="Modo da sessão">
+          <button type="button" aria-pressed={mode === 'prep'} onClick={() => changeSessionMode('prep')}>Preparo</button>
+          <button type="button" aria-pressed={mode === 'live'} onClick={() => changeSessionMode('live')}>Ao Vivo</button>
+        </div>
+        {groupSanity !== null && (
+          <p className={`session-group is-${groupThreshold}`} role="status">
+            {groupMode === 'worst' ? 'Pior' : 'Média'} <strong>{groupSanity}</strong>, {THRESHOLD_LABELS[groupThreshold]}
+          </p>
+        )}
+        <MasterVolume />
+        <button type="button" onClick={onExit}>Menu principal</button>
       </header>
+      {[investigatorError, logError].map((message) => message && (
+        <p key={message} className="session-error" role="alert">{message}</p>
+      ))}
+      {mode === 'live' ? <LiveView /> : <PrepView investigationId={investigation.id} onOpenLibrary={onOpenLibrary} />}
+    </div>
+  )
+}
 
-      <div className="session-grid">
-        <Playlists />
+function LiveView() {
+  return (
+    <div className="session-live">
+      <SanityRail />
+      <Soundboard mode="live" />
+      <div className="session-tension">
         <MythosMeter />
-        <SanityPanel />
-        {sessionMode === 'prep' && <VoicePanel />}
-        <MadnessPanel />
+        <PushRoll />
+        <VoicePanel />
+      </div>
+    </div>
+  )
+}
+
+const TABS = [
+  { id: 'investigators', label: 'Investigadores' },
+  { id: 'sounds', label: 'Sons' },
+  { id: 'tension', label: 'Tensão' },
+  { id: 'voice', label: 'Voz' }
+] as const
+type TabId = (typeof TABS)[number]['id']
+
+function PrepView({ investigationId, onOpenLibrary }: { investigationId: number; onOpenLibrary: () => void }) {
+  const [tab, setTab] = useState<TabId>('investigators')
+
+  const moveTab = (e: KeyboardEvent) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
+    if (!step) return
+    const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length].id
+    setTab(next)
+    document.getElementById(`session-tab-${next}`)?.focus()
+  }
+
+  return (
+    <div className="session-prep">
+      <div className="session-tabs" role="tablist" aria-label="Preparo" onKeyDown={moveTab}>
+        {TABS.map(({ id, label }) => (
+          <button
+            key={id}
+            id={`session-tab-${id}`}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls="session-tabpanel"
+            tabIndex={tab === id ? 0 : -1}
+            onClick={() => setTab(id)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div id="session-tabpanel" className="session-tabpanel" role="tabpanel" aria-labelledby={`session-tab-${tab}`} tabIndex={-1}>
+        {tab === 'investigators' && <InvestigatorsPanel investigationId={investigationId} />}
+        {tab === 'sounds' && (
+          <>
+            <p className="session-hint session-library">
+              Tipos, cortes e tags ficam no Liber Azathoth.{' '}
+              <button type="button" onClick={onOpenLibrary}>Abrir o Liber Azathoth</button>
+            </p>
+            <Soundboard mode="prep" />
+          </>
+        )}
+        {tab === 'tension' && (
+          <div className="session-columns">
+            <MythosMeter />
+            <PushRoll />
+          </div>
+        )}
+        {tab === 'voice' && (
+          <div className="session-columns">
+            <VoicePanel />
+            <p className="session-hint">
+              A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. O
+              microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )

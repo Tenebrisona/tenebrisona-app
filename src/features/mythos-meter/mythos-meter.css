@@ -1,0 +1,59 @@
+.mythos-meter,
+.mythos-levels {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.feature-session :is(.mythos-level, .mythos-vacuum) {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.1rem;
+  padding: 0.2rem 0.75rem;
+  text-align: left;
+}
+
+.mythos-numeral {
+  width: 1.75rem;
+  color: var(--color-brass);
+  font-size: 1.5rem;
+  text-align: center;
+}
+
+.mythos-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.mythos-name {
+  color: var(--color-bone-bright);
+  font-size: 1.1875rem;
+  line-height: 1.2;
+}
+
+.mythos-sound {
+  color: var(--color-bone-dim);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+.feature-session .mythos-level.is-3[aria-pressed='true'] {
+  border-color: #c9745b;
+  background: #6e2f20;
+}
+
+.mythos-level.is-3[aria-pressed='true'] :is(.mythos-numeral, .mythos-sound) {
+  color: #fbe6de;
+}
+
+.feature-session .mythos-vacuum {
+  border-style: dashed;
+}
+
+.feature-session .mythos-vacuum[aria-pressed='true'] {
+  border-color: var(--color-bone-bright);
+  border-style: solid;
+  background: #050403;
+}

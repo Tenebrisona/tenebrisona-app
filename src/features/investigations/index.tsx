@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useInvestigationStore } from './investigation.store'
 import { flushInvestigators, useInvestigatorsStore } from '../../state/investigators.store'
+import { useMythosStore } from '../../state/mythos.store'
 import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import type { InvestigationInput } from '../../shared/types/ipc'
@@ -97,6 +98,7 @@ export default function Investigations() {
     attempt(`Não foi possível abrir "${investigation.title}".`, async () => {
       await flushInvestigators() // or an old value could come back from the database
       setInvestigators(await window.api.getInvestigators(investigation.id))
+      useMythosStore.getState().dispatch({ type: 'reset' })
       setActive(investigation)
     })
 

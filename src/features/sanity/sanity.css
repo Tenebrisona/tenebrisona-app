@@ -1,0 +1,107 @@
+.sanity-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+}
+
+.sanity-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-height: 7rem;
+  margin: 0;
+  padding: 0 0.25rem 0 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.sanity-entry {
+  display: grid;
+  flex: none;
+  gap: 0.4rem;
+}
+
+.feature-session .sanity-pick {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.4rem 0.75rem;
+  text-align: left;
+}
+
+.sanity-who {
+  display: grid;
+  min-width: 0;
+}
+
+.sanity-name {
+  overflow: hidden;
+  color: var(--color-bone-bright);
+  font-size: 1.1875rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sanity-phase {
+  color: var(--color-bone-dim);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+.sanity-value {
+  display: grid;
+  justify-items: end;
+  color: var(--color-bone-bright);
+  font-size: 1.875rem;
+  line-height: 1;
+}
+
+.sanity-worst {
+  color: #e0a08c;
+  font-size: 0.875rem;
+}
+
+.sanity-entry.is-out {
+  opacity: 0.6;
+}
+
+.loss-pad {
+  flex: none;
+  padding: 0.6rem 0.75rem 0.75rem;
+  border: 1px solid #4a3b2c;
+  border-radius: 6px;
+  background: #15110e;
+}
+
+.loss-title {
+  margin: 0 0 0.4rem;
+  overflow-wrap: anywhere;
+}
+
+.loss-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.feature-session .loss-grid button {
+  min-height: 2.75rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+.loss-other {
+  display: grid;
+  grid-template-columns: minmax(3rem, 1fr) auto auto;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+}
+
+.feature-session .loss-other :is(input, button) {
+  padding: 0.4rem 0.6rem;
+}

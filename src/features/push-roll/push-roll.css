@@ -1,0 +1,51 @@
+.push-roll {
+  display: grid;
+  gap: 0.25rem;
+}
+
+.feature-session .push-hold {
+  display: grid;
+  min-height: 3.75rem;
+  touch-action: none;
+}
+
+.push-title {
+  color: var(--color-bone-bright);
+  font-size: 1.1875rem;
+}
+
+.push-help {
+  color: var(--color-bone-dim);
+  font-size: 0.9375rem;
+  line-height: 1.2;
+}
+
+.feature-session .push-roll.is-held .push-hold {
+  border-color: var(--color-lamp);
+  background: #3b2f22;
+}
+
+.feature-session .push-answer {
+  padding: 0.3rem;
+}
+
+/* Sempre no lugar, para o botão de segurar não pular sob o cursor */
+.push-roll:not(.is-held) .push-answer {
+  visibility: hidden;
+}
+
+.feature-session .push-answer[data-aim='true'] {
+  border-color: var(--color-bone-bright);
+  color: var(--color-bone-bright);
+}
+
+.feature-session .push-answer.is-fail[data-aim='true'] {
+  border-color: #c9745b;
+  background: #6e2f20;
+}
+
+.feature-session .push-cancel {
+  border-color: transparent;
+  background: none;
+  padding: 0.3rem;
+}

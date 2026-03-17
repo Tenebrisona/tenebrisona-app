@@ -1,30 +1,12 @@
 import { create } from 'zustand'
-import type { MythosLevel } from '../shared/types/audio.types'
+import { CALM, tensionReducer } from './mythos-rules'
+import type { Tension, TensionEvent } from './mythos-rules'
 
-interface MythosState {
-  level: MythosLevel
-  isVacuumActive: boolean
-  isPushRollActive: boolean
-
-  setLevel: (level: MythosLevel) => void
-  activateVacuum: () => void
-  deactivateVacuum: () => void
-  startPushRoll: () => void
-  resolvePushRoll: (result: 'success' | 'fail') => void
+interface MythosState extends Tension {
+  dispatch: (event: TensionEvent) => void
 }
 
 export const useMythosStore = create<MythosState>((set) => ({
-  level: 1,
-  isVacuumActive: false,
-  isPushRollActive: false,
-
-  setLevel: (level) => set({ level, isVacuumActive: false }),
-
-  activateVacuum: () => set({ isVacuumActive: true }),
-
-  deactivateVacuum: () => set({ isVacuumActive: false }),
-
-  startPushRoll: () => set({ isPushRollActive: true }),
-
-  resolvePushRoll: () => set({ isPushRollActive: false })
+  ...CALM,
+  dispatch: (event) => set((state) => tensionReducer(state, event))
 }))

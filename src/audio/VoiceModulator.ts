@@ -1,10 +1,10 @@
 import { AudioEngine } from './AudioEngine'
-import type { VoicePreset } from '../shared/types/audio.types'
+import type { VoiceParams, VoicePreset } from '../shared/types/audio.types'
 
-export const VOICE_PRESETS: VoicePreset[] = [
+export const VOICE_PRESETS: readonly VoicePreset[] = [
   {
     id: 'deep-one',
-    name: 'Profundo (Deep One)',
+    name: 'Profundo',
     params: { pitchShift: -8, reverbAmount: 0.7, distortion: 0.3, echoDelay: 0.12, bubbleRate: 4 }
   },
   {
@@ -24,35 +24,45 @@ export const VOICE_PRESETS: VoicePreset[] = [
   }
 ]
 
+export interface VoiceState {
+  /** Always what the microphone is really doing. */
+  mic: 'off' | 'starting' | 'on' | 'failed'
+  preset: VoicePreset
+}
+
+/** The one capture of the microphone, from the request until its tracks stop. */
+interface Capture {
+  stream: MediaStream | null
+  source: MediaStreamAudioSourceNode | null
+}
+
 /**
- * VoiceModulator — real-time voice processing for the Keeper's microphone.
+ * VoiceModulator — the only owner of the Keeper's microphone. Screens show its
+ * state and never keep one of their own, so a hidden panel cannot leave the
+ * microphone open or open it twice.
  *
- * Chain: microphone → pitchShifter (approximated) → distortion → delay/reverb → voiceBus
- *
- * Note: True pitch shifting in Web Audio requires ScriptProcessorNode or AudioWorklet.
- * This implementation uses detune on a MediaStreamSourceNode as a close approximation.
+ * Chain: microphone → distortion → voiceBus, and → delay → voiceBus
  */
 class VoiceModulatorClass {
   private static instance: VoiceModulatorClass
-  private stream: MediaStream | null = null
-  private source: MediaStreamAudioSourceNode | null = null
+  private capture: Capture | null = null
+  private state: VoiceState = { mic: 'off', preset: VOICE_PRESETS[0] }
+  private listeners = new Set<() => void>()
   private distortionNode: WaveShaperNode
   private delayNode: DelayNode
   private reverbGain: GainNode
-  private currentPreset: VoicePreset | null = null
-  active = false
 
   private constructor() {
     const ctx = AudioEngine.ctx
     this.distortionNode = ctx.createWaveShaper()
     this.delayNode = ctx.createDelay(1.0)
     this.reverbGain = ctx.createGain()
-    this.reverbGain.gain.value = 0
 
     this.delayNode.connect(this.reverbGain)
     this.reverbGain.connect(AudioEngine.bus.voiceBus)
     this.distortionNode.connect(AudioEngine.bus.voiceBus)
     this.distortionNode.connect(this.delayNode)
+    this.applyParams(this.state.preset.params)
   }
 
   static getInstance(): VoiceModulatorClass {
@@ -62,48 +72,87 @@ class VoiceModulatorClass {
     return VoiceModulatorClass.instance
   }
 
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  getState = (): VoiceState => this.state
+
+  /** Does nothing if the microphone is already open or opening. */
   async start(): Promise<void> {
-    this.stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
-    this.source = AudioEngine.ctx.createMediaStreamSource(this.stream)
-    this.source.connect(this.distortionNode)
-    this.active = true
+    if (this.capture) return
+    const capture: Capture = { stream: null, source: null }
+    this.capture = capture
+    this.update({ mic: 'starting' })
+    try {
+      await AudioEngine.resume()
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false })
+      capture.stream = stream
+      if (this.capture !== capture) {
+        // Stopped while the system was opening it
+        release(capture)
+        return
+      }
+      for (const track of stream.getTracks()) {
+        // The device was unplugged or taken by the system
+        track.addEventListener('ended', () => {
+          if (this.capture === capture) this.close('failed')
+        })
+      }
+      capture.source = AudioEngine.ctx.createMediaStreamSource(stream)
+      capture.source.connect(this.distortionNode)
+      this.update({ mic: 'on' })
+    } catch (error) {
+      console.error('[VoiceModulator]', error)
+      if (this.capture === capture) this.close('failed')
+    }
   }
 
   stop(): void {
-    this.source?.disconnect()
-    this.stream?.getTracks().forEach((t) => t.stop())
-    this.source = null
-    this.stream = null
-    this.active = false
+    if (this.capture) this.close('off')
+    else if (this.state.mic !== 'off') this.update({ mic: 'off' })
   }
 
   applyPreset(presetId: string): void {
-    const preset = VOICE_PRESETS.find((p) => p.id === presetId) ?? null
-    this.currentPreset = preset
-    if (preset) this.applyParams(preset.params)
+    const preset = VOICE_PRESETS.find((p) => p.id === presetId)
+    if (!preset) return
+    this.applyParams(preset.params)
+    this.update({ preset })
   }
 
-  adjustParam(key: keyof VoicePreset['params'], value: number): void {
-    if (!this.currentPreset) return
-    this.currentPreset.params[key] = value
-    this.applyParams(this.currentPreset.params)
+  private close(mic: 'off' | 'failed'): void {
+    if (this.capture) release(this.capture)
+    this.capture = null
+    this.update({ mic })
   }
 
-  private applyParams(params: VoicePreset['params']): void {
-    this.distortionNode.curve = this.makeDistortionCurve(params.distortion * 400)
-    this.delayNode.delayTime.setTargetAtTime(params.echoDelay, AudioEngine.ctx.currentTime, 0.05)
-    this.reverbGain.gain.setTargetAtTime(params.reverbAmount, AudioEngine.ctx.currentTime, 0.05)
+  private update(change: Partial<VoiceState>): void {
+    this.state = { ...this.state, ...change }
+    this.listeners.forEach((listener) => listener())
   }
 
-  private makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
-    const samples = 256
-    const curve = new Float32Array(samples)
-    for (let i = 0; i < samples; i++) {
-      const x = (i * 2) / samples - 1
-      curve[i] = ((Math.PI + amount) * x) / (Math.PI + amount * Math.abs(x))
-    }
-    return curve
+  private applyParams(params: VoiceParams): void {
+    const now = AudioEngine.currentTime
+    this.distortionNode.curve = makeDistortionCurve(params.distortion * 400)
+    this.delayNode.delayTime.setTargetAtTime(params.echoDelay, now, 0.05)
+    this.reverbGain.gain.setTargetAtTime(params.reverbAmount, now, 0.05)
   }
+}
+
+function release({ stream, source }: Capture): void {
+  source?.disconnect()
+  stream?.getTracks().forEach((track) => track.stop())
+}
+
+function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
+  const samples = 256
+  const curve = new Float32Array(samples)
+  for (let i = 0; i < samples; i++) {
+    const x = (i * 2) / samples - 1
+    curve[i] = ((Math.PI + amount) * x) / (Math.PI + amount * Math.abs(x))
+  }
+  return curve
 }
 
 export const VoiceModulator = VoiceModulatorClass.getInstance()

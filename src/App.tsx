@@ -12,7 +12,8 @@ import Library from './features/liber-azathoth/index.tsx';
 import DatabaseAlert from './shared/ui/database-alert/database-alert.tsx';
 import type { DatabaseFailure } from './shared/types/ipc.ts';
 import Settings from './features/settings/index.tsx';
-import Soundboard from './features/soundboard/index.tsx';
+import Session from './features/session/index.tsx';
+import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
@@ -43,7 +44,10 @@ function App() {
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
-  const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
+  const closeInvestigation = () => {
+    changeSessionMode('prep');
+    useInvestigationStore.getState().setActive(null);
+  };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
@@ -92,6 +96,7 @@ function App() {
   useEffect(() => AudioEngine.setMasterVolume(masterVolume), [masterVolume]);
 
   useEffect(() => window.api.onBeforeClose(async () => {
+    changeSessionMode('prep');
     const results = await Promise.all([useSessionLogStore.getState().flush(), flushInvestigators()]);
     return results.every(Boolean);
   }), []);
@@ -194,15 +199,18 @@ function App() {
             exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: isReduced ? 0 : 0.25, ease: 'easeIn' } }}
           >
             <div className="module-panel">
-              <nav className="module-bar" aria-label="Navegação do módulo">
-                {isInInvestigation && <button onClick={closeInvestigation}>← Investigações</button>}
-                <button className="module-exit" onClick={() => setActiveModule(null)}>Menu principal</button>
-              </nav>
+              {!isInInvestigation && (
+                <nav className="module-bar" aria-label="Navegação do módulo">
+                  <button className="module-exit" onClick={() => setActiveModule(null)}>Menu principal</button>
+                </nav>
+              )}
               {activeModule === 'investigations' && (activeInvestigation ? (
-                <>
-                  <h2>{activeInvestigation.title}</h2>
-                  <Soundboard />
-                </>
+                <Session
+                  investigation={activeInvestigation}
+                  onClose={closeInvestigation}
+                  onExit={() => setActiveModule(null)}
+                  onOpenLibrary={() => setActiveModule('library')}
+                />
               ) : (
                 <Investigations />
               ))}

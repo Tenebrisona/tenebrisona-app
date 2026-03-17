@@ -1,0 +1,249 @@
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+
+const LOOPS = ['Chuva', 'Vento no sótão', 'Violoncelo']
+const EFFECTS = ['Tiro', 'Porta rangendo', 'Grito', 'Passos', 'Trovão', 'Vidro', 'Relógio', 'Telefone', 'Latido', 'Sino', 'Correntes', 'Risada']
+
+let dir, vite, app
+const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `${name}.png`))
+const investigators = () => app.evaluate(() => window.api.getInvestigators(1))
+const readState = () => app.evaluate(async () => {
+  const { useMythosStore } = await import('/src/state/mythos.store.ts')
+  const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
+  const { level, isVacuum, isPushing } = useMythosStore.getState()
+  return { level, isVacuum, isPushing, mic: VoiceModulator.getState().mic }
+})
+/** Peak of a high tone, sent through the ambient bus, at the speakers. */
+const measureTone = (frequency) => app.evaluate(async (frequency) => {
+  const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+  const { ctx, bus, output } = AudioEngine
+  await AudioEngine.resume()
+  const tone = new OscillatorNode(ctx, { frequency })
+  const analyser = new AnalyserNode(ctx, { fftSize: 8192, smoothingTimeConstant: 0 })
+  tone.connect(bus.ambientBus)
+  output.connect(analyser)
+  tone.start()
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  const bins = new Float32Array(analyser.frequencyBinCount)
+  analyser.getFloatFrequencyData(bins)
+  tone.stop()
+  tone.disconnect()
+  output.disconnect(analyser)
+  return bins[Math.round((frequency * analyser.fftSize) / ctx.sampleRate)]
+}, frequency)
+
+before(async () => {
+  dir = createDataDir()
+  vite = await startVite()
+  for (const name of [...LOOPS, ...EFFECTS]) writeTone(join(dir, `${name}.wav`), { seconds: 1, amplitude: 0.2 })
+  app = await launchApp(join(dir, 'data'))
+  await app.evaluate(async (dir, loops, effects) => {
+    const add = (title, type) => window.api.importAsset({ title, type, file_path: `${dir}/${title}.wav` })
+    for (const title of loops) await add(title, title === 'Violoncelo' ? 'music' : 'ambience')
+    for (const title of effects) await add(title, 'sfx')
+    await window.api.createInvestigation({ title: 'As Máscaras de Nyarlathotep', type: 'campaign', notes: '' })
+    sessionStorage.setItem('intro-seen', '1')
+    location.reload()
+  }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS)
+  await sleep(2500)
+  // Every stream that the page opens, to count the live ones
+  await app.evaluate(() => {
+    window.streams = []
+    const open = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices)
+    navigator.mediaDevices.getUserMedia = async (options) => {
+      const stream = await open(options)
+      window.streams.push(stream)
+      return stream
+    }
+  })
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+const openInvestigation = async () => {
+  await app.click('Investigações')
+  await app.click('Abrir As Máscaras de Nyarlathotep')
+  await app.waitForText('Preparo')
+}
+
+test('registers investigators in Preparo', async () => {
+  await openInvestigation()
+  for (const [character, player, sanity] of [['Harvey Walters', 'Ana', 80], ['Joana Prado', 'Bia', 55], ['Dr. Armitage', 'Caio', 34]]) {
+    await app.click('+ Novo investigador')
+    await app.fill('dialog input', character)
+    await app.fill('dialog input:nth-of-type(2)', player)
+    await app.fill('dialog input:nth-of-type(3)', sanity)
+    if (character.startsWith('Harvey')) await shot('investigator-form')
+    await app.click('Cadastrar')
+    await waitFor(() => app.evaluate(() => !document.querySelector('dialog[open]')), 'the form to close')
+  }
+  assert.deepEqual((await investigators()).map(({ sanity }) => sanity), [80, 55, 34])
+  await shot('prep-investigators')
+})
+
+test('Ao Vivo fits in the window and saves each loss', async () => {
+  await app.click('Ao Vivo')
+  await app.click('Harvey Walters', '.sanity-list')
+  await app.click('Perder 10')
+  await app.waitForText('Falta o teste de INT')
+  await waitFor(async () => (await investigators())[0].sanity === 70, 'the sanity to be saved')
+  await shot('live')
+  const overflow = () => app.evaluate(() => {
+    const panel = document.querySelector('.module-panel')
+    const wide = [...panel.querySelectorAll('.session-live *')]
+      .filter((node) => node.scrollWidth > node.clientWidth + 1 && getComputedStyle(node).overflowX === 'auto')
+      .map((node) => node.className)
+    return { x: panel.scrollWidth - panel.clientWidth, y: panel.scrollHeight - panel.clientHeight, wide }
+  })
+  const tension = await app.evaluate(() => {
+    const column = document.querySelector('.session-tension')
+    return column.scrollHeight - column.clientHeight
+  })
+  assert.ok(tension <= 0, `the right column scrolls ${tension}px at 1280x720`)
+  assert.deepEqual(await overflow(), { x: 0, y: 0, wide: [] })
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+  await sleep(300)
+  await shot('live-800')
+  assert.deepEqual(await overflow(), { x: 0, y: 0, wide: [] })
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+})
+
+test('a bout can be drawn, and it is saved', async () => {
+  await app.click('INT passou')
+  await app.click('Sortear surto')
+  await app.waitForText('Em surto')
+  await waitFor(async () => (await investigators())[0].mind.phase.name === 'bout', 'the bout to be saved')
+  await app.click('Encerrar o surto')
+})
+
+test('any level brings the sound back from the vacuum', async () => {
+  const open = await measureTone(1000)
+  for (const [key, level] of [['e', 3], ['e', 3], ['w', 2], ['q', 1]]) {
+    await app.press('v', 'KeyV', 86)
+    assert.equal((await readState()).isVacuum, true)
+    await sleep(300)
+    const silent = await measureTone(1000)
+    assert.ok(silent < open - 25, `vacuum: ${silent} dB, open: ${open} dB`)
+    await app.press(key, `Key${key.toUpperCase()}`, key.toUpperCase().charCodeAt(0))
+    assert.deepEqual(await readState(), { level, isVacuum: false, isPushing: false, mic: 'off' })
+    await sleep(2200)
+    const restored = await measureTone(1000)
+    assert.ok(restored > open - 3, `restored: ${restored} dB, open: ${open} dB`)
+  }
+})
+
+test('a pushed roll is held, and ends where the pointer goes', async () => {
+  const { x, y } = await app.evaluate(() => {
+    const box = document.querySelector('.push-hold').getBoundingClientRect()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  })
+  const mouse = (type, y) => app.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: 1, clickCount: 1 })
+  for (const [distance, result] of [[-50, 'success'], [50, 'fail']]) {
+    await mouse('mousePressed', y)
+    assert.equal((await readState()).isPushing, true)
+    await mouse('mouseMoved', y + distance)
+    await mouse('mouseReleased', y + distance)
+    assert.equal((await readState()).isPushing, false)
+    const last = await app.evaluate(async () => (await import('/src/state/mythos.store.ts')).useMythosStore.getState().lastPush)
+    assert.equal(last, result)
+  }
+  // Let go in place: the answer comes from the buttons
+  await mouse('mousePressed', y)
+  await mouse('mouseReleased', y)
+  assert.equal((await readState()).isPushing, true)
+  await app.click('Desistir da rolagem')
+  assert.equal((await readState()).isPushing, false)
+})
+
+test('there is only one microphone, and none after leaving', async () => {
+  const live = () => app.evaluate(() => window.streams.flatMap((s) => s.getTracks()).filter((t) => t.readyState === 'live').length)
+  await app.click('Abrir o microfone')
+  await app.waitForText('Fechar o microfone')
+  assert.equal(await live(), 1)
+  for (const mode of ['Preparo', 'Ao Vivo', 'Preparo', 'Ao Vivo']) await app.click(mode, '.session-modes')
+  await app.waitForText('Fechar o microfone')
+  assert.equal(await live(), 1)
+  assert.equal(await app.evaluate(() => window.streams.length), 1)
+
+  // Closed before the system finishes opening it
+  await app.click('Fechar o microfone')
+  assert.equal(await live(), 0)
+  await app.evaluate(async () => {
+    const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
+    const opening = VoiceModulator.start()
+    VoiceModulator.stop()
+    await opening
+  })
+  assert.equal(await live(), 0)
+
+  await app.click('Abrir o microfone')
+  await app.waitForText('Fechar o microfone')
+  await app.click('Configurações')
+  await sleep(500)
+  assert.equal(await live(), 0)
+  assert.equal((await readState()).mic, 'off')
+  await app.click('Investigações')
+})
+
+test('leaving the session takes the muffling away, and coming back restores it', async () => {
+  const clean = await measureTone(5000)
+  await app.evaluate(async () => {
+    const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+    const { investigators, dispatchSanity } = useInvestigatorsStore.getState()
+    investigators.forEach(({ id }) => dispatchSanity(id, { type: 'sanity_corrected', sanity: 5 }))
+  })
+  await sleep(4000)
+  const muffled = await measureTone(5000)
+  assert.ok(muffled < clean - 30, `muffled: ${muffled} dB, clean: ${clean} dB`)
+  await app.click('Configurações')
+  await sleep(4000)
+  const outside = await measureTone(5000)
+  assert.ok(outside > clean - 3, `outside: ${outside} dB, clean: ${clean} dB`)
+  await app.click('Investigações')
+  await sleep(4000)
+  assert.ok((await measureTone(5000)) < clean - 30)
+})
+
+test('Preparo tabs', async () => {
+  await app.click('Preparo', '.session-modes')
+  for (const [tab, name] of [['Sons', 'prep-sounds'], ['Tensão', 'prep-tension'], ['Voz', 'prep-voice']]) {
+    await app.click(tab, '.session-tabs')
+    await sleep(150)
+    await shot(name)
+  }
+})
+
+test('an investigator is removed only after the confirmation', async () => {
+  await app.click('Investigadores', '.session-tabs')
+  await app.click('Excluir Joana Prado')
+  await app.waitForText('Excluir investigador?')
+  await app.click('Cancelar')
+  assert.equal((await investigators()).length, 3)
+  await app.click('Excluir Joana Prado')
+  await app.click('Excluir de vez')
+  await waitFor(async () => (await investigators()).length === 2, 'the investigator to be removed')
+})
+
+test('everything is there after the app is opened again', async () => {
+  assert.deepEqual(app.problems, [])
+  await app.evaluate(async () => {
+    const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+    useInvestigatorsStore.getState().dispatchSanity(1, { type: 'sanity_corrected', sanity: 42 })
+  })
+  await app.close()
+  app = await launchApp(join(dir, 'data'))
+  assert.equal((await investigators())[0].sanity, 42)
+  const log = await app.evaluate(() => window.api.getSessionLog(1))
+  const types = new Set(log.map(({ event_type }) => event_type))
+  for (const type of ['session_start', 'session_end', 'sanity_change', 'threshold_crossed', 'madness_triggered', 'mythos_level_change']) {
+    assert.ok(types.has(type), `${type} is missing`)
+  }
+  const { from, to, name } = JSON.parse(log.find(({ event_type }) => event_type === 'sanity_change').payload_json)
+  assert.deepEqual({ from, to, name }, { from: 80, to: 70, name: 'Harvey Walters' })
+})
