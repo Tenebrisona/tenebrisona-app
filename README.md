@@ -30,7 +30,7 @@ Não é preciso criar `.env`, banco de dados ou conta em nenhum serviço.
 2. Em **Investigações**, crie uma investigação e abra-a.
 3. Toque o som no Soundboard. **Parar tudo** interrompe todos os sons, em qualquer tela.
 
-O app guarda só o caminho do arquivo. Se você mover ou apagar o original, será preciso importá-lo de novo.
+Efeitos e vozes podem ter até 10 minutos; músicas e ambientes não têm limite. O app guarda só o caminho do arquivo. Se você mover ou apagar o original, será preciso importá-lo de novo.
 
 ### Durante o desenvolvimento
 
@@ -48,6 +48,7 @@ O app guarda só o caminho do arquivo. Se você mover ou apagar o original, ser�
 | `npm run lint` | Roda o ESLint |
 | `npm run test` | Roda os testes uma vez |
 | `npx vitest run caminho/do/arquivo.test.ts` | Roda um teste só |
+| `npm run e2e` | Testa o app de verdade, em uma pasta de dados temporária e sem som. Feche o `npm run dev` antes |
 | `npm run build` | Checa os tipos da interface e gera o bundle em `dist-react/` |
 | `npm run transpile:electron` | Compila `electron/` para `dist-electron/` |
 | `npm run dist:win` | Gera o instalador e a versão portátil para Windows em `dist/` |
@@ -83,7 +84,8 @@ O serviço de download existe, mas nenhuma tela o usa ainda. Para trabalhar nele
 | `'npm-run-all' não é reconhecido` | O `npm ci` não terminou. Resolva o erro dele primeiro |
 | O download do Electron falha | Confira a conexão ou o proxy e rode `npm run dev` de novo |
 | `dist:win` falha ao criar link simbólico | Ative o Modo de Desenvolvedor do Windows ou use um terminal de administrador |
-| **Configurações** abre um painel vazio | É esperado: essa tela ainda não foi ligada ao app |
+| O app diz que não conseguiu abrir o banco de dados | Feche o app e siga a mensagem. As cópias `tenebrisona.db.vN.bak`, feitas antes de cada atualização do banco, ficam na mesma pasta |
+| O app não abre uma segunda janela | É esperado: só uma cópia roda por vez, e a segunda traz a primeira para a frente |
 
 ## Documentação
 
