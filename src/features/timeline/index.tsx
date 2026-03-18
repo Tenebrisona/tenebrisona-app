@@ -23,7 +23,8 @@ export default function Timeline({ investigationId }: { investigationId: number 
   useEffect(() => {
     let isCurrent = true
     const load = async () => {
-      await useSessionLogStore.getState().flush()
+      // Saving empties the queue, which runs this effect again: reading waits for that
+      if (pendingCount > 0 && (await useSessionLogStore.getState().flush())) return
       const log = await window.api.getSessionLog(investigationId)
       if (!isCurrent) return
       setEvents(readTimeline(log))

@@ -22,10 +22,13 @@ export default function PushRoll() {
   const dispatch = useMythosStore((s) => s.dispatch)
   const [aim, setAim] = useState<PushResult | null>(null)
   const startY = useRef<number | null>(null)
+  const holdButton = useRef<HTMLButtonElement>(null)
 
   const finish = (result: PushResult | null) => {
     startY.current = null
     setAim(null)
+    // The button that answered is about to go away, and would take the focus with it
+    holdButton.current?.focus()
     dispatch({ type: 'push_ended', result })
   }
 
@@ -57,6 +60,7 @@ export default function PushRoll() {
       </button>
       <button
         type="button"
+        ref={holdButton}
         className="push-hold"
         aria-pressed={isPushing}
         onPointerDown={press}
