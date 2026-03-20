@@ -77,7 +77,7 @@ function LiveView() {
       <div className="session-tension">
         <MythosMeter />
         <PushRoll />
-        <VoicePanel />
+        <VoicePanel mode="live" />
       </div>
     </div>
   )
@@ -141,7 +141,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
         )}
         {tab === 'voice' && (
           <div className="session-columns">
-            <VoicePanel />
+            <VoicePanel mode="prep" />
             <p className="session-hint">
               A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. O
               microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
