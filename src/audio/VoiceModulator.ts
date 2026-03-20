@@ -146,10 +146,11 @@ function release({ stream, source }: Capture): void {
 }
 
 function makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
-  const samples = 256
+  // An odd count has a point exactly at zero: without it, silence comes out as a constant level
+  const samples = 257
   const curve = new Float32Array(samples)
   for (let i = 0; i < samples; i++) {
-    const x = (i * 2) / samples - 1
+    const x = (i * 2) / (samples - 1) - 1
     curve[i] = ((Math.PI + amount) * x) / (Math.PI + amount * Math.abs(x))
   }
   return curve
