@@ -75,7 +75,7 @@ function LiveView() {
       <SanityRail />
       <Soundboard mode="live" />
       <div className="session-tension">
-        <MythosMeter />
+        <MythosMeter mode="live" />
         <PushRoll />
         <VoicePanel />
       </div>
@@ -135,7 +135,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
         )}
         {tab === 'tension' && (
           <div className="session-columns">
-            <MythosMeter />
+            <MythosMeter mode="prep" />
             <PushRoll />
           </div>
         )}

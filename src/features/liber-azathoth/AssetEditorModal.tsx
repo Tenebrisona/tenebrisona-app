@@ -9,8 +9,10 @@ import type { Asset } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import CutTrack from './CutTrack'
+import HarmonyEditor from './HarmonyEditor'
 import TagEditor from './TagEditor'
-import { addTags, formatTime, moveHandle, parseTime, toCut, toTrim } from './editor'
+import { useAnalysisStore } from './analysis.store'
+import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
 
 /** How much is played before the end, to check the loop seam or the ending. */
@@ -35,6 +37,9 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const [tags, setTags] = useState(asset.tags)
   const [tagText, setTagText] = useState('')
   const [tagError, setTagError] = useState<string | null>(null)
+  const [bpmText, setBpmText] = useState(asset.bpm?.toLocaleString('pt-BR') ?? '')
+  const [badBpm, setBadBpm] = useState(false)
+  const [musicalKey, setMusicalKey] = useState(asset.key)
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState<number | null>(null)
   const [playFailed, setPlayFailed] = useState(false)
@@ -158,18 +163,29 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       return
     }
 
+    const bpm = parseBpm(bpmText)
+    if (bpm === undefined) {
+      setBadBpm(true)
+      return
+    }
+
+    const harmonyChanged = bpm !== asset.bpm || musicalKey !== asset.key
     const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
     const tagsChanged = !loops && JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
-    if (!cutChanged && !tagsChanged) {
+    if (!cutChanged && !tagsChanged && !harmonyChanged) {
       onClose()
       return
     }
     const change: AssetUpdate = cutChanged ? { ...trim } : {}
     if (tagsChanged) change.tags = added.tags
+    if (bpm !== asset.bpm) change.bpm = bpm
+    if (musicalKey !== asset.key) change.key = musicalKey
 
     stop()
     setSaveFailed(false)
     setSaving(true)
+    // What the Keeper writes wins over an analysis that is still running
+    if (harmonyChanged) useAnalysisStore.getState().cancel(asset.id)
     try {
       await window.api.updateAsset(asset.id, change)
       updateAsset(asset.id, change)
@@ -266,6 +282,19 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
           )}
           <p className="library-hint">O arquivo original não é alterado: o corte vale só dentro do aplicativo.</p>
         </section>
+
+        {loops && (
+          <HarmonyEditor
+            bpm={bpmText}
+            musicalKey={musicalKey}
+            isBpmInvalid={badBpm}
+            onBpm={(text) => {
+              setBpmText(text)
+              setBadBpm(false)
+            }}
+            onKey={setMusicalKey}
+          />
+        )}
 
         {!loops && (
           <TagEditor
