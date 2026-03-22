@@ -42,6 +42,12 @@ const api: TenebrisonaAPI = {
   addPlaylistItem: (data) => ipcRenderer.invoke('playlist:addItem', data),
   removePlaylistItem: (itemId) => ipcRenderer.invoke('playlist:removeItem', itemId),
 
+  // --- Scenes ---
+  getScenes: (investigationId) => ipcRenderer.invoke('scene:getByInvestigation', investigationId),
+  createScene: (data) => ipcRenderer.invoke('scene:create', data),
+  updateScene: (id, data) => ipcRenderer.invoke('scene:update', id, data),
+  deleteScene: (id) => ipcRenderer.invoke('scene:delete', id),
+
   // --- Files ---
   getPathForFile: (file) => webUtils.getPathForFile(file),
 

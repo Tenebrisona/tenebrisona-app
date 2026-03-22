@@ -14,12 +14,14 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
   const [failed, setFailed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const {
-    title, archived, investigator_count: people, playlist_count: playlists, event_count: events
+    title, archived, investigator_count: people, playlist_count: playlists, scene_count: scenes,
+    event_count: events
   } = investigation
 
   const related = [
     people > 0 && `${people} ${people === 1 ? 'investigador' : 'investigadores'}`,
     playlists > 0 && `${playlists} ${playlists === 1 ? 'playlist' : 'playlists'}`,
+    scenes > 0 && `${scenes} ${scenes === 1 ? 'cena' : 'cenas'}`,
     events > 0 && `${events} ${events === 1 ? 'evento' : 'eventos'} da timeline`
   ].filter((part) => part !== false)
 

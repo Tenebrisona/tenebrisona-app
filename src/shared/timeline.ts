@@ -25,6 +25,8 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   push_roll_fail: 'tension',
   track_played: 'sound',
   sfx_fired: 'sound',
+  scene_started: 'sound',
+  scene_canceled: 'sound',
   session_start: 'session',
   session_end: 'session'
 }
@@ -85,6 +87,12 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
         : `Loop: ${text(payload.title, 'sem título')}`
     case 'sfx_fired':
       return `Efeito: ${text(payload.title, 'sem título')}`
+    case 'scene_started':
+      return `Cena: ${text(payload.name, 'sem nome')}`
+    case 'scene_canceled':
+      return typeof payload.done === 'number' && typeof payload.total === 'number'
+        ? `Cena cancelada: ${text(payload.name, 'sem nome')} (${payload.done} de ${payload.total} passos)`
+        : `Cena cancelada: ${text(payload.name, 'sem nome')}`
     case 'push_roll_start':
       return 'Rolagem forçada'
     case 'push_roll_success':

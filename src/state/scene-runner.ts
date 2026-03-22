@@ -1,0 +1,81 @@
+import { advanceRun, cancelRun, startRun, timeToNext } from './scene-rules'
+import type { SceneRun } from './scene-rules'
+import type { Scene, SceneStep } from '../shared/types/investigation.types'
+
+export interface RunningScene {
+  scene: Scene
+  run: SceneRun
+}
+
+export interface StepTiming {
+  /** When the step happens, in the clock of `now`. */
+  at: number
+  /** Aborted when the scene is canceled. */
+  signal: AbortSignal
+}
+
+interface SceneRunnerOptions {
+  /** Clock of the sound, in seconds. */
+  now: () => number
+  /** Resolves when the clock is running. */
+  prepare: (scene: Scene) => Promise<void>
+  perform: (step: SceneStep, timing: StepTiming) => void
+  /** Null when no scene is running. */
+  onChange: (running: RunningScene | null) => void
+  onStart: (scene: Scene) => void
+  onCancel: (running: RunningScene) => void
+}
+
+/** Runs one scene at a time. The timer only wakes it up: the clock of the sound says what is due. */
+export function createSceneRunner({ now, prepare, perform, onChange, onStart, onCancel }: SceneRunnerOptions) {
+  let running: RunningScene | null = null
+  let abort = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  const cancel = () => {
+    if (!running) return
+    const canceled = { ...running, run: cancelRun(running.run) }
+    running = null
+    clearTimeout(timer)
+    abort.abort()
+    onChange(null)
+    onCancel(canceled)
+  }
+
+  const start = async (scene: Scene) => {
+    cancel()
+    const firstRun = startRun(scene.steps)
+    if (firstRun.status !== 'running') return
+    abort = new AbortController()
+    const { signal } = abort
+    running = { scene, run: firstRun }
+    onChange(running)
+    onStart(scene)
+    try {
+      await prepare(scene)
+    } catch (error) {
+      if (!signal.aborted) cancel()
+      throw error
+    }
+    const startedAt = now()
+
+    const tick = () => {
+      if (!running || signal.aborted) return
+      const { run, due } = advanceRun(running.run, now() - startedAt)
+      if (due.length > 0) {
+        running = run.status === 'running' ? { scene, run } : null
+        onChange(running)
+      }
+      for (const index of due) {
+        perform(run.steps[index], { at: startedAt + run.times[index], signal })
+        // A step may have led to a cancel
+        if (signal.aborted) return
+      }
+      const wait = timeToNext(run, now() - startedAt)
+      if (wait !== null) timer = setTimeout(tick, wait * 1000)
+    }
+    tick()
+  }
+
+  return { start, cancel }
+}

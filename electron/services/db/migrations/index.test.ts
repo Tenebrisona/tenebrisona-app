@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { expect, it } from 'vitest'
-import { runMigrations } from './index.js'
+import { appliedVersion, runMigrations } from './index.js'
 
 /** A database as version 5 of the schema left it, before the notes column. */
 function createOldDatabase(): Database.Database {
@@ -68,4 +68,33 @@ it('gives a mind to the existing investigators, from any old version', () => {
       ['Padrão', 99, 'alive', 0, 99, 0, '{"name":"sane"}']
     ])
   }
+})
+
+it('adds scenes to a database of version 9, without changing the rest', () => {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  runMigrations(db, 9)
+  db.exec(`
+    INSERT INTO investigations (id, title, type) VALUES (1, 'A', 'campaign');
+    INSERT INTO assets (id, title, type) VALUES (7, 'Chuva', 'ambience');
+    INSERT INTO playlists (id, investigation_id, name) VALUES (3, 1, 'Noite');
+    INSERT INTO playlist_items (playlist_id, asset_id) VALUES (3, 7);
+  `)
+  const read = () => ['investigations', 'assets', 'playlists', 'playlist_items'].map((table) => db.prepare(`SELECT * FROM ${table}`).all())
+  const before = read()
+  runMigrations(db, 10)
+  runMigrations(db, 10)
+  expect(appliedVersion(db)).toBe(10)
+  expect(read()).toEqual(before)
+  db.exec(`
+    INSERT INTO scenes (id, investigation_id, name) VALUES (1, 1, 'Porta');
+    INSERT INTO scene_steps (scene_id, position, kind, asset_id) VALUES (1, 0, 'loop_start', 7);
+    INSERT INTO scene_steps (scene_id, position, kind, level) VALUES (1, 1, 'level', 3);
+  `)
+  const insert = (columns: string, values: string) => () =>
+    db.exec(`INSERT INTO scene_steps (scene_id, position, ${columns}) VALUES (1, 2, ${values})`)
+  expect(insert('kind', "'effect'")).toThrow('CHECK')
+  expect(insert('kind, asset_id', "'stop_all', 7")).toThrow('CHECK')
+  expect(insert('kind, level', "'level', 4")).toThrow('CHECK')
+  expect(insert('kind', "'other'")).toThrow('CHECK')
 })

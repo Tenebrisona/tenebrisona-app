@@ -2,7 +2,7 @@
  * Contract between the renderer and the main process. The preload script
  * implements it and the IPC handlers use its data types.
  */
-import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
+import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
@@ -20,6 +20,8 @@ export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tag
 export type PlaylistInput = Omit<Playlist, 'id' | 'items'>
 export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
+export type SceneData = Pick<Scene, 'name' | 'steps'>
+export type SceneInput = SceneData & Pick<Scene, 'investigation_id'>
 /** `timestamp` is when the event happened, in ISO 8601 (UTC). */
 export type SessionLogInput = Omit<SessionLog, 'id'>
 
@@ -51,7 +53,7 @@ export interface TenebrisonaAPI {
   createInvestigation: (data: InvestigationInput) => Promise<InvestigationSummary>
   updateInvestigation: (id: number, data: Partial<InvestigationInput>) => Promise<void>
   setInvestigationArchived: (id: number, archived: boolean) => Promise<void>
-  /** Also deletes its investigators, playlists and session log. */
+  /** Also deletes its investigators, playlists, scenes and session log. */
   deleteInvestigation: (id: number) => Promise<void>
 
   // Investigators
@@ -76,6 +78,13 @@ export interface TenebrisonaAPI {
   reorderPlaylist: (id: number, itemIds: number[]) => Promise<void>
   addPlaylistItem: (data: PlaylistItemInput) => Promise<PlaylistItem>
   removePlaylistItem: (itemId: number) => Promise<void>
+
+  // Scenes
+  getScenes: (investigationId: number) => Promise<Scene[]>
+  createScene: (data: SceneInput) => Promise<Scene>
+  /** Replaces the name and every step. */
+  updateScene: (id: number, data: SceneData) => Promise<void>
+  deleteScene: (id: number) => Promise<void>
 
   // Files
   getPathForFile: (file: File) => string

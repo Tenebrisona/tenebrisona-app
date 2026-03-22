@@ -1,3 +1,4 @@
+import type { MythosLevel } from './audio.types.js'
 import type { Mind } from './sanity.types.js'
 
 export const TITLE_MAX_LENGTH = 200
@@ -23,6 +24,7 @@ export interface InvestigationSummary extends Investigation {
   average_sanity: number | null
   lowest_sanity: number | null
   playlist_count: number
+  scene_count: number
   event_count: number
 }
 
@@ -77,6 +79,30 @@ export interface PlaylistItem {
   position: number
 }
 
+export const SCENE_ASSET_STEPS = ['effect', 'loop_start', 'loop_stop'] as const
+export const SCENE_PLAIN_STEPS = ['stop_all', 'vacuum_on', 'vacuum_off'] as const
+export const SCENE_STEP_KINDS = [...SCENE_ASSET_STEPS, ...SCENE_PLAIN_STEPS, 'level'] as const
+export type SceneStepKind = (typeof SCENE_STEP_KINDS)[number]
+
+export const SCENE_MAX_STEPS = 50
+export const SCENE_MAX_DELAY_MS = 10 * 60 * 1000
+
+/** `delay_ms` is the wait after the previous step, or after the button for the first one. */
+export type SceneStep = { delay_ms: number } & (
+  | { kind: (typeof SCENE_ASSET_STEPS)[number]; asset_id: number }
+  | { kind: (typeof SCENE_PLAIN_STEPS)[number] }
+  | { kind: 'level'; level: MythosLevel }
+)
+
+/** A macro: one button that takes its steps in order. */
+export interface Scene {
+  id: number
+  investigation_id: number
+  name: string
+  /** Empty when every sound it used was removed from the library. */
+  steps: SceneStep[]
+}
+
 export interface SessionLog {
   id: number
   investigation_id: number
@@ -95,6 +121,8 @@ export const SESSION_EVENT_TYPES = [
   'push_roll_start',
   'push_roll_success',
   'push_roll_fail',
+  'scene_started',
+  'scene_canceled',
   'session_start',
   'session_end'
 ] as const
