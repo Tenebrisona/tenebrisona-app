@@ -1,3 +1,4 @@
+import { MAX_BPM, MIN_BPM } from '../../shared/harmony'
 import { MAX_TAGS, TAG_MAX_LENGTH, hasTag, normalizeTags } from '../../shared/tags'
 import { MIN_TRIM_MS } from '../../shared/trim'
 import type { Trim } from '../../shared/trim'
@@ -31,6 +32,14 @@ export function parseTime(text: string): number | null {
   if (hours !== undefined && Number(minutes) >= 60) return null
   const whole = Number(hours ?? 0) * 3600 + Number(minutes ?? 0) * 60 + Number(seconds)
   return whole * 1000 + Number(fraction.padEnd(3, '0'))
+}
+
+/** Null for an empty text, which clears the tempo; undefined when it is not a tempo. */
+export function parseBpm(text: string): number | null | undefined {
+  if (text.trim() === '') return null
+  if (!/^\d{1,3}(?:[.,]\d{1,2})?$/.test(text.trim())) return undefined
+  const bpm = Number(text.trim().replace(',', '.'))
+  return bpm >= MIN_BPM && bpm <= MAX_BPM ? bpm : undefined
 }
 
 /** The stored cut inside a file of this length; the whole file if too little would be left. */

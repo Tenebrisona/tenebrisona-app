@@ -6,6 +6,7 @@ import { ASSET_TYPES } from '../../../src/shared/types/investigation.types.js'
 import type { AssetUpdate, ImportResult } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
+import { MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../../src/shared/harmony.js'
 import { MAX_TAGS, normalizeTags, TAG_MAX_LENGTH } from '../../../src/shared/tags.js'
 import { asId, asInteger, asNumber, asOneOf, asRecord, asText } from './validate.js'
 
@@ -32,6 +33,8 @@ export function parseAssetUpdate(value: unknown): AssetUpdate {
   if (data.type !== undefined) update.type = asOneOf(data.type, 'type', ASSET_TYPES)
   if (data.volume !== undefined) update.volume = asNumber(data.volume, 'volume', 0, 1)
   if (data.tags !== undefined) update.tags = asTags(data.tags)
+  if (data.bpm !== undefined) update.bpm = data.bpm === null ? null : asNumber(data.bpm, 'bpm', MIN_BPM, MAX_BPM)
+  if (data.key !== undefined) update.key = data.key === null ? null : asOneOf(data.key, 'key', MUSICAL_KEYS)
   if (data.start_ms === undefined && data.end_ms === undefined) return update
   return { ...update, ...asTrim(data) }
 }
