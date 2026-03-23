@@ -27,15 +27,22 @@
 
 - [x] Aba no Preparo: eventos por sessão, filtros, ritmo de tensão e exportação em Markdown e JSON (canal `session:export`)
 
-**Próximo:** Fase 5, item 1 (Mythos Meter em `src/audio/MythosScheduler.ts`), com os sons de `src/audio/sounds/`.
-**Depois:** resto da Fase 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
+## Fase 5 (módulos)
+
+- [x] Mythos Meter (2.3), surtos e cicatriz (2.4), Sanidade (2.2) e Forçar a Rolagem (2.5), com sons gerados pelo app (`e2e/horror.e2e.mjs`)
+- [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes
+- [x] BPM e tom (1.2): automáticos ao importar, com correção à mão e sugestão de músicas que combinam no Preparo
+- [ ] Playlists e cenas (1.3): código na branch **local** `wt/scenes` (`8441dce`, em `.claude/worktrees/`), **sem juntar**. Uma cópia do e2e passou em 5 de 11: reordenar com Enter falha e derruba os testes de tocar; outras 3 falhas não foram examinadas
+
+**Próximo:** corrigir `wt/scenes` até `e2e/scenes.e2e.mjs` passar, juntar e rodar `npm run e2e` inteiro. Pendências dela: o modal de remover som não avisa que ele sai das cenas; cancelar uma cena deixa ligado o Vácuo que ela abriu.
+**Depois:** Fase 6 (testes e revisão).
 
 ## Ainda quebrado
 
-- Os níveis II e III e o Forçar a Rolagem mudam o estado e a timeline, mas ainda não têm som próprio. No Modulador de Voz, tom e bolhas não fazem efeito (Fase 5).
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
 - Se o arquivo original for movido, é preciso importar de novo.
+- BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
 
 ## Bloqueado (precisa de você)
 

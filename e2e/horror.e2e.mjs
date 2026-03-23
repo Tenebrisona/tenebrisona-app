@@ -1,0 +1,168 @@
+/** What the session screen makes the speakers do. It measures; how it feels needs ears. */
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { createDataDir, launchApp, removeDir, startVite } from './driver.mjs'
+
+let dir, vite, app
+before(async () => {
+  dir = createDataDir()
+  vite = await startVite()
+  app = await launchApp(join(dir, 'data'))
+  await app.evaluate(async () => {
+    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+    const { SessionAudio } = await import('/src/audio/SessionAudio.ts')
+    await AudioEngine.resume()
+    const calm = {
+      threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+    }
+    const { ctx, bus, output } = AudioEngine
+    const analyser = new AnalyserNode(ctx, { fftSize: 32768, smoothingTimeConstant: 0 })
+    output.connect(analyser)
+    const samples = new Float32Array(analyser.fftSize)
+    const music = new OscillatorNode(ctx, { frequency: 440 })
+    const musicGain = new GainNode(ctx, { gain: 0 })
+    music.connect(musicGain).connect(bus.ambientBus)
+    music.start()
+    window.lab = {
+      set: (change) => {
+        const { bouts, ...rest } = change
+        window.lab.state = { ...window.lab.state, ...rest, ...(bouts && { bouts: new Map(bouts) }) }
+        SessionAudio.apply(window.lab.state)
+      },
+      enter: () => SessionAudio.enter((window.lab.state = { ...calm })),
+      leave: () => SessionAudio.leave(),
+      /** Waits by the clock of the sound, which falls behind on a busy computer. */
+      wait: async (seconds) => {
+        const end = ctx.currentTime + seconds
+        while (ctx.currentTime < end) await new Promise((resolve) => setTimeout(resolve, 20))
+      },
+      music: (gain) => (musicGain.gain.value = gain),
+      /** Loudest sample and mean power of the last 0.7 s. */
+      level: () => {
+        analyser.getFloatTimeDomainData(samples)
+        return {
+          peak: samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
+          rms: Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
+        }
+      }
+    }
+  })
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+const lab = (method, ...args) => app.evaluate((method, args) => window.lab[method](...args), method, args)
+const sleep = (ms) => lab('wait', ms / 1000)
+/** The loudest moment over some seconds. */
+async function listen(seconds) {
+  const result = { peak: 0, rms: 0 }
+  for (let i = 0; i < seconds * 2; i++) {
+    await sleep(500)
+    const { peak, rms } = await lab('level')
+    result.peak = Math.max(result.peak, peak)
+    result.rms = Math.max(result.rms, rms)
+  }
+  return result
+}
+async function assertSilent(seconds, limit = 0.001) {
+  await sleep(seconds * 1000)
+  const { peak } = await listen(1)
+  assert.ok(peak < limit, `still sounding at ${peak}`)
+}
+
+test('each level adds its layer, and the vacuum leaves only a hum', async () => {
+  await lab('enter')
+  await assertSilent(1)
+  await lab('set', { level: 2 })
+  await sleep(2500)
+  const drone = await listen(2)
+  await lab('set', { level: 3 })
+  await sleep(2000)
+  const encounter = await listen(4)
+  assert.ok(drone.peak > 0.05, `drone: ${drone.peak}`)
+  assert.ok(encounter.peak > drone.peak * 1.3, `encounter: ${encounter.peak}, drone: ${drone.peak}`)
+
+  await lab('set', { isVacuum: true })
+  await sleep(1500)
+  const hum = await listen(1)
+  assert.ok(hum.peak > 0.001 && hum.peak < 0.03, `hum: ${hum.peak}`)
+  await lab('set', { isVacuum: false })
+  await sleep(2500)
+  const restored = await listen(4)
+  assert.ok(restored.peak > drone.peak, `restored: ${restored.peak}, drone: ${drone.peak}`)
+})
+
+test('the tension backs down slowly, but leaving is quick', async () => {
+  await lab('set', { level: 1 })
+  await sleep(4000)
+  assert.ok((await listen(3)).peak > 0.05, 'the echo of the Mythos should still be there')
+  await lab('leave')
+  await assertSilent(2)
+})
+
+test('every bout has a sound that ends by itself, and gives the music back', async () => {
+  await lab('music', 0.2)
+  await lab('enter')
+  await sleep(1500)
+  const music = await listen(1)
+  const { BOUT_KINDS } = await app.evaluate(async () => ({ ...(await import('/src/shared/types/sanity.types.ts')) }))
+  for (const kind of BOUT_KINDS) {
+    await lab('set', { bouts: [[1, { kind, rounds: 1 }]] })
+    // The meter looks 0.7 s back, to before the bout
+    await sleep(1000)
+    const during = await listen(3)
+    assert.ok(during.peak > 0.005 && during.peak <= 1, `${kind}: ${during.peak}`)
+    assert.ok(Math.abs(during.rms - music.rms) > music.rms * 0.02, `${kind} is not heard`)
+    await lab('set', { bouts: [] })
+    await sleep(4000)
+    const back = await listen(1)
+    assert.ok(Math.abs(back.rms - music.rms) < music.rms * 0.1, `${kind}: ${back.rms} after, ${music.rms} before`)
+  }
+})
+
+test('a bout stops without the Keeper, after its seconds', async () => {
+  await lab('music', 0)
+  await lab('set', { bouts: [[1, { kind: 'violence', rounds: 1 }]] })
+  assert.ok((await listen(3)).peak > 0.1)
+  await assertSilent(8)
+  await lab('set', { bouts: [] })
+})
+
+test('a pushed roll lowers the music, and each result ends its own way', async () => {
+  await lab('music', 0.2)
+  await sleep(500)
+  const music = await listen(1)
+  await lab('set', { isPushing: true })
+  await sleep(1000)
+  assert.ok((await listen(2)).peak > 0.05)
+  await lab('set', { isPushing: false, lastPush: 'success' })
+  await sleep(6000)
+  await lab('set', { isPushing: true, lastPush: null })
+  await sleep(1500)
+  await lab('set', { isPushing: false, lastPush: 'fail' })
+  const strike = await listen(4)
+  assert.ok(strike.peak > 0.25, `strike: ${strike.peak}`)
+  await sleep(14000)
+  const back = await listen(1)
+  assert.ok(Math.abs(back.rms - music.rms) < music.rms * 0.1, `${back.rms} after, ${music.rms} before`)
+})
+
+test('each threshold is heard, the scar is at 1%, and leaving cleans everything', async () => {
+  await lab('music', 0)
+  await lab('leave')
+  await lab('enter')
+  await sleep(6000)
+  await lab('set', { isScarred: true })
+  const scar = await listen(5)
+  assert.ok(scar.peak > 0.0003 && scar.peak < 0.012, `scar: ${scar.peak}`)
+  await lab('set', { threshold: 'abyss' })
+  const whispers = await listen(6)
+  assert.ok(whispers.peak > 0.05, `whispers: ${whispers.peak}`)
+  await lab('leave')
+  await assertSilent(4)
+  assert.deepEqual(app.problems, [])
+})

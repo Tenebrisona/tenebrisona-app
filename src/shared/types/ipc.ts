@@ -14,8 +14,8 @@ export interface ImportResult {
   asset: Asset
   isNew: boolean
 }
-/** The two cut points always travel together. `tags` replaces the whole list. */
-export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags'>> &
+/** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
+export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'>> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
 export type PlaylistInput = Omit<Playlist, 'id' | 'items'>
 export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'>

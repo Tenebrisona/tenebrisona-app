@@ -76,6 +76,25 @@ describe('asset channels', () => {
     expect(() => invoke('asset:update', id, { end_ms: 100 })).toThrow('start_ms')
   })
 
+  it('saves and clears the tempo and the key, each on its own', () => {
+    const { id } = create()
+    expect(AssetRepo.getById(id)).toMatchObject({ bpm: null, key: null })
+    invoke('asset:update', id, { bpm: 92.5, key: 'F#m' })
+    invoke('asset:update', id, { volume: 0.5 })
+    expect(AssetRepo.getById(id)).toMatchObject({ bpm: 92.5, key: 'F#m', volume: 0.5 })
+    invoke('asset:update', id, { bpm: null })
+    expect(AssetRepo.getById(id)).toMatchObject({ bpm: null, key: 'F#m' })
+    invoke('asset:update', id, { key: null })
+    expect(AssetRepo.getById(id)).toMatchObject({ bpm: null, key: null })
+  })
+
+  it('rejects an impossible tempo and a key outside the list', () => {
+    const { id } = create()
+    for (const bpm of [0, 19, 301, NaN, Infinity, '90']) expect(() => invoke('asset:update', id, { bpm })).toThrow('bpm')
+    for (const key of ['', 'H', 'c', 'Lá menor', 3]) expect(() => invoke('asset:update', id, { key })).toThrow('key')
+    expect(AssetRepo.getById(id)).toMatchObject({ bpm: null, key: null })
+  })
+
   it('replaces the tags only when they are sent, and returns them with the asset', () => {
     const { id } = create()
     expect(AssetRepo.getById(id)?.tags).toEqual([])
