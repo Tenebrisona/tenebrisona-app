@@ -15,6 +15,7 @@ import Settings from './features/settings/index.tsx';
 import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
+import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
 import { useAudioStore } from './state/audio.store.ts';
@@ -46,6 +47,8 @@ function App() {
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
   const closeInvestigation = () => {
     changeSessionMode('prep');
+    // Its buttons live in the investigation; the loops have theirs in every one
+    PlaylistPlayer.stop();
     useInvestigationStore.getState().setActive(null);
   };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;

@@ -26,8 +26,8 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
     <Modal title="Remover som?" onClose={onClose}>
       <div className="library-editor">
         <p>
-          <strong>{asset.title}</strong> sai da biblioteca e das playlists. O volume, o corte e as tags dele serão
-          apagados de vez.
+          <strong>{asset.title}</strong> sai da biblioteca, das playlists e das cenas, junto com os passos que o usam. O
+          volume, o corte e as tags dele serão apagados de vez.
         </p>
         <p className="library-hint">O arquivo original continua no computador.</p>
         {status === 'failed' && <p className="library-error" role="alert">Não foi possível remover. Tente de novo.</p>}

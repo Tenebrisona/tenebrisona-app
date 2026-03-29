@@ -14,6 +14,19 @@ export function thresholdFromSanity(sanity: number): SanityThreshold {
   return 'abyss'
 }
 
+/** The dead and the permanently insane are no longer player characters. */
+export function isInPlay({ status, mind }: { status: string; mind: Mind }): boolean {
+  return status !== 'dead' && mind.phase.name !== 'permanent'
+}
+
+/** Ids of who has the lowest Sanity. Empty when everyone is equal, or alone. */
+export function worstOff(group: { id: number; status: string; mind: Mind }[]): number[] {
+  const inPlay = group.filter(isInPlay)
+  const lowest = Math.min(...inPlay.map(({ mind }) => mind.sanity))
+  const worst = inPlay.filter(({ mind }) => mind.sanity === lowest)
+  return worst.length < inPlay.length ? worst.map(({ id }) => id) : []
+}
+
 export function groupSanity(minds: Mind[], mode: GroupSanityMode): GroupSanity {
   // The permanently insane are no longer player characters.
   const values = minds.filter((mind) => mind.phase.name !== 'permanent').map((mind) => mind.sanity)

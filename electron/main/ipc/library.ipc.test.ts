@@ -129,7 +129,8 @@ describe('asset channels', () => {
       invoke('asset:import', { title, type: 'sfx', file_path }) as Promise<ImportResult>
     try {
       const [first, second] = await Promise.all([add(file, 'A'), add(join(dir, 'x', '..', 'Chuva.mp3'), 'B')])
-      expect([first.isNew, second.isNew]).toEqual([true, false])
+      // Either may reach the database first
+      expect([first.isNew, second.isNew].sort()).toEqual([false, true])
       expect(second.asset).toEqual(first.asset)
       if (process.platform === 'win32') expect((await add(file.toUpperCase(), 'C')).isNew).toBe(false)
       expect(AssetRepo.getAll()).toHaveLength(1)
