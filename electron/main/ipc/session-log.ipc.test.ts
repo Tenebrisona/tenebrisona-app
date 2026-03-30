@@ -53,9 +53,19 @@ describe('session log channels', () => {
   })
 
   it('refuses events without a valid time', () => {
-    for (const timestamp of [undefined, 'ontem', '2026-13-40T20:00:00.000Z', '2026-12-22 20:00:00']) {
+    for (const timestamp of [undefined, 'ontem', '2026-13-40T20:00:00.000Z', '2026-02-30T20:00:00.000Z', '2026-12-22 20:00:00']) {
       expect(() => invoke('session:log', [event(timestamp)])).toThrow('timestamp')
     }
+  })
+
+  it('refuses a batch that is not a list, is too long, or has too much text', () => {
+    const now = '2026-12-22T20:00:00.000Z'
+    expect(() => invoke('session:log', { 0: event(now), length: 1 })).toThrow('batch')
+    expect(() => invoke('session:log', Array(501).fill(event(now)))).toThrow('batch')
+    expect(() => invoke('session:log', [null])).toThrow('event')
+    expect(() => invoke('session:log', [{ ...event(now), payload_json: 'x'.repeat(10_001) }])).toThrow('payload_json')
+    expect(() => invoke('session:log', [{ ...event(now), payload_json: { a: 1 } }])).toThrow('payload_json')
+    expect(saved()).toEqual([])
   })
 
   it('saves nothing when one event of the batch fails', () => {
