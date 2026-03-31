@@ -113,6 +113,30 @@ describe('asset channels', () => {
     expect(AssetRepo.getById(id)?.tags).toEqual(['Tiros'])
   })
 
+  it('changes nothing when one of several fields is invalid', () => {
+    const { id } = create()
+    const before = AssetRepo.getById(id)
+    expect(() => invoke('asset:update', id, { title: 'Outra', tags: ['Tiros'], bpm: 90, key: 'H' })).toThrow('key')
+    expect(() => invoke('asset:update', id, { title: 'Outra', start_ms: 10, end_ms: 20 })).toThrow('end_ms')
+    expect(AssetRepo.getById(id)).toEqual(before)
+  })
+
+  it('reports an asset that no longer exists, without leaving tags behind', () => {
+    expect(() => invoke('asset:update', 99, { tags: ['Tiros'], bpm: 90 })).toThrow('asset 99 not found')
+    expect(connection.db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
+    for (const id of [0, -1, 1.5, null, undefined]) expect(() => invoke('asset:delete', id)).toThrow('id')
+  })
+
+  it('refuses an import without a valid title, type or path', async () => {
+    const valid = { title: 'x', type: 'sfx', file_path: '/x.mp3' }
+    for (const [change, message] of [
+      [{ title: '  ' }, 'title'], [{ type: 'video' }, 'type'], [{ file_path: 'x.mp3' }, 'absolute'], [{ file_path: null }, 'absolute']
+    ] as const) {
+      await expect(invoke('asset:import', { ...valid, ...change })).rejects.toThrow(message)
+    }
+    await expect(invoke('asset:import', [valid])).rejects.toThrow('asset must be an object')
+  })
+
   it('deletes the tags with the asset', () => {
     const { id } = create()
     invoke('asset:update', id, { tags: ['Tiros'] })

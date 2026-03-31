@@ -1,0 +1,55 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import Database from 'better-sqlite3'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { runMigrations } from '../services/db/migrations/index.js'
+
+type Handler = (request: Request) => Promise<Response>
+const { protocol, connection } = vi.hoisted(() => ({
+  protocol: { handler: null as unknown as Handler },
+  connection: {} as { db: Database.Database }
+}))
+vi.mock('electron', () => ({
+  protocol: { handle: (_scheme: string, handler: Handler) => { protocol.handler = handler } }
+}))
+vi.mock('../services/db/connection.js', () => ({ getDb: () => connection.db }))
+
+const { AssetRepo } = await import('../services/db/repositories/asset.repo.js')
+const { handleAssetProtocol } = await import('./asset-protocol.js')
+handleAssetProtocol()
+
+const get = (url: string, headers: Record<string, string> = {}) =>
+  protocol.handler({ url, headers: new Headers(headers) } as Request)
+let dir: string
+let id: number
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'tenebrisona-protocol-'))
+  writeFileSync(join(dir, 'a.mp3'), '0123456789')
+  connection.db = new Database(':memory:')
+  runMigrations(connection.db)
+  id = AssetRepo.create({ title: 'A', type: 'music', file_path: join(dir, 'a.mp3') }).id
+})
+afterEach(() => rmSync(dir, { recursive: true, force: true }))
+
+it('serves an imported file by its id, whole or in part', async () => {
+  const whole = await get(`tenebris-asset://asset/${id}`)
+  expect([whole.status, await whole.text()]).toEqual([200, '0123456789'])
+  const part = await get(`tenebris-asset://asset/${id}`, { range: 'bytes=8-' })
+  expect([part.status, await part.text()]).toEqual([206, '89'])
+})
+
+it('finds nothing by a path, by an unknown id, or for an asset without a file', async () => {
+  connection.db.prepare('UPDATE assets SET file_path = NULL WHERE id = ?').run(id)
+  const file = encodeURIComponent(join(dir, 'a.mp3'))
+  for (const path of [`asset/${file}`, `asset/../${id}`, 'asset/99', `asset/${id}`, `other/${id}`, 'asset/']) {
+    expect((await get(`tenebris-asset://${path}`)).status, path).toBe(404)
+  }
+})
+
+it('does not serve a file that was replaced by something that is not audio', async () => {
+  connection.db.prepare('UPDATE assets SET file_path = ? WHERE id = ?').run(join(dir, 'secret.txt'), id)
+  writeFileSync(join(dir, 'secret.txt'), 'secret')
+  expect((await get(`tenebris-asset://asset/${id}`)).status).toBe(404)
+})

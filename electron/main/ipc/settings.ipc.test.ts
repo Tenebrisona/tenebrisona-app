@@ -49,3 +49,10 @@ it('rejects unknown values and ignores one already stored', () => {
   connection.db.prepare("INSERT INTO settings (key, value) VALUES ('motion', 'fast')").run()
   expect(invoke('settings:get')).toMatchObject({ motion: 'auto' })
 })
+
+it('changes nothing when one of the values is invalid', () => {
+  invoke('settings:update', { motion: 'reduced', masterVolume: 0.5 })
+  expect(() => invoke('settings:update', { motion: 'full', masterVolume: 2 })).toThrow('masterVolume')
+  expect(() => invoke('settings:update', { motion: 'x', masterVolume: 1 })).toThrow('motion')
+  expect(invoke('settings:get')).toEqual({ motion: 'reduced', masterVolume: 0.5 })
+})
