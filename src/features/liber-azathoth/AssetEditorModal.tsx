@@ -230,9 +230,9 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     <Modal title={`Editar "${asset.title}"`} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
         <section className="library-cut" aria-label="Corte">
-          {file.status === 'loading' && <p className="library-hint" role="status">Lendo o arquivo...</p>}
+          {file.status === 'loading' && <p className="hint" role="status">Lendo o arquivo...</p>}
           {file.status === 'unreadable' && (
-            <p className="library-error" role="alert">
+            <p className="message is-error" role="alert">
               Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido ou estar em um
               formato não suportado.
             </p>
@@ -250,7 +250,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               <div className="library-times">
                 {timeField('start', 'Início', cut)}
                 {timeField('end', 'Fim', cut)}
-                <p className="library-hint">Arquivo: {formatTime(duration)}</p>
+                <p className="hint">Arquivo: {formatTime(duration)}</p>
               </div>
               {badTime && (
                 <p id={`${id}-time-error`} className="library-field-error" role="alert">
@@ -277,10 +277,10 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                   Usar o áudio inteiro
                 </button>
               </div>
-              {playFailed && <p className="library-error" role="alert">Não foi possível tocar o arquivo.</p>}
+              {playFailed && <p className="message is-error" role="alert">Não foi possível tocar o arquivo.</p>}
             </>
           )}
-          <p className="library-hint">O arquivo original não é alterado: o corte vale só dentro do aplicativo.</p>
+          <p className="hint">O arquivo original não é alterado: o corte vale só dentro do aplicativo.</p>
         </section>
 
         {loops && (
@@ -314,11 +314,11 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
           />
         )}
 
-        {saveFailed && <p className="library-error" role="alert">Não foi possível salvar. Tente de novo.</p>}
+        {saveFailed && <p className="message is-error" role="alert">Não foi possível salvar. Tente de novo.</p>}
 
         <div className="library-actions">
           <button type="button" onClick={close} disabled={saving}>Cancelar</button>
-          <button type="submit" className="library-primary" disabled={saving}>Salvar</button>
+          <button type="submit" className="is-primary" disabled={saving}>Salvar</button>
         </div>
       </form>
     </Modal>

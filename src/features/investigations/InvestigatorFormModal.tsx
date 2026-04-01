@@ -89,9 +89,9 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
           Morto
         </label>
         {investigator && (
-          <p className="session-hint">Mudar a Sanidade por aqui é uma correção: não causa surto e recomeça a conta do dia.</p>
+          <p className="hint">Mudar a Sanidade por aqui é uma correção: não causa surto e recomeça a conta do dia.</p>
         )}
-        {problem && <p className="session-error" role="alert">{problem}</p>}
+        {problem && <p className="message is-error" role="alert">{problem}</p>}
         <div className="sheet-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="submit" className="is-primary" disabled={saving}>{investigator ? 'Salvar' : 'Cadastrar'}</button>

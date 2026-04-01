@@ -1,0 +1,81 @@
+/* Tokens do Tenebrisona. O que cada um significa e quando usar está em DESIGN.md. */
+:root {
+  /* Superfícies, da mais funda à mais alta */
+  --color-ink: #0a1416;
+  --surface-sunken: #100d0b;
+  --color-leather: #15110e;
+  --surface: #1d1814;
+  --surface-raised: #26201a;
+  --surface-selected: #3b2f22;
+
+  /* Texto */
+  --color-bone-bright: #ece2d0;
+  --color-bone: #d8cbb8;
+  --color-bone-dim: #a89a86;
+
+  /* Linhas: --line separa conteúdo; --line-control desenha controles, com 3:1 */
+  --line-soft: #3a2f25;
+  --line: #4a3b2c;
+  --line-control: #806a52;
+
+  /* Acento */
+  --color-brass: #c0a080;
+  --color-brass-bright: #d3b594;
+  --color-brass-dim: #6b5842;
+  --color-lamp: #e6bd7d;
+
+  /* Sanidade do grupo */
+  --sanity-normal: var(--color-bone-bright);
+  --sanity-stressed: var(--color-lamp);
+  --sanity-broken: #ec9a6c;
+  --sanity-abyss: #ff8f78;
+
+  /* Mythos Meter */
+  --mythos-2: #5c4326;
+  --mythos-3: #6e2f20;
+  --vacuum: #050403;
+
+  /* Só o microfone aberto usa este vermelho */
+  --live: #b8321f;
+  --live-text: #fff4ec;
+
+  /* Erro e destruição */
+  --danger-surface: #6e2f20;
+  --danger-line: #a65b45;
+  --danger-line-strong: #c9745b;
+  --danger-text: #f0c4b4;
+  --danger-text-strong: #fbe6de;
+  --danger-quiet: #e0a08c;
+
+  /* Deu certo; também one-shot, ao lado do bronze das campanhas */
+  --success: #8fbcae;
+
+  /* Letras */
+  --font-title: 'AonCariCeltic', serif;
+  --font-display: 'IM Fell English', Georgia, serif;
+  --font-ui: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --text-s: 0.875rem;
+  --text-m: 1rem;
+  --text-l: 1.125rem;
+  --text-xl: 1.375rem;
+  --text-2xl: 1.75rem;
+  --text-3xl: 2.125rem;
+
+  /* Espaço */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+
+  /* Forma */
+  --radius-s: 3px;
+  --radius: 6px;
+  --shadow-raised: 0 1.25rem 2.5rem rgba(0, 0, 0, 0.6);
+  --shadow-overlay: 0 1.5rem 4rem rgba(0, 0, 0, 0.8);
+
+  /* Movimento */
+  --time-fast: 160ms;
+  --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+}

@@ -45,7 +45,7 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
           <option value="loop">Recomeçar do início</option>
           <option value="oneshot">Parar</option>
         </select>
-        {problem && <p className="session-error" role="alert">{problem}</p>}
+        {problem && <p className="message is-error" role="alert">{problem}</p>}
         <div className="deck-form-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="submit" className="is-primary" disabled={saving}>{playlist ? 'Salvar' : 'Criar'}</button>

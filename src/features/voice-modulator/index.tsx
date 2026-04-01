@@ -49,7 +49,7 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
         {MIC_LABELS[mic]}
       </button>
       {mic === 'failed' && (
-        <p className="session-error" role="alert">
+        <p className="message is-error" role="alert">
           O microfone não abriu ou foi desligado. Confira se ele está conectado e liberado nas configurações do sistema.
         </p>
       )}

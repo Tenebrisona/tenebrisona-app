@@ -28,17 +28,17 @@ export default function InvestigationCard({
       {notes && <p className="inv-notes">{notes}</p>}
       {investigation.investigator_count > 0 && <p className="inv-meta">{describeInvestigators(investigation)}</p>}
       <div className="inv-actions">
-        <button type="button" className="inv-primary" onClick={onOpen} aria-label={`Abrir ${title}`}>Abrir</button>
-        <button type="button" className="inv-quiet" onClick={onEdit} aria-label={`Renomear ${title}`}>Renomear</button>
+        <button type="button" className="is-primary" onClick={onOpen} aria-label={`Abrir ${title}`}>Abrir</button>
+        <button type="button" className="is-quiet" onClick={onEdit} aria-label={`Renomear ${title}`}>Renomear</button>
         <button
           type="button"
-          className="inv-quiet"
+          className="is-quiet"
           onClick={onToggleArchived}
           aria-label={`${archived ? 'Desarquivar' : 'Arquivar'} ${title}`}
         >
           {archived ? 'Desarquivar' : 'Arquivar'}
         </button>
-        <button type="button" className="inv-quiet is-danger" onClick={onDelete} aria-label={`Excluir ${title}`}>
+        <button type="button" className="is-quiet is-danger" onClick={onDelete} aria-label={`Excluir ${title}`}>
           Excluir
         </button>
       </div>

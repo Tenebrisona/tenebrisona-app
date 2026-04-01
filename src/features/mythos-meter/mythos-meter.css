@@ -40,12 +40,12 @@
 }
 
 .feature-session .mythos-level.is-3[aria-pressed='true'] {
-  border-color: #c9745b;
-  background: #6e2f20;
+  border-color: var(--danger-line-strong);
+  background: var(--danger-surface);
 }
 
 .mythos-level.is-3[aria-pressed='true'] :is(.mythos-numeral, .mythos-sound) {
-  color: #fbe6de;
+  color: var(--danger-text-strong);
 }
 
 .feature-session .mythos-vacuum {
@@ -55,7 +55,7 @@
 .feature-session .mythos-vacuum[aria-pressed='true'] {
   border-color: var(--color-bone-bright);
   border-style: solid;
-  background: #050403;
+  background: var(--vacuum);
 }
 
 .mythos-compatible {

@@ -44,7 +44,7 @@ export default function Settings() {
           </label>
         ))}
       </fieldset>
-      {error && <p className="settings-error" role="alert">{error}</p>}
+      {error && <p className="message is-error" role="alert">{error}</p>}
       <GraphicsStatus />
     </div>
   )

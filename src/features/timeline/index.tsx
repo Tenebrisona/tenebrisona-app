@@ -57,15 +57,15 @@ export default function Timeline({ investigationId }: { investigationId: number 
   if (hasFailed) {
     return (
       <div className="timeline">
-        <p className="session-error" role="alert">Não foi possível ler a linha do tempo no banco de dados.</p>
+        <p className="message is-error" role="alert">Não foi possível ler a linha do tempo no banco de dados.</p>
         <button type="button" onClick={() => setAttempt((n) => n + 1)}>Tentar de novo</button>
       </div>
     )
   }
-  if (events === null) return <p className="session-hint" role="status">Lendo a linha do tempo…</p>
+  if (events === null) return <p className="hint" role="status">Lendo a linha do tempo…</p>
   if (events.length === 0) {
     return (
-      <p className="session-hint">
+      <p className="hint">
         Nada aconteceu ainda. Sons, mudanças de Sanidade, surtos e níveis de tensão aparecem aqui com o horário.
       </p>
     )
@@ -98,7 +98,7 @@ export default function Timeline({ investigationId }: { investigationId: number 
         </div>
       </div>
       {notice && (
-        <p className={notice.isError ? 'session-error' : 'session-hint'} role={notice.isError ? 'alert' : 'status'}>{notice.text}</p>
+        <p className={notice.isError ? 'message is-error' : 'hint'} role={notice.isError ? 'alert' : 'status'}>{notice.text}</p>
       )}
       {shown.map(({ sitting, events }) => (
         <SittingSection key={sitting.events[0].id} sitting={sitting} events={events} />

@@ -74,7 +74,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         <button type="button" onClick={onExit}>Menu principal</button>
       </header>
       {[investigatorError, logError].map((message) => message && (
-        <p key={message} className="session-error" role="alert">{message}</p>
+        <p key={message} className="message is-error" role="alert">{message}</p>
       ))}
       {mode === 'live' ? <LiveView /> : <PrepView investigationId={investigation.id} onOpenLibrary={onOpenLibrary} />}
     </div>
@@ -140,7 +140,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
         {tab === 'timeline' && <Timeline investigationId={investigationId} />}
         {tab === 'sounds' && (
           <>
-            <p className="session-hint session-library">
+            <p className="hint session-library">
               Tipos, cortes e tags ficam no Liber Azathoth.{' '}
               <button type="button" onClick={onOpenLibrary}>Abrir o Liber Azathoth</button>
             </p>
@@ -158,7 +158,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
         {tab === 'voice' && (
           <div className="session-columns">
             <VoicePanel mode="prep" />
-            <p className="session-hint">
+            <p className="hint">
               A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. O
               microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
             </p>

@@ -1,0 +1,211 @@
+---
+name: Tenebrisona
+description: Sonoplastia de terror cósmico para o Guardião, com a clareza de um instrumento
+colors:
+  ink: "#0a1416"
+  surface-sunken: "#100d0b"
+  leather: "#15110e"
+  surface: "#1d1814"
+  surface-raised: "#26201a"
+  surface-selected: "#3b2f22"
+  bone-bright: "#ece2d0"
+  bone: "#d8cbb8"
+  bone-dim: "#a89a86"
+  line-soft: "#3a2f25"
+  line: "#4a3b2c"
+  line-control: "#806a52"
+  brass: "#c0a080"
+  brass-bright: "#d3b594"
+  brass-dim: "#6b5842"
+  lamp: "#e6bd7d"
+  sanity-broken: "#ec9a6c"
+  sanity-abyss: "#ff8f78"
+  mythos-2: "#5c4326"
+  mythos-3: "#6e2f20"
+  vacuum: "#050403"
+  live: "#b8321f"
+  live-text: "#fff4ec"
+  danger-surface: "#6e2f20"
+  danger-line: "#a65b45"
+  danger-line-strong: "#c9745b"
+  danger-text: "#f0c4b4"
+  danger-text-strong: "#fbe6de"
+  danger-quiet: "#e0a08c"
+  success: "#8fbcae"
+typography:
+  wordmark:
+    fontFamily: "AonCariCeltic, serif"
+    fontSize: "clamp(3rem, min(13vw, 32vh), 15rem)"
+    lineHeight: 1
+  headline:
+    fontFamily: "IM Fell English, Georgia, serif"
+    fontSize: "2.125rem"
+    fontWeight: 400
+    lineHeight: 1.2
+  title:
+    fontFamily: "IM Fell English, Georgia, serif"
+    fontSize: "1.375rem"
+    fontWeight: 400
+    lineHeight: 1.2
+  body:
+    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontSize: "1rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  label:
+    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontSize: "0.875rem"
+    fontWeight: 400
+    lineHeight: 1.45
+  numeric:
+    fontFamily: "Source Sans 3, Segoe UI, sans-serif"
+    fontFeature: "tnum, lnum"
+rounded:
+  sm: "3px"
+  md: "6px"
+spacing:
+  "1": "0.25rem"
+  "2": "0.5rem"
+  "3": "0.75rem"
+  "4": "1rem"
+  "5": "1.5rem"
+  "6": "2rem"
+components:
+  button:
+    backgroundColor: "{colors.surface-raised}"
+    textColor: "{colors.bone}"
+    rounded: "{rounded.md}"
+    padding: "0.5rem 1rem"
+    height: "2.5rem"
+  button-primary:
+    backgroundColor: "{colors.brass}"
+    textColor: "{colors.leather}"
+    rounded: "{rounded.md}"
+  button-primary-hover:
+    backgroundColor: "{colors.brass-bright}"
+  button-danger:
+    backgroundColor: "{colors.danger-surface}"
+    textColor: "{colors.danger-text-strong}"
+    rounded: "{rounded.md}"
+  input:
+    backgroundColor: "{colors.surface-sunken}"
+    textColor: "{colors.bone-bright}"
+    rounded: "{rounded.md}"
+  badge:
+    textColor: "{colors.bone}"
+    rounded: "{rounded.sm}"
+  microphone-live:
+    backgroundColor: "{colors.live}"
+    textColor: "{colors.live-text}"
+---
+
+# Design System: Tenebrisona
+
+Fonte da verdade: `src/shared/assets/styles/tokens.css` (tokens) e `components.css` (componentes). Este arquivo diz o que significam. Uma cor nova entra primeiro lá.
+
+## Overview
+
+**Creative North Star: "O grimório sobre a mesa, à luz de lampião"**
+
+O fundo é petróleo quase preto, com névoa e luz âmbar. Os módulos são couro escuro sobre esse fundo, com bronze nas bordas e osso nas letras. Os títulos têm a irregularidade de um impresso antigo; os controles são sóbrios e exatos, porque o Guardião os usa no escuro, com pressa.
+
+A atmosfera mora no fundo e nos títulos. Dentro de um painel de trabalho não há brilho, textura nem ornamento: o que chama atenção ali é o estado do jogo.
+
+**Características:** escuro por necessidade da mesa · uma cor de acento · tons de couro no lugar de sombras · estado sempre com texto ou forma além da cor.
+
+## Colors
+
+Couro, bronze e osso; o vermelho é raro e quer dizer algo.
+
+### Primary
+- **Bronze** (`--color-brass`): ação principal, seleção, foco de atenção. Um botão primário por tela ou modal.
+- **Lampião** (`--color-lamp`): o que está acontecendo agora (tocando, rodando) e o anel de foco.
+
+### Neutral
+- **Superfícies**: `--surface-sunken` (campos, trilhas), `--color-leather` (modais, recados), `--surface` (painel), `--surface-raised` (botões, fichas), `--surface-selected` (escolhido).
+- **Texto**: `--color-bone-bright` (títulos e valores), `--color-bone` (corpo), `--color-bone-dim` (apoio; não usar sobre `--danger-surface` nem `--live`).
+- **Linhas**: `--line-soft` e `--line` separam conteúdo; `--line-control` desenha botões e campos (3:1).
+
+### Estados do jogo
+
+| Estado | Como aparece |
+|---|---|
+| Sanidade do grupo 50 ou mais | `--sanity-normal`, "som limpo" |
+| Abaixo de 50 | `--sanity-stressed`, "som abalado" |
+| Abaixo de 20 | `--sanity-broken`, "som quebrado" |
+| Abaixo de 10 | `--sanity-abyss`, "no abismo", com borda própria |
+| Mythos I / II / III | seleção neutra / `--mythos-2` / `--mythos-3`, sempre com o numeral |
+| Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
+| Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
+| Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
+| Erro e destruição | `--danger-*` |
+| Concluído | `--success` |
+
+A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sanidade.
+
+### Named Rules
+**A regra do sinal.** Cor nunca é o único aviso: todo estado tem palavra, ícone ou forma.
+
+## Typography
+
+**Letreiro:** Aon Cari Celtic, só no `TENEBRISONA` da tela inicial.
+**Títulos:** IM Fell English, peso normal.
+**Interface:** Source Sans 3, para todo o resto.
+
+### Hierarchy
+- **Headline** (`--text-3xl`): nome da tela. Na sessão, `--text-2xl`, para sobrar altura.
+- **Title** (`--text-xl`): seções, fichas, modais.
+- **Ênfase** (`--text-l`): nomes em botões grandes do Ao Vivo.
+- **Body** (`--text-m`): textos e controles; até 70ch em parágrafos.
+- **Label** (`--text-s`): apoio e badges. Nada menor que isso.
+
+### Named Rules
+**A regra do número.** Sanidade, BPM, horário, volume, contagem e duração usam `.numeric`: algarismos alinhados, que não dançam ao mudar. IM Fell não escreve números de jogo.
+**Sem texto acima do título.** O título se sustenta sozinho; não há sobretítulo pequeno.
+
+## Layout
+
+- Espaços `--space-1` a `--space-6`: apertado dentro do grupo, folgado entre grupos.
+- O módulo ocupa a janela, menos o console de baixo. Nada passa da largura; só listas rolam.
+- **Preparo:** abas, um assunto por vez. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda.
+- Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
+- Quebra em `60rem`: as laterais cedem para os sons.
+
+## Elevation & Depth
+
+Profundidade por tom: cada nível é um couro mais claro. Sombra só no que flutua, sempre neutra e deslocada: `--shadow-raised` (console, painel) e `--shadow-overlay` (modal). Sem halo colorido.
+
+## Shapes
+
+Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 px por inteiro; nunca uma faixa de um lado só. Tracejado quer dizer "solte aqui" ou "ainda não".
+
+## Components
+
+Classes em `components.css`, com especificidade zero (`:where`).
+
+- **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`.
+- **Escolha única**: `.segments` com `aria-pressed`.
+- **Campo**: `.field` com `label`; erro com `aria-invalid` e texto ligado por `aria-describedby`.
+- **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom).
+- **Recado**: `.message`, `.is-error` (com `role="alert"`), `.is-success`.
+- **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
+- **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
+- **Volume**: `src/shared/ui/volume-slider`.
+- **Dica**: o nome visível vem antes; dica só complementa ícones do console.
+- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. O console usa Game Icons (`react-icons/gi`). Sem emoji nem sinais Unicode como ícone.
+
+### Movimento
+De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
+
+## Do's and Don'ts
+
+- **Faça** o estado que muda o som aparecer sem procurar.
+- **Faça** erros dizerem o que houve e o que fazer.
+- **Não** use neon, vidro, brilho colorido em painel, texto com gradiente nem faixa lateral.
+- **Não** crie grade de cartões iguais quando uma lista resolve.
+- **Não** use cor crua no CSS de uma tela.
+
+### Exceções aprovadas da tela inicial
+Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo` e `src/shared/ui/abyss`:
+- o clarão do letreiro (`background-clip: text`) é uma luz que passa, não texto com gradiente: as letras são osso sólido;
+- a névoa que oscila é fundo sem conteúdo e para com movimento reduzido ou módulo aberto.

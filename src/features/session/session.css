@@ -9,76 +9,8 @@
   flex-direction: column;
   gap: 0.75rem;
   height: 100%;
-  font-family: var(--font-label);
-  font-size: 1.0625rem;
+  font-size: var(--text-m);
   line-height: 1.35;
-}
-
-.feature-session :is(input[type='text'], select) {
-  box-sizing: border-box;
-  min-width: 0;
-  padding: 0.5rem 0.7rem;
-  border: 2px solid #5a4b3c;
-  border-radius: 6px;
-  background: #100d0b;
-  color: var(--color-bone-bright);
-  font: inherit;
-  color-scheme: dark;
-}
-
-.feature-session button {
-  background: #211b17;
-}
-
-.feature-session :is(button, select, input):focus-visible {
-  outline: 2px solid var(--color-lamp);
-  outline-offset: 2px;
-}
-
-.feature-session button:disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-
-.feature-session button[aria-pressed='true'] {
-  border-color: var(--color-brass);
-  background: #3b2f22;
-  color: var(--color-bone-bright);
-}
-
-.feature-session .is-primary {
-  border-color: var(--color-brass);
-  background: var(--color-brass);
-  color: var(--color-leather);
-}
-
-.feature-session .is-danger {
-  border-color: #a65b45;
-  background: #6e2f20;
-  color: #fbe6de;
-}
-
-.feature-session .is-quiet-danger {
-  color: #e0a08c;
-}
-
-.feature-session kbd {
-  color: var(--color-bone-dim);
-  font-family: 'Courier New', Courier, monospace;
-  font-size: 0.9375rem;
-}
-
-.session-hint {
-  margin: 0;
-  color: var(--color-bone-dim);
-}
-
-.session-error {
-  margin: 0;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid #a65b45;
-  border-radius: 4px;
-  color: #f0c4b4;
 }
 
 /* Cabeçalho */
@@ -131,7 +63,7 @@
 }
 
 .session-group:is(.is-broken, .is-abyss) strong {
-  color: #e0a08c;
+  color: var(--danger-quiet);
 }
 
 .master-volume {
@@ -140,7 +72,7 @@
 
 .master-volume p {
   margin: 0;
-  color: #f0c4b4;
+  color: var(--danger-text);
 }
 
 /* Ao Vivo: três colunas, tudo à vista */
@@ -180,15 +112,15 @@
   position: relative;
   bottom: -1px;
   padding: 0.45rem 1.1rem;
-  border: 1px solid #4a3b2c;
+  border: 1px solid var(--line);
   border-radius: 6px 6px 0 0;
-  background: #15110e;
+  background: var(--color-leather);
   color: var(--color-bone-dim);
 }
 
 .feature-session .session-tabs button[aria-selected='true'] {
-  border-bottom-color: #1d1814;
-  background: #1d1814;
+  border-bottom-color: var(--surface);
+  background: var(--surface);
   color: var(--color-bone-bright);
 }
 
@@ -197,9 +129,9 @@
   min-height: 0;
   padding: 1.25rem;
   overflow-y: auto;
-  border: 1px solid #4a3b2c;
-  border-radius: 6px;
-  background: #1d1814;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
 }
 
 .session-tabpanel:focus {

@@ -167,20 +167,20 @@ export default function Library() {
               }}
             />
           </label>
-          <p className="library-hint">{EFFECT_LIMIT}. Músicas e ambientes não têm limite.</p>
+          <p className="hint">{EFFECT_LIMIT}. Músicas e ambientes não têm limite.</p>
         </div>
 
         {notice && <p className="library-notice" role="status">{notice}</p>}
-        {error && <p className="library-error" role="alert">{error}</p>}
+        {error && <p className="message is-error" role="alert">{error}</p>}
 
         {assetsStatus === 'error' && (
-          <div className="library-error" role="alert">
+          <div className="message is-error" role="alert">
             <p>Não foi possível ler a biblioteca. Seus sons não aparecem, mas isso não quer dizer que foram apagados.</p>
             <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
           </div>
         )}
         {assetsStatus === 'ready' && assets.length === 0 && (
-          <p className="library-hint">Nenhum som ainda. Importe o primeiro acima.</p>
+          <p className="hint">Nenhum som ainda. Importe o primeiro acima.</p>
         )}
 
         <ul className="library-list">

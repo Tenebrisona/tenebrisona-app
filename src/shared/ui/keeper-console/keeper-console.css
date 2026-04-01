@@ -2,7 +2,7 @@
   display: flex;
   border: 1px solid var(--color-brass-dim);
   background: rgba(19, 15, 12, 0.9);
-  box-shadow: 0 1.25rem 2.5rem rgba(0, 0, 0, 0.6);
+  box-shadow: var(--shadow-raised);
 }
 
 .console-item {
@@ -12,7 +12,7 @@
   border: 0;
   background: none;
   color: var(--color-bone);
-  font-family: var(--font-label);
+  font-family: var(--font-display);
   text-align: left;
   cursor: pointer;
 }
@@ -20,7 +20,7 @@
 .console-item:focus-visible {
   outline: 2px solid var(--color-bone-bright);
   outline-offset: -4px;
-  border-radius: 6px;
+  border-radius: var(--radius);
 }
 
 /* --item-in vai de 0 a 1 durante a abertura */
@@ -153,11 +153,10 @@
 }
 
 .is-dock .console-item[aria-current] {
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: rgba(192, 160, 128, 0.16);
   box-shadow:
-    inset 0 0 0 1px var(--color-brass),
-    0 0 14px rgba(192, 160, 128, 0.3);
+    inset 0 0 0 1px var(--color-brass);
 }
 
 /* O anel já marca a aba ativa */
@@ -170,7 +169,7 @@
   bottom: calc(100% + 0.6rem);
   left: 50%;
   padding: 0.3rem 0.75rem;
-  border-radius: 3px;
+  border-radius: var(--radius-s);
   background: var(--color-bone);
   color: var(--color-ink);
   font-size: 1.0625rem;

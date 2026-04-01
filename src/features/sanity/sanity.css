@@ -62,7 +62,7 @@
 }
 
 .sanity-worst {
-  color: #e0a08c;
+  color: var(--danger-quiet);
   font-size: 0.875rem;
 }
 
@@ -73,9 +73,9 @@
 .loss-pad {
   flex: none;
   padding: 0.6rem 0.75rem 0.75rem;
-  border: 1px solid #4a3b2c;
-  border-radius: 6px;
-  background: #15110e;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--color-leather);
 }
 
 .loss-title {

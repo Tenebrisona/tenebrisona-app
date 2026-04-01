@@ -12,11 +12,6 @@
   accent-color: var(--color-brass);
 }
 
-.volume-slider input:focus-visible {
-  outline: 2px solid var(--color-brass);
-  outline-offset: 2px;
-}
-
 .volume-slider output {
   min-width: 4ch;
   color: var(--color-bone-dim);

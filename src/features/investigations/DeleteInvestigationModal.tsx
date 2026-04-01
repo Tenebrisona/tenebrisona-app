@@ -45,10 +45,10 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
         sons do Liber Azathoth não mudam.
       </p>
       {!archived && <p className="inv-delete-text">Para só tirar da lista, use Arquivar.</p>}
-      {failed && <p className="inv-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+      {failed && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
       <div className="inv-form-actions">
         <button type="button" onClick={onClose}>Cancelar</button>
-        <button type="button" className="inv-danger" disabled={deleting} onClick={() => void confirm()}>
+        <button type="button" className="is-danger" disabled={deleting} onClick={() => void confirm()}>
           Excluir de vez
         </button>
       </div>

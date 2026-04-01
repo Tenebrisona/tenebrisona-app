@@ -27,7 +27,7 @@ export default function ConfirmDeleteModal({ title, children, onConfirm, onClose
     <Modal title={title} onClose={onClose}>
       <div className="deck-form">
         <p>{children}</p>
-        {status === 'failed' && <p className="session-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
         <div className="deck-form-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>

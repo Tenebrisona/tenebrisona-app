@@ -1,0 +1,262 @@
+/*
+ * Componentes-base. Tudo usa :where(), com especificidade zero: a tela que
+ * precisar de um ajuste escreve uma classe simples, sem brigar com o seletor.
+ */
+
+/* Botões. O texto diz a ação; a classe diz o peso dela */
+:where(.module-panel, .app, .database-alert) :where(button:not(.console-item), select) {
+  box-sizing: border-box;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--color-bone);
+  font: inherit;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color var(--time-fast) ease-out, background-color var(--time-fast) ease-out;
+}
+
+:where(.module-panel, .app, .database-alert) :where(button:not(.console-item), select):where(:hover:not(:disabled)) {
+  border-color: var(--color-brass);
+  color: var(--color-bone-bright);
+}
+
+:where(.module-panel, .app, .database-alert) :where(button:not(.console-item)):where(:active:not(:disabled)) {
+  background: var(--surface-selected);
+}
+
+:where(.module-panel, .app, .database-alert) :where(button):where(:disabled, [aria-disabled='true']) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Escolhido, ligado ou tocando */
+:where(.module-panel) :where(button):where([aria-pressed='true'], [aria-selected='true']) {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+  color: var(--color-bone-bright);
+}
+
+/* Um por tela ou modal: a ação que a pessoa veio fazer */
+:where(button.is-primary),
+:where(button.is-primary):where(:hover:not(:disabled)) {
+  border-color: var(--color-brass);
+  background: var(--color-brass);
+  color: var(--color-leather);
+  font-weight: 600;
+}
+
+:where(button.is-primary):where(:hover:not(:disabled)) {
+  border-color: var(--color-brass-bright);
+  background: var(--color-brass-bright);
+}
+
+/* Ações de apoio, ao lado de outras mais importantes */
+:where(button.is-quiet) {
+  padding-inline: var(--space-3);
+  border-color: transparent;
+  background: transparent;
+}
+
+:where(button.is-danger),
+:where(button.is-danger):where(:hover:not(:disabled)) {
+  border-color: var(--danger-line);
+  background: var(--danger-surface);
+  color: var(--danger-text-strong);
+}
+
+:where(button.is-danger):where(:hover:not(:disabled)) {
+  border-color: var(--danger-quiet);
+}
+
+/* Abre a confirmação, não apaga */
+:where(button.is-quiet.is-danger) {
+  border-color: transparent;
+  background: transparent;
+  color: var(--danger-quiet);
+}
+
+/* Só um ícone: precisa de aria-label */
+:where(button.is-icon) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 2.5rem;
+  padding: 0;
+  font-size: 1.25rem;
+}
+
+/* Ícone antes do texto */
+:where(button:has(> svg:first-child)):where(:not(.is-icon)) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+
+:where(button) > :where(svg) {
+  flex: none;
+}
+
+:where(button, select, input, textarea, summary, [tabindex='0'], [role='slider']):focus-visible {
+  outline: 2px solid var(--color-lamp);
+  outline-offset: 2px;
+}
+
+/* Campos */
+:where(input:not([type='range'], [type='checkbox'], [type='radio']), textarea) {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--color-bone-bright);
+  font: inherit;
+}
+
+:where(input, textarea)::placeholder {
+  color: var(--color-bone-dim);
+  opacity: 1;
+}
+
+:where(input, textarea, select):where([aria-invalid='true']) {
+  border-color: var(--danger-line-strong);
+}
+
+:where(input:is([type='checkbox'], [type='radio'])) {
+  flex: none;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--color-brass);
+}
+
+:where(input[type='range']) {
+  accent-color: var(--color-brass);
+  cursor: pointer;
+}
+
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+/* Um grupo de escolhas que se excluem */
+.segments {
+  display: flex;
+}
+
+.segments > button {
+  border-radius: 0;
+}
+
+.segments > button:not(:first-child) {
+  margin-left: -1px;
+}
+
+.segments > button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.segments > button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.segments > button:is([aria-pressed='true'], :hover, :focus-visible) {
+  z-index: 1;
+}
+
+/* Fatos curtos ao lado de um nome: tipo, BPM, tom */
+.badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  color: var(--color-bone);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums lining-nums;
+  line-height: 1.5rem;
+  white-space: nowrap;
+}
+
+/* Recados: o que houve e o que fazer */
+.message {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+  overflow-wrap: anywhere;
+}
+
+.message.is-error {
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}
+
+.message.is-success {
+  border-color: var(--success);
+  color: var(--success);
+}
+
+/* Vazio: diz o que vai aparecer aqui e como começar */
+.empty-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-3);
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+  color: var(--color-bone);
+  text-align: center;
+  text-wrap: balance;
+}
+
+.empty-state p {
+  margin: 0;
+}
+
+.hint {
+  margin: 0;
+  color: var(--color-bone-dim);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+kbd {
+  color: var(--color-bone-dim);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Sanidade, BPM, horários, contadores: não dançam ao mudar */
+.numeric {
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:root[data-motion='reduced'] :where(button, select) {
+  transition: none;
+}
