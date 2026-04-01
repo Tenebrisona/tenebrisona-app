@@ -30,14 +30,18 @@ export const DownloaderService = {
         uri
       ]
 
-      const child = spawn(ytDlp, args, { stdio: ['pipe', 'pipe', 'pipe'] })
-      let filePath = ''
-      child.stdout.on('data', (data: Buffer) => { filePath += data.toString().trim() })
+      // A pipe that nobody reads can fill up and hold yt-dlp forever
+      const child = spawn(ytDlp, args, { stdio: ['ignore', 'pipe', 'ignore'] })
+      let output = ''
+      // The text arrives in pieces, cut anywhere: decoding joins a character split in two
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (text: string) => { output += text })
       child.on('close', (code) => {
         if (code !== 0) {
           reject(new Error(`yt-dlp exited with code ${code}`))
           return
         }
+        const filePath = output.trim()
         resolve({ filePath, title: filePath.split(/[/\\]/).pop() ?? uri })
       })
       child.on('error', (err) => reject(err))

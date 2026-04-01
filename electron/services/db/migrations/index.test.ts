@@ -1,6 +1,6 @@
 import Database from 'better-sqlite3'
 import { expect, it } from 'vitest'
-import { appliedVersion, runMigrations } from './index.js'
+import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
 
 /** A database as version 5 of the schema left it, before the notes column. */
 function createOldDatabase(): Database.Database {
@@ -97,4 +97,46 @@ it('adds scenes to a database of version 9, without changing the rest', () => {
   expect(insert('kind, asset_id', "'stop_all', 7")).toThrow('CHECK')
   expect(insert('kind, level', "'level', 4")).toThrow('CHECK')
   expect(insert('kind', "'other'")).toThrow('CHECK')
+})
+
+it('ends with the same tables as a new database, from any old version', () => {
+  const tables = (db: Database.Database) =>
+    (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name").pluck().all() as string[])
+      .map((name) => [name, db.pragma(`table_info(${name})`), db.pragma(`foreign_key_list(${name})`)])
+  const fresh = new Database(':memory:')
+  runMigrations(fresh)
+  for (let version = 0; version < LATEST_VERSION; version++) {
+    const db = new Database(':memory:')
+    runMigrations(db, version)
+    expect(appliedVersion(db)).toBe(version)
+    runMigrations(db)
+    expect(tables(db), `from version ${version}`).toEqual(tables(fresh))
+  }
+})
+
+it('leaves a database of a newer version of the app as it is', () => {
+  const db = createOldDatabase()
+  runMigrations(db)
+  db.prepare('INSERT INTO _migrations (version) VALUES (?)').run(LATEST_VERSION + 1)
+  runMigrations(db)
+  expect(appliedVersion(db)).toBe(LATEST_VERSION + 1)
+  expect(db.prepare('SELECT COUNT(*) FROM investigations').pluck().get()).toBe(2)
+})
+
+it('deletes everything that belongs to an investigation, and nothing else', () => {
+  const db = createOldDatabase()
+  runMigrations(db)
+  db.pragma('foreign_keys = ON')
+  for (const id of [1, 2]) {
+    db.exec(`
+      INSERT INTO investigators (investigation_id, player_name, character_name) VALUES (${id}, 'J', 'P');
+      INSERT INTO playlists (id, investigation_id, name) VALUES (${id}, ${id}, 'L');
+      INSERT INTO playlist_items (playlist_id, asset_id) VALUES (${id}, 7);
+      INSERT INTO session_logs (investigation_id, event_type) VALUES (${id}, 'session_start');
+    `)
+  }
+  db.exec('DELETE FROM investigations WHERE id = 1')
+  for (const table of ['investigators', 'playlists', 'playlist_items', 'session_logs', 'assets']) {
+    expect(db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get(), table).toBe(1)
+  }
 })

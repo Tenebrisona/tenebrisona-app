@@ -1,0 +1,62 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import type { Asset } from '../shared/types/investigation.types'
+import { saveAssetVolume, useAudioStore } from './audio.store'
+
+const asset = (id: number, volume = 1) => ({ id, title: `A${id}`, volume, tags: ['x'] }) as Asset
+const api = {
+  getAllAssets: vi.fn<() => Promise<Asset[]>>(),
+  updateAsset: vi.fn<(id: number, data: Partial<Asset>) => Promise<void>>()
+}
+const store = () => useAudioStore.getState()
+const volumes = () => store().assets.map(({ volume }) => volume)
+
+beforeEach(() => {
+  vi.stubGlobal('window', { api })
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  api.getAllAssets.mockReset()
+  api.updateAsset.mockReset().mockResolvedValue()
+  useAudioStore.setState(useAudioStore.getInitialState())
+})
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+it('shows that the library could not be read, keeps what it had, and recovers', async () => {
+  store().addAsset(asset(1))
+  api.getAllAssets.mockRejectedValueOnce(new Error('disk'))
+  await store().loadAssets()
+  expect(store()).toMatchObject({ assetsStatus: 'error', assets: [{ id: 1 }] })
+
+  api.getAllAssets.mockResolvedValueOnce([asset(1), asset(2)])
+  const loading = store().loadAssets()
+  expect(store().assetsStatus).toBe('loading')
+  await loading
+  expect(store().assetsStatus).toBe('ready')
+  expect(store().assets).toHaveLength(2)
+})
+
+it('changes one asset and leaves the others as the same objects', () => {
+  const [first, second] = [asset(1), asset(2)]
+  useAudioStore.setState({ assets: [first, second] })
+  store().updateAsset(1, { title: 'Chuva' })
+  expect(store().assets).toEqual([{ ...first, title: 'Chuva' }, second])
+  expect(store().assets[1]).toBe(second)
+  store().removeAsset(1)
+  expect(store().assets).toEqual([second])
+})
+
+it('shows the new volume before it is saved, and sends nothing else', async () => {
+  useAudioStore.setState({ assets: [asset(1), asset(2)] })
+  const saving = saveAssetVolume(asset(1), 0)
+  expect(volumes()).toEqual([0, 1])
+  await saving
+  expect(api.updateAsset.mock.calls).toEqual([[1, { volume: 0 }]])
+})
+
+it('takes the volume back when it cannot be saved, and tells the screen', async () => {
+  useAudioStore.setState({ assets: [asset(1, 0.7), asset(2)] })
+  api.updateAsset.mockRejectedValueOnce(new Error('disk'))
+  await expect(saveAssetVolume(asset(1, 0.7), 0.2)).rejects.toThrow('disk')
+  expect(volumes()).toEqual([0.7, 1])
+})
