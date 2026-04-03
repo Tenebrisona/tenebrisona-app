@@ -1,0 +1,768 @@
+/**
+ * Captures every screen and state of the real app, with sample data:
+ *
+ *   npm run transpile:electron
+ *   node e2e/screens.mjs <output folder> [only the steps with this text]
+ *
+ * The images are `<view>-<state>-<width>.png`, and report.json lists what is
+ * wider than its box, truncated or too small to click in each of them. Controls
+ * are found by their accessible name, never by class. A step that fails goes to
+ * the report, and the next one starts from a clean page.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
+import Database from 'better-sqlite3'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+
+const [outArgument, only = ''] = process.argv.slice(2)
+if (!outArgument) {
+  console.error('Usage: node e2e/screens.mjs <output folder> [text of the steps]')
+  process.exit(1)
+}
+const out = resolve(outArgument)
+const SMALL = [800, 600]
+const MEDIUM = [1280, 720]
+const WIDE = [1920, 1080]
+/** Every wait has its own limit, so only an app that stopped answering takes this long. */
+const STEP_TIMEOUT = 90_000
+
+// ---------------------------------------------------------------- sample data
+
+/** [title, type, change]. The first ones are the library; the others only fill the "full" state. */
+const SOUNDS = [
+  ['Violoncelo no casarão', 'music', { bpm: 72, key: 'Am', volume: 0.8 }],
+  ['Valsa para um defunto, pela Orquestra do Hotel Gilman House (gravação de 1923)', 'music', { bpm: 92.5, key: 'Em', volume: 0.6 }],
+  ['Cântico dos Profundos', 'music', { bpm: 60, key: 'Ebm', start_ms: 4000, end_ms: 96_500 }],
+  ['Chuva sobre o telhado', 'ambience', { volume: 0.7 }],
+  ['Vento no sótão', 'ambience', { bpm: 48, key: 'Dm' }],
+  ['Porto de Innsmouth ao amanhecer, com sinos de boia e gaivotas ao longe', 'ambience', { key: 'Bbm', volume: 0.45 }],
+  ['Porta rangendo', 'sfx', { tags: ['Casa'] }],
+  ['Tiro de revólver', 'sfx', { tags: ['Combate', 'Armas'] }],
+  ['Grito ao longe', 'sfx', { tags: ['Horror'] }],
+  ['Trovão', 'sfx', { tags: ['Clima'], volume: 0.9 }],
+  ['Passos na escada de madeira', 'sfx', { tags: ['Casa'], start_ms: 300, end_ms: 2200 }],
+  ['Relógio de pêndulo do corredor batendo a meia-noite', 'sfx', { tags: ['Casa', 'Horror', 'Mansão Corbitt'] }],
+  ['Sussurros em língua desconhecida', 'voice', { tags: ['Horror', 'Culto'] }],
+  ['Telefonista de Arkham', 'voice', {}]
+]
+const EXTRA_SOUNDS = [
+  ['Piano desafinado', 'music'], ['Marcha fúnebre', 'music'], ['Jazz no speakeasy', 'music'],
+  ['Floresta à noite', 'ambience'], ['Trem para Arkham', 'ambience'], ['Biblioteca Orne', 'ambience'],
+  ['Vidro quebrando', 'sfx'], ['Correntes', 'sfx'], ['Latido', 'sfx'], ['Sino da igreja', 'sfx'], ['Motor de Ford T', 'sfx'],
+  ['Risada abafada', 'sfx'], ['Batida na madeira', 'sfx'], ['Asas enormes sobre o telhado', 'sfx'], ['Gongo', 'sfx'],
+  ['Máquina de escrever', 'sfx'], ['Galho partindo', 'sfx'], ['Água pingando', 'sfx'], ['Fósforo aceso', 'sfx'], ['Algo rastejando', 'sfx']
+].map(([title, type]) => [title, type, type === 'sfx' ? { tags: ['Cenário'] } : {}])
+
+const temporary = { type: 'temporary', hours: 6 }
+const indefinite = { type: 'indefinite' }
+const person = (character_name, player_name, sanity, { mythos = 0, dayStart = sanity, phase = { name: 'sane' }, isDead = false } = {}) => ({
+  character_name, player_name,
+  status: isDead ? 'dead' : phase.insanity || phase.name === 'permanent' ? 'insane' : 'alive',
+  mind: { sanity, mythos, dayStart, dayLoss: dayStart - sanity, phase }
+})
+
+const PLAYLISTS = [['Viagem a Innsmouth', 'loop', [0, 3, 5]], ['Noite de tempestade na velha casa da família Corbitt', 'oneshot', [1, 4]]]
+/** The waits are long, so the scene is still running in every size. */
+const SCENE_STEPS = [
+  { delay_ms: 0, kind: 'effect', asset: 6 },
+  { delay_ms: 90_000, kind: 'level', level: 2 },
+  { delay_ms: 2500, kind: 'effect', asset: 11 },
+  { delay_ms: 4000, kind: 'vacuum_on' }
+]
+const SCENES = [['A porta do porão', SCENE_STEPS], ['O ritual começa quando a última vela se apaga no altar', SCENE_STEPS.slice(0, 3)]]
+
+const MASKS = 'As Máscaras de Nyarlathotep'
+const LONG = 'A Sombra sobre Innsmouth: o que o mar devolveu à família Marsh depois do inverno de 1927'
+const EMPTY = 'O Rei de Amarelo'
+const INVESTIGATIONS = [
+  {
+    title: MASKS, type: 'campaign', created_at: '2026-09-05 22:30:00',
+    notes: 'Nova York, janeiro de 1925. Jackson Elias foi encontrado morto no Hotel Chelsea.',
+    people: [
+      person('Harvey Walters', 'Ana', 58, { dayStart: 64, phase: { name: 'int_check' } }),
+      person('Joana Prado de Albuquerque e Vasconcelos', 'Beatriz Nogueira', 41, { dayStart: 48, mythos: 5, phase: { name: 'bout', insanity: temporary, bout: { kind: 'psychosomatic_disability', rounds: 7 } } }),
+      person('Dr. Henry Armitage', 'Caio', 33, { dayStart: 46, mythos: 18, phase: { name: 'latent', insanity: indefinite } }),
+      person('Padre Inácio', 'Davi', 52, { isDead: true }),
+      person('Lavínia Whateley', 'Elisa', 0, { dayStart: 9, mythos: 31, phase: { name: 'permanent' } })
+    ],
+    playlists: PLAYLISTS, scenes: SCENES
+  },
+  {
+    title: LONG, type: 'campaign', created_at: '2026-10-11 18:05:00',
+    notes: 'O ônibus sai às 10h. Ninguém em Newburyport gosta de falar do lugar, e o motorista não responde perguntas sobre o recife, a refinaria ou a Ordem Esotérica de Dagon.',
+    people: [person('Robert Olmstead', 'Ana', 44, { dayStart: 50 }), person('Zadok Allen', 'Caio', 12, { mythos: 22 })]
+  },
+  {
+    title: 'A Casa Corbitt', type: 'oneshot', created_at: '2026-10-31 23:00:00', notes: 'Halloween na casa da Bia.',
+    people: [person('Tomás Leal', 'Davi', 71), person('Irene Castro', 'Elisa', 65), person('Walter Souza', 'Caio', 58)]
+  },
+  { title: EMPTY, type: 'oneshot', created_at: '2026-11-02 14:20:00', notes: '' },
+  {
+    title: 'Horror no Expresso do Oriente', type: 'campaign', created_at: '2026-11-20 21:45:00', notes: 'Londres, 1923. Próxima parada: Paris.',
+    people: [person('Prof. Julius Smith', 'Ana', 77), person('Beddows', 'Davi', 18, { dayStart: 20 })]
+  },
+  { title: 'Festa na Ilha Norte', type: 'oneshot', created_at: '2026-08-14 20:00:00', notes: 'Encerrada: ninguém voltou da ilha.', archived: true, people: [person('Lúcia Reis', 'Beatriz', 0, { phase: { name: 'permanent' } })] },
+  { title: 'A Cor que Caiu do Espaço', type: 'oneshot', created_at: '2026-07-03 20:00:00', notes: '', archived: true }
+]
+
+const CALM = 'O Horror em Dunwich'
+const BROKEN = 'Nas Montanhas da Loucura'
+const ABYSS = 'O Chamado de Cthulhu'
+const BOUT = 'O Assombro das Trevas'
+const SCAR = 'Os Ratos nas Paredes'
+const FULL = 'Os Sonhos na Casa da Bruxa'
+const DIARY = 'O Caso de Charles Dexter Ward'
+const live = (title, people) => ({ title, type: 'campaign', created_at: '2026-12-01 20:00:00', notes: '', people, playlists: PLAYLISTS, scenes: SCENES })
+/** Created after the pictures of the list, which they would fill. */
+const LIVE_INVESTIGATIONS = [
+  live(CALM, [person('Henry Armitage', 'Ana', 72), person('Francis Morgan', 'Caio', 65), person('Warren Rice', 'Elisa', 58)]),
+  live(BROKEN, [person('William Dyer', 'Ana', 21, { dayStart: 24 }), person('Danforth', 'Caio', 11, { dayStart: 13 }), person('Lake', 'Davi', 14)]),
+  live(ABYSS, [person('Gustaf Johansen', 'Ana', 9), person('Francis Thurston', 'Caio', 4, { mythos: 27 }), person('Inspetor Legrasse', 'Davi', 6)]),
+  live(BOUT, [
+    person('Robert Blake', 'Ana', 47, { dayStart: 53, phase: { name: 'bout', insanity: temporary, bout: { kind: 'flee', rounds: 4 } } }),
+    person('Ambrose Dexter', 'Caio', 55, { dayStart: 61, phase: { name: 'int_check' } }),
+    person('Padre Merluzzo', 'Elisa', 39, { dayStart: 45, phase: { name: 'bout_due', insanity: temporary } })
+  ]),
+  live(SCAR, [person('Delapore', 'Ana', 34, { dayStart: 45, phase: { name: 'latent', insanity: indefinite } }), person('Edward Norrys', 'Caio', 61)]),
+  {
+    ...live(FULL, [
+      person('Walter Gilman', 'Ana', 58, { dayStart: 64, phase: { name: 'int_check' } }),
+      person('Frank Elwood', 'Beatriz', 41, { dayStart: 47, phase: { name: 'bout', insanity: temporary, bout: { kind: 'significant_person', rounds: 10 } } }),
+      person('Joana Prado de Albuquerque e Vasconcelos', 'Caio', 33, { dayStart: 46, phase: { name: 'latent', insanity: indefinite } }),
+      person('Padre Iwanicki', 'Davi', 52, { isDead: true }),
+      person('Joe Mazurewicz', 'Elisa', 66),
+      person('Prof. Upham', 'Fábio', 49)
+    ]),
+    playlists: [...PLAYLISTS, ...['Universidade Miskatonic', 'Perseguição', 'Sonhos', 'Epílogo'].map((name) => [name, 'loop', [0, 2, 4]])],
+    scenes: [...SCENES, ...['Queda no abismo', 'Brown Jenkin', 'Sinos', 'Emboscada', 'O pacto', 'Amanhecer'].map((name) => [name, SCENE_STEPS])]
+  },
+  { title: DIARY, type: 'campaign', created_at: '2026-11-10 20:00:00', notes: '', events: diaryEvents() }
+]
+
+/** Three nights of play of about two hours, with every type of event. */
+function diaryEvents() {
+  const nights = [
+    ['2026-11-14T19:30:00-03:00', 0], ['2026-11-28T19:42:00-03:00', 6], ['2026-12-12T20:05:00-03:00', 13]
+  ]
+  return nights.flatMap(([start, lost]) => [
+    [0, 'session_start'], [2, 'track_played', { title: 'Violoncelo no casarão' }], [9, 'sfx_fired', { title: 'Porta rangendo' }],
+    [16, 'sanity_change', { name: 'Charles Ward', from: 62 - lost, to: 60 - lost }],
+    [24, 'mythos_level_change', { from: 1, to: 2 }], [27, 'sfx_fired', { title: SOUNDS[11][0] }],
+    [33, 'push_roll_start'], [34, 'push_roll_success'],
+    [41, 'track_played', { title: SOUNDS[1][0], playlist: PLAYLISTS[1][0] }],
+    [48, 'sanity_change', { name: 'Dr. Marinus Willett', from: 70 - lost, to: 64 - lost }],
+    [49, 'madness_triggered', { name: 'Dr. Marinus Willett', kind: 'psychosomatic_disability', rounds: 7 }],
+    [57, 'mythos_level_change', { from: 2, to: 1 }], [66, 'scene_started', { name: SCENES[1][0] }],
+    [67, 'scene_canceled', { name: SCENES[1][0], done: 2, total: 3 }],
+    [74, 'sanity_change', { name: 'Charles Ward', from: 60 - lost, to: 63 - lost }],
+    [83, 'mythos_level_change', { from: 1, to: 3 }], [85, 'mythos_level_change', { event: 'vacuum' }],
+    [88, 'sfx_fired', { title: 'Sussurros em língua desconhecida' }],
+    [92, 'sanity_change', { name: 'Charles Ward', from: 63 - lost, to: 51 - lost }],
+    [92.2, 'threshold_crossed', { from: 'normal', to: 'stressed' }],
+    [93, 'madness_triggered', { name: 'Charles Ward', kind: 'flee', rounds: 4 }],
+    [104, 'push_roll_start'], [105, 'push_roll_fail'],
+    [106, 'sanity_change', { name: 'Dr. Marinus Willett', from: 64 - lost, to: 61 - lost }],
+    [112, 'mythos_level_change', { from: 3, to: 2 }], [118, 'sfx_fired', { title: 'Trovão' }], [126, 'session_end']
+  ].map(([minute, event_type, payload]) => ({
+    event_type,
+    payload_json: payload ? JSON.stringify(payload) : null,
+    timestamp: new Date(Date.parse(start) + minute * 60_000).toISOString()
+  })))
+}
+
+// ------------------------------------------------------------------ the driver
+
+const startedAt = Date.now()
+const captures = []
+const failures = []
+const notes = []
+const dir = createDataDir()
+const dataDir = join(dir, 'data')
+let app = null
+/** Ids in the database, in the order of SOUNDS. */
+const soundIds = []
+
+const withTimeout = (promise, ms, message) => {
+  const timer = new AbortController()
+  return Promise.race([
+    promise,
+    sleep(ms, null, { signal: timer.signal }).then(() => { throw new Error(message) })
+  ]).finally(() => timer.abort())
+}
+
+const launch = async (folder) => {
+  app = await launchApp(folder)
+  // The focus ring and the animations do not depend on which window is in front
+  await app.send('Emulation.setFocusEmulationEnabled', { enabled: true })
+}
+
+const setSize = ([width, height]) =>
+  app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+
+const mouse = (type, { x, y }, pressed = false) =>
+  app.send('Input.dispatchMouseEvent', { type, x, y, ...(type !== 'mouseMoved' && { button: 'left', clickCount: 1 }), buttons: pressed ? 1 : 0 })
+
+/** Waits for the transitions to end; the endless ones do not count. */
+const settle = async () => {
+  await sleep(450)
+  await app.evaluate(() => Promise.race([
+    Promise.allSettled(document.getAnimations()
+      .filter((animation) => Number.isFinite(animation.effect?.getComputedTiming().endTime))
+      .map((animation) => animation.finished)),
+    new Promise((resolve) => setTimeout(resolve, 1500))
+  ]).then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(null))))))
+}
+
+/** The center of what has this accessible name, whatever it is. Optionally gives it the focus. */
+const find = (name, focus = false) => waitFor(() => app.evaluate((name, focus) => {
+  const scope = document.querySelector('dialog[open]') ?? document.body
+  const label = (node) => (node.getAttribute('aria-label') ?? node.labels?.[0]?.textContent ?? node.textContent).replace(/\s+/g, ' ').trim()
+  const all = [...scope.querySelectorAll('button, a, input, select, textarea, [role]')]
+    .filter((node) => node.getBoundingClientRect().width > 0)
+  const node = all.find((item) => label(item) === name)
+    ?? all.find((item) => label(item).startsWith(name))
+    ?? all.find((item) => label(item).includes(name))
+  if (!node) return null
+  node.scrollIntoView({ block: 'nearest' })
+  if (focus) {
+    node.focus()
+    node.select?.()
+  }
+  const { x, y, width, height } = node.getBoundingClientRect()
+  return { x: x + width / 2, y: y + height / 2, left: x, top: y, width, height }
+}, name, focus), `control "${name}"`)
+
+const hover = async (name) => mouse('mouseMoved', await find(name))
+/** The last input must be a key, or the browser does not draw the focus ring. */
+const focusByKeyboard = async (name) => {
+  await app.press('Tab', 'Tab', 9)
+  await find(name, true)
+  if (!(await app.evaluate(() => document.activeElement.matches(':focus-visible')))) throw new Error(`"${name}" has no keyboard focus`)
+}
+const type = async (name, value) => {
+  await find(name, true)
+  await app.send('Input.insertText', { text: value })
+}
+const choose = (label, option) => waitFor(() => app.evaluate((label, option) => {
+  const select = [...document.querySelectorAll('select')].find((node) => node.getAttribute('aria-label') === label)
+  const chosen = [...(select?.options ?? [])].find(({ text }) => text.includes(option))
+  if (!chosen) return false
+  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, chosen.value)
+  select.dispatchEvent(new Event('change', { bubbles: true }))
+  return true
+}, label, option), `option "${option}" of "${label}"`)
+
+/** Runs in the page. With a dialog open, only the dialog counts. */
+function auditPage() {
+  const scope = document.querySelector('dialog[open]') ?? document.body
+  const read = (node) => (node.getAttribute('aria-label') ?? (node.value || node.textContent || node.labels?.[0]?.textContent || '')).replace(/\s+/g, ' ').trim().slice(0, 90)
+  const describe = (node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return {
+      element: node.tagName.toLowerCase() + (typeof node.className === 'string' && node.className ? `.${node.className.trim().split(/\s+/).join('.')}` : ''),
+      text: read(node), x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height)
+    }
+  }
+  const nodes = [scope, ...scope.querySelectorAll('*')].filter((node) => {
+    const { width, height } = node.getBoundingClientRect()
+    // Up to 2 px is text for screen readers only
+    return node instanceof HTMLElement && width > 2 && height > 2 && node.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+  })
+  const hasOwnText = (node) => [...node.childNodes].some((child) => child.nodeType === 3 && child.data.trim() !== '')
+
+  const overflow = []
+  const truncated = []
+  const outside = []
+  for (const node of nodes) {
+    const { overflowX, textOverflow, webkitLineClamp, display } = getComputedStyle(node)
+    if (display !== 'inline' && node.clientWidth > 0) {
+      const extra = node.scrollWidth - node.clientWidth
+      const isText = hasOwnText(node) || textOverflow === 'ellipsis' || ['INPUT', 'TEXTAREA'].includes(node.tagName)
+      const isClamped = webkitLineClamp !== 'none' && node.scrollHeight > node.clientHeight + 1
+      if (isClamped || (extra > 0 && isText && ['hidden', 'clip'].includes(overflowX))) {
+        truncated.push({ node, extra: Math.max(extra, 0), hiddenLines: isClamped })
+      } else if (extra > 1 && read(node) !== '') overflow.push({ node, extra, overflowX })
+    }
+    if (hasOwnText(node) || node.matches('button, a, input, select, textarea')) {
+      const { left, right } = node.getBoundingClientRect()
+      if (left < -1 || right > innerWidth + 1) outside.push(node)
+    }
+  }
+  // A parent that overflows only because of its child adds nothing, unless it scrolls
+  const isCause = ({ node, overflowX }) =>
+    ['auto', 'scroll'].includes(overflowX) || !overflow.some((other) => other.node !== node && node.contains(other.node))
+  const targets = nodes
+    .filter((node) => node.matches('button, a[href], input, select, textarea, summary, [role=button], [role=tab], [role=slider]'))
+    .map((node) => (['checkbox', 'radio'].includes(node.type) && node.closest('label')) || node)
+  return {
+    overflow: overflow.filter(isCause).map(({ node, extra, overflowX }) => ({ ...describe(node), extra, overflowX })),
+    truncated: truncated.map(({ node, ...rest }) => ({ ...describe(node), ...rest })),
+    outsideWindow: outside.map(describe),
+    smallTargets: [...new Set(targets)].map(describe).filter(({ width, height }) => width < 32 || height < 32)
+  }
+}
+
+/** `enter` runs in each size, after everything is in place: a hover or a focus depends on where things are. */
+async function shot(view, state, { isMain = false, enter, leave } = {}) {
+  for (const size of isMain ? [SMALL, MEDIUM, WIDE] : [SMALL, MEDIUM]) {
+    const file = `${view}-${state}-${size[0]}.png`
+    try {
+      await setSize(size)
+      await mouse('mouseMoved', { x: 1, y: 1 })
+      await app.evaluate(() => {
+        for (const node of document.querySelectorAll('*')) if (node.scrollTop || node.scrollLeft) node.scrollTo(0, 0)
+      })
+      await settle()
+      if (enter) {
+        await enter()
+        await settle()
+      }
+      await app.screenshot(join(out, file))
+      captures.push({ file, view, state, width: size[0], height: size[1], ...(await app.evaluate(auditPage)), console: app.problems.splice(0) })
+      await leave?.()
+    } catch (error) {
+      failures.push({ step: file, error: error.message })
+      console.warn(`  failed: ${file}: ${error.message}`)
+    }
+  }
+  await setSize(MEDIUM)
+}
+
+/** One state. It starts from a clean page, and a failure does not reach the next one. */
+async function step(name, run) {
+  if (!name.includes(only)) return
+  const count = captures.length
+  try {
+    await withTimeout((async () => {
+      if (!app) await launch(dataDir)
+      await reload()
+      await run()
+    })(), STEP_TIMEOUT, 'the step took too long')
+    console.log(`${name}: ${captures.length - count} images`)
+  } catch (error) {
+    failures.push({ step: name, error: error.message, console: app?.problems.splice(0) ?? [] })
+    console.warn(`${name}: FAILED: ${error.message}`)
+    // Whatever state it is in, the next step gets another window
+    const broken = app
+    app = null
+    await broken?.kill()
+  }
+}
+
+/** Back to the main menu, with nothing playing and the opening over. */
+async function reload() {
+  await setSize(MEDIUM)
+  await app.evaluate(() => {
+    sessionStorage.setItem('intro-seen', '1')
+    window.isOldPage = true
+    location.reload()
+  }).catch(() => {}) // the page may go away before it answers
+  await waitFor(() => app.evaluate(() => {
+    const menu = document.querySelector('[aria-label="Console do Guardião"]')
+    return !window.isOldPage && menu !== null
+  }), 'the page to load', 20_000)
+  await app.clickAt({ x: 2, y: 2 }) // hurries the opening
+  await waitFor(() => app.evaluate(() => !document.querySelector('[aria-label="Console do Guardião"]').closest('[inert]')), 'the opening to end', 15_000)
+  app.problems.splice(0)
+}
+
+const openInvestigations = async () => {
+  await app.click('Investigações')
+  await waitFor(() => app.evaluate(() => document.querySelector('h2')?.textContent === 'Investigações'), 'the investigations')
+}
+const openSession = async (title, tab) => {
+  await openInvestigations()
+  await app.click(`Abrir ${title}`)
+  await app.waitForText('Preparo')
+  await app.click(tab)
+  await waitFor(() => app.evaluate(() => !document.body.innerText.includes('Lendo')), 'the data')
+}
+const openLibrary = async () => {
+  await app.click('Liber Azathoth')
+  await app.waitForText('Importar como')
+}
+
+// -------------------------------------------------------------------- the data
+
+/** A tone with an uneven volume, so that the waveform looks like a recording. */
+function writeSound(path, index, seconds) {
+  writeTone(path, { seconds, frequency: 110 + index * 23, amplitude: 0.5, sampleRate: 8000 })
+  const data = readFileSync(path)
+  for (let at = 44; at < data.length; at += 2) {
+    const t = (at - 44) / (data.length - 44)
+    const shape = Math.abs(Math.sin(17 * t + index) * Math.sin(71 * t) * 0.7 + Math.sin(5 * t + 1) * 0.3)
+    data.writeInt16LE(Math.round(data.readInt16LE(at) * shape), at)
+  }
+  writeFileSync(path, data)
+}
+
+async function importSounds(list) {
+  const files = list.map(([title, type, change], i) => {
+    const index = soundIds.length + i
+    const path = join(dir, `som-${index}.wav`)
+    writeSound(path, index, type === 'music' || type === 'ambience' ? 120 : 2.5)
+    return { title, type, change, file_path: path.replaceAll('\\', '/') }
+  })
+  soundIds.push(...await app.evaluate(async (files) => {
+    const ids = []
+    for (const { change, ...file } of files) {
+      const { asset } = await window.api.importAsset(file)
+      if (Object.keys(change).length > 0) await window.api.updateAsset(asset.id, change)
+      ids.push(asset.id)
+    }
+    return ids
+  }, files))
+}
+
+async function createInvestigations(list) {
+  const ids = await app.evaluate(async (list, sounds) => {
+    const ids = []
+    for (const { title, type, notes, archived, people = [], playlists = [], scenes = [], events = [] } of list) {
+      const { id } = await window.api.createInvestigation({ title, type, notes })
+      const investigation_id = id
+      for (const data of people) await window.api.createInvestigator({ investigation_id, ...data })
+      for (const [name, mode, items] of playlists) {
+        const playlist = await window.api.createPlaylist({ investigation_id, name, mode })
+        for (const [position, item] of items.entries()) {
+          await window.api.addPlaylistItem({ playlist_id: playlist.id, asset_id: sounds[item], position })
+        }
+      }
+      for (const [name, steps] of scenes) {
+        const saved = steps.map(({ asset, ...step }) => (asset === undefined ? step : { ...step, asset_id: sounds[asset] }))
+        await window.api.createScene({ investigation_id, name, steps: saved })
+      }
+      if (events.length > 0) await window.api.logEvent(events.map((event) => ({ investigation_id, ...event })))
+      if (archived) await window.api.setInvestigationArchived(id, true)
+      ids.push(id)
+    }
+    return ids
+  }, list, soundIds)
+  // The contract has no way to choose the date, and today would change the pictures every day
+  const db = new Database(join(dataDir, 'tenebrisona.db'))
+  try {
+    const update = db.prepare('UPDATE investigations SET created_at = ? WHERE id = ?')
+    list.forEach(({ created_at }, i) => update.run(created_at, ids[i]))
+  } finally {
+    db.close()
+  }
+}
+
+/** Data is not a state: without it the rest is worthless, so a failure here ends the script. */
+async function seed(run) {
+  if (!app) await launch(dataDir)
+  await run()
+}
+
+// ------------------------------------------------------------------ the states
+
+async function captureEmpty() {
+  await step('home', async () => {
+    await shot('home', 'normal', { isMain: true })
+    await shot('home', 'hover', { enter: () => hover('Liber Azathoth') })
+    await shot('home', 'focus', { enter: () => focusByKeyboard('Investigações') })
+  })
+  await step('settings', async () => {
+    await app.click('Configurações')
+    await app.waitForText('Motor gráfico')
+    await shot('settings', 'normal', { isMain: true })
+  })
+  await step('home dock', async () => {
+    await app.click('Configurações')
+    await app.waitForText('Motor gráfico')
+    await shot('home', 'dock-focus', { enter: () => focusByKeyboard('Liber Azathoth') })
+    await shot('home', 'dock-tooltip', { enter: () => hover('Liber Azathoth') })
+  })
+  await step('investigations empty', async () => {
+    await openInvestigations()
+    await app.waitForText('Nenhuma investigação ainda')
+    await shot('investigations', 'empty')
+  })
+  await step('library empty', async () => {
+    await openLibrary()
+    await shot('library', 'empty')
+  })
+}
+
+async function captureInvestigations() {
+  await step('investigations list', async () => {
+    await openInvestigations()
+    await app.waitForText(MASKS)
+    await shot('investigations', 'list', { isMain: true })
+    await shot('investigations', 'card-focus', { enter: () => focusByKeyboard(`Abrir ${LONG}`) })
+    await shot('investigations', 'card-hover', { enter: () => hover(`Abrir ${LONG}`) })
+    await app.click('Arquivadas')
+    await app.waitForText('Festa na Ilha Norte')
+    await shot('investigations', 'archived')
+  })
+  await step('investigations search', async () => {
+    await openInvestigations()
+    await type('Buscar por título', 'Yog-Sothoth')
+    await app.waitForText('Nada encontrado')
+    await shot('investigations', 'search-empty')
+  })
+  await step('investigations create', async () => {
+    await openInvestigations()
+    await app.click('Nova Investigação')
+    await app.waitForText('Notas (opcional)')
+    await shot('investigations', 'modal-create')
+    await app.click('Criar investigação')
+    await app.waitForText('Dê um título')
+    await shot('investigations', 'modal-create-error')
+  })
+  await step('investigations delete', async () => {
+    await openInvestigations()
+    await app.click(`Excluir ${MASKS}`)
+    await app.waitForText('Excluir investigação?')
+    await shot('investigations', 'modal-delete')
+  })
+}
+
+async function captureLibrary() {
+  await step('library list', async () => {
+    await openLibrary()
+    await app.waitForText(SOUNDS[1][0])
+    await shot('library', 'list', { isMain: true })
+    // The library has no search yet; when it has one, this picture appears by itself
+    const search = await app.evaluate(() => {
+      const field = document.querySelector('input[type=search]')
+      field?.focus()
+      return field !== null
+    })
+    if (!search) return void notes.push('library-search: the library has no search field')
+    await app.send('Input.insertText', { text: 'porta' })
+    await shot('library', 'search')
+  })
+  for (const [state, title] of [['editor-music', SOUNDS[2][0]], ['editor-effect', SOUNDS[11][0]]]) {
+    await step(`library ${state}`, async () => {
+      await openLibrary()
+      await app.click(`Editar ${title}`)
+      await app.waitForText('Usar o áudio inteiro')
+      await shot('library', state)
+    })
+  }
+  await step('library remove', async () => {
+    await openLibrary()
+    await app.click(`Remover ${SOUNDS[1][0]}`)
+    await app.waitForText('Remover som?')
+    await shot('library', 'modal-remove')
+  })
+  await step('library error', async () => {
+    await openLibrary()
+    const files = ['Anotações do Guardião sobre a Mansão Corbitt.txt', 'mapa-de-innsmouth.jpg'].map((name) => join(dir, name))
+    files.forEach((file) => writeFileSync(file, 'not a sound'))
+    const { result } = await app.send('Runtime.evaluate', { expression: 'document.querySelector("input[type=file]")' })
+    await app.send('DOM.setFileInputFiles', { objectId: result.objectId, files })
+    await app.waitForText('Não foi possível importar')
+    await shot('library', 'error')
+  })
+}
+
+async function capturePrep() {
+  const { character_name } = INVESTIGATIONS[0].people[1]
+  for (const [state, title, tab, options] of [
+    ['investigators-empty', EMPTY, 'Investigadores'],
+    ['playlists-empty', EMPTY, 'Playlists'],
+    ['scenes-empty', EMPTY, 'Cenas'],
+    ['investigators', MASKS, 'Investigadores', { isMain: true }],
+    ['sounds', MASKS, 'Sons'],
+    ['playlists', MASKS, 'Playlists'],
+    ['scenes', MASKS, 'Cenas'],
+    ['tension', MASKS, 'Tensão']
+  ]) {
+    await step(`prep ${state}`, async () => {
+      await openSession(title, tab)
+      await shot('prep', state, options)
+    })
+  }
+  await step('prep voice', async () => {
+    await openSession(MASKS, 'Voz')
+    await shot('prep', 'voice-closed')
+    await app.click('Abrir o microfone')
+    await app.waitForText('Fechar o microfone')
+    await shot('prep', 'voice-open')
+  })
+  await step('prep investigator modals', async () => {
+    await openSession(MASKS, 'Investigadores')
+    await app.click('Novo investigador')
+    await app.waitForText('Perícia Mythos')
+    await shot('prep', 'modal-investigator')
+    await app.click('Cadastrar')
+    await app.waitForText('Preencha o nome')
+    await shot('prep', 'modal-investigator-error')
+    await app.click('Cancelar')
+    await app.click(`Editar ${character_name}`)
+    await app.waitForText('é uma correção')
+    await shot('prep', 'modal-investigator-edit')
+    await app.click('Cancelar')
+    await app.click(`Excluir ${character_name}`)
+    await app.waitForText('Excluir investigador?')
+    await shot('prep', 'modal-investigator-delete')
+  })
+  await step('prep playlist modals', async () => {
+    await openSession(MASKS, 'Playlists')
+    await app.click('Nova playlist')
+    await type('Nome', 'Perseguição pelos telhados de Arkham')
+    await shot('prep', 'modal-playlist')
+    await app.click('Cancelar')
+    await app.click(`Excluir ${PLAYLISTS[1][0]}`)
+    await app.waitForText('Excluir playlist?')
+    await shot('prep', 'modal-playlist-delete')
+  })
+  await step('prep scene modals', async () => {
+    await openSession(MASKS, 'Cenas')
+    await app.click('Nova cena')
+    await type('Nome', 'O telefone toca')
+    await shot('prep', 'modal-scene')
+    await choose('Som do passo 1', 'Telefonista')
+    await app.click('Adicionar passo')
+    await app.click('Criar')
+    await app.waitForText('Passo 2: escolha o som')
+    await shot('prep', 'modal-scene-error')
+    await app.click('Cancelar')
+    await app.click(`Editar ${SCENES[0][0]}`)
+    await app.waitForText('Editar cena')
+    await shot('prep', 'modal-scene-edit')
+  })
+}
+
+async function captureLive() {
+  const liveStep = (state, title, run = async () => {}, options) => step(`live ${state}`, async () => {
+    await openSession(title, 'Ao Vivo')
+    await app.waitForText('Vácuo')
+    await run()
+    await shot('live', state, options)
+  })
+
+  await liveStep('calm', CALM, undefined, { isMain: true })
+  await liveStep('level-3', CALM, () => app.click('Nível 3'))
+  await liveStep('vacuum', CALM, async () => {
+    await app.click('Vácuo')
+    await app.waitForText('aperte para voltar')
+  })
+  let held
+  await liveStep('push-held', CALM, undefined, {
+    enter: async () => {
+      held = await find('Forçar a Rolagem')
+      await mouse('mousePressed', held, true)
+      await app.waitForText('Desistir da rolagem')
+    },
+    leave: async () => {
+      await mouse('mouseReleased', held)
+      await app.click('Desistir da rolagem')
+    }
+  })
+  await liveStep('group-under-20', BROKEN)
+  await liveStep('group-under-10', ABYSS)
+  await liveStep('bout', BOUT)
+  await liveStep('scar', SCAR)
+  await liveStep('mic-open', CALM, async () => {
+    await app.click('Abrir o microfone')
+    await app.waitForText('Fechar o microfone')
+  })
+  const play = async () => {
+    await app.click(PLAYLISTS[0][0])
+    await app.waitForText('1 de 3:')
+    await app.click(SCENES[0][0])
+    await app.waitForText('2 de 4:')
+  }
+  await liveStep('playing', CALM, play)
+
+  // The extra sounds are in every investigation, so they come last
+  await seed(() => importSounds(EXTRA_SOUNDS))
+  await liveStep('full', FULL)
+  await liveStep('full-playing', FULL, play)
+}
+
+async function captureTimeline() {
+  await step('timeline empty', async () => {
+    await openSession(EMPTY, 'Linha do tempo')
+    await app.waitForText('Nada aconteceu ainda')
+    await shot('timeline', 'empty')
+  })
+  await step('timeline full', async () => {
+    await openSession(DIARY, 'Linha do tempo')
+    await app.waitForText('Exportar Markdown')
+    await shot('timeline', 'full', { isMain: true })
+    await shot('timeline', 'cursor', {
+      enter: async () => {
+        const box = await find('Ritmo da sessão')
+        // Over the largest loss, at minute 92 of 126. The plot may be anywhere in the figure
+        for (const part of [0.5, 0.4, 0.6, 0.3, 0.7]) {
+          for (let x = 0.6; x < 0.8; x += 0.005) {
+            await mouse('mouseMoved', { x: box.left + box.width * x, y: box.top + box.height * part })
+            if (await app.evaluate(() => [...document.querySelectorAll('figure')].some(({ innerText }) => /nível III.+Surto de/s.test(innerText)))) return
+          }
+        }
+        throw new Error('the chart did not answer to the cursor')
+      }
+    })
+    await app.click('Surtos')
+    await shot('timeline', 'filter')
+  })
+  await step('timeline error', async () => {
+    await openSession(DIARY, 'Linha do tempo')
+    await app.waitForText('Exportar Markdown')
+    // The main process refuses this id, as it would with a broken database
+    await app.evaluate(async () => {
+      const { useInvestigationStore } = await import('/src/features/investigations/investigation.store.ts')
+      const { activeInvestigation, setActive } = useInvestigationStore.getState()
+      setActive({ ...activeInvestigation, id: -1 })
+    })
+    await app.waitForText('Não foi possível ler a linha do tempo')
+    await shot('timeline', 'error')
+  })
+}
+
+async function captureDatabaseError() {
+  if (!'database-error'.includes(only)) return
+  // A short and fixed folder: its path is in the message
+  const folder = join(dir, 'broken')
+  mkdirSync(folder)
+  writeFileSync(join(folder, 'tenebrisona.db'), 'broken '.repeat(1000))
+  try {
+    await app?.kill()
+    app = null
+    await launch(folder)
+    await app.waitForText('Não foi possível abrir o banco de dados')
+    await reload()
+    await app.waitForText('Não foi possível abrir o banco de dados')
+    await shot('database-error', 'normal')
+  } catch (error) {
+    failures.push({ step: 'database-error', error: error.message })
+  }
+}
+
+// ------------------------------------------------------------------------ run
+
+mkdirSync(out, { recursive: true })
+let vite
+try {
+  vite = await startVite() // fails when something else is on the port
+  await launch(dataDir)
+  // The choice of the system must not change the pictures
+  await app.evaluate(() => window.api.updateSettings({ motion: 'full' }))
+  await captureEmpty()
+  await seed(async () => {
+    await importSounds(SOUNDS)
+    await createInvestigations(INVESTIGATIONS)
+  })
+  await captureInvestigations()
+  await captureLibrary()
+  await seed(() => createInvestigations(LIVE_INVESTIGATIONS))
+  await capturePrep()
+  await captureTimeline()
+  await captureLive()
+  await captureDatabaseError()
+} catch (error) {
+  failures.push({ step: 'script', error: error.stack })
+  console.error(error)
+  process.exitCode = 1
+} finally {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+  const seconds = Math.round((Date.now() - startedAt) / 1000)
+  writeFileSync(join(out, 'report.json'), JSON.stringify({ seconds, failures, notes, captures }, null, 2))
+  console.log(`${captures.length} images and ${failures.length} failures in ${seconds} s: ${join(out, 'report.json')}`)
+}
