@@ -80,7 +80,7 @@ function createWindow(): void {
 
   // Carregamento da Interface
   if (isDev()) {
-    mainWindow.loadURL('http://localhost:6767');
+    mainWindow.loadURL(`http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`);
   } else {  
     mainWindow.loadFile(path.join(app.getAppPath(), 'dist-react', 'index.html'));
   }

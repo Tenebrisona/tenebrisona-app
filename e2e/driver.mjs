@@ -11,7 +11,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const root = join(import.meta.dirname, '..')
 const electronPath = createRequire(import.meta.url)('electron')
-const BASE_URL = 'http://localhost:6767'
+const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
 /** Windows holds the files for a moment after the app closes. */

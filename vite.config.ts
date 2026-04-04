@@ -9,7 +9,8 @@ export default defineConfig({
     outDir: 'dist-react',
   },
   server: {
-    port: 6767,
+    // Another port lets copies of the project run at the same time
+    port: Number(process.env.TENEBRISONA_PORT ?? 6767),
     strictPort: true,
     // Agents work on copies of the project in there
     watch: { ignored: ['**/.claude/**'] },
