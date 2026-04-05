@@ -37,6 +37,8 @@
   border-color: var(--color-brass);
   background: var(--surface-selected);
   color: var(--color-bone-bright);
+  /* A borda dobra de espessura: o sinal não depende só do tom, e nada muda de tamanho */
+  box-shadow: inset 0 0 0 1px var(--color-brass);
 }
 
 /* Um por tela ou modal: a ação que a pessoa veio fazer */
