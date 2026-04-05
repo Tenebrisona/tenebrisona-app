@@ -260,3 +260,8 @@ kbd {
 :root[data-motion='reduced'] :where(button, select) {
   transition: none;
 }
+
+/* Em botão aceso, a tecla precisa do mesmo contraste do texto */
+:where(button:is([aria-pressed="true"], .is-primary, .is-danger)) kbd {
+  color: inherit;
+}
