@@ -505,7 +505,7 @@ async function captureInvestigations() {
   })
   await step('investigations create', async () => {
     await openInvestigations()
-    await app.click('Nova Investigação')
+    await app.click('Nova investigação')
     await app.waitForText('Notas (opcional)')
     await shot('investigations', 'modal-create')
     await app.click('Criar investigação')
