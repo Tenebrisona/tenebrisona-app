@@ -45,7 +45,7 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
   return (
     <Modal title={investigation ? 'Editar investigação' : 'Nova investigação'} onClose={onClose}>
       <form className="inv-form" onSubmit={(e) => void submit(e)} noValidate>
-        <div className="inv-field">
+        <div className="field">
           <label htmlFor={`${id}-title`}>Título</label>
           <input
             id={`${id}-title`}
@@ -67,7 +67,7 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
           )}
         </div>
 
-        <fieldset className="inv-field">
+        <fieldset className="field inv-type-field">
           <legend>Tipo</legend>
           <div className="inv-type-options">
             {(['campaign', 'oneshot'] as const).map((value) => (
@@ -85,7 +85,7 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
           </div>
         </fieldset>
 
-        <div className="inv-field">
+        <div className="field">
           <label htmlFor={`${id}-notes`}>Notas (opcional)</label>
           <textarea
             id={`${id}-notes`}
@@ -100,7 +100,7 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
           <p className="message is-error" role="alert">Não foi possível salvar no banco de dados. Tente de novo.</p>
         )}
 
-        <div className="inv-form-actions">
+        <div className="actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="submit" className="is-primary" disabled={saving}>
             {investigation ? 'Salvar' : 'Criar investigação'}
