@@ -1,157 +1,359 @@
 .timeline {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
-  gap: 1rem;
-}
-
-.timeline p {
-  margin: 0;
-  overflow-wrap: anywhere;
+  gap: var(--space-4);
 }
 
 .timeline-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
+  gap: var(--space-2) var(--space-4);
   width: 100%;
 }
 
-.timeline-filters,
-.timeline-export {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+.timeline-filters button {
+  padding-inline: var(--space-3);
 }
 
-.feature-session .timeline-bar button {
-  padding: 0.35rem 0.8rem;
+.timeline-filters button .numeric {
+  margin-left: var(--space-1);
+  color: var(--color-bone-dim);
+}
+
+.timeline-export {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.timeline .message.is-incomplete {
+  border-color: var(--color-lamp);
+  color: var(--color-lamp);
 }
 
 .sitting {
   width: 100%;
 }
 
-.sitting h3 {
-  margin: 0 0 0.6rem;
-  color: var(--color-bone-bright);
-  font-size: 1.375rem;
-  font-weight: normal;
+.sitting p {
+  margin: 0;
 }
 
+/* Gráfico: uma coluna de rótulos, a escala dos níveis e o tempo */
 .rhythm {
-  margin: 0 0 1rem;
-}
+  --row-levels: 4.5rem;
+  --row-losses: 3.25rem;
 
-.rhythm-rows {
   display: grid;
-  grid-template-columns: 8.5rem minmax(0, 1fr);
-  grid-template-rows: 3.75rem 3.75rem auto;
-  gap: 0 1rem;
+  grid-template-rows: var(--row-levels) auto var(--row-losses) auto auto;
+  grid-template-columns: 8rem 1.25rem minmax(0, 1fr);
+  margin: var(--space-3) 0;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  line-height: 1.2;
 }
 
 .rhythm-label {
-  grid-column: 1;
+  grid-column: 1 / 3;
   align-self: end;
-  color: var(--color-bone-dim);
-  font-size: 0.9375rem;
-  line-height: 1.2;
+}
+
+.rhythm-label.is-levels {
+  grid-row: 1;
+  grid-column: 1;
+}
+
+.rhythm-label.is-bouts {
+  display: flex;
+  grid-row: 2;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: center;
+}
+
+.rhythm-label.is-losses {
+  grid-row: 3;
+}
+
+.rhythm-label.is-events {
+  grid-row: 4;
 }
 
 .rhythm-plot {
   position: relative;
-  grid-row: 1 / 3;
-  grid-column: 2;
   display: grid;
+  grid-row: 1 / 5;
   grid-template-rows: subgrid;
+  grid-column: 3;
+  scroll-margin: var(--space-3);
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+
+/* O espaço de cima é do numeral do nível III */
+.rhythm-levels,
+.rhythm-scale {
+  position: relative;
+  grid-row: 1;
+  margin-top: 1.125rem;
+}
+
+.rhythm-scale {
+  grid-column: 2;
+}
+
+.rhythm-scale span {
+  position: absolute;
+  right: var(--space-1);
+  line-height: 1;
+  transform: translateY(50%);
 }
 
 .rhythm-levels,
 .rhythm-losses {
-  position: relative;
-  margin-top: 0.6rem;
   border-bottom: 1px solid var(--line-control);
 }
 
-/* Dois pixels do fundo separam um nível do outro */
+.rhythm-levels svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.rhythm-area {
+  fill: var(--mythos-2);
+}
+
+.rhythm-steps,
+.rhythm-events path {
+  fill: none;
+  stroke: var(--color-brass);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
 .rhythm-levels span {
   position: absolute;
-  bottom: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-  padding-left: 0.4rem;
-  clip-path: inset(0 2px 0 0 round 4px 4px 0 0);
-  background: var(--mythos-2);
+  padding-bottom: 3px;
   color: var(--color-bone-bright);
-  font-size: 0.875rem;
-  line-height: 1.1;
+  line-height: 1;
+  container-type: inline-size;
+}
+
+.rhythm-levels b,
+.rhythm-losses b {
+  font-weight: 600;
+}
+
+.rhythm-levels b {
+  padding-left: var(--space-1);
+  white-space: nowrap;
+}
+
+.rhythm-levels i {
+  font-style: normal;
+  font-weight: normal;
+}
+
+/* Sem largura para o texto, fica o numeral; sem ela para o numeral, a escala à esquerda */
+@container (max-width: 3.5rem) {
+  .rhythm-levels i {
+    display: none;
+  }
+}
+
+@container (max-width: 1.25rem) {
+  .rhythm-levels b {
+    visibility: hidden;
+  }
+}
+
+.rhythm-bouts {
+  position: relative;
+  grid-row: 2;
+  height: 1.25rem;
+}
+
+.rhythm-bouts svg,
+.rhythm-label svg {
+  color: var(--color-bone-bright);
+  font-size: var(--text-m);
+}
+
+.rhythm-bouts svg {
+  position: absolute;
+  bottom: 0;
+  transform: translateX(-50%);
+}
+
+.rhythm-losses {
+  position: relative;
+  grid-row: 3;
+  margin-top: var(--space-1);
 }
 
 .rhythm-losses span {
   position: absolute;
   bottom: 0;
-  width: 4px;
-  margin-left: -2px;
-  border-radius: 4px 4px 0 0;
+  width: 6px;
+  margin-left: -3px;
+  border-radius: 3px 3px 0 0;
   background: var(--color-brass);
 }
 
 .rhythm-losses b {
   position: absolute;
-  top: -0.65rem;
+  top: 0;
+  margin-inline: var(--space-2);
   color: var(--color-bone-bright);
-  font-size: 0.875rem;
-  font-weight: normal;
   line-height: 1;
-  transform: translateX(-50%);
 }
 
+.rhythm-events {
+  grid-row: 4;
+  width: 100%;
+  height: 0.5rem;
+  margin-top: var(--space-2);
+  overflow: visible;
+}
+
+.rhythm-events path {
+  stroke: var(--color-bone-dim);
+}
+
+.rhythm-grid,
 .rhythm-cursor {
   position: absolute;
   top: 0;
   bottom: 0;
   width: 1px;
+  background: var(--line-soft);
+}
+
+.rhythm-cursor {
   background: var(--color-bone-bright);
+}
+
+/* Ao lado do cursor, por cima de tudo: nada muda de lugar */
+.rhythm-tip {
+  position: absolute;
+  top: 0;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-1);
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(22rem, 50% - 2 * var(--space-2));
+  margin-inline: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+  box-shadow: var(--shadow-raised);
+  font-variant-numeric: tabular-nums lining-nums;
+  overflow-wrap: anywhere;
   pointer-events: none;
 }
 
-.rhythm-times {
-  display: flex;
-  grid-column: 2;
-  justify-content: space-between;
-}
-
-.rhythm-times,
-.rhythm figcaption {
-  margin-top: 0.25rem;
-  color: var(--color-bone-dim);
-  font-size: 0.9375rem;
-}
-
-.rhythm figcaption {
-  min-height: 1.35em;
-}
-
-.timeline-events {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.timeline-events li {
-  display: grid;
-  grid-template-columns: 5rem minmax(0, 1fr);
-  gap: 1rem;
-  padding: 0.3rem 0;
-  border-top: 1px solid var(--line-soft);
-  overflow-wrap: anywhere;
-}
-
-.timeline-events time {
-  color: var(--color-bone-dim);
-  font-variant-numeric: tabular-nums;
-}
-
-.timeline-events :is(.is-sanity, .is-madness) span {
+.rhythm-tip strong,
+.rhythm-tip span {
   color: var(--color-bone-bright);
+}
+
+.rhythm-tip span {
+  display: block;
+}
+
+.rhythm-times {
+  position: relative;
+  display: flex;
+  grid-row: 5;
+  grid-column: 3;
+  justify-content: space-between;
+  margin-top: var(--space-1);
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.rhythm-times span[style] {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+/* A tabela tem os mesmos dados do gráfico */
+.timeline-events {
+  width: 100%;
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+}
+
+.timeline-events th {
+  position: relative;
+  padding: 0;
+}
+
+.timeline-events td {
+  padding: var(--space-1) var(--space-4) var(--space-1) 0;
+  border-top: 1px solid var(--line-soft);
+  color: var(--color-bone-dim);
+  vertical-align: baseline;
+  white-space: nowrap;
+}
+
+.timeline-events td:last-child {
+  width: 100%;
+  padding-right: 0;
+  color: var(--color-bone);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.timeline-events :is(.is-sanity, .is-madness) td:last-child {
+  color: var(--color-bone-bright);
+}
+
+/* Janela baixa ou estreita: a tabela precisa aparecer junto do gráfico */
+@media (max-width: 60rem), (max-height: 40rem) {
+  .timeline {
+    gap: var(--space-2);
+  }
+
+  .timeline-filters button {
+    padding-inline: var(--space-2);
+  }
+
+  /* Só para o leitor de tela: com elas, a barra passaria a ter duas linhas */
+  .timeline-filters button .numeric {
+    position: absolute;
+    width: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .timeline-filters button {
+    position: relative;
+  }
+
+  /* Três numerais não cabem nesta altura; os dos extremos bastam */
+  .rhythm-scale span:nth-child(2) {
+    display: none;
+  }
+
+  .rhythm {
+    --row-levels: 3.25rem;
+    --row-losses: 2.25rem;
+
+    margin-block: var(--space-1);
+  }
+
+  .rhythm-bouts {
+    height: 1rem;
+  }
+
+  .timeline-events {
+    margin-top: 0;
+  }
 }
