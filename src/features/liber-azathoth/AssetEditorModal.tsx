@@ -1,11 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
+import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { AssetPreview } from '../../audio/AssetPreview'
+import { MAX_DECODED_SECONDS } from '../../audio/AssetSource'
+import { assertEffectLength, EffectTooLongError } from '../../audio/effect-limit'
 import { useAudioStore } from '../../state/audio.store'
+import { assetUrl } from '../../shared/local-audio'
 import { listTags } from '../../shared/tags'
 import { isTrimmed } from '../../shared/trim'
-import type { Asset } from '../../shared/types/investigation.types'
+import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import CutTrack from './CutTrack'
@@ -14,6 +18,7 @@ import TagEditor from './TagEditor'
 import { useAnalysisStore } from './analysis.store'
 import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
+import { TYPE_LABELS, isEffect } from './sounds'
 
 /** How much is played before the end, to check the loop seam or the ending. */
 const TAIL_MS = 2000
@@ -37,24 +42,35 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const [tags, setTags] = useState(asset.tags)
   const [tagText, setTagText] = useState('')
   const [tagError, setTagError] = useState<string | null>(null)
-  const [bpmText, setBpmText] = useState(asset.bpm?.toLocaleString('pt-BR') ?? '')
+  const savedBpm = asset.bpm?.toLocaleString('pt-BR') ?? ''
+  const [bpmText, setBpmText] = useState(savedBpm)
   const [badBpm, setBadBpm] = useState(false)
   const [musicalKey, setMusicalKey] = useState(asset.key)
+  const [type, setType] = useState(asset.type)
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState<number | null>(null)
   const [playFailed, setPlayFailed] = useState(false)
   const [saving, setSaving] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
+  const [saveError, setSaveError] = useState<string | null>(null)
+  /** Asking whether to throw the changes away. */
+  const [isLeaving, setIsLeaving] = useState(false)
   /** Tells a late `play` that it was stopped or replaced. */
   const playRequest = useRef(0)
   const playButton = useRef<HTMLButtonElement>(null)
+  const cancelButton = useRef<HTMLButtonElement>(null)
   const id = useId()
 
-  const loops = asset.type === 'music' || asset.type === 'ambience'
+  const loops = !isEffect(type)
+  const changesKind = isEffect(type) !== isEffect(asset.type)
+  const isTooLong = changesKind && !loops && file.status === 'ready' && file.duration > MAX_DECODED_SECONDS
   const duration = file.status === 'ready' ? Math.round(file.duration * 1000) : 0
   const cut = file.status === 'ready' ? (edited ?? toCut(asset, duration)) : null
   const trim = edited ? toTrim(edited, duration) : { start_ms: asset.start_ms, end_ms: asset.end_ms }
   const known = listTags(assets)
+  const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
+  const isDirty =
+    cutChanged || Object.keys(typed).length > 0 || type !== asset.type || tagText.trim() !== '' ||
+    JSON.stringify(tags) !== JSON.stringify(asset.tags) || bpmText !== savedBpm || musicalKey !== asset.key
 
   useEffect(() => {
     let cancelled = false
@@ -152,7 +168,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (saving) return
+    if (saving || isTooLong) return
     if (Object.keys(typed).length > 0) {
       setBadTime(true)
       return
@@ -163,47 +179,69 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       return
     }
 
-    const bpm = parseBpm(bpmText)
+    // Tags belong to effects, tempo and key to loops: what is hidden is not saved
+    const bpm = loops ? parseBpm(bpmText) : asset.bpm
+    const key = loops ? musicalKey : asset.key
     if (bpm === undefined) {
       setBadBpm(true)
       return
     }
 
-    const harmonyChanged = bpm !== asset.bpm || musicalKey !== asset.key
-    const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
+    const harmonyChanged = bpm !== asset.bpm || key !== asset.key
+    const typeChanged = type !== asset.type
     const tagsChanged = !loops && JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
-    if (!cutChanged && !tagsChanged && !harmonyChanged) {
+    if (!cutChanged && !tagsChanged && !harmonyChanged && !typeChanged) {
       onClose()
       return
     }
     const change: AssetUpdate = cutChanged ? { ...trim } : {}
     if (tagsChanged) change.tags = added.tags
     if (bpm !== asset.bpm) change.bpm = bpm
-    if (musicalKey !== asset.key) change.key = musicalKey
+    if (key !== asset.key) change.key = key
+    if (typeChanged) change.type = type
 
     stop()
-    setSaveFailed(false)
+    setSaveError(null)
     setSaving(true)
+    if (changesKind && !loops && file.status !== 'ready') {
+      try {
+        await assertEffectLength(assetUrl(asset.id))
+      } catch (cause) {
+        console.error('[Library]', cause)
+        setSaveError(
+          cause instanceof EffectTooLongError
+            ? 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes.'
+            : 'Não foi possível ler o arquivo para conferir a duração, então o tipo não pode mudar.'
+        )
+        setSaving(false)
+        return
+      }
+    }
     // What the Keeper writes wins over an analysis that is still running
     if (harmonyChanged) useAnalysisStore.getState().cancel(asset.id)
     try {
       await window.api.updateAsset(asset.id, change)
       updateAsset(asset.id, change)
-      if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...trim, tags: added.tags })
+      // Loops and one-shots have different controls and buses
+      if (typeChanged) AssetPlayer.forget(asset.id)
+      else if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...trim, tags: added.tags })
       onClose()
     } catch (cause) {
       console.error('[Library]', cause)
-      setSaveFailed(true)
+      setSaveError('Não foi possível salvar. Tente de novo.')
       setSaving(false)
     }
   }
 
   const close = () => {
-    if (!saving) onClose()
+    if (saving) return
+    // The browser closes the dialog on a second Esc no matter what, so that one means yes
+    if (isDirty && !isLeaving) setIsLeaving(true)
+    else onClose()
   }
 
   const timeField = (side: CutSide, label: string, current: Cut) => (
-    <div className="library-field">
+    <div className="field">
       <label htmlFor={`${id}-${side}`}>{label}</label>
       <input
         id={`${id}-${side}`}
@@ -227,10 +265,10 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   )
 
   return (
-    <Modal title={`Editar "${asset.title}"`} onClose={close}>
+    <Modal title={`Editar “${asset.title}”`} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
         <section className="library-cut" aria-label="Corte">
-          {file.status === 'loading' && <p className="hint" role="status">Lendo o arquivo...</p>}
+          {file.status === 'loading' && <p className="hint" role="status">Lendo o arquivo…</p>}
           {file.status === 'unreadable' && (
             <p className="message is-error" role="alert">
               Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido ou estar em um
@@ -259,10 +297,11 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               )}
               <div className="library-transport">
                 <button ref={playButton} type="button" onClick={() => (playing ? stop() : void play())}>
-                  {playing ? '■ Parar' : '▶ Ouvir'}
+                  {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+                  {playing ? 'Parar' : 'Ouvir'}
                 </button>
                 <button type="button" onClick={() => void play(Math.max(cut.start, cut.end - TAIL_MS))}>
-                  {loops ? 'Ouvir a emenda' : 'Ouvir o final'}
+                  {!isEffect(asset.type) ? 'Ouvir a emenda' : 'Ouvir o final'}
                 </button>
                 <button type="button" disabled={!playing} onClick={() => setHere('start')}>Início aqui</button>
                 <button type="button" disabled={!playing} onClick={() => setHere('end')}>Fim aqui</button>
@@ -280,45 +319,85 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               {playFailed && <p className="message is-error" role="alert">Não foi possível tocar o arquivo.</p>}
             </>
           )}
-          <p className="hint">O arquivo original não é alterado: o corte vale só dentro do aplicativo.</p>
+          <p className="hint">O arquivo original não é alterado: corte e volume valem só no aplicativo.</p>
         </section>
 
-        {loops && (
-          <HarmonyEditor
-            bpm={bpmText}
-            musicalKey={musicalKey}
-            isBpmInvalid={badBpm}
-            onBpm={(text) => {
-              setBpmText(text)
-              setBadBpm(false)
-            }}
-            onKey={setMusicalKey}
-          />
-        )}
+        <div className="library-details">
+          <div className="field">
+            <label htmlFor={`${id}-type`}>Tipo</label>
+            <select
+              id={`${id}-type`}
+              value={type}
+              aria-invalid={isTooLong}
+              aria-describedby={changesKind ? `${id}-type-note` : undefined}
+              onChange={(e) => setType(e.target.value as AssetType)}
+            >
+              {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          {loops && (
+            <HarmonyEditor
+              bpm={bpmText}
+              musicalKey={musicalKey}
+              isBpmInvalid={badBpm}
+              onBpm={(text) => {
+                setBpmText(text)
+                setBadBpm(false)
+              }}
+              onKey={setMusicalKey}
+            />
+          )}
 
-        {!loops && (
-          <TagEditor
-            tags={tags}
-            known={known}
-            text={tagText}
-            error={tagError}
-            onText={(text) => {
-              setTagText(text)
-              setTagError(null)
-            }}
-            onAdd={addTag}
-            onRemove={(tag) => {
-              setTags(tags.filter((other) => other !== tag))
-              setTagError(null)
-            }}
-          />
-        )}
+          {!loops && (
+            <TagEditor
+              tags={tags}
+              known={known}
+              text={tagText}
+              error={tagError}
+              onText={(text) => {
+                setTagText(text)
+                setTagError(null)
+              }}
+              onAdd={addTag}
+              onRemove={(tag) => {
+                setTags(tags.filter((other) => other !== tag))
+                setTagError(null)
+              }}
+            />
+          )}
+          {changesKind && (
+            <p id={`${id}-type-note`} className={isTooLong ? 'library-field-error' : 'hint'} role={isTooLong ? 'alert' : 'status'}>
+              {isTooLong
+                ? 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes. Escolha Música ou Ambiente.'
+                : 'Se este som estiver em cenas, os passos que o usam deixam de tocar.'}
+            </p>
+          )}
+        </div>
 
-        {saveFailed && <p className="message is-error" role="alert">Não foi possível salvar. Tente de novo.</p>}
-
-        <div className="library-actions">
-          <button type="button" onClick={close} disabled={saving}>Cancelar</button>
-          <button type="submit" className="is-primary" disabled={saving}>Salvar</button>
+        <div className="library-footer">
+          {saveError && <p className="message is-error" role="alert">{saveError}</p>}
+          {isLeaving ? (
+            // The key keeps React from turning the clicked button into the submit one, which would save
+            <div key="leaving" className="actions" role="alert">
+              <p>Descartar as alterações? Elas ainda não foram salvas.</p>
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setIsLeaving(false)
+                  requestAnimationFrame(() => cancelButton.current?.focus())
+                }}
+              >
+                Continuar editando
+              </button>
+              <button type="button" className="is-danger" onClick={onClose}>Descartar</button>
+            </div>
+          ) : (
+            <div key="editing" className="actions">
+              <button ref={cancelButton} type="button" onClick={close} disabled={saving}>Cancelar</button>
+              <button type="submit" className="is-primary" disabled={saving || isTooLong}>Salvar</button>
+            </div>
+          )}
         </div>
       </form>
     </Modal>

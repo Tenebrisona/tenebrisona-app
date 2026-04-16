@@ -523,14 +523,7 @@ async function captureLibrary() {
     await openLibrary()
     await app.waitForText(SOUNDS[1][0])
     await shot('library', 'list', { isMain: true })
-    // The library has no search yet; when it has one, this picture appears by itself
-    const search = await app.evaluate(() => {
-      const field = document.querySelector('input[type=search]')
-      field?.focus()
-      return field !== null
-    })
-    if (!search) return void notes.push('library-search: the library has no search field')
-    await app.send('Input.insertText', { text: 'porta' })
+    await type('Buscar por nome ou tag', 'porta')
     await shot('library', 'search')
   })
   for (const [state, title] of [['editor-music', SOUNDS[2][0]], ['editor-effect', SOUNDS[11][0]]]) {
@@ -544,8 +537,50 @@ async function captureLibrary() {
   await step('library remove', async () => {
     await openLibrary()
     await app.click(`Remover ${SOUNDS[1][0]}`)
-    await app.waitForText('Remover som?')
+    await app.waitForText('Remover da biblioteca?')
     await shot('library', 'modal-remove')
+  })
+  await step('library matches', async () => {
+    await openLibrary()
+    await settle() // the last row is still under the console while the panel rises
+    await app.click(`combinam com ${SOUNDS[0][0]}`)
+    await app.waitForText('Combinam com')
+    await shot('library', 'matches')
+  })
+  await step('library nothing', async () => {
+    await openLibrary()
+    await type('Buscar por nome ou tag', 'Yog-Sothoth')
+    await app.waitForText('Nenhum som encontrado')
+    await shot('library', 'search-empty')
+  })
+  await step('library focus', async () => {
+    await openLibrary()
+    await shot('library', 'focus', { enter: () => focusByKeyboard(`Editar ${SOUNDS[1][0]}`) })
+  })
+  await step('library drag', async () => {
+    await openLibrary()
+    await app.evaluate(() => {
+      const select = [...document.querySelectorAll('select')].find(({ options }) => options[2]?.text === 'Efeito')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'sfx')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await shot('library', 'effect-limit')
+    await app.evaluate(() => {
+      const dataTransfer = new DataTransfer()
+      dataTransfer.items.add(new File(['x'], 'porta.wav'))
+      document.querySelector('input[type=search]').dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer }))
+    })
+    await app.waitForText('Solte para importar como Efeito')
+    await shot('library', 'drag')
+  })
+  await step('library discard', async () => {
+    await openLibrary()
+    await app.click(`Editar ${SOUNDS[11][0]}`)
+    await app.waitForText('Usar o áudio inteiro')
+    await type('Tags', 'Meia-noite')
+    await app.click('Cancelar')
+    await app.waitForText('Descartar as alterações?')
+    await shot('library', 'editor-discard')
   })
   await step('library error', async () => {
     await openLibrary()
