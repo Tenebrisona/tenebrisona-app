@@ -69,6 +69,8 @@ before(async () => {
     location.reload()
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS)
   await sleep(2500)
+  // On a busy computer the opening takes longer, and a click only hurries it
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
   await app.click('Investigações')
   await app.click('Abrir A Casa Corbitt')
   await app.waitForText('Preparo')
@@ -79,9 +81,10 @@ after(async () => {
   await removeDir(dir)
 })
 
-test('Ao Vivo has no strip before there is a playlist or a scene', async () => {
+test('Ao Vivo says where to create a playlist or a scene', async () => {
   await app.click('Ao Vivo', '.session-modes')
-  assert.equal(await app.evaluate(() => document.querySelector('.live-strip').offsetHeight), 0)
+  await app.waitForText('Nenhuma cena. Crie no Preparo.')
+  await app.waitForText('Nenhuma playlist. Crie no Preparo.')
   await app.click('Preparo', '.session-modes')
 })
 
@@ -165,7 +168,7 @@ test('a scene is written in Preparo', async () => {
 test('a scene shows its progress, and a cancel leaves the other steps out', async () => {
   await app.click('Ao Vivo', '.session-modes')
   await app.click('A porta', '.scene-strip')
-  await app.waitForText('2 de 3: Mythos Meter no nível 3')
+  await app.waitForText('2 de 3: Mythos Meter: III, Encontro')
   await waitFor(async () => (await tension()).level === 3, 'the level to change')
   await shot('live-scene')
   await app.press('Escape', 'Escape', 27)

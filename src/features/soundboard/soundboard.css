@@ -1,121 +1,160 @@
 .feature-soundboard {
+  min-width: 0;
   min-height: 0;
 }
 
-.soundboard-columns {
-  display: grid;
-  grid-template-columns: minmax(200px, 1fr) 2fr;
-  gap: 2rem;
-}
-
-.soundboard-loops h4 {
-  margin: 0 0 0.4rem;
-  color: var(--color-bone-dim);
-  font-size: 1.0625rem;
-  font-weight: normal;
-}
-
-.soundboard-loops h4:not(:first-child) {
-  margin-top: 1.25rem;
-}
-
+/* Um loop: o botão que toca e o volume dele, na mesma linha */
 .loop-row {
   display: grid;
-  gap: 0.25rem;
-  margin-bottom: 0.75rem;
+  grid-template-columns: minmax(0, 1fr) 10rem;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .loop-button {
-  display: flex;
-  gap: 0.75rem;
-  width: 100%;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 0 var(--space-3);
   text-align: left;
+}
+
+.loop-title {
+  display: -webkit-box;
+  overflow: hidden;
   overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.soundboard-effects {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+.soundboard-filter {
+  flex: none;
+  width: 100%;
+  min-height: 2.75rem;
 }
 
 .soundboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  grid-auto-rows: minmax(88px, auto);
+  flex: 1;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  grid-auto-rows: 4rem;
   align-content: start;
-  gap: 0.6rem;
+  gap: var(--space-1);
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.soundboard-grid .hint {
+  grid-column: 1 / -1;
 }
 
 .sfx-button {
-  position: relative;
-  font-size: 1.1875rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
   line-height: 1.2;
-  overflow-wrap: anywhere;
+  text-align: left;
+  outline-offset: -4px;
+}
+
+.sfx-title {
+  display: -webkit-box;
+  overflow: hidden;
+  hyphens: auto;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
 }
 
 .sfx-button kbd {
-  position: absolute;
-  top: 0.35rem;
-  right: 0.5rem;
+  align-self: start;
+  margin-top: var(--space-1);
 }
 
-.soundboard-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  margin-bottom: 0.6rem;
-}
-
-.soundboard-filters button {
-  min-width: 44px;
-  min-height: 40px;
-  padding: 0.3rem 0.8rem;
-  overflow-wrap: anywhere;
-}
-
-.feature-soundboard .loop-button[aria-pressed='true'],
-.feature-soundboard .sfx-button.is-playing {
+/* Tocando agora: a cor do lampião, e a borda dobrada de tudo o que está ligado */
+.loop-button[aria-pressed='true'],
+.sfx-button.is-playing {
   border-color: var(--color-lamp);
   background: var(--surface-selected);
+  box-shadow: inset 0 0 0 1px var(--color-lamp);
   color: var(--color-lamp);
 }
 
-/* Ao Vivo: loops em uma faixa, efeitos no resto. Só os efeitos rolam */
-.feature-soundboard.is-live,
-.is-live .soundboard-columns,
-.is-live .soundboard-columns > div {
+.sfx-button.is-playing kbd {
+  color: inherit;
+}
+
+/* Ao Vivo: cenas, playlists e loops em cima, efeitos no resto */
+.feature-soundboard.is-live {
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  gap: var(--space-2);
 }
 
-.is-live .soundboard-columns {
-  flex: 1;
-  gap: 0.75rem;
-}
-
-.is-live .soundboard-columns > div {
+.is-live .soundboard-effects {
   flex: 1;
 }
 
 .is-live .soundboard-loops {
   display: grid;
-  flex: none;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-  gap: 0.5rem 0.75rem;
-  max-height: 10.5rem;
-  overflow-y: auto;
-}
-
-.is-live .soundboard-loops:empty,
-.is-live .soundboard-loops h4 {
-  display: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: 2.75rem;
+  gap: var(--space-1);
 }
 
 .is-live .loop-row {
-  margin: 0;
+  grid-template-columns: minmax(0, 1fr) 4rem;
+  align-items: stretch;
+  gap: var(--space-1);
 }
 
-.is-live .soundboard-grid {
-  flex: 1;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  grid-auto-rows: minmax(5.75rem, auto);
-  min-height: 0;
-  padding-right: 0.25rem;
-  overflow-y: auto;
+.is-live .loop-button {
+  padding: 0 var(--space-2);
+  font-size: var(--text-s);
+  line-height: 1.2;
+  outline-offset: -4px;
+}
+
+.is-live .loop-row output {
+  display: none;
+}
+
+@media (min-width: 75.01rem) and (min-height: 43.01rem) {
+  .is-live .soundboard-grid {
+    grid-auto-rows: 3.375rem;
+  }
+
+  .is-live .sfx-title {
+    -webkit-line-clamp: 2;
+  }
+}
+
+@media (min-width: 75.01rem) and (min-height: 50rem) {
+  .is-live .soundboard-grid {
+    grid-auto-rows: 5.5rem;
+  }
+
+  .is-live .sfx-button {
+    font-size: var(--text-l);
+  }
+
+  .is-live .sfx-title {
+    -webkit-line-clamp: 3;
+  }
+}
+
+@media (max-width: 75rem), (max-height: 43rem) {
+  .is-live .soundboard-loops {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }

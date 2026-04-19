@@ -49,6 +49,8 @@ before(async () => {
     location.reload()
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS)
   await sleep(2500)
+  // On a busy computer the opening takes longer, and a click only hurries it
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
   // Every stream that the page opens, to count the live ones
   await app.evaluate(() => {
     window.streams = []
@@ -91,7 +93,7 @@ test('Ao Vivo fits in the window and saves each loss', async () => {
   await app.click('Ao Vivo')
   await app.click('Harvey Walters', '.sanity-list')
   await app.click('Perder 10')
-  await app.waitForText('Falta o teste de INT')
+  await app.waitForText('Teste de INT')
   await waitFor(async () => (await investigators())[0].sanity === 70, 'the sanity to be saved')
   await shot('live')
   const overflow = () => app.evaluate(() => {
@@ -116,7 +118,7 @@ test('Ao Vivo fits in the window and saves each loss', async () => {
 
 test('a bout can be drawn, and it is saved', async () => {
   await app.click('INT passou')
-  await app.click('Sortear surto')
+  await app.click('Iniciar surto')
   await app.waitForText('Em surto')
   await waitFor(async () => (await investigators())[0].mind.phase.name === 'bout', 'the bout to be saved')
   await app.click('Encerrar o surto')
@@ -164,15 +166,15 @@ test('a pushed roll is held, and ends where the pointer goes', async () => {
 test('there is only one microphone, and none after leaving', async () => {
   const live = () => app.evaluate(() => window.streams.flatMap((s) => s.getTracks()).filter((t) => t.readyState === 'live').length)
   await app.click('Abrir o microfone')
-  await app.waitForText('Fechar o microfone')
+  await app.waitForText('Microfone aberto')
   assert.equal(await live(), 1)
   for (const mode of ['Preparo', 'Ao Vivo', 'Preparo', 'Ao Vivo']) await app.click(mode, '.session-modes')
-  await app.waitForText('Fechar o microfone')
+  await app.waitForText('Microfone aberto')
   assert.equal(await live(), 1)
   assert.equal(await app.evaluate(() => window.streams.length), 1)
 
   // Closed before the system finishes opening it
-  await app.click('Fechar o microfone')
+  await app.click('Microfone aberto', '.voice-panel')
   assert.equal(await live(), 0)
   await app.evaluate(async () => {
     const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
@@ -183,7 +185,7 @@ test('there is only one microphone, and none after leaving', async () => {
   assert.equal(await live(), 0)
 
   await app.click('Abrir o microfone')
-  await app.waitForText('Fechar o microfone')
+  await app.waitForText('Microfone aberto')
   await app.click('Configurações')
   await sleep(500)
   assert.equal(await live(), 0)
@@ -257,8 +259,10 @@ test('the timeline shows, filters and reports a read that fails', async () => {
   }, id)
   await setId(-1)
   await app.waitForText('Não foi possível ler a linha do tempo')
-  await setId(1)
   await app.click('Tentar de novo')
+  await app.waitForText('Não foi possível ler a linha do tempo')
+  // The right investigation is read by itself
+  await setId(1)
   await app.waitForText('Exportar Markdown')
   app.problems.splice(0)
 })

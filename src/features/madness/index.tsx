@@ -1,74 +1,106 @@
+import { useRef, useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { boutFromRoll, rollD10 } from '../../state/bout-table'
-import { BOUT_LABELS } from '../../shared/game-labels'
+import { BOUT_LABELS, describeBout } from '../../shared/game-labels'
 import { BOUT_KINDS } from '../../shared/types/sanity.types'
-import type { BoutKind } from '../../shared/types/sanity.types'
+import type { BoutKind, SanityEvent } from '../../shared/types/sanity.types'
 import type { Investigator } from '../../shared/types/investigation.types'
+import type { SessionMode } from '../../state/audio.store'
+import Modal from '../../shared/ui/modal/modal'
 import './madness.css'
 
 type BoutControlsProps = {
   investigator: Investigator
   /** Cures are decided between sessions, not in the middle of a scene. */
-  canCure?: boolean
+  mode: SessionMode
 }
 
 /**
  * BoutControls — what the Keeper can decide about one mind right now: the INT
- * roll, the bout of madness (rolled on 1D10 or chosen) and its end.
+ * roll, the bout of madness (rolled on 1D10 or chosen) and its end. The box
+ * stays when there is nothing to decide, to keep its place and the focus.
  */
-export default function BoutControls({ investigator, canCure = false }: BoutControlsProps) {
+export default function BoutControls({ investigator, mode }: BoutControlsProps) {
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
+  const [chosen, setChosen] = useState<BoutKind | ''>('')
+  const [isCuring, setIsCuring] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
   const { id, character_name: name, status, mind } = investigator
   const { phase } = mind
   if (status === 'dead') return null
 
-  const startBout = (kind: BoutKind) => dispatch(id, { type: 'bout_started', kind, rounds: rollD10() })
-
-  if (phase.name === 'int_check') {
-    return (
-      <div className="bout-controls" role="group" aria-label={`Teste de INT de ${name}`}>
-        <button type="button" className="is-urgent" onClick={() => dispatch(id, { type: 'int_check_passed', hours: rollD10() })}>
-          INT passou
-        </button>
-        <button type="button" onClick={() => dispatch(id, { type: 'int_check_failed' })}>INT falhou</button>
-      </div>
-    )
+  const decide = (event: SanityEvent) => {
+    dispatch(id, event)
+    setChosen('')
+    // The button that decided is about to go away, and would take the focus with it
+    box.current?.focus()
   }
-
-  if (phase.name === 'bout') {
-    return (
-      <div className="bout-controls">
-        <button type="button" onClick={() => dispatch(id, { type: 'bout_ended' })}>Encerrar o surto</button>
-      </div>
-    )
-  }
-
-  if (phase.name !== 'bout_due' && phase.name !== 'latent') return null
+  const isTemporary = phase.name === 'latent' && phase.insanity.type === 'temporary'
 
   return (
-    <div className="bout-controls" role="group" aria-label={`Surto de ${name}`}>
-      <button
-        type="button"
-        className={phase.name === 'bout_due' ? 'is-urgent' : ''}
-        onClick={() => startBout(boutFromRoll(rollD10()))}
-      >
-        Sortear surto
-      </button>
-      <select
-        aria-label={`Escolher o surto de ${name}`}
-        value=""
-        onChange={(e) => startBout(e.target.value as BoutKind)}
-      >
-        <option value="" disabled>Escolher…</option>
-        {BOUT_KINDS.map((kind, i) => (
-          <option key={kind} value={kind}>{i + 1}. {BOUT_LABELS[kind]}</option>
-        ))}
-      </select>
-      {canCure && phase.insanity.type === 'temporary' && (
-        <button type="button" onClick={() => dispatch(id, { type: 'temporary_insanity_ended' })}>As horas passaram</button>
+    <div ref={box} className="bout-controls" role="group" aria-label={`Surto de ${name}`} tabIndex={-1}>
+      {phase.name === 'int_check' && (
+        <>
+          <button type="button" className="is-urgent" onClick={() => decide({ type: 'int_check_passed', hours: rollD10() })}>
+            INT passou
+          </button>
+          <button type="button" className="is-urgent" onClick={() => decide({ type: 'int_check_failed' })}>INT falhou</button>
+        </>
       )}
-      {canCure && phase.insanity.type === 'indefinite' && (
-        <button type="button" onClick={() => dispatch(id, { type: 'indefinite_insanity_cured' })}>Curar</button>
+      {phase.name === 'bout' && (
+        <button type="button" className="bout-end" onClick={() => decide({ type: 'bout_ended' })}>
+          Encerrar o surto{mode === 'live' && `: ${describeBout(phase.bout)}`}
+        </button>
+      )}
+      {(phase.name === 'bout_due' || phase.name === 'latent') && (
+        <>
+          <select
+            aria-label={`Surto para ${name}`}
+            data-hotkeys={mode === 'live' ? '' : undefined}
+            value={chosen}
+            onChange={(e) => setChosen(e.target.value as BoutKind | '')}
+          >
+            <option value="">Sortear</option>
+            {BOUT_KINDS.map((kind, i) => (
+              <option key={kind} value={kind}>{i + 1}. {BOUT_LABELS[kind]}</option>
+            ))}
+          </select>
+          <button
+            type="button"
+            className={phase.name === 'bout_due' ? 'is-urgent' : ''}
+            onClick={() => decide({ type: 'bout_started', kind: chosen || boutFromRoll(rollD10()), rounds: rollD10() })}
+          >
+            Iniciar surto
+          </button>
+        </>
+      )}
+      {mode === 'prep' && phase.name === 'latent' && (
+        <button type="button" onClick={() => setIsCuring(true)}>{isTemporary ? 'As horas passaram…' : 'Curar…'}</button>
+      )}
+      {isCuring && (
+        <Modal title={isTemporary ? `As horas passaram para ${name}?` : `Curar ${name}?`} onClose={() => setIsCuring(false)}>
+          <p>
+            {isTemporary
+              ? 'A insanidade temporária termina, e uma nova perda pequena não causa mais surto. A Sanidade não muda.'
+              : `A insanidade indefinida termina, e a conta do dia recomeça em ${mind.sanity}. A cicatriz sonora some se ninguém mais no grupo tiver uma. A Sanidade não muda.`}
+          </p>
+          <p>Não dá para desfazer.</p>
+          <div className="actions">
+            <button type="button" onClick={() => setIsCuring(false)}>Cancelar</button>
+            <button
+              type="button"
+              className="is-primary"
+              onClick={() => {
+                setIsCuring(false)
+                decide({ type: isTemporary ? 'temporary_insanity_ended' : 'indefinite_insanity_cured' })
+                // The dialog gives the focus back to a button that is gone
+                setTimeout(() => box.current?.focus())
+              }}
+            >
+              {isTemporary ? 'Encerrar a insanidade' : 'Curar'}
+            </button>
+          </div>
+        </Modal>
       )}
     </div>
   )

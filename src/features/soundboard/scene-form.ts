@@ -1,3 +1,4 @@
+import { MYTHOS_LABELS } from '../../shared/game-labels'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
 import type { Asset, SceneStep, SceneStepKind } from '../../shared/types/investigation.types'
@@ -69,7 +70,10 @@ export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | { prob
 }
 
 export function describeStep(step: SceneStep, assets: Asset[]): string {
-  if (step.kind === 'level') return `Mythos Meter no nível ${step.level}`
+  if (step.kind === 'level') {
+    const { numeral, name } = MYTHOS_LABELS[step.level]
+    return `Mythos Meter: ${numeral}, ${name}`
+  }
   if (!('asset_id' in step)) return STEP_LABELS[step.kind]
   const title = assets.find(({ id }) => id === step.asset_id)?.title ?? 'som removido'
   if (step.kind === 'effect') return title

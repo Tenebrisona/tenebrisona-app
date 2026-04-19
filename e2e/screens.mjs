@@ -579,7 +579,7 @@ async function capturePrep() {
     await openSession(MASKS, 'Voz')
     await shot('prep', 'voice-closed')
     await app.click('Abrir o microfone')
-    await app.waitForText('Fechar o microfone')
+    await app.waitForText('Microfone aberto')
     await shot('prep', 'voice-open')
   })
   await step('prep investigator modals', async () => {
@@ -645,7 +645,7 @@ async function captureLive() {
     enter: async () => {
       held = await find('Forçar a Rolagem')
       await mouse('mousePressed', held, true)
-      await app.waitForText('Desistir da rolagem')
+      await app.waitForText('solte')
     },
     leave: async () => {
       await mouse('mouseReleased', held)
@@ -658,7 +658,7 @@ async function captureLive() {
   await liveStep('scar', SCAR)
   await liveStep('mic-open', CALM, async () => {
     await app.click('Abrir o microfone')
-    await app.waitForText('Fechar o microfone')
+    await app.waitForText('Microfone aberto')
   })
   const play = async () => {
     await app.click(PLAYLISTS[0][0])

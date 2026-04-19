@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Insanity, Mind, MindPhase, SanityEvent } from '../shared/types/sanity.types'
-import { canLoseSanity, createMind, hasSonicScar, maxSanity, sanityReducer } from './sanity-rules'
+import { canLoseSanity, createMind, hasSonicScar, maxSanity, needsDecision, sanityReducer } from './sanity-rules'
 
 const temporary: Insanity = { type: 'temporary', hours: 4 }
 const indefinite: Insanity = { type: 'indefinite' }
@@ -390,4 +390,11 @@ describe('selectors', () => {
       'insanity' in phase && phase.insanity.type === 'indefinite'
     )
   })
+})
+
+it('waits for the Keeper only on the INT roll and before a bout', () => {
+  const waits = (phase: MindPhase) => needsDecision({ ...createMind(40), phase })
+  expect([intCheck, due(temporary), due(indefinite)].map(waits)).toEqual([true, true, true])
+  const others: MindPhase[] = [sane, permanent, { name: 'bout', insanity: temporary, bout }, { name: 'latent', insanity: indefinite }]
+  expect(others.map(waits)).toEqual([false, false, false, false])
 })

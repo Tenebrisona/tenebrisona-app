@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { groupSanity, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
+import { groupSanity, hasGroupScar, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -83,5 +83,16 @@ describe('groupSanity', () => {
       sanity: null,
       threshold: 'normal'
     })
+  })
+})
+
+describe('hasGroupScar', () => {
+  const scarred = mind(30, { name: 'latent', insanity: { type: 'indefinite' } })
+
+  it('is there while one of the living has an indefinite insanity', () => {
+    expect(hasGroupScar([{ status: 'alive', mind: mind(60) }, { status: 'insane', mind: scarred }])).toBe(true)
+    expect(hasGroupScar([{ status: 'alive', mind: mind(60) }, { status: 'dead', mind: scarred }])).toBe(false)
+    expect(hasGroupScar([{ status: 'insane', mind: mind(40, { name: 'latent', insanity: { type: 'temporary', hours: 2 } }) }])).toBe(false)
+    expect(hasGroupScar([])).toBe(false)
   })
 })

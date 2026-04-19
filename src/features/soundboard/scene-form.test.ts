@@ -31,7 +31,7 @@ it('says which step has a problem', () => {
 
 it('describes each step', () => {
   expect(STEPS.map((step) => describeStep(step, assets))).toEqual([
-    'Ligar o Vácuo', 'Porta', 'Iniciar Chuva', 'Mythos Meter no nível 3'
+    'Ligar o Vácuo', 'Porta', 'Iniciar Chuva', 'Mythos Meter: III, Encontro'
   ])
   expect(describeStep({ delay_ms: 0, kind: 'loop_stop', asset_id: 9 }, assets)).toBe('Parar som removido')
 })

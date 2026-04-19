@@ -1,13 +1,15 @@
-import { useSyncExternalStore } from 'react'
+import { PiMicrophoneFill, PiMicrophoneSlashFill } from 'react-icons/pi'
 import { VoiceModulator } from '../../audio/VoiceModulator'
 import { knobsOf, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { VoiceKnobId } from '../../shared/types/audio.types'
+import { MIC_FAILED, toggleMicrophone, useVoice } from './voice'
 import './voice.css'
 
+/** The open microphone says its state, not the action: it is the one that must be seen. */
 const MIC_LABELS = {
   off: 'Abrir o microfone',
   starting: 'Abrindo…',
-  on: 'Fechar o microfone',
+  on: 'Microfone aberto',
   failed: 'Abrir o microfone'
 }
 
@@ -34,25 +36,24 @@ type VoicePanelProps = {
  * the screen changes between Preparo and Ao Vivo.
  */
 export default function VoicePanel({ mode }: VoicePanelProps) {
-  const { mic, preset, params } = useSyncExternalStore(VoiceModulator.subscribe, VoiceModulator.getState)
+  const { mic, preset, params } = useVoice()
   const isOpen = mic === 'on' || mic === 'starting'
 
   return (
     <section className="voice-panel" aria-label="Voz do Guardião">
       <button
         type="button"
-        className="voice-mic"
+        className={`voice-mic ${mic === 'on' ? 'is-on' : ''}`}
         aria-pressed={isOpen}
-        onClick={() => (isOpen ? VoiceModulator.stop() : void VoiceModulator.start())}
+        onClick={toggleMicrophone}
       >
-        <span className={`voice-light ${mic === 'on' ? 'is-on' : ''}`} aria-hidden="true" />
-        {MIC_LABELS[mic]}
+        {mic === 'on' ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
+        <span>
+          {MIC_LABELS[mic]}
+          {mic === 'on' && <span className="voice-mic-help"> aperte para fechar</span>}
+        </span>
       </button>
-      {mic === 'failed' && (
-        <p className="message is-error" role="alert">
-          O microfone não abriu ou foi desligado. Confira se ele está conectado e liberado nas configurações do sistema.
-        </p>
-      )}
+      {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{MIC_FAILED}</p>}
       <div className="voice-presets" role="group" aria-label="Entidade">
         {VOICE_PRESETS.map(({ id, name }) => (
           <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
@@ -60,6 +61,17 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
           </button>
         ))}
       </div>
+      {mode === 'live' && (
+        <select
+          className="voice-select"
+          aria-label="Entidade"
+          data-hotkeys=""
+          value={preset.id}
+          onChange={(e) => VoiceModulator.applyPreset(e.target.value)}
+        >
+          {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+        </select>
+      )}
       {mode === 'prep' && (
         <div className="voice-knobs" role="group" aria-label={`Ajustes de ${preset.name}`}>
           {knobsOf(preset).map(({ id, min, max, step }) => {

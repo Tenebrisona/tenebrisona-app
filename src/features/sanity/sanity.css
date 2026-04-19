@@ -1,107 +1,196 @@
+/* Fichas em cima, perda e surto embaixo: a caixa de baixo tem altura fixa */
 .sanity-rail {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  justify-content: space-between;
+  gap: var(--space-2);
   min-height: 0;
 }
 
 .sanity-list {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  gap: 0.4rem;
-  min-height: 7rem;
+  display: grid;
+  grid-auto-rows: 2.75rem;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: 0;
   margin: 0;
-  padding: 0 0.25rem 0 0;
+  padding: 0;
   overflow-y: auto;
   list-style: none;
 }
 
-.sanity-entry {
-  display: grid;
-  flex: none;
-  gap: 0.4rem;
-}
-
-.feature-session .sanity-pick {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  width: 100%;
-  padding: 0.4rem 0.75rem;
-  text-align: left;
-}
-
-.sanity-who {
+.sanity-list li {
   display: grid;
   min-width: 0;
+}
+
+.sanity-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 2.25rem;
+  align-content: center;
+  column-gap: var(--space-2);
+  padding: 0 var(--space-3);
+  line-height: 1.25;
+  text-align: left;
+  /* A lista rola: o anel por fora seria cortado */
+  outline-offset: -4px;
 }
 
 .sanity-name {
   overflow: hidden;
   color: var(--color-bone-bright);
-  font-size: 1.1875rem;
-  line-height: 1.25;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.sanity-phase {
-  color: var(--color-bone-dim);
-  font-size: 0.9375rem;
-  line-height: 1.2;
+.sanity-value {
+  grid-row: 1 / 3;
+  grid-column: 3;
+  align-self: center;
+  color: var(--color-bone-bright);
+  font-size: var(--text-xl);
+  line-height: 1;
+  text-align: right;
 }
 
-.sanity-value {
-  display: grid;
-  justify-items: end;
-  color: var(--color-bone-bright);
-  font-size: 1.875rem;
-  line-height: 1;
+.sanity-worst,
+.sanity-phase {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-s);
+  white-space: nowrap;
 }
 
 .sanity-worst {
+  grid-row: 1 / 3;
+  grid-column: 2;
   color: var(--danger-quiet);
-  font-size: 0.875rem;
 }
 
-.sanity-entry.is-out {
-  opacity: 0.6;
+.sanity-phase {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.sanity-pick.is-worst {
+  border-color: var(--danger-line-strong);
+}
+
+.sanity-pick.is-urgent {
+  border-color: var(--color-lamp);
+}
+
+.sanity-pick.is-urgent .sanity-phase {
+  color: var(--color-lamp);
+}
+
+/* Fora de jogo: não se escolhe, mas ainda se lê */
+.sanity-pick:disabled {
+  border-style: dashed;
+  background: transparent;
+  opacity: 1;
+}
+
+.sanity-pick:disabled > span {
+  color: var(--color-bone-dim);
 }
 
 .loss-pad {
+  display: grid;
   flex: none;
-  padding: 0.6rem 0.75rem 0.75rem;
+  gap: var(--space-1);
+  padding: 0.375rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--color-leather);
 }
 
+.loss-pad:focus {
+  outline: none;
+}
+
 .loss-title {
-  margin: 0 0 0.4rem;
-  overflow-wrap: anywhere;
+  margin: 0;
+  overflow: hidden;
+  line-height: 1.25rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.loss-title strong {
+  color: var(--color-bone-bright);
+  font-weight: 600;
 }
 
 .loss-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.35rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-1);
 }
 
-.feature-session .loss-grid button {
+.loss-pad :is(button, input, select) {
   min-height: 2.75rem;
-  padding: 0;
-  font-size: 1.25rem;
+  padding: 0 var(--space-1);
+}
+
+.loss-grid button {
+  font-size: var(--text-xl);
 }
 
 .loss-other {
   display: grid;
-  grid-template-columns: minmax(3rem, 1fr) auto auto;
-  gap: 0.35rem;
-  margin-top: 0.35rem;
+  grid-template-columns: 3.25rem repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
 }
 
-.feature-session .loss-other :is(input, button) {
-  padding: 0.4rem 0.6rem;
+.loss-other input {
+  text-align: center;
+}
+
+.loss-other ::placeholder {
+  font-size: var(--text-s);
+}
+
+/* O lugar da ação do surto existe mesmo sem surto */
+.loss-pad .bout-controls {
+  height: 2.75rem;
+  margin-top: var(--space-1);
+}
+
+@media (max-width: 75rem), (max-height: 43rem) {
+  .sanity-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: 4rem;
+  }
+
+  .sanity-pick {
+    grid-template-columns: auto minmax(0, 1fr);
+    padding: 0 0.375rem;
+  }
+
+  .sanity-name {
+    grid-column: 1 / 3;
+    font-size: var(--text-s);
+  }
+
+  .sanity-value,
+  .sanity-worst {
+    grid-row: 2;
+  }
+
+  .sanity-value {
+    grid-column: 1;
+    font-size: var(--text-l);
+    line-height: 1.375rem;
+  }
+
+  .sanity-worst {
+    grid-column: 2;
+  }
+
+  .sanity-phase {
+    grid-row: 3;
+    grid-column: 1 / 3;
+  }
 }

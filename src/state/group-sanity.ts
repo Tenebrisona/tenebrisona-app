@@ -1,3 +1,4 @@
+import { hasSonicScar } from './sanity-rules'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { GroupSanityMode, Mind } from '../shared/types/sanity.types'
 
@@ -38,4 +39,9 @@ export function groupSanity(minds: Mind[], mode: GroupSanityMode): GroupSanity {
       : Math.round(values.reduce((sum, points) => sum + points, 0) / values.length)
 
   return { sanity: value, threshold: thresholdFromSanity(value) }
+}
+
+/** The scar of one living investigator is heard by the whole table. */
+export function hasGroupScar(group: { status: string; mind: Mind }[]): boolean {
+  return group.some(({ status, mind }) => status !== 'dead' && hasSonicScar(mind))
 }

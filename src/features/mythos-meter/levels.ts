@@ -1,13 +1,15 @@
 import { useMythosStore } from '../../state/mythos.store'
+import { MYTHOS_LABELS } from '../../shared/game-labels'
+import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import type { Hotkeys } from '../../shared/ui/use-hotkeys'
 import type { MythosLevel } from '../../shared/types/audio.types'
 
 export const LEVELS: { level: MythosLevel; numeral: string; name: string; sound: string; hotkey: string }[] = [
-  { level: 1, numeral: 'I', name: 'Investigação', sound: 'só o ambiente', hotkey: 'Q' },
-  { level: 2, numeral: 'II', name: 'Presságio', sound: 'zumbido grave', hotkey: 'W' },
-  { level: 3, numeral: 'III', name: 'Encontro', sound: 'batimentos e golpes', hotkey: 'E' }
+  { level: 1, ...MYTHOS_LABELS[1], sound: 'só o ambiente', hotkey: SESSION_SHORTCUTS.level1.keys[0] },
+  { level: 2, ...MYTHOS_LABELS[2], sound: 'zumbido grave', hotkey: SESSION_SHORTCUTS.level2.keys[0] },
+  { level: 3, ...MYTHOS_LABELS[3], sound: 'batimentos e golpes', hotkey: SESSION_SHORTCUTS.level3.keys[0] }
 ]
-export const VACUUM_HOTKEY = 'V'
+export const VACUUM_HOTKEY = SESSION_SHORTCUTS.vacuum.keys[0]
 
 export function toggleVacuum(): void {
   const { isVacuum, dispatch } = useMythosStore.getState()
