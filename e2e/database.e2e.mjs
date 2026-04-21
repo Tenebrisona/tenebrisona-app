@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { createDataDir, launchApp, removeDir, startVite } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
 
 let dir, vite, app
 before(async () => {
@@ -27,6 +27,25 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
   await app.evaluate(() => window.api.getAllAssets().then(() => { throw new Error('should fail') }, () => {}))
   assert.equal(readFileSync(file, 'utf8'), 'broken '.repeat(1000))
 
+  // In the smallest window, nothing is under the alert: the title, the console, or a control of a module
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+  const covered = () => app.evaluate(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    const bottom = document.querySelector('.database-alert').getBoundingClientRect().bottom
+    return [...document.querySelectorAll('.title-ink, .app-stage :is(h2, button, input, select, a)')]
+      .filter((node) => node.getBoundingClientRect().height > 0 && node.getBoundingClientRect().top < bottom)
+      .map((node) => node.textContent)
+  })
+  assert.deepEqual(await covered(), [])
+  for (const name of ['Investigações', 'Liber Azathoth', 'Configurações']) {
+    await app.click(name, '.app-console')
+    assert.deepEqual(await covered(), [], name)
+  }
+  await app.waitForText('Não abriu: arquivo danificado ou em uso')
+
+  await app.click('Tentar de novo', '.database-alert')
+  await app.waitForText('Ainda não abriu.')
+
   rmSync(file)
   await app.click('Tentar de novo', '.database-alert')
   await app.evaluate(() => window.api.getAllAssets())
@@ -35,5 +54,6 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
     return document.querySelector('.database-alert') === null
   })
   assert.ok(isGone)
+  await waitFor(() => app.evaluate(() => document.activeElement.tagName === 'MAIN'), 'the focus to stay on the screen')
   await app.close()
 })
