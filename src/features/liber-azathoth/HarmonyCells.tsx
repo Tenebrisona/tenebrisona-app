@@ -31,7 +31,16 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
       <div className="library-wide-cell">
         {state && <span>{state.status === 'done' ? 'Sem pulso nem tom claro' : STATUS_TEXT[state.status]}</span>}
         {canAnalyze && (
-          <button type="button" className="is-quiet" aria-label={`Analisar ${title}`} onClick={() => enqueue(asset.id)}>
+          <button
+            type="button"
+            className="is-quiet"
+            aria-label={`Analisar ${title}`}
+            onClick={(e) => {
+              // This button is about to become a status
+              e.currentTarget.closest('[data-sound]')?.querySelector<HTMLElement>('.library-row-actions button')?.focus()
+              enqueue(asset.id)
+            }}
+          >
             <PiWaveformBold aria-hidden="true" />
             Analisar BPM e tom
           </button>

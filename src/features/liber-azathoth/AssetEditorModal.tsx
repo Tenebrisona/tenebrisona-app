@@ -121,7 +121,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     setPlayFailed(false)
     setPlaying(false)
     try {
-      await AssetPreview.play({ ...asset, ...trim }, from === undefined ? undefined : from / 1000)
+      await AssetPreview.play({ ...asset, ...trim, type: isTooLong ? asset.type : type }, from === undefined ? undefined : from / 1000)
       if (request === playRequest.current) setPlaying(true)
     } catch (cause) {
       if (request !== playRequest.current) return
@@ -173,23 +173,23 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       setBadTime(true)
       return
     }
-    const added = addTags(tags, tagText, known) // text still in the field counts
+    // Text still in the field counts, unless the field is out of sight
+    const added = loops ? { tags } : addTags(tags, tagText, known)
     if ('error' in added) {
       setTagError(added.error)
       return
     }
 
-    // Tags belong to effects, tempo and key to loops: what is hidden is not saved
-    const bpm = loops ? parseBpm(bpmText) : asset.bpm
-    const key = loops ? musicalKey : asset.key
+    const typedBpm = parseBpm(bpmText)
+    const bpm = typedBpm === undefined && !loops ? asset.bpm : typedBpm
     if (bpm === undefined) {
       setBadBpm(true)
       return
     }
 
-    const harmonyChanged = bpm !== asset.bpm || key !== asset.key
+    const harmonyChanged = bpm !== asset.bpm || musicalKey !== asset.key
     const typeChanged = type !== asset.type
-    const tagsChanged = !loops && JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
+    const tagsChanged = JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
     if (!cutChanged && !tagsChanged && !harmonyChanged && !typeChanged) {
       onClose()
       return
@@ -197,7 +197,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     const change: AssetUpdate = cutChanged ? { ...trim } : {}
     if (tagsChanged) change.tags = added.tags
     if (bpm !== asset.bpm) change.bpm = bpm
-    if (key !== asset.key) change.key = key
+    if (musicalKey !== asset.key) change.key = musicalKey
     if (typeChanged) change.type = type
 
     stop()
@@ -268,7 +268,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     <Modal title={`Editar “${asset.title}”`} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
         <section className="library-cut" aria-label="Corte">
-          {file.status === 'loading' && <p className="hint" role="status">Lendo o arquivo…</p>}
+          {file.status === 'loading' && <p className="hint library-loading" role="status">Lendo o arquivo…</p>}
           {file.status === 'unreadable' && (
             <p className="message is-error" role="alert">
               Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido ou estar em um
@@ -301,7 +301,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                   {playing ? 'Parar' : 'Ouvir'}
                 </button>
                 <button type="button" onClick={() => void play(Math.max(cut.start, cut.end - TAIL_MS))}>
-                  {!isEffect(asset.type) ? 'Ouvir a emenda' : 'Ouvir o final'}
+                  {loops ? 'Ouvir a emenda' : 'Ouvir o final'}
                 </button>
                 <button type="button" disabled={!playing} onClick={() => setHere('start')}>Início aqui</button>
                 <button type="button" disabled={!playing} onClick={() => setHere('end')}>Fim aqui</button>
@@ -330,7 +330,10 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               value={type}
               aria-invalid={isTooLong}
               aria-describedby={changesKind ? `${id}-type-note` : undefined}
-              onChange={(e) => setType(e.target.value as AssetType)}
+              onChange={(e) => {
+                stop()
+                setType(e.target.value as AssetType)
+              }}
             >
               {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
@@ -365,16 +368,16 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               }}
             />
           )}
-          {changesKind && (
+        </div>
+
+        <div className="library-footer">
+          {changesKind && !isLeaving && (
             <p id={`${id}-type-note`} className={isTooLong ? 'library-field-error' : 'hint'} role={isTooLong ? 'alert' : 'status'}>
               {isTooLong
                 ? 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes. Escolha Música ou Ambiente.'
                 : 'Se este som estiver em cenas, os passos que o usam deixam de tocar.'}
             </p>
           )}
-        </div>
-
-        <div className="library-footer">
           {saveError && <p className="message is-error" role="alert">{saveError}</p>}
           {isLeaving ? (
             // The key keeps React from turning the clicked button into the submit one, which would save

@@ -573,6 +573,18 @@ async function captureLibrary() {
     await app.waitForText('Solte para importar como Efeito')
     await shot('library', 'drag')
   })
+  await step('library type', async () => {
+    await openLibrary()
+    await app.click(`Editar ${SOUNDS[2][0]}`)
+    await app.waitForText('Usar o áudio inteiro')
+    await app.evaluate(() => {
+      const select = document.querySelector('dialog select')
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'sfx')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await app.waitForText('deixam de tocar')
+    await shot('library', 'editor-type')
+  })
   await step('library discard', async () => {
     await openLibrary()
     await app.click(`Editar ${SOUNDS[11][0]}`)

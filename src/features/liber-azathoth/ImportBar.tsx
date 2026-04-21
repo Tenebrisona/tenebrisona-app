@@ -21,12 +21,12 @@ export default function ImportBar({ type, progress, inputRef, onType, onFiles }:
     <div className="library-import">
       <label>
         Importar como{' '}
-        <select value={type} disabled={isBusy} onChange={(e) => onType(e.target.value as AssetType)}>
+        <select value={type} onChange={(e) => onType(e.target.value as AssetType)}>
           {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
       {/* The input is only out of sight: it keeps the focus, the keyboard and its name */}
-      <label className="library-file">
+      <label className={`library-file ${isBusy ? 'is-busy' : ''}`}>
         <PiFolderOpenFill aria-hidden="true" />
         Escolher arquivos
         <input
@@ -35,7 +35,9 @@ export default function ImportBar({ type, progress, inputRef, onType, onFiles }:
           type="file"
           multiple
           accept={ACCEPT}
-          disabled={isBusy}
+          aria-disabled={isBusy}
+          // Disabling it would drop the focus in the middle of the import
+          onClick={(e) => isBusy && e.preventDefault()}
           onChange={(e) => {
             const files = [...(e.target.files ?? [])]
             e.target.value = '' // lets the same file be chosen again

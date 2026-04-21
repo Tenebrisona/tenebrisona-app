@@ -140,9 +140,17 @@ test('the library finds sounds, shows what fits with a music and says when a fil
   await waitFor(async () => (await listed()).length === 4, 'every sound again')
   assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Marcha')
 
+  await app.click('ver músicas que combinam com Valsa')
+  await app.waitForText('Combinam com Valsa')
+  await app.press('Escape', 'Escape', 27)
+  await waitFor(async () => (await listed()).length === 4, 'Esc to go one step back')
+
   await importFiles(['Valsa'])
   await app.waitForText('Já na biblioteca, nada mudou: Valsa')
-  await app.click('Fechar aviso')
+  await app.click('Mostrar Valsa na lista')
+  await waitFor(() => app.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Editar Valsa'), 'the focus on the repeated sound')
+  await app.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)))
+  assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Valsa')
   assert.equal((await listed()).length, 4)
 })
 
