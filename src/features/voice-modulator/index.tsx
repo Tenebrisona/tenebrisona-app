@@ -40,62 +40,72 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
   const isOpen = mic === 'on' || mic === 'starting'
 
   return (
-    <section className="voice-panel" aria-label="Voz do Guardião">
-      <button
-        type="button"
-        className={`voice-mic ${mic === 'on' ? 'is-on' : ''}`}
-        aria-pressed={isOpen}
-        onClick={toggleMicrophone}
-      >
-        {mic === 'on' ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
-        <span>
-          {MIC_LABELS[mic]}
-          {mic === 'on' && <span className="voice-mic-help"> aperte para fechar</span>}
-        </span>
-      </button>
-      {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{MIC_FAILED}</p>}
-      <div className="voice-presets" role="group" aria-label="Entidade">
-        {VOICE_PRESETS.map(({ id, name }) => (
-          <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
-            {name}
-          </button>
-        ))}
-      </div>
-      {mode === 'live' && (
-        <select
-          className="voice-select"
-          aria-label="Entidade"
-          data-hotkeys=""
-          value={preset.id}
-          onChange={(e) => VoiceModulator.applyPreset(e.target.value)}
+    <section className={`voice-panel is-${mode}`} aria-label="Voz do Guardião">
+      <div className="voice-zone">
+        <button
+          type="button"
+          className={`voice-mic ${mic === 'on' ? 'is-on' : ''}`}
+          aria-pressed={isOpen}
+          onClick={toggleMicrophone}
         >
-          {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
-        </select>
-      )}
-      {mode === 'prep' && (
-        <div className="voice-knobs" role="group" aria-label={`Ajustes de ${preset.name}`}>
-          {knobsOf(preset).map(({ id, min, max, step }) => {
-            const { label, format } = KNOBS[id]
-            const value = params[id] ?? min
-            return (
-              <label key={id} className="voice-knob">
-                <span>{label}</span>
-                <output aria-hidden="true">{format(value)}</output>
-                <input
-                  type="range"
-                  aria-label={label}
-                  aria-valuetext={format(value)}
-                  min={min}
-                  max={max}
-                  step={step}
-                  value={value}
-                  onChange={(e) => VoiceModulator.setKnob(id, Number(e.target.value))}
-                />
-              </label>
-            )
-          })}
+          {mic === 'on' ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
+          <span>
+            {MIC_LABELS[mic]}
+            {mic === 'on' && <span className="voice-mic-help"> aperte para fechar</span>}
+          </span>
+        </button>
+        {mode === 'prep' && (
+          <p className="hint">
+            A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. Ele continua
+            aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
+          </p>
+        )}
+        {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{MIC_FAILED}</p>}
+      </div>
+      <div className="voice-zone">
+        <div className="voice-presets" role="group" aria-label="Entidade">
+          {VOICE_PRESETS.map(({ id, name }) => (
+            <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
+              {name}
+            </button>
+          ))}
         </div>
-      )}
+        {mode === 'live' && (
+          <select
+            className="voice-select"
+            aria-label="Entidade"
+            data-hotkeys=""
+            value={preset.id}
+            onChange={(e) => VoiceModulator.applyPreset(e.target.value)}
+          >
+            {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+          </select>
+        )}
+        {mode === 'prep' && (
+          <div className="voice-knobs" role="group" aria-label={`Ajustes de ${preset.name}`}>
+            {knobsOf(preset).map(({ id, min, max, step }) => {
+              const { label, format } = KNOBS[id]
+              const value = params[id] ?? min
+              return (
+                <label key={id} className="voice-knob">
+                  <span>{label}</span>
+                  <output aria-hidden="true">{format(value)}</output>
+                  <input
+                    type="range"
+                    aria-label={label}
+                    aria-valuetext={format(value)}
+                    min={min}
+                    max={max}
+                    step={step}
+                    value={value}
+                    onChange={(e) => VoiceModulator.setKnob(id, Number(e.target.value))}
+                  />
+                </label>
+              )
+            })}
+          </div>
+        )}
+      </div>
     </section>
   )
 }

@@ -150,10 +150,10 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
         {tab === 'timeline' && <Timeline investigationId={investigationId} />}
         {tab === 'sounds' && (
           <>
-            <p className="hint session-library">
-              Tipos, cortes e tags ficam no Liber Azathoth.{' '}
+            <div className="session-library">
+              <p className="hint">Tipos, cortes e tags ficam no Liber Azathoth.</p>
               <button type="button" onClick={onOpenLibrary}>Abrir o Liber Azathoth</button>
-            </p>
+            </div>
             <Soundboard mode="prep" />
           </>
         )}
@@ -165,15 +165,7 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
             <PushRoll />
           </div>
         )}
-        {tab === 'voice' && (
-          <div className="session-columns">
-            <VoicePanel mode="prep" />
-            <p className="hint">
-              A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. O
-              microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
-            </p>
-          </div>
-        )}
+        {tab === 'voice' && <VoicePanel mode="prep" />}
       </div>
     </div>
   )

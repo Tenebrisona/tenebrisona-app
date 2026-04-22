@@ -1,33 +1,36 @@
-/* Preparo: cada playlist ou cena é um cartão */
+/* Preparo: cada playlist ou cena é uma ficha */
 .decks {
   display: grid;
-  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
 }
 
 .decks-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
+  gap: var(--space-2) var(--space-4);
 }
 
 .deck-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
   align-items: start;
-  gap: 1rem;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Sem a coluna explícita, o maior título da lista de sons alarga a ficha */
 .deck {
   display: grid;
-  gap: 0.75rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
   min-width: 0;
-  padding: 1rem 1.1rem;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius);
   background: var(--surface-raised);
 }
 
@@ -35,18 +38,10 @@
   margin: 0;
 }
 
-.deck h3 {
-  margin: 0;
-  color: var(--color-bone-bright);
-  font-size: 1.5rem;
-  font-weight: normal;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
-}
-
 .deck-items {
   display: grid;
-  gap: 0.35rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -56,7 +51,7 @@
 .deck-items li {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  gap: var(--space-1);
   min-width: 0;
   counter-increment: item;
 }
@@ -80,34 +75,42 @@
   color: var(--color-lamp);
 }
 
-.feature-session .deck-items button {
+.deck-items .is-icon {
   flex: none;
-  min-width: 2.25rem;
-  padding: 0.25rem 0.5rem;
 }
 
 .deck-add {
   display: flex;
-  gap: 0.5rem;
+  gap: var(--space-2);
 }
 
 .deck-add select {
   flex: 1;
+  min-width: 0;
+}
+
+.deck-add button {
+  flex: none;
 }
 
 .deck-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: var(--space-1);
 }
 
-.feature-session .deck-buttons button {
-  padding: 0.4rem 0.7rem;
+.deck-buttons button {
+  padding-inline: var(--space-2);
+}
+
+.deck-buttons .is-danger {
+  margin-left: auto;
 }
 
 .deck-form {
   display: grid;
-  gap: 0.4rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 .deck-form p {
@@ -115,38 +118,24 @@
   overflow-wrap: anywhere;
 }
 
-.deck-form > label:not(:first-child) {
-  margin-top: 0.5rem;
-}
-
-.deck-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
 /* Editor de cenas: precisa de mais largura que os outros modais */
 .modal:has(.scene-form) {
   width: min(52rem, calc(100vw - 2rem));
 }
 
-.scene-steps {
-  margin-block: 0.5rem;
-}
-
-.scene-delay {
+.scene-delay,
+.scene-wait {
   flex: none;
   color: var(--color-bone-dim);
 }
 
-.feature-session .scene-delay input {
+.scene-delay input {
   width: 4rem;
 }
 
 .scene-kind {
   flex: 0 1 13rem;
+  min-width: 0;
 }
 
 .scene-target {
@@ -157,15 +146,11 @@
 
 .scene-target select {
   width: 100%;
+  min-width: 0;
 }
 
 .scene-add {
   justify-self: start;
-}
-
-.scene-wait {
-  flex: none;
-  color: var(--color-bone-dim);
 }
 
 /*

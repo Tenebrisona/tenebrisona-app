@@ -270,5 +270,95 @@ test('choosing a bout does not start it; the button does', async () => {
   assert.deepEqual([name, bout.kind], ['bout', 'violence'])
   // The button is gone, and the focus is still in the same area
   assert.equal(await app.evaluate(() => document.activeElement.className), 'bout-controls')
+})
+
+test('Preparo shows the vacuum, the level and the microphone in every tab', async () => {
+  await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
+  await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
+  await app.click('Preparo', '.session-modes')
+  for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Linha do tempo']) {
+    await app.click(tab, '.session-tabs')
+    const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
+      const { left, right } = node.getBoundingClientRect()
+      return left >= 0 && right <= document.querySelector('.master-volume').getBoundingClientRect().left && node.textContent
+    }))
+    assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Microfone aberto'], tab)
+  }
+  await app.click('Nível III', '.session-signals')
+  assert.equal(await app.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').textContent), 'Tensão')
+  await app.click('Vácuo ativo', '.session-signals')
+  await app.click('Microfone aberto', '.session-signals')
+  assert.equal((await tension()).isVacuum, false)
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.session-signals button').length === 1), 'only the level to stay')
+  await tension({ type: 'reset' })
+})
+
+test('Preparo never gets wider than the window, even with long titles', async () => {
+  await app.evaluate(async () => {
+    const { useAudioStore } = await import('/src/state/audio.store.ts')
+    const { assets, updateAsset } = useAudioStore.getState()
+    updateAsset(assets.find(({ type }) => type === 'music').id, { title: 'Gravação de campo '.repeat(6) + 'semespaços'.repeat(6) })
+  })
+  for (const [width, height] of [...SIZES, [1920, 1080]]) {
+    await setSize(width, height)
+    for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz']) {
+      await app.click(tab, '.session-tabs')
+      const problems = await app.evaluate(() => {
+        const panel = document.querySelector('.session-tabpanel')
+        const { right } = panel.getBoundingClientRect()
+        const controls = [...panel.querySelectorAll('button, select, input')]
+        const boxes = controls.map((node) => node.getBoundingClientRect())
+        return [
+          ...(panel.scrollWidth > panel.clientWidth ? [`scrolls ${panel.scrollWidth - panel.clientWidth}px`] : []),
+          ...controls.flatMap((node, i) => {
+            const name = node.getAttribute('aria-label') ?? node.textContent
+            const box = boxes[i]
+            const over = boxes.some((other, j) => j > i && box.left < other.right - 0.5 && other.left < box.right - 0.5 && box.top < other.bottom - 0.5 && other.top < box.bottom - 0.5)
+            return [
+              ...(box.right > right ? [`outside: ${name}`] : []),
+              ...(over ? [`overlaps: ${name}`] : []),
+              ...(box.width > 0 && box.width < 40 && node.type !== 'checkbox' ? [`narrow: ${name}, ${box.width}`] : [])
+            ]
+          })
+        ]
+      })
+      await shot(`prep-${width}-${tab}`)
+      assert.deepEqual(problems, [], `${tab} at ${width}`)
+    }
+  }
+  await setSize(1280, 720)
+})
+
+test('800x600: two sheets fit whole in Preparo', async () => {
+  await setSize(800, 600)
+  await app.click('Investigadores', '.session-tabs')
+  const whole = await app.evaluate(() => {
+    const { bottom } = document.querySelector('.session-tabpanel').getBoundingClientRect()
+    return [...document.querySelectorAll('.sheet')].filter((sheet) => sheet.getBoundingClientRect().bottom <= bottom).length
+  })
+  assert.ok(whole >= 2, `${whole} sheets`)
+  await setSize(1280, 720)
+})
+
+test('the end of the day and a cure ask first', async () => {
+  const minds = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators.map(({ mind }) => mind))
+  await app.click('Investigadores', '.session-tabs')
+  await investigators([[4, { type: 'sanity_lost', amount: 2 }], [5, { type: 'sanity_lost', amount: 30 }], [5, { type: 'bout_started', kind: 'mania', rounds: 1 }], [5, { type: 'bout_ended' }]])
+  const before = await minds()
+  await app.click('Encerrar o dia de jogo')
+  await app.click('Cancelar')
+  assert.deepEqual(await minds(), before)
+  await app.click('Curar')
+  await app.click('Cancelar')
+  assert.deepEqual(await minds(), before)
+
+  await app.click('Encerrar o dia de jogo')
+  await app.click('Encerrar o dia')
+  assert.deepEqual((await minds()).map(({ dayLoss }) => dayLoss), [0, 0, 0, 0, 0, 0])
+  await app.click('Curar')
+  await app.waitForText('Curar Prof. Upham?')
+  await app.click('Curar', 'dialog .actions')
+  assert.equal((await minds())[5].phase.name, 'sane')
+  await waitFor(() => app.evaluate(() => document.activeElement.classList.contains('bout-controls')), 'the focus to stay in the sheet')
   assert.deepEqual(app.problems, [])
 })

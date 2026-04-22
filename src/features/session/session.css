@@ -240,20 +240,17 @@
   padding-left: 0.5rem;
 }
 
-.feature-session .session-tabs button {
+.session-tabs button {
   position: relative;
   bottom: -1px;
-  padding: 0.45rem 1.1rem;
-  border: 1px solid var(--line);
-  border-radius: 6px 6px 0 0;
+  border-color: var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
   background: var(--color-leather);
-  color: var(--color-bone-dim);
 }
 
-.feature-session .session-tabs button[aria-selected='true'] {
-  border-bottom-color: var(--surface);
-  background: var(--surface);
-  color: var(--color-bone-bright);
+.session-tabs button[aria-selected='true'] {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
 }
 
 .session-tabpanel {
@@ -278,8 +275,21 @@
   max-width: 60rem;
 }
 
+/* Sons: as duas zonas rolam, cada uma na sua, e nenhuma esconde a outra */
+.session-tabpanel:has(> .feature-soundboard) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow: hidden;
+}
+
 .session-library {
-  margin-bottom: 1rem;
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
 }
 
 @media (max-width: 60rem) {
@@ -329,6 +339,10 @@
   .master-volume output,
   .is-live .master-caption {
     display: none;
+  }
+
+  .session-tabpanel {
+    padding: var(--space-3);
   }
 
   /* As abas do Preparo continuam em uma linha */

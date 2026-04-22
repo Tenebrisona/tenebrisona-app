@@ -3,6 +3,40 @@
   min-height: 0;
 }
 
+/* Preparo: loops de um lado, efeitos do outro */
+.feature-soundboard.is-prep {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0 var(--space-5);
+}
+
+.is-prep > .session-notices {
+  grid-column: 1 / -1;
+  margin-bottom: var(--space-2);
+}
+
+.is-prep > :is(.soundboard-loops, .soundboard-effects) {
+  grid-row: 2;
+}
+
+.is-prep .soundboard-loops {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+}
+
+.loop-group {
+  display: grid;
+  gap: var(--space-1);
+  /* A folga do anel de foco */
+  padding: 4px;
+}
+
+.loop-group:not(:first-child) {
+  margin-top: var(--space-3);
+}
+
 /* Um loop: o botão que toca e o volume dele, na mesma linha */
 .loop-row {
   display: grid;
@@ -52,7 +86,7 @@
   scrollbar-gutter: stable;
 }
 
-.soundboard-grid .hint {
+.soundboard-grid :is(.hint, .empty-state) {
   grid-column: 1 / -1;
 }
 
@@ -156,5 +190,16 @@
 @media (max-width: 75rem), (max-height: 43rem) {
   .is-live .soundboard-loops {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 60rem) {
+  .feature-soundboard.is-prep {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: var(--space-3);
+  }
+
+  .is-prep .loop-row {
+    grid-template-columns: minmax(0, 1fr) 7.5rem;
   }
 }

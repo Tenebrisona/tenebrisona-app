@@ -22,10 +22,14 @@ it('gives back the steps it received', () => {
 
 it('says which step has a problem', () => {
   expect(readDrafts([])).toEqual({ problem: 'Adicione pelo menos um passo.' })
-  expect(readDrafts([draft(STEPS[0]), { ...draft(STEPS[1]), delay: 'x' }])).toMatchObject({ problem: expect.stringContaining('Passo 2') })
+  expect(readDrafts([draft(STEPS[0]), { ...draft(STEPS[1]), delay: 'x' }])).toEqual({
+    problem: expect.stringContaining('Passo 2'), at: { step: 1, field: 'delay' }
+  })
   // A sound of another type, and one that is gone
   for (const asset_id of [2, 99]) {
-    expect(readDrafts([draft({ delay_ms: 0, kind: 'effect', asset_id })])).toEqual({ problem: 'Passo 1: escolha o som.' })
+    expect(readDrafts([draft({ delay_ms: 0, kind: 'effect', asset_id })])).toEqual({
+      problem: 'Passo 1: escolha o som.', at: { step: 0, field: 'asset' }
+    })
   }
 })
 

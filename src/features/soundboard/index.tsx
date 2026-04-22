@@ -145,7 +145,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   }
   const loopList = (
     <section className="soundboard-loops" aria-label="Loops">
-      {loops.length === 0 && assetsStatus === 'ready' && <p className="hint">Nenhum loop. Importe músicas ou ambientes no Liber Azathoth.</p>}
+      {loops.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum loop. Importe músicas ou ambientes no Liber Azathoth.</p>}
       {loops.map(({ type, group }) => (
         isLive ? group.map(loopRow) : (
           <div key={type} className="loop-group">
@@ -194,7 +194,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
           </select>
         )}
         <section className="soundboard-grid" aria-label="Efeitos">
-          {oneShots.length === 0 && assetsStatus === 'ready' && <p className="hint">Nenhum efeito. Importe no Liber Azathoth.</p>}
+          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum efeito. Importe no Liber Azathoth.</p>}
           {visible.map((asset, i) => (
             <button
               key={asset.id}

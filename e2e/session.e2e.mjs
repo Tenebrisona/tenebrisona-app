@@ -77,10 +77,10 @@ const openInvestigation = async () => {
 test('registers investigators in Preparo', async () => {
   await openInvestigation()
   for (const [character, player, sanity] of [['Harvey Walters', 'Ana', 80], ['Joana Prado', 'Bia', 55], ['Dr. Armitage', 'Caio', 34]]) {
-    await app.click('+ Novo investigador')
+    await app.click('Novo investigador')
     await app.fill('dialog input', character)
-    await app.fill('dialog input:nth-of-type(2)', player)
-    await app.fill('dialog input:nth-of-type(3)', sanity)
+    await app.fill('dialog .field:nth-of-type(2) input', player)
+    await app.fill('dialog .field:nth-of-type(3) input', sanity)
     if (character.startsWith('Harvey')) await shot('investigator-form')
     await app.click('Cadastrar')
     await waitFor(() => app.evaluate(() => !document.querySelector('dialog[open]')), 'the form to close')
