@@ -188,12 +188,26 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
     await send('Input.dispatchMouseEvent', { ...event, type: 'mouseReleased' })
   }
 
+  /** Where a control is once it stops moving: a panel that is still opening takes its buttons along. */
+  const locateStill = async (name, within) => {
+    // The panel stays still for a moment before it slides in, so its opacity is what tells
+    const hasArrived = await evaluate(() => {
+      const frame = document.querySelector('.module-frame')
+      return !frame || getComputedStyle(frame).opacity === '1'
+    })
+    if (!hasArrived) return null
+    const before = await locate(name, within)
+    await sleep(50)
+    const after = await locate(name, within)
+    return before && after && Math.hypot(before.x - after.x, before.y - after.y) < 1 ? after : null
+  }
+
   const app = {
     evaluate, send, problems, output,
     waitForText: (text, timeout) =>
       waitFor(() => evaluate((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), text), `text "${text}"`, timeout),
     clickAt,
-    click: async (name, within) => clickAt(await waitFor(() => locate(name, within), `control "${name}"`)),
+    click: async (name, within) => clickAt(await waitFor(() => locateStill(name, within), `control "${name}"`)),
     press: async (key, code = key, keyCode = 0) => {
       // Without its text, Enter does not click the focused button
       const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined

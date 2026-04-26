@@ -1,7 +1,6 @@
-.feature-investigations {
-  /* Folga para a última linha não encostar na borda do painel */
-  padding-bottom: 1rem;
-
+/* A consulta de largura fica na lista: na raiz, ela deixaria de dar a volta no "Menu principal" */
+.inv-results {
+  container-type: inline-size;
 }
 
 .inv-header {
@@ -9,116 +8,198 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.75rem 1.5rem;
-  margin-bottom: 1.25rem;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-3);
 }
 
-.inv-header h2 {
-  margin: 0;
-  color: var(--color-bone-bright);
-  font-family: var(--font-display);
-  font-size: 2.125rem;
-  font-weight: normal;
-  line-height: 1.2;
+.inv-header h2:focus-visible {
+  outline: 2px solid var(--color-lamp);
 }
 
 /* Busca e filtros */
 .inv-controls {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--line-soft);
+  gap: var(--space-3);
 }
 
 .feature-investigations .inv-search {
-  flex: 1 1 14rem;
+  flex: 1 1 12rem;
   width: auto;
-  min-width: 0;
-}
-
-/* Fichas */
-.inv-header h2:focus,
-.inv-results:focus {
-  outline: none;
 }
 
 .inv-count {
-  margin: 1rem 0 0.75rem;
+  margin: var(--space-2) 0 var(--space-1);
   color: var(--color-bone-dim);
 }
 
+/* A lista: as mesmas colunas em todas as linhas */
 .inv-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(26rem, 100%), 1fr));
-  gap: 1rem;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--line);
   list-style: none;
 }
 
-.inv-card {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 1.1rem 1.25rem 0.9rem;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+.inv-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 8.5rem 6.5rem 6rem;
+  grid-template-areas:
+    'info people sanity open'
+    'info support support open';
+  grid-template-rows: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line);
+  transition: background-color var(--time-fast) ease-out;
+}
+
+.inv-row:hover,
+.inv-row:focus-within {
   background: var(--surface-raised);
-  transition: border-color 160ms ease-out;
 }
 
-.inv-card:hover,
-.inv-card:focus-within {
-  border-color: var(--color-brass-dim);
+.inv-row :where(p, dl, dd) {
+  margin: 0;
 }
 
-.inv-card-heading {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 1rem;
+.inv-info {
+  grid-area: info;
+  min-width: 0;
 }
 
-.inv-badge {
-  flex: none;
-  margin-top: 0.25rem;
-  padding: 0.1rem 0.5rem;
-  border: 1px solid currentColor;
-  border-radius: var(--radius-s);
-  font-size: 0.8125rem;
-  font-weight: bold;
+/* Vence o tamanho de h3 do painel */
+.inv-row .inv-info h3 {
+  font-size: var(--text-l);
 }
 
-.inv-badge.is-campaign {
-  color: var(--color-brass);
-}
-
-.inv-badge.is-oneshot {
-  color: var(--success);
+.inv-row .inv-meta {
+  margin-top: var(--space-1);
 }
 
 .inv-meta {
-  margin: 0.35rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
   color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.inv-type.is-campaign {
+  color: var(--color-brass);
+}
+
+.inv-type.is-oneshot {
+  color: var(--success);
 }
 
 .inv-notes {
-  margin: 0.75rem 0 0.25rem;
+  display: -webkit-box;
+  overflow: hidden;
   overflow-wrap: anywhere;
-  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  line-clamp: 1;
 }
 
-.inv-actions {
+.inv-people {
+  grid-area: people;
+}
+
+.inv-sanity {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: auto;
-  padding-top: 1rem;
+  grid-area: sanity;
+  align-content: start;
+  align-items: baseline;
+  column-gap: var(--space-2);
 }
 
-.feature-investigations .inv-actions button {
-  padding-block: 0.4rem;
+.inv-sanity dt:not(.visually-hidden) {
+  width: 100%;
+}
+
+.inv-sanity dt,
+.inv-detail {
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.inv-lowest {
+  color: var(--color-bone-bright);
+  font-size: var(--text-xl);
+  line-height: 1.2;
+}
+
+.inv-support {
+  display: flex;
+  grid-area: support;
+  align-self: end;
+}
+
+.feature-investigations .inv-support button {
+  padding: var(--space-1) var(--space-2);
+  color: var(--color-bone-dim);
+}
+
+.feature-investigations .inv-support button:not(.is-danger):hover {
+  color: var(--color-bone-bright);
+}
+
+/* Excluir fica afastado do que não apaga nada */
+.feature-investigations .inv-support .is-danger {
+  margin-left: auto;
+  color: var(--danger-quiet);
+}
+
+.feature-investigations .inv-support .is-danger:hover {
+  color: var(--danger-text);
+}
+
+.feature-investigations .inv-open {
+  grid-area: open;
+  align-self: stretch;
+  justify-self: stretch;
+  font-size: var(--text-l);
+}
+
+.inv-row-error {
+  grid-column: 1 / -1;
+}
+
+/* Com largura, tudo cabe em uma faixa só */
+@container (min-width: 68rem) {
+  .inv-row {
+    grid-template-columns: minmax(0, 1fr) 11rem 7rem 17rem 7rem;
+    grid-template-areas: 'info people sanity support open';
+    grid-template-rows: auto;
+    column-gap: var(--space-4);
+  }
+
+  .inv-support {
+    align-self: start;
+  }
+
+  .inv-notes {
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+}
+
+/* O recado fica à vista mesmo com a lista rolada */
+.inv-notice {
+  position: sticky;
+  bottom: 0;
+}
+
+.inv-notice .message {
+  margin-top: var(--space-2);
+}
+
+/* Foco por teclado não para atrás do recado */
+.inv-row button {
+  scroll-margin-block: 4rem;
 }
 
 .inv-loading {
@@ -134,24 +215,10 @@
 /* Modais */
 .inv-form {
   display: grid;
-  gap: 1.25rem;
+  gap: var(--space-4);
 }
 
-.inv-field {
-  display: grid;
-  gap: 0.4rem;
-  min-width: 0;
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.inv-field legend {
-  margin-bottom: 0.4rem;
-  padding: 0;
-}
-
-.inv-field textarea {
+.inv-form textarea {
   resize: vertical;
 }
 
@@ -160,44 +227,36 @@
   color: var(--danger-text);
 }
 
+.inv-type-field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.inv-type-field legend {
+  margin-bottom: var(--space-1);
+  padding: 0;
+}
+
 .inv-type-options {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.75rem 1.5rem;
+  gap: var(--space-3) var(--space-5);
 }
 
 .inv-type-options label {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  min-height: 2.5rem;
   cursor: pointer;
 }
 
-.inv-type-options input {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  accent-color: var(--color-brass);
-  color-scheme: dark;
-}
-
 .inv-delete-text {
-  margin: 0 0 0.75rem;
+  margin: 0 0 var(--space-3);
   overflow-wrap: anywhere;
 }
 
-.inv-form-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-}
-
-:root[data-motion='reduced'] .inv-card {
+:root[data-motion='reduced'] .inv-row {
   transition: none;
-}
-
-.inv-actions .is-primary {
-  margin-right: auto;
 }
