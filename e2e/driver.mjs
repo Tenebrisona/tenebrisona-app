@@ -65,7 +65,7 @@ export async function waitFor(check, message, timeout = 10_000) {
 export async function launchApp(dataDir, options) {
   const child = spawnApp(dataDir)
   try {
-    return await within(60_000, 'The app did not open in 60 s', connect(child, options))
+    return await within(90_000, 'The app did not open in 90 s', connect(child, options))
   } catch (error) {
     // Nobody else knows this process: alive, it would keep the test run from ever ending
     kill(child)
@@ -162,7 +162,11 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
   await send('Runtime.enable')
   await send('Page.enable')
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', 20_000)
+  // 3 s on a free computer, but more than 20 s was measured with every core busy
+  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', 45_000)
+    .catch((error) => {
+      throw new Error([error.message, ...problems, ...output].join('\n'), { cause: error.cause })
+    })
 
   /** Finds a visible control by its accessible name, inside an optional container. */
   const locate = (name, within = 'body') =>
