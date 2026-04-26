@@ -22,7 +22,7 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
     people > 0 && `${people} ${people === 1 ? 'investigador' : 'investigadores'}`,
     playlists > 0 && `${playlists} ${playlists === 1 ? 'playlist' : 'playlists'}`,
     scenes > 0 && `${scenes} ${scenes === 1 ? 'cena' : 'cenas'}`,
-    events > 0 && `${events} ${events === 1 ? 'evento' : 'eventos'} da timeline`
+    events > 0 && `${events} ${events === 1 ? 'evento' : 'eventos'} da Linha do tempo`
   ].filter((part) => part !== false)
 
   const confirm = async () => {
@@ -46,7 +46,7 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
       </p>
       {!archived && <p className="inv-delete-text">Para só tirar da lista, use Arquivar.</p>}
       {failed && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
-      <div className="inv-form-actions">
+      <div className="actions">
         <button type="button" onClick={onClose}>Cancelar</button>
         <button type="button" className="is-danger" disabled={deleting} onClick={() => void confirm()}>
           Excluir de vez

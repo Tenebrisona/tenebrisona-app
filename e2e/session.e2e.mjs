@@ -222,10 +222,10 @@ test('Preparo tabs', async () => {
 })
 
 test('the timeline shows, filters and reports a read that fails', async () => {
-  const lines = () => app.evaluate(() => [...document.querySelectorAll('.timeline-events li')].map((li) => li.innerText.split('\n').at(-1)))
+  const lines = () => app.evaluate(() => [...document.querySelectorAll('.timeline-events tbody tr')].map((row) => row.cells[2].innerText))
   await app.click('Preparo', '.session-modes')
   await app.click('Linha do tempo', '.session-tabs')
-  await app.waitForText('Exportar Markdown')
+  await app.waitForText('Exportar tudo')
   const all = await lines()
   assert.ok(all.includes('Harvey Walters perdeu 10 de Sanidade (80 → 70)'), all.join(' | '))
   await shot('timeline')
@@ -233,6 +233,20 @@ test('the timeline shows, filters and reports a read that fails', async () => {
   const bouts = await lines()
   assert.ok(bouts.length === 1 && bouts[0].startsWith('Surto de Harvey Walters'))
   await app.click('Tudo', '.timeline-filters')
+
+  // The chart is read with the arrows, event by event, and Escape puts the reading away
+  const reading = () => app.evaluate(() => {
+    const plot = document.querySelector('[aria-label^="Ritmo da sessão"]')
+    return { text: plot.getAttribute('aria-valuetext'), now: plot.getAttribute('aria-valuenow'), hasTip: document.querySelector('.rhythm-tip') !== null }
+  })
+  await app.evaluate(() => document.querySelector('[aria-label^="Ritmo da sessão"]').focus())
+  await app.press('Home')
+  const first = await reading()
+  assert.ok(first.hasTip && /^\d{2}:\d{2}:\d{2}, \S+: ./.test(first.text), first.text)
+  await app.press('ArrowRight')
+  assert.equal((await reading()).now, '2')
+  await app.press('Escape')
+  assert.equal((await reading()).hasTip, false)
 
   // Many events: only the newest are listed, and the rest on request
   await app.evaluate(async () => {
@@ -261,9 +275,9 @@ test('the timeline shows, filters and reports a read that fails', async () => {
   await app.waitForText('Não foi possível ler a linha do tempo')
   await app.click('Tentar de novo')
   await app.waitForText('Não foi possível ler a linha do tempo')
-  // The right investigation is read by itself
+  // Going back to the right id reads again by itself
   await setId(1)
-  await app.waitForText('Exportar Markdown')
+  await app.waitForText('Exportar tudo')
   app.problems.splice(0)
 })
 
