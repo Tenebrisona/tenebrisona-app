@@ -20,8 +20,8 @@ import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
 import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators } from './state/investigators.store.ts';
-import { useVolumeStore } from './state/volume.store.ts';
-import { selectIsReduced, useMotionStore } from './state/motion.store.ts';
+import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
+import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiMagnifyingGlass,
   GiSecretBook,
@@ -120,7 +120,9 @@ function App() {
 
   const retryDatabase = async () => {
     try {
-      if (await loadData()) focusView();
+      if (!(await loadData())) return;
+      focusView();
+      await Promise.all([recoverVolume(), loadMotionPreference()]);
     } catch (error) {
       console.error('Could not check the database', error);
     }
