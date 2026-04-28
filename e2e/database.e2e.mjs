@@ -43,8 +43,14 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
   }
   await app.waitForText('Não abriu: arquivo danificado ou em uso')
 
+  await app.evaluate(() => {
+    const input = document.querySelector('input[aria-label="Volume geral"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '0.4')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await app.waitForText('O volume mudou, mas não foi salvo')
   await app.click('Tentar de novo', '.database-alert')
-  await app.waitForText('Ainda não abriu.')
+  await app.waitForText('O banco de dados ainda não abriu.')
 
   rmSync(file)
   await app.click('Tentar de novo', '.database-alert')
@@ -54,6 +60,7 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
     return document.querySelector('.database-alert') === null
   })
   assert.ok(isGone)
+  await waitFor(async () => (await app.evaluate(() => window.api.getSettings())).masterVolume === 0.4, 'the volume chosen meanwhile to be saved')
   await waitFor(() => app.evaluate(() => document.activeElement.tagName === 'MAIN'), 'the focus to stay on the screen')
   await app.close()
 })

@@ -12,6 +12,13 @@ const EXPLANATIONS: Record<DatabaseFailure['reason'], string> = {
     'A atualização do arquivo falhou no meio, e o app não vai usá-lo assim. Tente de novo.'
 }
 
+/** Always another text, or a second failure would not be announced. */
+const TITLES = {
+  none: 'Não foi possível abrir o banco de dados.',
+  running: 'Abrindo o banco de dados…',
+  failed: 'O banco de dados ainda não abriu.'
+}
+
 type DatabaseAlertProps = {
   failure: DatabaseFailure
   /** Without a choice of the user: the instructions fit in the main menu, but would squeeze a module. */
@@ -24,7 +31,7 @@ type DatabaseAlertProps = {
 export default function DatabaseAlert({ failure, isOpenByDefault, onRetry }: DatabaseAlertProps) {
   const bodyId = useId()
   const [choice, setChoice] = useState<boolean | null>(null)
-  const [attempt, setAttempt] = useState<'none' | 'running' | 'failed'>('none')
+  const [attempt, setAttempt] = useState<keyof typeof TITLES>('none')
   const isOpen = choice ?? isOpenByDefault
 
   const retry = async () => {
@@ -39,10 +46,9 @@ export default function DatabaseAlert({ failure, isOpenByDefault, onRetry }: Dat
       <div className="database-alert-line">
         <PiWarningFill aria-hidden="true" />
         <p role="alert">
-          <strong>Não foi possível abrir o banco de dados.</strong> Nada será salvo.
+          <strong>{TITLES[attempt]}</strong> Nada será salvo.
         </p>
-        <p className="database-alert-attempt" role="status">{attempt === 'failed' && 'Ainda não abriu.'}</p>
-        <button type="button" aria-disabled={attempt === 'running'} onClick={() => void retry()}>
+        <button type="button" className="database-alert-retry" aria-disabled={attempt === 'running'} onClick={() => void retry()}>
           {attempt === 'running' ? 'Tentando…' : 'Tentar de novo'}
         </button>
         <button type="button" className="is-quiet" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => setChoice(!isOpen)}>

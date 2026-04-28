@@ -6,6 +6,12 @@ import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } fr
 let dir, vite, app
 const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `${name}.png`))
 
+/** Until then, a click only hurries the opening. A busy computer takes its time. */
+const openingIsOver = () => waitFor(() => app.evaluate(() => {
+  const menu = document.querySelector('.app-console')
+  return !window.isOldPage && menu !== null && !menu.inert
+}), 'the opening to end', 30_000)
+
 before(async () => {
   dir = createDataDir()
   vite = await startVite()
@@ -18,9 +24,10 @@ before(async () => {
     await window.api.updateSettings({ motion: 'full' })
     await window.api.createInvestigation({ title: 'A Assombração', type: 'oneshot', notes: '' })
     sessionStorage.setItem('intro-seen', '1')
+    window.isOldPage = true
     location.reload()
   }, dir.replaceAll('\\', '/'))
-  await new Promise((resolve) => setTimeout(resolve, 2500))
+  await openingIsOver()
 })
 after(async () => {
   await app?.kill()
@@ -192,8 +199,9 @@ test('a refused shader also gives way to the 2D background', async () => {
   await app.send('Page.addScriptToEvaluateOnNewDocument', {
     source: 'WebGL2RenderingContext.prototype.linkProgram = () => {}; WebGLRenderingContext.prototype.linkProgram = () => {}'
   })
+  await app.evaluate(() => { window.isOldPage = true })
   await app.send('Page.reload')
-  await pause(2500)
+  await openingIsOver()
   await app.click('Configurações')
   await app.waitForText('Modo simples (2D)')
 })

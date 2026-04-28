@@ -6,13 +6,13 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5) clamp(var(--space-6), 5vw, 4rem);
-  margin-top: var(--space-4);
+  margin-top: var(--space-3);
 }
 
 .settings-choices {
   display: grid;
   align-content: start;
-  gap: var(--space-5);
+  gap: var(--space-4);
 }
 
 .feature-settings h3,
@@ -50,7 +50,7 @@
 .settings-motion label {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   border: 1px solid transparent;
   border-radius: var(--radius);
   cursor: pointer;
