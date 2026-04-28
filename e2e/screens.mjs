@@ -468,12 +468,12 @@ async function captureEmpty() {
   })
   await step('settings', async () => {
     await app.click('Configurações')
-    await app.waitForText('Motor gráfico')
+    await app.waitForText('Diagnóstico')
     await shot('settings', 'normal', { isMain: true })
   })
   await step('home dock', async () => {
     await app.click('Configurações')
-    await app.waitForText('Motor gráfico')
+    await app.waitForText('Diagnóstico')
     await shot('home', 'dock-focus', { enter: () => focusByKeyboard('Liber Azathoth') })
     await shot('home', 'dock-tooltip', { enter: () => hover('Liber Azathoth') })
   })
