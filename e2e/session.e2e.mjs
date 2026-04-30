@@ -45,10 +45,8 @@ before(async () => {
     for (const title of loops) await add(title, title === 'Violoncelo' ? 'music' : 'ambience')
     for (const title of effects) await add(title, 'sfx')
     await window.api.createInvestigation({ title: 'As Máscaras de Nyarlathotep', type: 'campaign', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS)
-  await sleep(2500)
+  await app.reload()
   // Every stream that the page opens, to count the live ones
   await app.evaluate(() => {
     window.streams = []
