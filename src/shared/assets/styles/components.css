@@ -267,3 +267,16 @@ kbd {
 :where(button:is([aria-pressed="true"], .is-primary, .is-danger)) kbd {
   color: inherit;
 }
+
+/* O padding dos campos não pode dar tamanho ao que está escondido */
+input.visually-hidden {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Deu certo em parte, ou pede atenção sem ser erro */
+.message.is-warning {
+  border-color: var(--color-lamp);
+  color: var(--color-lamp);
+}

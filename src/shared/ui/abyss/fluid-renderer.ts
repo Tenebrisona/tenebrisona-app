@@ -103,7 +103,7 @@ const setRgb = (target: number[], source: Rgb) => {
   for (let i = 0; i < 3; i++) target[i] = source[i] / 255
 }
 
-/** Throws when WebGL is not available. */
+/** Throws when WebGL is not available or refuses the shader. */
 export function createFluidRenderer(): BackgroundRenderer & { gpuName: string; destroy: () => void } {
   const renderer = new Renderer({ depth: false })
   const { gl } = renderer
@@ -126,6 +126,11 @@ export function createFluidRenderer(): BackgroundRenderer & { gpuName: string; d
   }
   const geometry = new Triangle(gl)
   const program = new Program(gl, { vertex: vertexShader, fragment: fragmentShader, uniforms })
+  // ogl only warns about this, and the first drawing would break. A lost context has no answer, but may come back
+  if (!gl.isContextLost() && !gl.getProgramParameter(program.program, gl.LINK_STATUS)) {
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+    throw new Error('The background shader did not link')
+  }
   const mesh = new Mesh(gl, { geometry, program })
 
   let size = { width: 1, height: 1 }

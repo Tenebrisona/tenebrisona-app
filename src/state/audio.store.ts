@@ -9,6 +9,7 @@ interface AudioState {
   sessionMode: SessionMode
 
   loadAssets: () => Promise<void>
+  /** Puts the sound where the database will list it the next time. */
   addAsset: (asset: Asset) => void
   updateAsset: (id: number, data: Partial<Asset>) => void
   removeAsset: (id: number) => void
@@ -30,7 +31,12 @@ export const useAudioStore = create<AudioState>((set) => ({
       set({ assetsStatus: 'error' })
     }
   },
-  addAsset: (asset) => set((state) => ({ assets: [...state.assets, asset] })),
+  addAsset: (asset) =>
+    set(({ assets }) => {
+      const next = assets.findIndex(({ title }) => title > asset.title)
+      const at = next === -1 ? assets.length : next
+      return { assets: [...assets.slice(0, at), asset, ...assets.slice(at)] }
+    }),
   updateAsset: (id, data) =>
     set((state) => ({ assets: state.assets.map((a) => (a.id === id ? { ...a, ...data } : a)) })),
   removeAsset: (id) => set((state) => ({ assets: state.assets.filter((a) => a.id !== id) })),

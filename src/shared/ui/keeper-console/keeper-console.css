@@ -1,7 +1,8 @@
 .console-panel {
+  position: relative;
   display: flex;
   border: 1px solid var(--color-brass-dim);
-  background: rgba(19, 15, 12, 0.9);
+  background: color-mix(in srgb, var(--color-leather) 92%, transparent);
   box-shadow: var(--shadow-raised);
 }
 
@@ -18,9 +19,15 @@
 }
 
 .console-item:focus-visible {
-  outline: 2px solid var(--color-bone-bright);
+  outline: 2px solid var(--color-lamp);
   outline-offset: -4px;
   border-radius: var(--radius);
+}
+
+/* O cursor aponta sempre o botão. Se apontasse o texto, que some quando o console vira
+   barra, o navegador manteria o botão aceso, com a dica, mesmo depois de o cursor sair */
+.console-item > * {
+  pointer-events: none;
 }
 
 /* --item-in vai de 0 a 1 durante a abertura */
@@ -48,7 +55,7 @@
   width: 46%;
   height: 46%;
   border-radius: 50%;
-  background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 222, 0.85) 50%, transparent 62%) 130% 0 / 300% 100% no-repeat;
+  background: linear-gradient(115deg, transparent 38%, color-mix(in srgb, var(--color-bone-bright) 85%, transparent) 50%, transparent 62%) 130% 0 / 300% 100% no-repeat;
 }
 
 .console-item:is(:hover, :focus-visible) .is-lens::after {
@@ -65,7 +72,7 @@
   width: 40%;
   height: 40%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 226, 164, 0.95), rgba(232, 170, 86, 0.4) 40%, transparent 70%);
+  background: radial-gradient(circle, var(--color-lamp), color-mix(in srgb, var(--color-lamp) 40%, transparent) 40%, transparent 70%);
   opacity: 0;
   transition: opacity 500ms ease-out;
 }
@@ -115,13 +122,13 @@
 }
 
 .console-label {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
   line-height: 1.15;
 }
 
 .console-description {
   color: var(--color-bone-dim);
-  font-size: 1.0625rem;
+  font-size: var(--text-m);
   line-height: 1.3;
 }
 
@@ -148,15 +155,13 @@
 }
 
 .is-dock .console-item:focus-visible {
-  outline-color: var(--color-bone-bright);
   outline-offset: 2px;
 }
 
 .is-dock .console-item[aria-current] {
   border-radius: var(--radius);
-  background: rgba(192, 160, 128, 0.16);
-  box-shadow:
-    inset 0 0 0 1px var(--color-brass);
+  background: var(--surface-selected);
+  box-shadow: inset 0 0 0 2px var(--color-brass);
 }
 
 /* O anel já marca a aba ativa */
@@ -164,26 +169,36 @@
   display: none;
 }
 
+/* Ao lado da barra, e não acima dela: ali cobriria o conteúdo do módulo */
+.is-dock .console-item {
+  position: static;
+}
+
 .console-tooltip {
   position: absolute;
-  bottom: calc(100% + 0.6rem);
-  left: 50%;
+  top: 50%;
+  right: calc(100% + var(--space-2));
   padding: 0.3rem 0.75rem;
   border-radius: var(--radius-s);
   background: var(--color-bone);
   color: var(--color-ink);
-  font-size: 1.0625rem;
+  font-family: var(--font-ui);
+  font-size: var(--text-m);
   white-space: nowrap;
-  pointer-events: none;
   opacity: 0;
-  transform: translate(-50%, 4px);
+  transform: translate(4px, -50%);
   transition: opacity 140ms ease-out, transform 140ms ease-out;
 }
 
 .console-item:hover .console-tooltip,
 .console-item:focus-visible .console-tooltip {
   opacity: 1;
-  transform: translate(-50%, 0);
+  transform: translate(0, -50%);
+}
+
+/* Uma dica por vez: a do cursor vence a do foco */
+.is-dock:has(.console-item:hover) .console-item:not(:hover) .console-tooltip {
+  opacity: 0;
 }
 
 /* Onda sonora: --wave-glow acompanha o volume dela */
@@ -218,7 +233,7 @@
 }
 
 .wave-halo {
-  stroke: rgb(232, 160, 70);
+  stroke: var(--color-lamp);
   stroke-width: 4;
   opacity: calc(var(--wave-glow, 0) * 0.3);
 }
@@ -249,13 +264,6 @@
     font-size: 1.9rem;
   }
 
-  .is-main .console-label {
-    font-size: 1.3rem;
-  }
-
-  .console-description {
-    font-size: 1rem;
-  }
 }
 
 @media (max-width: 760px) {
