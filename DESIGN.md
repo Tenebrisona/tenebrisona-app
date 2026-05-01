@@ -192,8 +192,8 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
-- **Dica**: o nome visível vem antes; dica só complementa ícones do console.
-- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. O console usa Game Icons (`react-icons/gi`). Sem emoji nem sinais Unicode como ícone.
+- **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
+- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. O console usa Game Icons (`react-icons/gi`), de 1.75 a 2.25rem conforme a janela; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 ### Movimento
 De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
@@ -207,6 +207,7 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 - **Não** use cor crua no CSS de uma tela.
 
 ### Exceções aprovadas da tela inicial
-Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo` e `src/shared/ui/abyss`:
+Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss` e `src/shared/ui/keeper-console`:
 - o clarão do letreiro (`background-clip: text`) é uma luz que passa, não texto com gradiente: as letras são osso sólido;
 - a névoa que oscila é fundo sem conteúdo e para com movimento reduzido ou módulo aberto.
+- as cordas do console e o brilho discreto dos ícones respondem ao cursor e ao foco, e as cores deles (como as da névoa) ficam no próprio componente, porque não servem a mais nada.

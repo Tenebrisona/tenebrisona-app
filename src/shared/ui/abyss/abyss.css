@@ -8,7 +8,7 @@
 
 .abyss {
   overflow: hidden;
-  background: #04090a;
+  background: var(--backdrop);
   pointer-events: none;
 }
 

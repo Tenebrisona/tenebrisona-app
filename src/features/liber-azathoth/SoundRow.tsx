@@ -1,0 +1,65 @@
+import { memo } from 'react'
+import { PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
+import type { KeyRelation } from '../../shared/harmony'
+import { isTrimmed } from '../../shared/trim'
+import type { Asset } from '../../shared/types/investigation.types'
+import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
+import HarmonyCells from './HarmonyCells'
+import { TYPE_LABELS, cutLabel, isEffect } from './sounds'
+
+const RELATION_LABELS: Record<KeyRelation, string> = {
+  same: 'Mesmo tom',
+  relative: 'Tom relativo',
+  fifth: 'A uma quinta'
+}
+
+type SoundRowProps = {
+  asset: Asset
+  /** Set while the list shows what fits with another music. */
+  relation?: KeyRelation | null
+  isFound: boolean
+  onEdit: (asset: Asset) => void
+  onRemove: (asset: Asset) => void
+  onMatch: (asset: Asset) => void
+  onVolume: (asset: Asset, volume: number) => void
+}
+
+/** Memoized: dragging one volume must not draw the whole library again. */
+export default memo(function SoundRow({ asset, relation, isFound, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
+  const { title, type, tags } = asset
+  return (
+    <li data-sound={asset.id} className={isFound ? 'is-found' : undefined}>
+      <div className="library-title">
+        <span>{title}</span>
+        {relation && <span className="badge">{RELATION_LABELS[relation]}</span>}
+        {isTrimmed(asset) && <span className="badge">{cutLabel(asset)}</span>}
+      </div>
+      <div className="library-facts">
+        <span className="badge">{TYPE_LABELS[type]}</span>
+        {!isEffect(type) && <HarmonyCells asset={asset} onMatch={onMatch} />}
+        {isEffect(type) && tags.length > 0 && (
+          <ul className="library-wide-cell" aria-label="Tags">
+            {tags.map((tag) => <li key={tag} className="badge library-tag">{tag}</li>)}
+          </ul>
+        )}
+      </div>
+      <VolumeSlider label={`Volume de ${title}`} value={asset.volume} onChange={(volume) => onVolume(asset, volume)} />
+      <div className="library-row-actions">
+        <button type="button" className="is-quiet" aria-label={`Editar ${title}`} title="Editar" onClick={() => onEdit(asset)}>
+          <PiPencilSimpleFill aria-hidden="true" />
+          <span>Editar</span>
+        </button>
+        <button
+          type="button"
+          className="is-quiet is-danger"
+          aria-label={`Remover ${title}`}
+          title="Remover"
+          onClick={() => onRemove(asset)}
+        >
+          <PiTrashFill aria-hidden="true" />
+          <span>Remover</span>
+        </button>
+      </div>
+    </li>
+  )
+})

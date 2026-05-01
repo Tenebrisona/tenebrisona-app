@@ -1,82 +1,135 @@
 .feature-settings {
-  max-width: 44rem;
-
+  max-width: 72rem;
 }
 
-.feature-settings h2,
+.settings-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) clamp(var(--space-6), 5vw, 4rem);
+  margin-top: var(--space-3);
+}
+
+.settings-choices {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+}
+
+.feature-settings h3,
 .settings-motion legend {
+  margin: 0 0 var(--space-2);
+  padding: 0;
   color: var(--color-bone-bright);
   font-family: var(--font-display);
-  font-weight: normal;
+  font-size: var(--text-xl);
   line-height: 1.2;
 }
 
-.feature-settings h2 {
-  margin: 0 0 1.25rem;
-  font-size: 2.125rem;
+.feature-settings .hint {
+  font-size: var(--text-s);
+}
+
+.feature-settings .message {
+  margin-top: var(--space-2);
+}
+
+.feature-settings .volume-slider input,
+.feature-settings .volume-slider {
+  min-height: 2.5rem;
 }
 
 .settings-motion {
   display: grid;
-  gap: 0.25rem;
+  gap: var(--space-1);
+  min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
 
-.settings-motion legend {
-  margin-bottom: 0.5rem;
-  padding: 0;
-  font-size: 1.5rem;
-}
-
 .settings-motion label {
   display: flex;
-  gap: 0.75rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: var(--radius-s);
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius);
   cursor: pointer;
 }
 
 .settings-motion label:hover {
-  background: rgba(192, 160, 128, 0.08);
+  background: var(--tint);
 }
 
 .settings-motion label:has(:checked) {
-  background: rgba(192, 160, 128, 0.16);
-}
-
-.settings-motion label:has(:focus-visible) {
-  outline: 2px solid var(--color-brass);
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+  color: var(--color-bone-bright);
 }
 
 .settings-motion input {
-  flex: none;
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0.15rem 0 0;
-  accent-color: var(--color-brass);
-  color-scheme: dark;
-  outline: none;
+  margin-top: 0.15rem;
 }
 
 .feature-settings small {
   display: block;
   color: var(--color-bone-dim);
-  font-size: 0.875rem;
+  font-size: var(--text-s);
+}
+
+.settings-shortcuts {
+  margin-bottom: var(--space-4);
+}
+
+.settings-shortcuts h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-bone-dim);
+  font-size: var(--text-m);
+  font-weight: normal;
+}
+
+.settings-shortcuts dl {
+  margin: 0;
+}
+
+.settings-shortcuts dl > div {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+}
+
+.settings-shortcuts dt {
+  display: flex;
+  align-items: start;
+  gap: var(--space-1);
+}
+
+.settings-shortcuts dd {
+  margin: 0;
+}
+
+.settings-shortcuts kbd {
+  min-width: 1.5rem;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-s);
+  color: var(--color-bone-bright);
+  line-height: 1.375rem;
+  text-align: center;
+  white-space: nowrap;
 }
 
 .settings-status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem 3rem;
-  margin: 1.5rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line-soft);
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
 }
 
 .settings-status > div {
-  flex: 1 1 14rem;
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-3);
 }
 
 .settings-status dt {
@@ -85,5 +138,24 @@
 
 .settings-status dd {
   margin: 0;
+}
+
+.feature-settings details {
+  margin-top: var(--space-1);
+}
+
+.feature-settings summary {
+  width: fit-content;
+  color: var(--color-bone-dim);
+  line-height: 2rem;
+  cursor: pointer;
+}
+
+.feature-settings summary:hover {
+  color: var(--color-bone-bright);
+}
+
+.feature-settings details p {
   overflow-wrap: anywhere;
+  user-select: text;
 }

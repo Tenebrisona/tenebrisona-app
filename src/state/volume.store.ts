@@ -20,6 +20,17 @@ export async function initVolume(): Promise<void> {
   }
 }
 
+/** After the database is repaired. A volume chosen in the meantime wins: going back could be too loud. */
+export async function recoverVolume(): Promise<void> {
+  const { master } = useVolumeStore.getState()
+  if (master === DEFAULT_SETTINGS.masterVolume) return initVolume()
+  try {
+    await saveMasterVolume(master)
+  } catch (error) {
+    console.error('Could not save the volume', error)
+  }
+}
+
 /** The new volume stays in use even if it cannot be saved: going back could be too loud. */
 export async function saveMasterVolume(master: number): Promise<void> {
   useVolumeStore.getState().setMaster(master)
