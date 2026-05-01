@@ -1,3 +1,4 @@
+import { MYTHOS_LABELS } from '../../shared/game-labels'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
 import type { Asset, SceneStep, SceneStepKind } from '../../shared/types/investigation.types'
@@ -49,15 +50,23 @@ export function toDraft(step: SceneStep, key: number, assets: Asset[]): StepDraf
   }
 }
 
-/** The steps to save, or what the Keeper has to fix first. */
-export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | { problem: string } {
+/** What the Keeper has to fix, and where: the index of the step and its field. */
+export interface DraftProblem {
+  problem: string
+  at?: { step: number; field: 'delay' | 'asset' }
+}
+
+/** The steps to save, or what has to be fixed first. */
+export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | DraftProblem {
   if (drafts.length === 0) return { problem: 'Adicione pelo menos um passo.' }
   const steps: SceneStep[] = []
   for (const [i, { delay, kind, asset, level }] of drafts.entries()) {
     const delay_ms = parseDelay(delay)
-    if (delay_ms === null) return { problem: `Passo ${i + 1}: a espera vai de 0 a ${SCENE_MAX_DELAY_MS / 1000} segundos.` }
+    if (delay_ms === null) {
+      return { problem: `Passo ${i + 1}: a espera vai de 0 a ${SCENE_MAX_DELAY_MS / 1000} segundos.`, at: { step: i, field: 'delay' } }
+    }
     if (kind === 'effect' || kind === 'loop_start' || kind === 'loop_stop') {
-      if (asset === '') return { problem: `Passo ${i + 1}: escolha o som.` }
+      if (asset === '') return { problem: `Passo ${i + 1}: escolha o som.`, at: { step: i, field: 'asset' } }
       steps.push({ delay_ms, kind, asset_id: Number(asset) })
     } else if (kind === 'level') {
       steps.push({ delay_ms, kind, level: Number(level) as MythosLevel })
@@ -69,7 +78,10 @@ export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | { prob
 }
 
 export function describeStep(step: SceneStep, assets: Asset[]): string {
-  if (step.kind === 'level') return `Mythos Meter no nível ${step.level}`
+  if (step.kind === 'level') {
+    const { numeral, name } = MYTHOS_LABELS[step.level]
+    return `Mythos Meter: ${numeral}, ${name}`
+  }
   if (!('asset_id' in step)) return STEP_LABELS[step.kind]
   const title = assets.find(({ id }) => id === step.asset_id)?.title ?? 'som removido'
   if (step.kind === 'effect') return title

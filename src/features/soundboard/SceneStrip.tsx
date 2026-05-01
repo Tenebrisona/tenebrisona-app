@@ -1,11 +1,11 @@
 import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { describeStep } from './scene-form'
 import { cancelScene, toggleScene, useScenePlayer } from './scene-player'
 
-/** F9 and up belong to the window and to the system. */
-const HOTKEYS = ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8']
+const HOTKEYS = SESSION_SHORTCUTS.scenes.keys
 
 /** SceneStrip — the scenes in Ao Vivo. The button of the one that runs shows its progress and cancels it. */
 export default function SceneStrip() {
@@ -16,7 +16,7 @@ export default function SceneStrip() {
     ...Object.fromEntries(HOTKEYS.slice(0, scenes.length).map((key, i) => [key.toLowerCase(), () => toggleScene(scenes[i])])),
     escape: cancelScene
   })
-  if (scenes.length === 0) return null
+  if (scenes.length === 0) return <p className="hint">Nenhuma cena. Crie no Preparo.</p>
 
   return (
     <section className="scene-strip" aria-label="Cenas">
@@ -28,16 +28,15 @@ export default function SceneStrip() {
             key={id}
             type="button"
             className={`strip-button scene-button ${run ? 'is-running' : ''}`}
-            title={name}
+            title={`${name}, ${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}`}
+            aria-label={run ? `Cancelar ${name}` : undefined}
             aria-keyshortcuts={run ? 'Escape' : HOTKEYS[i]}
             onClick={() => toggleScene(scene)}
           >
             {run && <span className="scene-progress" style={{ width: `${(run.next / steps.length) * 100}%` }} aria-hidden="true" />}
-            <span className="strip-name">{run ? `Cancelar ${name}` : name}</span>
-            <span className="strip-detail">
-              {run ? `${run.next + 1} de ${steps.length}: ${describeStep(steps[run.next], assets)}` : `${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}`}
-            </span>
-            {(run || HOTKEYS[i]) && <kbd aria-hidden="true">{run ? 'Esc' : HOTKEYS[i]}</kbd>}
+            <span className="strip-name">{name}</span>
+            {run && <span className="strip-detail">{run.next + 1} de {steps.length}: {describeStep(steps[run.next], assets)}</span>}
+            {(run || HOTKEYS[i]) && <kbd aria-hidden="true">{run ? SESSION_SHORTCUTS.cancelScene.keys[0] : HOTKEYS[i]}</kbd>}
           </button>
         )
       })}

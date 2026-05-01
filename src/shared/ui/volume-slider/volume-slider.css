@@ -1,20 +1,25 @@
 .volume-slider {
   display: flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: var(--space-2);
   min-width: 0;
 }
 
+/* A trilha é fina; a área que responde ao clique, não */
 .volume-slider input {
   flex: 1;
-  min-width: 4rem;
-  min-height: 1.5rem;
-  accent-color: var(--color-brass);
+  width: 100%;
+  min-width: 3.5rem;
+  min-height: 2.5rem;
+  margin: 0;
+}
+
+.is-live .volume-slider input {
+  min-height: 2.75rem;
 }
 
 .volume-slider output {
   min-width: 4ch;
   color: var(--color-bone-dim);
   text-align: right;
-  font-variant-numeric: tabular-nums;
 }

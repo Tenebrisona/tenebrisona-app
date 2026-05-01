@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CALM, tensionReducer } from './mythos-rules'
+import { CALM, isTense, tensionReducer } from './mythos-rules'
 import type { Tension } from './mythos-rules'
 
 const LEVELS = [1, 2, 3] as const
@@ -46,4 +46,8 @@ describe('tensionReducer', () => {
     expect(tensionReducer(state, { type: 'push_ended', result: 'fail' })).toBe(state)
     expect(tensionReducer(state, { type: 'screen_left' })).toBe(state)
   })
+})
+
+it('is tense above the level where a session starts', () => {
+  expect(LEVELS.map((level) => isTense(at({ level })))).toEqual([false, true, true])
 })

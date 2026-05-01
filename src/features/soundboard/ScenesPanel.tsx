@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { PiPlayFill, PiPlusBold, PiStopFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
 import type { Scene } from '../../shared/types/investigation.types'
@@ -17,7 +18,14 @@ export default function ScenesPanel() {
   const running = useScenePlayer((s) => s.running)
   const error = useScenePlayer((s) => s.error)
   const [modal, setModal] = useState<OpenModal | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const close = () => setModal(null)
+  const isEmpty = status === 'ready' && scenes.length === 0
+  const addSceneButton = (
+    <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
+      <PiPlusBold aria-hidden="true" />Nova cena
+    </button>
+  )
 
   if (status === 'error') {
     return (
@@ -30,13 +38,21 @@ export default function ScenesPanel() {
 
   return (
     <div className="decks">
-      <div className="decks-bar">
-        <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>+ Nova cena</button>
-        <p className="hint">Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.</p>
-      </div>
+      {!isEmpty && (
+        <div className="decks-bar">
+          {addSceneButton}
+          <p className="hint">Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.</p>
+        </div>
+      )}
       {error && <p className="message is-error" role="alert">{error}</p>}
-      {status === 'ready' && scenes.length === 0 && (
-        <p className="hint">Nenhuma cena ainda. Exemplo: silêncio, 2 s, porta rangendo, passos, batida na madeira.</p>
+      {isEmpty && (
+        <div className="empty-state">
+          <p>
+            Nenhuma cena ainda. Uma cena é um botão que toca vários passos em ordem. Exemplo: silêncio, 2 s, porta
+            rangendo, passos, batida na madeira.
+          </p>
+          {addSceneButton}
+        </div>
       )}
       <ul className="deck-list">
         {scenes.map((scene) => {
@@ -59,7 +75,8 @@ export default function ScenesPanel() {
               )}
               <div className="deck-buttons">
                 <button type="button" aria-label={`${run ? 'Cancelar' : 'Testar'} ${name}`} disabled={steps.length === 0} onClick={() => toggleScene(scene)}>
-                  <span aria-hidden="true">{run ? '■' : '▶'}</span> {run ? 'Cancelar' : 'Testar'}
+                  {run ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+                  {run ? 'Cancelar' : 'Testar'}
                 </button>
                 <button type="button" aria-label={`Editar ${name}`} onClick={() => setModal({ kind: 'edit', scene })}>Editar</button>
                 <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={() => setModal({ kind: 'delete', scene })}>Excluir</button>
@@ -80,6 +97,7 @@ export default function ScenesPanel() {
             await remove(modal.scene.id)
             if (useScenePlayer.getState().running?.scene.id === modal.scene.id) cancelScene()
           }}
+          onDeleted={() => addButton.current?.focus()}
           onClose={close}
         >
           A cena <strong>{modal.scene.name}</strong> será apagada de vez. Os sons continuam no Liber Azathoth.

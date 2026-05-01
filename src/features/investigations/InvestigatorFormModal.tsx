@@ -24,6 +24,8 @@ type InvestigatorFormModalProps = {
   onClose: () => void
 }
 
+type Field = 'character' | 'player' | 'sanity' | 'mythos'
+
 const asPoints = (text: string) => (/^\d{1,2}$/.test(text.trim()) ? Number(text) : null)
 
 export default function InvestigatorFormModal({ investigator, onCreate, onEdit, onClose }: InvestigatorFormModalProps) {
@@ -32,9 +34,16 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
   const [sanity, setSanity] = useState(String(investigator?.sanity ?? ''))
   const [mythos, setMythos] = useState(String(investigator?.mind.mythos ?? 0))
   const [isDead, setIsDead] = useState(investigator?.status === 'dead')
-  const [problem, setProblem] = useState<string | null>(null)
+  const [problem, setProblem] = useState<{ text: string; field?: Field } | null>(null)
   const [saving, setSaving] = useState(false)
   const id = useId()
+
+  const refuse = (field: Field, text: string) => {
+    setProblem({ field, text })
+    document.getElementById(`${id}-${field}`)?.focus()
+  }
+  const describe = (field: Field) =>
+    problem?.field === field ? { 'aria-invalid': true, 'aria-describedby': `${id}-problem` } : {}
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -43,10 +52,11 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
     const player_name = player.trim()
     const points = asPoints(sanity)
     const skill = asPoints(mythos)
-    if (character_name === '' || player_name === '') return setProblem('Preencha o nome do personagem e do jogador.')
-    if (skill === null) return setProblem('A perícia Mythos vai de 0 a 99.')
+    if (character_name === '') return refuse('character', 'Preencha o nome do personagem.')
+    if (player_name === '') return refuse('player', 'Preencha o nome do jogador.')
+    if (skill === null) return refuse('mythos', 'A perícia Mythos vai de 0 a 99.')
     if (points === null || points > maxSanity(skill)) {
-      return setProblem(`A Sanidade vai de 0 a ${maxSanity(skill)}: o máximo é 99 menos a perícia Mythos.`)
+      return refuse('sanity', `A Sanidade vai de 0 a ${maxSanity(skill)}: o máximo é 99 menos a perícia Mythos.`)
     }
 
     if (investigator) {
@@ -68,7 +78,7 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
       onClose()
     } catch (cause) {
       console.error('[Investigators]', cause)
-      setProblem('Não foi possível salvar no banco de dados. Tente de novo.')
+      setProblem({ text: 'Não foi possível salvar no banco de dados. Tente de novo.' })
       setSaving(false)
     }
   }
@@ -76,14 +86,22 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
   return (
     <Modal title={investigator ? 'Editar investigador' : 'Novo investigador'} onClose={onClose}>
       <form className="sheet-form" onSubmit={(e) => void submit(e)} noValidate>
-        <label htmlFor={`${id}-character`}>Personagem</label>
-        <input id={`${id}-character`} type="text" value={character} maxLength={NAME_MAX_LENGTH} autoComplete="off" onChange={(e) => setCharacter(e.target.value)} />
-        <label htmlFor={`${id}-player`}>Jogador</label>
-        <input id={`${id}-player`} type="text" value={player} maxLength={NAME_MAX_LENGTH} autoComplete="off" onChange={(e) => setPlayer(e.target.value)} />
-        <label htmlFor={`${id}-sanity`}>Sanidade atual</label>
-        <input id={`${id}-sanity`} type="text" inputMode="numeric" value={sanity} maxLength={2} autoComplete="off" onChange={(e) => setSanity(e.target.value)} />
-        <label htmlFor={`${id}-mythos`}>Perícia Mythos</label>
-        <input id={`${id}-mythos`} type="text" inputMode="numeric" value={mythos} maxLength={2} autoComplete="off" onChange={(e) => setMythos(e.target.value)} />
+        <div className="field">
+          <label htmlFor={`${id}-character`}>Personagem</label>
+          <input id={`${id}-character`} {...describe('character')} type="text" value={character} maxLength={NAME_MAX_LENGTH} autoComplete="off" onChange={(e) => setCharacter(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-player`}>Jogador</label>
+          <input id={`${id}-player`} {...describe('player')} type="text" value={player} maxLength={NAME_MAX_LENGTH} autoComplete="off" onChange={(e) => setPlayer(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-sanity`}>Sanidade atual</label>
+          <input id={`${id}-sanity`} {...describe('sanity')} type="text" inputMode="numeric" value={sanity} maxLength={2} autoComplete="off" onChange={(e) => setSanity(e.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-mythos`}>Perícia Mythos</label>
+          <input id={`${id}-mythos`} {...describe('mythos')} type="text" inputMode="numeric" value={mythos} maxLength={2} autoComplete="off" onChange={(e) => setMythos(e.target.value)} />
+        </div>
         <label className="sheet-check">
           <input type="checkbox" checked={isDead} onChange={(e) => setIsDead(e.target.checked)} />
           Morto
@@ -91,10 +109,10 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
         {investigator && (
           <p className="hint">Mudar a Sanidade por aqui é uma correção: não causa surto e recomeça a conta do dia.</p>
         )}
-        {problem && <p className="message is-error" role="alert">{problem}</p>}
-        <div className="sheet-actions">
+        {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.text}</p>}
+        <div className="actions">
           <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="is-primary" disabled={saving}>{investigator ? 'Salvar' : 'Cadastrar'}</button>
+          <button type="submit" className="is-primary" disabled={saving}>{investigator ? 'Salvar' : 'Cadastrar investigador'}</button>
         </div>
       </form>
     </Modal>

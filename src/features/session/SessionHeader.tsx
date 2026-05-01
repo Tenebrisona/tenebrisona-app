@@ -1,0 +1,103 @@
+import { PiCaretLeftBold, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { useAudioStore } from '../../state/audio.store'
+import { hasGroupScar } from '../../state/group-sanity'
+import { useInvestigatorsStore } from '../../state/investigators.store'
+import { isTense } from '../../state/mythos-rules'
+import { useMythosStore } from '../../state/mythos.store'
+import { MYTHOS_LABELS, THRESHOLD_LABELS } from '../../shared/game-labels'
+import { toggleVacuum } from '../mythos-meter/levels'
+import MasterVolume from '../soundboard/MasterVolume'
+import { toggleMicrophone, useVoice } from '../voice-modulator/voice'
+import { changeSessionMode } from './session-mode'
+
+type SessionHeaderProps = {
+  title: string
+  /** Back to the list of investigations. */
+  onClose: () => void
+  /** To the main menu; the investigation stays open. */
+  onExit: () => void
+  onOpenTension: () => void
+  onVolumeSaved: (isSaved: boolean) => void
+}
+
+/** A signal leaves with its state, and the focus goes to the open tab. */
+function turnOff(toggle: () => void) {
+  toggle()
+  setTimeout(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>('.session-tabs [aria-selected="true"]')?.focus()
+  })
+}
+
+/**
+ * SessionHeader — the way out and everything that changes the sound of the
+ * table. Ao Vivo has one row, whose parts never move; Preparo has room for the
+ * main menu and for what Ao Vivo shows in its columns.
+ */
+export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved }: SessionHeaderProps) {
+  const mode = useAudioStore((s) => s.sessionMode)
+  const level = useMythosStore((s) => s.level)
+  const isVacuum = useMythosStore((s) => s.isVacuum)
+  const isMicOpen = useVoice().mic === 'on'
+  const isLive = mode === 'live'
+
+  return (
+    <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
+      <button type="button" className="session-back" onClick={onClose}>
+        <PiCaretLeftBold aria-hidden="true" />Investigações
+      </button>
+      <div className="session-modes segments" role="group" aria-label="Modo da sessão">
+        <button type="button" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>Preparo</button>
+        <button type="button" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>Ao Vivo</button>
+      </div>
+      <div className="session-title">
+        <h2 className={isLive && isVacuum ? 'visually-hidden' : ''} title={title}>{title}</h2>
+        {isLive && isVacuum && <p className="session-vacuum" aria-hidden="true"><PiSpeakerSlashFill />Vácuo ativo</p>}
+      </div>
+      {!isLive && <button type="button" className="session-exit" onClick={onExit}>Menu principal</button>}
+      <p className="visually-hidden" role="status">
+        {[isVacuum && 'Vácuo ativo.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
+      </p>
+      <div className="session-state">
+        <GroupSanity />
+        {!isLive && (
+          <div className="session-signals">
+            {isVacuum && (
+              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" onClick={() => turnOff(toggleVacuum)}>
+                <PiSpeakerSlashFill aria-hidden="true" />Vácuo ativo
+              </button>
+            )}
+            {isTense({ level }) && (
+              <button type="button" className={`signal-level is-${level}`} title="Abrir a aba Tensão" onClick={onOpenTension}>
+                <PiGaugeFill aria-hidden="true" />Nível {MYTHOS_LABELS[level].numeral}
+              </button>
+            )}
+            {isMicOpen && (
+              <button type="button" className="signal-mic" title="Fechar o microfone" onClick={() => turnOff(toggleMicrophone)}>
+                <PiMicrophoneFill aria-hidden="true" />Microfone aberto
+              </button>
+            )}
+          </div>
+        )}
+        <MasterVolume onSaved={onVolumeSaved} />
+      </div>
+    </header>
+  )
+}
+
+function GroupSanity() {
+  const sanity = useInvestigatorsStore((s) => s.groupSanity)
+  const threshold = useInvestigatorsStore((s) => s.groupThreshold)
+  const mode = useInvestigatorsStore((s) => s.groupMode)
+  const isScarred = useInvestigatorsStore((s) => hasGroupScar(s.investigators))
+
+  return (
+    <div className={`session-group is-${threshold}`} role="status">
+      <p>
+        {sanity === null ? 'Ninguém em jogo' : (
+          <>{mode === 'worst' ? 'Pior' : 'Média'} <strong className="numeric">{sanity}</strong>, {THRESHOLD_LABELS[threshold]}</>
+        )}
+      </p>
+      <p className="session-scar">{isScarred && <><PiEarFill aria-hidden="true" />Cicatriz sonora</>}</p>
+    </div>
+  )
+}
