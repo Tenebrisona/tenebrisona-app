@@ -68,9 +68,27 @@
   min-height: 0;
 }
 
-.soundboard-filter {
+.soundboard-bar {
+  display: flex;
   flex: none;
-  width: 100%;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.loops-on {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  width: 9rem;
+  margin: 0;
+  color: var(--color-lamp);
+  font-size: var(--text-s);
+}
+
+.soundboard-filter {
+  flex: 1;
+  min-width: 0;
   min-height: 2.75rem;
 }
 

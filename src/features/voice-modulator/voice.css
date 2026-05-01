@@ -24,7 +24,7 @@
 }
 
 .voice-mic svg {
-  font-size: 1.25rem;
+  font-size: var(--text-xl);
 }
 
 .voice-mic-help {
