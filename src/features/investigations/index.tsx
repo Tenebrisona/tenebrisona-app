@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PiPlusBold } from 'react-icons/pi'
 import { useInvestigationStore } from './investigation.store'
-import { flushInvestigators, useInvestigatorsStore } from '../../state/investigators.store'
+import { openInvestigators } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
@@ -34,7 +34,6 @@ export default function Investigations() {
     investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation, setActive,
     filters, setFilters: change
   } = useInvestigationStore()
-  const setInvestigators = useInvestigatorsStore((s) => s.setInvestigators)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(investigations.length > 0 ? 'ready' : 'loading')
   const [modal, setModal] = useState<OpenModal | null>(null)
   const [actionError, setActionError] = useState<{ id: number; text: string } | null>(null)
@@ -127,8 +126,14 @@ export default function Investigations() {
 
   const open = (investigation: InvestigationSummary) =>
     attempt(investigation.id, `Não foi possível abrir "${investigation.title}".`, async () => {
-      await flushInvestigators() // or an old value could come back from the database
-      setInvestigators(await window.api.getInvestigators(investigation.id))
+      if (!(await openInvestigators(investigation.id))) {
+        // Not "restart the app": what is not saved is only in the memory
+        setActionError({
+          id: investigation.id,
+          text: `"${investigation.title}" não foi aberta: a última mudança nos investigadores ainda não foi salva, e abrir agora a perderia. Não feche o app e tente de novo em alguns segundos.`
+        })
+        return
+      }
       useMythosStore.getState().dispatch({ type: 'reset' })
       setActive(investigation)
     })
