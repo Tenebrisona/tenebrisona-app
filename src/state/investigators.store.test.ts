@@ -60,13 +60,28 @@ describe('investigators store', () => {
     const { mind } = investigator(1)
     const names = { player_name: 'Ana', character_name: 'Renamed' }
 
-    store().editInvestigator(1, { ...names, isDead: true })
+    store().editInvestigator(1, { ...names, isDead: true, events: [] })
     expect(investigator(1)).toMatchObject({ ...names, status: 'dead' })
     expect(store().groupSanity).toBeNull()
 
-    store().editInvestigator(1, { ...names, isDead: false })
+    store().editInvestigator(1, { ...names, isDead: false, events: [] })
     expect(investigator(1).status).toBe('insane')
     expect(investigator(1).mind).toBe(mind)
+  })
+
+  it('corrects a dead investigator in one step, without bringing them back', () => {
+    store().setInvestigators([row(1), row(2, { sanity: 10, isDead: true })])
+    const seen: (number | null)[] = []
+    const unsubscribe = useInvestigatorsStore.subscribe((state) => seen.push(state.groupSanity))
+    const { player_name, character_name } = investigator(2)
+    store().editInvestigator(2, {
+      player_name, character_name, isDead: true,
+      events: [{ type: 'mythos_changed', mythos: 5 }, { type: 'sanity_corrected', sanity: 30 }]
+    })
+    unsubscribe()
+    expect(seen).toEqual([60])
+    expect(investigator(2)).toMatchObject({ sanity: 30, status: 'dead', mind: { sanity: 30, mythos: 5 } })
+    expect(updateInvestigator).toHaveBeenCalledTimes(1)
   })
 
   it('mirrors the mind into sanity and status', () => {

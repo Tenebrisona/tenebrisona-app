@@ -1,20 +1,13 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { createMind, maxSanity, sanityReducer, statusOf } from '../../state/sanity-rules'
+import type { InvestigatorEdit } from '../../state/investigators.store'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { InvestigatorData } from '../../shared/types/ipc'
 import type { SanityEvent } from '../../shared/types/sanity.types'
 import Modal from '../../shared/ui/modal/modal'
 
 const NAME_MAX_LENGTH = 200
-
-export interface InvestigatorEdit {
-  player_name: string
-  character_name: string
-  isDead: boolean
-  /** Corrections to apply to the mind, in order. */
-  events: SanityEvent[]
-}
 
 type InvestigatorFormModalProps = {
   /** Leave it out to create a new one. */

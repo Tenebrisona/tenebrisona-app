@@ -96,13 +96,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       {modal?.kind === 'edit' && (
         <InvestigatorFormModal
           investigator={modal.investigator}
-          onEdit={({ events, ...details }) => {
-            const { id } = modal.investigator
-            // The dead do not take events, so death goes on last and comes off first
-            editInvestigator(id, { ...details, isDead: false })
-            events.forEach((event) => dispatchSanity(id, event))
-            if (details.isDead) editInvestigator(id, details)
-          }}
+          onEdit={(edit) => editInvestigator(modal.investigator.id, edit)}
           onClose={close}
         />
       )}
