@@ -53,9 +53,8 @@ export function sanityReducer(mind: Mind, event: SanityEvent): Mind {
     }
 
     case 'sanity_gained': {
-      if (!isAmount(event.amount) || phase.name === 'permanent') return mind
-      const sanity = Math.min(maxSanity(mind.mythos), mind.sanity + event.amount)
-      return sanity === mind.sanity ? mind : { ...mind, sanity }
+      if (!isAmount(event.amount) || !canGainSanity(mind)) return mind
+      return { ...mind, sanity: Math.min(maxSanity(mind.mythos), mind.sanity + event.amount) }
     }
 
     case 'sanity_corrected': {
@@ -125,6 +124,11 @@ export function statusOf(mind: Mind, isDead: boolean): Investigator['status'] {
 export function canLoseSanity(mind: Mind): boolean {
   const { name } = mind.phase
   return name !== 'bout_due' && name !== 'bout' && name !== 'permanent'
+}
+
+/** False at the maximum that the Mythos skill allows, and after permanent insanity. */
+export function canGainSanity(mind: Mind): boolean {
+  return mind.phase.name !== 'permanent' && mind.sanity < maxSanity(mind.mythos)
 }
 
 /** Indefinite insanity leaves a sonic scar until it is cured. */
