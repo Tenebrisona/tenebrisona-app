@@ -19,7 +19,8 @@ export async function loadAudio() {
   const { AudioEngine } = await import('../AudioEngine')
   const ctx = AudioEngine.ctx as unknown as FakeAudioContext
   const bus = AudioEngine.bus as unknown as Record<BusName | 'masterOutput', FakeNode>
-  // The silent source that keeps the effects awake
+  await import('../RecordedVoice')
+  // The silent sources that keep the effects awake
   const engineSources = new Set(ctx.sources)
 
   return {
