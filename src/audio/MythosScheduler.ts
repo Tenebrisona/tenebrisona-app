@@ -17,6 +17,8 @@ class Layer {
   private readonly start: (destination: AudioNode) => SoundHandle[]
   private playing: SoundHandle[] | null = null
   private stopTimer: ReturnType<typeof setTimeout> | null = null
+  /** When the fall in progress ends, in the time of the AudioContext. */
+  private silentAt = Infinity
 
   constructor(start: (destination: AudioNode) => SoundHandle[]) {
     this.start = start
@@ -27,18 +29,23 @@ class Layer {
   rise(): void {
     if (this.stopTimer !== null) clearTimeout(this.stopTimer)
     this.stopTimer = null
+    this.silentAt = Infinity
     this.playing ??= this.start(this.gain)
     rampTo(this.gain.gain, 1, RISE_SECONDS)
   }
 
+  /** A fall in progress goes on, unless this one ends sooner. */
   fall(seconds: number): void {
-    if (!this.playing) return
+    const silentAt = AudioEngine.currentTime + seconds
+    if (!this.playing || silentAt >= this.silentAt) return
+    this.silentAt = silentAt
     if (this.stopTimer !== null) clearTimeout(this.stopTimer)
     rampTo(this.gain.gain, 0, seconds)
     this.stopTimer = setTimeout(() => {
       this.playing?.forEach((sound) => sound.stop())
       this.playing = null
       this.stopTimer = null
+      this.silentAt = Infinity
     }, seconds * 1000)
   }
 }
