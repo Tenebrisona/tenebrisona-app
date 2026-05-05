@@ -7,6 +7,7 @@ type Resolution = 'success' | 'fail' | null
 
 const START_BPM = 62
 const TOP_BPM = 170
+const START_VOLUME = 0.35
 /** Dice are rarely shaken for longer; after this the tension stays at the top. */
 const RISE_SECONDS = 25
 /** The room is silent before the blow. */
@@ -17,14 +18,11 @@ const AFTERMATH_MS = 5000
 class PushSuspenseClass {
   private static instance: PushSuspenseClass
   private readonly music = new BusGate(['ambientBus', 'sfxBus'])
-  private readonly heartGain = new GainNode(AudioEngine.ctx, { gain: 0 })
   private heart: SoundHandle | null = null
   private endings: SoundHandle[] = []
   private timers: ReturnType<typeof setTimeout>[] = []
 
-  private constructor() {
-    this.heartGain.connect(AudioEngine.bus.madnessBus)
-  }
+  private constructor() {}
 
   static getInstance(): PushSuspenseClass {
     if (!PushSuspenseClass.instance) {
@@ -48,15 +46,15 @@ class PushSuspenseClass {
 
   private hold(): void {
     this.clear()
-    const heart = startHeartbeat(AudioEngine.ctx, this.heartGain, { bpm: START_BPM, breath: true })
+    const { ctx, bus, currentTime: now } = AudioEngine
+    // One for each heart: the last one may still be fading out
+    const volume = new GainNode(ctx, { gain: START_VOLUME })
+    volume.connect(bus.madnessBus)
+    volume.gain.setValueAtTime(START_VOLUME, now)
+    volume.gain.linearRampToValueAtTime(1, now + RISE_SECONDS)
+    const heart = startHeartbeat(ctx, volume, { bpm: START_BPM, breath: true })
     heart.setRate(TOP_BPM, RISE_SECONDS)
     this.heart = heart
-    // Not rampTo: it would start from the volume where the last roll ended
-    const { gain } = this.heartGain
-    const now = AudioEngine.currentTime
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(0.35, now)
-    gain.linearRampToValueAtTime(1, now + RISE_SECONDS)
     this.music.to(0.2, 1.5)
   }
 

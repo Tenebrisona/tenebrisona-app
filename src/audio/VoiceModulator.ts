@@ -1,5 +1,5 @@
 import { AudioEngine } from './AudioEngine'
-import { createVoiceChain } from './voice-chain'
+import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import type { VoiceChain } from './voice-chain'
 import { turnKnob, VOICE_PRESETS } from './voice-presets'
 import type { VoiceKnobId, VoiceParams, VoicePreset } from '../shared/types/audio.types'
@@ -20,7 +20,7 @@ const MICROPHONE: MediaTrackConstraints = {
 }
 
 export interface VoiceState {
-  /** Always what the microphone is really doing. */
+  /** What the microphone is really doing, except that 'off' comes before the short fade that closes it. */
   mic: 'off' | 'starting' | 'on' | 'failed'
   preset: VoicePreset
   /** What is heard: the preset with the knobs turned since it was chosen. */
@@ -128,10 +128,32 @@ class VoiceModulatorClass {
   }
 }
 
+/** One render block of the system, which can delay the start of the fade. */
+const FADE_MARGIN_MS = 10
+
+/**
+ * Fades the voice out, then closes the microphone. It touches only this capture,
+ * so another one can be opened meanwhile. The wait is a timer because the audio
+ * clock can be stopped, and the microphone must close anyway.
+ */
 function release({ stream, source, chain }: Capture): void {
-  chain?.close()
-  source?.disconnect()
-  stream?.getTracks().forEach((track) => track.stop())
+  const closeMicrophone = () => {
+    stream?.getTracks().forEach((track) => track.stop())
+    source?.disconnect()
+  }
+  if (!chain) {
+    closeMicrophone()
+    return
+  }
+  try {
+    chain.close()
+  } catch (error) {
+    console.error('[VoiceModulator]', error)
+    closeMicrophone()
+    chain.output.disconnect()
+    return
+  }
+  setTimeout(closeMicrophone, RELEASE_SECONDS * 1000 + FADE_MARGIN_MS)
 }
 
 export const VoiceModulator = VoiceModulatorClass.getInstance()
