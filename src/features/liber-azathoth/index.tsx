@@ -5,7 +5,7 @@ import { AssetPlayer } from '../../audio/AssetPlayer'
 import { findCompatibleMusic, harmonyLabel, relateKeys } from '../../shared/harmony'
 import { listTags } from '../../shared/tags'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
-import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
 import AssetEditorModal from './AssetEditorModal'
 import ImportBar from './ImportBar'
 import ImportNotices from './ImportNotices'
@@ -94,7 +94,7 @@ export default function Library() {
       await saveAssetVolume(asset, volume)
     } catch (cause) {
       console.error('[Library]', cause)
-      AssetPlayer.setVolume(asset.id, asset.volume)
+      AssetPlayer.setVolume(asset.id, currentVolume(asset))
       setError(`Não foi possível salvar o volume de "${asset.title}". Tente de novo.`)
     }
   }, [])
