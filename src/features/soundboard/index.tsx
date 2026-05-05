@@ -3,7 +3,7 @@ import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { clipsKey, currentVolume, saveAssetVolume, selectEffects, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
@@ -57,10 +57,12 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const [selected, setSelected] = useState<TagFilter>('all')
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
 
+  // Not on every change of the assets: dragging a volume would start it over at each step
+  const clips = clipsKey(assets)
   useEffect(() => {
-    void AssetPlayer.preload(assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice'))
+    void AssetPlayer.preload(selectEffects(useAudioStore.getState().assets))
     return () => AssetPlayer.cancelPreload()
-  }, [assets])
+  }, [clips])
 
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
@@ -104,7 +106,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     }
   }
 
-  const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
+  const oneShots = selectEffects(assets)
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)

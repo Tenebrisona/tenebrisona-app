@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Asset } from '../shared/types/investigation.types'
-import { saveAssetVolume, useAudioStore } from './audio.store'
+import { clipsKey, saveAssetVolume, selectEffects, useAudioStore } from './audio.store'
 
 const asset = (id: number, volume = 1) => ({ id, title: `A${id}`, volume, tags: ['x'] }) as Asset
 const api = {
@@ -89,4 +89,16 @@ it('keeps the newest volume when only an older step could not be saved', async (
   api.updateAsset.mockRejectedValueOnce(new Error('disk'))
   await Promise.all([saveAssetVolume(store().assets[0], 0.5), saveAssetVolume(store().assets[0], 0.4)])
   expect(volumes()).toEqual([0.4])
+})
+
+it('loads the effects again only for a new one, another type or another cut', () => {
+  const effect = { ...asset(1), type: 'sfx', start_ms: 0, end_ms: null } as Asset
+  const music = { ...asset(2), type: 'music', start_ms: 0, end_ms: null } as Asset
+  const key = clipsKey([effect, music])
+  expect(clipsKey([{ ...effect, volume: 0.2, title: 'Porta', tags: [] }, { ...music, end_ms: 9 }])).toBe(key)
+  const changes: Asset[][] = [
+    [music], [effect, { ...music, type: 'voice' }], [{ ...effect, start_ms: 5 }], [{ ...effect, end_ms: 5 }], [{ ...effect, type: 'music' }]
+  ]
+  for (const assets of changes) expect(clipsKey(assets)).not.toBe(key)
+  expect(selectEffects([effect, music])).toEqual([effect])
 })

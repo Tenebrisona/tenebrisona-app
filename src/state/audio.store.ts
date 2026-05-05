@@ -44,6 +44,16 @@ export const useAudioStore = create<AudioState>((set) => ({
   setSessionMode: (mode) => set({ sessionMode: mode })
 }))
 
+/** The sounds that are decoded into memory and play once. */
+export function selectEffects(assets: readonly Asset[]): Asset[] {
+  return assets.filter(({ type }) => type === 'sfx' || type === 'voice')
+}
+
+/** Changes only when an effect must be decoded again, and not with its volume, title or tags. */
+export function clipsKey(assets: readonly Asset[]): string {
+  return selectEffects(assets).map(({ id, type, start_ms, end_ms }) => `${id}:${type}:${start_ms}-${end_ms}`).join()
+}
+
 /** Volumes on their way to the database, by asset: what it has, and how many saves were asked for and answered. */
 const savingVolumes = new Map<number, { confirmed: number; asked: number; answered: number }>()
 
