@@ -252,6 +252,26 @@ test('R holds the pushed roll, and only then S and F answer', async () => {
   assert.equal((await tension()).isPushing, false)
 })
 
+test('holding Enter or Space on the button holds the pushed roll', async () => {
+  for (const [key, code, windowsVirtualKeyCode, text] of [['Enter', 'Enter', 13, '\r'], [' ', 'Space', 32, ' ']]) {
+    const send = (type, more) => app.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode, ...more })
+    await app.evaluate(async () => {
+      document.querySelector('.push-hold').focus()
+      const { useMythosStore } = await import('/src/state/mythos.store.ts')
+      window.pushes = []
+      window.stopPushes = useMythosStore.subscribe(({ isPushing }) => window.pushes.push(isPushing))
+    })
+    await send('keyDown', { text })
+    for (let i = 0; i < 5; i++) await send('keyDown', { text, autoRepeat: true })
+    assert.equal((await tension()).isPushing, true)
+    await send('keyUp')
+    assert.deepEqual(await app.evaluate(() => (window.stopPushes(), window.pushes)), [true], code)
+    // Another press gives up
+    await app.press(key, code, windowsVirtualKeyCode)
+    assert.equal((await tension()).isPushing, false)
+  }
+})
+
 test('choosing a bout does not start it; the button does', async () => {
   const phase = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators[0].mind.phase)
   await app.click('Walter Gilman', '.sanity-list')
