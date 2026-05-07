@@ -15,8 +15,8 @@ const electronPath = createRequire(import.meta.url)('electron')
 const OPEN_TIMEOUT = 45_000
 /** What the app does to close takes less than 1 s, even on a busy computer. */
 const CLOSE_TIMEOUT = 8000
-/** Then Chromium ends its processes: 0.5 s on a free computer, up to 27 s measured on a busy one. */
-const EXIT_TIMEOUT = 40_000
+/** Then Chromium ends its processes: 0.5 s on a free computer, more than 40 s measured on a busy one. */
+const EXIT_TIMEOUT = 60_000
 const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
@@ -259,12 +259,18 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
       writeFileSync(path, Buffer.from(data, 'base64'))
     },
     /** Closes the window the way a user does, so the app can save. Page.close would skip that. */
-    close: async () => {
+    closeWindow: async () => {
       if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid)])
       else child.kill('SIGTERM')
+      await within(CLOSE_TIMEOUT, 'The window did not close', closed)
+    },
+    close: async () => {
       try {
-        await within(CLOSE_TIMEOUT, 'The window did not close', closed)
+        await app.closeWindow()
+        const closedAt = Date.now()
         await within(EXIT_TIMEOUT, 'The window closed, but the app is still running', exited)
+        const seconds = (Date.now() - closedAt) / 1000
+        if (seconds > 5) console.warn(`The window closed, but the app took ${seconds.toFixed(1)} s more to end`)
       } catch (error) {
         kill(child)
         throw error
