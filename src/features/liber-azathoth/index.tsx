@@ -42,6 +42,8 @@ export default function Library() {
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
   const [removing, setRemoving] = useState<Asset | null>(null)
+  /** The list may only have the found sound after the search is cleared, one render later. */
+  const isRevealing = useRef(false)
   const listRef = useRef<HTMLUListElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -70,6 +72,7 @@ export default function Library() {
   const reveal = (asset: Asset) => {
     if (filterSounds([asset], active).length === 0) setFilters(NO_FILTERS)
     setMatchId(null)
+    isRevealing.current = true
     setFound({ id: asset.id })
   }
 
@@ -77,7 +80,8 @@ export default function Library() {
   const focusTools = () => requestAnimationFrame(() => (searchRef.current ?? fileRef.current)?.focus())
 
   useEffect(() => {
-    if (!found) return
+    if (!found || !isRevealing.current || query !== filters.query) return
+    isRevealing.current = false
     const list = listRef.current
     const row = list?.querySelector<HTMLElement>(`[data-sound="${found.id}"]`)
     if (!list || !row) return
@@ -86,7 +90,7 @@ export default function Library() {
     list.scrollTop += top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2
     row.scrollIntoView({ block: 'nearest' })
     row.querySelector<HTMLElement>('.library-row-actions button')?.focus({ preventScroll: true })
-  }, [found])
+  }, [found, query, filters.query])
 
   const changeVolume = useCallback(async (asset: Asset, volume: number) => {
     AssetPlayer.setVolume(asset.id, volume)
