@@ -137,6 +137,7 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 | Abaixo de 10 | `--sanity-abyss`, "no abismo", com borda própria |
 | Mythos I / II / III | seleção neutra / `--mythos-2` / `--mythos-3`, sempre com o numeral |
 | Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
+| Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
 | Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
 | Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
 | Erro e destruição | `--danger-*` |
