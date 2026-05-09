@@ -220,7 +220,11 @@
   gap: var(--space-1);
 }
 
-:is(.playlist-strip, .scene-strip) {
+.playlist-strip {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.scene-strip {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
@@ -328,10 +332,20 @@
   transition: none;
 }
 
-/* Só aqui quatro por linha deixam ler o nome da que toca */
-@media (min-width: 100rem) {
-  .playlist-strip {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+/* Quatro por linha em uma janela média: o nome da que toca ganha a linha inteira, e o ícone desce para a do andamento */
+@media (min-width: 75.01rem) and (max-width: 100rem) and (min-height: 43.01rem) {
+  .playlist-strip > [aria-pressed='true'] {
+    column-gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+
+  .playlist-strip > [aria-pressed='true'] > svg {
+    grid-row: 2;
+  }
+
+  .playlist-strip > [aria-pressed='true'] > .strip-name {
+    grid-column: 1 / -1;
+    font-size: var(--text-s);
   }
 }
 
