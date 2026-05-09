@@ -102,12 +102,8 @@ before(async () => {
       await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[0], position: 0 })
       await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[3], position: 1 })
     }
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS, PEOPLE, SCENES, PLAYLISTS)
-  await sleep(2500)
-  // On a busy computer the opening takes longer, and a click only hurries it
-  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
+  await app.reload()
   await app.click('Investigações')
   await app.click('Abrir Os Sonhos na Casa da Bruxa')
   await app.click('Ao Vivo', '.session-modes')

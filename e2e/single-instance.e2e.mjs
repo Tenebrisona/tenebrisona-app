@@ -25,3 +25,15 @@ test('a second copy closes and the first keeps working', async () => {
   assert.deepEqual(await app.evaluate(() => window.api.getAllAssets()), [])
   await app.close()
 })
+
+test('the app opens again as soon as its window closes', async () => {
+  const data = join(dir, 'again')
+  // Chromium can take many seconds to end the old processes, and they must not stop the new ones
+  for (let i = 0; i < 3; i++) {
+    const old = await launchApp(data)
+    await old.closeWindow()
+    app = await launchApp(data)
+    assert.deepEqual(await app.evaluate(() => window.api.getAllAssets()), [])
+    await app.close()
+  }
+})

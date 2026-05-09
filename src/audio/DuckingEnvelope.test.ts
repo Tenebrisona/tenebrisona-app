@@ -69,6 +69,15 @@ describe('DuckingEnvelope', () => {
     expect(param.at(2.45)).toBeCloseTo(0.15)
   })
 
+  it('can end the hold earlier, without a jump', () => {
+    duckAt(1, 10)
+    param.now = 2
+    envelope.holdOnlyUntil(2, 4)
+    expect(param.at(2)).toBeCloseTo(0.15)
+    expect(param.at(3.9)).toBeCloseTo(0.15)
+    expect(param.at(4.8)).toBeCloseTo(1)
+  })
+
   it('comes back at once when released', () => {
     duckAt(1, 10)
     param.now = 2
