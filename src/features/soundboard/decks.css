@@ -242,7 +242,7 @@
   grid-template-columns: auto minmax(0, 1fr);
   align-content: center;
   align-items: center;
-  column-gap: var(--space-2);
+  gap: 0 var(--space-2);
   min-width: 0;
   padding: 0 var(--space-2);
   overflow: hidden;
@@ -330,6 +330,23 @@
 
 :root[data-motion='reduced'] .scene-progress {
   transition: none;
+}
+
+/* Quatro por linha em uma janela média: o nome da que toca ganha a linha inteira, e o ícone desce para a do andamento */
+@media (min-width: 75.01rem) and (max-width: 100rem) and (min-height: 43.01rem) {
+  .playlist-strip > [aria-pressed='true'] {
+    column-gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+
+  .playlist-strip > [aria-pressed='true'] > svg {
+    grid-row: 2;
+  }
+
+  .playlist-strip > [aria-pressed='true'] > .strip-name {
+    grid-column: 1 / -1;
+    font-size: var(--text-s);
+  }
 }
 
 /* Janela alta: quatro linhas por painel */

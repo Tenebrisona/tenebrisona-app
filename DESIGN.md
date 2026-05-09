@@ -137,6 +137,7 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 | Abaixo de 10 | `--sanity-abyss`, "no abismo", com borda própria |
 | Mythos I / II / III | seleção neutra / `--mythos-2` / `--mythos-3`, sempre com o numeral |
 | Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
+| Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
 | Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
 | Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
 | Erro e destruição | `--danger-*` |
@@ -168,7 +169,7 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 
 - Espaços `--space-1` a `--space-6`: apertado dentro do grupo, folgado entre grupos.
 - O módulo ocupa a janela, menos o console de baixo. Nada passa da largura; só listas rolam.
-- **Preparo:** abas, um assunto por vez. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda.
+- **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda.
 - Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
 - Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel.
 

@@ -44,14 +44,42 @@ export const useAudioStore = create<AudioState>((set) => ({
   setSessionMode: (mode) => set({ sessionMode: mode })
 }))
 
-/** Applies the volume at once and takes it back if it could not be saved. */
-export async function saveAssetVolume({ id, volume: previous }: Asset, volume: number): Promise<void> {
+/** The sounds that are decoded into memory and play once. */
+export function selectEffects(assets: readonly Asset[]): Asset[] {
+  return assets.filter(({ type }) => type === 'sfx' || type === 'voice')
+}
+
+/** Changes only when an effect must be decoded again, and not with its volume, title or tags. */
+export function clipsKey(assets: readonly Asset[]): string {
+  return selectEffects(assets).map(({ id, type, start_ms, end_ms }) => `${id}:${type}:${start_ms}-${end_ms}`).join()
+}
+
+/** Volumes on their way to the database, by asset: what it has, and how many saves were asked for and answered. */
+const savingVolumes = new Map<number, { confirmed: number; asked: number; answered: number }>()
+
+export function currentVolume({ id, volume }: Asset): number {
+  return useAudioStore.getState().assets.find((asset) => asset.id === id)?.volume ?? volume
+}
+
+/**
+ * Applies the volume at once. If the newest one cannot be saved, goes back to the
+ * last that was, and rejects. During a drag, only the newest matters.
+ */
+export async function saveAssetVolume(asset: Asset, volume: number): Promise<void> {
+  const { id } = asset
   const { updateAsset } = useAudioStore.getState()
+  const saving = savingVolumes.get(id) ?? { confirmed: currentVolume(asset), asked: 0, answered: 0 }
+  savingVolumes.set(id, saving)
+  const turn = ++saving.asked
   updateAsset(id, { volume })
   try {
     await window.api.updateAsset(id, { volume })
+    saving.confirmed = volume
   } catch (error) {
-    updateAsset(id, { volume: previous })
+    if (turn < saving.asked) return
+    updateAsset(id, { volume: saving.confirmed })
     throw error
+  } finally {
+    if (++saving.answered === saving.asked) savingVolumes.delete(id)
   }
 }

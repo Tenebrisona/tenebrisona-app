@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Asset } from '../shared/types/investigation.types'
-import { saveAssetVolume, useAudioStore } from './audio.store'
+import { clipsKey, saveAssetVolume, selectEffects, useAudioStore } from './audio.store'
 
 const asset = (id: number, volume = 1) => ({ id, title: `A${id}`, volume, tags: ['x'] }) as Asset
 const api = {
@@ -69,4 +69,36 @@ it('takes the volume back when it cannot be saved, and tells the screen', async 
   api.updateAsset.mockRejectedValueOnce(new Error('disk'))
   await expect(saveAssetVolume(asset(1, 0.7), 0.2)).rejects.toThrow('disk')
   expect(volumes()).toEqual([0.7, 1])
+})
+
+it('goes back to the last volume that was saved, not to a step of the drag', async () => {
+  useAudioStore.setState({ assets: [asset(1, 0.7)] })
+  // Each step of a drag is saved before the answer to the last one
+  const drag = (volume: number) => saveAssetVolume(store().assets[0], volume)
+  api.updateAsset.mockResolvedValueOnce().mockRejectedValue(new Error('disk'))
+  const results = await Promise.allSettled([drag(0.6), drag(0.5), drag(0.4)])
+  expect(volumes()).toEqual([0.6])
+  expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+
+  await expect(drag(0.3)).rejects.toThrow('disk')
+  expect(volumes()).toEqual([0.6])
+})
+
+it('keeps the newest volume when only an older step could not be saved', async () => {
+  useAudioStore.setState({ assets: [asset(1, 0.7)] })
+  api.updateAsset.mockRejectedValueOnce(new Error('disk'))
+  await Promise.all([saveAssetVolume(store().assets[0], 0.5), saveAssetVolume(store().assets[0], 0.4)])
+  expect(volumes()).toEqual([0.4])
+})
+
+it('loads the effects again only for a new one, another type or another cut', () => {
+  const effect = { ...asset(1), type: 'sfx', start_ms: 0, end_ms: null } as Asset
+  const music = { ...asset(2), type: 'music', start_ms: 0, end_ms: null } as Asset
+  const key = clipsKey([effect, music])
+  expect(clipsKey([{ ...effect, volume: 0.2, title: 'Porta', tags: [] }, { ...music, end_ms: 9 }])).toBe(key)
+  const changes: Asset[][] = [
+    [music], [effect, { ...music, type: 'voice' }], [{ ...effect, start_ms: 5 }], [{ ...effect, end_ms: 5 }], [{ ...effect, type: 'music' }]
+  ]
+  for (const assets of changes) expect(clipsKey(assets)).not.toBe(key)
+  expect(selectEffects([effect, music])).toEqual([effect])
 })

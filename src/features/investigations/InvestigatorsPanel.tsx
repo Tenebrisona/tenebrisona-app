@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { PiPlusBold, PiWarningFill } from 'react-icons/pi'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import { canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { InvestigatorData } from '../../shared/types/ipc'
@@ -96,13 +96,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       {modal?.kind === 'edit' && (
         <InvestigatorFormModal
           investigator={modal.investigator}
-          onEdit={({ events, ...details }) => {
-            const { id } = modal.investigator
-            // The dead do not take events, so death goes on last and comes off first
-            editInvestigator(id, { ...details, isDead: false })
-            events.forEach((event) => dispatchSanity(id, event))
-            if (details.isDead) editInvestigator(id, details)
-          }}
+          onEdit={(edit) => editInvestigator(modal.investigator.id, edit)}
           onClose={close}
         />
       )}
@@ -160,7 +154,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
       <div className="sheet-buttons">
         <button type="button" aria-label={`${name} perde 1`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
         <button type="button" aria-label={`${name} perde 5`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
-        <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || sanity === 0 || sanity >= max} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
+        <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
         <button type="button" className="sheet-edit" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
         <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
       </div>

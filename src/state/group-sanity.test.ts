@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { groupSanity, hasGroupScar, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
+import { activeBouts, groupSanity, hasGroupScar, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -84,6 +84,16 @@ describe('groupSanity', () => {
       threshold: 'normal'
     })
   })
+})
+
+it('lists who is in a bout now, without the dead', () => {
+  const bout = { kind: 'paranoia', rounds: 3 } as const
+  const inBout = mind(40, { name: 'bout', insanity: { type: 'indefinite' }, bout })
+  const due = mind(40, { name: 'bout_due', insanity: { type: 'indefinite' } })
+  expect(activeBouts([
+    { id: 1, status: 'alive', mind: mind(60) }, { id: 2, status: 'insane', mind: inBout },
+    { id: 3, status: 'dead', mind: inBout }, { id: 4, status: 'insane', mind: due }
+  ])).toEqual(new Map([[2, bout]]))
 })
 
 describe('hasGroupScar', () => {

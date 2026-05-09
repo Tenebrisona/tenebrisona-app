@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import type { MouseEvent } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { boutFromRoll, rollD10 } from '../../state/bout-table'
 import { BOUT_LABELS, describeBout } from '../../shared/game-labels'
@@ -35,20 +36,24 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
     // The button that decided is about to go away, and would take the focus with it
     box.current?.focus()
   }
+  /** One button takes the place of the other: a double click would undo what its first click did. */
+  const decideOnClick = (e: MouseEvent, event: SanityEvent) => {
+    if (e.detail <= 1) decide(event)
+  }
   const isTemporary = phase.name === 'latent' && phase.insanity.type === 'temporary'
 
   return (
     <div ref={box} className="bout-controls" role="group" aria-label={`Surto de ${name}`} tabIndex={-1}>
       {phase.name === 'int_check' && (
         <>
-          <button type="button" className="is-urgent" onClick={() => decide({ type: 'int_check_passed', hours: rollD10() })}>
+          <button type="button" className="is-urgent" onClick={(e) => decideOnClick(e, { type: 'int_check_passed', hours: rollD10() })}>
             INT passou
           </button>
-          <button type="button" className="is-urgent" onClick={() => decide({ type: 'int_check_failed' })}>INT falhou</button>
+          <button type="button" className="is-urgent" onClick={(e) => decideOnClick(e, { type: 'int_check_failed' })}>INT falhou</button>
         </>
       )}
       {phase.name === 'bout' && (
-        <button type="button" className="bout-end" onClick={() => decide({ type: 'bout_ended' })}>
+        <button type="button" className="bout-end" onClick={(e) => decideOnClick(e, { type: 'bout_ended' })}>
           Encerrar o surto{mode === 'live' && `: ${describeBout(phase.bout)}`}
         </button>
       )}
@@ -68,7 +73,7 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
           <button
             type="button"
             className={phase.name === 'bout_due' ? 'is-urgent' : ''}
-            onClick={() => decide({ type: 'bout_started', kind: chosen || boutFromRoll(rollD10()), rounds: rollD10() })}
+            onClick={(e) => decideOnClick(e, { type: 'bout_started', kind: chosen || boutFromRoll(rollD10()), rounds: rollD10() })}
           >
             Iniciar surto
           </button>

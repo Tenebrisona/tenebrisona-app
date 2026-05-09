@@ -7,19 +7,30 @@ import { createSceneRunner } from '../../state/scene-runner'
 import type { RunningScene, StepTiming } from '../../state/scene-runner'
 import { stepAccepts } from '../../state/scene-rules'
 import type { Asset, Scene, SceneStep } from '../../shared/types/investigation.types'
+import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 
 interface ScenePlayerState {
   running: RunningScene | null
-  /** What went wrong in the last scene. The other steps go on. */
-  error: string | null
+  /** What went wrong in the last scene. The other steps go on. Read it with `sceneError`. */
+  error: { investigationId: number; text: string } | null
 }
 
 export const useScenePlayer = create<ScenePlayerState>(() => ({ running: null, error: null }))
 
-function fail(message: string, cause?: unknown): void {
-  console.error('[ScenePlayer]', message, cause)
-  useScenePlayer.setState({ error: message })
+/** A sound may fail after another investigation was opened, and there it means nothing. */
+export function sceneError({ error }: ScenePlayerState, investigationId: number | undefined): string | null {
+  return error && error.investigationId === investigationId ? error.text : null
+}
+
+export function useSceneError(): string | null {
+  const investigationId = useInvestigationStore((s) => s.activeInvestigation?.id)
+  return useScenePlayer((s) => sceneError(s, investigationId))
+}
+
+function fail(scene: Scene, text: string, cause?: unknown): void {
+  console.error('[ScenePlayer]', text, cause)
+  useScenePlayer.setState({ error: { investigationId: scene.investigation_id, text } })
 }
 
 const findAsset = (id: number) => useAudioStore.getState().assets.find((asset) => asset.id === id)
@@ -28,26 +39,26 @@ let isStoppingAll = false
 /** A canceled scene must not leave the table in the silence that it made. */
 let hasMadeVacuum = false
 
-function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming): void {
+function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: Scene): void {
   if (kind === 'loop_stop') return AssetPlayer.stopLoop(asset.id)
   const playing = kind === 'effect' ? AssetPlayer.fire(asset, timing) : AssetPlayer.startLoop(asset)
   playing.catch((cause: unknown) =>
-    fail(`A cena não conseguiu tocar "${asset.title}". O arquivo pode ter sido movido.`, cause)
+    fail(scene, `A cena não conseguiu tocar "${asset.title}". O arquivo pode ter sido movido.`, cause)
   )
 }
 
-function perform(step: SceneStep, timing: StepTiming): void {
+function perform(step: SceneStep, timing: StepTiming, scene: Scene): void {
   const { dispatch } = useMythosStore.getState()
   switch (step.kind) {
     case 'effect':
     case 'loop_start':
     case 'loop_stop': {
       const asset = findAsset(step.asset_id)
-      if (!asset) return fail('Um dos sons da cena não está mais na biblioteca.')
+      if (!asset) return fail(scene, 'Um dos sons da cena não está mais na biblioteca.')
       if (!stepAccepts(step.kind, asset.type)) {
-        return fail(`"${asset.title}" mudou de tipo na biblioteca. Edite a cena no Preparo.`)
+        return fail(scene, `"${asset.title}" mudou de tipo na biblioteca. Edite a cena no Preparo.`)
       }
-      return performOnAsset(step.kind, asset, timing)
+      return performOnAsset(step.kind, asset, timing, scene)
     }
     case 'stop_all':
       isStoppingAll = true
@@ -93,7 +104,7 @@ export const cancelScene = runner.cancel
 /** Starts a scene, or cancels it if it is already running. */
 export function toggleScene(scene: Scene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id) return cancelScene()
-  runner.start(scene).catch((cause: unknown) => fail(`Não foi possível iniciar a cena "${scene.name}".`, cause))
+  runner.start(scene).catch((cause: unknown) => fail(scene, `Não foi possível iniciar a cena "${scene.name}".`, cause))
 }
 
 // The button that stops every sound must not leave a scene that starts others

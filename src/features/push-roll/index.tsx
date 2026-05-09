@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import type { PointerEvent } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
 import { PiArrowDownBold, PiArrowUpBold, PiXBold } from 'react-icons/pi'
 import { useMythosStore } from '../../state/mythos.store'
 import type { PushResult } from '../../state/mythos-rules'
@@ -63,6 +63,14 @@ export default function PushRoll() {
     if (result) finish(result)
   }
 
+  const toggle = () => dispatch(isPushing ? { type: 'push_ended', result: null } : { type: 'push_started' })
+  /** On the way down, like the pointer and R: a held key repeats, and each repeat would be a click. */
+  const pressKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    e.preventDefault()
+    if (!e.repeat) toggle()
+  }
+
   return (
     <section ref={section} className={`push-roll ${isPushing ? 'is-held' : ''}`} aria-label="Forçar a Rolagem">
       <button
@@ -90,9 +98,10 @@ export default function PushRoll() {
           startY.current = null
           setAim(null)
         }}
-        // Only the keyboard: with the pointer, `detail` counts the clicks
+        onKeyDown={pressKey}
+        // Only a screen reader: with the pointer, `detail` counts the clicks
         onClick={(e) => {
-          if (e.detail === 0) dispatch(isPushing ? { type: 'push_ended', result: null } : { type: 'push_started' })
+          if (e.detail === 0) toggle()
         }}
       >
         <span className="push-title">Forçar a Rolagem</span>{' '}

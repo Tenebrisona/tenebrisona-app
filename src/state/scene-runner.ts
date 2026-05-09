@@ -19,7 +19,7 @@ interface SceneRunnerOptions {
   now: () => number
   /** Resolves when the clock is running. */
   prepare: (scene: Scene) => Promise<void>
-  perform: (step: SceneStep, timing: StepTiming) => void
+  perform: (step: SceneStep, timing: StepTiming, scene: Scene) => void
   /** Null when no scene is running. */
   onChange: (running: RunningScene | null) => void
   onStart: (scene: Scene) => void
@@ -67,7 +67,7 @@ export function createSceneRunner({ now, prepare, perform, onChange, onStart, on
         onChange(running)
       }
       for (const index of due) {
-        perform(run.steps[index], { at: startedAt + run.times[index], signal })
+        perform(run.steps[index], { at: startedAt + run.times[index], signal }, scene)
         // A step may have led to a cancel
         if (signal.aborted) return
       }

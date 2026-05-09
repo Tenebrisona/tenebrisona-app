@@ -3,7 +3,7 @@ import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { clipsKey, currentVolume, saveAssetVolume, selectEffects, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
@@ -16,7 +16,7 @@ import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
 import PlaylistStrip from './PlaylistStrip'
 import SceneStrip from './SceneStrip'
-import { useScenePlayer } from './scene-player'
+import { useSceneError } from './scene-player'
 import DeckTabs from './DeckTabs'
 import type { DeckId } from './DeckTabs'
 import Notices from './Notices'
@@ -52,15 +52,17 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const scenesStatus = useScenesStore((s) => s.status)
   const hasScenes = useScenesStore((s) => s.scenes.length > 0)
   const hasPlaylists = usePlaylistsStore((s) => s.playlists.length > 0)
-  const sceneError = useScenePlayer((s) => s.error)
+  const sceneError = useSceneError()
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
 
+  // Not on every change of the assets: dragging a volume would start it over at each step
+  const clips = clipsKey(assets)
   useEffect(() => {
-    void AssetPlayer.preload(assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice'))
+    void AssetPlayer.preload(selectEffects(useAudioStore.getState().assets))
     return () => AssetPlayer.cancelPreload()
-  }, [assets])
+  }, [clips])
 
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
@@ -99,12 +101,12 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
       await saveAssetVolume(asset, volume)
     } catch (cause) {
       console.error('[Soundboard]', cause)
-      AssetPlayer.setVolume(asset.id, asset.volume)
+      AssetPlayer.setVolume(asset.id, currentVolume(asset))
       setError(`Não foi possível salvar o volume de "${asset.title}".`)
     }
   }
 
-  const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
+  const oneShots = selectEffects(assets)
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)

@@ -3,7 +3,7 @@ import { SessionAudio } from '../../audio/SessionAudio'
 import type { SessionSoundState } from '../../audio/SessionAudio'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
-import { hasGroupScar } from '../../state/group-sanity'
+import { activeBouts, hasGroupScar } from '../../state/group-sanity'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { groupEvents, tensionEvents } from './recorder'
 import type { RecordedEvent } from './recorder'
@@ -11,11 +11,10 @@ import type { RecordedEvent } from './recorder'
 function soundState(): SessionSoundState {
   const { investigators, groupThreshold } = useInvestigatorsStore.getState()
   const { level, isVacuum, isPushing, lastPush } = useMythosStore.getState()
-  const alive = investigators.filter(({ status }) => status !== 'dead')
   return {
     threshold: groupThreshold,
     isScarred: hasGroupScar(investigators),
-    bouts: new Map(alive.flatMap(({ id, mind: { phase } }) => (phase.name === 'bout' ? [[id, phase.bout] as const] : []))),
+    bouts: activeBouts(investigators),
     level,
     isVacuum,
     isPushing,
