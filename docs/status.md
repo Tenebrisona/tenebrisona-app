@@ -34,13 +34,38 @@
 - [x] BPM e tom (1.2): automáticos ao importar, com correção à mão e sugestão de músicas que combinam no Preparo
 - [x] Playlists e Sequenciador de Cenas (1.3), com migração 10 (`e2e/scenes.e2e.mjs`)
 
-**Próximo:** passada de frontend na branch `feat/ui-polish-pass` (contrato em `DESIGN.md`, diagnóstico, 5 telas em paralelo, auditoria final).
-**Depois:** Fase 6 (cobertura em `wt/coverage`, revisão, `dist:win`).
+## Fase 6 (interface e revisão)
+
+- [x] Contrato visual em `PRODUCT.md` e `DESIGN.md`, com tokens e Source Sans 3 (`868ebfe`)
+- [x] As cinco telas refeitas e conferidas em 800x600 e 1280x720; Ao Vivo com lugares fixos (`e2e/cockpit.e2e.mjs`)
+- [x] E2E que travava: com a janela oculta e em silêncio, o Chromium dispara timers uma vez por minuto. Atrasava também as cenas; corrigido em `3bfc3bf`
+- [x] Revisões de bugs, áudio, regras e interface, com os achados corrigidos (`wt/fix-audio`, `wt/fix-ui`)
+- [ ] `dist:win` e o teste manual abaixo
+
+`node e2e/screens.mjs <pasta>` captura todas as telas. `TENEBRISONA_PORT` permite rodar duas cópias do projeto.
+
+## Decisões
+
+- O Vácuo também cala as falas gravadas; só a voz ao vivo e o zumbido continuam.
+- Com uma mudança de investigador por salvar, nenhuma investigação abre: reler o banco a perderia.
+- O investigador escolhido no Ao Vivo continua escolhido mesmo fora de jogo, para a perda não ir a outra pessoa.
+- Soltar o botão de Forçar a Rolagem mantém o suspense; os botões, o sinal no cabeçalho ou "Parar tudo" encerram.
+- O Ao Vivo não tem botão de saída: sai-se pelo Preparo, para um clique perdido não encerrar a sessão.
+- O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
+- O clarão do letreiro e a névoa da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
+
+## Para você decidir
+
+- Os atalhos de uma tecla não podem ser desligados (WCAG 2.1.4, nível A). Exige uma opção nova em Configurações.
+- A música não abaixa quando o Guardião fala ao microfone. Não estava nos requisitos.
+- Não há como desfazer uma perda de Sanidade; hoje se corrige com "Ganhar" ou "Editar".
 
 ## Ainda quebrado
 
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
+- Interface (P2 e P3): no Ao Vivo em 800x600, nomes longos de investigadores aparecem cortados na lista (inteiros no bloco de perda); o cabeçalho do Preparo usa duas linhas abaixo de 1248 px; um nível de tensão muito curto fica sem numeral na linha do tempo.
+- Os tempos por nível na linha do tempo incluem as pausas da sessão.
 - Se o arquivo original for movido, é preciso importar de novo.
 - BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
 
@@ -50,6 +75,14 @@
 
 ## Teste manual no Windows
 
-- Exportar a linha do tempo pela janela do Windows (os testes simulam a janela).
-- Ouvir as mudanças de Sanidade, o Vácuo e a voz com microfone real (os testes usam um simulado).
-- Tocar sons, fechar o app logo em seguida e conferir que os eventos aparecem no banco.
+Nada abaixo foi verificado: os testes usam janela, microfone e saída de som simulados.
+
+1. `npm run dist:win`: instalar, abrir, importar um som, fechar, reabrir e desinstalar.
+2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
+3. Arrastar arquivos do Explorador para o Liber Azathoth.
+4. Ouvir: faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
+5. Microfone real: as quatro vozes, sem microfonia; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto.
+6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
+7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
+8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.
+9. Percorrer Preparo e Ao Vivo com o Narrador.
