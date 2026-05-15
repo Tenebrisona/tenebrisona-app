@@ -172,12 +172,13 @@ for (const [width, height] of SIZES) {
     await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
     await app.waitForText('Microfone aberto')
     await check('microphone')
-    const { background, text } = await app.evaluate(() => {
+    const microphone = () => app.evaluate(() => {
       const button = document.querySelector('.voice-mic')
       return { background: getComputedStyle(button).backgroundColor, text: button.innerText }
     })
-    assert.equal(background, 'rgb(184, 50, 31)')
-    assert.match(text, /Microfone aberto/)
+    assert.match((await microphone()).text, /Microfone aberto/)
+    // The color arrives with a transition
+    await waitFor(async () => (await microphone()).background === 'rgb(184, 50, 31)', 'the color of the open microphone', 2000)
     await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.stop())
 
     await app.press('F1', 'F1', 112)
@@ -203,6 +204,21 @@ for (const [width, height] of SIZES) {
     assert.deepEqual(await moved(), [])
   })
 }
+
+test('Ao Vivo has no way out, and a double click on Preparo does not leave', async () => {
+  const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].map((button) => button.innerText.trim()))
+  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo'])
+  const point = await app.evaluate(() => {
+    const { x, y, width, height } = document.querySelector('.session-modes button').getBoundingClientRect()
+    return { x: x + width / 2, y: y + height / 2 }
+  })
+  await app.clickAt(point)
+  await app.clickAt(point)
+  await sleep(300)
+  assert.deepEqual((await header()).slice(0, 4), ['Preparo', 'Ao Vivo', 'Investigações', 'Menu principal'])
+  await app.click('Ao Vivo', '.session-modes')
+  await app.waitForText('Walter Gilman')
+})
 
 test('the shortcuts work with their deck hidden and the focus in a select', async () => {
   await setSize(800, 600)

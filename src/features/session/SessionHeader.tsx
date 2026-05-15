@@ -31,9 +31,9 @@ function turnOff(action: () => void) {
 }
 
 /**
- * SessionHeader — the way out and everything that changes the sound of the
- * table. Ao Vivo has one row, whose parts never move; Preparo has room for the
- * main menu and for what Ao Vivo shows in its columns.
+ * SessionHeader — the mode and everything that changes the sound of the table.
+ * Ao Vivo has one row, whose parts never move; Preparo has the ways out and
+ * what Ao Vivo shows in its columns.
  */
 export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved }: SessionHeaderProps) {
   const mode = useAudioStore((s) => s.sessionMode)
@@ -45,9 +45,6 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
 
   return (
     <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
-      <button type="button" className="session-back" onClick={onClose}>
-        <PiCaretLeftBold aria-hidden="true" />Investigações
-      </button>
       <div className="session-modes segments" role="group" aria-label="Modo da sessão">
         <button type="button" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>Preparo</button>
         <button type="button" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>Ao Vivo</button>
@@ -56,7 +53,16 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         <h2 className={isLive && isVacuum ? 'visually-hidden' : ''} title={title}>{title}</h2>
         {isLive && isVacuum && <p className="session-vacuum" aria-hidden="true"><PiSpeakerSlashFill />Vácuo ativo</p>}
       </div>
-      {!isLive && <button type="button" className="session-exit" onClick={onExit}>Menu principal</button>}
+      {/* Not in Ao Vivo, where a stray click would end the session. After the modes, so that a
+          double click on Preparo does not land on it */}
+      {!isLive && (
+        <div className="session-exits">
+          <button type="button" className="session-back" onClick={onClose}>
+            <PiCaretLeftBold aria-hidden="true" />Investigações
+          </button>
+          <button type="button" onClick={onExit}>Menu principal</button>
+        </div>
+      )}
       <p className="visually-hidden" role="status">
         {[isVacuum && 'Vácuo ativo.', isPushing && 'Rolagem ativa.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
       </p>
@@ -65,23 +71,23 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         {!isLive && (
           <div className="session-signals">
             {isVacuum && (
-              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" onClick={() => turnOff(toggleVacuum)}>
+              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" aria-label="Vácuo ativo: desligar" onClick={() => turnOff(toggleVacuum)}>
                 <PiSpeakerSlashFill aria-hidden="true" />Vácuo ativo
               </button>
             )}
             {/* Never with the Vácuo, whose place it takes */}
             {isPushing && (
-              <button type="button" className="signal-push" title="Desistir da rolagem" onClick={() => turnOff(giveUpRoll)}>
+              <button type="button" className="signal-push" title="Desistir da rolagem" aria-label="Rolagem ativa: desistir" onClick={() => turnOff(giveUpRoll)}>
                 <PiDiceFiveFill aria-hidden="true" />Rolagem ativa
               </button>
             )}
             {isTense({ level }) && (
-              <button type="button" className={`signal-level is-${level}`} title="Abrir a aba Tensão" onClick={onOpenTension}>
+              <button type="button" className={`signal-level is-${level}`} title="Abrir a aba Tensão" aria-label={`Nível ${MYTHOS_LABELS[level].numeral}: abrir a aba Tensão`} onClick={onOpenTension}>
                 <PiGaugeFill aria-hidden="true" />Nível {MYTHOS_LABELS[level].numeral}
               </button>
             )}
             {isMicOpen && (
-              <button type="button" className="signal-mic" title="Fechar o microfone" onClick={() => turnOff(toggleMicrophone)}>
+              <button type="button" className="signal-mic" title="Fechar o microfone" aria-label="Microfone aberto: fechar" onClick={() => turnOff(toggleMicrophone)}>
                 <PiMicrophoneFill aria-hidden="true" />Microfone aberto
               </button>
             )}
