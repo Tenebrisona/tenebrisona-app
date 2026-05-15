@@ -1,6 +1,6 @@
 # 0002. Estado de jogo como máquina de estados explícita
 
-**Status:** aceito. Sanidade e surtos implementados; o nível do Mythos ainda não
+**Status:** aceito e implementado
 
 ## Contexto
 
