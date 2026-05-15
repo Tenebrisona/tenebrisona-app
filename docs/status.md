@@ -40,7 +40,8 @@
 - [x] As cinco telas refeitas e conferidas em 800x600 e 1280x720; Ao Vivo com lugares fixos (`e2e/cockpit.e2e.mjs`)
 - [x] E2E que travava: com a janela oculta e em silêncio, o Chromium dispara timers uma vez por minuto. Atrasava também as cenas; corrigido em `3bfc3bf`
 - [x] Revisões de bugs, áudio, regras e interface, com os achados corrigidos (`wt/fix-audio`, `wt/fix-ui`)
-- [ ] `dist:win` e o teste manual abaixo
+- [x] `dist:win` gera o instalador e a versão portátil. O app empacotado (`win-unpacked`) abriu, gravou, releu o banco e tocou um som
+- [ ] Instalar e fazer o teste manual abaixo
 
 `node e2e/screens.mjs <pasta>` captura todas as telas. `TENEBRISONA_PORT` permite rodar duas cópias do projeto.
 
@@ -58,6 +59,7 @@
 
 - Os atalhos de uma tecla não podem ser desligados (WCAG 2.1.4, nível A). Exige uma opção nova em Configurações.
 - A música não abaixa quando o Guardião fala ao microfone. Não estava nos requisitos.
+- O instalador sai como `tenebrisona-app` 0.0.0, sem assinatura. Trocar o nome do produto muda a pasta dos dados, então exige migrar o banco.
 - Não há como desfazer uma perda de Sanidade; hoje se corrige com "Ganhar" ou "Editar".
 
 ## Ainda quebrado
@@ -75,9 +77,9 @@
 
 ## Teste manual no Windows
 
-Nada abaixo foi verificado: os testes usam janela, microfone e saída de som simulados.
+Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, e rodam sem som.
 
-1. `npm run dist:win`: instalar, abrir, importar um som, fechar, reabrir e desinstalar.
+1. `npm run dist:win`: instalar `dist/tenebrisona-app Setup 0.0.0.exe`, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
 4. Ouvir: faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
