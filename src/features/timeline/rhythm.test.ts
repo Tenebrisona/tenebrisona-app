@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTimeline, splitSittings } from '../../shared/timeline'
 import type { SessionEventType } from '../../shared/types/investigation.types'
-import { closestEvent, formatDuration, hasChart, readRhythm, summarize, timeTicks } from './rhythm'
+import { closestEvent, formatDuration, hasChart, hasRoomAbove, readRhythm, summarize, timeTicks } from './rhythm'
 
 type Row = [minute: number, type: SessionEventType, payload?: object]
 
@@ -105,4 +105,29 @@ it('finds the event closest to the cursor', () => {
   expect([0, 0.2, 0.7, 1].map((position) => at(position))).toEqual([0, 1, 6, 7])
   // Of two at the same moment, both are shown; the search may stop at either
   expect([3, 4]).toContain(at(0.5))
+})
+
+describe('hasRoomAbove', () => {
+  const span = (from: number, to: number, level: number) => ({ from, to, level })
+
+  it('gives a numeral to a short peak between lower levels', () => {
+    const peak = span(0.5, 0.501, 3)
+    expect(hasRoomAbove([span(0, 0.5, 1), peak, span(0.501, 1, 2)], peak)).toBe(true)
+  })
+
+  it('gives none to a short stretch beside a higher level, or below it', () => {
+    const step = span(0.5, 0.501, 2)
+    expect(hasRoomAbove([span(0, 0.5, 1), step, span(0.501, 1, 3)], step)).toBe(false)
+    const valley = span(0.5, 0.501, 1)
+    expect(hasRoomAbove([span(0, 0.5, 2), valley, span(0.501, 1, 2)], valley)).toBe(false)
+  })
+
+  it('gives none to peaks as high and too close to each other', () => {
+    const at = (second: number) => [span(0, 0.5, 1), span(0.5, 0.501, 3), span(0.501, second, 1), span(second, second + 0.001, 3), span(second + 0.001, 1, 1)]
+    for (const [second, expected] of [[0.51, false], [0.6, true]] as const) {
+      const levels = at(second)
+      expect(hasRoomAbove(levels, levels[1])).toBe(expected)
+      expect(hasRoomAbove(levels, levels[3])).toBe(expected)
+    }
+  })
 })

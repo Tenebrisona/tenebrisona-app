@@ -60,6 +60,19 @@ export function readRhythm(sitting: Sitting): Rhythm {
   return rhythm
 }
 
+/** What a numeral takes to each side, with some air, in the narrowest chart. */
+const NUMERAL_REACH = 0.025
+
+/**
+ * Whether the numeral of a level fits above it, centered, even if the stretch is
+ * narrower than the text: nothing as high may be close enough to touch it.
+ */
+export const hasRoomAbove = (levels: LevelSpan[], span: LevelSpan): boolean => {
+  const center = (span.from + span.to) / 2
+  return !levels.some((other) =>
+    other !== span && other.level >= span.level && other.to > center - NUMERAL_REACH && other.from < center + NUMERAL_REACH)
+}
+
 /** A sitting with no length, or with sounds only, has no curve to draw. */
 export const hasChart = ({ start, end }: Sitting, { levels, losses, bouts }: Rhythm) =>
   end > start && levels.length + losses.length + bouts.length > 0

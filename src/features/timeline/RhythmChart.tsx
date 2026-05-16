@@ -3,8 +3,11 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { PiSpiralBold } from 'react-icons/pi'
 import { EVENT_KIND_LABELS, formatClock, formatDay, formatTime, LEVEL_NUMERALS as NUMERALS } from '../../shared/timeline'
 import type { Sitting, TimelineEvent } from '../../shared/timeline'
-import { closestEvent, positionOf, timeTicks } from './rhythm'
+import { closestEvent, hasRoomAbove, positionOf, timeTicks } from './rhythm'
 import type { LevelSpan, Rhythm } from './rhythm'
+
+/** A numeral at the very start or end of the plot stays inside it. */
+const shiftOf = ({ from, to }: LevelSpan) => ((from + to) / 2 < 0.02 ? 0 : (from + to) / 2 > 0.98 ? 1 : 0.5)
 
 const percent = (value: number) => `${value * 100}%`
 /** Events closer than this to the one under the cursor are read together. */
@@ -115,11 +118,16 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
               <path className="rhythm-steps" d={steps} />
             </svg>
           )}
-          {levels.map(({ from, to, level }) => (
-            <span key={from} style={{ left: percent(from), width: percent(to - from), bottom: percent(level / 3) }}>
-              <b><i>Nível</i> {NUMERALS[level]}</b>
-            </span>
-          ))}
+          {levels.map((span) => {
+            const { from, to, level } = span
+            const shift = hasRoomAbove(levels, span) ? `translateX(${percent(-shiftOf(span))})` : undefined
+            return (
+              <span key={from} style={{ left: percent(from), width: percent(to - from), bottom: percent(level / 3) }}>
+                <b><i>Nível</i> {NUMERALS[level]}</b>
+                {shift && <b className="rhythm-peak" style={{ transform: shift }}>{NUMERALS[level]}</b>}
+              </span>
+            )
+          })}
         </div>
         {bouts.length > 0 && (
           <div className="rhythm-bouts">
