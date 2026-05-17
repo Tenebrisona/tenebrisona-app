@@ -69,8 +69,9 @@ export async function waitFor(check, message, timeout = 10_000) {
   throw new Error(`Timed out: ${message}`, { cause: last })
 }
 
-export async function launchApp(dataDir, options) {
-  const child = spawnApp(dataDir)
+/** `saveTo` is the folder where the save window of the system leaves its files, without opening. */
+export async function launchApp(dataDir, { saveTo, ...options } = {}) {
+  const child = spawnApp(dataDir, saveTo)
   try {
     return await within(90_000, 'The app did not open in 90 s', connect(child, options))
   } catch (error) {
@@ -80,14 +81,14 @@ export async function launchApp(dataDir, options) {
   }
 }
 
-function spawnApp(dataDir) {
+function spawnApp(dataDir, saveTo) {
   return spawn(
     electronPath,
-    [root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
+    ['--require', join(import.meta.dirname, 'main-process.cjs'), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
       // Another window over the app must not stop its frames; the app itself keeps its timers on time
       '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
-    { cwd: root, env: { ...process.env, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] }
+    { cwd: root, env: { ...process.env, NODE_ENV: 'development', ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }) }, stdio: ['ignore', 'pipe', 'pipe'] }
   )
 }
 
@@ -253,6 +254,12 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
         return node !== null
       }, selector), `field ${selector}`)
       await send('Input.insertText', { text: String(value) })
+    },
+    /** Gives files to a file input, as its window does. */
+    chooseFiles: async (selector, files) => {
+      const { result } = await send('Runtime.evaluate', { expression: `document.querySelector(${JSON.stringify(selector)})` })
+      if (!result.objectId) throw new Error(`No file input ${selector}`)
+      await send('DOM.setFileInputFiles', { objectId: result.objectId, files })
     },
     screenshot: async (path) => {
       const { data } = await send('Page.captureScreenshot', { format: 'png' })
