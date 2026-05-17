@@ -31,11 +31,11 @@ export function togglePlaylist(id: number): void {
       const playlist = usePlaylistsStore.getState().playlists.find((item) => item.id === id)
       return playlist && toPlayable(playlist, useAudioStore.getState().assets)
     },
-    onTrack: (asset, playlist) => {
+    onTrack: (asset, playlist, askedAt) => {
       // The music goes on after the Keeper leaves, but then there is no session to record it in
       if (investigationId === null || useInvestigationStore.getState().activeInvestigation?.id !== investigationId) return
       const payload = { assetId: asset.id, title: asset.title, playlist: playlist.name }
-      useSessionLogStore.getState().addEntry(investigationId, 'track_played', payload)
+      useSessionLogStore.getState().addEntry(investigationId, 'track_played', payload, askedAt)
     }
   })
 }

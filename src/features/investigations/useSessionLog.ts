@@ -14,9 +14,9 @@ export function useSessionLog() {
   const addEntry = useSessionLogStore((s) => s.addEntry)
 
   const log = useCallback(
-    (eventType: SessionEventType, payload?: object) => {
+    (eventType: SessionEventType, payload?: object, at?: Date) => {
       if (!activeInvestigation) return
-      addEntry(activeInvestigation.id, eventType, payload)
+      addEntry(activeInvestigation.id, eventType, payload, at)
     },
     [activeInvestigation, addEntry]
   )

@@ -32,7 +32,8 @@ export interface PlaylistState {
 export interface PlaylistSource {
   /** The playlist as it is now, so that edits count from the next track on. Undefined keeps the last one. */
   read: () => PlayablePlaylist | undefined
-  onTrack: (asset: Asset, playlist: PlayablePlaylist) => void
+  /** Called once the track is heard. `askedAt` is from before it loaded. */
+  onTrack: (asset: Asset, playlist: PlayablePlaylist, askedAt: Date) => void
 }
 
 /** PlaylistPlayer — plays the tracks of one playlist in order. The end of each track starts the next one. */
@@ -96,6 +97,7 @@ class PlaylistPlayerClass {
     const { itemId, asset } = track
     const playback: PlaylistPlayback = { playlistId: id, name, itemId, index, asset }
     const run = ++this.run
+    const askedAt = new Date()
     this.update({ ...this.state, playback })
 
     const fail = (cause?: unknown) => {
@@ -114,7 +116,7 @@ class PlaylistPlayerClass {
       this.advance(playback)
     }).then(
       (hasStarted) => {
-        if (hasStarted && run === this.run && this.playlist) this.source?.onTrack(asset, this.playlist)
+        if (hasStarted && run === this.run && this.playlist) this.source?.onTrack(asset, this.playlist, askedAt)
       },
       (cause: unknown) => {
         if (run === this.run) fail(cause)
