@@ -5,8 +5,14 @@ import { FakeExternalSource, FakeSource, levelBetween, pathsBetween } from './te
 
 class FakeTrack extends EventTarget {
   isLive = true
+  readonly listeners = new Set<unknown>()
   stop(): void {
     this.isLive = false
+  }
+  override addEventListener(type: string, listener: EventListener, options?: AddEventListenerOptions): void {
+    super.addEventListener(type, listener, options)
+    this.listeners.add(listener)
+    options?.signal?.addEventListener('abort', () => this.listeners.delete(listener))
   }
 }
 
@@ -72,6 +78,13 @@ it('releases the microphone and every source when it stops', async () => {
   voice.stop()
   expect(mic()).toBe('off')
   expectClosed()
+})
+
+it('leaves no listener on a closed microphone, because it would keep the voice chain in memory', async () => {
+  await open()
+  expect(tracks[0].listeners.size).toBe(1)
+  voice.stop()
+  expect(tracks[0].listeners.size).toBe(0)
 })
 
 it('keeps the microphone connected until the fade is over', async () => {
