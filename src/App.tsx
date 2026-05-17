@@ -17,7 +17,7 @@ import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
-import { usePlayingIds } from './audio/usePlayingIds.ts';
+import { useIsPlaying } from './audio/usePlayingIds.ts';
 import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators } from './state/investigators.store.ts';
@@ -58,7 +58,7 @@ function App() {
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
   // O suspense de uma rolagem também é som, mas não vem da biblioteca
-  const isAnythingPlaying = usePlayingIds().size > 0 || isPushing;
+  const isAnythingPlaying = useIsPlaying() || isPushing;
 
   const isReduced = useMotionStore(selectIsReduced);
   const [scene] = useState(() => new Scene({ isQuick: sessionStorage.getItem(INTRO_SEEN_KEY) !== null }));
@@ -100,8 +100,11 @@ function App() {
     };
   }, [scene, isIntroPlaying]);
 
-  const masterVolume = useVolumeStore((s) => s.master);
-  useEffect(() => AudioEngine.setMasterVolume(masterVolume), [masterVolume]);
+  // Fora do estado do React: arrastar o volume renderizaria a tela inteira a cada passo
+  useEffect(() => {
+    AudioEngine.setMasterVolume(useVolumeStore.getState().master);
+    return useVolumeStore.subscribe(({ master }) => AudioEngine.setMasterVolume(master));
+  }, []);
 
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
