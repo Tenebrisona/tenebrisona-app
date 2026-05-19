@@ -13,7 +13,8 @@ interface SessionLogState {
   /** Set while the last attempt to save failed; the events stay in `pending`. */
   saveError: string | null
 
-  addEntry: (investigationId: number, eventType: SessionEventType, payload?: object) => void
+  /** `at` is for what is only known to have happened later, as a sound that had to load first. */
+  addEntry: (investigationId: number, eventType: SessionEventType, payload?: object, at?: Date) => void
   /** Saves every pending event. Resolves to false if some could not be saved. */
   flush: () => Promise<boolean>
   /** Drops the events of a deleted investigation: the database refuses them, and they would block the others. */
@@ -50,13 +51,13 @@ export const useSessionLogStore = create<SessionLogState>((set, get) => {
     pending: [],
     saveError: null,
 
-    addEntry: (investigationId, eventType, payload) => {
+    addEntry: (investigationId, eventType, payload, at = new Date()) => {
       const entry: SessionLogInput = {
         investigation_id: investigationId,
         event_type: eventType,
         payload_json: payload ? JSON.stringify(payload) : null,
         // Taken here: events wait in memory before they are saved
-        timestamp: new Date().toISOString()
+        timestamp: at.toISOString()
       }
       set((state) => ({ pending: [...state.pending, entry] }))
       // While a save keeps failing, the retry timer sets the pace
