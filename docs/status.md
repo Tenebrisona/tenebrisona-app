@@ -41,6 +41,7 @@
 - [x] E2E que travava: com a janela oculta e em silêncio, o Chromium dispara timers uma vez por minuto. Atrasava também as cenas; corrigido em `3bfc3bf`
 - [x] A noite inteira de um Guardião só pela interface, do banco vazio ao app reaberto (`e2e/flow.e2e.mjs`)
 - [x] Revisões de bugs, áudio, regras e interface, com os achados corrigidos (`wt/fix-audio`, `wt/fix-ui`)
+- [x] Desempenho medido no Ao Vivo cheio: uma tecla de efeito renderiza 80 componentes (eram 194) e um passo do volume geral, 4 (eram 95); fechar o microfone libera a cadeia de voz (1,75 MB por vez)
 - [x] `dist:win` gera o instalador e a versão portátil. O app empacotado (`win-unpacked`) abriu, gravou, releu o banco e tocou um som
 - [ ] Instalar e fazer o teste manual abaixo
 
@@ -68,6 +69,7 @@
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
 - Interface (P2 e P3): no Ao Vivo em 800x600, nomes de investigadores com mais de duas linhas aparecem cortados na lista (inteiros no bloco de perda); o cabeçalho do Preparo usa duas linhas abaixo de 1248 px; na linha do tempo, picos de tensão vizinhos demais para o numeral ficam sem ele.
+- Cada início de loop deixa cerca de 0,1 MB na memória: o Chromium não libera o nó de áudio. Trezentos inícios somaram 29 MB.
 - Os tempos por nível na linha do tempo incluem as pausas da sessão.
 - Se o arquivo original for movido, é preciso importar de novo.
 - BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
