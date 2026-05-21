@@ -32,6 +32,8 @@ interface Capture {
   stream: MediaStream | null
   source: MediaStreamAudioSourceNode | null
   chain: VoiceChain | null
+  /** Aborted when the capture is released, to let go of its tracks. */
+  released: AbortController
 }
 
 /**
@@ -65,7 +67,7 @@ class VoiceModulatorClass {
   /** Does nothing if the microphone is already open or opening. */
   async start(): Promise<void> {
     if (this.capture) return
-    const capture: Capture = { stream: null, source: null, chain: null }
+    const capture: Capture = { stream: null, source: null, chain: null, released: new AbortController() }
     this.capture = capture
     this.update({ mic: 'starting' })
     try {
@@ -79,10 +81,11 @@ class VoiceModulatorClass {
         return
       }
       for (const track of stream.getTracks()) {
-        // The device was unplugged or taken by the system
+        // The device was unplugged or taken by the system. Chromium never frees a microphone node,
+        // nor its tracks: a listener left on one would keep the whole voice chain in memory
         track.addEventListener('ended', () => {
           if (this.capture === capture) this.close('failed')
-        })
+        }, { signal: capture.released.signal })
       }
       capture.source = AudioEngine.ctx.createMediaStreamSource(stream)
       capture.chain = createVoiceChain(AudioEngine.ctx, this.state.params)
@@ -136,7 +139,8 @@ const FADE_MARGIN_MS = 10
  * so another one can be opened meanwhile. The wait is a timer because the audio
  * clock can be stopped, and the microphone must close anyway.
  */
-function release({ stream, source, chain }: Capture): void {
+function release({ stream, source, chain, released }: Capture): void {
+  released.abort()
   const closeMicrophone = () => {
     stream?.getTracks().forEach((track) => track.stop())
     source?.disconnect()
