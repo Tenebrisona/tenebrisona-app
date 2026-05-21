@@ -1,0 +1,26 @@
+{
+  "name": "Tenebrisona",
+  "build": {
+    "dockerfile": "../Dockerfile.ci",
+    "context": "..",
+    "target": "dev"
+  },
+  "workspaceFolder": "/workspaces/tenebrisona",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/tenebrisona,type=bind",
+  "mounts": [
+    "source=tenebrisona-node-modules-${devcontainerId},target=/workspaces/tenebrisona/node_modules,type=volume",
+    "source=tenebrisona-dist-${devcontainerId},target=/workspaces/tenebrisona/dist,type=volume",
+    "source=tenebrisona-dist-react-${devcontainerId},target=/workspaces/tenebrisona/dist-react,type=volume",
+    "source=tenebrisona-dist-electron-${devcontainerId},target=/workspaces/tenebrisona/dist-electron,type=volume",
+    "source=tenebrisona-npm-cache,target=/home/node/.npm,type=volume"
+  ],
+  "init": true,
+  "runArgs": ["--shm-size=1g"],
+  "remoteUser": "node",
+  "postCreateCommand": "npm ci && node node_modules/electron/install.js",
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "editorconfig.editorconfig"]
+    }
+  }
+}

@@ -1,0 +1,58 @@
+# Linux image for checks, E2E, Linux packaging and the dev container.
+# The Node version matches .nvmrc.
+FROM node:24.20.0-bookworm-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e AS base
+# Named volumes copy the ownership of these folders, so they must exist and belong to `node`
+RUN mkdir -p /app /out /home/node/.npm /home/node/.cache/electron /home/node/.cache/electron-builder \
+  && chown -R node:node /app /out /home/node
+WORKDIR /app
+USER node
+
+FROM base AS deps
+# .npmrc turns install scripts off and must be there before `npm ci`
+COPY --chown=node:node package.json package-lock.json .npmrc ./
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000,gid=1000 npm ci
+
+# The source is copied, never mounted: Linux build output stays out of the host folder
+FROM deps AS checks
+COPY --chown=node:node . .
+CMD ["sh", "-c", "npm run typecheck && npm run lint && npm run test && npm run build && npm run transpile:electron"]
+
+# Libraries that Electron needs, a virtual display, software GL and a paced null audio sink
+FROM base AS system
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends \
+    ca-certificates xvfb xauth pulseaudio fonts-dejavu-core fonts-liberation \
+    libasound2 libasound2-plugins libatk-bridge2.0-0 libatk1.0-0 libatspi2.0-0 libcairo2 libcups2 \
+    libdbus-1-3 libdrm2 libegl1 libgbm1 libgl1 libgl1-mesa-dri libglib2.0-0 libgtk-3-0 libnss3 \
+    libpango-1.0-0 libx11-xcb1 libxcomposite1 libxdamage1 libxfixes3 libxkbcommon0 libxrandr2 \
+    libxshmfence1 libxss1 libxtst6 \
+  && rm -rf /var/lib/apt/lists/*
+# Electron cannot set up its sandbox inside an unprivileged container, and e2e/driver.mjs passes no
+# --no-sandbox. Electron reads this variable and adds the switch itself. The container, running as a
+# non-root user and without `privileged`, is the isolation; the app only loads the local project.
+ENV ELECTRON_DISABLE_SANDBOX=1 \
+  LIBGL_ALWAYS_SOFTWARE=1
+USER node
+
+# The E2E suite has never run on Linux: this image is prepared for it, not proven
+FROM system AS e2e
+COPY --from=checks --chown=node:node /app /app
+# The Electron binary is not downloaded by `npm ci`
+RUN node node_modules/electron/install.js
+ENV E2E_SHOTS=/out/shots TENEBRISONA_PORT=6799
+CMD ["bash", "-c", "set -euo pipefail; mkdir -p \"$E2E_SHOTS\"; pulseaudio --start --exit-idle-time=-1; xvfb-run -a -s '-screen 0 1920x1080x24' npm run e2e 2>&1 | tee /out/e2e.log"]
+
+FROM checks AS package-linux
+CMD ["sh", "-c", "npm run dist:linux -- --publish never && cp dist/*.AppImage /out/"]
+
+FROM system AS dev
+USER root
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends git \
+  && rm -rf /var/lib/apt/lists/*
+# Mount points of the dev container volumes, owned by `node`
+RUN cd /home/node && mkdir -p /workspaces/tenebrisona/node_modules /workspaces/tenebrisona/dist \
+    /workspaces/tenebrisona/dist-react /workspaces/tenebrisona/dist-electron \
+  && chown -R node:node /workspaces
+USER node
