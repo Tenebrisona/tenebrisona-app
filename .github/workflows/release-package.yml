@@ -1,0 +1,100 @@
+name: Release package
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: package (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: linux
+            os: ubuntu-24.04
+          - target: win
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # A tag can point to a commit that CI never saw
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test
+      # --publish never: electron-builder would otherwise try to publish on a tag by itself.
+      # bash, because PowerShell can swallow the "--".
+      - name: Build installer
+        shell: bash
+        env:
+          CSC_LINK: ${{ matrix.target == 'win' && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.target == 'win' && secrets.CSC_KEY_PASSWORD || '' }}
+        run: |
+          # Without a certificate the variables must be absent, not empty
+          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
+          npm run dist:${{ matrix.target }} -- --publish never
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tenebrisona-${{ matrix.target }}
+          path: |
+            dist/*.exe
+            dist/*.AppImage
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
+
+  draft-release:
+    name: draft release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          pattern: tenebrisona-*
+          merge-multiple: true
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # gh does not refuse a second draft with the same tag
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $GITHUB_REF_NAME already exists"
+            exit 1
+          fi
+          # GitHub renames files with spaces, and the checksums must match what people download
+          for f in dist/*' '*; do
+            if [ -e "$f" ]; then mv -- "$f" "${f// /.}"; fi
+          done
+          (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
+          cat > notes.md <<'NOTES'
+          Pacotes gerados pelo CI. Revise antes de publicar.
+
+          - Sem certificado de assinatura configurado, o instalador sai **sem assinatura** e o
+            Windows SmartScreen avisa que o editor é desconhecido ("Mais informações" > "Executar assim mesmo").
+          - A versão no nome dos arquivos vem do `package.json`, não da tag.
+          - O pacote Linux (AppImage) nunca foi testado à mão.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
+            --title "$GITHUB_REF_NAME" --notes-file notes.md

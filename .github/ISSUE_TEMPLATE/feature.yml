@@ -1,0 +1,21 @@
+name: Ideia ou melhoria
+description: Algo novo ou um comportamento diferente
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: Que momento da mesa isso resolve
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Como deveria funcionar
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Módulo relacionado
+      placeholder: 1.1 a 2.5 (ver docs/product/), se houver
