@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  distortionCurve, distortionGains, echoFeedback, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio, SPEECH_LEVEL
+  distortionCurve, distortionGains, echoFeedback, GATE_FLOOR, gateCurve, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio, SPEECH_LEVEL
 } from './voice-dsp'
 
 const SAMPLE_RATE = 48_000
@@ -92,6 +92,14 @@ describe('distortion', () => {
     expect(at(SPEECH_LEVEL)).toBeCloseTo(SPEECH_LEVEL, 3)
     expect(at(1)).toBeLessThanOrEqual(1)
   })
+})
+
+it('the gate is closed for the hiss, open for a whisper, and flat above it', () => {
+  const curve = gateCurve()
+  const at = (db: number) => curve[Math.round(((10 ** (db / 20) + 1) / 2) * (curve.length - 1))]
+  expect(at(-Infinity)).toBeCloseTo(GATE_FLOOR)
+  expect(at(-62)).toBeCloseTo(GATE_FLOOR)
+  for (const db of [-48, -40, -20, 0]) expect(at(db)).toBe(1)
 })
 
 it('echoes always die out', () => {

@@ -27,11 +27,15 @@ export interface VoiceState {
   params: VoiceParams
 }
 
+/** Samples that the meter reads: 43 ms at 48 kHz. */
+const METER_SIZE = 2048
+
 /** The one capture of the microphone, from the request until its tracks stop. */
 interface Capture {
   stream: MediaStream | null
   source: MediaStreamAudioSourceNode | null
   chain: VoiceChain | null
+  meter: AnalyserNode | null
   /** Aborted when the capture is released, to let go of its tracks. */
   released: AbortController
 }
@@ -49,6 +53,8 @@ class VoiceModulatorClass {
   private capture: Capture | null = null
   private state: VoiceState = { mic: 'off', preset: VOICE_PRESETS[0], params: VOICE_PRESETS[0].params }
   private listeners = new Set<() => void>()
+  private volume = 1
+  private readonly samples = new Float32Array(METER_SIZE)
 
   static getInstance(): VoiceModulatorClass {
     if (!VoiceModulatorClass.instance) {
@@ -67,7 +73,7 @@ class VoiceModulatorClass {
   /** Does nothing if the microphone is already open or opening. */
   async start(): Promise<void> {
     if (this.capture) return
-    const capture: Capture = { stream: null, source: null, chain: null, released: new AbortController() }
+    const capture: Capture = { stream: null, source: null, chain: null, meter: null, released: new AbortController() }
     this.capture = capture
     this.update({ mic: 'starting' })
     try {
@@ -88,7 +94,9 @@ class VoiceModulatorClass {
         }, { signal: capture.released.signal })
       }
       capture.source = AudioEngine.ctx.createMediaStreamSource(stream)
-      capture.chain = createVoiceChain(AudioEngine.ctx, this.state.params)
+      capture.chain = createVoiceChain(AudioEngine.ctx, this.state.params, this.volume)
+      capture.meter = new AnalyserNode(AudioEngine.ctx, { fftSize: METER_SIZE })
+      capture.source.connect(capture.meter)
       capture.source.connect(capture.chain.input)
       capture.chain.output.connect(AudioEngine.bus.voiceBus)
       this.update({ mic: 'on' })
@@ -101,6 +109,20 @@ class VoiceModulatorClass {
   stop(): void {
     if (this.capture) this.close('off')
     else if (this.state.mic !== 'off') this.update({ mic: 'off' })
+  }
+
+  /** The same for every voice. 1 is the level of the music. */
+  setVolume(volume: number): void {
+    this.volume = volume
+    this.capture?.chain?.setVolume(volume)
+  }
+
+  /** What the microphone gives now, before any change, in dB below full scale. -Infinity when closed or silent. */
+  readInputDb(): number {
+    const meter = this.capture?.meter
+    if (!meter) return -Infinity
+    meter.getFloatTimeDomainData(this.samples)
+    return 10 * Math.log10(this.samples.reduce((sum, x) => sum + x * x, 0) / METER_SIZE)
   }
 
   /** Also puts the knobs back where the preset has them. */

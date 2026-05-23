@@ -23,6 +23,8 @@ export interface VoiceParams {
   echoSpread?: number
   /** Bubbles per second. Without it, the voice is out of the water. */
   bubbleRate?: number
+  /** Gain that makes up for what the effects take, so that every voice is as loud as the others. */
+  level?: number
 }
 
 export type VoiceKnobId = 'pitchShift' | 'reverbAmount' | 'bubbleRate'

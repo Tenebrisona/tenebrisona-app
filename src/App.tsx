@@ -17,6 +17,7 @@ import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { VoiceModulator } from './audio/VoiceModulator.ts';
 import { useIsPlaying } from './audio/usePlayingIds.ts';
 import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
@@ -102,8 +103,12 @@ function App() {
 
   // Fora do estado do React: arrastar o volume renderizaria a tela inteira a cada passo
   useEffect(() => {
-    AudioEngine.setMasterVolume(useVolumeStore.getState().master);
-    return useVolumeStore.subscribe(({ master }) => AudioEngine.setMasterVolume(master));
+    const apply = ({ master, voice }: { master: number; voice: number }) => {
+      AudioEngine.setMasterVolume(master);
+      VoiceModulator.setVolume(voice);
+    };
+    apply(useVolumeStore.getState());
+    return useVolumeStore.subscribe(apply);
   }, []);
 
   useEffect(() => window.api.onBeforeClose(async () => {

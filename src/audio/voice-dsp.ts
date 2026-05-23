@@ -2,12 +2,18 @@
 export const GRAIN_SECONDS = 0.05
 
 const CURVE_SAMPLES = 4097
+/** Fine enough for the opening of the gate, close to zero. */
+const GATE_POINTS = 16_385
 const MAX_DRIVE = 10
 /** Below this the curve is practically a straight line. */
 const MIN_DISTORTION = 0.02
 /** Speech at this level leaves the distortion as loud as it entered, in every preset. */
 export const SPEECH_LEVEL = 0.25
 const MAX_FEEDBACK = 0.65
+/** Average level of a microphone where the gate opens: about -56 dB, under a whisper and over its hiss. */
+const GATE_OPENS = 0.0015
+/** The hiss stays, 20 dB down: total silence between two words sounds like a fault. */
+export const GATE_FLOOR = 0.1
 
 export const pitchRatio = (semitones: number): number => 2 ** (semitones / 12)
 
@@ -41,6 +47,24 @@ export function grainTables(length: number): Float32Array<ArrayBuffer>[] {
   const b = position(0.5)
   return [a, b, level(a), level(b)]
 }
+
+/**
+ * From the average level to the gain of the gate. It is flat above the opening,
+ * so the voice itself is never modulated.
+ */
+export function gateCurve(): Float32Array<ArrayBuffer> {
+  const curve = new Float32Array(GATE_POINTS)
+  const center = (GATE_POINTS - 1) / 2
+  for (let i = 0; i < GATE_POINTS; i++) {
+    const level = Math.max(0, i - center) / center
+    const open = Math.min(1, Math.max(0, level / GATE_OPENS - 1))
+    curve[i] = GATE_FLOOR + (1 - GATE_FLOOR) * open
+  }
+  return curve
+}
+
+/** Full-wave rectifier. */
+export const rectifierCurve = (): Float32Array<ArrayBuffer> => Float32Array.of(1, 0, 1)
 
 /** An odd number of points puts one exactly at zero: silence in, silence out. */
 export function distortionCurve(): Float32Array<ArrayBuffer> {

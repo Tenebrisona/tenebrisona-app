@@ -85,6 +85,49 @@ test('a 440 Hz tone comes out at the pitch of each preset', async () => {
   }
 })
 
+/** Syllables of a sawtooth, at the level of speech in a microphone without the processing of calls. */
+const speak = (params, db, volume) => app.evaluate(async ({ params, db, volume }) => {
+  const { createVoiceChain } = await import('/src/audio/voice-chain.ts')
+  const ctx = new OfflineAudioContext(2, 4 * 48_000, 48_000)
+  const chain = createVoiceChain(ctx, params, volume)
+  const voice = new OscillatorNode(ctx, { type: 'sawtooth', frequency: 140 })
+  // A sawtooth is 4.8 dB under its peak, and the syllables take about 4 dB more
+  const gain = new GainNode(ctx, { gain: 0 })
+  for (let time = 0; time < 4; time += 0.25) gain.gain.setTargetAtTime(10 ** ((db + 8.8) / 20), time, 0.02).setTargetAtTime(0, time + 0.15, 0.02)
+  voice.connect(gain).connect(chain.input)
+  voice.start()
+  chain.output.connect(ctx.destination)
+  const samples = (await ctx.startRendering()).getChannelData(0).slice(48_000)
+  // JSON has no -Infinity
+  return Math.max(-200, 10 * Math.log10(samples.reduce((sum, x) => sum + x * x, 0) / samples.length))
+}, { params, db, volume })
+
+test('speech from a weak microphone comes out loud, and about the same in every voice', async () => {
+  const levels = []
+  for (const { name, params } of presets) {
+    const [low, normal, loud] = [await speak(params, -50), await speak(params, -40), await speak(params, -25)]
+    console.log(`  ${name}: ${low.toFixed(1)}, ${normal.toFixed(1)} and ${loud.toFixed(1)} dB for speech at -50, -40 and -25 dB`)
+    assert.ok(normal > -24, `${name} comes out at ${normal} dB`)
+    assert.ok(loud - low < 14, `${name}: ${loud - low} dB between a low and a loud voice`)
+    levels.push(normal)
+  }
+  assert.ok(Math.max(...levels) - Math.min(...levels) < 5, `from ${Math.min(...levels)} to ${Math.max(...levels)} dB`)
+})
+
+test('the hiss of the pauses is not raised with the voice', async () => {
+  for (const { name, params } of presets) {
+    const hiss = await speak(params, -66)
+    assert.ok(hiss < -50, `${name}: ${hiss} dB`)
+  }
+})
+
+test('the volume of the voice goes from silence to 400%', async () => {
+  const { params } = presets[0]
+  const normal = await speak(params, -40, 1)
+  assert.ok(Math.abs((await speak(params, -40, 4)) - normal - 12) < 0.5)
+  assert.equal(await speak(params, -40, 0), -200)
+})
+
 test('silence comes out silent in every preset', async () => {
   for (const { name, params } of presets) {
     const [left, right] = await render({ params, amplitude: 0 })
@@ -241,4 +284,49 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
     assert.ok(peak < 0.001, `${name} with the microphone closed: ${peak}`)
   }
   await waitFor(() => app.problems.length === 0, `no problems in the page: ${app.problems.join('\n')}`, 500)
+})
+
+test('the panel shows what the microphone gives, says when nothing comes, and keeps the volume of the voice', async () => {
+  // A microphone at -40 dB that can be cut
+  await app.evaluate(async () => {
+    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+    const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
+    VoiceModulator.stop()
+    const { ctx } = AudioEngine
+    navigator.mediaDevices.getUserMedia = async () => {
+      const microphone = ctx.createMediaStreamDestination()
+      window.micLevel = new GainNode(ctx, { gain: 0.014 })
+      const tone = new OscillatorNode(ctx, { frequency: 300 })
+      tone.connect(window.micLevel).connect(microphone)
+      tone.start()
+      return microphone.stream
+    }
+  })
+  const bar = () => app.evaluate(() => new DOMMatrix(getComputedStyle(document.querySelector('.mic-meter span')).transform).a)
+  const isDead = () => app.evaluate(() => document.querySelector('.voice-panel .message.is-warning') !== null)
+  if (await app.evaluate(() => document.querySelector('.voice-panel.is-prep') === null)) {
+    await app.click('Preparo', '.session-modes')
+    await app.click('Voz', '.session-tabs')
+  }
+  assert.equal(await bar(), 0)
+  await app.click('Abrir o microfone')
+  await waitFor(async () => Math.abs((await bar()) - 0.45) < 0.05, 'the meter to show -40 dB')
+  assert.equal(await isDead(), false)
+  for (const [width, height] of [[800, 600], [1280, 720]]) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(300)
+    await shot(`voice-level-${width}`)
+  }
+
+  await app.evaluate(() => { window.micLevel.gain.value = 0 })
+  await waitFor(isDead, 'the notice of a microphone without sound')
+  await shot('voice-dead')
+  await app.evaluate(() => { window.micLevel.gain.value = 0.014 })
+  await waitFor(async () => !(await isDead()), 'the notice to leave')
+
+  await app.evaluate(() => document.querySelector('[aria-label="Volume da voz"]').focus())
+  await app.press('End', 'End', 35)
+  await waitFor(async () => (await app.evaluate(async () => (await window.api.getSettings()).voiceVolume)) === 4, 'the volume to be saved')
+  await app.reload()
+  assert.equal(await app.evaluate(async () => (await import('/src/state/volume.store.ts')).useVolumeStore.getState().voice), 4)
 })

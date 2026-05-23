@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeExternalSource, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
+import { FakeAnalyser, FakeExternalSource, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 
 class FakeTrack extends EventTarget {
   isLive = true
@@ -162,6 +162,34 @@ it('keeps only the second capture when it is stopped and started during the firs
   expect(live()).toBe(1)
   voice.stop()
   expectClosed()
+})
+
+it('keeps the volume of the voice from one capture to the next, and changes it while it is open', async () => {
+  const heard = () => {
+    const source = audio.ctx.nodes.filter((node) => node instanceof FakeExternalSource).at(-1)!
+    return levelBetween(source, audio.bus.voiceBus)
+  }
+  await open()
+  audio.advance(1)
+  const normal = heard()
+  voice.setVolume(2)
+  audio.advance(1)
+  expect(heard()).toBeCloseTo(normal * 2)
+  voice.stop()
+  await open()
+  audio.advance(1)
+  expect(heard()).toBeCloseTo(normal * 2)
+})
+
+it('measures the microphone before the transformation, and nothing when it is closed', async () => {
+  expect(voice.readInputDb()).toBe(-Infinity)
+  await open()
+  expect(voice.readInputDb()).toBe(-Infinity)
+  const meter = audio.ctx.nodes.find((node) => node instanceof FakeAnalyser) as FakeAnalyser
+  meter.heard = 0.01
+  expect(voice.readInputDb()).toBeCloseTo(-40)
+  voice.stop()
+  expect(voice.readInputDb()).toBe(-Infinity)
 })
 
 it('shows a refusal, and works when it is tried again', async () => {

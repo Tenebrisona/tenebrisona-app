@@ -4,22 +4,22 @@ export const VOICE_PRESETS: readonly VoicePreset[] = [
   {
     id: 'deep-one',
     name: 'Profundo',
-    params: { pitchShift: -8, reverbAmount: 0.7, distortion: 0.3, echoDelay: 0.12, bubbleRate: 4 }
+    params: { pitchShift: -8, reverbAmount: 0.7, distortion: 0.3, echoDelay: 0.12, bubbleRate: 4, level: 2.8 }
   },
   {
     id: 'nyarlathotep',
     name: 'Nyarlathotep',
-    params: { pitchShift: -4, reverbAmount: 0.95, distortion: 0.6, echoDelay: 0.3, echoSpread: 1 }
+    params: { pitchShift: -4, reverbAmount: 0.95, distortion: 0.6, echoDelay: 0.3, echoSpread: 1, level: 0.95 }
   },
   {
     id: 'cultist',
     name: 'Cultista',
-    params: { pitchShift: -2, reverbAmount: 0.3, distortion: 0.15, echoDelay: 0.05 }
+    params: { pitchShift: -2, reverbAmount: 0.3, distortion: 0.15, echoDelay: 0.05, level: 2.3 }
   },
   {
     id: 'shoggoth',
     name: 'Shoggoth',
-    params: { pitchShift: -12, reverbAmount: 0.8, distortion: 0.9, echoDelay: 0.2, bubbleRate: 2 }
+    params: { pitchShift: -12, reverbAmount: 0.8, distortion: 0.9, echoDelay: 0.2, bubbleRate: 2, level: 1.9 }
   }
 ]
 
