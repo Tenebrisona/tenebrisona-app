@@ -35,7 +35,7 @@ ENV ELECTRON_DISABLE_SANDBOX=1 \
   LIBGL_ALWAYS_SOFTWARE=1
 USER node
 
-# The E2E suite has never run on Linux: this image is prepared for it, not proven
+# Part of the suite does not pass on Linux yet: see docs/devops.md
 FROM system AS e2e
 COPY --from=checks --chown=node:node /app /app
 # The Electron binary is not downloaded by `npm ci`
