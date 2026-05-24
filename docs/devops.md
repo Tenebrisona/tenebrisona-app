@@ -1,0 +1,77 @@
+# DevOps: CI, contêineres e release
+
+O desenvolvimento diário continua no Windows, com `npm run dev`. Nada aqui é necessário para usar o app. Os motivos estão no [ADR 0004](adr/0004-docker-and-ci.md).
+
+## Diagnóstico local
+
+| Comando | O que faz | Código de saída |
+|---|---|---|
+| `node scripts/devops/verify-env.mjs` | Confere Node, dependências e ferramentas opcionais. Não mostra variáveis nem segredos | 1 se faltar algo obrigatório |
+| `node scripts/devops/check-repo-hygiene.mjs` | Procura `.env`, bancos, certificados, áudio acima de 1 MB e segredos no índice do Git | 1 se achar algo, 2 se o Git falhar |
+| `node scripts/devops/validate-devops.mjs` | Valida JSON, YAML, `.gitattributes` e o compose, e lista o que não validou | 1 se houver erro |
+
+## Contêineres
+
+Precisa do Docker ligado. O código é copiado para a imagem; só o resultado volta, em `dist/docker/`. Nenhuma porta é publicada.
+
+```text
+docker compose --profile checks run --rm --build checks
+docker compose --profile e2e run --rm --build e2e
+docker compose --profile build-linux run --rm --build build-linux
+docker compose --profile build-win run --rm --build build-win
+```
+
+- `checks`: tipos, lint, testes e build no Linux.
+- `e2e`: o app real em uma tela virtual, com log e capturas em `dist/docker/e2e`.
+- `build-linux` e `build-win`: AppImage e instalador para Windows, este por Wine e sem assinatura. Para distribuir, prefira o do GitHub Actions, gerado no Windows.
+- Cada contêiner usa até 2 CPUs e 4 GB. O build da imagem não tem esse limite: não o rode enquanto mede o desempenho do app.
+- As imagens base são fixas. Ao mudar o Node, atualize `.nvmrc` e `Dockerfile.ci` juntos; o `validate-devops.mjs` acusa a diferença.
+- O `.devcontainer/` serve para checagens e testes. A janela e o som do app são do Windows.
+
+## GitHub Actions
+
+| Workflow | Quando | O que faz |
+|---|---|---|
+| `ci.yml` | PR e `main` | Checagens em Linux e Windows, e E2E no Linux |
+| `security.yml` | PR, `main` e segundas-feiras | `npm audit` e busca de segredos no histórico |
+| `release-package.yml` | tag `v*` ou manual | Pacotes de Linux e Windows, por 7 dias, e release em rascunho na tag |
+
+O `e2e-linux` é experimental e **ainda falha**. O log e as capturas ficam por 7 dias no artefato `e2e-linux`. Só o torne obrigatório depois de várias execuções verdes.
+
+### E2E em Linux
+
+Medido em 23/12/2026 no contêiner, com 2 CPUs, em 16 minutos: 76 de 85 testes passam, com a opção `--enable-unsafe-swiftshader` no `e2e/driver.mjs`. Sem ela não há WebGL, e os testes que não aceitam avisos na página falham. As 9 falhas:
+
+| Arquivo | Testes | O que se viu |
+|---|---|---|
+| `cockpit` | 5 | Em 800x600, o texto de dois botões passa 1 px da altura. Nos outros, a regra está em um estado diferente do esperado; pode ser efeito da primeira falha |
+| `navigation` | 3 | O fundo desenha menos quadros que o mínimo do teste, e um aviso de WebGL perdido sobra para o teste seguinte |
+| `database` | 1 | O botão "Investigações" não respondeu em 10 s |
+
+As causas não foram investigadas.
+
+## Release
+
+1. Atualize `version` no `package.json`. O nome dos arquivos vem dele, não da tag.
+2. Faça o merge na `main` com o CI verde.
+3. Crie e envie a tag: `git tag v0.1.0` e `git push origin v0.1.0`.
+4. Baixe o instalador do rascunho, confira o `SHA256SUMS.txt` e siga a lista abaixo.
+5. Publique o rascunho à mão no GitHub.
+
+Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
+
+### Conferir no Windows
+
+- [ ] O instalador e a versão portátil abrem.
+- [ ] Um banco da versão anterior abre com os dados, depois de uma cópia de segurança.
+- [ ] Importar um áudio, tocar em cada barramento e usar **Parar tudo**.
+- [ ] O microfone funciona na voz do Guardião.
+- [ ] O Preparo e o Ao Vivo cabem em 800x600.
+- [ ] Fechar e reabrir mantém a sessão.
+
+## Só o dono do repositório pode fazer
+
+- **Proteger a `main`:** exigir `check (ubuntu-latest)` e `check (windows-latest)`. Em repositório privado, pede plano pago.
+- **Minutos:** acompanhar o uso e definir o orçamento em *Settings > Billing*. O Windows gasta mais que o Linux.
+- **Dependabot:** ligar os alertas e as atualizações de segurança em *Settings*.
+- **Certificado:** cadastrar `CSC_LINK` e `CSC_KEY_PASSWORD` nos segredos do Actions. Sem eles, o pacote sai sem assinatura.
