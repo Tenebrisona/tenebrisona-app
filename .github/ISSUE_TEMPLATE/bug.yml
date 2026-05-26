@@ -1,0 +1,30 @@
+name: Problema
+description: Algo que não funciona como deveria
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: O que aconteceu
+      description: E o que você esperava.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Como reproduzir
+      placeholder: |
+        1. Abrir o app
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Ambiente
+      placeholder: Windows 11, instalador ou `npm run dev`, commit ou versão
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs e capturas
+      description: Não anexe `.env`, tokens nem o banco do app.

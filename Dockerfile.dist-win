@@ -1,0 +1,10 @@
+# Cross-builds the Windows installer with the official electron-builder image (Node 24 + Wine).
+# The tag suffix is the version of the image; electron-builder itself comes from package-lock.json.
+# Runs as root: the Wine setup of this image lives under /root.
+FROM ghcr.io/electron-userland/builder:24-wine-27.0.0-alpha.2@sha256:6b2cbd63bb2fec3d266da8dc86d6bcd57854dd1c6adfaf75f2af7d2e760b1c2e
+WORKDIR /project
+COPY package.json package-lock.json .npmrc ./
+RUN --mount=type=cache,target=/root/.npm npm ci
+COPY . .
+# The installer is not signed
+CMD ["sh", "-c", "npm run dist:win -- --publish never && cp dist/*.exe /out/"]

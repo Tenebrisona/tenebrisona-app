@@ -1,0 +1,60 @@
+# Usage: docker compose --profile <checks|e2e|build-linux|build-win> run --rm --build <service>
+# Sources are copied into the images; only results come back, under dist/docker/ on the host.
+# No port is published. On a Linux host, create dist/docker/* first so that uid 1000 can write there.
+x-common: &common
+  init: true
+  mem_limit: 4g
+  cpus: 2
+
+services:
+  checks:
+    <<: *common
+    profiles: [checks]
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      target: checks
+
+  e2e:
+    <<: *common
+    profiles: [e2e]
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      target: e2e
+    # Chromium keeps frames in shared memory, and the 64 MB default crashes it
+    shm_size: 1gb
+    volumes:
+      - ./dist/docker/e2e:/out
+
+  build-linux:
+    <<: *common
+    profiles: [build-linux]
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.ci
+      target: package-linux
+    volumes:
+      - ./dist/docker/linux:/out
+      - electron-cache:/home/node/.cache/electron
+      - builder-cache:/home/node/.cache/electron-builder
+
+  build-win:
+    <<: *common
+    profiles: [build-win]
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.dist-win
+    volumes:
+      - ./dist/docker/win:/out
+      # Separate from build-linux: this container runs as root
+      - electron-cache-win:/root/.cache/electron
+      - builder-cache-win:/root/.cache/electron-builder
+
+volumes:
+  electron-cache:
+  builder-cache:
+  electron-cache-win:
+  builder-cache-win:
