@@ -87,7 +87,9 @@ function spawnApp(dataDir, saveTo) {
     ['--require', join(import.meta.dirname, 'main-process.cjs'), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
       // Another window over the app must not stop its frames; the app itself keeps its timers on time
-      '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
+      '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream',
+      // Without a GPU, Chromium only draws WebGL in software when told to
+      ...(process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : [])],
     { cwd: root, env: { ...process.env, NODE_ENV: 'development', ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }) }, stdio: ['ignore', 'pipe', 'pipe'] }
   )
 }
