@@ -55,7 +55,7 @@ describe('leaving the session', () => {
     session.enter({ ...CALM, threshold: 'abyss', level: 3 })
     audio.advance(3)
     session.apply(CALM)
-    audio.advance(5)
+    audio.advance(2)
     expect(audio.cutoff('ambientBus')).toBeLessThan(20000)
     expect(heard('sfxBus')).toBeGreaterThan(0)
     session.leave()
