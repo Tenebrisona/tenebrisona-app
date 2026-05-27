@@ -73,6 +73,7 @@
 - Os tempos por nível na linha do tempo incluem as pausas da sessão.
 - Se o arquivo original for movido, é preciso importar de novo.
 - BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
+- E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
 
 ## Bloqueado (precisa de você)
 
