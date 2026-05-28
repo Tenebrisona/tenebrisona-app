@@ -1,5 +1,9 @@
 import Database from 'better-sqlite3'
-import { expect, it } from 'vitest'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { backupPath, openDatabase } from '../open.js'
 import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
 
 /** A database as version 5 of the schema left it, before the notes column. */
@@ -27,10 +31,10 @@ it('adds notes without changing the existing investigations', () => {
 
 it('adds tags without changing the existing assets', () => {
   const db = createOldDatabase()
-  const before = db.prepare('SELECT * FROM assets').all()
+  const before = db.prepare('SELECT * FROM assets').all() as object[]
   runMigrations(db)
   expect(before).toHaveLength(1)
-  expect(db.prepare('SELECT * FROM assets').all()).toEqual(before)
+  expect(db.prepare('SELECT * FROM assets').all()).toEqual(before.map((row) => ({ ...row, missing_flag: 0, file_size: null })))
   expect(db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
 })
 
@@ -97,6 +101,104 @@ it('adds scenes to a database of version 9, without changing the rest', () => {
   expect(insert('kind, asset_id', "'stop_all', 7")).toThrow('CHECK')
   expect(insert('kind, level', "'level', 4")).toThrow('CHECK')
   expect(insert('kind', "'other'")).toThrow('CHECK')
+})
+
+describe.each([5, 6, 7, 8, 9, 10])('a full database of version %i', (version) => {
+  let dir: string
+  let path: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'tenebrisona-migration-'))
+    path = join(dir, 'tenebrisona.db')
+    return () => rmSync(dir, { recursive: true, force: true })
+  })
+
+  /** At least one row in every table that the version has. */
+  function fill(db: Database.Database): void {
+    db.exec(`
+      INSERT INTO investigations (id, title, type, created_at, archived) VALUES
+        (1, 'Máscaras', 'campaign', '2026-01-02 03:04:05', 0), (2, 'A Assombração', 'oneshot', '2026-02-03 04:05:06', 1);
+      INSERT INTO investigators (id, investigation_id, player_name, character_name, sanity, status) VALUES
+        (4, 1, 'Ana', 'Harvey', 62, 'alive'), (5, 1, 'Bia', 'Ruth', 31, 'dead');
+      INSERT INTO assets (id, title, file_path, type, volume, start_ms, end_ms, bpm, key) VALUES
+        (7, 'Chuva', 'C:\\sons\\chuva.mp3', 'ambience', 0.4, 1500, 9000, 92.5, 'F#m'), (8, 'Grito', 'C:\\sons\\grito.wav', 'sfx', 1, 0, NULL, NULL, NULL);
+      INSERT INTO playlists (id, investigation_id, name, mode) VALUES (3, 1, 'Noite', 'oneshot');
+      INSERT INTO playlist_items (id, playlist_id, asset_id, position) VALUES (9, 3, 7, 0), (10, 3, 8, 1);
+      INSERT INTO session_logs (id, investigation_id, timestamp, event_type, payload_json) VALUES
+        (11, 1, '2026-01-02 20:00:00.250', 'sfx_fired', '{"title":"Grito"}');
+    `)
+    if (version >= 6) db.exec("UPDATE investigations SET notes = 'Cairo, 1925' WHERE id = 1")
+    if (version >= 7) db.exec("INSERT INTO asset_tags (id, asset_id, tag) VALUES (12, 7, 'Água'), (13, 7, 'Noite')")
+    if (version >= 8) db.exec("INSERT INTO settings (key, value) VALUES ('motion', 'reduced'), ('masterVolume', '0.4')")
+    if (version >= 9) {
+      db.exec(`UPDATE investigators SET mythos = 5, day_start = 70, day_loss = 8,
+        phase_json = '{"name":"latent","insanity":{"type":"temporary","hours":3}}' WHERE id = 4`)
+    }
+    if (version >= 10) {
+      db.exec(`
+        INSERT INTO scenes (id, investigation_id, name) VALUES (14, 1, 'Porta');
+        INSERT INTO scene_steps (id, scene_id, position, delay_ms, kind, asset_id, level) VALUES
+          (15, 14, 0, 0, 'effect', 8, NULL), (16, 14, 1, 500, 'level', NULL, 3);
+      `)
+    }
+  }
+
+  const tablesOf = (db: Database.Database) =>
+    db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name <> '_migrations' ORDER BY name")
+      .pluck().all() as string[]
+  const read = (db: Database.Database, tables: string[]) =>
+    Object.fromEntries(tables.map((table) => [table, db.prepare(`SELECT * FROM ${table} ORDER BY 1`).all() as object[]]))
+
+  it('keeps every row, has a readable copy, and does nothing when it opens again', () => {
+    const old = new Database(path)
+    old.pragma('foreign_keys = ON')
+    runMigrations(old, version)
+    fill(old)
+    const tables = tablesOf(old)
+    const before = read(old, tables)
+    old.close()
+    for (const table of tables) expect(before[table].length, table).toBeGreaterThan(0)
+
+    const db = openDatabase(path)
+    expect(appliedVersion(db)).toBe(LATEST_VERSION)
+    const after = read(db, tables)
+    for (const table of tables) {
+      // New columns are fine; the old ones keep their values
+      const expected = before[table].map((row) => expect.objectContaining(row))
+      expect(after[table], table).toEqual(expected)
+    }
+    expect(after.assets).toEqual(before.assets.map((row) => ({ ...row, missing_flag: 0, file_size: null })))
+    expect(read(db, ['native_sound_configs', 'asset_credits', 'voice_presets']))
+      .toEqual({ native_sound_configs: [], asset_credits: [], voice_presets: [] })
+    expect(db.pragma('foreign_key_check')).toEqual([])
+    const whole = read(db, [...tablesOf(db), '_migrations'])
+    db.close()
+
+    const copy = new Database(backupPath(path, version), { readonly: true })
+    expect(appliedVersion(copy)).toBe(version)
+    expect(read(copy, tables)).toEqual(before)
+    copy.close()
+
+    const again = openDatabase(path)
+    expect(read(again, [...tablesOf(again), '_migrations'])).toEqual(whole)
+    again.close()
+    expect(readdirSync(dir).filter((name) => name.includes('.bak'))).toEqual([basename(backupPath(path, version))])
+  })
+})
+
+it('gives a slot back when its sound is removed, and drops the credit with it', () => {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  runMigrations(db)
+  db.exec(`
+    INSERT INTO assets (id, title, type) VALUES (7, 'Drone', 'ambience');
+    INSERT INTO asset_credits VALUES (7, 'Noite', 'CC0', 'https://a.b', 'Ana');
+    INSERT INTO native_sound_configs (slot_id, mode, custom_asset_id, volume) VALUES ('mythos.level2_drone', 'custom', 7, 0.5);
+    DELETE FROM assets WHERE id = 7;
+  `)
+  expect(db.prepare('SELECT custom_asset_id, volume FROM native_sound_configs').all()).toEqual([{ custom_asset_id: null, volume: 0.5 }])
+  expect(db.prepare('SELECT * FROM asset_credits').all()).toEqual([])
+  expect(() => db.exec("INSERT INTO native_sound_configs (slot_id, custom_asset_id, volume) VALUES ('x', 99, 1)")).toThrow('FOREIGN KEY')
+  expect(() => db.exec("INSERT INTO native_sound_configs (slot_id, mode, volume) VALUES ('x', 'other', 1)")).toThrow('CHECK')
 })
 
 it('ends with the same tables as a new database, from any old version', () => {
