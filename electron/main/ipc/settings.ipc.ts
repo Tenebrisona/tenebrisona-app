@@ -1,34 +1,61 @@
 import { ipcMain } from 'electron'
 import { SettingsRepo } from '../../services/db/repositories/settings.repo.js'
-import { DEFAULT_SETTINGS, MAX_VOICE_VOLUME, MOTION_PREFERENCES } from '../../../src/shared/types/settings.types.js'
-import type { AppSettings, MotionPreference } from '../../../src/shared/types/settings.types.js'
-import { asNumber, asOneOf, asRecord } from './validate.js'
+import {
+  DEFAULT_SETTINGS, DUCKING_REDUCTION_DB, DUCKING_THRESHOLD_DB, MAX_VOICE_VOLUME, MOTION_PREFERENCES, SHORTCUT_MODES
+} from '../../../src/shared/types/settings.types.js'
+import type { AppSettings } from '../../../src/shared/types/settings.types.js'
+import { asBoolean, asNumber, asOneOf, asRecord } from './validate.js'
+
+interface Field<T> {
+  /** In the settings table. */
+  key: string
+  /** From the text in the table, still not checked. */
+  read: (stored: string) => unknown
+  check: (value: unknown, name: string) => T
+}
+
+const oneOf = <const T extends string>(key: string, options: readonly T[]): Field<T> =>
+  ({ key, read: (stored) => stored, check: (value, name) => asOneOf(value, name, options) })
+const number = (key: string, min: number, max: number): Field<number> =>
+  ({ key, read: (stored) => (stored.trim() === '' ? NaN : Number(stored)), check: (value, name) => asNumber(value, name, min, max) })
+const boolean = (key: string): Field<boolean> =>
+  ({ key, read: (stored) => (stored === 'true' ? true : stored === 'false' ? false : stored), check: asBoolean })
+
+const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
+  motion: oneOf('motion', MOTION_PREFERENCES),
+  masterVolume: number('masterVolume', 0, 1),
+  voiceVolume: number('voiceVolume', 0, MAX_VOICE_VOLUME),
+  singleKeyShortcuts: oneOf('single_key_shortcuts', SHORTCUT_MODES),
+  voiceDuckingEnabled: boolean('voice_ducking_enabled'),
+  voiceDuckingThresholdDb: number('voice_ducking_threshold_db', DUCKING_THRESHOLD_DB.min, DUCKING_THRESHOLD_DB.max),
+  voiceDuckingReductionDb: number('voice_ducking_reduction_db', DUCKING_REDUCTION_DB.min, DUCKING_REDUCTION_DB.max),
+  copyImportsToLibrary: boolean('copy_imports_to_library')
+}
+const NAMES = Object.keys(FIELDS) as (keyof AppSettings)[]
 
 /** An unknown stored value, such as one from a newer version, falls back to the default. */
-function readMotion(): MotionPreference {
-  const stored = SettingsRepo.get('motion')
-  return MOTION_PREFERENCES.find((option) => option === stored) ?? DEFAULT_SETTINGS.motion
+function readField(name: keyof AppSettings): AppSettings[keyof AppSettings] {
+  const { key, read, check } = FIELDS[name]
+  const stored = SettingsRepo.get(key)
+  if (stored === undefined) return DEFAULT_SETTINGS[name]
+  try {
+    return check(read(stored), name)
+  } catch {
+    return DEFAULT_SETTINGS[name]
+  }
 }
 
-function readVolume(key: 'masterVolume' | 'voiceVolume', max: number): number {
-  const stored = Number(SettingsRepo.get(key) ?? NaN)
-  return stored >= 0 && stored <= max ? stored : DEFAULT_SETTINGS[key]
-}
+export const readSettings = (): AppSettings =>
+  Object.fromEntries(NAMES.map((name) => [name, readField(name)])) as unknown as AppSettings
 
 export function registerSettingsHandlers(): void {
-  ipcMain.handle('settings:get', (): AppSettings => ({
-    motion: readMotion(),
-    masterVolume: readVolume('masterVolume', 1),
-    voiceVolume: readVolume('voiceVolume', MAX_VOICE_VOLUME)
-  }))
+  ipcMain.handle('settings:get', () => readSettings())
 
   ipcMain.handle('settings:update', (_event, value: unknown) => {
     const data = asRecord(value, 'settings')
-    const motion = data.motion === undefined ? null : asOneOf(data.motion, 'motion', MOTION_PREFERENCES)
-    const masterVolume = data.masterVolume === undefined ? null : asNumber(data.masterVolume, 'masterVolume', 0, 1)
-    const voiceVolume = data.voiceVolume === undefined ? null : asNumber(data.voiceVolume, 'voiceVolume', 0, MAX_VOICE_VOLUME)
-    if (motion !== null) SettingsRepo.set('motion', motion)
-    if (masterVolume !== null) SettingsRepo.set('masterVolume', String(masterVolume))
-    if (voiceVolume !== null) SettingsRepo.set('voiceVolume', String(voiceVolume))
+    const changes = NAMES
+      .filter((name) => data[name] !== undefined)
+      .map((name): [string, string] => [FIELDS[name].key, String(FIELDS[name].check(data[name], name))])
+    SettingsRepo.setAll(changes)
   })
 }
