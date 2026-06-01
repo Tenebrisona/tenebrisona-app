@@ -140,7 +140,28 @@ export const SESSION_EVENT_TYPES = [
   'scene_started',
   'scene_canceled',
   'session_start',
-  'session_end'
+  'session_end',
+  'session_pause',
+  'session_resume',
+  'sanity_undone'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]
+
+/** Payload of `sanity_undone`. The event that it cancels stays in the log. */
+export interface SanityUndonePayload {
+  investigatorId: number
+  name: string
+  /** Sanity right before and right after the correction. */
+  from: number
+  to: number
+  /** The `sanity_change` that was canceled. */
+  undone: {
+    /** Null while the event is not in the database yet; then the time and the investigator identify it. */
+    id: number | null
+    /** ISO 8601 (UTC). */
+    timestamp: string
+    from: number
+    to: number
+  }
+}

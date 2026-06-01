@@ -37,7 +37,10 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   scene_started: 'sound',
   scene_canceled: 'sound',
   session_start: 'session',
-  session_end: 'session'
+  session_end: 'session',
+  session_pause: 'session',
+  session_resume: 'session',
+  sanity_undone: 'sanity'
 }
 
 /** Levels of the Mythos Meter, by number. */
@@ -115,6 +118,14 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return 'Início do Ao Vivo'
     case 'session_end':
       return 'Fim do Ao Vivo'
+    case 'session_pause':
+      return 'Sessão pausada'
+    case 'session_resume':
+      return 'Sessão retomada'
+    case 'sanity_undone':
+      return typeof from === 'number' && typeof to === 'number'
+        ? `Mudança de Sanidade de ${name} desfeita (${from} → ${to})`
+        : `Mudança de Sanidade de ${name} desfeita`
   }
 }
 
