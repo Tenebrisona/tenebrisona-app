@@ -14,6 +14,29 @@ export interface ImportResult {
   asset: Asset
   isNew: boolean
 }
+export type RelinkResult =
+  | { status: 'relinked'; asset: Asset }
+  | { status: 'canceled' }
+  /** Not audio, or already in the library as another sound. `message` is in Portuguese, for the screen. */
+  | { status: 'refused'; message: string }
+
+/** Why a missing sound was left as it was. */
+export type UnresolvedReason =
+  | 'not_found'
+  /** There are files with its name, and none with its size. */
+  | 'different_size'
+  /** More than one file could be it, or one file could be two sounds. */
+  | 'ambiguous'
+  /** It went missing before the app recorded its size, so the name alone would be a guess. */
+  | 'unknown_size'
+  /** The file is already in the library as another sound. */
+  | 'in_use'
+
+export interface RelinkFolderResult {
+  relinked: Asset[]
+  unresolved: { asset_id: number; title: string; reason: UnresolvedReason }[]
+}
+
 /** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'>> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
@@ -64,10 +87,17 @@ export interface TenebrisonaAPI {
   deleteInvestigator: (id: number) => Promise<void>
 
   // Assets
+  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. */
   importAsset: (data: AssetImport) => Promise<ImportResult>
   getAllAssets: () => Promise<Asset[]>
   updateAsset: (id: number, data: AssetUpdate) => Promise<void>
   deleteAsset: (id: number) => Promise<void>
+  /** Looks for every file, updates `missing_flag` and returns the whole library. */
+  checkAssetFiles: () => Promise<Asset[]>
+  /** Asks where the file is now. Everything but the path stays: id, cut, volume, tags, BPM, key and links. */
+  relinkAsset: (id: number) => Promise<RelinkResult>
+  /** Asks for a folder and looks in it for every missing file, by name and size. Null if the Keeper gave up. */
+  relinkAssetFolder: () => Promise<RelinkFolderResult | null>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
