@@ -35,6 +35,12 @@ const api: TenebrisonaAPI = {
   relinkAsset: (id) => ipcRenderer.invoke('asset:relink', id),
   relinkAssetFolder: () => ipcRenderer.invoke('asset:relinkFolder'),
 
+  // --- Native sounds ---
+  getNativeSounds: () => ipcRenderer.invoke('nativeSound:getAll'),
+  updateNativeSound: (slotId, data) => ipcRenderer.invoke('nativeSound:update', slotId, data),
+  resetNativeSounds: (slotId) => ipcRenderer.invoke('nativeSound:reset', slotId),
+  importNativeSoundPack: () => ipcRenderer.invoke('nativeSound:importPack'),
+
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
   getPlaylists: (investigationId) =>

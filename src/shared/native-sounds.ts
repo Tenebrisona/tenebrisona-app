@@ -149,6 +149,8 @@ export interface NativeSoundManifest {
 
 /** An entry that passed every check, with what was omitted filled in. `file` uses `/`. */
 export interface PackEntry {
+  /** Position in `entries` of the manifest, from 0. */
+  index: number
   slot_id: NativeSoundId
   file: string
   gain_db: number
@@ -239,12 +241,13 @@ function readCut(data: Record<string, unknown>): Pick<PackEntry, 'start_ms' | 'e
   return cut
 }
 
-function readEntry(value: unknown): PackEntry {
+function readEntry(value: unknown, index: number): PackEntry {
   if (!isRecord(value)) throw new EntryError('A entrada deve ser um objeto.')
   const { slot_id } = value
   if (!isNativeSoundId(slot_id)) throw new EntryError('Este slot não existe no app.')
   if (value.loop !== undefined && typeof value.loop !== 'boolean') throw new EntryError('loop deve ser true ou false.')
   return {
+    index,
     slot_id,
     file: readFile(value.file),
     gain_db: value.gain_db === undefined ? 0 : readNumber(value.gain_db, 'gain_db', MIN_GAIN_DB, MAX_GAIN_DB, 'dB'),
@@ -279,7 +282,7 @@ export function checkManifest(value: unknown): CheckedManifest {
   const problems: PackProblem[] = []
   value.entries.forEach((item: unknown, index) => {
     try {
-      const entry = readEntry(item)
+      const entry = readEntry(item, index)
       if (entries.some(({ slot_id }) => slot_id === entry.slot_id)) throw new EntryError('Este slot já recebeu outro arquivo do pacote.')
       const sameFile = entries.find(({ file }) => file.toLowerCase() === entry.file.toLowerCase())
       if (sameFile && !isSameUse(sameFile, entry)) {

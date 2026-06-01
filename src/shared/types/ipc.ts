@@ -4,6 +4,7 @@
  */
 import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
+import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
@@ -35,6 +36,17 @@ export type UnresolvedReason =
 export interface RelinkFolderResult {
   relinked: Asset[]
   unresolved: { asset_id: number; title: string; reason: UnresolvedReason }[]
+}
+
+export interface PackImportResult {
+  /** Null when the manifest itself was refused. */
+  pack_name: string | null
+  /** `isNew` is false when the file was already in the library: it keeps its cut, type and volume. */
+  mapped: { slot_id: NativeSoundId; asset: Asset; isNew: boolean }[]
+  /** In the order of the manifest. */
+  refused: PackProblem[]
+  /** The slots that still use the synthesizer after the import. */
+  synthetic: NativeSoundId[]
 }
 
 /** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
@@ -98,6 +110,16 @@ export interface TenebrisonaAPI {
   relinkAsset: (id: number) => Promise<RelinkResult>
   /** Asks for a folder and looks in it for every missing file, by name and size. Null if the Keeper gave up. */
   relinkAssetFolder: () => Promise<RelinkFolderResult | null>
+
+  // Native sounds
+  /** Every slot, in the order of NATIVE_SOUND_IDS, with the defaults filled in. */
+  getNativeSounds: () => Promise<NativeSoundConfig[]>
+  /** Returns the slot as it is now. Without a `custom_asset_id`, `mode: 'custom'` is refused. */
+  updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
+  /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */
+  resetNativeSounds: (slotId: NativeSoundId | 'all') => Promise<NativeSoundConfig[]>
+  /** Asks for the manifest of a pack and links its files. Null if the Keeper gave up. */
+  importNativeSoundPack: () => Promise<PackImportResult | null>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
