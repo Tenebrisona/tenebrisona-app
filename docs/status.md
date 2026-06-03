@@ -47,7 +47,13 @@
 
 `node e2e/screens.mjs <pasta>` captura todas as telas. `TENEBRISONA_PORT` permite rodar duas cópias do projeto.
 
+## Fase 7 (áudio e Liber)
+
+- [x] Medidor do Mythos: cada nível declara as suas camadas; as outras somem em 3 s e são destruídas. Medido camada a camada no app, em sequência e em trocas a cada 80 ms: zero fora do nível (`e2e/horror.e2e.mjs`)
+
 ## Decisões
+
+- O Eco do Mito dura 3 s, e não os 60 a 90 s do requisito original: na mesa, o nível anterior parecia não acabar.
 
 - O Vácuo também cala as falas gravadas; só a voz ao vivo e o zumbido continuam.
 - Com uma mudança de investigador por salvar, nenhuma investigação abre: reler o banco a perderia.
