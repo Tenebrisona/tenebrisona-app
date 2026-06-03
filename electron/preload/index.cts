@@ -41,6 +41,12 @@ const api: TenebrisonaAPI = {
   resetNativeSounds: (slotId) => ipcRenderer.invoke('nativeSound:reset', slotId),
   importNativeSoundPack: () => ipcRenderer.invoke('nativeSound:importPack'),
 
+  // --- Voice presets ---
+  getVoicePresets: () => ipcRenderer.invoke('voicePreset:getAll'),
+  createVoicePreset: (data) => ipcRenderer.invoke('voicePreset:create', data),
+  updateVoicePreset: (id, data) => ipcRenderer.invoke('voicePreset:update', id, data),
+  deleteVoicePreset: (id) => ipcRenderer.invoke('voicePreset:delete', id),
+
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
   getPlaylists: (investigationId) =>

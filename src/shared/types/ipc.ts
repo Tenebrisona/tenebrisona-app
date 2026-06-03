@@ -5,6 +5,7 @@
 import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
+import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
@@ -120,6 +121,14 @@ export interface TenebrisonaAPI {
   resetNativeSounds: (slotId: NativeSoundId | 'all') => Promise<NativeSoundConfig[]>
   /** Asks for the manifest of a pack and links its files. Null if the Keeper gave up. */
   importNativeSoundPack: () => Promise<PackImportResult | null>
+
+  // Voice presets
+  /** Only the ones that the Keeper created, oldest first. The native voices are in src/audio/voice-presets.ts. */
+  getVoicePresets: () => Promise<CustomVoicePreset[]>
+  createVoicePreset: (data: CustomVoiceData) => Promise<CustomVoicePreset>
+  /** Omitted fields keep their value. */
+  updateVoicePreset: (id: number, data: Partial<CustomVoiceData>) => Promise<CustomVoicePreset>
+  deleteVoicePreset: (id: number) => Promise<void>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
