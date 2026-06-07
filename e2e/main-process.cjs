@@ -1,4 +1,5 @@
 /** Loaded by Electron before the app, for what the DevTools protocol cannot reach. */
+const { existsSync, readFileSync, writeFileSync } = require('node:fs')
 const { basename, join } = require('node:path')
 const { app, dialog } = require('electron')
 
@@ -12,4 +13,15 @@ app.on('browser-window-created', (_event, window) => window.on('minimize', () =>
 const folder = process.env.TENEBRISONA_E2E_SAVE_TO
 if (folder) {
   dialog.showSaveDialog = async (...args) => ({ canceled: false, filePath: join(folder, basename(args.at(-1).defaultPath)) })
+}
+
+// The same for the window that opens a file or a folder: a JSON list with the next choices.
+// Without a choice left, it answers as if the user had given up.
+const choices = process.env.TENEBRISONA_E2E_OPEN_FROM
+if (choices) {
+  dialog.showOpenDialog = async () => {
+    const [next, ...rest] = existsSync(choices) ? JSON.parse(readFileSync(choices, 'utf8')) : []
+    writeFileSync(choices, JSON.stringify(rest))
+    return { canceled: next === undefined, filePaths: next === undefined ? [] : [next] }
+  }
 }
