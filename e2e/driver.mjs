@@ -69,9 +69,12 @@ export async function waitFor(check, message, timeout = 10_000) {
   throw new Error(`Timed out: ${message}`, { cause: last })
 }
 
-/** `saveTo` is the folder where the save window of the system leaves its files, without opening. */
-export async function launchApp(dataDir, { saveTo, ...options } = {}) {
-  const child = spawnApp(dataDir, saveTo)
+/**
+ * `saveTo` is the folder where the save window of the system leaves its files, without opening.
+ * `preload` is one more script for the main process, loaded before the app.
+ */
+export async function launchApp(dataDir, { saveTo, preload, ...options } = {}) {
+  const child = spawnApp(dataDir, saveTo, preload)
   try {
     return await within(90_000, 'The app did not open in 90 s', connect(child, options))
   } catch (error) {
@@ -81,10 +84,10 @@ export async function launchApp(dataDir, { saveTo, ...options } = {}) {
   }
 }
 
-function spawnApp(dataDir, saveTo) {
+function spawnApp(dataDir, saveTo, preload) {
   return spawn(
     electronPath,
-    ['--require', join(import.meta.dirname, 'main-process.cjs'), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
+    ['--require', join(import.meta.dirname, 'main-process.cjs'), ...(preload ? ['--require', preload] : []), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
       // Another window over the app must not stop its frames; the app itself keeps its timers on time
       '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream',
