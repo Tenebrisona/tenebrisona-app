@@ -6,6 +6,7 @@ import { usePlayingIds } from '../../audio/usePlayingIds'
 import { clipsKey, currentVolume, saveAssetVolume, selectEffects, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { missingFileMessage } from '../../shared/missing-file'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
@@ -53,6 +54,12 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const hasScenes = useScenesStore((s) => s.scenes.length > 0)
   const hasPlaylists = usePlaylistsStore((s) => s.playlists.length > 0)
   const sceneError = useSceneError()
+  const checkFiles = useAudioStore((s) => s.checkFiles)
+  const isSkippedMissing = assets.some(({ title, missing_flag }) => title === skipped && missing_flag === 1)
+  // A playlist only says that a track failed: the files tell why
+  useEffect(() => {
+    if (skipped !== null) void checkFiles()
+  }, [skipped, checkFiles])
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
@@ -72,6 +79,11 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
       console.error('[Soundboard]', cause)
       if (cause instanceof EffectTooLongError) {
         setError(`"${asset.title}" passa de 10 minutos e não pode tocar como efeito. Mude o tipo para Música ou Ambiente no Liber Azathoth.`)
+        return
+      }
+      await checkFiles()
+      if (useAudioStore.getState().assets.some(({ id, missing_flag }) => id === asset.id && missing_flag === 1)) {
+        setError(missingFileMessage(asset.title))
         return
       }
       setError(`Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
@@ -126,7 +138,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     ...(error ? [{ text: error }] : []),
     ...(assetsStatus === 'error' ? [{ text: 'Não foi possível ler os sons do Liber Azathoth.', onRetry: () => void loadAssets() }] : []),
     ...(isLive && sceneError ? [{ text: sceneError }] : []),
-    ...(isLive && skipped !== null ? [{ text: `Não foi possível tocar "${skipped}" na playlist.` }] : []),
+    ...(isLive && skipped !== null ? [{ text: isSkippedMissing ? missingFileMessage(skipped) : `Não foi possível tocar "${skipped}" na playlist.` }] : []),
     ...(isLive && (playlistsStatus === 'error' || scenesStatus === 'error')
       ? [{ text: 'Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.' }]
       : []),
