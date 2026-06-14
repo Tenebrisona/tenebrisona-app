@@ -3,6 +3,7 @@ import { VoiceModulator } from '../../audio/VoiceModulator'
 import { knobsOf, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { VoiceKnobId } from '../../shared/types/audio.types'
 import { MIC_FAILED, toggleMicrophone, useVoice } from './voice'
+import DuckingToggle from './DuckingToggle'
 import MicMeter from './MicMeter'
 import VoiceVolume from './VoiceVolume'
 import './voice.css'
@@ -58,6 +59,7 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
         </button>
         {mode === 'prep' && <MicMeter isOpen={mic === 'on'} />}
         {mode === 'prep' && <VoiceVolume />}
+        <DuckingToggle mode={mode} />
         {mode === 'prep' && (
           <p className="hint">
             A voz sai transformada pelas caixas de som. Se apitar, use fones, afaste o microfone das caixas ou baixe o

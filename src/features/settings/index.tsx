@@ -5,6 +5,7 @@ import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import type { DatabaseFailure } from '../../shared/types/ipc'
 import type { MotionPreference } from '../../shared/types/settings.types'
 import { SHORTCUTS } from './shortcuts'
+import VoiceDuckingSettings from './VoiceDuckingSettings'
 import './settings.css'
 
 const MOTION_OPTIONS: { value: MotionPreference; label: string; description: string }[] = [
@@ -31,6 +32,7 @@ export default function Settings({ databaseFailure }: SettingsProps) {
       <div className="settings-columns">
         <div className="settings-choices">
           <SoundSettings />
+          <VoiceDuckingSettings />
           <MotionSettings />
           <Diagnostics databaseFailure={databaseFailure} />
         </div>
