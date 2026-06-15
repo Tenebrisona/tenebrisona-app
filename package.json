@@ -1,7 +1,10 @@
 {
-  "name": "tenebrisona-app",
+  "name": "tenebrisona",
+  "productName": "Tenebrisona",
+  "description": "Sonoplastia para sessões de Call of Cthulhu",
+  "author": "Tenebrisona",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "main": "dist-electron/electron/main/index.js",
   "scripts": {
