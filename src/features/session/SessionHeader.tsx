@@ -1,4 +1,4 @@
-import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -8,7 +8,7 @@ import { MYTHOS_LABELS, THRESHOLD_LABELS } from '../../shared/game-labels'
 import { toggleVacuum } from '../mythos-meter/levels'
 import MasterVolume from '../soundboard/MasterVolume'
 import { toggleMicrophone, useVoice } from '../voice-modulator/voice'
-import { changeSessionMode } from './session-mode'
+import { changeSessionMode, togglePause, usePauseStore } from './session-mode'
 
 type SessionHeaderProps = {
   title: string
@@ -42,6 +42,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   const isPushing = useMythosStore((s) => s.isPushing)
   const isMicOpen = useVoice().mic === 'on'
   const isLive = mode === 'live'
+  const isPaused = usePauseStore((s) => s.isPaused)
 
   return (
     <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
@@ -64,8 +65,20 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         </div>
       )}
       <p className="visually-hidden" role="status">
-        {[isVacuum && 'Vácuo ativo.', isPushing && 'Rolagem ativa.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
+        {[isLive && isPaused && 'Sessão pausada.', isVacuum && 'Vácuo ativo.', isPushing && 'Rolagem ativa.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
       </p>
+      {/* Fixed width, so that nothing beside it moves. Away from the modes, where a stray click ends the session */}
+      {isLive && (
+        <button
+          type="button"
+          className={`session-pause ${isPaused ? 'is-paused' : ''}`}
+          title={isPaused ? 'Retomar a contagem do tempo de jogo' : 'Pausar a contagem do tempo de jogo; o som continua'}
+          onClick={togglePause}
+        >
+          {isPaused ? <PiPlayFill aria-hidden="true" /> : <PiPauseFill aria-hidden="true" />}
+          {isPaused ? 'Retomar' : 'Pausar'}
+        </button>
+      )}
       <div className="session-state">
         <GroupSanity />
         {!isLive && (

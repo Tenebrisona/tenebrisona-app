@@ -117,7 +117,7 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
     case 'session_start':
       return 'Início do Ao Vivo'
     case 'session_end':
-      return 'Fim do Ao Vivo'
+      return payload.interrupted === true ? 'Fim do Ao Vivo (o app fechou antes de encerrar)' : 'Fim do Ao Vivo'
     case 'session_pause':
       return 'Sessão pausada'
     case 'session_resume':
@@ -158,6 +158,59 @@ export function splitSittings(events: TimelineEvent[]): Sitting[] {
   return sittings
 }
 
+export interface Stretch {
+  from: Date
+  to: Date
+}
+
+const MARKERS: SessionEventType[] = ['session_start', 'session_end', 'session_pause', 'session_resume']
+
+/**
+ * The stretches that were play: not paused, and not between the end of Ao Vivo and the next start.
+ * `events` are those of one sitting, in order. Without any of these marks, everything counts.
+ */
+export function playedStretches(events: TimelineEvent[]): Stretch[] {
+  const stretches: Stretch[] = []
+  if (events.length === 0) return stretches
+  const first = events.find(({ type }) => MARKERS.includes(type))
+  // A sitting that begins by stopping, or never marks anything, was already being played
+  let since = !first || first.type === 'session_end' || first.type === 'session_pause' ? events[0].at : null
+  let last = events[0].at
+  const stop = (at: Date) => {
+    if (since && at > since) stretches.push({ from: since, to: at })
+    since = null
+  }
+  for (const { type, at } of events) {
+    // A start during play means that the app closed without ending: play stopped at what came before
+    if (type === 'session_start') stop(last)
+    if (type === 'session_start' || type === 'session_resume') since ??= at
+    else if (type === 'session_end' || type === 'session_pause') stop(at)
+    last = at
+  }
+  stop(last)
+  return stretches
+}
+
+/** Whether Ao Vivo was started and never ended. */
+export function isSessionOpen(events: TimelineEvent[]): boolean {
+  const last = events.filter(({ type }) => MARKERS.includes(type)).at(-1)
+  return last !== undefined && last.type !== 'session_end'
+}
+
+/** Time of a sitting that was not play, in milliseconds. */
+export function breakLength({ start, end, events }: Sitting): number {
+  return playedStretches(events).reduce((left, { from, to }) => left - (to.getTime() - from.getTime()), end.getTime() - start.getTime())
+}
+
+const MINUTE_MS = 60_000
+
+export function formatDuration(ms: number): string {
+  const minutes = Math.round(ms / MINUTE_MS)
+  if (minutes < 1) return 'menos de 1 min'
+  const hours = Math.floor(minutes / 60)
+  return [hours > 0 && `${hours} h`, minutes % 60 > 0 && `${minutes % 60} min`].filter(Boolean).join(' ')
+}
+
 export const formatDay = (date: Date, timeZone?: string) =>
   date.toLocaleDateString('pt-BR', { dateStyle: 'long', timeZone })
 export const formatTime = (date: Date, timeZone?: string) =>
@@ -170,13 +223,15 @@ export const formatClock = (date: Date, timeZone?: string) =>
 const escapeMarkdown = (value: string) => value.replace(/[\\`*_[\]<>#|]/g, '\\$&').replace(/\s+/g, ' ')
 
 export function timelineToMarkdown(title: string, events: TimelineEvent[], timeZone?: string): string {
-  const sections = splitSittings(events).map(({ start, events }) =>
-    [
-      `## ${formatDay(start, timeZone)}`,
+  const sections = splitSittings(events).map((sitting) => {
+    const off = breakLength(sitting)
+    return [
+      `## ${formatDay(sitting.start, timeZone)}`,
       '',
-      ...events.map((event) => `- **${formatTime(event.at, timeZone)}** ${escapeMarkdown(event.text)}`)
+      ...(Math.round(off / MINUTE_MS) > 0 ? [`Intervalo (pausas e tempo fora do Ao Vivo): ${formatDuration(off)}`, ''] : []),
+      ...sitting.events.map((event) => `- **${formatTime(event.at, timeZone)}** ${escapeMarkdown(event.text)}`)
     ].join('\n')
-  )
+  })
   return [`# ${escapeMarkdown(title)}`, ...(sections.length > 0 ? sections : ['Nenhum evento registrado.'])].join('\n\n') + '\n'
 }
 
