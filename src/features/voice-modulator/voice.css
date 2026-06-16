@@ -32,6 +32,16 @@
   font-size: var(--text-s);
 }
 
+/* Ao Vivo: ao lado do microfone, sem tomar altura da coluna */
+.is-live .voice-zone:has(.voice-ducking) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.is-live .voice-ducking {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
 /* O lugar existe com o microfone fechado, para nada descer quando ele abre */
 .mic-meter {
   height: 0.5rem;
