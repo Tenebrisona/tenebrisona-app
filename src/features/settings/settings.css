@@ -70,6 +70,17 @@
   margin-top: 0.15rem;
 }
 
+.settings-check {
+  display: flex;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  cursor: pointer;
+}
+
+.settings-check input {
+  margin-top: 0.15rem;
+}
+
 .feature-settings small {
   display: block;
   color: var(--color-bone-dim);

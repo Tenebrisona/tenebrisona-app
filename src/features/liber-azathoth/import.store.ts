@@ -61,7 +61,12 @@ export const useImportStore = create<ImportStore>((set, get) => ({
           report.added.push(asset)
           useAudioStore.getState().addAsset(asset)
           if (!isEffect(asset.type)) useAnalysisStore.getState().enqueue(asset.id)
-        } else report.repeated.push(asset)
+        } else {
+          report.repeated.push(asset)
+          // Importing a missing sound again from where it was brings it back
+          const { file_path, file_size, missing_flag } = asset
+          useAudioStore.getState().updateAsset(asset.id, { file_path, file_size, missing_flag })
+        }
       } catch (cause) {
         if (cause instanceof EffectTooLongError) report.tooLong.push(file.name)
         else {

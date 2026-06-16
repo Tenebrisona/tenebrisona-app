@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { AudioEngine } from '../../audio/AudioEngine'
+import { missingFileMessage } from '../../shared/missing-file'
 import { useAudioStore } from '../../state/audio.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { createSceneRunner } from '../../state/scene-runner'
@@ -42,9 +43,13 @@ let hasMadeVacuum = false
 function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: Scene): void {
   if (kind === 'loop_stop') return AssetPlayer.stopLoop(asset.id)
   const playing = kind === 'effect' ? AssetPlayer.fire(asset, timing) : AssetPlayer.startLoop(asset)
-  playing.catch((cause: unknown) =>
-    fail(scene, `A cena não conseguiu tocar "${asset.title}". O arquivo pode ter sido movido.`, cause)
-  )
+  playing.catch(async (cause: unknown) => {
+    await useAudioStore.getState().checkFiles()
+    const text = findAsset(asset.id)?.missing_flag === 1
+      ? missingFileMessage(asset.title)
+      : `A cena não conseguiu tocar "${asset.title}". O arquivo pode ter sido movido.`
+    fail(scene, text, cause)
+  })
 }
 
 function perform(step: SceneStep, timing: StepTiming, scene: Scene): void {
