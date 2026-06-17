@@ -80,6 +80,11 @@ function createLegacyData(): void {
     INSERT INTO settings (key, value) VALUES ('motion', 'full');
     INSERT INTO scenes (id, investigation_id, name) VALUES (1, 1, 'Porta');
     INSERT INTO scene_steps (scene_id, position, kind, asset_id) VALUES (1, 0, 'effect', 3);
+    INSERT INTO native_sound_configs (slot_id, mode, custom_asset_id, volume) VALUES ('mythos.level2_drone', 'custom', 1, 0.8);
+    INSERT INTO asset_credits (asset_id, pack_name, license, source_url, author)
+      VALUES (1, 'Pacote', 'CC0', 'https://example.com', 'A');
+    INSERT INTO voice_presets VALUES
+      (1, 'Coro', 0, -5, 0, 0, 0, 0.2, 120, 0.3, 0.5, 0.4, 0, 0, 0, -18, 1, '["pitch_semitones","reverb_mix"]', '2026-12-23', '2026-12-23');
   `)
   for (const suffix of ['', '-wal', '-shm']) copyFileSync(live + suffix, inLegacy(`tenebrisona.db${suffix}`))
   db.close()
