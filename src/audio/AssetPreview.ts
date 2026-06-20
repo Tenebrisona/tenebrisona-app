@@ -126,6 +126,7 @@ class AssetPreviewClass {
     }
     try {
       await AudioEngine.resume()
+      if (this.playback !== playback) return
       const position = await this.start(asset, volume, abort.signal, finish, from)
       if (this.playback !== playback) return
       playback.position = position

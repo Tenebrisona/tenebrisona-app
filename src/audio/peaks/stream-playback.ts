@@ -1,6 +1,6 @@
 import { AudioEngine } from '../AudioEngine'
 import { rampTo } from '../ramp'
-import type { Chunk, FileScan } from './FileScan'
+import type { Chunk, FileScan, Reading } from './FileScan'
 
 /** Pieces of half a second asked for ahead of what is heard. */
 const AHEAD = 4
@@ -42,6 +42,7 @@ export function playStream(
   let stopped = false
   let drained = false
   let started = false
+  let reading: Reading
 
   const endIfDone = () => {
     if (drained && scheduled.every(({ at, duration }) => at + duration <= ctx.currentTime) && !stopped) onEnded()
@@ -51,7 +52,7 @@ export function playStream(
     let received = 0
     let lastAt = 0
     let lastLength = 0
-    const more = scan.play(begin, end, AHEAD, {
+    const current = scan.play(begin, end, AHEAD, {
       onChunk: ({ time, planes, sampleRate }: Chunk) => {
         if (stopped) return
         const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate)
@@ -73,7 +74,7 @@ export function playStream(
           source.disconnect()
           scheduled.splice(scheduled.indexOf(piece), 1)
           if (stopped) return
-          more()
+          current.more()
           endIfDone()
         }
         source.start(at)
@@ -99,6 +100,7 @@ export function playStream(
       },
       onError
     })
+    reading = current
   }
 
   run(from)
@@ -112,7 +114,7 @@ export function playStream(
     stop() {
       if (stopped) return
       stopped = true
-      scan.stop()
+      reading.stop()
       const until = ctx.currentTime + SEAM_FADE
       rampTo(seam.gain, 0, SEAM_FADE)
       for (const { source } of scheduled) source.stop(until)

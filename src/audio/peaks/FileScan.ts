@@ -1,6 +1,12 @@
 import { assetUrl } from '../../shared/local-audio'
 import type { WorkerReply, WorkerRequest } from './protocol'
 
+/** One playback. Neither function touches a newer one. */
+export interface Reading {
+  more: () => void
+  stop: () => void
+}
+
 export type Chunk = Extract<WorkerReply, { type: 'chunk' }>
 
 interface Waiting {
@@ -38,16 +44,17 @@ export class FileScan {
   }
 
   /** Sends the pieces of [from, end). Only one stream at a time: a new one replaces the last. */
-  play(from: number, end: number, ahead: number, handlers: Omit<NonNullable<FileScan['playing']>, 'id'>): () => void {
+  play(from: number, end: number, ahead: number, handlers: Omit<NonNullable<FileScan['playing']>, 'id'>): Reading {
     const id = ++this.streams
     this.playing = { id, ...handlers }
     this.send({ type: 'play', id, from, end, ahead })
-    return () => this.send({ type: 'more', id })
-  }
-
-  stop(): void {
-    this.playing = null
-    this.send({ type: 'stop' })
+    return {
+      more: () => this.send({ type: 'more', id }),
+      stop: () => {
+        if (this.playing?.id === id) this.playing = null
+        this.send({ type: 'stop', id })
+      }
+    }
   }
 
   close(): void {
