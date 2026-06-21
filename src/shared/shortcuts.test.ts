@@ -1,14 +1,15 @@
 import { expect, it } from 'vitest'
-import { isShortcutPress, keyLabel, SESSION_SHORTCUTS } from './shortcuts'
+import { isCtrlPress, isShortcutPress, keyLabel, SESSION_SHORTCUTS } from './shortcuts'
 
 it('gives each key only one action', () => {
   const keys = Object.values(SESSION_SHORTCUTS).flatMap(({ keys }) => [...keys])
   expect(new Set(keys).size).toBe(keys.length)
 })
 
-const press = (key: string, held: { alt?: boolean; ctrl?: boolean; meta?: boolean; altGraph?: boolean } = {}) => ({
+const press = (key: string, held: { alt?: boolean; shift?: boolean; ctrl?: boolean; meta?: boolean; altGraph?: boolean } = {}) => ({
   key,
   altKey: held.alt ?? false,
+  shiftKey: held.shift ?? false,
   ctrlKey: held.ctrl ?? false,
   metaKey: held.meta ?? false,
   getModifierState: (name: string) => name === 'AltGraph' && (held.altGraph ?? false)
@@ -26,6 +27,13 @@ it('never takes AltGr, Ctrl or Meta for Alt', () => {
   for (const held of [{ ctrl: true, alt: true }, { alt: true, altGraph: true }, { alt: true, meta: true }, { ctrl: true }]) {
     expect(isShortcutPress(press('q', held), 'alt')).toBe(false)
     expect(isShortcutPress(press('q', held), 'on')).toBe(false)
+  }
+})
+
+it('takes Ctrl and a key only when nothing else is held', () => {
+  expect(isCtrlPress(press('z', { ctrl: true }))).toBe(true)
+  for (const held of [{}, { ctrl: true, shift: true }, { ctrl: true, alt: true }, { ctrl: true, meta: true }, { ctrl: true, altGraph: true }]) {
+    expect(isCtrlPress(press('z', held))).toBe(false)
   }
 })
 
