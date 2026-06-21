@@ -7,6 +7,7 @@ import { canLoseSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import BoutControls from '../madness'
+import UndoLoss from './UndoLoss'
 import './sanity.css'
 
 const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
@@ -125,6 +126,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
         />
         <button type="submit" disabled={!canLose || points === 0}>Perder</button>
         <button type="button" disabled={!isPlaying || points === 0} onClick={() => change('sanity_gained', points)}>Ganhar</button>
+        <UndoLoss mode="live" />
       </form>
       <BoutControls investigator={investigator} mode="live" />
     </div>
