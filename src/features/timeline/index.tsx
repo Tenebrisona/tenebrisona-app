@@ -166,7 +166,7 @@ function SittingSection({ sitting, matching, events, eventsLabel }: SittingSecti
         </thead>
         <tbody>
           {events.map((event) => (
-            <tr key={event.id} className={`is-${event.group}`}>
+            <tr key={event.id} className={`is-${event.group} ${event.isUndone ? 'is-undone' : ''}`}>
               <td className="numeric"><time dateTime={event.at.toISOString()}>{formatTime(event.at)}</time></td>
               <td>{EVENT_KIND_LABELS[event.group]}</td>
               <td>{event.text}</td>
