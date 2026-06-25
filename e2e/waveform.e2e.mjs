@@ -168,6 +168,29 @@ test('a file over 10 minutes has a wave and plays from any point, and the cut is
   assert.ok(readFileSync(pathOf('longa.mp3')).equals(original), 'the original file changed')
 })
 
+test('the preview starts at the last point, however fast the Keeper changes it', async () => {
+  await openEditor('Longa', 90_000)
+  for (let round = 0; round < 12; round++) {
+    // Each playback has pieces of the one before still in the decoder
+    const started = await app.evaluate(async (round, length) => {
+      const { AssetPreview } = await import('/src/audio/AssetPreview.ts')
+      const asset = (await window.api.getAllAssets()).find(({ title }) => title === 'Longa')
+      const draft = { ...asset, start_ms: null, end_ms: null }
+      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+      for (const at of [0.2, 0.5, 0.7]) {
+        AssetPreview.play(draft, at * length).catch(() => {})
+        await wait(round * 10)
+      }
+      const last = AssetPreview.play(draft, 0.4 * length).then(() => AssetPreview.position())
+      return Promise.race([last, wait(8000).then(() => null)])
+    }, round, lengths.Longa)
+    assert.ok(started !== null, `round ${round}: the preview never started`)
+    assert.ok(Math.abs(started - 0.4 * lengths.Longa) < 2, `round ${round}: started at ${started} s`)
+  }
+  await app.evaluate(async () => (await import('/src/audio/AssetPreview.ts')).AssetPreview.stop())
+  await closeEditor()
+})
+
 test('a broken or empty file says so', async () => {
   for (const title of ['Quebrado', 'Vazio']) {
     await app.click(`Editar ${title}`)

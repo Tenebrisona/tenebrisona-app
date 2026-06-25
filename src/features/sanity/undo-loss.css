@@ -1,0 +1,63 @@
+.undo-loss {
+  position: relative;
+  min-width: 0;
+}
+
+.undo-loss button {
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-3);
+  text-align: left;
+}
+
+.undo-loss button > span {
+  min-width: 0;
+}
+
+/* De quem é a perda, e quanto: um nome longo não muda a altura */
+.undo-loss small {
+  display: block;
+  overflow: hidden;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Ícone, pontos e, embaixo, de quem é */
+.undo-loss.is-live {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.undo-loss.is-live button {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0 var(--space-1);
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  padding: 0 2px;
+  font-size: var(--text-s);
+  line-height: 1.125rem;
+  white-space: nowrap;
+}
+
+.undo-loss.is-live small {
+  /* Um nome longo não alarga as colunas do botão */
+  grid-column: 1 / -1;
+  width: 0;
+  min-width: 100%;
+  text-align: center;
+}
+
+@media (max-width: 75rem) {
+  .undo-word {
+    display: none;
+  }
+
+  /* Sem as reticências, cabem mais letras do nome */
+  .undo-loss.is-live small {
+    text-overflow: clip;
+  }
+}

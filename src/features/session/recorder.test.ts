@@ -1,4 +1,5 @@
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
+import { useInvestigatorsStore } from '../../state/investigators.store'
 import { CALM, tensionReducer } from '../../state/mythos-rules'
 import { createMind, sanityReducer, statusOf } from '../../state/sanity-rules'
 import { groupSanity } from '../../state/group-sanity'
@@ -13,7 +14,9 @@ function group(...minds: Mind[]) {
       sanity: mind.sanity, status: statusOf(mind, false), mind
     })),
     groupSanity: sanity,
-    groupThreshold: threshold
+    groupThreshold: threshold,
+    losses: [],
+    lastUndone: null
   }
 }
 
@@ -38,6 +41,32 @@ it('records a bout once, when it starts', () => {
   expect(groupEvents(group(), group(bout))).toEqual([
     { type: 'threshold_crossed', payload: { from: 'normal', to: 'stressed', groupSanity: 40 } }
   ])
+})
+
+it('records a loss at its own time, the bout with its cause, and the correction', () => {
+  vi.stubGlobal('window', { api: { updateInvestigator: async () => {} } })
+  const store = useInvestigatorsStore
+  store.getState().setInvestigators(group(createMind(60)).investigators)
+  const events: ReturnType<typeof groupEvents> = []
+  const stop = store.subscribe((state, before) => events.push(...groupEvents(before, state)))
+  const { dispatchSanity, undoLastLoss } = store.getState()
+  dispatchSanity(1, { type: 'sanity_lost', amount: 12 })
+  const { at } = store.getState().losses[0]
+  dispatchSanity(1, { type: 'sanity_gained', amount: 1 })
+  dispatchSanity(1, { type: 'bout_started', kind: 'flee', rounds: 2 })
+  undoLastLoss()
+  stop()
+  vi.unstubAllGlobals()
+
+  const who = { investigatorId: 1, name: 'P1' }
+  expect(events.filter(({ type }) => type !== 'threshold_crossed')).toEqual([
+    { type: 'sanity_change', payload: { ...who, from: 60, to: 48, groupSanity: 48 }, at: new Date(at) },
+    { type: 'sanity_change', payload: { ...who, from: 48, to: 49, groupSanity: 49 } },
+    { type: 'madness_triggered', payload: { ...who, kind: 'flee', rounds: 2, insanity: 'indefinite', lossAt: at } },
+    { type: 'sanity_undone', payload: { ...who, from: 49, to: 61, undone: { id: null, timestamp: at, from: 60, to: 48 } } }
+  ])
+  // Down with the loss, and back with the correction
+  expect(events.filter(({ type }) => type === 'threshold_crossed').map(({ payload }) => payload.to)).toEqual(['stressed', 'normal'])
 })
 
 it('records levels, the vacuum and the end of a pushed roll', () => {

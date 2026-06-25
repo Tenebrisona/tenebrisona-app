@@ -48,7 +48,7 @@
   --row-losses: 3.25rem;
 
   display: grid;
-  grid-template-rows: var(--row-levels) auto var(--row-losses) auto auto;
+  grid-template-rows: var(--row-levels) auto var(--row-losses) auto auto auto;
   grid-template-columns: 8rem 1.25rem minmax(0, 1fr);
   margin: var(--space-3) 0;
   color: var(--color-bone-dim);
@@ -233,6 +233,23 @@
   background: var(--color-bone-bright);
 }
 
+/* A mesma faixa do gráfico, com o nome */
+.rhythm-key {
+  display: flex;
+  grid-row: 6;
+  grid-column: 3;
+  gap: var(--space-1);
+  align-items: center;
+  margin-top: var(--space-1);
+}
+
+.rhythm-key i {
+  width: 1.25rem;
+  height: 0.75rem;
+  border-inline: 1px solid var(--line-control);
+  background: var(--veil);
+}
+
 /* Ao lado do cursor, por cima de tudo: nada muda de lugar */
 .rhythm-tip {
   position: absolute;
@@ -308,6 +325,12 @@
 
 .timeline-events :is(.is-sanity, .is-madness) td:last-child {
   color: var(--color-bone-bright);
+}
+
+/* O texto também diz que foi desfeito */
+.timeline-events .is-undone td:last-child {
+  color: var(--color-bone-dim);
+  text-decoration: line-through;
 }
 
 /* Janela baixa ou estreita: a tabela precisa aparecer junto do gráfico */

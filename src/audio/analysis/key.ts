@@ -16,22 +16,30 @@ const HIGHEST = 2000
 /** A partial of a note rises this much above its surroundings. Noise almost never does. */
 const PROMINENCE = 4
 const SURROUNDINGS = 24
+/** Under 1, so that a loud bass does not hide the third of the chord. */
+const LOUDNESS_POWER = 0.6
 const MIN_TONAL_FRAMES = 0.25
 /** One or two notes fit many keys. */
 const MIN_NOTES = 3
-const MIN_CORRELATION = 0.6
+/** Dissonant music stays near 0.5; a cluster, near 0.25. */
+const MIN_CORRELATION = 0.45
 /** Lead over the second key that makes the first one certain. */
-const CLEAR_LEAD = 0.08
-const MIN_CONFIDENCE = 0.2
+const CLEAR_LEAD = 0.05
+const MIN_CONFIDENCE = 0.1
 
-/** How much each degree of the scale belongs to a key (Krumhansl and Kessler, 1982). */
-const MAJOR = [6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88]
-const MINOR = [6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17]
+/**
+ * How often each degree of the scale sounds in a key (Temperley, from the
+ * Kostka-Payne corpus). It named more keys right than Krumhansl-Kessler and three
+ * other profiles, and adding each partial to its fundamentals did not help it.
+ */
+const MAJOR = [0.748, 0.06, 0.488, 0.082, 0.67, 0.46, 0.096, 0.715, 0.104, 0.366, 0.057, 0.4]
+const MINOR = [0.712, 0.084, 0.474, 0.618, 0.049, 0.46, 0.105, 0.747, 0.404, 0.067, 0.133, 0.33]
 
 interface Partial {
   /** In semitones from C-1, with a fraction. */
   pitch: number
   weight: number
+  frame: number
 }
 
 /** The key of a mono signal, or null when no key is clear. */
@@ -75,7 +83,7 @@ function findPartials(samples: Float32Array, sampleRate: number): Partial[] | nu
       if (magnitude < loudest * 0.03 || magnitude <= magnitudes[bin - 1] || magnitude < magnitudes[bin + 1]) continue
       if (magnitude < PROMINENCE * meanAround(magnitudes, bin)) continue
       const frequency = (bin + peakOffset(magnitudes, bin)) * binWidth
-      partials.push({ pitch: 69 + 12 * Math.log2(frequency / 440), weight: Math.sqrt(magnitude) })
+      partials.push({ pitch: 69 + 12 * Math.log2(frequency / 440), weight: magnitude ** LOUDNESS_POWER, frame: frames })
     }
     if (partials.length > found) tonalFrames++
   }
@@ -93,7 +101,21 @@ function countNotes(partials: Partial[]): number[] {
   }
   const tuning = Math.atan2(y, x) / (2 * Math.PI)
   const notes = new Array<number>(12).fill(0)
-  for (const { pitch, weight } of partials) notes[Math.round(pitch - tuning) % 12] += weight
+  let heard = new Array<number>(12).fill(0)
+  // Each moment counts the same, so a loud passage does not decide alone
+  const addMoment = () => {
+    const loudest = Math.max(...heard)
+    if (loudest > 0) heard.forEach((weight, note) => (notes[note] += weight / loudest))
+    heard = new Array<number>(12).fill(0)
+  }
+  partials.forEach(({ pitch, weight, frame }, i) => {
+    if (i > 0 && frame !== partials[i - 1].frame) addMoment()
+    const tuned = pitch - tuning
+    const note = Math.round(tuned)
+    // Partials between two notes say little about either
+    heard[note % 12] += weight * Math.cos(Math.PI * (tuned - note)) ** 2
+  })
+  addMoment()
   return notes
 }
 

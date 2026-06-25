@@ -9,6 +9,7 @@ import type { GroupSanityMode } from '../../shared/types/sanity.types'
 import type { SanityEvent } from '../../shared/types/sanity.types'
 import Modal from '../../shared/ui/modal/modal'
 import BoutControls from '../madness'
+import UndoLoss from '../sanity/UndoLoss'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
 import './investigators.css'
@@ -48,6 +49,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
               <option value="worst">quem está pior</option>
             </select>
           </label>
+          <UndoLoss mode="prep" />
           <button type="button" onClick={() => setModal({ kind: 'end-day' })}>Encerrar o dia de jogo</button>
         </div>
       )}

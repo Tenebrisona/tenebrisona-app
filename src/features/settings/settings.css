@@ -16,7 +16,7 @@
 }
 
 .feature-settings h3,
-.settings-motion legend {
+.settings-radios legend {
   margin: 0 0 var(--space-2);
   padding: 0;
   color: var(--color-bone-bright);
@@ -38,7 +38,7 @@
   min-height: 2.5rem;
 }
 
-.settings-motion {
+.settings-radios {
   display: grid;
   gap: var(--space-1);
   min-width: 0;
@@ -47,7 +47,7 @@
   border: 0;
 }
 
-.settings-motion label {
+.settings-radios label {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-1) var(--space-3);
@@ -56,18 +56,22 @@
   cursor: pointer;
 }
 
-.settings-motion label:hover {
+.settings-radios label:hover {
   background: var(--tint);
 }
 
-.settings-motion label:has(:checked) {
+.settings-radios label:has(:checked) {
   border-color: var(--color-brass);
   background: var(--surface-selected);
   color: var(--color-bone-bright);
 }
 
-.settings-motion input {
+.settings-radios input {
   margin-top: 0.15rem;
+}
+
+.settings-shortcut-mode {
+  margin-bottom: var(--space-4);
 }
 
 .settings-check {

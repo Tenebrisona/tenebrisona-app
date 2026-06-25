@@ -189,6 +189,14 @@ test('plays the scene, the playlist, the loop and an effect', async () => {
   await isPressed('Chuva', '.soundboard-loops')
   await app.press('1', 'Digit1', 49)
   await waitFor(() => app.evaluate(() => document.querySelector('.sfx-button.is-playing') !== null), 'the effect')
+  // The timeline only has what was heard, and on a busy computer the files take a while to start
+  await waitFor(() => app.evaluate(async () => {
+    const { useSessionLogStore } = await import('/src/features/investigations/session-log.store.ts')
+    const { useInvestigationStore } = await import('/src/features/investigations/investigation.store.ts')
+    const saved = await window.api.getSessionLog(useInvestigationStore.getState().activeInvestigation.id)
+    const text = JSON.stringify([...saved, ...useSessionLogStore.getState().pending])
+    return ['Violoncelo', 'Chuva', 'Porta rangendo'].every((title) => text.includes(title))
+  }), 'the sounds to be heard', 30_000)
   await shot('playing')
 })
 

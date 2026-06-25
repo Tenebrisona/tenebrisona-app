@@ -1,35 +1,57 @@
-import type { Investigator, SessionEventType } from '../../shared/types/investigation.types'
+import { boutCause } from '../../state/loss-history'
+import type { SanityLoss } from '../../state/loss-history'
+import type { UndoneLoss } from '../../state/investigators.store'
+import type { Investigator, SanityUndonePayload, SessionEventType } from '../../shared/types/investigation.types'
 import type { SanityThreshold } from '../../shared/types/audio.types'
 import type { Tension } from '../../state/mythos-rules'
 
 export interface RecordedEvent {
   type: SessionEventType
   payload: Record<string, unknown>
+  /** Left out when it happened now. */
+  at?: Date
 }
 
 interface Group {
   investigators: Investigator[]
   groupSanity: number | null
   groupThreshold: SanityThreshold
+  losses: readonly SanityLoss[]
+  lastUndone: UndoneLoss | null
 }
 
 /** What the timeline should remember of a change in the group. */
 export function groupEvents(before: Group, after: Group): RecordedEvent[] {
   const events: RecordedEvent[] = []
+  const undone = after.lastUndone === before.lastUndone ? null : after.lastUndone
+  const newest = after.losses.at(-1)
+  // Any other change to the same mind is in `later`
+  const newLoss = newest?.later.length === 0 && !before.losses.includes(newest) ? newest : null
   for (const next of after.investigators) {
     const previous = before.investigators.find(({ id }) => id === next.id)
     if (!previous || previous === next) continue
     const who = { investigatorId: next.id, name: next.character_name }
 
+    if (undone?.loss.investigatorId === next.id) {
+      const { loss: { at, from, to } } = undone
+      // The database gives the ids later, so the time identifies the loss
+      const payload: SanityUndonePayload = { ...who, from: undone.from, to: undone.to, undone: { id: null, timestamp: at, from, to } }
+      events.push({ type: 'sanity_undone', payload: { ...payload } })
+      // What is left of the mind was recorded when it happened
+      continue
+    }
     if (previous.sanity !== next.sanity) {
       events.push({
         type: 'sanity_change',
-        payload: { ...who, from: previous.sanity, to: next.sanity, groupSanity: after.groupSanity }
+        payload: { ...who, from: previous.sanity, to: next.sanity, groupSanity: after.groupSanity },
+        ...(newLoss?.investigatorId === next.id && { at: new Date(newLoss.at) })
       })
     }
     const { phase } = next.mind
     if (phase.name === 'bout' && previous.mind.phase.name !== 'bout') {
-      events.push({ type: 'madness_triggered', payload: { ...who, ...phase.bout, insanity: phase.insanity.type } })
+      const cause = boutCause(after.losses, next.id)
+      // `lossAt` is how the timeline knows that undoing the loss undid the bout too
+      events.push({ type: 'madness_triggered', payload: { ...who, ...phase.bout, insanity: phase.insanity.type, ...(cause && { lossAt: cause.at }) } })
     }
   }
   if (before.groupThreshold !== after.groupThreshold) {
