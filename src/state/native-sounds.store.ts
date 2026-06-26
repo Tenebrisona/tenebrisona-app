@@ -1,0 +1,109 @@
+import { create } from 'zustand'
+import { NativeSounds } from '../audio/NativeSounds'
+import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
+import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
+import type { Asset } from '../shared/types/investigation.types'
+import type { PackImportResult } from '../shared/types/ipc'
+import { useAudioStore } from './audio.store'
+
+interface NativeSoundsState {
+  /** Every slot, in the order of the screens. */
+  configs: NativeSoundConfig[]
+  /** Until it is ready, every slot has its default. */
+  status: 'loading' | 'ready' | 'error'
+  load: () => Promise<void>
+  /** Heard at once. If it cannot be saved, goes back to what is saved, and rejects. */
+  update: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
+  reset: (id: NativeSoundId | 'all') => Promise<void>
+  /** Null if the Keeper gave up. */
+  importPack: () => Promise<PackImportResult | null>
+}
+
+/** Saves asked for and not answered yet, by slot. Only the last answer says how the slot is. */
+const saving = new Map<NativeSoundId, number>()
+
+const merge = (config: NativeSoundConfig, change: NativeSoundUpdate): NativeSoundConfig => {
+  const next = { ...config, ...change, dsp_params: { ...config.dsp_params, ...change.dsp_params } }
+  return next.custom_asset_id === null ? { ...next, mode: 'synthetic' } : next
+}
+
+/** Adds what is new, and brings the credit and the file of what was already there. */
+function addToLibrary(mapped: PackImportResult['mapped']): void {
+  const { assets, addAsset, updateAsset } = useAudioStore.getState()
+  const known = new Set(assets.map(({ id }) => id))
+  for (const { asset } of mapped) {
+    // One file may be in two slots
+    if (!known.has(asset.id)) addAsset(asset)
+    else updateAsset(asset.id, { credit: asset.credit, file_path: asset.file_path, file_size: asset.file_size, missing_flag: asset.missing_flag })
+    known.add(asset.id)
+  }
+}
+
+export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
+  const put = (config: NativeSoundConfig) =>
+    set(({ configs }) => ({ configs: configs.map((old) => (old.slot_id === config.slot_id ? config : old)) }))
+
+  return {
+    configs: NATIVE_SOUND_IDS.map(defaultNativeSound),
+    status: 'loading',
+
+    load: async () => {
+      try {
+        set({ configs: await window.api.getNativeSounds(), status: 'ready' })
+      } catch (error) {
+        console.error('Could not load the native sounds', error)
+        set({ status: 'error' })
+      }
+    },
+
+    update: async (id, change) => {
+      put(merge(get().configs.find(({ slot_id }) => slot_id === id)!, change))
+      const turn = (saving.get(id) ?? 0) + 1
+      saving.set(id, turn)
+      try {
+        const saved = await window.api.updateNativeSound(id, change)
+        if (saving.get(id) === turn) put(saved)
+      } catch (error) {
+        if (saving.get(id) === turn) await get().load()
+        throw error
+      }
+    },
+
+    reset: async (id) => {
+      // What was asked before and is still on its way must not come back over the defaults
+      for (const slot of id === 'all' ? NATIVE_SOUND_IDS : [id]) saving.set(slot, (saving.get(slot) ?? 0) + 1)
+      const configs = await window.api.resetNativeSounds(id)
+      if (id === 'all') set({ configs })
+      else put(configs.find(({ slot_id }) => slot_id === id)!)
+    },
+
+    importPack: async () => {
+      const result = await window.api.importNativeSoundPack()
+      if (!result) return null
+      addToLibrary(result.mapped)
+      await get().load()
+      return result
+    }
+  }
+})
+
+/** A sound removed from the library gives its slots back to the synthesizer, as in the database. */
+function withoutRemoved(configs: NativeSoundConfig[], assets: readonly Asset[]): NativeSoundConfig[] {
+  const ids = new Set(assets.map(({ id }) => id))
+  const isRemoved = ({ custom_asset_id }: NativeSoundConfig) => custom_asset_id !== null && !ids.has(custom_asset_id)
+  return configs.some(isRemoved)
+    ? configs.map((config) => (isRemoved(config) ? { ...config, mode: 'synthetic', custom_asset_id: null } : config))
+    : configs
+}
+
+useNativeSoundsStore.subscribe(({ configs }) => NativeSounds.configure(configs, useAudioStore.getState().assets))
+
+// The configuration comes with the library: when the app opens, and after the database is repaired
+useAudioStore.subscribe((state, previous) => {
+  if (state.assetsStatus === 'ready' && previous.assetsStatus !== 'ready') void useNativeSoundsStore.getState().load()
+  if (state.assets === previous.assets) return
+  const { configs } = useNativeSoundsStore.getState()
+  const left = state.assetsStatus === 'ready' ? withoutRemoved(configs, state.assets) : configs
+  if (left !== configs) useNativeSoundsStore.setState({ configs: left })
+  else NativeSounds.configure(configs, state.assets)
+})

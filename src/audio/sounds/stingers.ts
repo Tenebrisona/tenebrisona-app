@@ -24,16 +24,22 @@ function finiteGraph(ctx: BaseAudioContext, destination: AudioNode, onEnded?: ()
   return graph
 }
 
+export interface ChordOptions extends FiniteOptions {
+  seconds?: number
+  /** Semitones up or down. */
+  transpose?: number
+}
+
 /** A warm open chord that blooms and fades. */
 export function playReliefChord(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { onEnded }: FiniteOptions = {}
+  { onEnded, seconds = 5, transpose = 0 }: ChordOptions = {}
 ): SoundHandle {
   const graph = finiteGraph(ctx, destination, onEnded)
   const warmth = filterNode(ctx, 'lowpass', 900)
   const start = graph.startTime + LEAD
-  const end = start + 5
+  const end = start + seconds
   warmth.frequency.setValueAtTime(700, start)
   warmth.frequency.linearRampToValueAtTime(2200, start + 1.4)
   warmth.frequency.linearRampToValueAtTime(600, end)
@@ -42,12 +48,13 @@ export function playReliefChord(
 
   // D major with an added ninth
   const notes = [146.83, 220, 293.66, 369.99, 440, 659.26]
+  const ratio = 2 ** (transpose / 12)
   notes.forEach((frequency, i) => {
     const time = start + i * 0.09
     const level = gainNode(ctx)
     strike(level.gain, time, 0.15 / (1 + i * 0.18), 0.5, end - time - 0.5)
     const pair = [-3, 3].map((cents) => {
-      const source = oscillator(ctx, 'triangle', frequency)
+      const source = oscillator(ctx, 'triangle', frequency * ratio)
       source.detune.value = cents
       source.connect(level)
       return source

@@ -1,0 +1,192 @@
+/** Efeitos Nativos in the real app: the page, a pack, a file of the Keeper, and what the levels sound like with it. */
+import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+
+const SHOTS = process.env.E2E_SHOTS
+const DRONE = 'mythos.level2_drone'
+let dir, vite, app, choices
+
+before(async () => {
+  dir = createDataDir()
+  choices = join(dir, 'choices.json')
+  vite = await startVite()
+  app = await launchApp(join(dir, 'data'), { openFrom: choices, width: 800, height: 600 })
+  await app.click('Liber Azathoth')
+  await app.click('Efeitos Nativos')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 18), 'the 18 slots')
+  await app.evaluate(async () => {
+    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+    const { MythosScheduler } = await import('/src/audio/MythosScheduler.ts')
+    const { SessionAudio } = await import('/src/audio/SessionAudio.ts')
+    await AudioEngine.resume()
+    const { ctx, bus, output } = AudioEngine
+    const meters = Object.fromEntries([
+      ...Object.entries(MythosScheduler.layers).map(([id, { gain }]) => [id, gain]),
+      ...Object.entries(bus), ['output', output]
+    ].map(([id, node]) => {
+      const meter = new AnalyserNode(ctx, { fftSize: 32768 })
+      node.connect(meter)
+      return [id, meter]
+    }))
+    const samples = new Float32Array(32768)
+    const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
+    window.lab = {
+      enter: () => SessionAudio.enter(calm),
+      set: (change) => SessionAudio.apply({ ...calm, ...change }),
+      leave: () => SessionAudio.leave(),
+      /** Loudest sample of the last 0.7 s, after some seconds of the clock of the sound. */
+      peaks: async (seconds) => {
+        const end = ctx.currentTime + seconds
+        while (ctx.currentTime < end) await new Promise((resolve) => setTimeout(resolve, 20))
+        return Object.fromEntries(Object.entries(meters).map(([id, meter]) => {
+          meter.getFloatTimeDomainData(samples)
+          return [id, samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0)]
+        }))
+      }
+    }
+  })
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+const lab = (method, ...args) => app.evaluate((method, args) => window.lab[method](...args), method, args)
+const saved = async (id) => (await app.evaluate(() => window.api.getNativeSounds())).find(({ slot_id }) => slot_id === id)
+const row = (id) => `.native-list li[data-slot="${id}"]`
+const waitForIn = (selector, text) => waitFor(() => app.evaluate((selector, text) =>
+  document.querySelector(selector)?.textContent.replace(/\s+/g, ' ').includes(text), selector, text), `"${text}" in ${selector}`)
+async function shots(name) {
+  for (const [width, height] of [[800, 600], [1280, 720]]) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    const wide = await app.evaluate(() => [...document.querySelectorAll('.module-frame, .native-list, .feature-library > header, dialog[open]')]
+      .filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.className || node.tagName))
+    assert.deepEqual(wide, [], `${name} is wider than ${width}`)
+    if (SHOTS) await app.screenshot(join(SHOTS, `${name}-${width}.png`))
+  }
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+}
+
+test('a sound is heard in its bus, and leaving the page stops it', async () => {
+  await shots('native-list')
+  await app.click('Ouvir Drone do Presságio (nível II)', row(DRONE))
+  const during = await lab('peaks', 2)
+  assert.ok(during.sfxBus > 0.05, JSON.stringify(during))
+  assert.equal(during.madnessBus, 0)
+  assert.equal(during.drone, 0) // the layer of the session is not touched
+  await app.click('Biblioteca')
+  assert.equal((await lab('peaks', 1.5)).output, 0)
+  await app.click('Efeitos Nativos')
+})
+
+test('volume, switch and parameters are saved, and one slot goes back to the default', async () => {
+  await app.click('Ajustes de Drone do Presságio (nível II)', row(DRONE))
+  await shots('native-details')
+  for (const label of ['Volume de Drone do Presságio (nível II)', 'Frequência do drone']) {
+    await app.evaluate((row, label) => document.querySelector(`${row} input[aria-label="${label}"]`).focus(), row(DRONE), label)
+    await app.press('ArrowLeft', 'ArrowLeft', 37)
+  }
+  await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
+  await waitFor(async () => {
+    const { volume, enabled, dsp_params } = await saved(DRONE)
+    return volume === 0.99 && !enabled && dsp_params.pitch_hz === 37
+  }, 'the changes to be saved')
+  await waitForIn('.liber-status', '1 de 18 mudados')
+  await app.click('Restaurar padrão', row(DRONE))
+  await waitForIn('.liber-status', 'Tudo no padrão')
+  assert.deepEqual([(await saved(DRONE)).volume, (await saved(DRONE)).enabled], [1, true])
+})
+
+test('a file is imported in the slot, and no layer is left behind with it', async () => {
+  writeTone(join(dir, 'Zumbido.wav'), { seconds: 3, frequency: 100, amplitude: 0.4 })
+  await app.click('Meu arquivo', row(DRONE))
+  await app.chooseFiles(`${row(DRONE)} input[type=file]`, [join(dir, 'Zumbido.wav')])
+  await waitForIn(row(DRONE), 'Arquivo: Zumbido')
+  await shots('native-file')
+
+  await lab('enter')
+  const layers = { 1: [], 2: ['drone'], 3: ['drone', 'heartbeat', 'industrial'], vacuum: [] }
+  for (const path of [[2], [1], [3], ['vacuum'], [1], [3, 2, 3, 2], [3, 1, 3, 1], [1, 3, 'vacuum', 2], [1]]) {
+    for (const step of path) {
+      await lab('set', step === 'vacuum' ? { level: 3, isVacuum: true } : { level: step })
+      await lab('peaks', 0.08)
+    }
+    await lab('peaks', 4)
+    // The industrial hits come every 2.9 s
+    const heard = {}
+    for (let i = 0; i < 7; i++) for (const [id, peak] of Object.entries(await lab('peaks', 0.5))) heard[id] = Math.max(heard[id] ?? 0, peak)
+    console.log(`  ${path.join(' > ')}: ${Object.entries(heard).map(([id, peak]) => `${id} ${peak.toFixed(4)}`).join(', ')}`)
+    const step = path.at(-1)
+    for (const id of ['bed', 'drone', 'heartbeat', 'industrial']) {
+      if (layers[step].includes(id)) assert.ok(heard[id] > 0.05, `${path}: ${id} is missing`)
+      else assert.equal(heard[id], 0, `${path}: ${id} is still there`)
+    }
+    if (step === 2) assert.ok(Math.abs(heard.drone - 0.4) < 0.01, `the file is at ${heard.drone}`)
+    if (step === 1) assert.equal(heard.output, 0)
+  }
+})
+
+test('changing the source at level 3 leaves only the new one', async () => {
+  await lab('set', { level: 3 })
+  await lab('peaks', 3)
+  await app.click('Som do app', row(DRONE))
+  await lab('peaks', 1.5)
+  // 100 Hz is the file: the synthesizer has nothing so pure there
+  await waitForIn(`${row(DRONE)} .native-name`, 'Som do app')
+  await app.click('Meu arquivo', row(DRONE))
+  const both = await lab('peaks', 2)
+  assert.ok(Math.abs(both.drone - 0.4) < 0.01, `only the file: ${both.drone}`)
+  await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
+  assert.equal((await lab('peaks', 1.8)).drone, 0)
+  await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
+  await lab('leave')
+  assert.equal((await lab('peaks', 3)).output, 0)
+})
+
+test('a pack says what entered, what did not and why, and who made it', async () => {
+  const pack = join(dir, 'pacote')
+  mkdirSync(pack)
+  writeTone(join(pack, 'sino.wav'), { seconds: 2, frequency: 300 })
+  writeFileSync(join(pack, 'quebrado.wav'), 'not a sound')
+  const credit = { license: 'CC BY 4.0', source_url: 'https://freesound.org/s/1', author: 'Ana' }
+  writeFileSync(join(pack, 'manifest.json'), JSON.stringify({
+    version: 1, pack_name: 'Noite',
+    entries: [
+      { slot_id: 'push.fail_impact', file: 'sino.wav', gain_db: -6, ...credit },
+      { slot_id: 'push.success_chord', file: 'quebrado.wav', ...credit },
+      { slot_id: 'madness.scar_whisper', file: '../Zumbido.wav', ...credit }
+    ]
+  }))
+  writeFileSync(choices, JSON.stringify([join(pack, 'manifest.json')]))
+  await app.click('Importar pacote')
+  await waitForIn('dialog[open]', 'Pacote “Noite”')
+  for (const text of ['1 item foi recusado', 'CC BY 4.0', 'Ana', 'https://freesound.org/s/1', 'Continuam com o som do app']) await waitForIn('dialog[open]', text)
+  await waitForIn('dialog[open]', 'O arquivo não pôde ser aberto')
+  await shots('native-pack')
+  await app.click('Fechar')
+  await waitForIn(row('push.success_chord'), 'Som do app no lugar do arquivo')
+  await waitForIn(row('push.fail_impact'), 'Arquivo: ')
+  await shots('native-problem')
+})
+
+test('everything goes back to the default only after a confirmation', async () => {
+  await app.click('Restaurar todos')
+  await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
+  await shots('native-reset')
+  await app.click('Cancelar')
+  assert.equal((await saved(DRONE)).mode, 'custom')
+  await app.click('Restaurar todos')
+  await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
+  await app.click('Restaurar todos', 'dialog[open]')
+  await waitForIn('.liber-status', 'Tudo no padrão')
+  assert.equal((await saved(DRONE)).mode, 'synthetic')
+  await app.click('Biblioteca')
+  await shots('native-library')
+  // The broken file is told to the Keeper, and logged once
+  assert.deepEqual(app.problems.filter((text) => !text.includes('cannot be used')), [])
+})
