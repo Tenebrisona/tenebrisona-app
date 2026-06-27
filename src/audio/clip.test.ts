@@ -45,11 +45,31 @@ describe('cutLoop', () => {
     expect(clip[39]).toBe(39)
   })
 
-  it('blends into silence when nothing precedes the start', () => {
-    const clip = cutLoop(ones(100), 0, 50, 10)
-    expect(clip[39]).toBe(1)
-    expect(clip[44]).toBeCloseTo(0.5)
+  it('does not touch a file that goes around without a jump', () => {
+    const wave = Float32Array.from({ length: 100 }, (_, i) => Math.sin((2 * Math.PI * i) / 50))
+    expect(cutLoop(wave, 0, 100, 10)).toEqual(wave)
+  })
+
+  it('turns a jump into a slope when nothing precedes the start, and keeps the start', () => {
+    const clip = cutLoop(ramp(100), 0, 50, 10)
+    expect(clip[0]).toBe(0)
+    expect(clip[39]).toBe(39)
+    expect(clip[44]).toBeCloseTo(44 - 49 * 0.25)
     expect(clip[49]).toBe(0)
+  })
+
+  it('keeps the power of a tail that has nothing to do with what precedes the start', () => {
+    // Each of the two sounds is one where the other is zero
+    const samples = new Float32Array(200)
+    for (let i = 0; i < 200; i++) samples[i] = i < 100 ? i % 2 : (i + 1) % 2
+    const clip = cutLoop(samples, 100, 200, 100)
+    expect(Math.hypot(clip[48], clip[49])).toBeCloseTo(1, 1)
+  })
+
+  it('does not blend two sounds that would cancel each other', () => {
+    const wave = Float32Array.from({ length: 150 }, (_, i) => Math.sin((2 * Math.PI * i) / 100))
+    const clip = cutLoop(wave, 50, 100, 50)
+    expect(Math.min(...clip.subarray(10, 40).map(Math.abs))).toBeGreaterThan(0.5)
   })
 
   it('bounds the blend by the clip length', () => {

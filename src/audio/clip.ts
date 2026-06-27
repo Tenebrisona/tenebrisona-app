@@ -20,8 +20,8 @@ export function cutOneShot(
 }
 
 /**
- * Copies [start, end), blending its tail into the samples that precede start,
- * so that the last sample leads into the first one. The length is kept.
+ * Copies [start, end) so that its last sample leads into the first one. Only the tail changes:
+ * a drum at the start keeps its attack. The length is kept.
  */
 export function cutLoop(
   samples: Float32Array,
@@ -31,14 +31,51 @@ export function cutLoop(
 ): Float32Array<ArrayBuffer> {
   const clip = new Float32Array(samples.subarray(start, end))
   const blend = Math.min(blendLength, clip.length)
-  for (let i = 0; i < blend; i++) {
-    const mix = (i + 1) / blend
-    const before = start - blend + i
-    const lead = before >= 0 ? samples[before] : 0
-    const at = clip.length - blend + i
-    clip[at] = clip[at] * (1 - mix) + lead * mix
-  }
+  const lead = samples.subarray(Math.max(start - blend, 0), start)
+  const tail = clip.subarray(clip.length - blend)
+  const likeness = lead.length === blend ? correlation(tail, lead) : -1
+  // Without sound before the start, or with one that would cancel the tail, a blend would leave a hole
+  if (likeness < MIN_LIKENESS) slopeInto(clip, blend)
+  else crossfade(tail, lead, likeness)
   return clip
+}
+
+/** Below this, two sounds cancel each other too much to be blended. */
+const MIN_LIKENESS = -0.5
+/** A step up to this many times the largest one around it is not heard as a click. */
+const NATURAL_STEP = 1.5
+
+/** From -1, for opposite sounds, to 1. */
+function correlation(a: Float32Array, b: Float32Array): number {
+  let [product, powerA, powerB] = [0, 0, 0]
+  for (let i = 0; i < a.length; i++) {
+    product += a[i] * b[i]
+    powerA += a[i] ** 2
+    powerB += b[i] ** 2
+  }
+  const power = Math.sqrt(powerA * powerB)
+  return power > 0 ? product / power : 0
+}
+
+/** Turns `tail` into `lead` with the same power all the way. */
+function crossfade(tail: Float32Array, lead: Float32Array, likeness: number): void {
+  for (let i = 0; i < tail.length; i++) {
+    const mix = (i + 1) / tail.length
+    const level = Math.sqrt((1 - mix) ** 2 + mix ** 2 + 2 * mix * (1 - mix) * likeness)
+    tail[i] = (tail[i] * (1 - mix) + lead[i] * mix) / level
+  }
+}
+
+/** Turns the jump from the last sample to the first into a slope. A file made to loop has none, and is not touched. */
+function slopeInto(clip: Float32Array, length: number): void {
+  const last = clip.length - 1
+  const jump = clip[0] - clip[last]
+  let natural = 0
+  for (let i = 1; i < length; i++) {
+    natural = Math.max(natural, Math.abs(clip[i] - clip[i - 1]), Math.abs(clip[last - i + 1] - clip[last - i]))
+  }
+  if (Math.abs(jump) <= natural * NATURAL_STEP) return
+  for (let i = 0; i < length; i++) clip[last - i] += jump * (1 - i / length) ** 2
 }
 
 /** Builds a new buffer with the part of a decoded file between two times, in seconds. */
