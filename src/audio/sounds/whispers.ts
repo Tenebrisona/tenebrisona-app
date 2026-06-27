@@ -37,6 +37,10 @@ export interface WhisperOptions extends RandomOptions {
   sharp?: boolean
   /** Short phrases separated by 4 to 12 seconds of silence. */
   sparse?: boolean
+  /** How many talk at the same time. */
+  mouths?: number
+  /** Longest silence between two phrases of the same mouth, in seconds. */
+  maxPause?: number
 }
 
 const CONSONANTS: readonly Consonant[] = ['s', 's', 'sh', 'sh', 't', 'h', 'h']
@@ -49,7 +53,7 @@ const CONSONANT_SOUND: Record<Consonant, { frequency: number; level: number; len
 
 export function whisperPhrase(
   random: () => number,
-  { sharp = false, sparse = false }: Pick<WhisperOptions, 'sharp' | 'sparse'> = {}
+  { sharp = false, sparse = false, maxPause = sparse ? 12 : 0.9 }: Pick<WhisperOptions, 'sharp' | 'sparse' | 'maxPause'> = {}
 ): WhisperPhrase {
   const count = Math.floor(sparse ? between(random, 3, 7) : between(random, 4, 12))
   const pace = (sharp ? 0.85 : 1) * between(random, 0.85, 1.2)
@@ -67,17 +71,20 @@ export function whisperPhrase(
   }
   const last = syllables[syllables.length - 1]
   const length = last.at + last.consonantLength + last.vowelLength
-  return { syllables, length, pause: sparse ? between(random, 4, 12) : between(random, 0.15, 0.9) }
+  return { syllables, length, pause: between(random, sparse ? 4 : 0.15, maxPause) }
 }
 
 export function startWhispers(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { sharp = false, sparse = false, random = Math.random }: WhisperOptions = {}
+  { sharp = false, sparse = false, mouths, maxPause, random = Math.random }: WhisperOptions = {}
 ): SoundHandle {
+  // Two talking over each other, unless the silences matter
+  const usual = sparse ? 1 : 2
+  const count = mouths ?? usual
   const graph = new SoundGraph(ctx, destination, 0.05)
-  // A single mouth needs more level than two
-  const mouth = gainNode(ctx, sharp ? 0.8 : sparse ? 1 : 0.7)
+  // A single mouth needs more level than two, and a crowd must not get much louder
+  const mouth = gainNode(ctx, (sharp ? 0.8 : sparse ? 1 : 0.7) * Math.min(1, Math.sqrt(usual / count)))
   mouth.connect(graph.output)
   graph.keep(mouth)
 
@@ -93,13 +100,12 @@ export function startWhispers(
   }
 
   const speak = (time: number) => {
-    const phrase = whisperPhrase(random, { sharp, sparse })
+    const phrase = whisperPhrase(random, { sharp, sparse, maxPause })
     whisper(graph, mouth, time, phrase, sharp, random)
     return time + phrase.length + phrase.pause
   }
   graph.schedule(graph.startTime + 0.05, speak)
-  // Two mouths talking over each other, unless the silences matter
-  if (!sparse) graph.schedule(graph.startTime + between(random, 0.4, 1.1), speak)
+  for (let i = 1; i < count; i++) graph.schedule(graph.startTime + between(random, 0.4, 1.1) * i, speak)
   return graph
 }
 

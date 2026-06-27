@@ -1,4 +1,4 @@
-import { NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
+import { MAX_NATIVE_VOLUME, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import type { NativeSoundId, NativeSoundRules } from '../shared/native-sounds'
 import type { AudioBus } from '../shared/types/audio.types'
 
@@ -18,6 +18,21 @@ export interface NativeSoundSlot extends NativeSoundRules {
   name: string
   /** Where the sound enters the mix, synthetic or not. */
   bus: Exclude<keyof AudioBus, 'masterOutput'>
+  /** The end of the volume control. More than this is not played, whatever is saved. */
+  maxVolume: number
+  /**
+   * The loudest sample of the synthesizer, in the slots where it is very quiet. A file
+   * is brought down to it, so that it never passes `peak * maxVolume`. Null where any level is safe.
+   */
+  peak: number | null
+}
+
+/** Ringing ears have a safe limit of 0.12, and the hum of the vacuum is hardly heard. */
+const LEVELS: Partial<Record<NativeSoundId, Pick<NativeSoundSlot, 'peak' | 'maxVolume'>>> = {
+  'mythos.vacuum_hum': { peak: 0.025, maxVolume: 2 },
+  'madness.sensory_tinnitus': { peak: 0.1, maxVolume: 1.2 },
+  // At 1% by default: with the usual 200%, the control would only have its first step
+  'madness.scar_whisper': { peak: null, maxVolume: 0.2 }
 }
 
 const PLACES: Record<NativeSoundId, Pick<NativeSoundSlot, 'name' | 'bus'>> = {
@@ -48,5 +63,9 @@ export const NATIVE_SOUND_SLOTS: readonly NativeSoundSlot[] = NATIVE_SOUND_IDS.m
   id,
   module: id.slice(0, id.indexOf('.')) as NativeSoundModule,
   ...PLACES[id],
-  ...NATIVE_SOUND_RULES[id]
+  ...NATIVE_SOUND_RULES[id],
+  ...(LEVELS[id] ?? { peak: null, maxVolume: MAX_NATIVE_VOLUME })
 }))
+
+const BY_ID = new Map(NATIVE_SOUND_SLOTS.map((slot) => [slot.id, slot]))
+export const slotOf = (id: NativeSoundId): NativeSoundSlot => BY_ID.get(id)!
