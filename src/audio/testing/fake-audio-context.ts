@@ -293,6 +293,24 @@ export class FakeBufferSource extends FakeSource {
   }
 }
 
+/** Its module does not run: a pass starts as soon as the page says that its element plays, and never ends. */
+export class FakeWorkletNode extends FakeNode {
+  readonly port = {
+    onmessage: null as ((event: { data: object }) => void) | null,
+    postMessage: (message: { type: string; run?: number; input?: number }): void => {
+      if (message.type === 'reset') this.run = message.run ?? 0
+      if (message.type === 'arm') this.answer({ type: 'armed', input: message.input })
+      if (message.type === 'play') this.answer({ type: 'pass', input: message.input, frame: 0, delay: 0, end: Infinity })
+    }
+  }
+  private run = 0
+
+  answer(event: object): void {
+    const { run } = this
+    queueMicrotask(() => this.port.onmessage?.({ data: { run, ...event } }))
+  }
+}
+
 /** Shared by the audio of a media element and of the microphone: what they play comes from outside. */
 export class FakeExternalSource extends FakeNode {}
 
@@ -304,6 +322,7 @@ export class FakeAudioContext {
   readonly nodes: FakeNode[] = []
   /** Started and not ended, including the ones scheduled ahead. */
   readonly sources = new Set<FakeSource>()
+  readonly audioWorklet = { addModule: () => Promise.resolve() }
   currentTime = 0
   state: AudioContextState = 'running'
 
@@ -350,6 +369,7 @@ export const WEB_AUDIO_GLOBALS = {
   OfflineAudioContext: class {},
   AudioBuffer: FakeBuffer,
   AudioBufferSourceNode: FakeBufferSource,
+  AudioWorkletNode: FakeWorkletNode,
   BiquadFilterNode: FakeFilter,
   ChannelSplitterNode: FakeShaper,
   ConstantSourceNode: FakeConstant,
