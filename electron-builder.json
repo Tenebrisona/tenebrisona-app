@@ -13,6 +13,9 @@
         "target": ["nsis", "portable"],
         "icon": "./icon.ico"
     },
+    "nsis": {
+        "deleteAppDataOnUninstall": false
+    },
     "linux": {
         "target": "AppImage",
         "icon": "./icon.png",

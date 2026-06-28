@@ -65,7 +65,7 @@ Nada aqui é necessário para usar o que já funciona.
 
 ### Dados locais
 
-O banco `tenebrisona.db` fica em `%APPDATA%\tenebrisona-app`. Para fazer backup, feche o app e copie essa pasta. Para começar do zero, feche o app e renomeie a pasta. Os áudios originais não ficam nela.
+O banco `tenebrisona.db` fica em `%APPDATA%\Tenebrisona`. Até a versão 0.0.0, ficava em `%APPDATA%\tenebrisona-app`; na primeira abertura, o app copia tudo de lá. Para fazer backup, feche o app e copie a pasta. Para começar do zero, feche o app e renomeie as duas pastas. Os áudios importados continuam onde estão, a não ser que você ligue a cópia em Configurações.
 
 ### Spotify
 

@@ -6,10 +6,15 @@
 /* Beside the button that goes back to the menu, which floats */
 .feature-library > header {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-4);
-  height: 3.5rem;
+  height: 2.5rem;
+  margin-bottom: 1rem;
   white-space: nowrap;
+}
+
+.library-page {
+  height: 100%;
 }
 
 .library-body {
@@ -17,7 +22,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  height: calc(100% - 3.5rem);
+  height: 100%;
 }
 
 .library-body > * {
@@ -369,6 +374,7 @@
 /* Under the smallest window, which is what a large zoom gives: one column, and the panel scrolls */
 @media (max-width: 45rem) {
   .feature-library,
+  .library-page,
   .library-body,
   .feature-library > header {
     height: auto;
@@ -499,6 +505,7 @@
 
 /* As tall as what replaces it, so that nothing moves under the pointer when the file is read */
 .library-loading {
+  text-align: center;
   display: grid;
   place-content: center;
   height: 14.2rem;

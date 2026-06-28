@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiXBold } from 'react-icons/pi'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import type { Playlist } from '../../shared/types/investigation.types'
+import { missingFileMessage } from '../../shared/missing-file'
+import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import AssetOptions from './AssetOptions'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
@@ -17,6 +19,11 @@ type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; playlist: Playl
 export default function PlaylistsPanel() {
   const { investigationId, status, playlists, load, add, update, remove } = usePlaylistsStore()
   const { skipped } = usePlaylistState()
+  const checkFiles = useAudioStore((s) => s.checkFiles)
+  const isSkippedMissing = useAudioStore((s) => s.assets.some(({ title, missing_flag }) => title === skipped && missing_flag === 1))
+  useEffect(() => {
+    if (skipped !== null) void checkFiles()
+  }, [skipped, checkFiles])
   const [modal, setModal] = useState<OpenModal | null>(null)
   const [error, setError] = useState<string | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -57,7 +64,9 @@ export default function PlaylistsPanel() {
       )}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {skipped !== null && (
-        <p className="message is-error" role="alert">Não foi possível tocar "{skipped}". O arquivo pode ter sido movido.</p>
+        <p className="message is-error" role="alert">
+          {isSkippedMissing ? missingFileMessage(skipped) : `Não foi possível tocar "${skipped}". O arquivo pode ter sido movido.`}
+        </p>
       )}
       {isEmpty && (
         <div className="empty-state">
@@ -141,7 +150,9 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
             const label = `faixa ${index + 1}, ${asset.title}`
             return (
               <li key={itemId} aria-current={current?.itemId === itemId || undefined}>
-                <span className="deck-item-name">{asset.title}</span>
+                <span className="deck-item-name">
+                  {asset.title} {asset.missing_flag === 1 && <MissingBadge />}
+                </span>
                 <MoveButtons
                   name={label}
                   index={index}

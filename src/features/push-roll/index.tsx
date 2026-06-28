@@ -3,7 +3,8 @@ import type { KeyboardEvent, PointerEvent } from 'react'
 import { PiArrowDownBold, PiArrowUpBold, PiXBold } from 'react-icons/pi'
 import { useMythosStore } from '../../state/mythos.store'
 import type { PushResult } from '../../state/mythos-rules'
-import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
+import { useShortcutsStore } from '../../state/shortcuts.store'
+import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHeldKey, useHotkeys } from '../../shared/ui/use-hotkeys'
 import './push-roll.css'
 
@@ -22,6 +23,7 @@ function directionOf(distance: number): PushResult | null {
  * PushRoll — Forçar a Rolagem. Hold it, or R, while the dice roll. Then let go
  * upwards for a success or downwards for a failure, or press S or F with R still
  * down. Letting go without an answer keeps the suspense, and the buttons end it.
+ * With the shortcuts on Alt, Alt+R starts the hold and Alt may be let go.
  */
 export default function PushRoll() {
   const isPushing = useMythosStore((s) => s.isPushing)
@@ -30,6 +32,12 @@ export default function PushRoll() {
   const startY = useRef<number | null>(null)
   const section = useRef<HTMLElement>(null)
   const holdButton = useRef<HTMLButtonElement>(null)
+  const shortcuts = useShortcutsStore((s) => s.mode)
+  const holdKey = keyLabel(HOLD_KEY, shortcuts)
+  // R is already down when they answer, so Alt is not asked of them
+  const answerMode = shortcuts === 'alt' ? 'on' : shortcuts
+  const successKey = keyLabel(SUCCESS_KEY, answerMode)
+  const failKey = keyLabel(FAIL_KEY, answerMode)
 
   const finish = (result: PushResult | null) => {
     startY.current = null
@@ -39,14 +47,14 @@ export default function PushRoll() {
     dispatch({ type: 'push_ended', result })
   }
 
-  const isKeyHeld = useHeldKey(HOLD_KEY.toLowerCase(), () => dispatch({ type: 'push_started' }))
+  const isKeyHeld = useHeldKey(HOLD_KEY.toLowerCase(), shortcuts, () => dispatch({ type: 'push_started' }))
   const answerWithKey = (result: PushResult) => {
     if (isPushing && isKeyHeld()) finish(result)
   }
   useHotkeys({
     [SUCCESS_KEY.toLowerCase()]: () => answerWithKey('success'),
     [FAIL_KEY.toLowerCase()]: () => answerWithKey('fail')
-  })
+  }, shortcuts, { altOptional: true })
 
   const press = (e: PointerEvent<HTMLButtonElement>) => {
     if (e.button !== 0) return
@@ -78,17 +86,17 @@ export default function PushRoll() {
         className="push-answer is-success"
         data-aim={aim === 'success'}
         disabled={!isPushing}
-        title={`Ou ${SUCCESS_KEY}, com ${HOLD_KEY} segurado`}
+        title={successKey && `Ou ${successKey}, com ${HOLD_KEY} segurado`}
         onClick={() => finish('success')}
       >
-        <PiArrowUpBold aria-hidden="true" /> Sucesso <kbd aria-hidden="true">{SUCCESS_KEY}</kbd>
+        <PiArrowUpBold aria-hidden="true" /> Sucesso {successKey && <kbd aria-hidden="true">{successKey}</kbd>}
       </button>
       <button
         type="button"
         ref={holdButton}
         className="push-hold"
         aria-pressed={isPushing}
-        aria-keyshortcuts={HOLD_KEY}
+        aria-keyshortcuts={holdKey}
         onPointerDown={press}
         onPointerMove={(e) => {
           if (startY.current !== null) setAim(directionOf(e.clientY - startY.current))
@@ -106,7 +114,7 @@ export default function PushRoll() {
       >
         <span className="push-title">Forçar a Rolagem</span>{' '}
         <span className="push-help">
-          {isPushing ? <>solte <PiArrowUpBold aria-label="para cima" /> ou <PiArrowDownBold aria-label="para baixo" /></> : <>segure, ou <kbd>{HOLD_KEY}</kbd></>}
+          {isPushing ? <>solte <PiArrowUpBold aria-label="para cima" /> ou <PiArrowDownBold aria-label="para baixo" /></> : holdKey ? <>segure, ou <kbd>{holdKey}</kbd></> : 'segure'}
         </span>
       </button>
       <button
@@ -124,10 +132,10 @@ export default function PushRoll() {
         className="push-answer is-fail"
         data-aim={aim === 'fail'}
         disabled={!isPushing}
-        title={`Ou ${FAIL_KEY}, com ${HOLD_KEY} segurado`}
+        title={failKey && `Ou ${failKey}, com ${HOLD_KEY} segurado`}
         onClick={() => finish('fail')}
       >
-        <PiArrowDownBold aria-hidden="true" /> Falha <kbd aria-hidden="true">{FAIL_KEY}</kbd>
+        <PiArrowDownBold aria-hidden="true" /> Falha {failKey && <kbd aria-hidden="true">{failKey}</kbd>}
       </button>
     </section>
   )

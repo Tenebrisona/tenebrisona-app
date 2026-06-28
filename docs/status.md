@@ -47,8 +47,23 @@
 
 `node e2e/screens.mjs <pasta>` captura todas as telas. `TENEBRISONA_PORT` permite rodar duas cópias do projeto.
 
+## Fase 7 (áudio e Liber)
+
+- [x] Medidor do Mythos: cada nível declara as suas camadas; as outras somem em 3 s e são destruídas. Medido camada a camada no app, em sequência e em trocas a cada 80 ms: zero fora do nível (`e2e/horror.e2e.mjs`)
+- [x] Migrações 11 a 14 e IPC de efeitos nativos, vozes próprias e arquivos da biblioteca. As telas de efeitos e de vozes ainda não existem
+- [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
+- [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
+- [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
+- [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas (`e2e/ducking.e2e.mjs`)
+- [x] Pausa da sessão no Ao Vivo; os tempos por nível descontam as pausas e o tempo fora do Ao Vivo
+- [x] Desfazer a última perda de Sanidade, com o surto e o som dela, pelo botão ou Ctrl+Z (`e2e/undo.e2e.mjs`)
+- [x] Atalhos de uma tecla podem pedir Alt ou ser desligados em Configurações (WCAG 2.1.4, `e2e/shortcuts.e2e.mjs`)
+- [x] Nomes inteiros no Ao Vivo, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
+
 ## Decisões
 
+- O Eco do Mito dura 3 s, e não os 60 a 90 s do requisito original: na mesa, o nível anterior parecia não acabar.
+- A pausa da sessão só para a contagem do tempo; o som continua.
 - O Vácuo também cala as falas gravadas; só a voz ao vivo e o zumbido continuam.
 - Com uma mudança de investigador por salvar, nenhuma investigação abre: reler o banco a perderia.
 - O investigador escolhido no Ao Vivo continua escolhido mesmo fora de jogo, para a perda não ir a outra pessoa.
@@ -59,20 +74,16 @@
 
 ## Para você decidir
 
-- Os atalhos de uma tecla não podem ser desligados (WCAG 2.1.4, nível A). Exige uma opção nova em Configurações.
-- A música não abaixa quando o Guardião fala ao microfone. Não estava nos requisitos.
-- O instalador sai como `tenebrisona-app` 0.0.0, sem assinatura. Trocar o nome do produto muda a pasta dos dados, então exige migrar o banco.
-- Não há como desfazer uma perda de Sanidade; hoje se corrige com "Ganhar" ou "Editar".
+- O instalador não tem assinatura digital; exige comprar um certificado.
 
 ## Ainda quebrado
 
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
-- O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
-- Interface (P2 e P3): no Ao Vivo em 800x600, nomes de investigadores com mais de duas linhas aparecem cortados na lista (inteiros no bloco de perda); o cabeçalho do Preparo usa duas linhas abaixo de 1248 px; na linha do tempo, picos de tensão vizinhos demais para o numeral ficam sem ele.
+- A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
+- Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
+- Com 2.000 sons, abrir o Liber leva de 4 a 7 s.
 - Cada início de loop deixa cerca de 0,1 MB na memória: o Chromium não libera o nó de áudio. Trezentos inícios somaram 29 MB.
-- Os tempos por nível na linha do tempo incluem as pausas da sessão.
-- Se o arquivo original for movido, é preciso importar de novo.
-- BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
+- BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
 
 ## Bloqueado (precisa de você)
@@ -83,11 +94,11 @@
 
 Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, e rodam sem som.
 
-1. `npm run dist:win`: instalar `dist/tenebrisona-app Setup 0.0.0.exe`, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
+1. `npm run dist:win`: instalar `dist/Tenebrisona Setup 0.1.0.exe`, de preferência por cima da 0.0.0, conferir se os dados vieram, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
 4. Ouvir: faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
-5. Microfone real: as quatro vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto.
+5. Microfone real: as quatro vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto. Falar com música tocando nas caixas e com fones, também com o app minimizado.
 6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
 8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.

@@ -1,0 +1,398 @@
+import { AudioEngine } from './AudioEngine'
+import { ClipCache } from './ClipCache'
+import { clipBuffer } from './clip'
+import { assertEffectLength, EffectTooLongError } from './effect-limit'
+import { slotOf } from './native-sound-slots'
+import { NATIVE_SYNTHS } from './native-synths'
+import type { SoundSlotId } from './native-synths'
+import { rampTo } from './ramp'
+import { playClip } from './sounds'
+import type { SoundHandle } from './sounds'
+import { assetUrl } from '../shared/local-audio'
+import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
+import type { NativeSoundConfig, NativeSoundId } from '../shared/native-sounds'
+import { isTrimmed, resolveTrim } from '../shared/trim'
+import type { Asset } from '../shared/types/investigation.types'
+
+/** About 2.5 minutes of stereo for the sounds that play once. The loops may be long, and have the usual limit of the cache. */
+const SHORT_CACHE_BYTES = 64 * 1024 * 1024
+/** Past this, a file is only read when its sound starts. */
+const PRELOAD_BYTES = 128 * 1024 * 1024
+/** From the old sound to the new one, when the Keeper changes a slot that is playing. */
+const SWITCH_SECONDS = 0.3
+/** A drag sends many values: the synthesizer starts again once, after the last. */
+const SETTLE_MS = 150
+/** The end of a loop is blended into this much of what comes before its start. */
+const SEAM_SECONDS = 0.01
+/** They are only read when a sound goes away or is about to start. */
+const NEVER_RESTART = ['echo_seconds', 'silence_seconds']
+
+/** Why a slot plays its synthesizer although it has a file. */
+export type FileProblem = 'missing' | 'too_long' | 'unreadable'
+
+export interface SlotClip {
+  clip: AudioBuffer
+  /** What the volume of the slot becomes for this file. */
+  gain: number
+}
+
+export interface NativeSoundOptions {
+  /** How long the sound is needed, for the synthesizers that have an end. */
+  seconds?: number
+  /** Called once, when a sound that does not repeat reaches its end. */
+  onEnded?: () => void
+  /** For the Keeper to hear a slot that is turned off. */
+  evenIfOff?: boolean
+}
+
+interface Slot {
+  config: NativeSoundConfig
+  asset: Asset | null
+}
+
+/** Changes when the slot must read another file, or another part of it. */
+const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+
+const peaks = new WeakMap<AudioBuffer, number>()
+function peakOf(clip: AudioBuffer): number {
+  const known = peaks.get(clip)
+  if (known !== undefined) return known
+  let peak = 0
+  for (let channel = 0; channel < clip.numberOfChannels; channel++) {
+    for (const sample of clip.getChannelData(channel)) peak = Math.max(peak, Math.abs(sample))
+  }
+  peaks.set(clip, peak)
+  return peak
+}
+
+function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
+  if (!isLoop && !isTrimmed(asset)) return file
+  const { start, end } = resolveTrim(asset, file.duration)
+  // A loop needs something before its start to lead into it, or any file would click when it repeats
+  const first = isLoop && end - start > SEAM_SECONDS * 4 ? Math.max(start, SEAM_SECONDS) : start
+  return clipBuffer(AudioEngine.ctx, file, { start: first, end }, isLoop ? 'loop' : 'oneshot')
+}
+
+/**
+ * NativeSounds — the sounds of the app, each one by its synthesizer or by a file of
+ * the Keeper. The session modules say when a sound starts and stops; what it is made
+ * of comes from the configuration, and a change is heard at once in what is playing.
+ *
+ * Without a configuration, every slot is its synthesizer at the default volume.
+ */
+class NativeSoundsClass {
+  private static instance: NativeSoundsClass
+  private readonly slots = new Map<NativeSoundId, Slot>(
+    NATIVE_SOUND_IDS.map((id) => [id, { config: defaultNativeSound(id), asset: null }])
+  )
+  private readonly clips = { loop: new ClipCache(), once: new ClipCache(SHORT_CACHE_BYTES) }
+  private readonly loading = new Map<string, Promise<AudioBuffer>>()
+  /** By file and cut, so that another file has another chance. */
+  private readonly failed = new Map<string, FileProblem>()
+  private readonly playing = new Set<NativeSound>()
+  private readonly changeListeners = new Set<(id: NativeSoundId) => void>()
+  private readonly problemListeners = new Set<() => void>()
+  private problems: ReadonlyMap<NativeSoundId, FileProblem> = new Map()
+  private preloading: AbortController | null = null
+
+  private constructor() {}
+
+  static getInstance(): NativeSoundsClass {
+    if (!NativeSoundsClass.instance) {
+      NativeSoundsClass.instance = new NativeSoundsClass()
+    }
+    return NativeSoundsClass.instance
+  }
+
+  /** Takes the configuration in use and the library where its files are. */
+  configure(configs: readonly NativeSoundConfig[], assets: readonly Asset[]): void {
+    const byId = new Map(assets.map((asset) => [asset.id, asset]))
+    const changed: NativeSoundId[] = []
+    for (const config of configs) {
+      const asset = config.custom_asset_id === null ? null : (byId.get(config.custom_asset_id) ?? null)
+      const old = this.slots.get(config.slot_id)!
+      if (old.config === config && old.asset === asset) continue
+      if (old.asset && asset?.id === old.asset.id) {
+        if (asset.file_path !== old.asset.file_path) for (const cache of Object.values(this.clips)) cache.delete(asset.id)
+        if (asset.missing_flag !== old.asset.missing_flag) this.failed.delete(fileKey(asset))
+      }
+      this.slots.set(config.slot_id, { config, asset })
+      changed.push(config.slot_id)
+    }
+    if (changed.length > 0) this.announce(changed)
+    void this.preload()
+  }
+
+  param(id: NativeSoundId, name: string): number {
+    return this.slots.get(id)!.config.dsp_params[name]
+  }
+
+  config(id: NativeSoundId): NativeSoundConfig {
+    return this.slots.get(id)!.config
+  }
+
+  /** The file of the slot, or null when it uses the synthesizer, by choice or because the file has a problem. */
+  fileOf(id: NativeSoundId): Asset | null {
+    const { config, asset } = this.slots.get(id)!
+    return config.mode === 'custom' && asset && !this.problemOf(id) ? asset : null
+  }
+
+  /** The decoded file of the slot, or null while it is read. */
+  clipOf(id: NativeSoundId): SlotClip | null {
+    const asset = this.fileOf(id)
+    if (!asset) return null
+    const clip = this.cacheOf(id).get(asset.id, asset)
+    if (!clip) {
+      void this.load(id, asset).catch(() => {})
+      return null
+    }
+    return { clip, gain: this.gainOf(id, asset, clip) }
+  }
+
+  /** Starts the sound of a slot. It follows the configuration until it is stopped or ends. */
+  start(id: SoundSlotId, destination: AudioNode, options: NativeSoundOptions = {}): SoundHandle {
+    const sound = new NativeSound(id, destination, options, () => this.playing.delete(sound))
+    this.playing.add(sound)
+    sound.refresh()
+    return sound
+  }
+
+  /** Reads the file of a slot again after a problem. */
+  retry(id: NativeSoundId): void {
+    const { asset } = this.slots.get(id)!
+    if (asset && this.failed.delete(fileKey(asset))) this.announce([id])
+  }
+
+  getProblems = (): ReadonlyMap<NativeSoundId, FileProblem> => this.problems
+
+  subscribeProblems = (listener: () => void): (() => void) => {
+    this.problemListeners.add(listener)
+    return () => this.problemListeners.delete(listener)
+  }
+
+  /** For what follows the configuration without being a sound of its own. */
+  onChange(listener: (id: NativeSoundId) => void): () => void {
+    this.changeListeners.add(listener)
+    return () => this.changeListeners.delete(listener)
+  }
+
+  /** The volume that the file has in the library, held down in the slots that must stay quiet. */
+  private gainOf(id: NativeSoundId, asset: Asset, clip: AudioBuffer): number {
+    const { peak } = slotOf(id)
+    if (peak === null) return asset.volume
+    return Math.min(1, asset.volume) * Math.min(1, peak / Math.max(peakOf(clip), 1e-6))
+  }
+
+  private cacheOf(id: NativeSoundId): ClipCache {
+    return NATIVE_SOUND_RULES[id].isLoop ? this.clips.loop : this.clips.once
+  }
+
+  private problemOf(id: NativeSoundId): FileProblem | null {
+    const { config, asset } = this.slots.get(id)!
+    if (config.mode !== 'custom' || !asset) return null
+    return asset.missing_flag === 1 ? 'missing' : (this.failed.get(fileKey(asset)) ?? null)
+  }
+
+  private announce(ids: readonly NativeSoundId[]): void {
+    this.problems = new Map(NATIVE_SOUND_IDS.flatMap((id) => {
+      const problem = this.problemOf(id)
+      return problem ? [[id, problem] as const] : []
+    }))
+    for (const sound of [...this.playing]) if (ids.includes(sound.id)) sound.refresh()
+    for (const id of ids) this.changeListeners.forEach((listener) => listener(id))
+    this.problemListeners.forEach((listener) => listener())
+  }
+
+  /** Two slots with the same file, or two starts in a row, read it once. */
+  private load(id: NativeSoundId, asset: Asset): Promise<AudioBuffer> {
+    const { isLoop } = NATIVE_SOUND_RULES[id]
+    const file = fileKey(asset)
+    const key = `${isLoop}|${file}`
+    const loading = this.loading.get(key) ?? this.read(asset, isLoop).then(
+      (clip) => {
+        // The asset may point to another file by now, and the cache only knows its id
+        if (![...this.slots.values()].some((slot) => slot.asset && fileKey(slot.asset) === file)) return clip
+        const cache = this.cacheOf(id)
+        cache.set(asset.id, asset, clip)
+        // It would be read again at every start
+        if (!cache.get(asset.id, asset)) throw new EffectTooLongError()
+        return clip
+      }
+    ).catch(
+      (error: unknown) => {
+        console.warn(`[NativeSounds] asset ${asset.id} cannot be used`, error)
+        this.failed.set(file, error instanceof EffectTooLongError ? 'too_long' : 'unreadable')
+        this.announce(NATIVE_SOUND_IDS.filter((other) => this.slots.get(other)!.asset?.id === asset.id))
+        throw error
+      }
+    ).finally(() => this.loading.delete(key))
+    this.loading.set(key, loading)
+    return loading
+  }
+
+  private async read(asset: Asset, isLoop: boolean): Promise<AudioBuffer> {
+    await assertEffectLength(assetUrl(asset.id))
+    return cut(await AudioEngine.decodeAsset(asset.id), asset, isLoop)
+  }
+
+  /** Reads the files ahead, one at a time, so that a scene does not wait for them. It also finds the ones with a problem. */
+  private async preload(): Promise<void> {
+    this.preloading?.abort()
+    const { signal } = (this.preloading = new AbortController())
+    for (const id of NATIVE_SOUND_IDS) {
+      if (signal.aborted) return
+      const asset = this.config(id).enabled ? this.fileOf(id) : null
+      const cache = this.cacheOf(id)
+      if (!asset || cache.bytes > PRELOAD_BYTES || cache.get(asset.id, asset)) continue
+      await this.load(id, asset).catch(() => {})
+    }
+  }
+
+  /** For NativeSound: calls back when the file is in the cache. Failures come by `refresh`. */
+  whenLoaded(id: NativeSoundId, asset: Asset, action: (ready: SlotClip) => void): void {
+    this.load(id, asset).then((clip) => action({ clip, gain: this.gainOf(id, asset, clip) }), () => {})
+  }
+}
+
+/** One synthesizer or one file, with its volume. */
+interface Run {
+  handle: SoundHandle
+  level: GainNode
+  /** What the volume of the slot is multiplied by. */
+  gain: number
+}
+
+/** A sound that is on, whatever it is made of now. */
+class NativeSound implements SoundHandle {
+  readonly id: SoundSlotId
+  private readonly destination: AudioNode
+  private readonly options: NativeSoundOptions
+  private readonly onOver: () => void
+  private readonly startedAt = AudioEngine.currentTime
+  private run: Run | null = null
+  /** What `run` is, or is about to be. */
+  private key = 'off'
+  private settling: ReturnType<typeof setTimeout> | undefined
+  /** Changes when a file that is being read is no longer wanted. */
+  private turn = 0
+
+  constructor(id: SoundSlotId, destination: AudioNode, options: NativeSoundOptions, onOver: () => void) {
+    this.id = id
+    this.destination = destination
+    this.options = options
+    this.onOver = onOver
+  }
+
+  /** Follows the configuration: only the volume, or another sound in the place of this one. */
+  refresh(): void {
+    clearTimeout(this.settling)
+    const config = NativeSounds.config(this.id)
+    const isOn = config.enabled || this.options.evenIfOff === true
+    const asset = NativeSounds.fileOf(this.id)
+    const params = Object.entries(config.dsp_params).filter(([name]) => !NEVER_RESTART.includes(name))
+    const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)}` : `synthetic ${JSON.stringify(params)}`
+    if (key === this.key) {
+      this.applyVolume()
+      return
+    }
+    const change = () => {
+      this.key = key
+      this.turn++
+      if (!isOn) this.retire(SWITCH_SECONDS)
+      else if (asset) this.playFile(asset)
+      else this.playSynth()
+    }
+    if (key.startsWith('synthetic') && this.key.startsWith('synthetic')) {
+      this.applyVolume()
+      this.settling = setTimeout(change, SETTLE_MS)
+    } else {
+      change()
+    }
+  }
+
+  stop(fadeSeconds = 0.4): void {
+    clearTimeout(this.settling)
+    this.turn++
+    this.retire(fadeSeconds)
+    this.onOver()
+  }
+
+  private playSynth(): void {
+    this.replace(1, (to, onEnded) => NATIVE_SYNTHS[this.id](AudioEngine.ctx, to, {
+      param: (name) => NativeSounds.param(this.id, name),
+      seconds: this.options.seconds ?? 10,
+      elapsed: AudioEngine.currentTime - this.startedAt,
+      onEnded
+    }))
+  }
+
+  /** Until the file is ready, the sound that was playing goes on. */
+  private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
+    if (ready) {
+      const { isLoop } = NATIVE_SOUND_RULES[this.id]
+      this.replace(ready.gain, (to, onEnded) => playClip(AudioEngine.ctx, to, { clip: ready.clip, loop: isLoop, onEnded }))
+      return
+    }
+    const { turn } = this
+    NativeSounds.whenLoaded(this.id, asset, (loaded) => {
+      if (turn === this.turn) this.playFile(asset, loaded)
+    })
+  }
+
+  private replace(gain: number, start: (to: AudioNode, onEnded: () => void) => SoundHandle): void {
+    this.retire(SWITCH_SECONDS)
+    const level = new GainNode(AudioEngine.ctx, { gain: this.volumeAt(AudioEngine.currentTime) * gain })
+    level.connect(this.destination)
+    const run: Run = {
+      level,
+      gain,
+      handle: start(level, () => {
+        level.disconnect()
+        if (this.run !== run) return
+        this.run = null
+        this.onOver()
+        this.options.onEnded?.()
+      })
+    }
+    this.run = run
+    this.scheduleRise(AudioEngine.currentTime)
+  }
+
+  private retire(fadeSeconds: number): void {
+    if (!this.run) return
+    const { handle, level } = this.run
+    this.run = null
+    handle.stop(fadeSeconds)
+    // Late on purpose: the clock of the sound falls behind on a busy computer
+    setTimeout(() => level.disconnect(), fadeSeconds * 1000 + 500)
+  }
+
+  private applyVolume(): void {
+    if (!this.run) return
+    const { level, gain } = this.run
+    // From the file, whose own volume may have changed too
+    if (this.key.startsWith('file')) this.run.gain = NativeSounds.clipOf(this.id)?.gain ?? gain
+    const at = AudioEngine.currentTime + 0.05
+    rampTo(level.gain, this.volumeAt(at) * this.run.gain, 0.05)
+    this.scheduleRise(at)
+  }
+
+  /** The volume of the slot. The tension of a pushed roll grows into it. */
+  private volumeAt(time: number): number {
+    const { volume, dsp_params: { start_volume, rise_seconds } } = NativeSounds.config(this.id)
+    const full = Math.min(volume, slotOf(this.id).maxVolume)
+    if (start_volume === undefined) return full
+    return full * (start_volume + (1 - start_volume) * Math.min(1, (time - this.startedAt) / rise_seconds))
+  }
+
+  private scheduleRise(from: number): void {
+    const { start_volume, rise_seconds } = NativeSounds.config(this.id).dsp_params
+    const end = this.startedAt + rise_seconds
+    if (!this.run || start_volume === undefined || end <= from) return
+    const { gain } = this.run.level
+    gain.setValueAtTime(this.volumeAt(from) * this.run.gain, from)
+    gain.linearRampToValueAtTime(this.volumeAt(end) * this.run.gain, end)
+  }
+}
+
+export const NativeSounds = NativeSoundsClass.getInstance()

@@ -45,6 +45,14 @@ export interface Investigator {
 export const ASSET_TYPES = ['music', 'ambience', 'sfx', 'voice'] as const
 export type AssetType = (typeof ASSET_TYPES)[number]
 
+/** Who made a sound that came in a pack. */
+export interface AssetCredit {
+  pack_name: string
+  license: string
+  source_url: string
+  author: string
+}
+
 export interface Asset {
   id: number
   title: string
@@ -59,6 +67,12 @@ export interface Asset {
   bpm: number | null
   key: MusicalKey | null
   tags: string[]
+  /** 1 when the file was not found in the last check. */
+  missing_flag: 0 | 1
+  /** In bytes; null until the file is checked for the first time. */
+  file_size: number | null
+  /** Null for a sound that did not come in a pack. */
+  credit: AssetCredit | null
 }
 
 export const PLAYLIST_MODES = ['loop', 'oneshot'] as const
@@ -126,7 +140,28 @@ export const SESSION_EVENT_TYPES = [
   'scene_started',
   'scene_canceled',
   'session_start',
-  'session_end'
+  'session_end',
+  'session_pause',
+  'session_resume',
+  'sanity_undone'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]
+
+/** Payload of `sanity_undone`. The event that it cancels stays in the log. */
+export interface SanityUndonePayload {
+  investigatorId: number
+  name: string
+  /** Sanity right before and right after the correction. */
+  from: number
+  to: number
+  /** The `sanity_change` that was canceled. */
+  undone: {
+    /** Null while the event is not in the database yet; then the time and the investigator identify it. */
+    id: number | null
+    /** ISO 8601 (UTC). */
+    timestamp: string
+    from: number
+    to: number
+  }
+}

@@ -4,7 +4,9 @@ import { useAudioStore } from '../../state/audio.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { useShortcutsStore } from '../../state/shortcuts.store'
 import type { Investigation } from '../../shared/types/investigation.types'
+import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
 import { useSessionLogStore } from '../investigations/session-log.store'
@@ -50,7 +52,9 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   // Before useSession, whose cleanup calms the tension and saves the timeline
   useEffect(() => cancelScene, [investigation.id])
   useSession(investigation.id)
-  useHotkeys(MYTHOS_HOTKEYS)
+  const shortcuts = useShortcutsStore((s) => s.mode)
+  useEffect(() => void useShortcutsStore.getState().load(), [])
+  useHotkeys(MYTHOS_HOTKEYS, shortcuts)
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
   useEffect(() => {
     void usePlaylistsStore.getState().load(investigation.id)
@@ -89,7 +93,9 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
 function LiveView({ notices }: { notices: Notice[] }) {
   return (
     <div className="session-live">
-      <SanityRail />
+      <TruncationTip selector=".sanity-name">
+        <SanityRail />
+      </TruncationTip>
       <Soundboard mode="live" notices={notices} />
       <div className="session-tension">
         <MythosMeter mode="live" />

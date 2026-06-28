@@ -1,0 +1,4 @@
+.missing-badge {
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}

@@ -69,9 +69,13 @@ export async function waitFor(check, message, timeout = 10_000) {
   throw new Error(`Timed out: ${message}`, { cause: last })
 }
 
-/** `saveTo` is the folder where the save window of the system leaves its files, without opening. */
-export async function launchApp(dataDir, { saveTo, ...options } = {}) {
-  const child = spawnApp(dataDir, saveTo)
+/**
+ * `saveTo` is the folder where the save window of the system leaves its files, without opening.
+ * `openFrom` is a JSON file with the list of paths that its open window will choose, one each time.
+ * `preload` is one more script for the main process, loaded before the app.
+ */
+export async function launchApp(dataDir, { saveTo, openFrom, preload, ...options } = {}) {
+  const child = spawnApp(dataDir, { saveTo, openFrom, preload })
   try {
     return await within(90_000, 'The app did not open in 90 s', connect(child, options))
   } catch (error) {
@@ -81,16 +85,23 @@ export async function launchApp(dataDir, { saveTo, ...options } = {}) {
   }
 }
 
-function spawnApp(dataDir, saveTo) {
+function spawnApp(dataDir, { saveTo, openFrom, preload }) {
   return spawn(
     electronPath,
-    ['--require', join(import.meta.dirname, 'main-process.cjs'), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
+    ['--require', join(import.meta.dirname, 'main-process.cjs'), ...(preload ? ['--require', preload] : []), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
       // Another window over the app must not stop its frames; the app itself keeps its timers on time
       '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream',
       // Without a GPU, Chromium only draws WebGL in software when told to
       ...(process.platform === 'linux' ? ['--enable-unsafe-swiftshader'] : [])],
-    { cwd: root, env: { ...process.env, NODE_ENV: 'development', ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }) }, stdio: ['ignore', 'pipe', 'pipe'] }
+    {
+      cwd: root,
+      env: {
+        ...process.env, NODE_ENV: 'development',
+        ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }), ...(openFrom && { TENEBRISONA_E2E_OPEN_FROM: openFrom })
+      },
+      stdio: ['ignore', 'pipe', 'pipe']
+    }
   )
 }
 

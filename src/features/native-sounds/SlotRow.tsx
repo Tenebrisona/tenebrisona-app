@@ -1,0 +1,87 @@
+import { memo } from 'react'
+import { PiCaretDownBold, PiPlayFill, PiStopFill, PiWarningFill } from 'react-icons/pi'
+import type { FileProblem } from '../../audio/NativeSounds'
+import type { NativeSoundSlot } from '../../audio/native-sound-slots'
+import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../../shared/native-sounds'
+import type { Asset } from '../../shared/types/investigation.types'
+import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
+import SlotDetails from './SlotDetails'
+import { problemText } from './labels'
+
+export type SlotRowProps = {
+  slot: NativeSoundSlot
+  config: NativeSoundConfig
+  /** The library, by title. */
+  files: Asset[]
+  problem: FileProblem | null
+  isPlaying: boolean
+  isOpen: boolean
+  /** Before the configuration is read, a change could be made over the wrong values. */
+  isLocked: boolean
+  onListen: (id: NativeSoundId) => void
+  onToggle: (id: NativeSoundId | null) => void
+  onChange: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
+  onReset: (id: NativeSoundId) => Promise<void>
+}
+
+/** One line with what is used the most. The rest opens under it. */
+export default memo(function SlotRow(props: SlotRowProps) {
+  const { slot: { id, name, maxVolume }, config, files, problem, isPlaying, isOpen, isLocked, onListen, onToggle, onChange } = props
+  const file = config.mode === 'custom' ? files.find((asset) => asset.id === config.custom_asset_id) : undefined
+
+  return (
+    <li className={config.enabled ? '' : 'is-off'} data-slot={id}>
+      <div className="native-row">
+        <button
+          type="button"
+          className="is-icon"
+          aria-label={isPlaying ? `Parar ${name}` : `Ouvir ${name}`}
+          aria-pressed={isPlaying}
+          onClick={() => onListen(id)}
+        >
+          {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+        </button>
+        <p className="native-name">
+          <span>{name}</span>
+          <span className="hint">
+            {!config.enabled && 'Desligado. '}
+            {problem ? 'Som do app no lugar do arquivo' : file ? `Arquivo: ${file.title}` : 'Som do app'}
+          </span>
+        </p>
+        <VolumeSlider
+          label={`Volume de ${name}`}
+          value={Math.min(config.volume, maxVolume)}
+          max={maxVolume}
+          onChange={(volume) => void onChange(id, { volume })}
+        />
+        <label className="native-switch">
+          <input
+            type="checkbox"
+            checked={config.enabled}
+            disabled={isLocked}
+            aria-label={`${name}: ligado`}
+            onChange={(e) => void onChange(id, { enabled: e.target.checked })}
+          />
+          Ligado
+        </label>
+        <button
+          type="button"
+          className={`is-quiet is-icon native-more ${isOpen ? 'is-open' : ''}`}
+          aria-label={`Ajustes de ${name}`}
+          aria-expanded={isOpen}
+          aria-controls={`native-details-${id}`}
+          onClick={() => onToggle(isOpen ? null : id)}
+        >
+          <PiCaretDownBold aria-hidden="true" />
+        </button>
+      </div>
+      {problem && (
+        <p className="message is-warning native-problem">
+          <PiWarningFill aria-hidden="true" />
+          <span>{problemText(id, problem)}</span>
+        </p>
+      )}
+      {isOpen && <SlotDetails {...props} file={file} />}
+    </li>
+  )
+})

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEventType, SessionLog } from './types/investigation.types'
 import { SESSION_EVENT_TYPES } from './types/investigation.types'
-import { formatClock, formatTime, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
+import { formatClock, formatTime, isSessionOpen, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
 
 let id = 0
 const row = (event_type: SessionEventType, payload: object | string | null = null, timestamp = '2026-12-22 20:00:00.250'): SessionLog => ({
@@ -25,6 +25,11 @@ describe('readTimeline', () => {
     expect(textOf('scene_started', { name: 'A porta' })).toBe('Cena: A porta')
     expect(textOf('scene_canceled', { name: 'A porta', done: 2, total: 5 })).toBe('Cena cancelada: A porta (2 de 5 passos)')
     expect(textOf('scene_canceled')).toBe('Cena cancelada: sem nome')
+    expect(textOf('session_pause')).toBe('Sessão pausada')
+    expect(textOf('session_resume')).toBe('Sessão retomada')
+    const undone = { id: 3, timestamp: '2026-12-22T20:00:00.250Z', from: 80, to: 70 }
+    expect(textOf('sanity_undone', { investigatorId: 1, name: 'Harvey', from: 70, to: 80, undone }))
+      .toBe('Mudança de Sanidade de Harvey desfeita (70 → 80)')
     expect(textOf('track_played', { title: 'Chuva' })).toBe('Loop: Chuva')
     expect(textOf('track_played', { title: 'Chuva', playlist: 'Noite' })).toBe('Playlist Noite: Chuva')
   })
@@ -48,6 +53,54 @@ it('writes the time of the place, with seconds only where they matter', () => {
   expect(formatClock(at, 'America/Sao_Paulo')).toBe('22:05')
 })
 
+it('puts a pause with the sessions, and an undone change with Sanity', () => {
+  const events = readTimeline([row('session_pause'), row('session_resume'), row('sanity_undone')])
+  expect(events.map(({ group }) => group)).toEqual(['session', 'session', 'sanity'])
+})
+
+describe('an undone loss', () => {
+  const at = '2026-12-22T20:00:00.250Z'
+  const loss = { investigatorId: 1, name: 'Harvey', from: 80, to: 70 }
+  const undone = (id: number | null, investigatorId = 1) =>
+    row('sanity_undone', { investigatorId, name: 'Harvey', from: 70, to: 80, undone: { id, timestamp: at, from: 80, to: 70 } }, '2026-12-22 20:05:00.000')
+  const marked = (...rows: SessionLog[]) => readTimeline(rows).map(({ isUndone }) => isUndone)
+
+  it('is found by its time and its investigator, with the bout that it caused', () => {
+    const bout = { investigatorId: 1, name: 'Harvey', kind: 'flee' }
+    const events = readTimeline([
+      row('sanity_change', loss),
+      row('sanity_change', { ...loss, investigatorId: 2 }),
+      row('sanity_change', loss, '2026-12-22 20:00:00.251'),
+      row('madness_triggered', { ...bout, lossAt: at }),
+      row('madness_triggered', bout),
+      undone(null)
+    ])
+    expect(events.map(({ isUndone }) => isUndone)).toEqual([true, false, false, true, false, false])
+    expect(events[0].text).toBe('Harvey perdeu 10 de Sanidade (80 → 70), desfeita')
+    expect(events[3].text).toBe('Surto de Harvey: Fuga em pânico, desfeito')
+  })
+
+  it('is found by its id', () => {
+    const first = row('sanity_change', loss, '2026-12-22 19:00:00.000')
+    expect(marked(first, undone(first.id))).toEqual([true, false])
+  })
+
+  it('needs readable details', () => {
+    expect(marked(row('sanity_change'), row('sanity_undone'), row('sanity_undone', { undone: 'x' }), row('sanity_undone', { undone: { timestamp: 5 } })))
+      .toEqual([false, false, false, false])
+  })
+
+  it('stays in both exports, marked', () => {
+    const events = readTimeline([row('sanity_change', loss), undone(null)])
+    const markdown = timelineToMarkdown('A', events, 'America/Sao_Paulo')
+    expect(markdown).toContain('Harvey perdeu 10 de Sanidade (80 → 70), desfeita\n')
+    expect(markdown).toContain('Mudança de Sanidade de Harvey desfeita (70 → 80)')
+    const json = JSON.parse(timelineToJson({ title: 'A', type: 'oneshot' }, events, new Date(0))) as { events: object[] }
+    expect(json.events[0]).toMatchObject({ type: 'sanity_change', undone: true })
+    expect(json.events[1]).not.toHaveProperty('undone')
+  })
+})
+
 it('starts another sitting only after a long pause', () => {
   const events = readTimeline([
     row('sfx_fired', null, '2026-12-22 23:00:00.000'),
@@ -58,7 +111,28 @@ it('starts another sitting only after a long pause', () => {
   expect(splitSittings([])).toEqual([])
 })
 
+it('knows an Ao Vivo that never ended', () => {
+  const open = (...types: SessionEventType[]) => isSessionOpen(readTimeline(types.map((type) => row(type))))
+  expect(open()).toBe(false)
+  expect(open('sfx_fired')).toBe(false)
+  expect(open('session_start', 'session_end', 'sfx_fired')).toBe(false)
+  expect(open('session_start', 'sfx_fired')).toBe(true)
+  expect(open('session_start', 'session_pause')).toBe(true)
+  expect(textOf('session_end', { interrupted: true })).toBe('Fim do Ao Vivo (o app fechou antes de encerrar)')
+})
+
 describe('exports', () => {
+  it('says how long the break was', () => {
+    const events = readTimeline([
+      row('session_start', null, '2026-12-22 20:00:00.000'),
+      row('session_pause', null, '2026-12-22 20:10:00.000'),
+      row('session_resume', null, '2026-12-22 20:25:00.000'),
+      row('session_end', null, '2026-12-22 21:00:00.000')
+    ])
+    expect(timelineToMarkdown('A', events, 'America/Sao_Paulo'))
+      .toContain('## 22 de dezembro de 2026\n\nIntervalo (pausas e tempo fora do Ao Vivo): 15 min\n\n- **17:00:00**')
+  })
+
   it('writes Markdown by sitting, without turning names into formatting', () => {
     const events = readTimeline([
       row('session_start'),

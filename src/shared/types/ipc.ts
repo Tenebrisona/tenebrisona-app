@@ -4,6 +4,8 @@
  */
 import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
+import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
+import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
@@ -14,6 +16,40 @@ export interface ImportResult {
   asset: Asset
   isNew: boolean
 }
+export type RelinkResult =
+  | { status: 'relinked'; asset: Asset }
+  | { status: 'canceled' }
+  /** Not audio, or already in the library as another sound. `message` is in Portuguese, for the screen. */
+  | { status: 'refused'; message: string }
+
+/** Why a missing sound was left as it was. */
+export type UnresolvedReason =
+  | 'not_found'
+  /** There are files with its name, and none with its size. */
+  | 'different_size'
+  /** More than one file could be it, or one file could be two sounds. */
+  | 'ambiguous'
+  /** It went missing before the app recorded its size, so the name alone would be a guess. */
+  | 'unknown_size'
+  /** The file is already in the library as another sound. */
+  | 'in_use'
+
+export interface RelinkFolderResult {
+  relinked: Asset[]
+  unresolved: { asset_id: number; title: string; reason: UnresolvedReason }[]
+}
+
+export interface PackImportResult {
+  /** Null when the manifest itself was refused. */
+  pack_name: string | null
+  /** `isNew` is false when the file was already in the library: it keeps its cut, type and volume. */
+  mapped: { slot_id: NativeSoundId; asset: Asset; isNew: boolean }[]
+  /** In the order of the manifest. */
+  refused: PackProblem[]
+  /** The slots that still use the synthesizer after the import. */
+  synthetic: NativeSoundId[]
+}
+
 /** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'>> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
@@ -64,10 +100,35 @@ export interface TenebrisonaAPI {
   deleteInvestigator: (id: number) => Promise<void>
 
   // Assets
+  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. */
   importAsset: (data: AssetImport) => Promise<ImportResult>
   getAllAssets: () => Promise<Asset[]>
   updateAsset: (id: number, data: AssetUpdate) => Promise<void>
   deleteAsset: (id: number) => Promise<void>
+  /** Looks for every file, updates `missing_flag` and returns the whole library. */
+  checkAssetFiles: () => Promise<Asset[]>
+  /** Asks where the file is now. Everything but the path stays: id, cut, volume, tags, BPM, key and links. */
+  relinkAsset: (id: number) => Promise<RelinkResult>
+  /** Asks for a folder and looks in it for every missing file, by name and size. Null if the Keeper gave up. */
+  relinkAssetFolder: () => Promise<RelinkFolderResult | null>
+
+  // Native sounds
+  /** Every slot, in the order of NATIVE_SOUND_IDS, with the defaults filled in. */
+  getNativeSounds: () => Promise<NativeSoundConfig[]>
+  /** Returns the slot as it is now. Without a `custom_asset_id`, `mode: 'custom'` is refused. */
+  updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
+  /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */
+  resetNativeSounds: (slotId: NativeSoundId | 'all') => Promise<NativeSoundConfig[]>
+  /** Asks for the manifest of a pack and links its files. Null if the Keeper gave up. */
+  importNativeSoundPack: () => Promise<PackImportResult | null>
+
+  // Voice presets
+  /** Only the ones that the Keeper created, oldest first. The native voices are in src/audio/voice-presets.ts. */
+  getVoicePresets: () => Promise<CustomVoicePreset[]>
+  createVoicePreset: (data: CustomVoiceData) => Promise<CustomVoicePreset>
+  /** Omitted fields keep their value. */
+  updateVoicePreset: (id: number, data: Partial<CustomVoiceData>) => Promise<CustomVoicePreset>
+  deleteVoicePreset: (id: number) => Promise<void>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>

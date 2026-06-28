@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { readTimeline, splitSittings } from '../../shared/timeline'
 import type { SessionEventType } from '../../shared/types/investigation.types'
-import { closestEvent, formatDuration, hasChart, hasRoomAbove, readRhythm, summarize, timeTicks } from './rhythm'
+import { closestEvent, formatDuration, hasChart, layoutLabels, readRhythm, summarize, timeTicks } from './rhythm'
 
 type Row = [minute: number, type: SessionEventType, payload?: object]
 
@@ -37,6 +37,21 @@ describe('readRhythm', () => {
     expect(rhythm.losses.map(({ at, points }) => [at, points])).toEqual([[0.5, 8]])
     expect(rhythm.bouts.map(({ at }) => at)).toEqual([0.75])
     expect(rhythm.vacuums).toBe(1)
+  })
+
+  it('leaves out a loss that was undone, and its bout', () => {
+    const timestamp = '2026-12-22T20:10:00.000Z'
+    const sitting = sittingOf(
+      [0, 'session_start'],
+      [10, 'sanity_change', { investigatorId: 1, from: 60, to: 40 }],
+      [11, 'madness_triggered', { investigatorId: 1, kind: 'flee', lossAt: timestamp }],
+      [12, 'sanity_undone', { investigatorId: 1, from: 40, to: 60, undone: { id: null, timestamp, from: 60, to: 40 } }],
+      [20, 'sanity_change', { investigatorId: 1, from: 60, to: 58 }],
+      [40, 'session_end']
+    )
+    const rhythm = readRhythm(sitting)
+    expect(rhythm.losses.map(({ points }) => points)).toEqual([2])
+    expect(summarize(sitting, rhythm)).toContain('2 pontos de Sanidade perdidos, sem surtos')
   })
 
   it('starts from the level that came before the sitting', () => {
@@ -107,27 +122,119 @@ it('finds the event closest to the cursor', () => {
   expect([3, 4]).toContain(at(0.5))
 })
 
-describe('hasRoomAbove', () => {
+describe('layoutLabels', () => {
   const span = (from: number, to: number, level: number) => ({ from, to, level })
+  /** Peaks of level III at the given positions, over a calm sitting. */
+  const peaksAt = (...positions: number[]) => {
+    const spans = positions.flatMap((at, i) => [span(at, at + 0.001, 3), span(at + 0.001, positions[i + 1] ?? 1, 1)])
+    return [span(0, positions[0], 1), ...spans]
+  }
+  /** Big enough that two levels never touch each other. */
+  const layout = (levels: ReturnType<typeof span>[], width = 1000, height = 90) => layoutLabels(levels, width, height)
+  const peaks = (labels: ReturnType<typeof layout>) => labels.filter(({ level }) => level === 3)
 
-  it('gives a numeral to a short peak between lower levels', () => {
-    const peak = span(0.5, 0.501, 3)
-    expect(hasRoomAbove([span(0, 0.5, 1), peak, span(0.501, 1, 2)], peak)).toBe(true)
+  it('writes the word only where it fits', () => {
+    expect(layout([span(0, 0.5, 1), span(0.5, 0.55, 2), span(0.55, 1, 1)]).map(({ text, hasWord }) => [text, hasWord]))
+      .toEqual([['I', true], ['II', false], ['I', true]])
   })
 
-  it('gives none to a short stretch beside a higher level, or below it', () => {
-    const step = span(0.5, 0.501, 2)
-    expect(hasRoomAbove([span(0, 0.5, 1), step, span(0.501, 1, 3)], step)).toBe(false)
-    const valley = span(0.5, 0.501, 1)
-    expect(hasRoomAbove([span(0, 0.5, 2), valley, span(0.501, 1, 2)], valley)).toBe(false)
+  it('gives each short peak its numeral, centered above it', () => {
+    const labels = peaks(layout(peaksAt(0.3, 0.7)))
+    expect(labels.map(({ text }) => text)).toEqual(['III', 'III'])
+    expect(labels.map(({ x, width }) => Math.round(x + width / 2))).toEqual([301, 700])
   })
 
-  it('gives none to peaks as high and too close to each other', () => {
-    const at = (second: number) => [span(0, 0.5, 1), span(0.5, 0.501, 3), span(0.501, second, 1), span(second, second + 0.001, 3), span(second + 0.001, 1, 1)]
-    for (const [second, expected] of [[0.51, false], [0.6, true]] as const) {
-      const levels = at(second)
-      expect(hasRoomAbove(levels, levels[1])).toBe(expected)
-      expect(hasRoomAbove(levels, levels[3])).toBe(expected)
+  it('counts, in one label, the peaks too close to have their own', () => {
+    expect(peaks(layout(peaksAt(0.5, 0.505, 0.51, 0.9))).map(({ text, levels }) => [text, levels.length]))
+      .toEqual([['III ×3', 3], ['III', 1]])
+  })
+
+  it('keeps every peak named, and no two labels over each other, however crowded', () => {
+    const crowded = peaksAt(...Array.from({ length: 40 }, (_, i) => 0.2 + i * 0.012))
+    for (const width of [300, 550, 1200]) {
+      const labels = layout(crowded, width)
+      expect(labels.flatMap(({ levels }) => levels).filter((level) => level === 3)).toHaveLength(40)
+      for (const a of labels) {
+        expect(a.x).toBeGreaterThanOrEqual(0)
+        expect(a.x + a.width).toBeLessThanOrEqual(width)
+        for (const b of labels) if (a !== b && a.level === b.level) expect(a.x + a.width <= b.x || b.x + b.width <= a.x).toBe(true)
+      }
     }
+  })
+
+  it('joins the numerals of neighbouring heights only when the chart is too low to part them', () => {
+    const levels = [span(0, 0.5, 1), span(0.5, 0.501, 2), span(0.501, 0.505, 1), span(0.505, 0.506, 3), span(0.506, 1, 1)]
+    const texts = (height: number) => layoutLabels(levels, 1000, height).filter(({ level }) => level > 1).map(({ text }) => text)
+    expect(texts(90).sort()).toEqual(['II', 'III'])
+    expect(texts(30)).toEqual(['III · II'])
+  })
+
+  it('moves the label of a wide stretch out of the way of a peak, and never mixes them', () => {
+    const levels = [span(0, 0.5, 1), span(0.5, 0.501, 2), span(0.501, 1, 1)]
+    const [peak, before, after] = layoutLabels(levels, 1000, 30)
+    expect([peak.text, before.text, after.text]).toEqual(['II', 'I', 'I'])
+    expect(after.x).toBeGreaterThanOrEqual(peak.x + peak.width)
+  })
+
+  it('never lets the line of a break cut the label of a stretch', () => {
+    const at = (breaks: { from: number; to: number }[], ...spans: ReturnType<typeof span>[]) =>
+      layoutLabels(spans, 1000, 90, breaks).map(({ text, hasWord, x, width }) => ({ text, hasWord, from: x, to: x + width }))
+    // "Nível I" is 52 px wide: it does not fit in the 30 px before the break
+    const [moved] = at([{ from: 0.03, to: 0.2 }], span(0, 1, 1))
+    expect(moved).toMatchObject({ text: 'I', hasWord: true })
+    expect(moved.from).toBeGreaterThan(200)
+    // With no other part played, it goes inside the break
+    const [inside] = at([{ from: 0.03, to: 0.2 }], span(0, 0.2, 1), span(0.2, 1, 2))
+    expect(inside.from).toBeGreaterThan(30)
+    expect(inside.to).toBeLessThan(200)
+    // And where there is no break in the way, nothing changes
+    expect(at([{ from: 0.5, to: 0.6 }], span(0, 1, 1))).toEqual(at([], span(0, 1, 1)))
+  })
+
+  it('leaves a short step or valley without a numeral', () => {
+    expect(layout([span(0, 0.5, 1), span(0.5, 0.501, 2), span(0.501, 1, 3)]).map(({ level }) => level)).toEqual([1, 3])
+  })
+})
+
+describe('pauses', () => {
+  const read = (...rows: Row[]) => {
+    const sitting = sittingOf(...rows)
+    const rhythm = readRhythm(sitting)
+    return { breaks: rhythm.breaks, text: summarize(sitting, rhythm, 'America/Sao_Paulo') }
+  }
+
+  it('takes the pause out of the time of each level', () => {
+    const { breaks, text } = read(
+      [0, 'session_start'], [10, 'mythos_level_change', level(1, 2)],
+      [20, 'session_pause'], [50, 'session_resume'], [60, 'session_end']
+    )
+    expect(breaks).toEqual([{ from: 20 / 60, to: 50 / 60 }])
+    expect(text).toBe('De 17:00 a 18:00 (30 min de jogo e 30 min de intervalo): sem perda de Sanidade, sem surtos e sem Vácuo. ' +
+      'Tensão no nível I por 10 min e II por 20 min.')
+  })
+
+  it('does not count the time between an end and the next start, paused or not', () => {
+    for (const before of [[], [[30, 'session_pause']]] as Row[][]) {
+      expect(read([0, 'session_start'], ...before, [30, 'session_end'], [90, 'session_start'], [100, 'session_end']).text)
+        .toContain('(40 min de jogo e 1 h de intervalo)')
+    }
+  })
+
+  it('stops at the last event when the app closed without ending', () => {
+    expect(read([0, 'session_start'], [20, 'sfx_fired'], [80, 'session_start'], [90, 'session_end']).text)
+      .toContain('(30 min de jogo e 1 h de intervalo)')
+    expect(read([0, 'session_start'], [20, 'session_pause'], [80, 'session_start'], [90, 'session_end']).text)
+      .toContain('(30 min de jogo e 1 h de intervalo)')
+  })
+
+  it('counts a pause left open until the end', () => {
+    expect(read([0, 'session_start'], [20, 'session_pause'], [30, 'sanity_change', { from: 9, to: 8 }]).text)
+      .toContain('(20 min de jogo e 10 min de intervalo)')
+  })
+
+  it('reads old sittings, without marks, as all play', () => {
+    expect(read([0, 'sfx_fired'], [30, 'sfx_fired']).breaks).toEqual([])
+    // Split from their start by a long silence
+    expect(read([0, 'sfx_fired'], [30, 'session_end']).breaks).toEqual([])
   })
 })

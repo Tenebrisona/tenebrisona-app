@@ -124,7 +124,7 @@ describe('only the layers of the level survive', () => {
     }
   })
 
-  it('for every path of four steps, changing in less than 150 ms', () => {
+  it('for every path of four steps, changing in less than 150 ms', { timeout: 20_000 }, () => {
     for (const a of STEPS) for (const b of STEPS) for (const c of STEPS) for (const d of STEPS) {
       for (const step of [a, b, c, d]) {
         go(step)
@@ -170,7 +170,7 @@ describe('vacuum', () => {
       library.files.set(id, { duration: 60 })
       return {
         id, type: 'voice', title: `Line ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
-        start_ms: 0, end_ms: null, bpm: null, key: null, tags: []
+        start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
       }
     }
     const lines = () => [...audio.ctx.sources]

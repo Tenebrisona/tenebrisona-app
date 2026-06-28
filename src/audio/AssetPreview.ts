@@ -1,13 +1,33 @@
 import { AudioEngine } from './AudioEngine'
-import { MAX_DECODED_SECONDS, busFor, openMedia, releaseMedia, startSource } from './AssetSource'
+import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
-import { computePeaks } from './clip'
+import { clipBuffer, computePeaks } from './clip'
+import { FileScan } from './peaks/FileScan'
+import { playStream } from './peaks/stream-playback'
 import { rampTo } from './ramp'
+import { resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
 const PEAK_COUNT = 600
 const FADE_IN = 0.005
 const STOP_FADE = 0.03
+/** A media element that disagrees this much about the duration seeks to the wrong places. */
+const DURATION_TOLERANCE = 0.5
+
+/** What is known of the file so far. Without a duration it is still being read. */
+export interface PreviewFile {
+  /** From 0 to 1, of the step under way. */
+  progress: number
+  duration?: number
+  /** Null when the wave cannot be drawn. */
+  peaks?: Float32Array | null
+}
+
+/** How the file is played: from memory, from pieces read as they are needed, or left to a media element. */
+type Opened =
+  | { kind: 'memory'; id: number; buffer: AudioBuffer; canStream: boolean }
+  | { kind: 'stream'; id: number; scan: FileScan }
+  | { kind: 'element'; id: number }
 
 interface Playback {
   abort: AbortController
@@ -23,7 +43,8 @@ interface Playback {
 class AssetPreviewClass {
   private static instance: AssetPreviewClass
   private opening: AbortController | null = null
-  private decoded: { id: number; buffer: AudioBuffer } | null = null
+  private scan: FileScan | null = null
+  private opened: Opened | null = null
   private playback: Playback | null = null
 
   private constructor() {}
@@ -36,25 +57,54 @@ class AssetPreviewClass {
   }
 
   /**
-   * Reads the file once for the editor. Peaks are null when it is too long to
-   * decode. Rejects with an AbortError if another open or close comes first.
+   * Reads the file for the editor, telling what it finds as it goes. Rejects
+   * when the file has no audio, or with an AbortError after `close` or another open.
    */
-  async open(asset: Asset): Promise<{ duration: number; peaks: Float32Array | null }> {
+  async open(asset: Asset, onUpdate: (file: PreviewFile) => void): Promise<void> {
     this.close()
     const opening = new AbortController()
     this.opening = opening
+    const { signal } = opening
+    const scan = new FileScan()
+    this.scan = scan
+    const update = (file: PreviewFile) => {
+      if (!signal.aborted) onUpdate(file)
+    }
 
-    const element = await openMedia(asset.id, opening.signal)
-    const { duration } = element
-    releaseMedia(element)
-    if (!Number.isFinite(duration)) throw new Error(`Asset ${asset.id} does not declare its duration`)
-    if (duration > MAX_DECODED_SECONDS) return { duration, peaks: null }
+    let duration: number
+    try {
+      duration = await scan.open(asset.id, (progress) => update({ progress }))
+    } catch (error) {
+      signal.throwIfAborted()
+      // A variant this does not read may still be one the browser plays
+      console.warn('[AssetPreview]', error)
+      return this.openByBrowser(asset, signal, update)
+    }
+    signal.throwIfAborted()
 
-    const buffer = await AudioEngine.decodeAsset(asset.id)
-    opening.signal.throwIfAborted()
-    this.decoded = { id: asset.id, buffer }
-    const channels = Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i))
-    return { duration: buffer.duration, peaks: computePeaks(channels, PEAK_COUNT) }
+    if (duration <= MAX_DECODED_SECONDS) {
+      const buffer = await AudioEngine.decodeAsset(asset.id).catch(() => null)
+      signal.throwIfAborted()
+      // The browser stops early on some broken headers; then only our reading has the whole file
+      if (buffer && Math.abs(buffer.duration - duration) <= DURATION_TOLERANCE * 2) {
+        const canStream = !(await this.elementAgrees(asset.id, buffer.duration, signal))
+        this.opened = { kind: 'memory', id: asset.id, buffer, canStream }
+        update({ progress: 1, duration: buffer.duration, peaks: peaksOf(buffer) })
+        scan.close()
+        return
+      }
+    }
+
+    this.opened = { kind: 'stream', id: asset.id, scan }
+    update({ progress: 0, duration, peaks: new Float32Array(PEAK_COUNT) })
+    try {
+      await scan.peaks(PEAK_COUNT, (peaks, progress) => update({ progress, duration, peaks }))
+    } catch (error) {
+      signal.throwIfAborted()
+      // Nothing was decoded: this computer cannot play it
+      this.opened = null
+      throw error
+    }
   }
 
   /** Plays the draft with its own cut points, volume and type. */
@@ -76,13 +126,8 @@ class AssetPreviewClass {
     }
     try {
       await AudioEngine.resume()
-      const position = await startSource(asset, volume, {
-        signal: abort.signal,
-        buffer: this.decoded?.id === asset.id ? this.decoded.buffer : null,
-        from,
-        onError: finish,
-        onEnded: finish
-      })
+      if (this.playback !== playback) return
+      const position = await this.start(asset, volume, abort.signal, finish, from)
       if (this.playback !== playback) return
       playback.position = position
       rampTo(fade.gain, 1, FADE_IN)
@@ -111,7 +156,9 @@ class AssetPreviewClass {
     this.stop()
     this.opening?.abort()
     this.opening = null
-    this.decoded = null
+    this.scan?.close()
+    this.scan = null
+    this.opened = null
   }
 
   private dispose({ abort, volume, fade }: Playback): void {
@@ -119,6 +166,114 @@ class AssetPreviewClass {
     volume.disconnect()
     fade.disconnect()
   }
+
+  private async openByBrowser(asset: Asset, signal: AbortSignal, update: (file: PreviewFile) => void): Promise<void> {
+    const element = await openMedia(asset.id, signal)
+    const { duration } = element
+    releaseMedia(element)
+    if (!Number.isFinite(duration) || duration <= 0) throw new Error(`Asset ${asset.id} does not declare its duration`)
+    if (duration > MAX_DECODED_SECONDS) {
+      this.opened = { kind: 'element', id: asset.id }
+      update({ progress: 1, duration, peaks: null })
+      return
+    }
+    const buffer = await AudioEngine.decodeAsset(asset.id)
+    signal.throwIfAborted()
+    this.opened = { kind: 'memory', id: asset.id, buffer, canStream: false }
+    update({ progress: 1, duration: buffer.duration, peaks: peaksOf(buffer) })
+  }
+
+  private async elementAgrees(id: number, duration: number, signal: AbortSignal): Promise<boolean> {
+    try {
+      const element = await openMedia(id, signal)
+      const agrees = Math.abs(element.duration - duration) <= DURATION_TOLERANCE
+      releaseMedia(element)
+      return agrees
+    } catch {
+      signal.throwIfAborted()
+      return false
+    }
+  }
+
+  private async start(
+    asset: Asset,
+    destination: AudioNode,
+    signal: AbortSignal,
+    finish: () => void,
+    from?: number
+  ): Promise<ReadPosition> {
+    const opened = this.opened?.id === asset.id ? this.opened : null
+    if (opened?.kind === 'stream') return this.startStream(opened.scan, asset, destination, signal, finish, from)
+    // The element cannot be trusted to seek in this file, so the loop is played from memory too
+    if (opened?.kind === 'memory' && opened.canStream && isLooped(asset.type)) {
+      return startFromMemory(opened.buffer, asset, destination, signal, from)
+    }
+    return startSource(asset, destination, {
+      signal,
+      buffer: opened?.kind === 'memory' ? opened.buffer : null,
+      from,
+      onError: finish,
+      onEnded: finish
+    })
+  }
+
+  private startStream(
+    scan: FileScan,
+    asset: Asset,
+    destination: AudioNode,
+    signal: AbortSignal,
+    finish: () => void,
+    from?: number
+  ): Promise<ReadPosition> {
+    const { start, end } = resolveTrim(asset, asset.end_ms === null ? Number.MAX_SAFE_INTEGER : asset.end_ms / 1000)
+    return new Promise((resolve, reject) => {
+      const stream = playStream(
+        scan,
+        { start, end, from: Math.min(Math.max(from ?? start, start), end), loop: isLooped(asset.type) },
+        destination,
+        {
+          onStart: () => resolve(stream.position),
+          onEnded: finish,
+          onError: () => {
+            reject(new Error(`Asset ${asset.id} cannot be played`))
+            finish()
+          }
+        }
+      )
+      signal.addEventListener(
+        'abort',
+        () => {
+          stream.stop()
+          reject(signal.reason)
+        },
+        { once: true }
+      )
+    })
+  }
+}
+
+function peaksOf(buffer: AudioBuffer): Float32Array {
+  return computePeaks(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), PEAK_COUNT)
+}
+
+function startFromMemory(
+  buffer: AudioBuffer,
+  asset: Asset,
+  destination: AudioNode,
+  signal: AbortSignal,
+  from?: number
+): ReadPosition {
+  const trim = resolveTrim(asset, buffer.duration)
+  const source = AudioEngine.createBufferSource(clipBuffer(AudioEngine.ctx, buffer, trim, 'loop'))
+  source.loop = true
+  source.connect(destination)
+  source.onended = () => source.disconnect()
+  const length = source.buffer!.duration
+  const offset = Math.min(Math.max((from ?? trim.start) - trim.start, 0), length)
+  const startedAt = AudioEngine.currentTime
+  source.start(0, offset)
+  signal.addEventListener('abort', () => source.stop(), { once: true })
+  return () => trim.start + ((offset + AudioEngine.currentTime - startedAt) % length)
 }
 
 export const AssetPreview = AssetPreviewClass.getInstance()
