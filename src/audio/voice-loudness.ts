@@ -63,7 +63,8 @@ function createReference(ctx: BaseAudioContext, seconds: number): AudioNode {
   }
   buzz.start()
   melody.start()
-  return throat.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 4000, Q: -3 })).connect(syllables)
+  // Average speech falls about 16 dB from the band of 500 Hz to the one of 4 kHz (Byrne, 1994), and this comes close
+  return throat.connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 6000, Q: -3 })).connect(syllables)
 }
 
 function echoSeconds({ reverbAmount, echoDelay, echoFeedback = 0 }: ChainParams): number {
