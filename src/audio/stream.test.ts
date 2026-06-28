@@ -11,7 +11,7 @@ afterEach(() => {
 
 const RAIN: Asset = {
   id: 1, type: 'ambience', title: 'Rain', file_path: 'rain.wav', spotify_uri: null, volume: 1,
-  start_ms: 0, end_ms: null, bpm: null, key: null, tags: []
+  start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 }
 
 it('does not play the file before its recording is on, and leaves the slot free if it is stopped then', async () => {
