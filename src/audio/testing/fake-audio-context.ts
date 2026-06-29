@@ -147,10 +147,13 @@ export class FakeFilter extends FakeNode {
   readonly frequency: FakeParam
   readonly Q: FakeParam
   readonly detune: FakeParam
+  /** In dB, for the shelves and the peaks. */
+  readonly gain: FakeParam
 
   constructor(ctx: FakeAudioContext, options: object = {}) {
     super(ctx)
     this.frequency = new FakeParam(ctx, 350)
+    this.gain = new FakeParam(ctx, 0)
     this.Q = new FakeParam(ctx, 1)
     this.detune = new FakeParam(ctx, 0)
     this.configure(options)
@@ -353,6 +356,7 @@ export const WEB_AUDIO_GLOBALS = {
   BiquadFilterNode: FakeFilter,
   ChannelSplitterNode: FakeShaper,
   ConstantSourceNode: FakeConstant,
+  ConvolverNode: FakeShaper,
   DelayNode: FakeDelay,
   DynamicsCompressorNode: FakeCompressor,
   GainNode: FakeGain,
