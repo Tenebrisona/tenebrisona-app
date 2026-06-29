@@ -1,18 +1,21 @@
 import { useState, useSyncExternalStore } from 'react'
-import type { KeyboardEvent } from 'react'
+import type { ComponentType, KeyboardEvent } from 'react'
 import { PiWarningFill } from 'react-icons/pi'
 import { NativeSounds } from '../../audio/NativeSounds'
 import NativeSoundsPage from '../native-sounds'
+import VoiceStudio from '../voice-studio'
 import LibraryPage from './LibraryPage'
 import './tabs.css'
 
-const TABS = [
-  { id: 'library', label: 'Biblioteca', Page: LibraryPage },
-  { id: 'native', label: 'Efeitos Nativos', Page: NativeSoundsPage }
-] as const
-type TabId = (typeof TABS)[number]['id']
+type TabId = 'library' | 'native' | 'voices'
 
-/** Liber Azathoth — every sound of the app: the ones that the Keeper brings, and the ones that it makes. */
+const TABS: { id: TabId; label: string; Page: ComponentType<{ status: HTMLElement | null }> }[] = [
+  { id: 'library', label: 'Biblioteca', Page: LibraryPage },
+  { id: 'native', label: 'Efeitos Nativos', Page: NativeSoundsPage },
+  { id: 'voices', label: 'Criador de Vozes', Page: VoiceStudio }
+]
+
+/** Liber Azathoth — every sound of the app: the ones that the Keeper brings, the ones that it makes, and the voices. */
 export default function LiberAzathoth() {
   const [tab, setTab] = useState<TabId>('library')
   /** Where the open page says its count, beside the tabs. */
