@@ -79,6 +79,10 @@ test('a sound is heard in its bus, and leaving the page stops it', async () => {
   assert.ok(during.sfxBus > 0.05, JSON.stringify(during))
   assert.equal(during.madnessBus, 0)
   assert.equal(during.drone, 0) // the layer of the session is not touched
+  await app.click('Parar tudo')
+  assert.equal((await lab('peaks', 1.5)).output, 0)
+  await app.click('Ouvir Drone do Presságio (nível II)', row(DRONE))
+  assert.ok((await lab('peaks', 2)).sfxBus > 0.05)
   await app.click('Biblioteca')
   assert.equal((await lab('peaks', 1.5)).output, 0)
   await app.click('Efeitos Nativos')
@@ -174,6 +178,20 @@ test('a pack says what entered, what did not and why, and who made it', async ()
   await shots('native-problem')
 })
 
+test('the session tells that a file did not open', async () => {
+  await app.evaluate(() => window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: '' }))
+  await app.press('Escape', 'Escape', 27)
+  await app.click('Investigações')
+  await app.click('Abrir A Casa Corbitt')
+  await app.click('Ao Vivo', '.session-modes')
+  await waitForIn('.session-notices', 'não abriu: toca o som do app')
+  await shots('native-live-notice')
+  await app.click('Preparo', '.session-modes')
+  await app.click('Menu principal')
+  await app.click('Liber Azathoth')
+  await app.click('Efeitos Nativos')
+})
+
 test('everything goes back to the default only after a confirmation', async () => {
   await app.click('Restaurar todos')
   await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
@@ -187,6 +205,6 @@ test('everything goes back to the default only after a confirmation', async () =
   assert.equal((await saved(DRONE)).mode, 'synthetic')
   await app.click('Biblioteca')
   await shots('native-library')
-  // The broken file is told to the Keeper, and logged once
-  assert.deepEqual(app.problems.filter((text) => !text.includes('cannot be used')), [])
+  // The broken file is told to the Keeper. The session also tried to have it ready
+  assert.deepEqual(app.problems.filter((text) => !/cannot be used|could not preload asset 3 /.test(text)), [])
 })

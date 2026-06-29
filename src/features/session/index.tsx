@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { slotOf } from '../../audio/native-sound-slots'
+import { NativeSounds } from '../../audio/NativeSounds'
 import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -48,6 +50,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const [isVolumeSaved, setIsVolumeSaved] = useState(true)
   const [tab, setTab] = useState<TabId>('investigators')
   const { mic } = useVoice()
+  const nativeProblems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
 
   // Before useSession, whose cleanup calms the tension and saves the timeline
   useEffect(() => cancelScene, [investigation.id])
@@ -66,7 +69,8 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     logError,
     isVolumeSaved ? null : 'O volume geral mudou, mas não foi salvo para a próxima vez.',
     // The tab of the voice says it next to the button
-    mic === 'failed' && (mode === 'live' || tab !== 'voice') ? MIC_FAILED : null
+    mic === 'failed' && (mode === 'live' || tab !== 'voice') ? MIC_FAILED : null,
+    describeProblems([...nativeProblems.keys()].map((id) => slotOf(id).name))
   ].flatMap((text) => (text ? [{ text }] : []))
 
   return (
@@ -88,6 +92,13 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
       )}
     </div>
   )
+}
+
+/** The table hears the sound of the app where the Keeper expects a file. */
+function describeProblems(names: string[]): string | null {
+  if (names.length === 0) return null
+  const what = names.length === 1 ? `O arquivo de “${names[0]}” não abriu` : `Os arquivos de ${names.length} efeitos nativos não abriram`
+  return `${what}: toca o som do app. Veja em Efeitos Nativos, no Liber Azathoth.`
 }
 
 function LiveView({ notices }: { notices: Notice[] }) {
