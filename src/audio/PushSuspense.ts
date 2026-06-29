@@ -15,6 +15,7 @@ class PushSuspenseClass {
   private heart: SoundHandle | null = null
   private endings: SoundHandle[] = []
   private timers: ReturnType<typeof setTimeout>[] = []
+  private readonly listeners = new Set<() => void>()
 
   private constructor() {
     AssetPlayer.onStopAll(() => this.cutEnding())
@@ -26,6 +27,14 @@ class PushSuspenseClass {
     }
     return PushSuspenseClass.instance
   }
+
+  subscribe = (listener: () => void): (() => void) => {
+    this.listeners.add(listener)
+    return () => this.listeners.delete(listener)
+  }
+
+  /** Whether the end of a roll is still heard, or still holds the music down. */
+  isEnding = (): boolean => this.endings.length > 0 || this.timers.length > 0
 
   apply({ isPushing, lastPush }: { isPushing: boolean; lastPush: Resolution }): void {
     if (isPushing === (this.heart !== null)) return
@@ -47,11 +56,10 @@ class PushSuspenseClass {
   }
 
   private resolve(result: Resolution): void {
-    const { madnessBus } = AudioEngine.bus
     this.heart?.stop(result === 'fail' ? 0.03 : 2)
     this.heart = null
     if (result !== 'fail') {
-      if (result === 'success') this.endings = [NativeSounds.start('push.success_chord', madnessBus)]
+      if (result === 'success') this.playEnding('push.success_chord')
       this.music.to(1, 4)
       return
     }
@@ -60,15 +68,31 @@ class PushSuspenseClass {
     const silence = NativeSounds.param('push.fail_impact', 'silence_seconds') * 1000
     this.timers = [
       setTimeout(() => {
-        this.endings = [NativeSounds.start('push.fail_impact', madnessBus)]
+        this.playEnding('push.fail_impact')
       }, silence),
-      setTimeout(() => this.music.to(1, 6), silence + AFTERMATH_MS)
+      setTimeout(() => {
+        this.timers = []
+        this.music.to(1, 6)
+        this.notify()
+      }, silence + AFTERMATH_MS)
     ]
+    this.notify()
+  }
+
+  private playEnding(id: 'push.success_chord' | 'push.fail_impact'): void {
+    const ending = NativeSounds.start(id, AudioEngine.bus.madnessBus, {
+      onEnded: () => {
+        this.endings = this.endings.filter((other) => other !== ending)
+        this.notify()
+      }
+    })
+    this.endings = [ending]
+    this.notify()
   }
 
   /** "Parar tudo". A file of the Keeper may be much longer than the chord or the blow. */
   private cutEnding(): void {
-    if (this.heart || (this.endings.length === 0 && this.timers.length === 0)) return
+    if (this.heart || !this.isEnding()) return
     this.clear()
     this.music.to(1, 0.5)
   }
@@ -78,6 +102,11 @@ class PushSuspenseClass {
     this.timers = []
     this.endings.forEach((sound) => sound.stop(0.3))
     this.endings = []
+    this.notify()
+  }
+
+  private notify(): void {
+    this.listeners.forEach((listener) => listener())
   }
 }
 
