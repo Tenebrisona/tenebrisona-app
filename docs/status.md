@@ -50,7 +50,8 @@
 ## Fase 7 (áudio e Liber)
 
 - [x] Medidor do Mythos: cada nível declara as suas camadas; as outras somem em 3 s e são destruídas. Medido camada a camada no app, em sequência e em trocas a cada 80 ms: zero fora do nível (`e2e/horror.e2e.mjs`)
-- [x] Migrações 11 a 14 e IPC de efeitos nativos, vozes próprias e arquivos da biblioteca. A tela de vozes ainda não existe
+- [x] Migrações 11 a 14 e IPC de efeitos nativos, vozes próprias e arquivos da biblioteca
+- [x] Aba Criador de Vozes no Liber: criar, copiar, gravar 5 s e ouvir a voz mudar, com nivelamento por LUFS e controles rápidos na sessão (`e2e/voice-studio.e2e.mjs`). Falta conferir de ouvido e com microfone real
 - [x] Aba Efeitos Nativos no Liber: os 18 sons do app aceitam ajustes, arquivo próprio ou pacote com `manifest.json`, e a sessão muda na hora (`e2e/native-sounds.e2e.mjs`)
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
 - [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
