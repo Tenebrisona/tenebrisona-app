@@ -1,11 +1,11 @@
 /** Listens to the joints of the loops, sample by sample, and weighs what each start leaves in memory. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { closeSync, openSync, writeSync } from 'node:fs'
+import { closeSync, openSync, renameSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createDataDir, launchApp, removeDir, startVite } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
 
 const RATE = 48_000
 const FREQUENCY = 440
@@ -269,6 +269,49 @@ test('300 starts of a loop leave nothing in memory', async (t) => {
   }
   // The second round, because the first still has some warming up
   if (memory[0] !== null) assert.ok(memory[2] - memory[1] < 5, `${memory.map((mb) => mb.toFixed(1))} MB`)
+})
+
+test('a loop whose file goes away plays to its end, and Ao Vivo says why it stopped', async () => {
+  writeWav(join(dir, 'moved.wav'), 14, sine)
+  await app.evaluate(async (dir) => {
+    await window.api.importAsset({ title: 'Goteira', type: 'ambience', file_path: `${dir}/moved.wav` })
+    await window.api.createInvestigation({ title: 'Casa', type: 'oneshot', notes: '' })
+  }, dir.replaceAll('\\', '/'))
+  await app.reload()
+  await app.click('Investigações')
+  await app.click('Abrir Casa')
+  await app.click('Ao Vivo', '.session-modes')
+  const state = () => app.evaluate(() => ({
+    isOn: [...document.querySelectorAll('.loop-button')].find((button) => button.title === 'Goteira')?.getAttribute('aria-pressed') === 'true',
+    notices: document.querySelector('.session-notices')?.innerText ?? ''
+  }))
+  await waitFor(() => app.evaluate(() => {
+    const button = [...document.querySelectorAll('.loop-button')].find(({ title }) => title === 'Goteira')
+    button?.click()
+    return button !== undefined
+  }), 'the loop button')
+  await waitFor(async () => (await state()).isOn, 'the loop to start')
+  const startedAt = Date.now()
+  // It is on from the click: this gives the first pass time to read the whole file
+  await sleep(2000)
+  // Windows may hold the file while a part of it is read
+  await waitFor(async () => (renameSync(join(dir, 'moved.wav'), join(dir, 'away.wav')), true), 'the file to move')
+  // Chromium shares what it read of this small file with the next element. A long one is not there anymore
+  await app.evaluate(() => {
+    const { set, ...rest } = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'src')
+    Object.defineProperty(HTMLMediaElement.prototype, 'src', { ...rest, set(url) { set.call(this, url.replace(/\d+$/, '999999')) } })
+  })
+  await waitFor(async () => !(await state()).isOn, 'the loop to stop', 30_000)
+  const seconds = (Date.now() - startedAt) / 1000
+  assert.ok(seconds > 13, `stopped after ${seconds} s of 14`)
+  await waitFor(async () => (await state()).notices.includes('Arquivo não encontrado: "Goteira"'), 'the notice')
+  if (process.env.E2E_SHOTS) {
+    for (const [width, height] of [[800, 600], [1280, 720]]) {
+      await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+      await sleep(400)
+      await app.screenshot(join(process.env.E2E_SHOTS, `loop-gone-${width}.png`))
+    }
+  }
 })
 
 /** Private memory of the page's process, which holds the audio of Chromium too. */
