@@ -148,6 +148,18 @@ it('keeps the effects apart: ending one does not undo the others', () => {
   expectClean()
 })
 
+it('comes back from an undone loss at once: nobody recovered', () => {
+  session.enter(CALM)
+  session.apply({ ...CALM, threshold: 'abyss' })
+  audio.advance(3)
+  expect(audio.cutoff('ambientBus')).toBeCloseTo(200)
+  session.apply(CALM, { isUndo: true })
+  audio.advance(1.6)
+  expect(audio.cutoff('ambientBus')).toBeCloseTo(20000)
+  audio.advance(1)
+  expectClean()
+})
+
 it('recovers from the abyss slowly, with a relapse on the way', () => {
   session.enter({ ...CALM, threshold: 'abyss' })
   audio.advance(3)
