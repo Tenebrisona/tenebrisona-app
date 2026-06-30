@@ -53,6 +53,8 @@
 - [x] Migrações 11 a 14 e IPC de efeitos nativos, vozes próprias e arquivos da biblioteca
 - [x] Aba Criador de Vozes no Liber: criar, copiar, gravar 5 s e ouvir a voz mudar, com nivelamento por LUFS e controles rápidos na sessão (`e2e/voice-studio.e2e.mjs`). Falta conferir de ouvido e com microfone real
 - [x] Aba Efeitos Nativos no Liber: os 18 sons do app aceitam ajustes, arquivo próprio ou pacote com `manifest.json`, e a sessão muda na hora (`e2e/native-sounds.e2e.mjs`)
+- [x] Loops sem emenda audível na medição: a maior queda em 5 ms foi do silêncio total para no máximo 1,6 dB. Depois do aquecimento, 300 inícios somam de 0,1 a 4,9 MB; antes, de 15 a 29 MB (`e2e/loops.e2e.mjs`)
+- [x] Página compilada, como no app instalado, testada com áudio, bloqueio de scripts e permissões (`e2e/installed.e2e.mjs`)
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
 - [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
 - [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
@@ -80,11 +82,12 @@
 
 ## Ainda quebrado
 
-- Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
+- Um MP3 com mais de 10 min, em loop e iniciado no meio, tem um buraco curto na primeira emenda; as seguintes saem limpas.
+- A prévia do editor de um arquivo com mais de 10 min ainda baixa o som na emenda; o loop da sessão, não.
+- No Preparo, fora da aba Sons, um loop que falha para sem aviso. No Ao Vivo o aviso aparece.
 - A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
 - Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
 - Com 2.000 sons, abrir o Liber leva de 4 a 7 s.
-- Cada início de loop deixa cerca de 0,1 MB na memória: o Chromium não libera o nó de áudio. Trezentos inícios somaram 29 MB.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
 
