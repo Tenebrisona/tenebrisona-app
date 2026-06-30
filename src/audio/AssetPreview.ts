@@ -227,16 +227,21 @@ class AssetPreviewClass {
   ): Promise<ReadPosition> {
     const { start, end } = resolveTrim(asset, asset.end_ms === null ? Number.MAX_SAFE_INTEGER : asset.end_ms / 1000)
     return new Promise((resolve, reject) => {
+      let hasStarted = false
       const stream = playStream(
         scan,
         { start, end, from: Math.min(Math.max(from ?? start, start), end), loop: isLooped(asset.type) },
         destination,
         {
-          onStart: () => resolve(stream.position),
+          onStart: () => {
+            hasStarted = true
+            resolve(stream.position)
+          },
           onEnded: finish,
           onError: () => {
-            reject(new Error(`Asset ${asset.id} cannot be played`))
-            finish()
+            // Before that, whoever waits for the start must hear of it: `finish` would look like a stop
+            if (hasStarted) finish()
+            else reject(new Error(`Asset ${asset.id} cannot be played`))
           }
         }
       )
