@@ -25,6 +25,7 @@ import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators } from './state/investigators.store.ts';
 import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
+import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiMagnifyingGlass,
@@ -121,7 +122,11 @@ function App() {
 
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
-    const results = await Promise.all([useSessionLogStore.getState().flush(), flushInvestigators()]);
+    const results = await Promise.all([
+      useSessionLogStore.getState().flush(),
+      flushInvestigators(),
+      useVoicesStore.getState().flush().then(() => !useVoicesStore.getState().hasSaveError)
+    ]);
     return results.every(Boolean);
   }), []);
 

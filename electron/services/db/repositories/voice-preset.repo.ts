@@ -4,8 +4,14 @@ import type { CustomVoiceData, CustomVoicePreset } from '../../../../src/shared/
 
 type PresetRow = Omit<CustomVoicePreset, 'quick_knobs'> & { quick_knobs: string }
 
-const toPreset = (row: PresetRow): CustomVoicePreset =>
-  ({ ...row, quick_knobs: JSON.parse(row.quick_knobs) as CustomVoicePreset['quick_knobs'] })
+/** A damaged row comes without quick controls: the studio shows it as broken, instead of losing every voice with it. */
+function toPreset(row: PresetRow): CustomVoicePreset {
+  try {
+    return { ...row, quick_knobs: JSON.parse(row.quick_knobs) as CustomVoicePreset['quick_knobs'] }
+  } catch {
+    return { ...row, quick_knobs: [] }
+  }
+}
 
 /** Column names come from this list, never from the caller. */
 const COLUMNS = ['name', 'quick_knobs', ...VOICE_PARAM_IDS] as const

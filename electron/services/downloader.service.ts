@@ -22,6 +22,8 @@ export const DownloaderService = {
 
       const args = [
         '--extract-audio',
+        // The address of a video inside a list would bring the whole list
+        '--no-playlist',
         '--audio-format', 'mp3',
         '--audio-quality', '0',
         '--output', join(outputDir, '%(title)s.%(ext)s'),

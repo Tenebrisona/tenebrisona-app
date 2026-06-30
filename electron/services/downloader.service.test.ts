@@ -39,6 +39,15 @@ it('gives the address to yt-dlp as the last argument, after the end of the optio
   expect(options.shell).toBeFalsy()
 })
 
+it('asks for one video even when the address is inside a list', async () => {
+  const download = DownloaderService.download('https://example.com/watch?v=1&list=2')
+  finish([Buffer.from('x.mp3\n')])
+  await download
+  const args: string[] = spawn.mock.lastCall![1]
+  expect(args).toContain('--no-playlist')
+  expect(args.indexOf('--no-playlist')).toBeLessThan(args.indexOf('--'))
+})
+
 it('asks yt-dlp to write in UTF-8, which is not what a pipe gets on Windows', async () => {
   const download = DownloaderService.download('https://example.com/som')
   finish([Buffer.from('x.mp3\n')])

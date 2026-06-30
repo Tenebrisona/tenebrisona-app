@@ -42,6 +42,15 @@ it('saves every field, and changes only what was sent', () => {
   expect(getAll()).toEqual([next])
 })
 
+it('reads the other voices when one row is damaged, and lets it be deleted', () => {
+  const broken = create()
+  const whole = create({ name: 'Outra' })
+  connection.db.prepare("UPDATE voice_presets SET quick_knobs = '[broken' WHERE id = ?").run(broken.id)
+  expect(getAll()).toEqual([{ ...broken, quick_knobs: [] }, whole])
+  invoke('voicePreset:delete', broken.id)
+  expect(getAll()).toEqual([whole])
+})
+
 it('accepts both ends of each range, and nothing past them', () => {
   const { id } = create()
   for (const param of VOICE_PARAM_IDS) {
