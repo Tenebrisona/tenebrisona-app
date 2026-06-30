@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
+import { FakeBuffer, FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import { slotOf } from './native-sound-slots'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
@@ -224,6 +224,24 @@ describe('a file that cannot be used', () => {
     expect(files('sfxBus')).toHaveLength(1)
     expect(audio.playingOn('sfxBus')).toHaveLength(1)
   })
+})
+
+it('keeps the loop of a file that is too long only for a sound that plays once', async () => {
+  // 77 MB decoded: more than the memory of the short sounds, less than that of the loops
+  Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) =>
+    new FakeBuffer({ length: duration * 8000, numberOfChannels: 8, sampleRate: 8000 }))
+  addFile(1, 300)
+  await useFile('mythos.level2_drone', 1)
+  session.enter({ ...CALM, level: 2 })
+  audio.advance(1)
+  expect(files('sfxBus')).toHaveLength(1)
+
+  await useFile('push.fail_impact', 1)
+  await settle()
+  expect([...native.getProblems()]).toEqual([['push.fail_impact', 'too_long']])
+  audio.advance(1)
+  expect(files('sfxBus')).toHaveLength(1)
+  expect(synths('sfxBus')).toEqual([])
 })
 
 describe('the quiet slots', () => {
