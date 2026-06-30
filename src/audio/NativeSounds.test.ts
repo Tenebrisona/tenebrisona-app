@@ -314,6 +314,34 @@ describe('sounds that play once', () => {
   })
 })
 
+describe('a sound that ends while its slot changes', () => {
+  const playToTheEnd = async (update: () => Promise<void>) => {
+    const { NativeSoundPreview } = await import('./NativeSoundPreview')
+    await NativeSoundPreview.play('push.success_chord')
+    audio.advance(4.95)
+    expect(NativeSoundPreview.getPlaying()).toBe('push.success_chord')
+    await update()
+    audio.advance(0.1)
+    expect(NativeSoundPreview.getPlaying()).toBeNull()
+  }
+
+  it('does not start again with the new value', async () => {
+    await playToTheEnd(() => change('push.success_chord', { dsp_params: { transpose: 3 } }))
+    audio.advance(0.5)
+    expect(audio.playingOn('madnessBus')).toEqual([])
+  })
+
+  it('does not start again with a file that was still being read', async () => {
+    addFile(1, 20)
+    const release = library.hold(1)
+    await playToTheEnd(() => useFile('push.success_chord', 1))
+    release()
+    await settle()
+    audio.advance(0.5)
+    expect(audio.playingOn('madnessBus')).toEqual([])
+  })
+})
+
 it('raises the tension of a file as it does with the heart, and keeps the place when the source changes', async () => {
   addFile(1, 60)
   await useFile('push.tension_loop', 1)
