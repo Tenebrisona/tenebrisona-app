@@ -61,6 +61,7 @@ class AssetPlayerClass {
   private preloading: AbortController | null = null
   private listeners = new Set<() => void>()
   private stopAllListeners = new Set<() => void>()
+  private loopFailedListeners = new Set<(asset: Asset) => void>()
   private playingIds: PlayingIds = new Set()
   /** Effects still loading; a cancelled one never plays. */
   private pending = new Set<{ assetId: number; cancelled: boolean }>()
@@ -83,6 +84,12 @@ class AssetPlayerClass {
   onStopAll = (listener: () => void): (() => void) => {
     this.stopAllListeners.add(listener)
     return () => this.stopAllListeners.delete(listener)
+  }
+
+  /** For a loop that was on and whose file broke. A playlist learns it from its own track. */
+  onLoopFailed = (listener: (asset: Asset) => void): (() => void) => {
+    this.loopFailedListeners.add(listener)
+    return () => this.loopFailedListeners.delete(listener)
   }
 
   getPlayingIds = (): PlayingIds => this.playingIds
@@ -279,12 +286,19 @@ class AssetPlayerClass {
 
   /** A track reached its end, or the file broke. */
   private finishLoop(loop: Loop, end: 'ended' | 'failed'): void {
-    this.disposeLoop(loop)
     const { id } = loop.asset
-    if (this.loops.get(id) !== loop) return
+    if (this.loops.get(id) !== loop) {
+      // The old cut of a loop that is still loading. Any other is already in its last fade
+      if (this.loops.get(id)?.replaces === loop) this.disposeLoop(loop)
+      return
+    }
+    // What was already read is still heard for a moment
+    if (end === 'failed') this.retireLoop(loop)
+    else this.disposeLoop(loop)
     this.loops.delete(id)
     if (loop.replaces) this.retireLoop(loop.replaces)
     loop.onDone?.(end)
+    if (end === 'failed' && !loop.onDone) this.loopFailedListeners.forEach((listener) => listener(loop.asset))
     this.notify()
   }
 
