@@ -132,7 +132,12 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
       )}
 
       <div className="actions">
-        <button type="button" disabled={isLocked || isDefault(config)} onClick={() => void onReset(id).then(() => setIsChoosing(false))}>
+        {/* Not disabled: the focus would be lost on the button that was just pressed */}
+        <button
+          type="button"
+          aria-disabled={isLocked || isDefault(config)}
+          onClick={() => !isLocked && !isDefault(config) && void onReset(id).then(() => setIsChoosing(false))}
+        >
           Restaurar padrão
         </button>
       </div>

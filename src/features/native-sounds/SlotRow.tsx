@@ -52,6 +52,7 @@ export default memo(function SlotRow(props: SlotRowProps) {
           label={`Volume de ${name}`}
           value={Math.min(config.volume, maxVolume)}
           max={maxVolume}
+          disabled={isLocked}
           onChange={(volume) => void onChange(id, { volume })}
         />
         <label className="native-switch">
@@ -76,7 +77,7 @@ export default memo(function SlotRow(props: SlotRowProps) {
         </button>
       </div>
       {problem && (
-        <p className="message is-warning native-problem">
+        <p className="message is-warning native-problem" role="status">
           <PiWarningFill aria-hidden="true" />
           <span>{problemText(id, problem)}</span>
         </p>
