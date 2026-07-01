@@ -266,6 +266,18 @@ test('reads the night in the timeline, and exports it', async () => {
   assert.deepEqual(lines.filter((line) => line.startsWith('- ')), written.map((line, i) => `- **${times[i]}** ${line}`))
 })
 
+const FOLLOWS = '.investigators-bar select'
+test('makes the sound follow who is worst', async () => {
+  await tab('Investigadores')
+  await app.evaluate((selector) => {
+    const select = document.querySelector(selector)
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'worst')
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }, FOLLOWS)
+  await app.waitForText('Pior 55')
+  await waitFor(() => app.evaluate(async () => (await window.api.getSettings()).groupSanityMode === 'worst'), 'the choice to be saved')
+})
+
 test('finds everything there after closing and opening the app', async () => {
   assert.deepEqual(app.problems, [])
   await app.close()
@@ -282,6 +294,8 @@ test('finds everything there after closing and opening the app', async () => {
   await app.click(`Abrir ${TITLE}`)
   await waitForTexts('.sheet-sanity', ['55 de 99', '55 de 99'], 'the Sanity')
   await waitForTexts('.sheet h3', ['Harvey Walters', 'Joana Prado'], 'the names')
+  assert.equal(await app.evaluate((selector) => document.querySelector(selector).value, FOLLOWS), 'worst')
+  await app.waitForText('Pior 55')
   await waitForTexts('.sheet-mind p', ['Insanidade temporária', 'Mente estável'], 'the minds')
   await tab('Playlists')
   await waitForTexts('.deck h3', ['Noite'], 'the playlist')

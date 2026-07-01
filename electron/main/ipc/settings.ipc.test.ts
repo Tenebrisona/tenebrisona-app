@@ -25,7 +25,8 @@ beforeEach(() => {
 it('follows the system until the user chooses', () => {
   expect(invoke('settings:get')).toEqual({
     motion: 'auto', masterVolume: 1, voiceVolume: 1, singleKeyShortcuts: 'on',
-    voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false
+    voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
+    groupSanityMode: 'average'
   })
 })
 
@@ -37,6 +38,16 @@ it('keeps the general volume', () => {
   }
   connection.db.prepare("UPDATE settings SET value = 'loud' WHERE key = 'masterVolume'").run()
   expect(invoke('settings:get')).toMatchObject({ masterVolume: 1 })
+})
+
+it('keeps what the sound of the group follows, and ignores a value it does not know', () => {
+  invoke('settings:update', { groupSanityMode: 'worst' })
+  expect(invoke('settings:get')).toMatchObject({ groupSanityMode: 'worst' })
+  for (const groupSanityMode of ['best', '', 1, null]) {
+    expect(() => invoke('settings:update', { groupSanityMode })).toThrow('groupSanityMode')
+  }
+  connection.db.prepare("UPDATE settings SET value = 'best' WHERE key = 'group_sanity_mode'").run()
+  expect(invoke('settings:get')).toMatchObject({ groupSanityMode: 'average' })
 })
 
 it('keeps the volume of the voice, which can pass 100%', () => {
