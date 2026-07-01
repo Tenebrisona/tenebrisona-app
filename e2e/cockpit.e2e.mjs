@@ -383,6 +383,8 @@ test('1280x720: the playlist that plays shows its whole name', async () => {
   })
   assert.ok(cut <= 0, `the name is cut by ${cut}px`)
   assert.ok(out < 0, `the name starts ${out}px above the button`)
+  const title = await app.evaluate(() => document.querySelector('.playlist-strip [aria-pressed=true]').title)
+  assert.equal(title, `${PLAYLISTS[0]}, 1 de 2: ${LOOPS[0]}`)
   await app.click(PLAYLISTS[0], '.playlist-strip')
   await app.click('Preparo', '.session-modes')
 })
@@ -493,6 +495,20 @@ test('800x600: the keyboard shows the whole of a name that its card cuts', async
   await shot('800-name')
   await focus(PEOPLE[0][0])
   assert.equal(await tip(), null)
+})
+
+test('800x600: the keyboard shows the track that the playing playlist cuts', async () => {
+  await app.click('Playlists', '.deck-tabs')
+  const tip = () => app.evaluate(() => document.querySelector('.truncation-tip:popover-open')?.textContent ?? null)
+  await app.press('Shift', 'ShiftLeft', 16)
+  await app.evaluate(() => document.querySelector('.playlist-strip button').focus({ focusVisible: true }))
+  // Pressed from the keyboard, the button gets a track, which is cut
+  await app.press('Enter', 'Enter', 13)
+  await waitFor(async () => (await tip())?.includes(`1 de 2: ${LOOPS[0]}`), 'the tip with the track')
+  assert.ok((await tip()).startsWith(PLAYLISTS[0]))
+  await shot('800-track')
+  await app.press('Enter', 'Enter', 13)
+  await app.evaluate(() => document.activeElement.blur())
 })
 
 test('the pause stops the count of the time, moves nothing and ends with the session', async () => {

@@ -258,6 +258,12 @@
   grid-row: 1 / 3;
 }
 
+/* Quatro por linha: o que a folga tomava é do nome */
+.playlist-strip > .strip-button {
+  column-gap: var(--space-1);
+  padding: 0 var(--space-1);
+}
+
 /* Parado, o nome tem duas linhas; tocando, uma delas é do andamento */
 .strip-name {
   display: -webkit-box;
@@ -337,11 +343,6 @@
 
 /* Quatro por linha em uma janela média: o nome da que toca ganha a linha inteira, e o ícone desce para a do andamento */
 @media (min-width: 75.01rem) and (max-width: 100rem) and (min-height: 43.01rem) {
-  .playlist-strip > [aria-pressed='true'] {
-    column-gap: var(--space-1);
-    padding: 0 var(--space-1);
-  }
-
   .playlist-strip > [aria-pressed='true'] > svg {
     grid-row: 2;
   }
