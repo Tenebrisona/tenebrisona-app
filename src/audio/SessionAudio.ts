@@ -3,16 +3,15 @@ import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
 import { SanityDistortion } from './SanityDistortion'
 import { VoiceModulator } from './VoiceModulator'
+import { startedBouts } from '../state/group-sanity'
+import type { GroupBouts } from '../state/group-sanity'
 import type { MythosLevel, SanityThreshold } from '../shared/types/audio.types'
-import type { Bout } from '../shared/types/sanity.types'
 
 /** The part of the game's state that changes the sound. */
-export interface SessionSoundState {
+export interface SessionSoundState extends GroupBouts {
   threshold: SanityThreshold
   /** Someone is indefinitely insane. */
   isScarred: boolean
-  /** Who is in a bout of madness now, by investigator. */
-  bouts: ReadonlyMap<number, Bout>
   level: MythosLevel
   isVacuum: boolean
   isPushing: boolean
@@ -27,7 +26,7 @@ export interface SessionSoundState {
 class SessionAudioClass {
   private static instance: SessionAudioClass
   private isActive = false
-  private bouts: ReadonlyMap<number, Bout> = new Map()
+  private last: GroupBouts = { bouts: new Map(), silentBouts: new Set() }
 
   private constructor() {}
 
@@ -41,23 +40,22 @@ class SessionAudioClass {
   enter(state: SessionSoundState): void {
     this.isActive = true
     // A bout is a burst: one that began before does not start over
-    this.bouts = state.bouts
+    this.last = state
     this.apply(state)
   }
 
-  apply(state: SessionSoundState): void {
+  /** `isUndo`: the state is back to what it was before a mistake. */
+  apply(state: SessionSoundState, { isUndo = false } = {}): void {
     if (!this.isActive) return
-    SanityDistortion.applyThreshold(state.threshold)
+    SanityDistortion.applyThreshold(state.threshold, isUndo)
     SanityDistortion.setScar(state.isScarred)
     MythosScheduler.apply(state)
     PushSuspense.apply(state)
-    for (const id of this.bouts.keys()) {
+    for (const id of this.last.bouts.keys()) {
       if (!state.bouts.has(id)) BoutSounds.end(id)
     }
-    for (const [id, bout] of state.bouts) {
-      if (!this.bouts.has(id)) BoutSounds.start(id, bout)
-    }
-    this.bouts = state.bouts
+    for (const [id, bout] of startedBouts(this.last, state)) BoutSounds.start(id, bout)
+    this.last = state
   }
 
   leave(): void {

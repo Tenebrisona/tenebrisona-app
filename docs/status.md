@@ -62,6 +62,7 @@
 - [x] Pausa da sessão no Ao Vivo; os tempos por nível descontam as pausas e o tempo fora do Ao Vivo
 - [x] Desfazer a última perda de Sanidade, com o surto e o som dela, pelo botão ou Ctrl+Z (`e2e/undo.e2e.mjs`)
 - [x] Atalhos de uma tecla podem pedir Alt ou ser desligados em Configurações (WCAG 2.1.4, `e2e/shortcuts.e2e.mjs`)
+- [x] Auditoria da mecânica: desfazer devolve a música em 1,5 s, um surto não se repete ao desmarcar "Morto", e "O som segue" fica salvo
 - [x] Nomes inteiros no Ao Vivo, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
 
 ## Decisões

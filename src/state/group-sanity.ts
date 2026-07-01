@@ -41,11 +41,28 @@ export function groupSanity(minds: Mind[], mode: GroupSanityMode): GroupSanity {
   return { sanity: value, threshold: thresholdFromSanity(value) }
 }
 
+export interface GroupBouts {
+  /** Who is in a bout of madness now, by id. */
+  bouts: ReadonlyMap<number, Bout>
+  /** The dead whose mind is still in a bout, in case the Keeper brings them back. */
+  silentBouts: ReadonlySet<number>
+}
+
 /** Who is in a bout of madness now, by id. */
 export function activeBouts(group: { id: number; status: string; mind: Mind }[]): Map<number, Bout> {
   return new Map(group.flatMap(({ id, status, mind: { phase } }) =>
     status !== 'dead' && phase.name === 'bout' ? [[id, phase.bout] as const] : []
   ))
+}
+
+/** The dead whose mind is still in a bout. */
+export function silentBouts(group: { id: number; status: string; mind: Mind }[]): Set<number> {
+  return new Set(group.filter(({ status, mind }) => status === 'dead' && mind.phase.name === 'bout').map(({ id }) => id))
+}
+
+/** The bouts that begin with a change. Coming back from the dead goes on with the same one. */
+export function startedBouts(before: GroupBouts, now: GroupBouts): Map<number, Bout> {
+  return new Map([...now.bouts].filter(([id]) => !before.bouts.has(id) && !before.silentBouts.has(id)))
 }
 
 /** The scar of one living investigator is heard by the whole table. */

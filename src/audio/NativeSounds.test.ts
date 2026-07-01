@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
+import { FakeBuffer, FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import { slotOf } from './native-sound-slots'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
@@ -11,7 +11,7 @@ import type { BusName } from './AudioEngine'
 import type { SessionSoundState } from './SessionAudio'
 
 const CALM: SessionSoundState = {
-  threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+  threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
 
 let audio: LoadedAudio
@@ -226,6 +226,24 @@ describe('a file that cannot be used', () => {
   })
 })
 
+it('keeps the loop of a file that is too long only for a sound that plays once', async () => {
+  // 77 MB decoded: more than the memory of the short sounds, less than that of the loops
+  Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) =>
+    new FakeBuffer({ length: duration * 8000, numberOfChannels: 8, sampleRate: 8000 }))
+  addFile(1, 300)
+  await useFile('mythos.level2_drone', 1)
+  session.enter({ ...CALM, level: 2 })
+  audio.advance(1)
+  expect(files('sfxBus')).toHaveLength(1)
+
+  await useFile('push.fail_impact', 1)
+  await settle()
+  expect([...native.getProblems()]).toEqual([['push.fail_impact', 'too_long']])
+  audio.advance(1)
+  expect(files('sfxBus')).toHaveLength(1)
+  expect(synths('sfxBus')).toEqual([])
+})
+
 describe('the quiet slots', () => {
   const loud = (id: number, peak: number) => {
     const decode = Reflect.get(audio.ctx, 'decodeAudioData') as (duration: number) => Promise<{ getChannelData: (i: number) => Float32Array }>
@@ -293,6 +311,34 @@ describe('sounds that play once', () => {
     audio.advance(10)
     expect(audio.playingOn('madnessBus')).toEqual([])
     expect(audio.level('ambientBus')).toBe(1)
+  })
+})
+
+describe('a sound that ends while its slot changes', () => {
+  const playToTheEnd = async (update: () => Promise<void>) => {
+    const { NativeSoundPreview } = await import('./NativeSoundPreview')
+    await NativeSoundPreview.play('push.success_chord')
+    audio.advance(4.95)
+    expect(NativeSoundPreview.getPlaying()).toBe('push.success_chord')
+    await update()
+    audio.advance(0.1)
+    expect(NativeSoundPreview.getPlaying()).toBeNull()
+  }
+
+  it('does not start again with the new value', async () => {
+    await playToTheEnd(() => change('push.success_chord', { dsp_params: { transpose: 3 } }))
+    audio.advance(0.5)
+    expect(audio.playingOn('madnessBus')).toEqual([])
+  })
+
+  it('does not start again with a file that was still being read', async () => {
+    addFile(1, 20)
+    const release = library.hold(1)
+    await playToTheEnd(() => useFile('push.success_chord', 1))
+    release()
+    await settle()
+    audio.advance(0.5)
+    expect(audio.playingOn('madnessBus')).toEqual([])
   })
 })
 

@@ -2,18 +2,23 @@ import { afterEach, beforeEach, expect, it } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { levelBetween, pathsBetween } from './testing/fake-audio-context'
+import { defaultNativeSound } from '../shared/native-sounds'
+import type { NativeSoundId } from '../shared/native-sounds'
 
 let audio: LoadedAudio
 let push: typeof import('./PushSuspense').PushSuspense
+let native: typeof import('./NativeSounds').NativeSounds
 
 beforeEach(async () => {
   audio = await loadAudio()
   push = (await import('./PushSuspense')).PushSuspense
+  native = (await import('./NativeSounds')).NativeSounds
 })
 afterEach(unloadAudio)
 
 const hold = () => push.apply({ isPushing: true, lastPush: null })
 const end = (lastPush: 'success' | 'fail' | null) => push.apply({ isPushing: false, lastPush })
+const turn = (id: NativeSoundId, enabled: boolean) => native.configure([{ ...defaultNativeSound(id), enabled }], [])
 const heard = () => audio.playingOn('madnessBus').length
 /** Beats that begin in the next seconds. Each one has two strokes. */
 function beatsIn(seconds: number): number {
@@ -131,4 +136,43 @@ it.each(['success', 'fail'] as const)('tells that the end of %s is heard, until 
   audio.advance(15)
   expect(push.isEnding()).toBe(false)
   expect(changes.at(-1)).toBe(false)
+})
+
+it('has no end to wait for after a success whose sound is turned off', () => {
+  turn('push.success_chord', false)
+  hold()
+  audio.advance(1)
+  end('success')
+  expect(push.isEnding()).toBe(false)
+  // It is not heard late either, once the heart is gone
+  turn('push.success_chord', true)
+  audio.advance(3)
+  expect(heard()).toBe(0)
+})
+
+it('waits only for the music after a failure whose blow is turned off', () => {
+  turn('push.fail_impact', false)
+  hold()
+  audio.advance(1)
+  end('fail')
+  expect(push.isEnding()).toBe(true)
+  audio.advance(15)
+  expect(push.isEnding()).toBe(false)
+  expect(audio.level('ambientBus')).toBe(1)
+})
+
+it('ends when its sound is turned off in the middle, and does not come back with it', () => {
+  const changes: boolean[] = []
+  hold()
+  audio.advance(1)
+  end('success')
+  audio.advance(1)
+  push.subscribe(() => changes.push(push.isEnding()))
+  turn('push.success_chord', false)
+  expect(push.isEnding()).toBe(false)
+  expect(changes).toEqual([false])
+  audio.advance(3)
+  turn('push.success_chord', true)
+  audio.advance(1)
+  expect(heard()).toBe(0)
 })

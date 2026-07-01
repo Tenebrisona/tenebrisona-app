@@ -206,3 +206,46 @@ test('a correction by hand ends the history of that investigator', async () => {
   assert.equal((await saved())[0].sanity, 70)
   assert.deepEqual(app.problems, [])
 })
+
+test('Ctrl+Z gives the music back at once, not as a slow recovery', async () => {
+  await app.evaluate(async () => {
+    const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+    useInvestigatorsStore.getState().setGroupMode('worst')
+    // High enough to be gone in the abyss, which lets only the lows pass
+    const music = new OscillatorNode(AudioEngine.ctx, { frequency: 3000 })
+    music.connect(new GainNode(AudioEngine.ctx, { gain: 0.2 })).connect(AudioEngine.bus.ambientBus)
+    music.start()
+    window.stopMusic = () => music.stop()
+    // The abyss also whispers, louder than what is left of the music
+    const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
+    NativeSounds.configure([{ ...NativeSounds.config('sanity.whispers_panic'), enabled: false }], [])
+  })
+  const threshold = () => app.evaluate(async () =>
+    (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().groupThreshold)
+  await app.click('Ao Vivo', '.session-modes')
+  await app.click('Dr. Armitage', '.sanity-list')
+  assert.equal(await threshold(), 'stressed')
+  // Entering the table with a worse group is a fall of 1.5 s
+  await sleep(2500)
+  const start = await listen(2)
+
+  await app.fill('.loss-other input', 30)
+  await app.click('Perder', '.loss-other')
+  assert.equal(await threshold(), 'abyss')
+  await sleep(3500)
+  const lost = await listen(2)
+
+  await app.evaluate(() => document.activeElement?.blur())
+  for (const type of ['rawKeyDown', 'keyUp']) {
+    await app.send('Input.dispatchKeyEvent', { type, key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 2 })
+  }
+  await waitFor(async () => (await threshold()) === 'stressed', 'the loss to be undone')
+  await sleep(2500)
+  const back = await listen(2)
+  await app.evaluate(() => window.stopMusic())
+  console.log(`  music: ${JSON.stringify({ start, lost, back })}`)
+  assert.ok(lost < start * 0.1, `the abyss is not heard: ${lost} of ${start}`)
+  assert.ok(back > start * 0.7, `the music is still down: ${back} of ${start}`)
+  assert.deepEqual(app.problems, [])
+})

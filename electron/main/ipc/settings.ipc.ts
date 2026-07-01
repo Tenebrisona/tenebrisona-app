@@ -3,6 +3,7 @@ import { SettingsRepo } from '../../services/db/repositories/settings.repo.js'
 import {
   DEFAULT_SETTINGS, DUCKING_REDUCTION_DB, DUCKING_THRESHOLD_DB, MAX_VOICE_VOLUME, MOTION_PREFERENCES, SHORTCUT_MODES
 } from '../../../src/shared/types/settings.types.js'
+import { GROUP_SANITY_MODES } from '../../../src/shared/types/sanity.types.js'
 import type { AppSettings } from '../../../src/shared/types/settings.types.js'
 import { asBoolean, asNumber, asOneOf, asRecord } from './validate.js'
 
@@ -29,7 +30,8 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   voiceDuckingEnabled: boolean('voice_ducking_enabled'),
   voiceDuckingThresholdDb: number('voice_ducking_threshold_db', DUCKING_THRESHOLD_DB.min, DUCKING_THRESHOLD_DB.max),
   voiceDuckingReductionDb: number('voice_ducking_reduction_db', DUCKING_REDUCTION_DB.min, DUCKING_REDUCTION_DB.max),
-  copyImportsToLibrary: boolean('copy_imports_to_library')
+  copyImportsToLibrary: boolean('copy_imports_to_library'),
+  groupSanityMode: oneOf('group_sanity_mode', GROUP_SANITY_MODES)
 }
 const NAMES = Object.keys(FIELDS) as (keyof AppSettings)[]
 
