@@ -1,5 +1,11 @@
 import { AudioEngine } from './AudioEngine'
 import { createDuckingSidechain } from './ducking-sidechain'
+// Effects go in series in the order they load. These must come first, so that the
+// detector is after them and hears what the speakers play, not what they silence.
+import './BoutSounds'
+import './MythosScheduler'
+import './PushSuspense'
+import './SanityDistortion'
 import type { DuckingSettings, DuckingSidechain } from './ducking-sidechain'
 
 /**
@@ -11,14 +17,19 @@ class VoiceDuckingClass {
   private readonly sidechain: DuckingSidechain
 
   private constructor() {
-    const { ctx, bus } = AudioEngine
-    const gate = ctx.createGain()
-    AudioEngine.insertEffect('ambientBus', gate)
+    const { ctx } = AudioEngine
     this.sidechain = createDuckingSidechain(ctx)
+    const music = ctx.createGain()
+    const gate = ctx.createGain()
+    music.connect(gate)
+    music.connect(this.sidechain.music)
     this.sidechain.output.connect(gate.gain)
-    bus.ambientBus.connect(this.sidechain.music)
-    bus.sfxBus.connect(this.sidechain.others)
-    bus.madnessBus.connect(this.sidechain.others)
+    AudioEngine.insertEffect('ambientBus', music, gate)
+    for (const bus of ['sfxBus', 'madnessBus'] as const) {
+      const heard = ctx.createGain()
+      heard.connect(this.sidechain.others)
+      AudioEngine.insertEffect(bus, heard)
+    }
   }
 
   static getInstance(): VoiceDuckingClass {
