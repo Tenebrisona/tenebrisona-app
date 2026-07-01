@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeExternalSource, FakeGain } from './testing/fake-audio-context'
+import { FakeExternalSource, FakeGain, levelBetween } from './testing/fake-audio-context'
 import type { FakeNode } from './testing/fake-audio-context'
+import type { SessionSoundState } from './SessionAudio'
 
 // What the nodes do to a signal is measured in the real browser, by e2e/ducking.e2e.mjs
 
@@ -63,6 +64,43 @@ it('lets the microphone move only the volume of the ambientBus, and nothing once
 it('leaves every bus as loud as before while nobody speaks', () => {
   audio.advance(1)
   for (const bus of ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus'] as const) expect(audio.level(bus)).toBe(1)
+})
+
+// The app opens the voice before the session: here VoiceDucking is loaded first too
+describe('while the game silences the soundtrack', () => {
+  const CALM: SessionSoundState = {
+    threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+  }
+
+  async function heardByDetector() {
+    const { VoiceDucking } = await import('./VoiceDucking')
+    const { music, others } = (VoiceDucking as unknown as { sidechain: Record<'music' | 'others', FakeNode> }).sidechain
+    return () => ({
+      ambient: levelBetween(audio.bus.ambientBus, music),
+      sfx: levelBetween(audio.bus.sfxBus, others),
+      madness: levelBetween(audio.bus.madnessBus, others)
+    })
+  }
+
+  it.each<[string, SessionSoundState[], number]>([
+    ['the vacuum', [{ ...CALM, isVacuum: true }], 0],
+    ['a failed push', [{ ...CALM, isPushing: true }, { ...CALM, lastPush: 'fail' }], 1],
+    ['a bout of paranoia', [{ ...CALM, bouts: new Map([[1, { kind: 'paranoia', rounds: 1 }]]) }], 1]
+  ])('the detector hears what is left of it: %s', async (_name, states, madness) => {
+    const { SessionAudio } = await import('./SessionAudio')
+    const heard = await heardByDetector()
+    SessionAudio.enter(CALM)
+    audio.advance(1)
+    expect(heard()).toEqual({ ambient: 1, sfx: 1, madness: 1 })
+    for (const state of states) {
+      SessionAudio.apply(state)
+      audio.advance(0.2)
+    }
+    expect(heard()).toEqual({ ambient: 0, sfx: 0, madness })
+    SessionAudio.leave()
+    audio.advance(5)
+    expect(heard()).toEqual({ ambient: 1, sfx: 1, madness: 1 })
+  })
 })
 
 it('does not build the detector again for each microphone', async () => {
