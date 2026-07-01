@@ -392,6 +392,46 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
   assert.deepEqual(app.problems, [])
 })
 
+test('the buttons that the keyboard presses keep the focus when they go off', async () => {
+  const focused = () => app.evaluate(() => {
+    const { textContent, ariaDisabled } = document.activeElement
+    return `${textContent.trim()}, ${ariaDisabled}`
+  })
+  const pressOn = async (name) => {
+    await app.evaluate((name) => [...document.querySelectorAll('.feature-voice-studio button')].find((node) => node.textContent.trim().startsWith(name)).focus(), name)
+    await app.press('Enter', 'Enter', 13)
+  }
+  // Undoing leaves nothing to undo
+  await app.reload()
+  await wire()
+  await openLiber()
+  await app.click('Coisa no poço', '.studio-voices')
+  await slide('pitch_semitones', 'ArrowLeft', 37)
+  await pressOn('Desfazer ajustes')
+  await waitFor(async () => (await focused()) === 'Desfazer ajustes, true', 'the focus on the button, now off')
+  await waitFor(async () => (await savedVoices())[0].pitch_semitones === 12, 'the pitch as it was')
+
+  await pressOn('Gravar')
+  await waitFor(async () => (await state()).take === 'recording', 'the recording')
+  await sleep(1000)
+  await pressOn('Terminar gravação')
+  await waitFor(async () => (await state()).take === 'playing', 'it to repeat', 20_000)
+  assert.equal(await focused(), 'Gravar 5 segundos, false')
+  await pressOn('Falar ao vivo')
+  await waitFor(async () => (await state()).mic === 'on', 'the microphone')
+  assert.equal(await focused(), 'Microfone aberto, false')
+
+  // Three quick controls are chosen: the others say why they cannot be
+  const why = () => app.evaluate(() => [...document.querySelectorAll('.studio-control button[aria-disabled=true]')][0]?.title)
+  assert.match(await why(), /controle rápido na sessão \(já há 3, o máximo\)$/)
+  // As the next test finds the studio: the recording repeats, with the microphone closed
+  await pressOn('Microfone aberto')
+  await waitFor(async () => (await state()).mic === 'off', 'the microphone to close')
+  await pressOn('Ouvir gravação')
+  await waitFor(async () => (await state()).take === 'playing', 'the recording again')
+  assert.deepEqual(app.problems, [])
+})
+
 test('voices are copied, and deleted only after a confirmation', async () => {
   await app.click('Duplicar')
   await waitFor(async () => (await savedVoices()).length === 2, 'the copy')

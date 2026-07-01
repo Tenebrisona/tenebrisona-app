@@ -33,6 +33,10 @@ export default function VoiceTest() {
   const isPlaying = take === 'playing'
   const hasTake = isPlaying || take === 'stopped'
   const { text, isProblem } = describe(state)
+  // Not disabled, but refused: the focus would be lost on the button that was just pressed
+  const canTalk = mic !== 'starting' && !isRecording
+  const canRecord = mic !== 'starting' && take !== 'preparing'
+  const canPlay = hasTake && mic !== 'on' && mic !== 'starting'
 
   return (
     <section className="studio-test" aria-label="Testar a voz">
@@ -41,8 +45,8 @@ export default function VoiceTest() {
           type="button"
           className={isLive ? 'is-live-mic' : ''}
           aria-pressed={isLive}
-          disabled={mic === 'starting' || isRecording}
-          onClick={() => (isLive ? VoiceModulator.stop() : void VoiceModulator.start())}
+          aria-disabled={!canTalk}
+          onClick={() => canTalk && (isLive ? VoiceModulator.stop() : void VoiceModulator.start())}
         >
           {isLive ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
           {isLive ? 'Microfone aberto' : 'Falar ao vivo'}
@@ -50,8 +54,8 @@ export default function VoiceTest() {
         <button
           type="button"
           className={isRecording ? 'is-live-mic' : ''}
-          disabled={mic === 'starting' || take === 'preparing'}
-          onClick={() => (isRecording ? VoiceModulator.finishTake() : void VoiceModulator.recordTake())}
+          aria-disabled={!canRecord}
+          onClick={() => canRecord && (isRecording ? VoiceModulator.finishTake() : void VoiceModulator.recordTake())}
         >
           {isRecording ? <PiStopFill aria-hidden="true" /> : <PiRecordFill aria-hidden="true" />}
           {isRecording ? 'Terminar gravação' : `Gravar ${TAKE_SECONDS} segundos`}
@@ -59,8 +63,8 @@ export default function VoiceTest() {
         <button
           type="button"
           aria-pressed={isPlaying}
-          disabled={!hasTake || mic === 'on' || mic === 'starting'}
-          onClick={() => (isPlaying ? VoiceModulator.stopTake() : VoiceModulator.playTake())}
+          aria-disabled={!canPlay}
+          onClick={() => canPlay && (isPlaying ? VoiceModulator.stopTake() : VoiceModulator.playTake())}
         >
           {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           {isPlaying ? 'Parar gravação' : 'Ouvir gravação'}
