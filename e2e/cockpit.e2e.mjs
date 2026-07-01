@@ -1,5 +1,6 @@
 /** Ao Vivo with a full table: everything is in sight, big enough to hit, and nothing moves when the state changes. */
 import assert from 'node:assert/strict'
+import { rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -14,7 +15,7 @@ const PLAYLISTS = ['Viagem a Innsmouth', 'Noite de tempestade na velha casa', 'U
 const SIZES = [[800, 600], [1280, 720]]
 const MIN_TARGET = 44
 
-let dir, vite, app
+let dir, vite, app, refuseSettings
 const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `cockpit-${name}.png`))
 const setSize = async (width, height) => {
   await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
@@ -81,7 +82,18 @@ before(async () => {
   dir = createDataDir()
   vite = await startVite()
   for (const [i] of [...LOOPS, ...EFFECTS].entries()) writeTone(join(dir, `${i}.wav`), { seconds: 1, amplitude: 0.2, sampleRate: 8000 })
-  app = await launchApp(join(dir, 'data'))
+  // While this file exists, the settings cannot be saved, as with a full disk
+  refuseSettings = join(dir, 'refuse-settings')
+  const preload = join(dir, 'refuse-settings.cjs')
+  writeFileSync(preload, `const { existsSync } = require('node:fs')
+const { ipcMain } = require('electron')
+const handle = ipcMain.handle.bind(ipcMain)
+ipcMain.handle = (channel, listener) => handle(channel, channel !== 'settings:update' ? listener : (...args) => {
+  if (existsSync(${JSON.stringify(refuseSettings)})) throw new Error('disk full')
+  return listener(...args)
+})
+`)
+  app = await launchApp(join(dir, 'data'), { preload })
   await app.evaluate(async (dir, loops, effects, people, scenes, playlists) => {
     const ids = []
     for (const [i, title] of [...loops, ...effects].entries()) {
@@ -509,6 +521,22 @@ test('800x600: the keyboard shows the track that the playing playlist cuts', asy
   await shot('800-track')
   await app.press('Enter', 'Enter', 13)
   await app.evaluate(() => document.activeElement.blur())
+})
+
+test('a choice about the ducking that is not saved is told in Ao Vivo', async () => {
+  const notice = () => app.evaluate(() => document.querySelector('.live-decks .session-notices [role=alert]')?.textContent ?? null)
+  writeFileSync(refuseSettings, '')
+  await app.click('Baixar a música quando falo', '.voice-panel')
+  await waitFor(async () => (await notice())?.includes('não foi salva'), 'the notice')
+  for (const [width, height] of SIZES) {
+    await setSize(width, height)
+    await shot(`${width}-ducking-unsaved`)
+  }
+  rmSync(refuseSettings)
+  await app.click('Baixar a música quando falo', '.voice-panel')
+  await waitFor(async () => (await notice()) === null, 'the notice to go away')
+  app.problems.splice(0)
+  await setSize(800, 600)
 })
 
 test('the pause stops the count of the time, moves nothing and ends with the session', async () => {
