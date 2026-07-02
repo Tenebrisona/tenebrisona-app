@@ -226,6 +226,15 @@ test('the timeline shows, filters and reports a read that fails', async () => {
   const all = await lines()
   assert.ok(all.includes('Harvey Walters perdeu 10 de Sanidade (80 → 70)'), all.join(' | '))
   await shot('timeline')
+  // The three levels of the scale, side by side even in the smallest window
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+  await sleep(400)
+  const scale = await app.evaluate(() => [...document.querySelectorAll('.rhythm-scale span')]
+    .map((node) => ({ text: node.textContent, top: node.getBoundingClientRect().top, height: node.getBoundingClientRect().height })))
+  assert.deepEqual(scale.map(({ text }) => text), ['I', 'II', 'III'])
+  for (const [i, { top, height }] of scale.slice(1).entries()) assert.ok(height > 0 && scale[i].top - top >= height - 0.5, JSON.stringify(scale))
+  await shot('timeline-800')
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
   await app.click('Surtos', '.timeline-filters')
   const bouts = await lines()
   assert.ok(bouts.length === 1 && bouts[0].startsWith('Surto de Harvey Walters'))

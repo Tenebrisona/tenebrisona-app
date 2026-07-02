@@ -355,13 +355,9 @@
     position: relative;
   }
 
-  /* Três numerais não cabem nesta altura; os dos extremos bastam */
-  .rhythm-scale span:nth-child(2) {
-    display: none;
-  }
-
   .rhythm {
-    --row-levels: 3.25rem;
+    /* Cada nível precisa da altura do seu numeral na escala */
+    --row-levels: 3.75rem;
     --row-losses: 2.25rem;
 
     margin-block: var(--space-1);
