@@ -24,7 +24,7 @@ import { cancelScene } from '../soundboard/scene-player'
 import Notices from '../soundboard/Notices'
 import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
-import { MIC_FAILED, useVoice } from '../voice-modulator/voice'
+import { DUCKING_NOT_SAVED, MIC_FAILED, useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
 import SessionHeader from './SessionHeader'
 import { useSession } from './useSession'
 import './session.css'
@@ -50,10 +50,12 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const [isVolumeSaved, setIsVolumeSaved] = useState(true)
   const [tab, setTab] = useState<TabId>('investigators')
   const { mic } = useVoice()
+  const isDuckingUnsaved = useDuckingSaveStore((s) => s.hasFailed)
   const nativeProblems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
 
   // Before useSession, whose cleanup calms the tension and saves the timeline
   useEffect(() => cancelScene, [investigation.id])
+  useEffect(() => () => useDuckingSaveStore.setState({ hasFailed: false }), [])
   useSession(investigation.id)
   const shortcuts = useShortcutsStore((s) => s.mode)
   useEffect(() => void useShortcutsStore.getState().load(), [])
@@ -70,6 +72,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     isVolumeSaved ? null : 'O volume geral mudou, mas não foi salvo para a próxima vez.',
     // The tab of the voice says it next to the button
     mic === 'failed' && (mode === 'live' || tab !== 'voice') ? MIC_FAILED : null,
+    isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? DUCKING_NOT_SAVED : null,
     describeProblems([...nativeProblems.keys()].map((id) => slotOf(id).name))
   ].flatMap((text) => (text ? [{ text }] : []))
 
@@ -104,10 +107,10 @@ function describeProblems(names: string[]): string | null {
 function LiveView({ notices }: { notices: Notice[] }) {
   return (
     <div className="session-live">
-      <TruncationTip selector=".sanity-name">
+      <TruncationTip selector=".sanity-name, .strip-name, .strip-detail">
         <SanityRail />
+        <Soundboard mode="live" notices={notices} />
       </TruncationTip>
-      <Soundboard mode="live" notices={notices} />
       <div className="session-tension">
         <MythosMeter mode="live" />
         <PushRoll />

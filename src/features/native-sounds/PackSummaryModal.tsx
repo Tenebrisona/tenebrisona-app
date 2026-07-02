@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import type { FileProblem } from '../../audio/NativeSounds'
 import { slotOf } from '../../audio/native-sound-slots'
 import { isNativeSoundId } from '../../shared/native-sounds'
@@ -17,10 +18,19 @@ type PackSummaryModalProps = {
 const nameOf = (id: string) => (isNativeSoundId(id) ? slotOf(id).name : id)
 
 export default function PackSummaryModal({ result: { pack_name, mapped, refused, synthetic }, problems, onClose }: PackSummaryModalProps) {
+  const summary = useRef<HTMLParagraphElement>(null)
+  // The dialog opens on its only button, at the end of a long list. After its
+  // layout effect: what was read first is the summary, with the title above it
+  useEffect(() => {
+    summary.current?.focus()
+    const dialog = summary.current?.closest('dialog')
+    if (dialog) dialog.scrollTop = 0
+  }, [])
+
   return (
     <Modal title={pack_name === null ? 'O pacote foi recusado' : `Pacote “${pack_name}”`} onClose={onClose}>
       <div className="native-summary">
-        <p role="status">
+        <p ref={summary} role="status" tabIndex={-1}>
           {mapped.length === 0 ? 'Nenhum som entrou.' : mapped.length === 1 ? '1 som entrou.' : `${mapped.length} sons entraram.`}
           {refused.length > 0 && ` ${refused.length === 1 ? '1 item foi recusado' : `${refused.length} itens foram recusados`}.`}
         </p>

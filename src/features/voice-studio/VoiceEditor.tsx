@@ -43,7 +43,8 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
             }}
           />
         </div>
-        <button type="button" disabled={!isChanged} onClick={undo}>Desfazer ajustes</button>
+        {/* Not disabled: the focus would be lost on the button that was just pressed */}
+        <button type="button" aria-disabled={!isChanged} onClick={() => isChanged && undo()}>Desfazer ajustes</button>
         {isNameEmpty && <p id={`${id}-error`} className="studio-problem">Dê um nome à voz. Até lá, vale o último.</p>}
       </div>
       <p className="hint">
@@ -61,7 +62,9 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
                 value={voice[param]}
                 isOff={master !== undefined && param !== master && voice[master] === 0}
                 isQuick={knobs.includes(param)}
-                canToggle={knobs.includes(param) ? knobs.length > QUICK_KNOBS.min : knobs.length < QUICK_KNOBS.max}
+                limit={knobs.includes(param)
+                  ? knobs.length > QUICK_KNOBS.min ? null : `o mínimo é ${QUICK_KNOBS.min}`
+                  : knobs.length < QUICK_KNOBS.max ? null : `já há ${QUICK_KNOBS.max}, o máximo`}
                 onValue={(value) => onChange({ [param]: value })}
                 onQuick={() => onChange({ quick_knobs: knobs.includes(param) ? knobs.filter((knob) => knob !== param) : [...knobs, param] })}
               />
@@ -79,15 +82,16 @@ type ControlProps = {
   value: number
   isOff: boolean
   isQuick: boolean
-  canToggle: boolean
+  /** Why the quick control cannot be changed now. */
+  limit: string | null
   onValue: (value: number) => void
   onQuick: () => void
 }
 
-function Control({ param, value, isOff, isQuick, canToggle, onValue, onQuick }: ControlProps) {
+function Control({ param, value, isOff, isQuick, limit, onValue, onQuick }: ControlProps) {
   const { label, format } = VOICE_CONTROLS[param]
   const { min, max, step } = VOICE_PARAM_RANGES[param]
-  const quickLabel = `${label}: controle rápido na sessão`
+  const quickLabel = `${label}: controle rápido na sessão${limit ? ` (${limit})` : ''}`
   return (
     <div className="studio-control">
       <label className={isOff ? 'is-off' : ''}>
@@ -113,8 +117,8 @@ function Control({ param, value, isOff, isQuick, canToggle, onValue, onQuick }: 
         aria-label={quickLabel}
         title={quickLabel}
         // Not disabled: the focus would be lost on the button that was just pressed
-        aria-disabled={!canToggle}
-        onClick={() => canToggle && onQuick()}
+        aria-disabled={limit !== null}
+        onClick={() => limit === null && onQuick()}
       >
         <PiLightningFill aria-hidden="true" />
       </button>

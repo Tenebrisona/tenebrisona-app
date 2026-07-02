@@ -1,24 +1,14 @@
-import { useState } from 'react'
 import { PiWaveformFill, PiWaveformSlashFill } from 'react-icons/pi'
-import { saveVoiceDucking, useVoiceDuckingStore } from '../../audio/voice-ducking.store'
+import { useVoiceDuckingStore } from '../../audio/voice-ducking.store'
+import { DUCKING_NOT_SAVED, setDucking, useDuckingSaveStore } from './voice'
 
 const LABEL = 'Baixar a música quando falo'
 
 /** In Ao Vivo it is only an icon beside the microphone, so nothing there loses its place. */
 export default function DuckingToggle({ mode }: { mode: 'prep' | 'live' }) {
   const enabled = useVoiceDuckingStore((s) => s.enabled)
-  const [failed, setFailed] = useState(false)
+  const hasFailed = useDuckingSaveStore((s) => s.hasFailed)
   const isLive = mode === 'live'
-
-  const toggle = () => {
-    saveVoiceDucking({ enabled: !enabled }).then(
-      () => setFailed(false),
-      (cause: unknown) => {
-        console.error('[DuckingToggle]', cause)
-        setFailed(true)
-      }
-    )
-  }
 
   return (
     <>
@@ -28,14 +18,12 @@ export default function DuckingToggle({ mode }: { mode: 'prep' | 'live' }) {
         aria-pressed={enabled}
         aria-label={isLive ? LABEL : undefined}
         title={isLive ? `${LABEL}: ${enabled ? 'ligado' : 'desligado'}` : undefined}
-        onClick={toggle}
+        onClick={() => setDucking(!enabled)}
       >
         {enabled ? <PiWaveformFill aria-hidden="true" /> : <PiWaveformSlashFill aria-hidden="true" />}
         {!isLive && LABEL}
       </button>
-      {failed && !isLive && (
-        <p className="message is-error" role="alert">A escolha está valendo, mas não foi salva. Ao reabrir o app, volta a anterior.</p>
-      )}
+      {hasFailed && !isLive && <p className="message is-error" role="alert">{DUCKING_NOT_SAVED}</p>}
     </>
   )
 }
