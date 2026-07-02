@@ -125,7 +125,8 @@ test('one file is found from its row, and a wrong choice is explained', async ()
   choose(path('novo', 'Badalo.wav'))
   await app.click('Localizar arquivo de Sino')
   await waitFor(async () => (await count('.missing-badge')) === 0, 'the mark to go away')
-  assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Sino')
+  // It moves in the frame after the mark goes away
+  await waitFor(() => app.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Editar Sino'), 'the focus to stay on the row')
 })
 
 test('the option copies the next imports, and stays after the app opens again', async () => {
