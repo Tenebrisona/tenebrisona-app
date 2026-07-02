@@ -69,7 +69,7 @@ it('leaves every bus as loud as before while nobody speaks', () => {
 // The app opens the voice before the session: here VoiceDucking is loaded first too
 describe('while the game silences the soundtrack', () => {
   const CALM: SessionSoundState = {
-    threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+    threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
   }
 
   async function heardByDetector() {
