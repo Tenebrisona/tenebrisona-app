@@ -306,8 +306,8 @@ function auditPage() {
 }
 
 /** `enter` runs in each size, after everything is in place: a hover or a focus depends on where things are. */
-async function shot(view, state, { isMain = false, enter, leave } = {}) {
-  for (const size of isMain ? [SMALL, MEDIUM, WIDE] : [SMALL, MEDIUM]) {
+async function shot(view, state, { isMain = false, sizes = isMain ? [SMALL, MEDIUM, WIDE] : [SMALL, MEDIUM], enter, leave } = {}) {
+  for (const size of sizes) {
     const file = `${view}-${state}-${size[0]}.png`
     try {
       await setSize(size)
@@ -561,6 +561,18 @@ async function captureLibrary() {
     await openLibrary()
     await shot('library', 'focus', { enter: () => focusByKeyboard(`Editar ${SOUNDS[1][0]}`) })
   })
+  await step('library native sounds', async () => {
+    await openLibrary()
+    await app.click('Efeitos Nativos')
+    await app.waitForText('Importar pacote')
+    await shot('library', 'native-sounds', { isMain: true })
+  })
+  await step('library voice studio', async () => {
+    await openLibrary()
+    await app.click('Criador de Vozes')
+    await app.waitForText('Nativas')
+    await shot('library', 'voice-studio', { isMain: true })
+  })
   await step('library drag', async () => {
     await openLibrary()
     await app.evaluate(() => {
@@ -726,6 +738,10 @@ async function captureLive() {
   await liveStep('group-under-10', ABYSS)
   await liveStep('bout', BOUT)
   await liveStep('scar', SCAR)
+  await liveStep('paused', CALM, async () => {
+    await app.click('Pausar')
+    await app.waitForText('Retomar')
+  })
   await liveStep('mic-open', CALM, async () => {
     await app.click('Abrir o microfone')
     await app.waitForText('Microfone aberto')
@@ -742,6 +758,15 @@ async function captureLive() {
   await seed(() => importSounds(EXTRA_SOUNDS))
   await liveStep('full', FULL)
   await liveStep('full-playing', FULL, play)
+  // Only a small window has one deck in sight at a time; the scenes are the one that opens
+  for (const deck of ['Playlists', 'Loops']) {
+    await step(`live deck ${deck.toLowerCase()}`, async () => {
+      await openSession(FULL, 'Ao Vivo')
+      await app.waitForText('Vácuo')
+      await play()
+      await shot('live', `deck-${deck.toLowerCase()}`, { sizes: [SMALL], enter: async () => app.clickAt(await find(deck)) })
+    })
+  }
 }
 
 async function captureTimeline() {
