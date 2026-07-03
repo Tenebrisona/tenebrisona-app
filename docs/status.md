@@ -88,7 +88,6 @@
 
 - Um MP3 com mais de 10 min, em loop e iniciado no meio, tem um buraco curto na primeira emenda; as seguintes saem limpas.
 - A prévia do editor de um arquivo com mais de 10 min ainda baixa o som na emenda; o loop da sessão, não.
-- No Preparo, fora da aba Sons, um loop que falha para sem aviso. No Ao Vivo o aviso aparece.
 - A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
 - Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.

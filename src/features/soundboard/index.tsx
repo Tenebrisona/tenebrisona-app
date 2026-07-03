@@ -79,11 +79,6 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     setError(isMissing ? missingFileMessage(asset.title) : otherwise)
   }, [checkFiles])
 
-  // A loop can break long after its click
-  useEffect(() => AssetPlayer.onLoopFailed((asset) => {
-    void reportUnreadable(asset, `"${asset.title}" parou: não foi possível continuar a ler o arquivo.`)
-  }), [reportUnreadable])
-
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
     try {
