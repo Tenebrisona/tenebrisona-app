@@ -23,7 +23,7 @@ import { computeOptimalJobs, nextThatFits, orderByLength, parseArguments, select
 const root = resolve(import.meta.dirname, '..')
 const cache = join(root, '.cache')
 const timingsFile = join(cache, 'e2e-timings.json')
-const logs = join(cache, 'e2e-logs')
+const logs = resolve(process.env.E2E_LOGS || join(cache, 'e2e-logs'))
 const isWindows = process.platform === 'win32'
 /** For one test, as before. */
 const TEST_TIMEOUT_MS = 600_000
@@ -61,6 +61,8 @@ const temporary = mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-run-'))
 const running = new Map()
 let vite = null
 let isStopping = false
+/** The suites are over: only the summary is left. */
+let isOver = false
 /** With --fail-fast, after the first failure. */
 let isGivingUp = false
 
@@ -114,6 +116,10 @@ async function cleanUp() {
 
 /** Cancelled, or broken: nothing that was started stays. */
 async function abort(reason, code) {
+  if (isOver) {
+    console.error(reason)
+    process.exit(code)
+  }
   if (isStopping) return
   isStopping = true
   console.error(`\n${reason}: ending what is running…`)
@@ -235,7 +241,8 @@ async function runAll(port) {
           fill()
         })
       }
-      if (running.size === 0) done()
+      // Not `running`: a suite leaves it before its result is known
+      if (workers.every((name) => name === null)) done()
     }
     fill()
   })
@@ -289,11 +296,18 @@ console.log(`Ready in ${seconds(performance.now() - startedAt)}, with Vite on po
 const stopWatching = watchMemory()
 const outcome = await runAll(vite.port)
 if (isStopping) await sleep(30_000) // `abort` ends the process
-isStopping = true
+isOver = true
 const memory = stopWatching()
 const wall = performance.now() - startedAt
 const leftovers = await cleanUp()
 
 for (const { name, ms, isPassed } of outcome.results) if (isPassed) timings[name] = Math.round(ms / 100) / 10
-writeFileSync(timingsFile, `${JSON.stringify(timings, null, 2)}\n`)
-process.exit(report(outcome, wall, memory, leftovers) ? 0 : 1)
+try {
+  mkdirSync(cache, { recursive: true })
+  writeFileSync(timingsFile, `${JSON.stringify(timings, null, 2)}\n`)
+} catch (error) {
+  console.warn(`The times were not saved: ${error.message}`) // they only choose the order of the next run
+}
+const code = report(outcome, wall, memory, leftovers) ? 0 : 1
+// On Linux a pipe is written later, and leaving now would cut the summary
+process.stdout.write('', () => process.exit(code))
