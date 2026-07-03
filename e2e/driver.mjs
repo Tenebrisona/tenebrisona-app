@@ -3,8 +3,9 @@
  * Each run uses its own data folder, never the user's, and the sound is muted.
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createWriteStream, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
+import { createServer as createTcpServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -17,7 +18,8 @@ const OPEN_TIMEOUT = 45_000
 const CLOSE_TIMEOUT = 8000
 /** Then Chromium ends its processes: 0.5 s on a free computer, more than 40 s measured on a busy one. */
 const EXIT_TIMEOUT = 60_000
-const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
+/** The app and vite.config.ts read the same variable. `startVite` sets it when nobody chose a port. */
+const baseUrl = () => `http://localhost:${process.env.TENEBRISONA_PORT}`
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
 /** Windows holds the files for a moment after the app closes. */
@@ -32,12 +34,69 @@ export async function removeDir(dir) {
   console.warn(`Could not remove ${dir}`)
 }
 
-/** The Vite server is what lets a test import the app's own modules. */
+/** The port, if nobody uses it. With 0, any that is free. Null if it is taken. */
+function freePort(port = 0) {
+  return new Promise((resolve) => {
+    const server = createTcpServer()
+    server.once('error', () => resolve(null))
+    // By the same name that Vite and the app use: on Windows it is an IPv6 address
+    server.listen(port, 'localhost', () => {
+      const { port: found } = server.address()
+      server.close(() => resolve(found))
+    })
+  })
+}
+
+/**
+ * The Vite server is what lets a test import the app's own modules. Under the
+ * parallel runner there is one for every suite, and it is not this file that closes it.
+ */
 export async function startVite() {
+  if (process.env.TENEBRISONA_SHARED_VITE === '1') return { close: async () => {} }
+  // Two runs at the same time must not fight for one port
+  process.env.TENEBRISONA_PORT ??= String(await freePort())
   const { createServer } = await import('vite')
   const server = await createServer({ root, logLevel: 'error' })
   await server.listen()
   return server
+}
+
+/** One server for many suites, with every module of the app already compiled. What it says goes to a file. */
+export async function startSharedVite(logFile) {
+  const wanted = Number(process.env.TENEBRISONA_PORT ?? 0)
+  const port = (await freePort(wanted)) ?? (await freePort())
+  if (wanted && port !== wanted) console.warn(`Port ${wanted} is in use: using ${port}`)
+  process.env.TENEBRISONA_PORT = String(port)
+  const { createLogger, createServer } = await import('vite')
+  const log = createWriteStream(logFile)
+  const logger = createLogger('info', { allowClearScreen: false, console: { log: write, warn: write, error: write } })
+  function write(...texts) {
+    log.write(`${texts.join(' ')}\n`)
+  }
+  // A file saved during the run would reload the page of every suite
+  const server = await createServer({ root, customLogger: logger, server: { watch: null } })
+  await server.listen()
+
+  // Without this, the first suites would all wait for the same compilation, and a dependency found late reloads the pages
+  const { client } = server.environments
+  const seen = new Set()
+  const compile = async (url) => {
+    if (seen.has(url)) return
+    seen.add(url)
+    await client.transformRequest(url)
+    const module = await client.moduleGraph.getModuleByUrl(url)
+    await Promise.all([...(module?.importedModules ?? [])].map((next) => compile(next.url)))
+  }
+  await compile('/src/main.tsx')
+  await client.waitForRequestsIdle()
+
+  return {
+    port,
+    close: async () => {
+      await server.close()
+      log.end()
+    }
+  }
 }
 
 /** Fails when the promise takes too long, even if it never settles, as with a frozen page. */
@@ -125,7 +184,7 @@ async function connect(child, { width = 1280, height = 720, isInstalled } = {}) 
 
   const target = await Promise.race([failsIfClosed, waitFor(async () => {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-    return targets.find(({ type, url }) => type === 'page' && url.startsWith(isInstalled ? 'file:' : BASE_URL))
+    return targets.find(({ type, url }) => type === 'page' && url.startsWith(isInstalled ? 'file:' : baseUrl()))
   }, 'the window did not open', 20_000)])
 
   const socket = new WebSocket(target.webSocketDebuggerUrl)
@@ -184,6 +243,8 @@ async function connect(child, { width = 1280, height = 720, isInstalled } = {}) 
   await send('Inspector.enable')
   await send('Runtime.enable')
   await send('Page.enable')
+  // The page acts as focused under another window, of another suite or of whoever uses the computer
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true })
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
   await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', OPEN_TIMEOUT)
     .catch((error) => {
