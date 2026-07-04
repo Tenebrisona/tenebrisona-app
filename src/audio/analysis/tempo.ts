@@ -11,7 +11,7 @@ const HOP = 128
 const MIN_SECONDS = 6
 const SLOWEST = 50
 const FASTEST = 200
-/** The speed most people tap to; it only finds a first candidate, and `chooseBeat` has the last word. */
+/** The speed most people tap to; it only finds a first candidate, which can still be halved or doubled. */
 const PREFERRED = 110
 const PRIOR_WIDTH = 1.2
 const BEATS_COMPARED = 4
@@ -28,9 +28,9 @@ const SNARE_BAND = [600, 2000]
 interface Onsets {
   /** Every onset, loud or soft. */
   all: Float32Array
-  /** Kicks and bass. */
-  lows: Float32Array
-  /** Snares and claps, without the beater of the kicks. */
+  /** Kicks, bass, snares and claps: what people tap to. */
+  accents: Float32Array
+  /** Snares and claps alone. */
   snares: Float32Array
 }
 
@@ -58,7 +58,7 @@ export function estimateTempo(samples: Float32Array, sampleRate: number): TempoE
     return Math.max(0, support(bpm, BEATS_COMPARED)) ** 2 * Math.exp(-0.5 * octaves * octaves)
   })
   if (!(support(rough, BEATS_COMPARED) >= MIN_CONFIDENCE)) return null
-  const beat = chooseBeat(rough, onsets, frameRate)
+  const beat = chooseOctave(rough, compareBeats(onsets, frameRate))
   const confidence = Math.min(1, support(beat, BEATS_COMPARED))
   if (!(confidence >= MIN_CONFIDENCE)) return null
 
@@ -69,52 +69,57 @@ export function estimateTempo(samples: Float32Array, sampleRate: number): TempoE
   return { bpm: Math.round(refined * 10) / 10, confidence }
 }
 
-/** The other levels of the same rhythm: halves and doubles, and thirds for swing, triplets and bars of three. */
-const LEVELS = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 4 / 3, 3 / 2, 2, 3, 4]
-
-/** How much it counts that something repeats, or answers, after these beats. */
-type Clue = [weight: number, ...beats: number[]]
-
-/**
- * What makes a speed the beat, and not a part or a group of beats. The numbers come
- * from a logistic regression over the CALIBRATION and OCTAVE_TRAINING songs of the tests.
- */
-const CLUES: Record<'speed' | 'all' | 'lows' | 'snares' | 'answers', Clue[]> = {
-  /** Powers of the octaves above PREFERRED, instead of beats: people tap neither too slowly nor too fast. */
-  speed: [[1.77, 1], [-1.19, 2]],
-  /** Everything repeats on the beats, and less in their quarters, thirds and sixths. */
-  all: [[5.49, 1, 2, 3, 4], [0.22, 0.5, 1.5], [-2.36, 0.25, 0.75], [-3.23, 1 / 3, 2 / 3, 4 / 3, 5 / 3], [-2.01, 1 / 6, 5 / 6]],
-  /** Kicks and bass draw the bar, of three or four beats. */
-  lows: [[-4.1, 0.5, 1.5], [-1.22, 1], [2.65, 3], [3.01, 4]],
-  /** Snares fall on the second and the fourth beats, so they repeat every two. */
-  snares: [[-1.27, 0.5, 1.5], [-1.06, 1], [5.04, 2], [-0.55, 3], [2.31, 4]],
-  /** From a kick to a snare, or back: one beat or three, or half of one when both are syncopated. */
-  answers: [[5.02, 0.5, 1.5], [4.49, 1], [-0.48, 2], [1.82, 3], [1.48, 4]]
+/** What tells a tempo from its double. Each value compares the rhythm with itself some beats later. */
+interface BeatEvidence {
+  /** Octaves above 85 BPM. */
+  speed: number
+  /** How much more the rhythm repeats on the beats than halfway between them. */
+  onBeat: number
+  /** How much more it repeats after half a beat than after a quarter. */
+  onHalf: number
+  /** How much the accents repeat halfway between the beats, as if they were beats too. */
+  accentsBetween: number
+  /** How much more the snares repeat every two beats than every one, as they do on the second and fourth. */
+  backbeat: number
+  /** How much the snares repeat halfway between the beats. */
+  snaresBetween: number
 }
 
-/** The level of the rhythm that a listener would tap to. */
-function chooseBeat(candidate: number, { all, lows, snares }: Onsets, frameRate: number): number {
+function compareBeats({ all, accents, snares }: Onsets, frameRate: number): (bpm: number) => BeatEvidence {
   const longest = Math.ceil(((60 * frameRate) / SLOWEST) * 4.1)
-  const similarities = {
-    all: correlate(all, longest),
-    lows: correlate(lows, longest),
-    snares: correlate(snares, longest),
-    answers: correlatePair(lows, snares, longest)
-  }
-  const score = (bpm: number) => {
-    const octaves = Math.log2(bpm / PREFERRED)
-    let total = CLUES.speed.reduce((sum, [weight, power]) => sum + weight * octaves ** power, 0)
-    for (const [part, similarity] of Object.entries(similarities)) {
-      for (const [weight, ...beats] of CLUES[part as keyof typeof similarities]) {
-        const repeats = beats.reduce((sum, beat) => sum + valueAt(similarity, (beat * 60 * frameRate) / bpm), 0)
-        total += (weight * repeats) / beats.length
-      }
+  const [every, strong, back] = [all, accents, snares].map((values) => correlate(values, longest))
+  return (bpm) => {
+    const after = (values: Float32Array, ...beats: number[]) =>
+      beats.reduce((sum, beat) => sum + valueAt(values, (beat * 60 * frameRate) / bpm), 0) / beats.length
+    return {
+      speed: Math.log2(bpm / 85),
+      onBeat: after(every, 1, 2, 3, 4) - after(every, 0.5, 1.5),
+      onHalf: after(every, 0.5) - after(every, 0.25, 0.75),
+      accentsBetween: after(strong, 0.5, 1.5),
+      backbeat: after(back, 2, 4) - after(back, 1, 3),
+      snaresBetween: after(back, 0.5, 1.5)
     }
-    return total
   }
-  return LEVELS.map((level) => candidate * level)
-    .filter((bpm) => bpm >= SLOWEST * 0.99 && bpm <= FASTEST * 1.01)
-    .reduce((best, bpm) => (score(bpm) > score(best) ? bpm : best), candidate)
+}
+
+/** Halves or doubles the candidate when the strong hits ask for it. */
+function chooseOctave(candidate: number, evidenceAt: (bpm: number) => BeatEvidence): number {
+  let bpm = candidate
+  while (bpm / 2 >= SLOWEST) bpm /= 2
+  let [best, total, highest] = [bpm, 0, 0]
+  for (; bpm * 2 <= FASTEST * 1.01; bpm *= 2) {
+    total += oddsOfDouble(evidenceAt(bpm))
+    if (total > highest) [best, highest] = [bpm * 2, total]
+  }
+  return best
+}
+
+/**
+ * Above zero when twice the speed is the better reading. The numbers come from a
+ * logistic regression over the CALIBRATION songs of test-songs.ts.
+ */
+function oddsOfDouble({ speed, onBeat, onHalf, accentsBetween, backbeat, snaresBetween }: BeatEvidence): number {
+  return 4.6 - 1.55 * speed - 10.3 * onBeat - 3.75 * onHalf + 5.95 * accentsBetween - 6.2 * backbeat - 7.4 * snaresBetween
 }
 
 /** Onset strength over time, around zero: how much the spectrum rises in each frame. */
@@ -159,7 +164,7 @@ function detectOnsets(samples: Float32Array, sampleRate: number): Onsets | null 
   const [lows, broads] = [accentsOf(low), accentsOf(broad)]
   return {
     all: center(smooth(aboveSurroundings(rises))),
-    lows: center(lows),
+    accents: center(lows.map((value, i) => value + broads[i])),
     // The beater of a kick is broad too, but it comes with a low sound
     snares: center(broads.map((value, i) => Math.max(0, value - lows[i])))
   }
@@ -202,28 +207,15 @@ function center(values: Float32Array): Float32Array {
 
 /** Similarity with itself after each delay, in frames; 1 is identical. */
 function correlate(values: Float32Array, longest: number): Float32Array {
-  const result = follow(values, values, longest)
-  const power = result[0]
-  return power > 0 ? result.map((value) => value / power) : result
-}
-
-/** How much each of the two follows the other after each delay, on the same scale as `correlate`. */
-function correlatePair(first: Float32Array, second: Float32Array, longest: number): Float32Array {
-  const back = follow(second, first, longest)
-  const scale = 2 * Math.sqrt(follow(first, first, 0)[0] * follow(second, second, 0)[0])
-  return follow(first, second, longest).map((value, i) => (scale > 0 ? (value + back[i]) / scale : 0))
-}
-
-/** The average of one signal times what another does after each delay, in frames. */
-function follow(values: Float32Array, later: Float32Array, longest: number): Float32Array {
   const last = Math.min(longest, Math.floor(values.length / 2))
   const result = new Float32Array(last + 1)
   for (let delay = 0; delay <= last; delay++) {
     let sum = 0
-    for (let i = delay; i < values.length; i++) sum += later[i] * values[i - delay]
+    for (let i = delay; i < values.length; i++) sum += values[i] * values[i - delay]
     result[delay] = sum / (values.length - delay)
   }
-  return result
+  const power = result[0]
+  return power > 0 ? result.map((value) => value / power) : result
 }
 
 function valueAt(values: Float32Array, position: number): number {
