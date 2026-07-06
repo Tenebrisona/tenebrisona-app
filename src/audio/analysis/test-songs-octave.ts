@@ -1,6 +1,7 @@
 /**
  * More rhythms for the choice between a tempo, its half and its double. The two
- * sets were written before the choice was changed, and share no pattern, seed or drum kit.
+ * sets share no pattern, seed or drum kit. One try at a new choice was adjusted with the
+ * first and refused by the second, so the next one needs new rhythms to measure with.
  */
 
 import { MUSICAL_KEYS } from '../../shared/harmony'
