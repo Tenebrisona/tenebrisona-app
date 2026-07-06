@@ -1,0 +1,21 @@
+export const shortcuts = {
+  level1: 'Mythos Meter I, Investigação',
+  level2: 'Mythos Meter II, Presságio',
+  level3: 'Mythos Meter III, Encontro',
+  vacuum: 'Ligar ou desligar o Vácuo',
+  push: 'Forçar a Rolagem: segure enquanto os dados rolam',
+  pushSuccess: 'Sucesso na rolagem, enquanto R está segurado',
+  pushFail: 'Falha na rolagem, enquanto R está segurado',
+  effects: 'Tocar um dos nove primeiros efeitos à vista',
+  scenes: 'Iniciar ou cancelar uma das oito primeiras cenas',
+  cancelScene: 'Cancelar a cena em curso',
+  undoLoss: 'Desfazer a última perda de Sanidade, no Ao Vivo e na aba Investigadores',
+  nextTrack: 'Próxima faixa da playlist',
+  escape: 'Fecha a janela que está por cima. Fora de uma investigação, volta ao menu principal.',
+  arrowKeys: 'Setas',
+  arrows: 'Esquerda e direita trocam a aba em foco no Preparo',
+  range: '{first} a {last}',
+  groupEverywhere: 'Em todo o app',
+  groupInvestigation: 'Na investigação',
+  groupLive: 'Só no Ao Vivo'
+} as const
