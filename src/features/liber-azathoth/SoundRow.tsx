@@ -16,6 +16,11 @@ const RELATION_LABELS: Record<KeyRelation, string> = {
 
 type SoundRowProps = {
   asset: Asset
+  /** Its place in the whole list, from 1: most rows are not in the page. */
+  position: number
+  count: number
+  /** Room of the rows left out just before this one. */
+  gap: number
   /** Set while the list shows what fits with another music. */
   relation?: KeyRelation | null
   isFound: boolean
@@ -29,10 +34,16 @@ type SoundRowProps = {
 }
 
 /** Memoized: dragging one volume must not draw the whole library again. */
-export default memo(function SoundRow({ asset, relation, isFound, isSearching, onRelink, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
+export default memo(function SoundRow({ asset, position, count, gap, relation, isFound, isSearching, onRelink, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
   const { title, type, tags } = asset
   return (
-    <li data-sound={asset.id} className={isFound ? 'is-found' : undefined}>
+    <li
+      data-sound={asset.id}
+      className={isFound ? 'is-found' : undefined}
+      style={gap > 0 ? { marginTop: gap } : undefined}
+      aria-posinset={position}
+      aria-setsize={count}
+    >
       <div className="library-title">
         <span>{title}</span>
         {relation && <span className="badge">{RELATION_LABELS[relation]}</span>}
