@@ -208,6 +208,17 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 - **Não** use cor crua no CSS de uma tela.
 
 ### Exceções aprovadas da tela inicial
+**Teclas físicas** (o console e os quatro cantos da tela inicial; nunca dentro de um módulo). Cada tecla tem face, filete de luz por dentro e um chanfro de `--key-depth` embaixo, no tom mais escuro do mesmo material. Ao clicar, ela desce o que o chanfro mede. A sombra continua neutra.
+
+| Tecla | Material |
+|---|---|
+| Investigações | bronze escuro, `--key-hero` |
+| Liber Azathoth | petróleo, `--key-depths` |
+| Configurações e cantos | couro, `--key-leather` |
+| Sair | vinho, `--key-quit`; nunca `--live` |
+
+O movimento das teclas pode passar um pouco do ponto e voltar, até 300 ms. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
+
 Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss` e `src/shared/ui/keeper-console`:
 - o clarão do letreiro (`background-clip: text`) é uma luz que passa, não texto com gradiente: as letras são osso sólido;
 - a névoa que oscila é fundo sem conteúdo e para com movimento reduzido ou módulo aberto.

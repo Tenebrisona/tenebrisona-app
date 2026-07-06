@@ -3,7 +3,12 @@
     "npmRebuild": false,
     "files": [
         "dist-react",
-        "dist-electron"
+        "dist-electron",
+        "CHANGELOG.md",
+        "CHANGELOG.en.md"
+    ],
+    "extraResources": [
+        { "from": "resources/audio", "to": "audio", "filter": ["menu-theme.*"] }
     ],
     "mac": {
         "target": "dmg",

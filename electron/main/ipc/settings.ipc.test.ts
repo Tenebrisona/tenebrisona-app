@@ -26,7 +26,8 @@ it('follows the system until the user chooses', () => {
   expect(invoke('settings:get')).toEqual({
     motion: 'auto', masterVolume: 1, voiceVolume: 1, singleKeyShortcuts: 'on',
     voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
-    groupSanityMode: 'average'
+    groupSanityMode: 'average', locale: 'pt-BR', menuMusicEnabled: true, menuMusicVolume: 0.6, uiSoundsEnabled: true,
+    analogGrainEnabled: true, lastInvestigationId: null
   })
 })
 
@@ -103,4 +104,15 @@ it('refuses new settings out of range, and ignores stored ones that cannot be re
   connection.db.exec(`INSERT INTO settings (key, value) VALUES
     ('voice_ducking_enabled', '1'), ('voice_ducking_reduction_db', ''), ('single_key_shortcuts', 'x')`)
   expect(invoke('settings:get')).toMatchObject({ voiceDuckingEnabled: true, voiceDuckingReductionDb: 9, singleKeyShortcuts: 'on' })
+})
+
+it('keeps the menu settings, and refuses what they cannot be', () => {
+  const chosen = { locale: 'en-US', menuMusicEnabled: false, menuMusicVolume: 0.25, uiSoundsEnabled: false, analogGrainEnabled: false, lastInvestigationId: 7 }
+  invoke('settings:update', chosen)
+  expect(invoke('settings:get')).toMatchObject(chosen)
+  invoke('settings:update', { lastInvestigationId: null, locale: 'pt-BR' })
+  expect(invoke('settings:get')).toMatchObject({ lastInvestigationId: null, locale: 'pt-BR' })
+  for (const wrong of [{ locale: 'xx' }, { menuMusicVolume: 1.1 }, { lastInvestigationId: 0 }, { lastInvestigationId: '7' }, { uiSoundsEnabled: 1 }]) {
+    expect(() => invoke('settings:update', wrong), JSON.stringify(wrong)).toThrow(TypeError)
+  }
 })

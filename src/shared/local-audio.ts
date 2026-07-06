@@ -13,6 +13,8 @@ export const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
 
 export const ASSET_SCHEME = 'tenebris-asset'
 const ASSET_HOST = 'asset'
+/** Answers only if `hasMenuMusic` is true. */
+export const MENU_MUSIC_URL = `${ASSET_SCHEME}://theme/menu`
 
 /** The URL carries only the id: file paths never travel from the renderer. */
 export function assetUrl(id: number): string {
