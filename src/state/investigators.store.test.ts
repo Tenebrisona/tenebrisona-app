@@ -182,7 +182,7 @@ describe('investigators store', () => {
       store().dispatchSanity(1, { type: 'sanity_lost', amount: 1 })
       store().dispatchSanity(1, { type: 'sanity_lost', amount: 2 })
       expect(await flushInvestigators()).toBe(false)
-      expect(store().saveError).toContain('ainda não foi salva')
+      expect(store().saveError?.()).toContain('ainda não foi salva')
       expect(investigator(1).sanity).toBe(57)
 
       await vi.advanceTimersByTimeAsync(1000)

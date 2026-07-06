@@ -1,27 +1,34 @@
+import type { MessageKey } from './i18n/index.js'
 import type { ShortcutMode } from './types/settings.types'
 
 export interface Shortcut {
   /** As they are printed on the buttons. */
   keys: readonly string[]
+  /** Already in the language of the screen. */
   action: string
+}
+
+export interface SessionShortcut {
+  keys: readonly string[]
+  actionKey: MessageKey
 }
 
 /** Every single-key shortcut of the session. The screens bind these keys, and any list of shortcuts reads them from here. */
 export const SESSION_SHORTCUTS = {
-  level1: { keys: ['Q'], action: 'Mythos Meter I, Investigação' },
-  level2: { keys: ['W'], action: 'Mythos Meter II, Presságio' },
-  level3: { keys: ['E'], action: 'Mythos Meter III, Encontro' },
-  vacuum: { keys: ['V'], action: 'Ligar ou desligar o Vácuo' },
-  push: { keys: ['R'], action: 'Forçar a Rolagem: segure enquanto os dados rolam' },
-  pushSuccess: { keys: ['S'], action: 'Sucesso na rolagem, enquanto R está segurado' },
-  pushFail: { keys: ['F'], action: 'Falha na rolagem, enquanto R está segurado' },
-  effects: { keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], action: 'Tocar um dos nove primeiros efeitos à vista' },
+  level1: { keys: ['Q'], actionKey: 'shortcuts.level1' },
+  level2: { keys: ['W'], actionKey: 'shortcuts.level2' },
+  level3: { keys: ['E'], actionKey: 'shortcuts.level3' },
+  vacuum: { keys: ['V'], actionKey: 'shortcuts.vacuum' },
+  push: { keys: ['R'], actionKey: 'shortcuts.push' },
+  pushSuccess: { keys: ['S'], actionKey: 'shortcuts.pushSuccess' },
+  pushFail: { keys: ['F'], actionKey: 'shortcuts.pushFail' },
+  effects: { keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], actionKey: 'shortcuts.effects' },
   /** F9 and up belong to the window and to the system. */
-  scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'], action: 'Iniciar ou cancelar uma das oito primeiras cenas, no Ao Vivo' },
-  cancelScene: { keys: ['Esc'], action: 'Cancelar a cena em curso, no Ao Vivo' },
-  undoLoss: { keys: ['Ctrl+Z'], action: 'Desfazer a última perda de Sanidade, no Ao Vivo e na aba Investigadores' },
-  nextTrack: { keys: ['N'], action: 'Próxima faixa da playlist, no Ao Vivo' }
-} as const satisfies Record<string, Shortcut>
+  scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'], actionKey: 'shortcuts.scenes' },
+  cancelScene: { keys: ['Esc'], actionKey: 'shortcuts.cancelScene' },
+  undoLoss: { keys: ['Ctrl+Z'], actionKey: 'shortcuts.undoLoss' },
+  nextTrack: { keys: ['N'], actionKey: 'shortcuts.nextTrack' }
+} as const satisfies Record<string, SessionShortcut>
 
 /** WCAG 2.1.4 is about keys that type something. F1 to F8 and Esc stay as they are in every mode, and Alt+F4 closes the window. */
 const isCharacterKey = (key: string): boolean => key.length === 1

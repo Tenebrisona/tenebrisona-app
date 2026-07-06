@@ -12,12 +12,15 @@ import BoutControls from '../madness'
 import UndoLoss from '../sanity/UndoLoss'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './investigators.css'
 
 type OpenModal = { kind: 'create' | 'end-day' } | { kind: 'edit' | 'delete'; investigator: Investigator }
 
 /** InvestigatorsPanel — as fichas do grupo, no modo Preparo. */
 export default function InvestigatorsPanel({ investigationId }: { investigationId: number }) {
+  useLocale()
   const { investigators, groupMode, addInvestigator, removeInvestigator, editInvestigator, dispatchSanity } =
     useInvestigatorsStore()
   const [isModeSaved, setIsModeSaved] = useState(true)
@@ -26,7 +29,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
   const close = () => setModal(null)
   const addInvestigatorButton = (
     <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
-      <PiPlusBold aria-hidden="true" />Novo investigador
+      <PiPlusBold aria-hidden="true" />{t('investigations.newInvestigator')}
     </button>
   )
 
@@ -54,24 +57,24 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
         <div className="investigators-bar">
           {addInvestigatorButton}
           <label>
-            O som segue{' '}
+            {t('investigations.soundFollows')}{' '}
             <select value={groupMode} onChange={(e) => changeMode(e.target.value as GroupSanityMode)}>
-              <option value="average">a média do grupo</option>
-              <option value="worst">quem está pior</option>
+              <option value="average">{t('investigations.followAverage')}</option>
+              <option value="worst">{t('investigations.followWorst')}</option>
             </select>
           </label>
           <UndoLoss mode="prep" />
-          <button type="button" onClick={() => setModal({ kind: 'end-day' })}>Encerrar o dia de jogo</button>
+          <button type="button" onClick={() => setModal({ kind: 'end-day' })}>{t('investigations.endDay')}</button>
         </div>
       )}
 
       {!isModeSaved && (
-        <p className="message is-error" role="alert">A escolha está valendo, mas não foi salva. Ao reabrir o app, volta a anterior.</p>
+        <p className="message is-error" role="alert">{t('investigations.modeNotSaved')}</p>
       )}
 
       {investigators.length === 0 ? (
         <div className="empty-state">
-          <p>Cadastre o grupo para a trilha acompanhar a Sanidade. Cada mudança é salva na hora.</p>
+          <p>{t('investigations.groupEmpty')}</p>
           {addInvestigatorButton}
         </div>
       ) : (
@@ -89,14 +92,11 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
 
       {modal?.kind === 'create' && <InvestigatorFormModal onCreate={create} onClose={close} />}
       {modal?.kind === 'end-day' && (
-        <Modal title="Encerrar o dia de jogo?" onClose={close}>
-          <p>
-            A conta do dia recomeça para todo o grupo: a Sanidade de agora passa a ser a do início do dia, e a perda do
-            dia volta a zero. É dela que sai a insanidade indefinida, ao perder um quinto em um dia.
-          </p>
-          <p>A Sanidade e os surtos não mudam. Não dá para desfazer.</p>
+        <Modal title={t('investigations.endDayTitle')} onClose={close}>
+          <p>{t('investigations.endDayText')}</p>
+          <p>{t('investigations.endDayNoUndo')}</p>
           <div className="actions">
-            <button type="button" onClick={close}>Cancelar</button>
+            <button type="button" onClick={close}>{t('common.cancel')}</button>
             <button
               type="button"
               className="is-primary"
@@ -105,7 +105,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
                 close()
               }}
             >
-              Encerrar o dia
+              {t('investigations.endDayConfirm')}
             </button>
           </div>
         </Modal>
@@ -136,6 +136,7 @@ type InvestigatorSheetProps = {
 }
 
 function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheetProps) {
+  useLocale()
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
   const { id, character_name: name, player_name: player, sanity, status, mind } = investigator
   const sheet = useRef<HTMLLIElement>(null)
@@ -156,27 +157,27 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
       <div className="sheet-heading">
         <div>
           <h3>{name}</h3>
-          <p className="sheet-player">Jogador: {player}</p>
+          <p className="sheet-player">{t('investigations.playerOf', { name: player })}</p>
         </div>
         <p className="sheet-sanity numeric">
-          <strong>{sanity}</strong> de {max}
+          <strong>{sanity}</strong> {t('investigations.sanityMax', { max })}
         </p>
       </div>
-      <meter min={0} max={99} value={sanity} aria-label={`Sanidade de ${name}`} />
+      <meter min={0} max={99} value={sanity} aria-label={t('investigations.sanityOf', { name })} />
       <dl className="sheet-facts numeric">
-        <div><dt>Perícia Mythos</dt><dd>{mind.mythos}</dd></div>
-        <div><dt>Início do dia</dt><dd>{mind.dayStart}</dd></div>
-        <div><dt>Perda do dia</dt><dd>{mind.dayLoss}</dd></div>
+        <div><dt>{t('investigations.mythosSkill')}</dt><dd>{mind.mythos}</dd></div>
+        <div><dt>{t('investigations.dayStart')}</dt><dd>{mind.dayStart}</dd></div>
+        <div><dt>{t('investigations.dayLoss')}</dt><dd>{mind.dayLoss}</dd></div>
       </dl>
       <div className="sheet-buttons">
-        <button type="button" aria-label={`${name} perde 1`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
-        <button type="button" aria-label={`${name} perde 5`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
-        <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
-        <button type="button" className="sheet-edit" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
-        <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
+        <button type="button" aria-label={t('investigations.gains', { name, amount: 1 })} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
+        <button type="button" className="sheet-edit" aria-label={t('investigations.editNamed', { name })} onClick={onEdit}>{t('investigations.edit')}</button>
+        <button type="button" className="is-quiet is-danger" aria-label={t('investigations.deleteNamed', { name })} onClick={onDelete}>{t('investigations.delete')}</button>
       </div>
       <div className={`sheet-mind ${isUrgent ? 'is-urgent' : ''}`}>
-        <p>{isUrgent && <PiWarningFill aria-hidden="true" />}{isDead ? 'Morto' : describePhase(mind.phase)}</p>
+        <p>{isUrgent && <PiWarningFill aria-hidden="true" />}{isDead ? t('game.dead') : describePhase(mind.phase)}</p>
         <BoutControls investigator={investigator} mode="prep" />
       </div>
     </li>

@@ -5,15 +5,17 @@ import { PiPlusBold, PiXBold } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { stepAccepts } from '../../state/scene-rules'
 import { swapWithNeighbour } from '../../state/playlists.store'
-import { MYTHOS_LABELS } from '../../shared/game-labels'
+import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SCENE_MAX_STEPS, SCENE_STEP_KINDS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
 import type { Asset, Scene, SceneStepKind } from '../../shared/types/investigation.types'
 import type { SceneData } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import AssetOptions from './AssetOptions'
 import MoveButtons from './MoveButtons'
-import { needsAsset, readDrafts, STEP_LABELS, toDraft } from './scene-form'
+import { needsAsset, readDrafts, stepLabel, toDraft } from './scene-form'
 import type { DraftProblem, StepDraft } from './scene-form'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type SceneFormModalProps = {
   /** Leave it out to create a new one. */
@@ -27,6 +29,7 @@ type Problem = DraftProblem & { isName?: boolean }
 const emptyStep = (key: number): StepDraft => ({ key, delay: '0', kind: 'effect', asset: '', level: '1' })
 
 export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModalProps) {
+  useLocale()
   const assets = useAudioStore((s) => s.assets)
   const [name, setName] = useState(scene?.name ?? '')
   const [drafts, setDrafts] = useState<StepDraft[]>(() =>
@@ -59,7 +62,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (saving) return
-    if (name.trim() === '') return refuse({ problem: 'Dê um nome para a cena.', isName: true })
+    if (name.trim() === '') return refuse({ problem: t('sounds.sceneNameMissing'), isName: true })
     const result = readDrafts(drafts)
     if ('problem' in result) return refuse(result)
     setProblem(null)
@@ -69,16 +72,16 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
       onClose()
     } catch (cause) {
       console.error('[Scenes]', cause)
-      setProblem({ problem: 'Não foi possível salvar no banco de dados. Tente de novo.' })
+      setProblem({ problem: t('sounds.saveFailed') })
       setSaving(false)
     }
   }
 
   return (
-    <Modal title={scene ? 'Editar cena' : 'Nova cena'} onClose={onClose}>
+    <Modal title={t(scene ? 'sounds.editScene' : 'sounds.newScene')} onClose={onClose}>
       <form className="deck-form scene-form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="field">
-          <label htmlFor={`${id}-name`}>Nome</label>
+          <label htmlFor={`${id}-name`}>{t('sounds.name')}</label>
           <input
             id={`${id}-name`}
             type="text"
@@ -90,9 +93,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <p className="hint">
-          A espera de cada passo começa no passo anterior. Durante o Vácuo, os efeitos também ficam em silêncio.
-        </p>
+        <p className="hint">{t('sounds.delayHint')}</p>
         <ol className="deck-items scene-steps">
           {drafts.map((draft, index) => (
             <StepRow
@@ -119,12 +120,12 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
             setDrafts((list) => [...list, emptyStep(key)])
           }}
         >
-          <PiPlusBold aria-hidden="true" />Adicionar passo
+          <PiPlusBold aria-hidden="true" />{t('sounds.addStep')}
         </button>
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.problem}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="is-primary" disabled={saving}>{scene ? 'Salvar' : 'Criar cena'}</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="is-primary" disabled={saving}>{t(scene ? 'sounds.save' : 'sounds.createScene')}</button>
         </div>
       </form>
     </Modal>
@@ -144,7 +145,8 @@ type StepRowProps = {
 }
 
 function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, idOf, invalid, onEdit, onMove, onRemove }: StepRowProps) {
-  const step = `passo ${index + 1}`
+  useLocale()
+  const step = t('sounds.stepName', { number: index + 1 })
   const describe = (field: 'delay' | 'asset') => ({
     id: idOf(field),
     ...(invalid?.field === field && { 'aria-invalid': true, 'aria-describedby': invalid.describedBy })
@@ -158,28 +160,28 @@ function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, i
   return (
     <li>
       <label className="scene-delay">
-        Espera{' '}
-        <input {...describe('delay')} type="text" inputMode="decimal" aria-label={`Espera do ${step}, em segundos`} value={delay} maxLength={7} autoComplete="off" onChange={(e) => onEdit({ delay: e.target.value })} />
+        {t('sounds.wait')}{' '}
+        <input {...describe('delay')} type="text" inputMode="decimal" aria-label={t('sounds.waitLabel', { step })} value={delay} maxLength={7} autoComplete="off" onChange={(e) => onEdit({ delay: e.target.value })} />
         {' '}s
       </label>
-      <select className="scene-kind" aria-label={`Ação do ${step}`} value={kind} onChange={(e) => changeKind(e.target.value as SceneStepKind)}>
-        {SCENE_STEP_KINDS.map((option) => <option key={option} value={option}>{STEP_LABELS[option]}</option>)}
+      <select className="scene-kind" aria-label={t('sounds.actionLabel', { step })} value={kind} onChange={(e) => changeKind(e.target.value as SceneStepKind)}>
+        {SCENE_STEP_KINDS.map((option) => <option key={option} value={option}>{stepLabel(option)}</option>)}
       </select>
       <span className="scene-target">
         {needsAsset(kind) && (
-          <select {...describe('asset')} aria-label={`Som do ${step}`} value={asset} onChange={(e) => onEdit({ asset: e.target.value })}>
-            <option value="">Escolha o som</option>
+          <select {...describe('asset')} aria-label={t('sounds.soundLabel', { step })} value={asset} onChange={(e) => onEdit({ asset: e.target.value })}>
+            <option value="">{t('sounds.chooseTheSound')}</option>
             <AssetOptions assets={assets.filter(({ type }) => stepAccepts(kind, type))} />
           </select>
         )}
         {kind === 'level' && (
-          <select aria-label={`Nível do ${step}`} value={level} onChange={(e) => onEdit({ level: e.target.value })}>
-            {Object.entries(MYTHOS_LABELS).map(([option, { numeral, name }]) => <option key={option} value={option}>{numeral}, {name}</option>)}
+          <select aria-label={t('sounds.levelLabel', { step })} value={level} onChange={(e) => onEdit({ level: e.target.value })}>
+            {([1, 2, 3] as const).map((option) => <option key={option} value={option}>{t('sounds.levelOption', { numeral: MYTHOS_NUMERALS[option], name: mythosName(option) })}</option>)}
           </select>
         )}
       </span>
       <MoveButtons name={step} index={index} count={count} onMove={onMove} />
-      <button type="button" id={idOf('remove')} className="is-icon" aria-label={`Tirar ${step}`} onClick={onRemove}><PiXBold aria-hidden="true" /></button>
+      <button type="button" id={idOf('remove')} className="is-icon" aria-label={t('sounds.removeNamed', { name: step })} onClick={onRemove}><PiXBold aria-hidden="true" /></button>
     </li>
   )
 }
