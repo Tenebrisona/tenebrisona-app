@@ -6,6 +6,7 @@ import type { Asset } from '../shared/types/investigation.types'
 const stream = vi.hoisted(() => ({ callbacks: null as { onStart: () => void; onError: () => void } | null }))
 vi.mock('./peaks/FileScan', () => ({
   FileScan: class {
+    duration = 700
     open = async () => 700
     peaks = async () => {}
     close = () => {}

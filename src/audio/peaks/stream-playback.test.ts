@@ -1,0 +1,115 @@
+import { afterEach, expect, it, vi } from 'vitest'
+import { FakeBufferSource } from '../testing/fake-audio-context'
+import { loadAudio, unloadAudio } from '../testing/load-audio'
+import type { FileScan } from './FileScan'
+
+afterEach(unloadAudio)
+
+const RATE = 8000
+type Handlers = Parameters<FileScan['play']>[3]
+
+/** A file whose pieces of half a second come when they are asked for. `sampleAt` gives the sound. */
+async function start({ from = 0, end = 2, loop = true, sampleAt = (time: number) => time / 100 } = {}) {
+  const audio = await loadAudio()
+  const { playStream } = await import('./stream-playback')
+  const passes: number[] = []
+  const state = { isBroken: false }
+  const scan = {
+    play(begin: number, until: number, ahead: number, { onChunk, onEnd, onError }: Handlers) {
+      passes.push(begin)
+      let at = begin
+      let wanted = ahead
+      const send = () => {
+        while (wanted > 0 && at < until) {
+          if (state.isBroken) return onError()
+          const seconds = Math.min(0.5, until - at)
+          const plane = Float32Array.from({ length: Math.round(seconds * RATE) }, (_, i) => sampleAt(at + i / RATE))
+          at += seconds
+          wanted--
+          onChunk({ type: 'chunk', id: 1, time: at - seconds, planes: [plane], sampleRate: RATE })
+        }
+        if (at >= until && wanted >= 0) {
+          wanted = -Infinity
+          onEnd()
+        }
+      }
+      queueMicrotask(send)
+      return { more: () => (wanted++, queueMicrotask(send)), stop: () => (wanted = -Infinity) }
+    }
+  } as unknown as FileScan
+  const callbacks = { onStart: vi.fn(), onEnded: vi.fn(), onError: vi.fn() }
+  const stream = playStream(scan, { from, start: 0, end, loop }, audio.ctx.destination as unknown as AudioNode, callbacks)
+  const wait = async (seconds: number) => {
+    for (let i = 0; i < seconds * 20; i++) {
+      await Promise.resolve()
+      audio.advance(0.05)
+    }
+  }
+  /** What is scheduled, in order: when it starts and its samples. */
+  const pieces = () => audio.ctx.nodes.filter((node) => node instanceof FakeBufferSource)
+    .map((source) => ({ at: source.startedAt!, samples: source.buffer!.getChannelData(0) }))
+  return { audio, stream, passes, state, callbacks, wait, pieces }
+}
+
+it('starts the next pass right after the last sample, and turns only the jump into a slope', async () => {
+  const { wait, pieces } = await start()
+  await wait(1)
+  const [last, first] = pieces().slice(3, 5)
+  expect(first.at).toBeCloseTo(last.at + 0.5, 9)
+  // From the last level down to the start of the file in 5 ms, and then as it is
+  expect(first.samples[0]).toBeCloseTo(last.samples.at(-1)!, 4)
+  expect(first.samples[40]).toBeCloseTo(40 / RATE / 100, 6)
+  expect(last.samples.at(-1)).toBeCloseTo(2 / 100, 4)
+})
+
+it('leaves the attack of a drum as it is', async () => {
+  const { wait, pieces } = await start({ sampleAt: (time) => (time === 0 ? 0.9 : (Math.round(time * RATE) % 2 ? -0.8 : 0.8) * Math.exp(-time * 10)) })
+  await wait(1)
+  const [first, , , , again] = pieces()
+  expect(again.samples).toEqual(first.samples)
+})
+
+it('does not read a short loop much faster than it is heard', async () => {
+  const { audio, wait, passes } = await start({ end: 0.1 })
+  await wait(1)
+  expect(audio.ctx.sources.size).toBeLessThan(30)
+  await wait(4)
+  expect(passes.length).toBeGreaterThan(40)
+  expect(passes.length).toBeLessThan(80)
+})
+
+it('goes on from where it stopped when the file is back in time', async () => {
+  const { wait, state, callbacks, pieces } = await start({ end: 60 })
+  await wait(2)
+  state.isBroken = true
+  await wait(5)
+  state.isBroken = false
+  await wait(10)
+  expect(callbacks.onError).not.toHaveBeenCalled()
+  const all = pieces()
+  for (const [i, { at, samples }] of all.entries()) {
+    if (i > 0) expect(at).toBeCloseTo(all[i - 1].at + 0.5, 9)
+    expect(samples[100]).toBeCloseTo((i * 0.5 + 100 / RATE) / 100, 5)
+  }
+})
+
+it('gives up once, when there is nothing left to hear', async () => {
+  const { wait, state, callbacks } = await start({ end: 60 })
+  await wait(2)
+  state.isBroken = true
+  await wait(7)
+  expect(callbacks.onError).not.toHaveBeenCalled()
+  await wait(10)
+  expect(callbacks.onError).toHaveBeenCalledTimes(1)
+})
+
+it('ends a sound that plays once without a click', async () => {
+  const { wait, callbacks, pieces } = await start({ loop: false, sampleAt: () => 0.5 })
+  await wait(3)
+  expect(callbacks.onEnded).toHaveBeenCalledTimes(1)
+  const all = pieces()
+  // It opens from silence, too
+  expect(all[0].samples[0]).toBe(0)
+  expect(all.at(-1)!.samples[0]).toBe(0.5)
+  expect(all.at(-1)!.samples.at(-1)).toBeLessThan(0.01)
+})
