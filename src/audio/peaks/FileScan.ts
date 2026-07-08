@@ -1,5 +1,6 @@
 import { assetUrl } from '../../shared/local-audio'
-import type { WorkerReply, WorkerRequest } from './protocol'
+import { drawStretches } from './draw-stretches'
+import type { OpenedFile, Stretch, WorkerReply, WorkerRequest } from './protocol'
 
 /** One playback. Neither function touches a newer one. */
 export interface Reading {
@@ -14,13 +15,19 @@ interface Waiting {
   reject: (error: unknown) => void
 }
 
-/** The file of one editor, read in a worker. `close` cancels whatever it is doing. */
+/** One file, read in a worker for the editor or for a loop of the session. `close` cancels whatever it is doing. */
 export class FileScan {
   private readonly worker = new Worker(new URL('./peaks.worker.ts', import.meta.url), { type: 'module' })
   private opening: (Waiting & { onProgress: (progress: number) => void }) | null = null
   private drawing: (Waiting & { onPeaks: (peaks: Float32Array, progress: number) => void }) | null = null
   private playing: { id: number; onChunk: (chunk: Chunk) => void; onEnd: () => void; onError: () => void } | null = null
   private streams = 0
+  /** Null until it is open. */
+  private opened: OpenedFile | null = null
+  private readonly stretches = new Map<number, Waiting>()
+  private asked = 0
+  /** The worker is gone: it answers nothing more. */
+  private failure: unknown = null
 
   constructor() {
     this.worker.onmessage = ({ data }: MessageEvent<WorkerReply>) => this.receive(data)
@@ -28,7 +35,7 @@ export class FileScan {
   }
 
   /** Finds the duration by reading the file. Rejects when it has no audio this can read. */
-  open(id: number, onProgress: (progress: number) => void): Promise<number> {
+  open(id: number, onProgress: (progress: number) => void = () => {}): Promise<number> {
     return new Promise((resolve, reject) => {
       this.opening = { resolve, reject, onProgress }
       this.send({ type: 'open', url: assetUrl(id) })
@@ -36,10 +43,26 @@ export class FileScan {
   }
 
   /** Call after `open`. */
-  peaks(count: number, onPeaks: (peaks: Float32Array, progress: number) => void): Promise<void> {
+  get duration(): number {
+    return this.opened!.duration
+  }
+
+  /** Call after `open`. */
+  async peaks(count: number, onPeaks: (peaks: Float32Array, progress: number) => void): Promise<void> {
+    if (this.opened?.hasStretches && (await drawStretches(this, this.opened, count, onPeaks))) return
     return new Promise((resolve, reject) => {
       this.drawing = { resolve, reject, onPeaks }
       this.send({ type: 'peaks', count })
+    })
+  }
+
+  /** The bytes of a part of the file, for the browser to decode as if it were a file. */
+  stretch(from: number, to: number): Promise<Stretch> {
+    return new Promise((resolve, reject) => {
+      if (this.failure) return reject(this.failure)
+      const id = ++this.asked
+      this.stretches.set(id, { resolve, reject })
+      this.send({ type: 'stretch', id, from, to })
     })
   }
 
@@ -67,14 +90,18 @@ export class FileScan {
   }
 
   private fail(error: unknown): void {
+    this.failure = error
     this.opening?.reject(error)
     this.drawing?.reject(error)
+    for (const { reject } of this.stretches.values()) reject(error)
+    this.stretches.clear()
     this.opening = this.drawing = this.playing = null
   }
 
   private receive(reply: WorkerReply): void {
     if (reply.type === 'reading') this.opening?.onProgress(reply.progress)
     else if (reply.type === 'opened') {
+      this.opened = reply
       this.opening?.resolve(reply.duration as never)
       this.opening = null
     } else if (reply.type === 'peaks') {
@@ -82,6 +109,11 @@ export class FileScan {
       if (reply.progress < 1) return
       this.drawing?.resolve(undefined as never)
       this.drawing = null
+    } else if (reply.type === 'stretch') {
+      const waiting = this.stretches.get(reply.id)
+      this.stretches.delete(reply.id)
+      if (reply.stretch) waiting?.resolve(reply.stretch as never)
+      else waiting?.reject(new Error('The file could not be read'))
     } else if (reply.type === 'chunk') {
       if (reply.id === this.playing?.id) this.playing.onChunk(reply)
     } else if (reply.type === 'streamEnd') {

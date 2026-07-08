@@ -39,7 +39,8 @@ async function assetSource(url: string): Promise<ByteSource> {
 
 async function open(url: string): Promise<void> {
   track = await openTrack(await assetSource(url), (progress) => post({ type: 'reading', progress }))
-  post({ type: 'opened', duration: track.duration })
+  const { duration, sampleRate, stretch } = track
+  post({ type: 'opened', duration, sampleRate, hasStretches: stretch !== undefined })
 }
 
 async function peaks(count: number): Promise<void> {
@@ -66,6 +67,13 @@ async function peaks(count: number): Promise<void> {
   )
   const values = buckets.read()
   post({ type: 'peaks', peaks: values, progress: 1 }, [values.buffer])
+}
+
+async function stretch(id: number, from: number, to: number): Promise<void> {
+  const packet = await track!.stretch!(from, to).catch(() => null)
+  if (!packet) return post({ type: 'stretch', id, stretch: null })
+  const data = packet.data.slice().buffer as ArrayBuffer
+  post({ type: 'stretch', id, stretch: { data, time: packet.time } }, [data])
 }
 
 /** Sends [from, end) in pieces, one for each the page asked for. */
@@ -125,6 +133,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
   const fail = (error: unknown) => post({ type: 'failed', request: data.type, message: String(error) })
   if (data.type === 'open') open(data.url).catch(fail)
   else if (data.type === 'peaks') peaks(data.count).catch(fail)
+  else if (data.type === 'stretch') stretch(data.id, data.from, data.to).catch(fail)
   else if (data.type === 'play') {
     stream = data.id
     wanted = data.ahead
