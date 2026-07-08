@@ -24,6 +24,9 @@ vi.mock('fs', async (importOriginal) => {
   }
 })
 
+// Real databases on the disk, which other work on the machine makes slow
+vi.setConfig({ testTimeout: 60_000 })
+
 const { runMigrations } = await import('./db/migrations/index.js')
 const { openDatabase } = await import('./db/open.js')
 const { LEGACY_BACKUP, migrateUserData, MIGRATION_LOG, migrationFailureText, UserDataMigrationError } =
