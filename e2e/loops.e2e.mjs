@@ -5,6 +5,7 @@ import { closeSync, openSync, renameSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
+import { LOUD, QUIET, writeVbrMp3 } from './audio-files.mjs'
 import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
 
 const RATE = 48_000
@@ -51,6 +52,22 @@ before(async () => {
       abort.abort()
       node.disconnect()
       return { samples, startedIn }
+    }
+    /** The same for the editor, whose sound goes to the ambient bus. */
+    window.listenPreview = async (name, { cut, from, seconds }) => {
+      const { AssetPreview } = await import('/src/audio/AssetPreview.ts')
+      const asset = await window.importTest(name, cut)
+      await AssetPreview.open(asset, () => {})
+      const node = new AudioWorkletNode(ctx, 'test-recorder', { processorOptions: { length: seconds * ctx.sampleRate, skip: 0 } })
+      const recorded = new Promise((resolve) => { node.port.onmessage = ({ data }) => resolve(data) })
+      AudioEngine.bus.ambientBus.connect(node)
+      node.connect(ctx.destination)
+      await AssetPreview.play(asset, from)
+      const samples = await recorded
+      AudioEngine.bus.ambientBus.disconnect(node)
+      node.disconnect()
+      AssetPreview.close()
+      return { samples }
     }
     /** The largest step that a sine cannot make, and the deepest hole of 5 ms, after the first 0.1 s of sound. */
     window.measure = (all, frequency) => {
@@ -149,15 +166,96 @@ for (const [length, seconds] of [['short', 4], ['long', LONG]]) {
         const cut = listen.cut ? ` cut ${listen.cut.start_ms}-${listen.cut.end_ms}` : ''
         const line = `${name}${cut}: step ${step.toFixed(4)} at ${stepAt.toFixed(2)} s, dip ${dip.toFixed(1)} dB at ${dipAt.toFixed(2)} s, started in ${startedIn.toFixed(0)} ms`
         t.diagnostic(line)
-        // The limit of a sine is under the step of its own wave; two samples of noise may be anywhere.
-        // Chromium lands an MP3 up to 50 ms away from where it is told to seek, so only a whole pass can tell
-        const isExact = !(listen.from && name.endsWith('.mp3'))
-        if (isExact && (dip < -3 || (signal === 'sine' && step > 0.05))) bad.push(line)
+        // The limit of a sine is under the step of its own wave; two samples of noise may be anywhere
+        if (dip < -3 || (signal === 'sine' && step > 0.05)) bad.push(line)
       }
       assert.deepEqual(bad, [])
     })
   }
 }
+
+test('the editor plays a long loop without a joint, as the session does', async (t) => {
+  const bad = []
+  for (const [signal, sampleAt] of [['sine', sine], ['noise', createNoise()]]) {
+    const files = writeFormats(`${signal}-editor`, LONG, sampleAt)
+    if (hasFfmpeg) {
+      execFileSync('ffmpeg', ['-v', 'error', '-i', join(dir, files[0]), '-c:a', 'libopus', '-b:a', '160k', join(dir, `${signal}-editor.opus`)])
+      files.push(`${signal}-editor.opus`)
+    }
+    for (const name of files) {
+      for (const listen of [
+        { from: LONG - 2, seconds: 4 },
+        { cut: { start_ms: 1000, end_ms: 606_000 }, from: 604, seconds: 4 },
+        // Short enough to go around many times
+        { cut: { start_ms: 300_000, end_ms: 300_500 }, seconds: 4 }
+      ]) {
+        const { step, stepAt, dip, dipAt } = await app.evaluate(async (name, listen, frequency) =>
+          window.measure((await window.listenPreview(name, listen)).samples, frequency), name, listen, signal === 'sine' ? FREQUENCY : null)
+        const line = `${name}${listen.cut ? ` cut ${listen.cut.start_ms}-${listen.cut.end_ms}` : ''}: step ${step.toFixed(4)} at ${stepAt.toFixed(2)} s, dip ${dip.toFixed(1)} dB at ${dipAt.toFixed(2)} s`
+        t.diagnostic(line)
+        if (dip < -3 || (signal === 'sine' && step > 0.05)) bad.push(line)
+      }
+    }
+  }
+  assert.deepEqual(bad, [])
+})
+
+/** Loud or quiet by chance in each tenth of a second, so that a few seconds tell where in the file they are. */
+const CODE_SECONDS = (4 * 1152) / 44_100
+const isLoudAt = (() => {
+  const noise = createNoise()
+  const code = Array.from({ length: Math.ceil((LONG + 60) / CODE_SECONDS) }, () => noise() > 0)
+  return (seconds) => code[Math.floor(seconds / CODE_SECONDS + 1e-6)]
+})()
+
+/** Where in the file the first sample heard is, from the loudness of each 5 ms. */
+function findPlace(levels) {
+  const typical = levels.reduce((sum, level) => sum + level, 0) / levels.length
+  const heard = levels.map((level) => (level > typical / 2 ? 1 : -1))
+  let [best, place] = [-Infinity, 0]
+  for (let at = 0; at < LONG; at += 0.005) {
+    let score = 0
+    for (let i = 0; i < heard.length; i++) score += isLoudAt(at + i * 0.005) ? heard[i] : -heard[i]
+    if (score > best) [best, place] = [score, at]
+  }
+  return place
+}
+
+test('the session starts the cut of a long MP3 where the editor does', async (t) => {
+  // The first bitrates make it look much longer than it is, so it is not decoded whole
+  writeVbrMp3(join(dir, 'vbr-no-header.mp3'), {
+    seconds: LONG, gainAt: (at) => (isLoudAt(at) ? LOUD : QUIET), bitrateAt: (i) => (i < 100 ? 32 : i % 3 ? 128 : 192)
+  })
+  const files = ['vbr-no-header.mp3']
+  if (hasFfmpeg) {
+    const noise = createNoise()
+    // Noise and a tone by turns, for the bitrate to change
+    writeWav(join(dir, 'code.wav'), LONG, (i) => (i % (120 * RATE) < 60 * RATE ? noise() : sine(i)) * (isLoudAt(i / RATE) ? 1 : 0.01))
+    for (const [name, ...codec] of [['vbr', '-q:a', '4'], ['cbr', '-b:a', '128k']]) {
+      execFileSync('ffmpeg', ['-v', 'error', '-i', join(dir, 'code.wav'), ...codec, join(dir, `${name}.mp3`)])
+      files.push(`${name}.mp3`)
+    }
+  }
+  const bad = []
+  for (const name of files) {
+    for (const start of [100.25, 431.5]) {
+      const [session, editor] = (await app.evaluate(async (name, listen) => {
+        const { AudioEngine: { ctx } } = await import('/src/audio/AudioEngine.ts')
+        const levels = ({ samples }) => {
+          const heard = samples.subarray(samples.findIndex((sample) => sample !== 0))
+          const window = 0.005 * ctx.sampleRate
+          return Array.from({ length: Math.floor(heard.length / window) }, (_, i) =>
+            Math.sqrt(heard.subarray(i * window, (i + 1) * window).reduce((sum, sample) => sum + sample ** 2, 0)))
+        }
+        return [levels(await window.listen(name, listen)), levels(await window.listenPreview(name, listen))]
+      }, name, { cut: { start_ms: start * 1000, end_ms: start * 1000 + 20_000 }, seconds: 5 })).map(findPlace)
+      const line = `${name} cut at ${start} s: the session starts at ${session.toFixed(3)} s, the editor at ${editor.toFixed(3)} s`
+      t.diagnostic(line)
+      if (Math.abs(session - editor) > 0.1 || Math.abs(session - start) > 0.1) bad.push(line)
+    }
+  }
+  assert.deepEqual(bad, [])
+})
 
 // The tests above start near the end; this one waits for it. It takes 11 minutes: run it with LOOPS_FULL=1.
 test('a long loop has no joint after a whole pass', { skip: !process.env.LOOPS_FULL }, async (t) => {
