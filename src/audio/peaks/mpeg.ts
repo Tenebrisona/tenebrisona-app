@@ -1,5 +1,5 @@
-import { ascii, type Reader } from './reader'
-import { id3Length, indexFrames, InvalidAudioError, type Frame, type Track } from './track'
+import { ascii, WINDOW, type Reader } from './reader'
+import { id3Length, INDEX_STEP, InvalidAudioError, seekIn, type Frame, type Track } from './track'
 
 /** MP3 and AAC in ADTS: a chain of frames, each with a header that says its size. */
 
@@ -75,21 +75,43 @@ async function findFrame(reader: Reader, from: number, parse: Parse, kind?: numb
   return null
 }
 
+/**
+ * What an encoder adds around the sound, in samples. LAME and FFmpeg write it after the Xing
+ * fields, and without it a track made to loop has a hole at its joint.
+ */
+function encoderPadding(tag: Uint8Array, at: number): { delay: number; padding: number } {
+  const flags = tag[at + 7]
+  const fields = [4, 4, 100, 4].reduce((sum, size, bit) => sum + (flags & (1 << bit) ? size : 0), 0)
+  const encoder = at + 8 + fields
+  if (tag.length < encoder + 24 || !['LAME', 'Lavf', 'Lavc'].includes(ascii(tag, encoder))) return { delay: 0, padding: 0 }
+  const [a, b, c] = tag.subarray(encoder + 21)
+  // The decoder is late by its own delay
+  return { delay: ((a << 4) | (b >> 4)) + DECODER_DELAY, padding: Math.max(0, (((b & 0xf) << 8) | c) - DECODER_DELAY) }
+}
+const DECODER_DELAY = 529
+
+/** Read at once to look for headers: a whole window of the reader. */
+const SCAN_BYTES = WINDOW
+
 export async function openFrames(reader: Reader, format: 'mp3' | 'adts', onProgress: () => void): Promise<Track> {
   const parse = format === 'mp3' ? mp3Header : adtsHeader
   let first = await findFrame(reader, await id3Length(reader), parse)
   if (first === null) throw new InvalidAudioError()
   const header = parse(await reader.bytes(first, HEADER_BYTES))!
+  let around = { delay: 0, padding: 0 }
   if (format === 'mp3') {
     // The Xing or Info frame only describes the file: players do not play it
-    const tag = await reader.bytes(first, Math.min(header.size, 64))
+    const tag = await reader.bytes(first, header.size)
     for (const at of [13, 21, 36]) {
       if (['Xing', 'Info'].includes(ascii(tag, at))) {
+        around = encoderPadding(tag, at)
         first += header.size
         break
       }
     }
   }
+  const { sampleRate } = header
+  const startTime = -around.delay / sampleRate
 
   async function* frames(offset: number, time: number): AsyncGenerator<Frame> {
     while (offset + HEADER_BYTES <= reader.size) {
@@ -109,10 +131,51 @@ export async function openFrames(reader: Reader, format: 'mp3' | 'adts', onProgr
     }
   }
 
+  /** The same walk as `frames`, but without a promise for each header: three hours have 400,000. */
+  async function scan(): Promise<{ index: Frame['resume'][]; end: number }> {
+    const index = [{ offset: first!, time: startTime }]
+    let offset = first!
+    let time = startTime
+    while (offset + HEADER_BYTES <= reader.size) {
+      const chunk = await reader.bytes(offset, SCAN_BYTES)
+      let at = 0
+      let isLost = false
+      while (at + HEADER_BYTES <= chunk.length) {
+        const frame = parse(chunk.subarray(at, at + HEADER_BYTES))
+        isLost = frame?.kind !== header.kind
+        if (!frame || isLost) break
+        if (offset + at + frame.size > reader.size) return { index, end: time }
+        if (time >= index[index.length - 1].time + INDEX_STEP) index.push({ offset: offset + at, time })
+        at += frame.size
+        time += frame.samples / frame.sampleRate
+      }
+      offset += at
+      onProgress()
+      if (!isLost) continue
+      const next = await findFrame(reader, offset + 1, parse, header.kind)
+      if (next === null) break
+      offset = next
+    }
+    return { index, end: time }
+  }
+
+  const { index, end } = await scan()
+  const duration = end - around.padding / sampleRate
+  if (!(end > startTime) || !(duration > 0)) throw new InvalidAudioError()
+
   return {
-    ...(await indexFrames(frames, first, onProgress)),
-    sampleRate: header.sampleRate,
+    duration,
+    sampleRate,
     channels: header.channels,
-    codec: { codec: header.codec, sampleRate: header.sampleRate, numberOfChannels: header.channels }
+    codec: { codec: header.codec, sampleRate, numberOfChannels: header.channels },
+    packets(from) {
+      const { offset, time } = seekIn(index, from)
+      return frames(offset, time)
+    },
+    async stretch(from, to) {
+      const { offset, time } = seekIn(index, from)
+      const until = index.find((point) => point.time >= to)?.offset ?? reader.size
+      return { data: await reader.bytes(offset, until - offset), time }
+    }
   }
 }
