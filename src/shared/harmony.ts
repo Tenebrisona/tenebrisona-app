@@ -1,3 +1,4 @@
+import { formatNumber, t } from './i18n/index.js'
 import type { Asset } from './types/investigation.types.js'
 
 /** The 24 keys, as they are saved: 12 major and then 12 minor, both from C upwards in semitones. */
@@ -13,17 +14,16 @@ export const MAX_BPM = 300
 /** About one semitone of speed: a crossfade hides a difference up to this. */
 const TEMPO_TOLERANCE = 0.06
 
-const NOTE_NAMES: Record<string, string> = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' }
-
 /** "Lá menor", "Mi bemol maior". */
 export function keyLabel(key: MusicalKey): string {
-  const accidental = key.includes('#') ? ' sustenido' : key.includes('b') ? ' bemol' : ''
-  return `${NOTE_NAMES[key[0]]}${accidental} ${key.endsWith('m') ? 'menor' : 'maior'}`
+  const letter = t(`library.note.${key[0] as 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'}`)
+  const note = key.includes('#') ? t('library.sharp', { note: letter }) : key.includes('b') ? t('library.flat', { note: letter }) : letter
+  return key.endsWith('m') ? t('library.minor', { note }) : t('library.major', { note })
 }
 
 /** "92,5 BPM, Lá menor", with only what is known. Empty when nothing is. */
 export function harmonyLabel({ bpm, key }: Pick<Asset, 'bpm' | 'key'>): string {
-  return [bpm !== null && `${bpm.toLocaleString('pt-BR')} BPM`, key && keyLabel(key)].filter(Boolean).join(', ')
+  return [bpm !== null && `${formatNumber(bpm)} BPM`, key && keyLabel(key)].filter(Boolean).join(', ')
 }
 
 export type KeyRelation = 'same' | 'relative' | 'fifth'

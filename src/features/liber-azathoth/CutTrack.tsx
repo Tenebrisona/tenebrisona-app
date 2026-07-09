@@ -1,10 +1,12 @@
 import { useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { cutRange, formatTime, moveHandle } from './editor'
 import type { Cut, CutSide } from './editor'
 import Waveform from './Waveform'
 
-const HANDLE_LABELS: Record<CutSide, string> = { start: 'Início do corte', end: 'Fim do corte' }
+const HANDLE_LABELS = { start: 'editor.cutStart', end: 'editor.cutEnd' } as const
 
 type CutTrackProps = {
   peaks: Float32Array | null
@@ -17,6 +19,7 @@ type CutTrackProps = {
 }
 
 export default function CutTrack({ peaks, duration, cut, position, onChange, onListenFrom }: CutTrackProps) {
+  useLocale()
   const trackRef = useRef<HTMLDivElement>(null)
   /** Distance from the pointer to the handle's time, so grabbing it does not move it. */
   const grabOffset = useRef(0)
@@ -65,7 +68,7 @@ export default function CutTrack({ peaks, duration, cut, position, onChange, onL
         tabIndex={0}
         className={`library-handle is-${side}`}
         style={{ left: percent(cut[side]) }}
-        aria-label={HANDLE_LABELS[side]}
+        aria-label={t(HANDLE_LABELS[side])}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={cut[side]}
