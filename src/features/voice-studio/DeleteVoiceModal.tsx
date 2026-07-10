@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type DeleteVoiceModalProps = {
   name: string
@@ -8,6 +10,7 @@ type DeleteVoiceModalProps = {
 }
 
 export default function DeleteVoiceModal({ name, onConfirm, onClose }: DeleteVoiceModalProps) {
+  useLocale()
   const [status, setStatus] = useState<'idle' | 'deleting' | 'failed'>('idle')
 
   const confirm = async () => {
@@ -22,14 +25,14 @@ export default function DeleteVoiceModal({ name, onConfirm, onClose }: DeleteVoi
   }
 
   return (
-    <Modal title="Excluir voz?" onClose={onClose}>
+    <Modal title={t('voiceStudio.deleteTitle')} onClose={onClose}>
       <div className="studio-delete">
-        <p><strong>{name}</strong> e os ajustes dela se perdem de vez, em todas as investigações.</p>
-        <p className="hint">Se ela estiver escolhida em uma sessão, a voz volta para Profundo.</p>
-        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        <p><strong>{name}</strong> {t('voiceStudio.deleteBody')}</p>
+        <p className="hint">{t('voiceStudio.deleteHint')}</p>
+        {status === 'failed' && <p className="message is-error" role="alert">{t('voiceStudio.deleteFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>Excluir voz</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>{t('voiceStudio.deleteConfirm')}</button>
         </div>
       </div>
     </Modal>

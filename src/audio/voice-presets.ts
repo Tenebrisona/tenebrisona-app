@@ -1,4 +1,5 @@
 import { echoAmount, echoFeedback } from './voice-dsp'
+import { t } from '../shared/i18n'
 import { VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { CustomVoiceData, VoiceParamId } from '../shared/voice-presets'
 import type { VoiceKnob, VoiceKnobId, VoiceParams, VoicePreset } from '../shared/types/audio.types'
@@ -24,7 +25,10 @@ export const NATIVE_BUBBLE_DEPTH = 0.5
 export const VOICE_PRESETS: readonly VoicePreset[] = [
   {
     id: 'deep-one',
-    name: 'Profundo',
+    // Getters, so that the names follow the language
+    get name() {
+      return t('voiceStudio.preset.deep-one')
+    },
     params: { pitchShift: -8, reverbAmount: 0.7, distortion: 0.3, echoDelay: 0.12, bubbleRate: 4, level: 2.8 }
   },
   {
@@ -34,7 +38,9 @@ export const VOICE_PRESETS: readonly VoicePreset[] = [
   },
   {
     id: 'cultist',
-    name: 'Cultista',
+    get name() {
+      return t('voiceStudio.preset.cultist')
+    },
     params: { pitchShift: -2, reverbAmount: 0.3, distortion: 0.15, echoDelay: 0.05, level: 2.3 }
   },
   {
@@ -126,7 +132,7 @@ export const newVoice = (taken: readonly string[]): CustomVoiceData => ({
   // Ready for when their speed and their time leave zero
   bubble_depth: NATIVE_BUBBLE_DEPTH,
   echo_feedback: 0.3,
-  name: freeName('Nova voz', taken),
+  name: freeName(t('voiceStudio.newVoiceName'), taken),
   quick_knobs: ['pitch_semitones', 'reverb_mix']
 })
 
@@ -135,7 +141,7 @@ const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -
 
 /** The same sound, now with every control. */
 export function copyVoice({ id, name, params, custom }: Voice, taken: readonly string[]): CustomVoiceData {
-  const copyName = freeName(`${name} (cópia)`, taken)
+  const copyName = freeName(t('voiceStudio.copyName', { name }), taken)
   if (custom) {
     const values = Object.fromEntries(VOICE_PARAM_IDS.map((param) => [param, custom[param]])) as Record<VoiceParamId, number>
     return { ...values, name: copyName, quick_knobs: [...custom.quick_knobs] }

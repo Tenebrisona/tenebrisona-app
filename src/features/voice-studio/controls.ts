@@ -1,26 +1,27 @@
 import type { VoiceParamId } from '../../shared/voice-presets'
 
 export interface ControlGroup {
-  title: string
+  /** Its title is `voiceStudio.group.<id>`, and its hint, `voiceStudio.group.<id>Hint`. */
+  id: 'creature' | 'bubble' | 'echo' | 'place' | 'eq' | 'output'
   params: readonly VoiceParamId[]
   /** With this one at zero, the others of the group change nothing. */
   master?: VoiceParamId
-  hint?: string
+  hint?: 'voiceStudio.group.creatureHint' | 'voiceStudio.group.outputHint'
 }
 
 export const CONTROL_GROUPS: readonly ControlGroup[] = [
   {
-    title: 'Criatura',
+    id: 'creature',
     params: ['pitch_semitones', 'formant_shift', 'distortion_drive'],
-    hint: 'Timbre abaixo de zero soa como uma garganta maior; acima, menor. O tom não muda.'
+    hint: 'voiceStudio.group.creatureHint'
   },
-  { title: 'Borbulho', params: ['bubble_rate', 'bubble_depth'], master: 'bubble_rate' },
-  { title: 'Eco', params: ['echo_delay_ms', 'echo_feedback', 'stereo_spread'], master: 'echo_delay_ms' },
-  { title: 'Lugar', params: ['reverb_mix'] },
-  { title: 'Equalização', params: ['eq_low_db', 'eq_mid_db', 'eq_high_db'] },
+  { id: 'bubble', params: ['bubble_rate', 'bubble_depth'], master: 'bubble_rate' },
+  { id: 'echo', params: ['echo_delay_ms', 'echo_feedback', 'stereo_spread'], master: 'echo_delay_ms' },
+  { id: 'place', params: ['reverb_mix'] },
+  { id: 'eq', params: ['eq_low_db', 'eq_mid_db', 'eq_high_db'] },
   {
-    title: 'Saída',
+    id: 'output',
     params: ['target_lufs', 'output_gain'],
-    hint: 'O nivelamento traz a fala para perto desse volume, com qualquer efeito. As vozes nativas ficam perto de −18 LUFS.'
+    hint: 'voiceStudio.group.outputHint'
   }
 ]
