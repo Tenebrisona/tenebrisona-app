@@ -1,6 +1,13 @@
 import { useId, useRef } from 'react'
 import { keyLabel, MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../shared/harmony'
 import type { MusicalKey } from '../../shared/harmony'
+import { scaleBpm } from './editor'
+
+/** The analysis may count every other beat, or two for each one. */
+const SCALES = [
+  { factor: 0.5, sign: '½', name: 'Metade do andamento' },
+  { factor: 2, sign: '×2', name: 'Dobro do andamento' }
+]
 
 type HarmonyEditorProps = {
   bpm: string
@@ -31,6 +38,28 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
           aria-describedby={isBpmInvalid ? `${id}-error` : undefined}
           onChange={(e) => onBpm(e.target.value)}
         />
+      </div>
+      <div className="library-scales">
+        {SCALES.map(({ factor, sign, name }) => {
+          const scaled = scaleBpm(bpm, factor)
+          return (
+            <button
+              key={factor}
+              type="button"
+              className="is-icon"
+              aria-label={name}
+              title={name}
+              disabled={scaled === null}
+              onClick={() => {
+                if (scaled === null) return
+                onBpm(scaled)
+                if (scaleBpm(scaled, factor) === null) bpmRef.current?.focus() // this button is about to be disabled
+              }}
+            >
+              {sign}
+            </button>
+          )
+        })}
       </div>
       <div className="field">
         <label htmlFor={`${id}-key`}>Tom</label>

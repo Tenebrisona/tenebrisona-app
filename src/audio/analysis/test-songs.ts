@@ -11,7 +11,7 @@ type Voice = 'kick' | 'snare' | 'rim' | 'hat' | 'ride' | 'tom' | 'bass' | 'stab'
  * One character per step: `x` is loud, `o` is soft and anything else is a rest.
  * Each voice repeats on its own, so voices of different lengths cross each other.
  */
-interface Groove {
+export interface Groove {
   /** Steps per beat. */
   grid: number
   /** Beats that each chord lasts. */
@@ -36,8 +36,8 @@ export interface Song {
   hiss?: number
   /** Semitones away from 440 Hz. */
   detune?: number
-  /** The second kit is deeper, longer and darker. */
-  kit?: 0 | 1
+  /** The second kit is deeper, longer and darker; the third has a dry kick, a clap and metal hats. */
+  kit?: 0 | 1 | 2
   rate?: number
   /** Other tempos that a listener could tap to with equal reason. */
   orBpm?: number[]
@@ -86,7 +86,15 @@ export function play(song: Song): Float32Array<ArrayBuffer> {
   const hit = (at: number, voice: Voice, level: number) => {
     const start = Math.round(at * rate)
     const deep = kit === 1
-    const decay = { kick: deep ? 0.18 : 0.1, snare: deep ? 0.12 : 0.07, rim: 0.015, hat: deep ? 0.05 : 0.025, ride: 0.18, tom: 0.16 }[voice as 'kick']
+    const electric = kit === 2
+    const decay = {
+      kick: deep ? 0.18 : electric ? 0.07 : 0.1,
+      snare: deep ? 0.12 : electric ? 0.09 : 0.07,
+      rim: 0.015,
+      hat: deep ? 0.05 : electric ? 0.035 : 0.025,
+      ride: electric ? 0.12 : 0.18,
+      tom: electric ? 0.22 : 0.16
+    }[voice as 'kick']
     let last = 0
     for (let i = 0; i < decay * 6 * rate && start + i < out.length; i++) {
       if (start + i < 0) continue
@@ -96,7 +104,17 @@ export function play(song: Song): Float32Array<ArrayBuffer> {
       const bright = (white - last) * 0.6
       last = white
       const sine = (frequency: number) => Math.sin(2 * Math.PI * frequency * t)
-      const body = {
+      const metal = () => Math.sign(sine(2430)) + Math.sign(sine(3270)) + Math.sign(sine(4110))
+      // Several hands, a hundredth of a second apart
+      const clap = () => white * (t < 0.03 ? 1 - (t % 0.01) * 80 : 0.8)
+      const body = electric ? {
+        kick: () => Math.sin(2 * Math.PI * (62 * t + 2 * (1 - Math.exp(-t * 60)))) + (t < 0.002 ? white * 0.6 : 0),
+        snare: clap,
+        rim: () => sine(2100) + 0.5 * sine(1150),
+        hat: () => 0.2 * metal() + 0.4 * bright,
+        ride: () => 0.2 * metal() + 0.2 * bright,
+        tom: () => Math.sin(2 * Math.PI * (98 * t + 2.5 * (1 - Math.exp(-t * 18))))
+      }[voice as 'kick']() : {
         kick: () => Math.sin(2 * Math.PI * ((deep ? 45 : 55) * t + 3 * (1 - Math.exp(-t * 40)))) + (t < 0.004 ? white * 0.4 : 0),
         snare: () => 0.6 * (deep ? white : (white + bright) / 2) + 0.5 * sine(deep ? 165 : 210) * Math.exp(-t * 15),
         rim: () => sine(1700) + 0.4 * sine(820),
