@@ -6,7 +6,7 @@
   position: fixed;
   inset: auto;
   max-width: 18rem;
-  margin: 2px 0 0;
+  margin: 2px 0;
   padding: var(--space-1) var(--space-2);
   border: 1px solid var(--line-control);
   border-radius: var(--radius);
@@ -16,4 +16,10 @@
   overflow-wrap: anywhere;
   white-space: pre-line;
   pointer-events: none;
+}
+
+/* A sombra cai para baixo, e ali escureceria o próprio controle */
+.truncation-tip.is-above {
+  margin-bottom: 8px;
+  box-shadow: none;
 }
