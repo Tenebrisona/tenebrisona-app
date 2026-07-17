@@ -10,6 +10,12 @@ type TitleLogoProps = {
 const TITLE = 'Tenebrisona';
 const MAX_DISPLACEMENT = 90;
 const PARALLAX_PX = 7;
+/** A respiração: sobe e desce devagar e inclina em outro ritmo, para o ciclo não se repetir à vista. */
+const FLOAT_PX = 5;
+const FLOAT_SECONDS = 8.5;
+const TILT_DEG = 0.5;
+const TILT_SECONDS = 13.7;
+const FLOAT_EASE_IN_SECONDS = 4;
 const CANDLE_MIN_MS = 8000;
 const CANDLE_MAX_MS = 13000;
 
@@ -25,19 +31,19 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
     const gleam = gleamRef.current!;
     const displacement = displacementRef.current!;
     let isSettled = false;
-    let previousX = 0;
-    let previousY = 0;
+    let floating = 0;
 
-    return scene.subscribe(({ intro, pointer, dt }) => {
-      const x = pointer.x * PARALLAX_PX;
-      const y = pointer.y * PARALLAX_PX * 0.6;
-      // Em repouso, encaixa nos pixels da tela: posição fracionada deixaria o texto borrado
-      const isResting = dt === 0 || Math.hypot(x - previousX, y - previousY) / dt < 1.5;
-      const snap = (value: number) =>
-        isResting ? Math.round(value * window.devicePixelRatio) / window.devicePixelRatio : value;
-      title.style.transform = `translate(${snap(x)}px, ${snap(y)}px)`;
-      previousX = x;
-      previousY = y;
+    return scene.subscribe(({ intro, pointer, dt, time }) => {
+      if (dt === 0) floating = 0;
+      if (isSettled && dt > 0) {
+        // Desenhado no dobro do tamanho e reduzido à metade, o texto continua nítido em posição fracionada e inclinado
+        title.classList.add('is-afloat');
+        floating = Math.min(1, floating + dt / FLOAT_EASE_IN_SECONDS);
+        const x = pointer.x * PARALLAX_PX;
+        const y = pointer.y * PARALLAX_PX * 0.6 + Math.sin((time / FLOAT_SECONDS) * Math.PI * 2) * FLOAT_PX * floating;
+        const tilt = Math.sin((time / TILT_SECONDS) * Math.PI * 2) * TILT_DEG * floating;
+        title.style.transform = `translate(${x}px, ${y}px) rotate(${tilt}deg) scale(0.5)`;
+      }
 
       if (isSettled) return;
       const { title: progress, gleam: light } = intro;
@@ -60,6 +66,13 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
       }
     });
   }, [scene, filterId]);
+
+  // Com movimento reduzido a cena não corre: o letreiro volta ao lugar e ao tamanho natural
+  useEffect(() => {
+    if (!isReduced) return;
+    titleRef.current!.classList.remove('is-afloat');
+    titleRef.current!.style.transform = '';
+  }, [isReduced]);
 
   // De tempos em tempos, a luz de uma vela passa pelas letras
   useEffect(() => {
