@@ -6,10 +6,14 @@ import type { BackgroundRenderer } from './fluid-renderer';
 import type { Scene } from './scene';
 import './abyss.css';
 
+/** Por que o fundo completo não está em uso. A tela que mostra isso escreve o texto, no idioma do momento. */
+export type WebglProblem = 'refused' | 'lost';
+
 type AbyssProps = {
   scene: Scene;
   /** Com algo por cima, as animações do CSS também param. */
   isCovered: boolean;
+  /** `detail` é o nome da placa de vídeo ou, no modo 2D, um WebglProblem. */
   onEngineChange: (engine: 'webgl' | 'canvas2d', detail: string) => void;
 };
 
@@ -29,7 +33,7 @@ export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) 
       fluid = createFluidRenderer();
     } catch (error) {
       console.warn('WebGL unavailable, using the 2D background', error);
-      onEngineChange('canvas2d', 'A placa de vídeo não aceitou o fundo completo.');
+      onEngineChange('canvas2d', 'refused' satisfies WebglProblem);
       return mountRenderer(container, scene, createFallbackRenderer());
     }
 
@@ -41,7 +45,7 @@ export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) 
     const handleContextLost = (e: Event) => {
       e.preventDefault(); // Permite que o contexto seja restaurado
       console.warn('WebGL context lost, using the 2D background');
-      onEngineChange('canvas2d', 'A conexão com a placa de vídeo caiu. O fundo completo volta se ela se recuperar.');
+      onEngineChange('canvas2d', 'lost' satisfies WebglProblem);
       unmount();
       unmount = mountRenderer(container, scene, createFallbackRenderer());
     };
