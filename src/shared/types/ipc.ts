@@ -20,7 +20,7 @@ export interface ImportResult {
 export type RelinkResult =
   | { status: 'relinked'; asset: Asset }
   | { status: 'canceled' }
-  /** Not audio, or already in the library as another sound. `message` is in Portuguese, for the screen. */
+  /** Not audio, or already in the library as another sound. `message` is in the language of the interface, for the screen. */
   | { status: 'refused'; message: string }
 
 /** Why a missing sound was left as it was. */
