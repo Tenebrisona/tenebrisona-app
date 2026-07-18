@@ -1,5 +1,6 @@
 import type { ExportFormat } from '../../shared/types/ipc'
 import { useSessionLogStore } from '../investigations/session-log.store'
+import { t } from '../../shared/i18n'
 
 export interface ExportNotice {
   kind: 'success' | 'incomplete' | 'error'
@@ -13,13 +14,13 @@ export async function exportTimeline(investigationId: number, format: ExportForm
     const path = await window.api.exportSession(investigationId, format)
     if (!path) return null
     return isComplete
-      ? { kind: 'success', text: `Linha do tempo salva em ${path}` }
+      ? { kind: 'success', text: t('timeline.saved', { path }) }
       : {
           kind: 'incomplete',
-          text: `Salva em ${path}, mas sem os últimos eventos, que ainda não chegaram ao banco de dados. Exporte de novo daqui a pouco.`
+          text: t('timeline.savedIncomplete', { path })
         }
   } catch (cause) {
     console.error('[Timeline]', cause)
-    return { kind: 'error', text: 'Não foi possível exportar. Confira se a pasta aceita gravação e tente de novo.' }
+    return { kind: 'error', text: t('timeline.exportFailed') }
   }
 }

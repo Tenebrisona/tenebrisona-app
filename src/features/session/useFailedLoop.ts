@@ -2,6 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { missingFileMessage } from '../../shared/missing-file'
 import { useAudioStore } from '../../state/audio.store'
+import { t } from '../../shared/i18n'
 
 /** Why the last loop stopped by itself, until it plays again. It can break long after its click, with any tab open. */
 export function useFailedLoop(): string | null {
@@ -15,7 +16,7 @@ export function useFailedLoop(): string | null {
       void useAudioStore.getState().checkFiles().then(() => {
         if (isOver) return
         const isMissing = useAudioStore.getState().assets.some((asset) => asset.id === id && asset.missing_flag === 1)
-        setFailure({ id, text: isMissing ? missingFileMessage(title) : `"${title}" parou: não foi possível continuar a ler o arquivo.` })
+        setFailure({ id, text: isMissing ? missingFileMessage(title) : t('session.loopStopped', { title }) })
       })
     })
     return () => {

@@ -24,6 +24,8 @@ import type { DeckId } from './DeckTabs'
 import Notices from './Notices'
 import type { Notice } from './Notices'
 import { usePlaylistState } from './playlist-playback'
+import { t, tn } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './soundboard.css'
 import './decks.css'
 
@@ -44,6 +46,7 @@ type SoundboardProps = {
  * them stay in the page, because their shortcuts live in them.
  */
 export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
+  useLocale()
   const assets = useAudioStore((s) => s.assets)
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
@@ -86,10 +89,10 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     } catch (cause) {
       console.error('[Soundboard]', cause)
       if (cause instanceof EffectTooLongError) {
-        setError(`"${asset.title}" passa de 10 minutos e não pode tocar como efeito. Mude o tipo para Música ou Ambiente no Liber Azathoth.`)
+        setError(t('sounds.effectTooLong', { title: asset.title }))
         return
       }
-      await reportUnreadable(asset, `Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
+      await reportUnreadable(asset, t('sounds.playFailed', { title: asset.title }))
     }
   }
 
@@ -120,7 +123,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     } catch (cause) {
       console.error('[Soundboard]', cause)
       AssetPlayer.setVolume(asset.id, currentVolume(asset))
-      setError(`Não foi possível salvar o volume de "${asset.title}".`)
+      setError(t('sounds.volumeFailed', { title: asset.title }))
     }
   }
 
@@ -142,11 +145,11 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
 
   const problems: Notice[] = [
     ...(error ? [{ text: error }] : []),
-    ...(assetsStatus === 'error' ? [{ text: 'Não foi possível ler os sons do Liber Azathoth.', onRetry: () => void loadAssets() }] : []),
+    ...(assetsStatus === 'error' ? [{ text: t('sounds.libraryFailed'), onRetry: () => void loadAssets() }] : []),
     ...(isLive && sceneError ? [{ text: sceneError }] : []),
-    ...(isLive && skipped !== null ? [{ text: isSkippedMissing ? missingFileMessage(skipped) : `Não foi possível tocar "${skipped}" na playlist.` }] : []),
+    ...(isLive && skipped !== null ? [{ text: isSkippedMissing ? missingFileMessage(skipped) : t('sounds.playlistSkipped', { title: skipped }) }] : []),
     ...(isLive && (playlistsStatus === 'error' || scenesStatus === 'error')
-      ? [{ text: 'Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.' }]
+      ? [{ text: t('sounds.decksFailed') }]
       : []),
     ...notices
   ]
@@ -160,7 +163,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
           <span className="loop-title">{asset.title}</span>
         </button>
         <VolumeSlider
-          label={`Volume de ${asset.title}`}
+          label={t('sounds.volumeOf', { title: asset.title })}
           value={asset.volume}
           onChange={(volume) => void changeVolume(asset, volume)}
         />
@@ -168,12 +171,12 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     )
   }
   const loopList = (
-    <section className="soundboard-loops" aria-label="Loops">
-      {loops.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum loop. Importe músicas ou ambientes no Liber Azathoth.</p>}
+    <section className="soundboard-loops" aria-label={t('sounds.loops')}>
+      {loops.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>{t('sounds.noLoops')}</p>}
       {loops.map(({ type, group }) => (
         isLive ? group.map(loopRow) : (
           <div key={type} className="loop-group">
-            <h3>{type === 'music' ? 'Música' : 'Ambiente'}</h3>
+            <h3>{t(`sounds.${type}`)}</h3>
             {group.map(loopRow)}
           </div>
         )
@@ -208,7 +211,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
           {filters.length > 0 && (
             <select
               className="soundboard-filter"
-              aria-label="Filtrar efeitos por tag"
+              aria-label={t('sounds.tagFilter')}
               data-hotkeys=""
               value={filter}
               onChange={(e) => setSelected(e.target.value as TagFilter)}
@@ -219,10 +222,10 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
             </select>
           )}
           {/* In a wide window the loops scroll, and one that plays may be out of sight */}
-          {isLive && <p className="loops-on">{loopsOn > 0 && <><PiPlayFill aria-hidden="true" />{loopsOn} {loopsOn === 1 ? 'loop tocando' : 'loops tocando'}</>}</p>}
+          {isLive && <p className="loops-on">{loopsOn > 0 && <><PiPlayFill aria-hidden="true" />{tn('sounds.loopsOn', loopsOn)}</>}</p>}
         </div>
-        <section className="soundboard-grid" aria-label="Efeitos">
-          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum efeito. Importe no Liber Azathoth.</p>}
+        <section className="soundboard-grid" aria-label={t('sounds.effects')}>
+          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>{t('sounds.noEffects')}</p>}
           {visible.map((asset, i) => (
             <button
               key={asset.id}

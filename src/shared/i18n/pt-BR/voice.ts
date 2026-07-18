@@ -1,0 +1,23 @@
+export const voice = {
+  micOff: 'Abrir o microfone',
+  micStarting: 'Abrindo…',
+  micOn: 'Microfone aberto',
+  pressToClose: ' aperte para fechar',
+  echoDepth: 'Profundidade do eco',
+  bubbleSpeed: 'Velocidade do borbulho',
+  perSecond: '{value} por segundo',
+  panel: 'Voz do Guardião',
+  hint: 'A voz sai transformada pelas caixas de som. Se apitar, use fones, afaste o microfone das caixas ou baixe o volume da voz. O microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.',
+  entity: 'Entidade',
+  voiceOption: 'Voz: {name}',
+  yourVoices: 'Suas vozes',
+  adjust: 'Ajustes de {name}',
+  micFailed: 'O microfone não abriu ou foi desligado. Confira se ele está conectado e liberado nas configurações do sistema.',
+  duckingNotSaved: 'A escolha está valendo, mas não foi salva. Ao reabrir o app, volta a anterior.',
+  ducking: 'Baixar a música quando falo',
+  duckingOn: '{label}: ligado',
+  duckingOff: '{label}: desligado',
+  micDead: 'O microfone abriu, mas não chega som dele. No Windows, em Configurações, Sistema, Som, confira qual é o dispositivo de entrada e o volume dele.',
+  volume: 'Volume da voz',
+  volumeNotSaved: 'O volume mudou, mas não foi salvo. Ao reabrir o app, volta o anterior.'
+} as const

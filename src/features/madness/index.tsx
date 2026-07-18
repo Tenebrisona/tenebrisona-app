@@ -2,12 +2,14 @@ import { useRef, useState } from 'react'
 import type { MouseEvent } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { boutFromRoll, rollD10 } from '../../state/bout-table'
-import { BOUT_LABELS, describeBout } from '../../shared/game-labels'
+import { boutLabel, boutShortLabel, describeBout } from '../../shared/game-labels'
 import { BOUT_KINDS } from '../../shared/types/sanity.types'
 import type { BoutKind, SanityEvent } from '../../shared/types/sanity.types'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { SessionMode } from '../../state/audio.store'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './madness.css'
 
 type BoutControlsProps = {
@@ -22,6 +24,7 @@ type BoutControlsProps = {
  * stays when there is nothing to decide, to keep its place and the focus.
  */
 export default function BoutControls({ investigator, mode }: BoutControlsProps) {
+  useLocale()
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
   const [chosen, setChosen] = useState<BoutKind | ''>('')
   const [isCuring, setIsCuring] = useState(false)
@@ -43,31 +46,31 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
   const isTemporary = phase.name === 'latent' && phase.insanity.type === 'temporary'
 
   return (
-    <div ref={box} className="bout-controls" role="group" aria-label={`Surto de ${name}`} tabIndex={-1}>
+    <div ref={box} className="bout-controls" role="group" aria-label={t('sanity.boutGroup', { name })} tabIndex={-1}>
       {phase.name === 'int_check' && (
         <>
           <button type="button" className="is-urgent" onClick={(e) => decideOnClick(e, { type: 'int_check_passed', hours: rollD10() })}>
-            INT passou
+            {t('sanity.intPassed')}
           </button>
-          <button type="button" className="is-urgent" onClick={(e) => decideOnClick(e, { type: 'int_check_failed' })}>INT falhou</button>
+          <button type="button" className="is-urgent" onClick={(e) => decideOnClick(e, { type: 'int_check_failed' })}>{t('sanity.intFailed')}</button>
         </>
       )}
       {phase.name === 'bout' && (
         <button type="button" className="bout-end" onClick={(e) => decideOnClick(e, { type: 'bout_ended' })}>
-          Encerrar o surto{mode === 'live' && `: ${describeBout(phase.bout)}`}
+          {mode === 'live' ? t('sanity.endBoutNamed', { bout: describeBout(phase.bout) }) : t('sanity.endBout')}
         </button>
       )}
       {(phase.name === 'bout_due' || phase.name === 'latent') && (
         <>
           <select
-            aria-label={`Surto para ${name}`}
+            aria-label={t('sanity.boutFor', { name })}
             data-hotkeys={mode === 'live' ? '' : undefined}
             value={chosen}
             onChange={(e) => setChosen(e.target.value as BoutKind | '')}
           >
-            <option value="">Sortear</option>
+            <option value="">{t('sanity.rollIt')}</option>
             {BOUT_KINDS.map((kind, i) => (
-              <option key={kind} value={kind}>{i + 1}. {BOUT_LABELS[kind]}</option>
+              <option key={kind} value={kind}>{i + 1}. {mode === 'live' ? boutShortLabel(kind) : boutLabel(kind)}</option>
             ))}
           </select>
           <button
@@ -75,23 +78,21 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
             className={phase.name === 'bout_due' ? 'is-urgent' : ''}
             onClick={(e) => decideOnClick(e, { type: 'bout_started', kind: chosen || boutFromRoll(rollD10()), rounds: rollD10() })}
           >
-            Iniciar surto
+            {t('sanity.startBout')}
           </button>
         </>
       )}
       {mode === 'prep' && phase.name === 'latent' && (
-        <button type="button" onClick={() => setIsCuring(true)}>{isTemporary ? 'As horas passaram' : 'Curar'}</button>
+        <button type="button" onClick={() => setIsCuring(true)}>{t(isTemporary ? 'sanity.hoursPassed' : 'sanity.cure')}</button>
       )}
       {isCuring && (
-        <Modal title={isTemporary ? `As horas passaram para ${name}?` : `Curar ${name}?`} onClose={() => setIsCuring(false)}>
+        <Modal title={t(isTemporary ? 'sanity.hoursPassedTitle' : 'sanity.cureTitle', { name })} onClose={() => setIsCuring(false)}>
           <p>
-            {isTemporary
-              ? 'A insanidade temporária termina, e uma nova perda pequena não causa mais surto. A Sanidade não muda.'
-              : `A insanidade indefinida termina, e a conta do dia recomeça em ${mind.sanity}. A cicatriz sonora some se ninguém mais no grupo tiver uma. A Sanidade não muda.`}
+            {isTemporary ? t('sanity.temporaryEnds') : t('sanity.indefiniteEnds', { sanity: mind.sanity })}
           </p>
-          <p>Não dá para desfazer.</p>
+          <p>{t('sanity.noUndo')}</p>
           <div className="actions">
-            <button type="button" onClick={() => setIsCuring(false)}>Cancelar</button>
+            <button type="button" onClick={() => setIsCuring(false)}>{t('common.cancel')}</button>
             <button
               type="button"
               className="is-primary"
@@ -102,7 +103,7 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
                 setTimeout(() => box.current?.focus())
               }}
             >
-              {isTemporary ? 'Encerrar a insanidade' : 'Curar'}
+              {t(isTemporary ? 'sanity.endInsanity' : 'sanity.cure')}
             </button>
           </div>
         </Modal>

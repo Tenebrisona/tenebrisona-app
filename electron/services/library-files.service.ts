@@ -4,6 +4,7 @@ import { copyFile, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/pr
 import { basename, extname, isAbsolute, join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { AssetRepo } from './db/repositories/asset.repo.js'
+import { t } from '../../src/shared/i18n/index.js'
 
 /** Network drives take long to answer, and each question holds a thread. */
 const CHECKS_AT_ONCE = 16
@@ -113,7 +114,7 @@ export async function findByName(folder: string, names: ReadonlySet<string>): Pr
   for (let current = waiting.pop(); current !== undefined; current = waiting.pop()) {
     const items = await readdir(current, { withFileTypes: true }).catch(() => [])
     count += items.length
-    if (count > MAX_SEARCHED_ITEMS) throw new Error('A pasta tem arquivos demais. Escolha uma pasta menor.')
+    if (count > MAX_SEARCHED_ITEMS) throw new Error(t('system.tooManyFiles'))
     for (const item of items) {
       const path = join(current, item.name)
       if (item.isDirectory()) waiting.push(path)

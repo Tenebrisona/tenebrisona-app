@@ -1,9 +1,7 @@
+import { getLocale, t } from '../../shared/i18n'
 import type { Investigation } from '../../shared/types/investigation.types'
 
-export const TYPE_LABELS: Record<Investigation['type'], string> = {
-  campaign: 'Campanha',
-  oneshot: 'One-shot'
-}
+export const typeLabel = (type: Investigation['type']): string => t(`investigations.type_${type}`)
 
 export type SortOrder = 'newest' | 'oldest' | 'title'
 
@@ -27,7 +25,7 @@ function byAge(a: Investigation, b: Investigation): number {
 const COMPARE: Record<SortOrder, (a: Investigation, b: Investigation) => number> = {
   newest: (a, b) => byAge(b, a),
   oldest: byAge,
-  title: (a, b) => a.title.localeCompare(b.title, 'pt-BR', { numeric: true, sensitivity: 'base' }) || byAge(a, b)
+  title: (a, b) => a.title.localeCompare(b.title, getLocale(), { numeric: true, sensitivity: 'base' }) || byAge(a, b)
 }
 
 export function filterInvestigations<T extends Investigation>(list: T[], filters: ListFilters): T[] {

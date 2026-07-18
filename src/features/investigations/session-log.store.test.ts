@@ -53,7 +53,7 @@ describe('session log store', () => {
     logEvent.mockRejectedValueOnce(new Error('disk full'))
     store().addEntry(1, 'session_start')
     expect(await store().flush()).toBe(false)
-    expect(store()).toMatchObject({ pending: [{ event_type: 'session_start' }], saveError: expect.any(String) })
+    expect(store()).toMatchObject({ pending: [{ event_type: 'session_start' }], saveError: expect.any(Function) })
 
     store().addEntry(1, 'session_end')
     await vi.advanceTimersByTimeAsync(1000)

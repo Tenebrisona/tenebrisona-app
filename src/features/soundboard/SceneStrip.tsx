@@ -5,11 +5,14 @@ import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { describeStep, describeStepBriefly } from './scene-form'
 import { cancelScene, toggleScene, useScenePlayer } from './scene-player'
+import { t, tn } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 const HOTKEYS = SESSION_SHORTCUTS.scenes.keys
 
 /** SceneStrip — the scenes in Ao Vivo. The button of the one that runs shows its progress and cancels it. */
 export default function SceneStrip() {
+  useLocale()
   const assets = useAudioStore((s) => s.assets)
   const scenes = useScenesStore((s) => s.scenes).filter(({ steps }) => steps.length > 0)
   const running = useScenePlayer((s) => s.running)
@@ -18,22 +21,22 @@ export default function SceneStrip() {
     ...Object.fromEntries(HOTKEYS.slice(0, scenes.length).map((key, i) => [key.toLowerCase(), () => toggleScene(scenes[i])])),
     escape: cancelScene
   }, shortcuts)
-  if (scenes.length === 0) return <p className="hint">Nenhuma cena. Crie no Preparo.</p>
+  if (scenes.length === 0) return <p className="hint">{t('sounds.noScenesLive')}</p>
 
   return (
-    <section className="scene-strip" aria-label="Cenas">
+    <section className="scene-strip" aria-label={t('sounds.scenes')}>
       {scenes.map((scene, i) => {
         const { id, name, steps } = scene
         const run = running?.scene.id === id ? running.run : null
-        const count = run && `${run.next + 1} de ${steps.length}`
+        const count = run && t('sounds.progress', { step: run.next + 1, total: steps.length })
         const progress = run && `${count}: ${describeStep(steps[run.next], assets)}`
         return (
           <button
             key={id}
             type="button"
             className={`strip-button scene-button ${run ? 'is-running' : ''}`}
-            title={progress ? `${name}, ${progress}` : `${name}, ${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}`}
-            aria-label={run ? `Cancelar ${name}, ${progress}` : undefined}
+            title={progress ? t('sounds.sceneProgress', { name, progress }) : tn('sounds.sceneSteps', steps.length, { name })}
+            aria-label={progress ? t('sounds.cancelRunning', { name, progress }) : undefined}
             aria-keyshortcuts={run ? 'Escape' : HOTKEYS[i]}
             onClick={() => toggleScene(scene)}
           >

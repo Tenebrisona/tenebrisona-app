@@ -8,12 +8,15 @@ import ConfirmDeleteModal from './ConfirmDeleteModal'
 import SceneFormModal from './SceneFormModal'
 import { describeStep, formatSeconds } from './scene-form'
 import { cancelScene, toggleScene, useSceneError, useScenePlayer } from './scene-player'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './decks.css'
 
 type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; scene: Scene }
 
 /** ScenesPanel — as cenas da investigação, no modo Preparo. */
 export default function ScenesPanel() {
+  useLocale()
   const { investigationId, status, scenes, load, add, update, remove } = useScenesStore()
   const assets = useAudioStore((s) => s.assets)
   const running = useScenePlayer((s) => s.running)
@@ -24,15 +27,15 @@ export default function ScenesPanel() {
   const isEmpty = status === 'ready' && scenes.length === 0
   const addSceneButton = (
     <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
-      <PiPlusBold aria-hidden="true" />Nova cena
+      <PiPlusBold aria-hidden="true" />{t('sounds.newScene')}
     </button>
   )
 
   if (status === 'error') {
     return (
       <div className="message is-error" role="alert">
-        <p>Não foi possível ler as cenas. Isso não quer dizer que foram apagadas.</p>
-        <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>Tentar de novo</button>
+        <p>{t('sounds.scenesFailed')}</p>
+        <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>{t('common.retry')}</button>
       </div>
     )
   }
@@ -42,16 +45,13 @@ export default function ScenesPanel() {
       {!isEmpty && (
         <div className="decks-bar">
           {addSceneButton}
-          <p className="hint">Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.</p>
+          <p className="hint">{t('sounds.sceneHint')}</p>
         </div>
       )}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {isEmpty && (
         <div className="empty-state">
-          <p>
-            Nenhuma cena ainda. Uma cena é um botão que toca vários passos em ordem. Exemplo: silêncio, 2 s, porta
-            rangendo, passos, batida na madeira.
-          </p>
+          <p>{t('sounds.noScenesPrep')}</p>
           {addSceneButton}
         </div>
       )}
@@ -63,7 +63,7 @@ export default function ScenesPanel() {
             <li key={id} className="deck">
               <div className="deck-heading"><h3>{name}</h3></div>
               {steps.length === 0 ? (
-                <p className="hint">Sem passos: os sons que ela usava saíram da biblioteca.</p>
+                <p className="hint">{t('sounds.sceneWithoutSteps')}</p>
               ) : (
                 <ol className="deck-items">
                   {steps.map((step, index) => (
@@ -74,18 +74,18 @@ export default function ScenesPanel() {
                           <MissingBadge />
                         )}
                       </span>
-                      {step.delay_ms > 0 && <span className="scene-wait">após {formatSeconds(step.delay_ms)} s</span>}
+                      {step.delay_ms > 0 && <span className="scene-wait">{t('sounds.after', { seconds: formatSeconds(step.delay_ms) })}</span>}
                     </li>
                   ))}
                 </ol>
               )}
               <div className="deck-buttons">
-                <button type="button" aria-label={`${run ? 'Cancelar' : 'Testar'} ${name}`} disabled={steps.length === 0} onClick={() => toggleScene(scene)}>
+                <button type="button" aria-label={t(run ? 'sounds.cancelNamed' : 'sounds.testNamed', { name })} disabled={steps.length === 0} onClick={() => toggleScene(scene)}>
                   {run ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-                  {run ? 'Cancelar' : 'Testar'}
+                  {t(run ? 'sounds.cancel' : 'sounds.test')}
                 </button>
-                <button type="button" aria-label={`Editar ${name}`} onClick={() => setModal({ kind: 'edit', scene })}>Editar</button>
-                <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={() => setModal({ kind: 'delete', scene })}>Excluir</button>
+                <button type="button" aria-label={t('sounds.editNamed', { name })} onClick={() => setModal({ kind: 'edit', scene })}>{t('sounds.edit')}</button>
+                <button type="button" className="is-quiet is-danger" aria-label={t('sounds.deleteNamed', { name })} onClick={() => setModal({ kind: 'delete', scene })}>{t('sounds.delete')}</button>
               </div>
             </li>
           )
@@ -98,7 +98,7 @@ export default function ScenesPanel() {
       )}
       {modal?.kind === 'delete' && (
         <ConfirmDeleteModal
-          title="Excluir cena?"
+          title={t('sounds.deleteSceneTitle')}
           onConfirm={async () => {
             await remove(modal.scene.id)
             if (useScenePlayer.getState().running?.scene.id === modal.scene.id) cancelScene()
@@ -106,7 +106,7 @@ export default function ScenesPanel() {
           onDeleted={() => addButton.current?.focus()}
           onClose={close}
         >
-          A cena <strong>{modal.scene.name}</strong> será apagada de vez. Os sons continuam no Liber Azathoth.
+          {t('sounds.deleteScene')}<strong>{modal.scene.name}</strong>{t('sounds.deleteSoundsStay')}
         </ConfirmDeleteModal>
       )}
     </div>

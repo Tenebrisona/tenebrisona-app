@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { VoiceModulator } from '../../audio/VoiceModulator'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 /** The ends of the meter. Speech in a microphone is at about -40 dB. */
 const FLOOR_DB = -65
@@ -12,6 +14,7 @@ const FALL_PER_SECOND = 1.5
 
 /** MicMeter — what comes in from the microphone, before the transformation. It tells a dead microphone from a low volume. */
 export default function MicMeter({ isOpen }: { isOpen: boolean }) {
+  useLocale()
   const bar = useRef<HTMLSpanElement>(null)
   const [isDead, setIsDead] = useState(false)
 
@@ -43,8 +46,7 @@ export default function MicMeter({ isOpen }: { isOpen: boolean }) {
       <div className="mic-meter" aria-hidden="true"><span ref={bar} /></div>
       {isDead && (
         <p className="message is-warning" role="status">
-          O microfone abriu, mas não chega som dele. No Windows, em Configurações, Sistema, Som, confira qual é o
-          dispositivo de entrada e o volume dele.
+          {t('voice.micDead')}
         </p>
       )}
     </>

@@ -16,6 +16,7 @@ import { choosePath } from './dialogs.js'
 import { libraryFolder } from './library-files.ipc.js'
 import { readSettings } from './settings.ipc.js'
 import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
+import { t } from '../../../src/shared/i18n/index.js'
 
 const asSlot = (value: unknown): NativeSoundId => asOneOf(value, 'slot_id', NATIVE_SOUND_IDS)
 
@@ -62,14 +63,14 @@ async function locateEntry(folder: string, { file }: PackEntry): Promise<{ path:
   try {
     // Resolves the links, which could lead out of the folder
     const path = await resolveAudioFile(join(folder, file))
-    return isInside(folder, path) ? { path } : { reason: 'O arquivo é um atalho para fora da pasta do manifesto.' }
+    return isInside(folder, path) ? { path } : { reason: t('system.linkOutside') }
   } catch (error) {
     const isMissing = (error as NodeJS.ErrnoException).code === 'ENOENT'
-    return { reason: isMissing ? `O arquivo ${file} não está na pasta do pacote.` : `O app não conseguiu abrir o arquivo ${file}.` }
+    return { reason: t(isMissing ? 'system.notInPack' : 'system.packOpenFailed', { file }) }
   }
 }
 
-const titleOf = (file: string): string => basename(file, extname(file)).trim().slice(0, 200) || 'Som do pacote'
+const titleOf = (file: string): string => basename(file, extname(file)).trim().slice(0, 200) || t('system.packSound')
 
 /** Links one file to its slot. A sound that was already in the library keeps its cut, its type and its volume. */
 function linkEntry(pack_name: string, entry: PackEntry, { path, size }: PreparedFile): PackImportResult['mapped'][number] {
@@ -128,7 +129,7 @@ export function registerNativeSoundHandlers(): void {
 
   ipcMain.handle('nativeSound:importPack', async (event) => {
     const path = await choosePath(event, {
-      title: 'Escolher o manifesto do pacote de sons', properties: ['openFile'], filters: [{ name: 'Manifesto do pacote', extensions: ['json'] }]
+      title: t('system.chooseManifest'), properties: ['openFile'], filters: [{ name: t('system.manifestFilter'), extensions: ['json'] }]
     })
     return path === null ? null : importPack(path)
   })
