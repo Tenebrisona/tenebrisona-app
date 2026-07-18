@@ -1,12 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import Abyss from './shared/ui/abyss/abyss.tsx';
 import { Scene } from './shared/ui/abyss/scene.ts';
 import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
+import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
+import { t } from './shared/i18n';
+import { useLocale } from './shared/i18n/use-locale.ts';
+import FilmGrain from './features/home/FilmGrain.tsx';
+import HomeCorners from './features/home/HomeCorners.tsx';
+import { pickInvestigation } from './features/home/resume.ts';
 import { useAppInfo } from './features/home/useAppInfo.ts';
-import Investigations from './features/investigations/index.tsx'; 
+import Investigations from './features/investigations/index.tsx';
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
 import { useSessionLogStore } from './features/investigations/session-log.store.ts';
 import Library from './features/liber-azathoth/index.tsx';
@@ -18,20 +24,24 @@ import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { NativeSounds } from './audio/NativeSounds.ts';
 import { VoiceDucking } from './audio/VoiceDucking.ts';
 import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.store.ts';
 import { VoiceModulator } from './audio/VoiceModulator.ts';
 import { useIsPlaying } from './audio/usePlayingIds.ts';
 import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
-import { flushInvestigators } from './state/investigators.store.ts';
+import { flushInvestigators, openInvestigators } from './state/investigators.store.ts';
+import { loadLocale } from './state/locale.store.ts';
+import { useMenuStore } from './state/menu.store.ts';
 import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiMagnifyingGlass,
   GiSecretBook,
-  GiGearHammer
+  GiGearHammer,
+  GiWoodenDoor
 } from 'react-icons/gi';
 import { PiStopFill } from 'react-icons/pi';
 import './App.css';
@@ -42,6 +52,7 @@ const MOODS: Record<string, Mood> = {
   investigations: 'lantern',
   library: 'depths',
   settings: 'ember',
+  quit: 'calm',
 };
 
 // A abertura completa toca uma vez por janela; recarregar a página usa a versão curta
@@ -49,6 +60,7 @@ const INTRO_SEEN_KEY = 'intro-seen';
 const { setEngine, setFps } = useMotionStore.getState();
 
 function App() {
+  useLocale();
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
@@ -59,7 +71,17 @@ function App() {
     useInvestigationStore.getState().setActive(null);
   };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
-  const { hasMenuMusic } = useAppInfo();
+  const { version, hasMenuMusic } = useAppInfo();
+  // Só depois de ler o banco: antes, dizer que não há investigação seria um palpite
+  const [areInvestigationsKnown, setAreInvestigationsKnown] = useState(false);
+  const investigations = useInvestigationStore((s) => s.investigations);
+  const lastInvestigationId = useMenuStore((s) => s.lastInvestigationId);
+  const resume = areInvestigationsKnown ? pickInvestigation(investigations, lastInvestigationId) : undefined;
+  const hasGrain = useMenuStore((s) => s.analogGrainEnabled);
+  const isSoundMissing = useAudioStore((s) => s.assets.some(({ missing_flag }) => missing_flag === 1));
+  const hasNativeProblem = useSyncExternalStore(NativeSounds.subscribeProblems, () => NativeSounds.getProblems().size > 0);
+  // Configurações abre no começo ou nos créditos
+  const [settingsFocus, setSettingsFocus] = useState<'credits' | null>(null);
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
@@ -69,7 +91,10 @@ function App() {
   const isReduced = useMotionStore(selectIsReduced);
   const [scene] = useState(() => new Scene({ isQuick: sessionStorage.getItem(INTRO_SEEN_KEY) !== null }));
   const [isIntroPlaying, setIsIntroPlaying] = useState(!isReduced);
+  const stageRef = useRef<HTMLDivElement>(null);
   const consoleRef = useRef<HTMLDivElement>(null);
+  /** Para onde o foco volta quando o módulo fecha: o controle que o abriu. */
+  const openerId = useRef('');
   const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -87,10 +112,36 @@ function App() {
     };
   }, [scene, isReduced]);
 
+  const openModule = (id: ModuleId, { opener = `console-${id}`, focus = null }: { opener?: string; focus?: 'credits' | null } = {}) => {
+    openerId.current = opener;
+    setSettingsFocus(focus);
+    setActiveModule(id);
+  };
+
+  /** O mesmo caminho da lista: com um investigador por salvar, reler o banco perderia a mudança. */
+  const continueInvestigation = async (): Promise<'opened' | 'pending'> => {
+    if (!resume) return 'opened';
+    // Quem voltou ao menu sem encerrar a encontra como a deixou
+    if (useInvestigationStore.getState().activeInvestigation?.id !== resume.id) {
+      if (!(await openInvestigators(resume.id))) return 'pending';
+      useMythosStore.getState().dispatch({ type: 'reset' });
+      useInvestigationStore.getState().setActive(resume);
+    }
+    openModule('investigations', { opener: 'home-continue' });
+    return 'opened';
+  };
+
+  // Venha da lista ou do "Continuar", a que abre é a próxima a continuar
+  useEffect(() => useInvestigationStore.subscribe(({ activeInvestigation: now }, { activeInvestigation: before }) => {
+    if (!now || now.id === before?.id || now.id === useMenuStore.getState().lastInvestigationId) return;
+    useMenuStore.getState().save({ lastInvestigationId: now.id })
+      .catch((error: unknown) => console.error('Could not save the last investigation', error));
+  }), []);
+
   // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera
   useEffect(() => {
     if (!isIntroPlaying) return;
-    const node = consoleRef.current!;
+    const node = stageRef.current!;
     const unsubscribe = scene.subscribe(({ intro }) => {
       node.style.setProperty('--console-in', String(intro.dock));
       intro.dockItems.forEach((value, i) => node.style.setProperty(`--console-item-${i}`, String(value)));
@@ -135,6 +186,14 @@ function App() {
   const loadData = useCallback(async () => {
     const failure = await window.api.checkDatabase();
     setDatabaseFailure(failure);
+    if (failure === null) {
+      try {
+        useInvestigationStore.getState().setInvestigations(await window.api.getInvestigations());
+        setAreInvestigationsKnown(true);
+      } catch (error) {
+        console.error('Could not list the investigations', error);
+      }
+    }
     await loadAssets();
     return failure === null;
   }, [loadAssets]);
@@ -148,7 +207,9 @@ function App() {
     try {
       if (!(await loadData())) return;
       focusView();
-      await Promise.all([recoverVolume(), loadMotionPreference(), loadVoiceDucking()]);
+      await Promise.all([
+        recoverVolume(), loadMotionPreference(), loadVoiceDucking(), loadLocale(), useMenuStore.getState().load(),
+      ]);
     } catch (error) {
       console.error('Could not check the database', error);
     }
@@ -167,30 +228,43 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isInInvestigation]);
 
-  const consoleItems = [
+  const consoleItems: ConsoleItemData[] = [
     {
       id: 'investigations',
       icon: <GiMagnifyingGlass />,
-      iconEffect: 'lens' as const,
-      label: 'Investigações',
-      description: 'Campanhas e one-shots',
-      onClick: () => setActiveModule('investigations'),
+      iconEffect: 'lens',
+      tone: 'hero',
+      label: t('home.investigations'),
+      description: t('home.investigationsHint'),
+      onClick: () => openModule('investigations'),
     },
     {
       id: 'library',
       icon: <GiSecretBook />,
-      iconEffect: 'clasp' as const,
-      label: 'Liber Azathoth',
-      description: 'Sua biblioteca de sons',
-      onClick: () => setActiveModule('library'),
+      iconEffect: 'clasp',
+      tone: 'depths',
+      label: t('home.library'),
+      description: t('home.libraryHint'),
+      alert: isSoundMissing ? t('home.libraryMissing') : hasNativeProblem ? t('home.libraryProblem') : null,
+      onClick: () => openModule('library'),
     },
     {
       id: 'settings',
       icon: <GiGearHammer />,
-      iconEffect: 'gear' as const,
-      label: 'Configurações',
-      description: 'Ajustes do aplicativo',
-      onClick: () => setActiveModule('settings'),
+      iconEffect: 'gear',
+      tone: 'leather',
+      label: t('home.settings'),
+      description: t('home.settingsHint'),
+      onClick: () => openModule('settings'),
+    },
+    {
+      id: 'quit',
+      icon: <GiWoodenDoor />,
+      iconEffect: 'door',
+      tone: 'quit',
+      label: t('home.quit'),
+      isHomeOnly: true,
+      onClick: () => void window.api.quitApp(),
     },
   ];
 
@@ -212,7 +286,7 @@ function App() {
     const previous = previousModule.current;
     previousModule.current = activeModule;
     if (activeModule === null) {
-      if (previous) document.getElementById(`console-${previous}`)?.focus();
+      if (previous) document.getElementById(openerId.current)?.focus();
     } else if (!panelRef.current?.contains(document.activeElement)) {
       panelRef.current?.focus();
     }
@@ -227,18 +301,20 @@ function App() {
       onDrop={(e) => e.preventDefault()}
     >
       <Abyss scene={scene} isCovered={!isMainMenu} onEngineChange={setEngine} />
+      {isMainMenu && hasGrain && <FilmGrain />}
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 
       {databaseFailure && (
         <DatabaseAlert failure={databaseFailure} isOpenByDefault={isMainMenu} onRetry={retryDatabase} />
       )}
 
-      <div className="app-stage">
+      <div ref={stageRef} className={`app-stage ${isMainMenu ? 'is-home' : ''}`}>
       {/* O som continua ao trocar de tela, então o controle fica sempre à mão e vem antes do conteúdo no Tab */}
       {isAnythingPlaying && (
         <button
           type="button"
           className="stop-all"
+          data-ui-sound="small"
           onClick={() => {
             AssetPlayer.stopAll();
             useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
@@ -246,7 +322,7 @@ function App() {
           }}
         >
           <PiStopFill aria-hidden="true" />
-          Parar tudo
+          {t('common.stopAll')}
         </button>
       )}
 
@@ -284,13 +360,15 @@ function App() {
                   investigation={activeInvestigation}
                   onClose={closeInvestigation}
                   onExit={() => setActiveModule(null)}
-                  onOpenLibrary={() => setActiveModule('library')}
+                  onOpenLibrary={() => openModule('library')}
                 />
               ) : (
                 <Investigations />
               ))}
               {activeModule === 'library' && <Library />}
-              {activeModule === 'settings' && <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} focus={null} />}
+              {activeModule === 'settings' && (
+                <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} focus={settingsFocus} />
+              )}
             </main>
           </motion.div>
         )}
@@ -298,7 +376,7 @@ function App() {
 
       {/* Ao lado do console, não rola com o conteúdo. A sessão tem o seu */}
       {!isMainMenu && !isInInvestigation && (
-        <button type="button" className="back-to-menu" onClick={() => setActiveModule(null)}>Menu principal</button>
+        <button type="button" className="back-to-menu" data-ui-sound="small" onClick={() => setActiveModule(null)}>{t('common.mainMenu')}</button>
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
@@ -317,6 +395,19 @@ function App() {
           />
         </div>
       </div>
+
+      {/* --- CANTOS DA TELA INICIAL --- */}
+      {isMainMenu && (
+        <HomeCorners
+          version={version}
+          hasMenuMusic={hasMenuMusic}
+          resume={resume}
+          isInert={isIntroPlaying}
+          onContinue={continueInvestigation}
+          onOpenInvestigations={() => openModule('investigations', { opener: 'home-ready' })}
+          onOpenCredits={() => openModule('settings', { opener: 'home-credits', focus: 'credits' })}
+        />
+      )}
       </div>
     </div>
     </MotionConfig>

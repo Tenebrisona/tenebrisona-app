@@ -13,11 +13,13 @@
   position: relative;
   flex: 1;
   min-height: 0;
+  /* O letreiro e os cantos medem este espaço, e não a janela */
+  container: stage / size;
 }
 
 .home-title {
   position: absolute;
-  inset: 0 0 16vh;
+  inset: 0 0 13.5rem;
   z-index: 5;
   display: flex;
   align-items: center;
@@ -76,8 +78,35 @@
 }
 
 .app-console.is-home {
-  /* O mínimo deixa livre o canto do botão "Parar tudo" */
-  padding-bottom: clamp(4.5rem, 11vh, 7rem);
+  /* Deixa livre a faixa dos cantos, com duas linhas à direita */
+  padding-bottom: 8.25rem;
+}
+
+/* No menu, os cantos de baixo são da investigação e dos ajustes: este fica no único livre */
+.app-stage.is-home .stop-all {
+  inset: 1.25rem auto auto 2rem;
+}
+
+/* Nos cantos em uma linha só, a faixa é mais baixa */
+@container stage (max-width: 75rem) or (max-height: 43rem) {
+  .app-console.is-home {
+    padding-bottom: 4.5rem;
+  }
+
+  .home-title {
+    inset-block-end: 10.5rem;
+  }
+}
+
+/* Com largura de sobra, os cantos ficam ao lado do console, e ele desce */
+@container stage (min-width: 100rem) {
+  .app-console.is-home {
+    padding-bottom: 2.5rem;
+  }
+
+  .home-title {
+    inset-block-end: 8.5rem;
+  }
 }
 
 .app-console.is-module {
@@ -120,6 +149,10 @@
   .stop-all {
     right: 0.75rem;
     bottom: 0.75rem;
+  }
+
+  .app-stage.is-home .stop-all {
+    inset: 0.75rem auto auto 0.75rem;
   }
 
   .back-to-menu {
