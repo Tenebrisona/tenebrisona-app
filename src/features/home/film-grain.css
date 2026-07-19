@@ -1,0 +1,50 @@
+.film,
+.film-vignette {
+  position: absolute;
+  inset: 0;
+}
+
+.film {
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Sobra em volta para o passo do grão não mostrar a borda */
+.film-grain {
+  position: absolute;
+  inset: -96px;
+  width: calc(100% + 192px);
+  height: calc(100% + 192px);
+  animation: film-step 1s step-end infinite;
+}
+
+/* A janela oval do projetor, que pulsa de leve como a lâmpada */
+.film-vignette {
+  background: radial-gradient(ellipse 74% 78% at 50% 47%, transparent 45%, rgba(8, 5, 3, 0.5) 78%, rgba(4, 3, 2, 0.88));
+  animation: film-lamp 6.1s ease-in-out infinite;
+}
+
+/* Dez poses por segundo, como película: o compositor só desloca a camada */
+@keyframes film-step {
+  0% { transform: translate(0, 0); }
+  10% { transform: translate(-61px, 37px); }
+  20% { transform: translate(43px, -72px); }
+  30% { transform: translate(-24px, -51px); }
+  40% { transform: translate(78px, 19px); }
+  50% { transform: translate(-83px, 66px); }
+  60% { transform: translate(31px, 84px); }
+  70% { transform: translate(-47px, -88px); }
+  80% { transform: translate(90px, -33px); }
+  90% { transform: translate(12px, 58px); }
+}
+
+@keyframes film-lamp {
+  0%, 100% { opacity: 0.9; }
+  31% { opacity: 1; }
+  47% { opacity: 0.86; }
+  73% { opacity: 0.97; }
+}
+
+:root[data-motion='reduced'] :is(.film-grain, .film-vignette) {
+  animation: none;
+}

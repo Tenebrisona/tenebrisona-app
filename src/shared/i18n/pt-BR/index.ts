@@ -1,4 +1,8 @@
 import { common } from './common.js'
+import { home } from './home.js'
+import { settings } from './settings.js'
+import { credits } from './credits.js'
+import { version } from './version.js'
 import { game } from './game.js'
 import { shortcuts } from './shortcuts.js'
 import { investigations } from './investigations.js'
@@ -16,6 +20,6 @@ import { voiceStudio } from './voiceStudio.js'
 
 /** One namespace for each area. A key is `namespace.name`. */
 export const ptBR = {
-  common, game, shortcuts, investigations, session, sounds, sanity, mythos, voice, timeline, system,
-  library, editor, nativeSounds, voiceStudio
+  common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
+  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, voiceStudio
 } as const

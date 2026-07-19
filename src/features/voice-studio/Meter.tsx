@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { formatNumber, t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type MeterProps = {
   label: string
@@ -28,6 +29,7 @@ function average(readings: readonly number[]): number {
 
 /** Writes straight to the page: as state, it would render the studio at every frame. */
 export default function Meter({ label, read, isOn, unit, min, max }: MeterProps) {
+  useLocale()
   const bar = useRef<HTMLSpanElement>(null)
   const value = useRef<HTMLSpanElement>(null)
 

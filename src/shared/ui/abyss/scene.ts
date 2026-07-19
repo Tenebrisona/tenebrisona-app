@@ -32,6 +32,10 @@ export const RIPPLE_COUNT = 6
 const RIPPLE_LIFETIME = 5
 const RIPPLE_SPACING_SECONDS = 0.35
 const RIPPLE_SPACING_DISTANCE = 0.05
+/** A click on the oil pushes it much harder than the pointer, whose ripples go up to 1. */
+export const PULSE_STRENGTH = 2.6
+/** What answers a click by itself, or is text over the scene. */
+const NOT_BACKGROUND = 'button, a, input, select, textarea, label, summary, nav, section, dialog'
 const SKIP_RATE = 9
 /** The scene goes on for a moment while the panel comes in over it. */
 const COVER_SECONDS = 1
@@ -63,6 +67,12 @@ type FrameListener = (frame: SceneFrame) => void
 
 const approach = (from: number, to: number, dt: number, seconds: number) =>
   to + (from - to) * Math.exp(-dt / seconds)
+
+/** From the window (-1 to 1, y down) to fluid coordinates, divided by the diagonal as in the shader. */
+const toFluid = ({ x, y }: { x: number; y: number }) => {
+  const diagonal = Math.hypot(window.innerWidth, window.innerHeight)
+  return { x: (x * window.innerWidth) / 2 / diagonal, y: (-y * window.innerHeight) / 2 / diagonal }
+}
 
 const clonePalette = (p: Palette): Palette => ({ dark: [...p.dark], light: [...p.light], mid: [...p.mid], pace: p.pace })
 
@@ -112,6 +122,7 @@ export class Scene {
     }
     this.fpsWindow = { frames: 0, elapsed: 0 }
     window.addEventListener('pointermove', this.handlePointerMove)
+    window.addEventListener('pointerdown', this.handlePointerDown)
     document.documentElement.addEventListener('pointerleave', this.handlePointerLeave)
     this.isAttached = true
     if (!this.isResting()) this.loop.start()
@@ -119,6 +130,7 @@ export class Scene {
       this.isAttached = false
       this.loop.stop()
       window.removeEventListener('pointermove', this.handlePointerMove)
+      window.removeEventListener('pointerdown', this.handlePointerDown)
       document.documentElement.removeEventListener('pointerleave', this.handlePointerLeave)
     }
   }
@@ -216,10 +228,7 @@ export class Scene {
     pointer.x = approach(pointer.x, this.target.x, dt, 0.4)
     pointer.y = approach(pointer.y, this.target.y, dt, 0.4)
 
-    // Fluid coordinates are divided by the diagonal, as in the shader
-    const diagonal = Math.hypot(window.innerWidth, window.innerHeight)
-    const x = (this.target.x * window.innerWidth) / 2 / diagonal
-    const y = (-this.target.y * window.innerHeight) / 2 / diagonal
+    const { x, y } = toFluid(this.target)
     const previousX = drag.x
     const previousY = drag.y
     drag.x = approach(drag.x, x, dt, 0.18)
@@ -233,9 +242,13 @@ export class Scene {
     const distance = Math.hypot(x - this.lastRipple.x, y - this.lastRipple.y)
     if (distance > RIPPLE_SPACING_DISTANCE && time - this.lastRipple.time > RIPPLE_SPACING_SECONDS) {
       this.lastRipple = { x, y, time }
-      const oldest = ripples.reduce((a, b) => (b.age > a.age ? b : a))
-      Object.assign(oldest, { x, y, age: 0, strength: Math.min(1, 0.4 + distance * 4) })
+      this.addRipple(x, y, Math.min(1, 0.4 + distance * 4))
     }
+  }
+
+  private addRipple(x: number, y: number, strength: number): void {
+    const oldest = this.frame.ripples.reduce((a, b) => (b.age > a.age ? b : a))
+    Object.assign(oldest, { x, y, age: 0, strength })
   }
 
   private measureFps(interval: number): void {
@@ -255,6 +268,15 @@ export class Scene {
   private handlePointerMove = (e: PointerEvent) => {
     this.target.x = (e.clientX / window.innerWidth) * 2 - 1
     this.target.y = (e.clientY / window.innerHeight) * 2 - 1
+  }
+
+  /** During the opening, a click only hurries it. */
+  private handlePointerDown = (e: PointerEvent) => {
+    if (e.button !== 0 || !this.isIntroDone || this.coveredFor !== null) return
+    if ((e.target as Element | null)?.closest?.(NOT_BACKGROUND)) return
+    this.handlePointerMove(e)
+    const { x, y } = toFluid(this.target)
+    this.addRipple(x, y, PULSE_STRENGTH)
   }
 
   private handlePointerLeave = () => {
