@@ -8,6 +8,7 @@ interface Page {
   /** Position after the last packet that ends here, in samples; -1 when none ends. */
   granule: number
   continued: boolean
+  isLast: boolean
   lacing: Uint8Array
   body: Uint8Array
 }
@@ -30,6 +31,7 @@ async function readPage(reader: Reader, offset: number): Promise<Page | null> {
     serial,
     granule: high === -1 ? -1 : high * 2 ** 32 + low,
     continued: (flags & 1) !== 0,
+    isLast: (flags & 4) !== 0,
     lacing,
     body
   }
@@ -55,6 +57,60 @@ export function opusSamples(packet: Uint8Array): number {
   return frame * (code === 0 ? 1 : code === 3 ? packet[1] & 0x3f : 2)
 }
 
+/** Reads bits from the last one of the data to the first. */
+class BackwardBits {
+  private at: number
+  private readonly data: Uint8Array
+
+  constructor(data: Uint8Array, at = data.length * 8) {
+    this.data = data
+    this.at = at
+  }
+
+  get left(): number {
+    return this.at
+  }
+
+  read(count: number): number {
+    let value = 0
+    for (let i = 0; i < count && this.at > 0; i++) {
+      this.at--
+      value = value * 2 + ((this.data[this.at >> 3] >> (this.at & 7)) & 1)
+    }
+    return value
+  }
+}
+
+/** Bits of one mode in the setup header: the block flag, two types that are zero, and the mapping. */
+const MODE_BITS = 41
+
+/**
+ * How many samples each Vorbis packet gives. A packet says only which mode it uses, and the modes are
+ * at the end of a header that is too complex to read from its start, so it is read backwards.
+ */
+export function vorbisSizes(id: Uint8Array, setup: Uint8Array): (packet: Uint8Array) => number {
+  const blocks = [1 << (id[28] & 15), 1 << (id[28] >> 4)]
+  const bits = new BackwardBits(setup)
+  while (bits.left > 0 && bits.read(1) === 0); // up to the bit that closes the header
+  const flags: number[] = []
+  let count = 0
+  while (bits.left >= MODE_BITS + 6 && flags.length < 64) {
+    if (bits.read(8) > 63 || bits.read(16) !== 0 || bits.read(16) !== 0) break
+    flags.unshift(bits.read(1))
+    // The number of modes comes before them. An earlier match can be a part of a mode
+    if (new BackwardBits(setup, bits.left).read(6) + 1 === flags.length) count = flags.length
+  }
+  if (count === 0) throw new InvalidAudioError('Unreadable Vorbis header')
+  const modes = flags.slice(-count)
+  const modeBits = count === 1 ? 0 : 32 - Math.clz32(count - 1)
+  return (packet) => {
+    const isLong = modes[(packet[0] >> 1) & ((1 << modeBits) - 1)]
+    // A long block tells the size of the one before it, and a short one is taken as one of many
+    const before = isLong ? (packet[0] >> (1 + modeBits)) & 1 : 0
+    return (blocks[isLong ? 1 : 0] + blocks[before]) / 4
+  }
+}
+
 /** The three Vorbis headers in the layout that decoders take: count, lengths, contents. */
 function xiphLace(headers: Uint8Array[]): Uint8Array {
   const sizes: number[] = [headers.length - 1]
@@ -70,12 +126,12 @@ function xiphLace(headers: Uint8Array[]): Uint8Array {
 }
 
 export async function openOgg(reader: Reader, onProgress: () => void): Promise<Track> {
-  // The headers: one packet for Opus, three for Vorbis
+  // The headers: two packets for Opus, the last with the tags, and three for Vorbis
   const headers: Uint8Array[] = []
   let parts: Uint8Array[] = []
   let serial: number | null = null
   let offset = 0
-  let wanted = 1
+  let wanted = 2
   while (headers.length < wanted) {
     const page = await readPage(reader, offset)
     if (!page) throw new InvalidAudioError()
@@ -101,6 +157,8 @@ export async function openOgg(reader: Reader, onProgress: () => void): Promise<T
   const preSkip = isOpus ? view(id).getUint16(10, true) : 0
   if (!channels || !sampleRate) throw new InvalidAudioError()
 
+  const samplesOf = isOpus ? opusSamples : vorbisSizes(id, headers[2])
+
   async function* frames(at: number, time: number): AsyncGenerator<Frame> {
     let pending: Uint8Array[] = []
     let start = time
@@ -123,13 +181,12 @@ export async function openOgg(reader: Reader, onProgress: () => void): Promise<T
       }
       if (packets.length === 0) continue
       const end = page.granule < 0 ? start : Math.max(start, (page.granule - preSkip) / sampleRate)
-      // Vorbis packets do not say their length, so the page is shared out among them
-      const sizes = isOpus
-        ? packets.map((packet) => opusSamples(packet) / 48000)
-        : packets.map(() => (end - start) / packets.length)
       const resume = { offset: page.offset, time: start }
+      const sizes = packets.map((packet) => samplesOf(packet) / sampleRate)
+      // The position is where the page ends. Only in the last one it is where the sound ends, before the samples do
+      if (page.granule >= 0 && !page.isLast) start = end - sizes.reduce((sum, size) => sum + size, 0)
       for (let i = 0; i < packets.length; i++) {
-        yield { data: packets[i], time: start, duration: sizes[i], resume }
+        yield { data: packets[i], time: start, duration: page.granule < 0 ? sizes[i] : Math.max(0, Math.min(sizes[i], end - start)), resume }
         start += sizes[i]
       }
       // The position of the page is the truth, when it has one

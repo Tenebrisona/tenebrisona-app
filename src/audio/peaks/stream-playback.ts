@@ -1,12 +1,15 @@
 import { AudioEngine } from '../AudioEngine'
+import { declickLength, declickWeight, followStep, jumpAt } from '../joint'
 import { rampTo } from '../ramp'
 import type { Chunk, FileScan, Reading } from './FileScan'
 
-/** Pieces of half a second asked for ahead of what is heard. */
-const AHEAD = 4
+/** Pieces of half a second kept ahead of what is heard, for a busy page not to silence a session. */
+const AHEAD = 20
 /** Room for the first piece to be scheduled in the future. */
 const LEAD = 0.05
-const SEAM_FADE = 0.03
+const STOP_FADE = 0.03
+/** Samples at the end of a piece that tell how large its steps are. */
+const LAST_STEPS = 256
 
 interface Scheduled {
   source: AudioBufferSourceNode
@@ -23,9 +26,16 @@ export interface StreamRange {
   loop: boolean
 }
 
+/** The last sample of a channel, and the largest step before it. */
+interface Edge {
+  last: number
+  step: number
+}
+
 /**
- * Plays a part of a file too long to decode, piece by piece, from any point.
- * A loop goes back to the start behind a short fade, as the player of the game does.
+ * Plays a part of a file too long to decode, piece by piece, from any point. Unlike a media
+ * element, it starts and ends on the exact sample of any file. A loop has no seam: its joint is
+ * the one of LoopSplicer.
  */
 export function playStream(
   scan: FileScan,
@@ -34,50 +44,70 @@ export function playStream(
   { onStart, onEnded, onError }: { onStart: () => void; onEnded: () => void; onError: () => void }
 ): { position: () => number; stop: () => void } {
   const ctx = AudioEngine.ctx
-  const seam = ctx.createGain()
-  seam.connect(destination)
+  const output = ctx.createGain()
+  output.connect(destination)
   const scheduled: Scheduled[] = []
+  let edges: Edge[] = []
+  let sampleRate = 0
   let next = 0
   let first = from
   let stopped = false
   let drained = false
   let started = false
+  /** The pass was read to its end, and the next one waits for room. */
+  let isPassOver = false
+  /** Where the reading stopped with an error, to be tried again while there is something to hear. */
+  let brokenAt: { time: number; received: number } | null = null
   let reading: Reading
 
-  const endIfDone = () => {
-    if (drained && scheduled.every(({ at, duration }) => at + duration <= ctx.currentTime) && !stopped) onEnded()
+  const schedule = (planes: Float32Array[], time: number) => {
+    const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate)
+    planes.forEach((plane, channel) => buffer.copyToChannel(plane as Float32Array<ArrayBuffer>, channel))
+    const source = AudioEngine.createBufferSource(buffer)
+    source.connect(output)
+    // After a stall the clock is ahead of the queue
+    const at = Math.max(next, ctx.currentTime + LEAD)
+    const piece = { source, at, time, duration: buffer.duration }
+    scheduled.push(piece)
+    next = at + buffer.duration
+    source.onended = () => {
+      source.disconnect()
+      scheduled.splice(scheduled.indexOf(piece), 1)
+      if (stopped) return
+      if (brokenAt) {
+        const { time, received } = brokenAt
+        brokenAt = null
+        if (scheduled.length > 0) run(time, received)
+        else onError()
+      } else if (isPassOver) startPass()
+      else if (!drained) reading.more()
+      else if (scheduled.length === 0) onEnded()
+    }
+    source.start(at)
   }
 
-  const run = (begin: number) => {
-    let received = 0
-    let lastAt = 0
-    let lastLength = 0
-    const current = scan.play(begin, end, AHEAD, {
-      onChunk: ({ time, planes, sampleRate }: Chunk) => {
+  /** Turns the jump into these samples into a slope. */
+  const join = (planes: Float32Array[]) => {
+    const length = declickLength(sampleRate)
+    planes.forEach((plane, channel) => {
+      const { last, step } = edges[channel] ?? { last: 0, step: 0 }
+      const jump = jumpAt(last, step, (i) => plane[i] ?? 0)
+      if (jump === 0) return
+      for (let i = 0; i < Math.min(length, plane.length); i++) plane[i] += jump * declickWeight(i, length)
+    })
+  }
+
+  /** `received` counts the pieces of the pass. */
+  const run = (begin: number, received = 0) => {
+    let readTo = begin
+    reading = scan.play(begin, end, AHEAD - scheduled.length, {
+      onChunk: ({ time, planes, sampleRate: rate }: Chunk) => {
         if (stopped) return
-        const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate)
-        planes.forEach((plane, channel) => buffer.copyToChannel(plane as Float32Array<ArrayBuffer>, channel))
-        const source = AudioEngine.createBufferSource(buffer)
-        source.connect(seam)
-        // After a stall the clock is ahead of the queue
-        const at = Math.max(next, ctx.currentTime + LEAD)
-        if (received++ === 0 && loop && started) {
-          seam.gain.setValueAtTime(0, at)
-          seam.gain.linearRampToValueAtTime(1, at + SEAM_FADE)
-        }
-        const piece = { source, at, time, duration: buffer.duration }
-        scheduled.push(piece)
-        next = at + buffer.duration
-        lastAt = at
-        lastLength = buffer.duration
-        source.onended = () => {
-          source.disconnect()
-          scheduled.splice(scheduled.indexOf(piece), 1)
-          if (stopped) return
-          current.more()
-          endIfDone()
-        }
-        source.start(at)
+        sampleRate = rate
+        if (received++ === 0) join(planes)
+        edges = planes.map(edgeOf)
+        readTo = time + planes[0].length / rate
+        schedule(planes, time)
         if (!started) {
           started = true
           onStart()
@@ -87,20 +117,31 @@ export function playStream(
         if (stopped) return
         // An empty pass would ask again forever
         if (loop && received > 0) {
-          const fade = Math.min(SEAM_FADE, lastLength)
-          seam.gain.setValueAtTime(1, lastAt + lastLength - fade)
-          seam.gain.linearRampToValueAtTime(0, lastAt + lastLength)
-          first = start
-          run(start)
-        } else {
-          drained = true
-          if (!started) onStart()
-          endIfDone()
+          isPassOver = true
+          startPass()
+          return
         }
+        drained = true
+        if (!started) onStart()
+        if (scheduled.length === 0) return onEnded()
+        // Silence follows, and a cut may be anywhere in a wave
+        const length = declickLength(sampleRate)
+        const { time, duration } = scheduled[scheduled.length - 1]
+        schedule(edges.map(({ last }) => Float32Array.from({ length }, (_, i) => last * declickWeight(i, length))), time + duration)
       },
-      onError
+      onError: () => {
+        if (scheduled.length > 0) brokenAt = { time: readTo, received }
+        else onError()
+      }
     })
-    reading = current
+  }
+
+  /** Short passes would otherwise be read much faster than they are heard. */
+  const startPass = () => {
+    if (scheduled.length >= AHEAD) return
+    isPassOver = false
+    first = start
+    run(start)
   }
 
   run(from)
@@ -115,10 +156,15 @@ export function playStream(
       if (stopped) return
       stopped = true
       reading.stop()
-      const until = ctx.currentTime + SEAM_FADE
-      rampTo(seam.gain, 0, SEAM_FADE)
-      for (const { source } of scheduled) source.stop(until)
-      setTimeout(() => seam.disconnect(), SEAM_FADE * 1000 + 50)
+      rampTo(output.gain, 0, STOP_FADE)
+      for (const { source } of scheduled) source.stop(ctx.currentTime + STOP_FADE)
+      setTimeout(() => output.disconnect(), STOP_FADE * 1000 + 50)
     }
   }
+}
+
+function edgeOf(plane: Float32Array): Edge {
+  let step = 0
+  for (let i = Math.max(1, plane.length - LAST_STEPS); i < plane.length; i++) step = followStep(step, plane[i] - plane[i - 1])
+  return { last: plane[plane.length - 1], step }
 }

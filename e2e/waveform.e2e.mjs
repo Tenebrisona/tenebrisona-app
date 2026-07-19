@@ -191,6 +191,38 @@ test('the preview starts at the last point, however fast the Keeper changes it',
   await closeEditor()
 })
 
+test('the wave of a 3 hour MP3 is drawn soon, with the page free to answer', async (t) => {
+  const HOURS = 3 * 60 * 60
+  const length = writeVbrMp3(pathOf('noite.mp3'), { seconds: HOURS, gainAt: (at) => (at < HOURS / 2 ? LOUD : QUIET), bitrateAt: () => 64 })
+  const { peaks, seconds, duration, longest } = await app.evaluate(async (file_path) => {
+    const { asset } = await window.api.importAsset({ title: 'Noite', type: 'music', file_path })
+    const { AssetPreview } = await import('/src/audio/AssetPreview.ts')
+    let longest = 0
+    let last = performance.now()
+    let isOn = true
+    const beat = () => {
+      longest = Math.max(longest, performance.now() - last)
+      last = performance.now()
+      if (isOn) setTimeout(beat, 0)
+    }
+    beat()
+    const askedAt = performance.now()
+    let file
+    await AssetPreview.open(asset, (next) => (file = next))
+    const seconds = (performance.now() - askedAt) / 1000
+    isOn = false
+    AssetPreview.close()
+    return { peaks: [...file.peaks], duration: file.duration, seconds, longest }
+  }, pathOf('noite.mp3'))
+  t.diagnostic(`${seconds.toFixed(1)} s, longest wait of the page ${longest.toFixed(0)} ms`)
+  assert.ok(Math.abs(duration - length) < 0.1, `${duration} s`)
+  assert.ok(peaks.slice(2, 299).every((peak) => peak > 0.9), 'a hole in the loud half')
+  assert.ok(peaks.slice(301).every((peak) => peak > 0 && peak < 0.1), 'the quiet half is wrong')
+  // One packet at a time, it took from 100 to 200 s
+  assert.ok(seconds < 30, `${seconds} s`)
+  assert.ok(longest < 500, `the page stopped for ${longest} ms`)
+})
+
 test('a broken or empty file says so', async () => {
   for (const title of ['Quebrado', 'Vazio']) {
     await app.click(`Editar ${title}`)
