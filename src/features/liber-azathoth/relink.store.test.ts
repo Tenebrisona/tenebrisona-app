@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { setLocale } from '../../shared/i18n'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import type { RelinkFolderResult, RelinkResult } from '../../shared/types/ipc'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -76,4 +77,12 @@ it('tells a folder that is too big from any other failure', async () => {
   api.relinkAssetFolder.mockRejectedValueOnce(new Error('EPERM'))
   await relink().relinkFolder()
   expect(relink()).toMatchObject({ error: 'Não foi possível procurar nesta pasta. Tente de novo.', busy: null })
+})
+
+it('drops a notice in the old language', async () => {
+  api.relinkAsset.mockResolvedValueOnce({ status: 'refused', message: 'Não é áudio.' })
+  await relink().relinkOne(1)
+  setLocale('en-US')
+  expect(relink().error).toBeNull()
+  setLocale('pt-BR')
 })

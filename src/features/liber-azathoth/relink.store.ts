@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { AssetPlayer } from '../../audio/AssetPlayer'
-import { t } from '../../shared/i18n'
+import { subscribeLocale, t } from '../../shared/i18n'
 import type { RelinkFolderResult } from '../../shared/types/ipc'
 import type { Asset } from '../../shared/types/investigation.types'
 import { useAudioStore } from '../../state/audio.store'
@@ -81,3 +81,6 @@ export const useRelinkStore = create<RelinkStore>((set, get) => ({
   closeSummary: () => set({ summary: null, error: null }),
   dismissError: () => set({ error: null })
 }))
+
+// The notice is ready text, part of it from the main process: it would stay in the old language
+subscribeLocale(() => useRelinkStore.getState().dismissError())
