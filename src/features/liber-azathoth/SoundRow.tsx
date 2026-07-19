@@ -1,18 +1,14 @@
 import { memo } from 'react'
 import { PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
 import type { KeyRelation } from '../../shared/harmony'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { isTrimmed } from '../../shared/trim'
 import type { Asset } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import HarmonyCells from './HarmonyCells'
-import { TYPE_LABELS, cutLabel, isEffect } from './sounds'
-
-const RELATION_LABELS: Record<KeyRelation, string> = {
-  same: 'Mesmo tom',
-  relative: 'Tom relativo',
-  fifth: 'A uma quinta'
-}
+import { cutLabel, isEffect, typeLabel } from './sounds'
 
 type SoundRowProps = {
   asset: Asset
@@ -35,6 +31,7 @@ type SoundRowProps = {
 
 /** Memoized: dragging one volume must not draw the whole library again. */
 export default memo(function SoundRow({ asset, position, count, gap, relation, isFound, isSearching, onRelink, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
+  useLocale()
   const { title, type, tags } = asset
   return (
     <li
@@ -46,7 +43,7 @@ export default memo(function SoundRow({ asset, position, count, gap, relation, i
     >
       <div className="library-title">
         <span>{title}</span>
-        {relation && <span className="badge">{RELATION_LABELS[relation]}</span>}
+        {relation && <span className="badge">{t(`library.relation.${relation}`)}</span>}
         {isTrimmed(asset) && <span className="badge">{cutLabel(asset)}</span>}
         {asset.missing_flag === 1 && (
           <>
@@ -54,39 +51,39 @@ export default memo(function SoundRow({ asset, position, count, gap, relation, i
             <button
               type="button"
               className="relink-button"
-              aria-label={`Localizar arquivo de ${title}`}
+              aria-label={t('library.findFileOf', { title })}
               disabled={isSearching}
               onClick={() => onRelink(asset.id)}
             >
-              Localizar arquivo
+              {t('library.findFile')}
             </button>
           </>
         )}
       </div>
       <div className="library-facts">
-        <span className="badge">{TYPE_LABELS[type]}</span>
+        <span className="badge">{typeLabel(type)}</span>
         {!isEffect(type) && <HarmonyCells asset={asset} onMatch={onMatch} />}
         {isEffect(type) && tags.length > 0 && (
-          <ul className="library-wide-cell" aria-label="Tags">
+          <ul className="library-wide-cell" aria-label={t('library.tags')}>
             {tags.map((tag) => <li key={tag} className="badge library-tag">{tag}</li>)}
           </ul>
         )}
       </div>
-      <VolumeSlider label={`Volume de ${title}`} value={asset.volume} onChange={(volume) => onVolume(asset, volume)} />
+      <VolumeSlider label={t('library.volumeOf', { title })} value={asset.volume} onChange={(volume) => onVolume(asset, volume)} />
       <div className="library-row-actions">
-        <button type="button" className="is-quiet" aria-label={`Editar ${title}`} title="Editar" onClick={() => onEdit(asset)}>
+        <button type="button" className="is-quiet" aria-label={t('library.editOf', { title })} title={t('library.edit')} onClick={() => onEdit(asset)}>
           <PiPencilSimpleFill aria-hidden="true" />
-          <span>Editar</span>
+          <span>{t('library.edit')}</span>
         </button>
         <button
           type="button"
           className="is-quiet is-danger"
-          aria-label={`Remover ${title}`}
-          title="Remover"
+          aria-label={t('library.removeOf', { title })}
+          title={t('library.remove')}
           onClick={() => onRemove(asset)}
         >
           <PiTrashFill aria-hidden="true" />
-          <span>Remover</span>
+          <span>{t('library.remove')}</span>
         </button>
       </div>
     </li>

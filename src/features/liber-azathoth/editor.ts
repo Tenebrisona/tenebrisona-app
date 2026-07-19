@@ -1,4 +1,5 @@
 import { MAX_BPM, MIN_BPM } from '../../shared/harmony'
+import { formatNumber, t } from '../../shared/i18n'
 import { MAX_TAGS, TAG_MAX_LENGTH, hasTag, normalizeTags } from '../../shared/tags'
 import { MIN_TRIM_MS } from '../../shared/trim'
 import type { Trim } from '../../shared/trim'
@@ -11,7 +12,7 @@ export interface Cut {
 
 export type CutSide = keyof Cut
 
-/** "m:ss,mmm", or "h:mm:ss,mmm" from one hour. `compact` drops trailing zeros, keeping one decimal. */
+/** "m:ss,mmm" ("m:ss.mmm" in English), or "h:mm:ss,mmm" from one hour. `compact` drops trailing zeros, keeping one decimal. */
 export function formatTime(ms: number, { compact = false } = {}): string {
   const total = Math.max(0, Math.round(ms))
   const hours = Math.floor(total / 3_600_000)
@@ -20,7 +21,8 @@ export function formatTime(ms: number, { compact = false } = {}): string {
   let fraction = String(total % 1000).padStart(3, '0')
   if (compact) fraction = fraction.replace(/(?<=.)0+$/, '')
   const clock = hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}` : String(minutes)
-  return `${clock}:${seconds},${fraction}`
+  // The decimal mark of the language
+  return `${clock}:${seconds}${formatNumber(0.5).charAt(1)}${fraction}`
 }
 
 /** Reads "h:mm:ss", "m:ss" or plain seconds, with "," or "." before the fraction. */
@@ -45,7 +47,7 @@ export function parseBpm(text: string): number | null | undefined {
 /** The tempo in `text` times `factor`, written the same way; null when there is none or it leaves the valid range. */
 export function scaleBpm(text: string, factor: number): string | null {
   const scaled = (parseBpm(text) ?? NaN) * factor
-  return scaled >= MIN_BPM && scaled <= MAX_BPM ? scaled.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : null
+  return scaled >= MIN_BPM && scaled <= MAX_BPM ? formatNumber(scaled, { maximumFractionDigits: 2 }) : null
 }
 
 /** The stored cut inside a file of this length; the whole file if too little would be left. */
@@ -79,10 +81,10 @@ export function addTags(
 ): { tags: string[] } | { error: string } {
   const added = normalizeTags(text.split(','), known).filter((tag) => !hasTag({ tags: current }, tag))
   if (added.some((tag) => tag.length > TAG_MAX_LENGTH)) {
-    return { error: `Cada tag pode ter no máximo ${TAG_MAX_LENGTH} caracteres.` }
+    return { error: t('editor.tagLength', { max: TAG_MAX_LENGTH }) }
   }
   if (current.length + added.length > MAX_TAGS) {
-    return { error: `Cada som pode ter no máximo ${MAX_TAGS} tags.` }
+    return { error: t('editor.tagCount', { max: MAX_TAGS }) }
   }
   return { tags: [...current, ...added] }
 }

@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom'
 import { PiDownloadSimpleFill, PiWarningFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { findCompatibleMusic, harmonyLabel, relateKeys } from '../../shared/harmony'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { listTags } from '../../shared/tags'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import { currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
@@ -19,7 +21,7 @@ import { useAnalysisStore } from './analysis.store'
 import { useImportStore } from './import.store'
 import { useRelinkStore } from './relink.store'
 import { useRowWindow } from './useRowWindow'
-import { NO_FILTERS, TYPE_LABELS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf } from './sounds'
+import { NO_FILTERS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf, typeLabel } from './sounds'
 import './library.css'
 import './relink.css'
 
@@ -32,6 +34,7 @@ const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
  * changed or deleted. When one is moved, the Keeper points to where it is now.
  */
 export default function LibraryPage({ status }: { status: HTMLElement | null }) {
+  const locale = useLocale()
   const { assets, assetsStatus, loadAssets, checkFiles, removeAsset } = useAudioStore()
   const { busy, summary, error: relinkError, relinkOne, relinkFolder, closeSummary, dismissError } = useRelinkStore()
   const analyzing = useAnalysisStore(
@@ -56,9 +59,9 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   const searchRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
 
-  const sorted = useMemo(() => sortByTitle(assets), [assets])
+  const sorted = useMemo(() => sortByTitle(assets, locale), [assets, locale])
   // The set first: this runs on every step of a volume, and most tags repeat
-  const tags = useMemo(() => listTags([{ tags: [...new Set(assets.flatMap(tagsOf))] }]), [assets])
+  const tags = useMemo(() => listTags([{ tags: [...new Set(assets.flatMap(tagsOf))] }], locale), [assets, locale])
   // The last sound with a tag may lose it, and then the filter has nothing to say
   const tag = filters.tag !== null && tags.includes(filters.tag) ? filters.tag : null
   const active = { ...filters, tag }
@@ -130,7 +133,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     } catch (cause) {
       console.error('[Library]', cause)
       AssetPlayer.setVolume(asset.id, currentVolume(asset))
-      setError(`Não foi possível salvar o volume de "${asset.title}". Tente de novo.`)
+      setError(t('library.volumeNotSaved', { title: asset.title }))
     }
   }, [])
 
@@ -170,7 +173,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   }
 
   const isFiltered = matched !== null || query !== '' || filters.type !== 'all' || tag !== null
-  const count = isFiltered ? `${visible.length} de ${countSounds(assets.length)}` : countSounds(assets.length)
+  const count = isFiltered ? t('library.countFiltered', { shown: visible.length, total: countSounds(assets.length) }) : countSounds(assets.length)
 
   return (
     <>
@@ -186,7 +189,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
         {status && createPortal(
           <p className="hint numeric" role="status">
             {assets.length > 0 && count}
-            {analyzing > 0 && `, analisando ${analyzing}…`}
+            {analyzing > 0 && t('library.analyzingCount', { count: analyzing })}
           </p>,
           status
         )}
@@ -238,11 +241,10 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
             <div className="message is-warning library-notice">
               <PiWarningFill aria-hidden="true" />
               <p role="status">
-                {countSounds(missingIds.size)} com arquivo não encontrado. O que você ajustou{' '}
-                {missingIds.size === 1 ? 'nele' : 'neles'} continua guardado.
+                {t(missingIds.size === 1 ? 'library.missingNotice_one' : 'library.missingNotice_other', { count: missingIds.size })}
               </p>
               <button type="button" disabled={busy !== null} onClick={() => void relinkFolder()}>
-                {busy === 'folder' ? 'Procurando…' : 'Localizar pasta'}
+                {busy === 'folder' ? t('library.searching') : t('library.findFolder')}
               </button>
             </div>
           )}
@@ -260,21 +262,21 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
 
           {assetsStatus === 'error' && (
             <div className="message is-error library-notice" role="alert">
-              <p>Não foi possível ler a biblioteca. Seus sons não aparecem, mas isso não quer dizer que foram apagados.</p>
-              <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
+              <p>{t('library.loadFailed')}</p>
+              <button type="button" onClick={() => void loadAssets()}>{t('common.retry')}</button>
             </div>
           )}
 
           {isEmpty && (
             <div className="empty-state">
-              <h3>Nenhum som ainda</h3>
+              <h3>{t('library.emptyTitle')}</h3>
               <p>
-                <strong>Música</strong> e <strong>Ambiente</strong> tocam em repetição, ao fundo. <strong>Efeito</strong> e{' '}
-                <strong>Voz</strong> tocam uma vez, na hora em que você dispara.
+                <strong>{typeLabel('music')}</strong> {t('library.and')} <strong>{typeLabel('ambience')}</strong> {t('library.emptyLoops')}{' '}
+                <strong>{typeLabel('sfx')}</strong> {t('library.and')} <strong>{typeLabel('voice')}</strong> {t('library.emptyOnce')}
               </p>
-              <p>Escolha o tipo acima e traga os arquivos. Aqui você corta, ajusta o volume e põe tags.</p>
+              <p>{t('library.emptyHow')}</p>
               <button type="button" className="is-primary" disabled={progress !== null} onClick={() => fileRef.current?.click()}>
-                Importar os primeiros sons
+                {t('library.importFirst')}
               </button>
             </div>
           )}
@@ -282,10 +284,10 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
           {assets.length > 0 && (matched ? (
             <div key={matched.id} className="library-filters">
               <p className="library-matched">
-                Combinam com <strong>{matched.title}</strong> ({harmonyLabel(matched)})
+                {t('library.matching')} <strong>{matched.title}</strong> ({harmonyLabel(matched)})
               </p>
               {/* The button that opened this list may not be on it */}
-              <button type="button" autoFocus onClick={() => reveal(matched)}>Voltar a todos os sons</button>
+              <button type="button" autoFocus onClick={() => reveal(matched)}>{t('library.backToAll')}</button>
             </div>
           ) : (
             <SoundFilterBar filters={active} tags={tags} searchRef={searchRef} onChange={changeFilters} />
@@ -295,12 +297,12 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
             <div className="empty-state">
               {matched ? (
                 <>
-                  <p>Nenhuma outra música da biblioteca combina com esta.</p>
-                  <p className="hint">Combinam as de mesmo tom, tom relativo ou a uma quinta, com BPM próximo.</p>
+                  <p>{t('library.noMatches')}</p>
+                  <p className="hint">{t('library.matchRule')}</p>
                 </>
               ) : (
                 <>
-                  <p>Nenhum som encontrado com essa busca e esses filtros.</p>
+                  <p>{t('library.noResults')}</p>
                   <button
                     type="button"
                     onClick={() => {
@@ -308,14 +310,14 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
                       searchRef.current?.focus()
                     }}
                   >
-                    Limpar busca e filtros
+                    {t('library.clearFilters')}
                   </button>
                 </>
               )}
             </div>
           )}
 
-          <ul className="library-list" ref={listRef} aria-label="Sons" hidden={visible.length === 0} onFocus={rows.onFocus}>
+          <ul className="library-list" ref={listRef} aria-label={t('library.list')} hidden={visible.length === 0} onFocus={rows.onFocus}>
             {rows.slots.map(({ index, gap }) => {
               const asset = visible[index]
               return (
@@ -343,12 +345,12 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
               <div>
                 <PiDownloadSimpleFill aria-hidden="true" />
                 {progress ? (
-                  <p>Espere a importação atual terminar</p>
+                  <p>{t('library.waitImport')}</p>
                 ) : (
                   <>
-                    <p>Solte para importar como {TYPE_LABELS[importType]}</p>
+                    <p>{t('library.dropAs', { type: typeLabel(importType) })}</p>
                     <p className="hint">
-                      {isEffect(importType) ? 'Até 10 minutos cada arquivo.' : 'O arquivo original não é alterado.'}
+                      {isEffect(importType) ? t('library.dropLimit') : t('library.originalKept')}
                     </p>
                   </>
                 )}

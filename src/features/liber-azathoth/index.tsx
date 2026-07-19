@@ -2,6 +2,8 @@ import { useState, useSyncExternalStore } from 'react'
 import type { ComponentType, KeyboardEvent } from 'react'
 import { PiWarningFill } from 'react-icons/pi'
 import { NativeSounds } from '../../audio/NativeSounds'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import NativeSoundsPage from '../native-sounds'
 import VoiceStudio from '../voice-studio'
 import LibraryPage from './LibraryPage'
@@ -9,14 +11,15 @@ import './tabs.css'
 
 type TabId = 'library' | 'native' | 'voices'
 
-const TABS: { id: TabId; label: string; Page: ComponentType<{ status: HTMLElement | null }> }[] = [
-  { id: 'library', label: 'Biblioteca', Page: LibraryPage },
-  { id: 'native', label: 'Efeitos Nativos', Page: NativeSoundsPage },
-  { id: 'voices', label: 'Criador de Vozes', Page: VoiceStudio }
+const TABS: { id: TabId; label: 'library.tabs' | 'library.tabNative' | 'library.tabVoices'; Page: ComponentType<{ status: HTMLElement | null }> }[] = [
+  { id: 'library', label: 'library.tabs', Page: LibraryPage },
+  { id: 'native', label: 'library.tabNative', Page: NativeSoundsPage },
+  { id: 'voices', label: 'library.tabVoices', Page: VoiceStudio }
 ]
 
 /** Liber Azathoth — every sound of the app: the ones that the Keeper brings, the ones that it makes, and the voices. */
 export default function LiberAzathoth() {
+  useLocale()
   const [tab, setTab] = useState<TabId>('library')
   /** Where the open page says its count, beside the tabs. */
   const [status, setStatus] = useState<HTMLElement | null>(null)
@@ -47,8 +50,8 @@ export default function LiberAzathoth() {
               tabIndex={tab === id ? 0 : -1}
               onClick={() => setTab(id)}
             >
-              {id === 'native' && hasProblems && <PiWarningFill className="liber-warning" role="img" aria-label="Atenção:" />}
-              {label}
+              {id === 'native' && hasProblems && <PiWarningFill className="liber-warning" role="img" aria-label={t('library.tabWarning')} />}
+              {t(label)}
             </button>
           ))}
         </div>

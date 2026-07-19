@@ -1,15 +1,15 @@
+import { getLocale, t } from '../../shared/i18n'
+import type { Locale } from '../../shared/i18n'
 import { hasTag } from '../../shared/tags'
 import { isTrimmed } from '../../shared/trim'
 import type { Trim } from '../../shared/trim'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import { formatTime } from './editor'
 
-export const TYPE_LABELS: Record<AssetType, string> = {
-  music: 'Música',
-  ambience: 'Ambiente',
-  sfx: 'Efeito',
-  voice: 'Voz'
-}
+/** In the order of the screens. */
+export const ASSET_TYPES: readonly AssetType[] = ['music', 'ambience', 'sfx', 'voice']
+
+export const typeLabel = (type: AssetType): string => t(`library.type.${type}`)
 
 export interface SoundFilters {
   query: string
@@ -48,35 +48,38 @@ export function filterSounds(assets: readonly Asset[], { query, type, tag }: Sou
   })
 }
 
-const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
-
-export function sortByTitle(assets: readonly Asset[]): Asset[] {
+export function sortByTitle(assets: readonly Asset[], locale: Locale = getLocale()): Asset[] {
+  const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
   return [...assets].sort((a, b) => collator.compare(a.title, b.title) || a.id - b.id)
 }
 
 export function countSounds(count: number): string {
-  return count === 1 ? '1 som' : `${count} sons`
+  // Without grouping: "2000 sons", not "2.000 sons"
+  return t(count === 1 ? 'library.sounds_one' : 'library.sounds_other', { count })
 }
 
 /** "a, b, c e mais 4", so that a large import does not fill the screen. */
 export function listNames(names: readonly string[], shown = 3): string {
   const rest = names.length - shown
-  return names.slice(0, shown).join(', ') + (rest > 0 ? ` e mais ${rest}` : '')
+  const list = names.slice(0, shown).join(', ')
+  return rest > 0 ? t('library.andMore', { names: list, count: rest }) : list
 }
 
 export function cutLabel({ start_ms, end_ms }: Trim): string {
   const time = (ms: number) => formatTime(ms, { compact: true })
-  return `Corte: ${time(start_ms)} ${end_ms === null ? 'até o fim' : `a ${time(end_ms)}`}`
+  return end_ms === null
+    ? t('library.cutToEnd', { start: time(start_ms) })
+    : t('library.cutRange', { start: time(start_ms), end: time(end_ms) })
 }
 
 /** What the Keeper set on this sound and cannot get back after removing it. */
 export function describeLosses(asset: Asset): string[] {
   const tags = tagsOf(asset)
   return [
-    isTrimmed(asset) && 'o corte',
-    asset.volume !== 1 && `o volume (${Math.round(asset.volume * 100)}%)`,
-    asset.bpm !== null && 'o BPM',
-    asset.key !== null && 'o tom',
-    tags.length > 0 && `as tags (${tags.join(', ')})`
+    isTrimmed(asset) && t('library.lossCut'),
+    asset.volume !== 1 && t('library.lossVolume', { percent: Math.round(asset.volume * 100) }),
+    asset.bpm !== null && t('library.lossBpm'),
+    asset.key !== null && t('library.lossKey'),
+    tags.length > 0 && t('library.lossTags', { tags: tags.join(', ') })
   ].filter((loss) => loss !== false)
 }

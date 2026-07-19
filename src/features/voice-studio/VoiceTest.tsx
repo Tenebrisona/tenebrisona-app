@@ -3,6 +3,8 @@ import { PiMicrophoneFill, PiMicrophoneSlashFill, PiPlayFill, PiRecordFill, PiSt
 import { VoiceModulator } from '../../audio/VoiceModulator'
 import type { VoiceState } from '../../audio/VoiceModulator'
 import { TAKE_SECONDS } from '../../audio/voice-take'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import Meter from './Meter'
 
 const readInput = () => VoiceModulator.readInputDb()
@@ -11,21 +13,22 @@ const readOutput = () => VoiceModulator.readOutputLufs()
 /** One line, always there, so that nothing below moves. */
 function describe({ mic, take }: VoiceState): { text: string; isProblem?: boolean } {
   if (mic === 'failed') {
-    return { text: 'O microfone não abriu ou foi desligado. Confira se ele está conectado e liberado no Windows.', isProblem: true }
+    return { text: t('voiceStudio.micFailed'), isProblem: true }
   }
-  if (take === 'recording') return { text: `Fale agora. O microfone fecha sozinho em ${TAKE_SECONDS} segundos.` }
-  if (mic === 'on') return { text: 'A voz sai transformada pelas caixas. Se apitar, use fones ou grave um trecho.' }
+  if (take === 'recording') return { text: t('voiceStudio.recording', { seconds: TAKE_SECONDS }) }
+  if (mic === 'on') return { text: t('voiceStudio.micOn') }
   switch (take) {
-    case 'preparing': return { text: 'Preparando a gravação…' }
-    case 'playing': return { text: 'A gravação repete com o microfone fechado. Mexa nos controles e ouça a diferença.' }
-    case 'stopped': return { text: 'A gravação some ao sair daqui. Ela não vai para o disco.' }
-    case 'silent': return { text: 'Não chegou som do microfone. Confira o dispositivo de entrada no Windows e grave de novo.', isProblem: true }
-    case 'failed': return { text: 'Não foi possível gravar. Tente de novo.', isProblem: true }
-    default: return { text: 'Fale ao vivo ou grave um trecho para ouvir esta voz.' }
+    case 'preparing': return { text: t('voiceStudio.preparing') }
+    case 'playing': return { text: t('voiceStudio.playing') }
+    case 'stopped': return { text: t('voiceStudio.stopped') }
+    case 'silent': return { text: t('voiceStudio.silent'), isProblem: true }
+    case 'failed': return { text: t('voiceStudio.recordFailed'), isProblem: true }
+    default: return { text: t('voiceStudio.idle') }
   }
 }
 
 export default function VoiceTest() {
+  useLocale()
   const state = useSyncExternalStore(VoiceModulator.subscribe, VoiceModulator.getState)
   const { mic, take } = state
   const isRecording = take === 'recording'
@@ -39,7 +42,7 @@ export default function VoiceTest() {
   const canPlay = hasTake && mic !== 'on' && mic !== 'starting'
 
   return (
-    <section className="studio-test" aria-label="Testar a voz">
+    <section className="studio-test" aria-label={t('voiceStudio.test')}>
       <div className="studio-test-buttons">
         <button
           type="button"
@@ -49,7 +52,7 @@ export default function VoiceTest() {
           onClick={() => canTalk && (isLive ? VoiceModulator.stop() : void VoiceModulator.start())}
         >
           {isLive ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
-          {isLive ? 'Microfone aberto' : 'Falar ao vivo'}
+          {isLive ? t('voiceStudio.micOpen') : t('voiceStudio.speakLive')}
         </button>
         <button
           type="button"
@@ -58,7 +61,7 @@ export default function VoiceTest() {
           onClick={() => canRecord && (isRecording ? VoiceModulator.finishTake() : void VoiceModulator.recordTake())}
         >
           {isRecording ? <PiStopFill aria-hidden="true" /> : <PiRecordFill aria-hidden="true" />}
-          {isRecording ? 'Terminar gravação' : `Gravar ${TAKE_SECONDS} segundos`}
+          {isRecording ? t('voiceStudio.endRecording') : t('voiceStudio.record', { seconds: TAKE_SECONDS })}
         </button>
         <button
           type="button"
@@ -67,12 +70,12 @@ export default function VoiceTest() {
           onClick={() => canPlay && (isPlaying ? VoiceModulator.stopTake() : VoiceModulator.playTake())}
         >
           {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-          {isPlaying ? 'Parar gravação' : 'Ouvir gravação'}
+          {isPlaying ? t('voiceStudio.stopPlayback') : t('voiceStudio.play')}
         </button>
       </div>
       <div className="studio-meters">
-        <Meter label="Entrada" read={readInput} isOn={mic === 'on'} unit="dB" min={-65} max={-10} />
-        <Meter label="Saída" read={readOutput} isOn={isLive || isPlaying} unit="LUFS" min={-45} max={-5} />
+        <Meter label={t('voiceStudio.input')} read={readInput} isOn={mic === 'on'} unit="dB" min={-65} max={-10} />
+        <Meter label={t('voiceStudio.output')} read={readOutput} isOn={isLive || isPlaying} unit="LUFS" min={-45} max={-5} />
       </div>
       <p className={isProblem ? 'studio-problem' : 'hint'} role="status">{text}</p>
     </section>

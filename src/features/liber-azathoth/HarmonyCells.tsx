@@ -1,17 +1,12 @@
 import { PiMusicNotesFill, PiWaveformBold } from 'react-icons/pi'
 import { keyLabel } from '../../shared/harmony'
+import { formatNumber, t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import type { Asset } from '../../shared/types/investigation.types'
 import { useAnalysisStore } from './analysis.store'
 
 /** Under this, the estimate is shown as a doubt. */
 const CERTAIN = 0.5
-
-const STATUS_TEXT = {
-  queued: 'Na fila para analisar',
-  analyzing: 'Analisando BPM e tom…',
-  'too-long': 'Mais de 10 minutos: preencha BPM e tom em Editar',
-  failed: 'A análise falhou'
-}
 
 type HarmonyCellsProps = {
   asset: Asset
@@ -20,6 +15,7 @@ type HarmonyCellsProps = {
 
 /** Tempo and key of a music or ambience, one per column, or why both are missing. */
 export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
+  useLocale()
   const state = useAnalysisStore((s) => s.states[asset.id])
   const enqueue = useAnalysisStore((s) => s.enqueue)
   const { bpm, key, title } = asset
@@ -29,12 +25,12 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
     const canAnalyze = !state || state.status === 'failed'
     return (
       <div className="library-wide-cell">
-        {state && <span>{state.status === 'done' ? 'Sem pulso nem tom claro' : STATUS_TEXT[state.status]}</span>}
+        {state && <span>{state.status === 'done' ? t('library.noPulseNoKey') : t(`library.analysis.${state.status}`)}</span>}
         {canAnalyze && (
           <button
             type="button"
             className="is-quiet"
-            aria-label={`Analisar ${title}`}
+            aria-label={t('library.analyzeOf', { title })}
             onClick={(e) => {
               // This button is about to become a status
               e.currentTarget.closest('[data-sound]')?.querySelector<HTMLElement>('.library-row-actions button')?.focus()
@@ -42,7 +38,7 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
             }}
           >
             <PiWaveformBold aria-hidden="true" />
-            Analisar BPM e tom
+            {t('library.analyze')}
           </button>
         )}
       </div>
@@ -53,18 +49,18 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
   return (
     <>
       <div className="library-bpm">
-        {isUnsure(result?.tempo) && <span>incerto</span>}
-        {bpm !== null && <span className="badge numeric">{bpm.toLocaleString('pt-BR')} BPM</span>}
-        {bpm === null && result && <span>sem pulso</span>}
+        {isUnsure(result?.tempo) && <span>{t('library.unsure')}</span>}
+        {bpm !== null && <span className="badge numeric">{formatNumber(bpm)} BPM</span>}
+        {bpm === null && result && <span>{t('library.noPulse')}</span>}
       </div>
       <div className="library-key">
-        {key === null && result && <span>sem tom claro</span>}
+        {key === null && result && <span>{t('library.noKey')}</span>}
         {key !== null && (asset.type === 'music' ? (
           <button
             type="button"
             className="is-quiet"
-            aria-label={`${keyLabel(key)}: ver músicas que combinam com ${title}`}
-            title="Ver músicas que combinam"
+            aria-label={t('library.seeMatchesOf', { key: keyLabel(key), title })}
+            title={t('library.seeMatches')}
             onClick={() => onMatch(asset)}
           >
             <span className="badge">{keyLabel(key)} <PiMusicNotesFill aria-hidden="true" /></span>
@@ -72,7 +68,7 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
         ) : (
           <span className="badge">{keyLabel(key)}</span>
         ))}
-        {isUnsure(result?.key) && <span>incerto</span>}
+        {isUnsure(result?.key) && <span>{t('library.unsure')}</span>}
       </div>
     </>
   )

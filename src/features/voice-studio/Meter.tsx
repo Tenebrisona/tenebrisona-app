@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { formatNumber, t } from '../../shared/i18n'
 
 type MeterProps = {
   label: string
@@ -17,8 +18,6 @@ const NUMBER_EVERY_MS = 250
 const AVERAGE_READINGS = 12
 /** The pauses do not count: they are this much under the speech. */
 const PAUSE_DB = 10
-
-const number = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 })
 
 /** Average of the readings, by power, without the pauses. */
 function average(readings: readonly number[]): number {
@@ -50,7 +49,7 @@ export default function Meter({ label, read, isOn, unit, min, max }: MeterProps)
         readings.push(db)
         if (readings.length > AVERAGE_READINGS) readings.shift()
         const mean = average(readings)
-        valueNode.textContent = mean > min ? `${number.format(mean)} ${unit}` : 'silêncio'
+        valueNode.textContent = mean > min ? `${formatNumber(mean, { maximumFractionDigits: 0 })} ${unit}` : t('voiceStudio.silence')
       }
       frame = requestAnimationFrame(draw)
     })
