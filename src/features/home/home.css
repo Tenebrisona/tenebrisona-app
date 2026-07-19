@@ -223,9 +223,9 @@
   }
 }
 
-@container stage (min-width: 100rem) {
+@container stage (min-width: 116rem) {
   .home-resume {
-    max-width: 26rem;
+    max-width: 23rem;
   }
 }
 
