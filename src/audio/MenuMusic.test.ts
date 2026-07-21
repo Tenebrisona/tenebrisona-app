@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeBuffer, FakeBufferSource, FakeGain, levelBetween } from './testing/fake-audio-context'
+import { FakeAnalyser, FakeBuffer, FakeBufferSource, FakeGain, levelBetween } from './testing/fake-audio-context'
 import { MENU_MUSIC_URL } from '../shared/local-audio'
 
 const DURATION = 20
@@ -275,4 +275,18 @@ it('changes its own volume with a ramp, and leaves the others alone', async () =
   expect(loudness()).toBeCloseTo(0.8)
   expect(audio.level('ambientBus')).toBe(1)
   expect((master() as FakeGain).gain.value).toBe(1)
+})
+
+it('tells how loud it is, whatever its volume, and nothing when it is quiet', async () => {
+  expect(music.getLevel()).toBe(0)
+  music.setVolume(0.1)
+  await play()
+  const meter = audio.ctx.nodes.find((node) => node instanceof FakeAnalyser && node.outputs.size === 0) as FakeAnalyser
+  meter.heard = 0.11
+  expect(music.getLevel()).toBeCloseTo(0.5)
+  meter.heard = 1
+  expect(music.getLevel()).toBe(1)
+  music.setWanted(false)
+  audio.advance(5)
+  expect(music.getLevel()).toBe(0)
 })
