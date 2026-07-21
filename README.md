@@ -49,7 +49,7 @@ Efeitos e vozes podem ter até 10 minutos; músicas e ambientes não têm limite
 | `npm run lint` | Roda o ESLint |
 | `npm run test` | Roda os testes uma vez |
 | `npx vitest run caminho/do/arquivo.test.ts` | Roda um teste só |
-| `npm run e2e` | Testa o app de verdade, em uma pasta de dados temporária e sem som. Feche o `npm run dev` antes, ou use outra porta |
+| `npm run e2e` | Testa o app de verdade, em pastas de dados temporárias, sem som e com várias suítes ao mesmo tempo. Pode ficar com o `npm run dev` aberto |
 | `node e2e/screens.mjs <pasta>` | Captura todas as telas em 800x600 e 1280x720, e as principais em 1920x1080. Rode `npm run transpile:electron` antes |
 | `npm run build` | Checa os tipos da interface e gera o bundle em `dist-react/` |
 | `npm run transpile:electron` | Compila `electron/` para `dist-electron/` |
