@@ -80,7 +80,9 @@
 - Soltar o botão de Forçar a Rolagem mantém o suspense; os botões, o sinal no cabeçalho ou "Parar tudo" encerram.
 - O Ao Vivo não tem botão de saída: sai-se pelo Preparo, para um clique perdido não encerrar a sessão.
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
-- O clarão do letreiro e a névoa da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
+- O eclipse, os selos e o letreiro da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
+- A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
+- O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`).
 
 ## Para você decidir
 

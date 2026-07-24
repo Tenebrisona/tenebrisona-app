@@ -194,7 +194,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
-- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. O console usa Game Icons (`react-icons/gi`), de 1.75 a 2.25rem conforme a janela; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
+- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos usam Game Icons (`react-icons/gi`), a 40% do tamanho do selo; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 ### Movimento
 De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
@@ -208,18 +208,25 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 - **Não** use cor crua no CSS de uma tela.
 
 ### Exceções aprovadas da tela inicial
-**Teclas físicas** (o console e os quatro cantos da tela inicial; nunca dentro de um módulo). Cada tecla tem face, filete de luz por dentro e um chanfro de `--key-depth` embaixo, no tom mais escuro do mesmo material. Ao clicar, ela desce o que o chanfro mede. A sombra continua neutra.
+Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` e `src/features/home`. Nunca dentro de um módulo.
 
-| Tecla | Material |
-|---|---|
-| Investigações | bronze escuro, `--key-hero` |
-| Liber Azathoth | petróleo, `--key-depths` |
-| Configurações e cantos | couro, `--key-leather` |
-| Sair | vinho, `--key-quit`; nunca `--live` |
+**A cena.** Uma queda entre estrelas até algo enorme que as esconde: um olho se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando e com uma opção apontada, e a luz acompanha o volume da música do menu.
 
-O movimento das teclas pode passar um pouco do ponto e voltar, até 300 ms. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
+**Selos** (`seal.tsx`), no lugar de botões comuns: um portal escuro num círculo de runas inventadas, cada opção com a sua figura e a sua luz. O eclipse toma a mesma cor.
 
-Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/keeper-console` e `src/features/home`:
-- o clarão do letreiro (`background-clip: text`) é uma luz que passa, não texto com gradiente: as letras são osso sólido;
-- a névoa que oscila é fundo sem conteúdo e para com movimento reduzido ou módulo aberto.
-- as cordas do console e o brilho discreto dos ícones respondem ao cursor e ao foco, e as cores deles (como as da névoa) ficam no próprio componente, porque não servem a mais nada.
+| Selo | Figura | Luz |
+|---|---|---|
+| Investigações | estrela de sete pontas | âmbar, `--aura-lantern` |
+| Liber Azathoth | estrela de oito pontas | verde-água, `--aura-depths` |
+| Configurações | três órbitas | violeta, `--aura-astral` |
+| Sair | dois arcos que não se tocam | brasa, `--aura-dusk`; nunca `--live` |
+
+- Adormecido, o selo é traço de latão. Com o cursor, o foco, ligado ou aberto, a figura se traça de luz; ao clicar, ele cede e solta um anel.
+- O alvo é o botão inteiro, com nome escrito embaixo, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
+- O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
+
+**O título** é osso com luz do eclipse em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. No "o" mora um olho, que segue o cursor. De tempos em tempos, um clarão passa pelas letras.
+
+**A onda sonora** sob cada opção é uma corda reta em silêncio, que soa com o cursor e com o foco.
+
+As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
