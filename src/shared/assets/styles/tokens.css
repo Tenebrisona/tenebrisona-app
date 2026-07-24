@@ -55,16 +55,11 @@
   /* Deu certo; também one-shot, ao lado do bronze das campanhas */
   --success: #8fbcae;
 
-  /* Teclas do console: a face e o chanfro de baixo, que some quando a tecla afunda. Só na tela inicial e no console */
-  --key-hero: #644320;
-  --key-hero-base: #38240f;
-  --key-depths: #1c3b39;
-  --key-depths-base: #0c1f1e;
-  --key-leather: #3d3125;
-  --key-leather-base: #1c1510;
-  --key-quit: #57231a;
-  --key-quit-base: #2a0f0a;
-  --key-depth: 4px;
+  /* A luz de cada selo da tela inicial e do console, irmã da que o eclipse ganha ao apontá-lo. Só para eles */
+  --aura-lantern: #e8b866;
+  --aura-depths: #5fd3ac;
+  --aura-astral: #b3a9ee;
+  --aura-dusk: #ea7a5c;
 
   /* Letras */
   --font-title: 'AonCariCeltic', serif;

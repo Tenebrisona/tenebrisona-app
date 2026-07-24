@@ -44,11 +44,11 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-it('ends the opening once, after about three seconds', () => {
+it('ends the opening once, after nine seconds', () => {
   const { onIntroEnd } = attach(new Scene())
-  play(2.8)
+  play(8.5)
   expect(onIntroEnd).not.toHaveBeenCalled()
-  play(5)
+  play(3)
   expect(onIntroEnd).toHaveBeenCalledTimes(1)
 })
 
@@ -57,11 +57,11 @@ it('hurries to the end when skipped, and has a short version', () => {
   const { onIntroEnd } = attach(skipped)
   play(0.5)
   skipped.skipIntro()
-  play(0.4)
+  play(1.2)
   expect(onIntroEnd).toHaveBeenCalledTimes(1)
 
   const quick = attach(new Scene({ isQuick: true }))
-  play(0.8)
+  play(1.2)
   expect(quick.onIntroEnd).toHaveBeenCalledTimes(1)
 })
 
@@ -69,7 +69,7 @@ it('shows the settled picture without any loop when motion is reduced', () => {
   const scene = new Scene()
   const { onIntroEnd } = attach(scene, true)
   expect(onIntroEnd).toHaveBeenCalledTimes(1)
-  expect(scene.frame.intro).toMatchObject({ ink: 1, title: 1, dock: 1 })
+  expect(scene.frame.intro).toMatchObject({ corona: 1, title: 1, dock: 1, iris: 0 })
   expect(requests.size + listeners.size).toBe(0)
 })
 
@@ -120,7 +120,7 @@ it('can switch between full and reduced while running, and cleans up', () => {
   expect(requests.size + listeners.size).toBe(0)
 })
 
-it('pushes the oil where the free background is clicked, and nowhere else', () => {
+it('bends the space where the free background is clicked, and nowhere else', () => {
   const scene = new Scene({ isQuick: true })
   const { detach } = attach(scene)
   const click = (closest: () => unknown = () => null, button = 0) =>
@@ -136,13 +136,44 @@ it('pushes the oil where the free background is clicked, and nowhere else', () =
 
   click()
   expect(pulses()).toHaveLength(1)
-  expect(pulses()[0]).toMatchObject({ age: 0, y: -0 })
-  // 800x600: half of the width over the diagonal
-  expect(pulses()[0].x).toBeCloseTo(0.4)
+  expect(pulses()[0]).toMatchObject({ age: 0 })
+  // 800x600, in heights of the window from the center of the eclipse
+  expect(pulses()[0].x).toBeCloseTo(0.667)
+  expect(pulses()[0].y).toBeCloseTo(-0.14)
 
   scene.setCovered(true)
   click()
   expect(pulses(), 'under a module').toHaveLength(1)
   detach()
   expect(listeners.size).toBe(0)
+})
+
+it('never shows the eye in a hurried opening, and opens it later, by itself and with an option', () => {
+  const scene = new Scene({ isQuick: true })
+  attach(scene)
+  play(0.5)
+  expect(scene.frame.intro.iris).toBe(0)
+  play(4)
+  expect(scene.frame.iris).toBeLessThan(0.01)
+  scene.setMood('depths')
+  play(4)
+  expect(scene.frame.iris).toBeGreaterThan(0.4)
+  scene.setMood('calm')
+  let widest = 0
+  for (let i = 0; i < 40; i++) {
+    play(1)
+    if (i > 5) widest = Math.max(widest, scene.frame.iris)
+  }
+  expect(widest).toBeGreaterThan(0.6)
+})
+
+it('follows the level of the music', () => {
+  const scene = new Scene({ isQuick: true })
+  attach(scene)
+  scene.setPulse(() => 0.8)
+  play(1)
+  expect(scene.frame.pulse).toBeCloseTo(0.8)
+  scene.setPulse(() => 0)
+  play(1)
+  expect(scene.frame.pulse).toBeCloseTo(0)
 })

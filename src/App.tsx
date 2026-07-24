@@ -8,6 +8,7 @@ import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import { t } from './shared/i18n';
 import { useLocale } from './shared/i18n/use-locale.ts';
+import Epigraph from './features/home/Epigraph.tsx';
 import FilmGrain from './features/home/FilmGrain.tsx';
 import HomeCorners from './features/home/HomeCorners.tsx';
 import { pickInvestigation } from './features/home/resume.ts';
@@ -24,6 +25,7 @@ import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
 import { VoiceDucking } from './audio/VoiceDucking.ts';
 import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.store.ts';
@@ -39,22 +41,25 @@ import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
-  GiMagnifyingGlass,
-  GiSecretBook,
-  GiGearHammer,
-  GiWoodenDoor
+  GiAstrolabe,
+  GiEvilBook,
+  GiMagicPortal,
+  GiMagnifyingGlass
 } from 'react-icons/gi';
 import { PiStopFill } from 'react-icons/pi';
 import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
 
-const MOODS: Record<string, Mood> = {
+/** A luz de cada opção: a do seu selo e a que o eclipse ganha com ela. */
+const MOODS = {
   investigations: 'lantern',
   library: 'depths',
-  settings: 'ember',
-  quit: 'calm',
-};
+  settings: 'astral',
+  quit: 'dusk',
+} as const satisfies Record<string, Mood>;
+
+const moodOf = (id: string | null): Mood => (MOODS as Record<string, Mood>)[id ?? ''] ?? 'calm';
 
 // A abertura completa toca uma vez por janela; recarregar a página usa a versão curta
 const INTRO_SEEN_KEY = 'intro-seen';
@@ -81,8 +86,6 @@ function App() {
   const hasGrain = useMenuStore((s) => s.analogGrainEnabled);
   const isSoundMissing = useAudioStore((s) => s.assets.some(({ missing_flag }) => missing_flag === 1));
   const hasNativeProblem = useSyncExternalStore(NativeSounds.subscribeProblems, () => NativeSounds.getProblems().size > 0);
-  // Configurações abre no começo ou nos créditos
-  const [settingsFocus, setSettingsFocus] = useState<'credits' | null>(null);
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
@@ -120,9 +123,11 @@ function App() {
     };
   }, [scene, isReduced]);
 
-  const openModule = (id: ModuleId, { opener = `console-${id}`, focus = null }: { opener?: string; focus?: 'credits' | null } = {}) => {
+  // O eclipse pulsa com a música do menu
+  useEffect(() => scene.setPulse(MenuMusic.getLevel), [scene]);
+
+  const openModule = (id: ModuleId, opener = `console-${id}`) => {
     openerId.current = opener;
-    setSettingsFocus(focus);
     setActiveModule(id);
   };
 
@@ -135,7 +140,7 @@ function App() {
       useMythosStore.getState().dispatch({ type: 'reset' });
       useInvestigationStore.getState().setActive(resume);
     }
-    openModule('investigations', { opener: 'home-continue' });
+    openModule('investigations', 'home-continue');
     return 'opened';
   };
 
@@ -239,18 +244,20 @@ function App() {
   const consoleItems: ConsoleItemData[] = [
     {
       id: 'investigations',
+      aura: MOODS.investigations,
       icon: <GiMagnifyingGlass />,
       iconEffect: 'lens',
-      tone: 'hero',
+      figure: 'heptagram',
       label: t('home.investigations'),
       description: t('home.investigationsHint'),
       onClick: () => openModule('investigations'),
     },
     {
       id: 'library',
-      icon: <GiSecretBook />,
-      iconEffect: 'clasp',
-      tone: 'depths',
+      aura: MOODS.library,
+      icon: <GiEvilBook />,
+      iconEffect: 'cover',
+      figure: 'octagram',
       label: t('home.library'),
       description: t('home.libraryHint'),
       alert: isSoundMissing ? t('home.libraryMissing') : hasNativeProblem ? t('home.libraryProblem') : null,
@@ -258,19 +265,22 @@ function App() {
     },
     {
       id: 'settings',
-      icon: <GiGearHammer />,
-      iconEffect: 'gear',
-      tone: 'leather',
+      aura: MOODS.settings,
+      icon: <GiAstrolabe />,
+      iconEffect: 'dial',
+      figure: 'orbits',
       label: t('home.settings'),
       description: t('home.settingsHint'),
       onClick: () => openModule('settings'),
     },
     {
       id: 'quit',
-      icon: <GiWoodenDoor />,
-      iconEffect: 'door',
-      tone: 'quit',
+      aura: MOODS.quit,
+      icon: <GiMagicPortal />,
+      iconEffect: 'vortex',
+      figure: 'gate',
       label: t('home.quit'),
+      description: t('home.quitHint'),
       isHomeOnly: true,
       onClick: () => void window.api.quitApp(),
     },
@@ -279,10 +289,10 @@ function App() {
   const isMainMenu = activeModule === null;
 
   // Nos módulos, a cor do fundo acompanha o que está aberto
-  const setHighlight = (id: string | null) => scene.setMood(MOODS[id ?? activeModule ?? ''] ?? 'calm');
+  const setHighlight = (id: string | null) => scene.setMood(moodOf(id ?? activeModule));
 
   useEffect(() => {
-    scene.setMood(MOODS[activeModule ?? ''] ?? 'calm');
+    scene.setMood(moodOf(activeModule));
   }, [scene, activeModule]);
 
   // Todo módulo cobre o fundo, então ele para e deixa a GPU livre
@@ -294,7 +304,7 @@ function App() {
     const previous = previousModule.current;
     previousModule.current = activeModule;
     if (activeModule === null) {
-      // O canto que abriu pode ter dado lugar a outro, como "Pronto para investigar" a "Continuar"
+      // O "Continuar" que abriu some quando a investigação deixa de existir
       if (previous) (document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`))?.focus();
     } else if (!panelRef.current?.contains(document.activeElement)) {
       panelRef.current?.focus();
@@ -310,6 +320,7 @@ function App() {
       onDrop={(e) => e.preventDefault()}
     >
       <Abyss scene={scene} isCovered={!isMainMenu} onEngineChange={setEngine} />
+      {isMainMenu && isIntroPlaying && <Epigraph scene={scene} />}
       {isMainMenu && hasGrain && <FilmGrain />}
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 
@@ -348,7 +359,6 @@ function App() {
             transition={{ duration: isReduced ? 0 : 0.55, ease: [0.3, 0, 0.2, 1] }}
           >
             <TitleLogo scene={scene} isReduced={isReduced} />
-            <div className="abyss-mist-front" />
           </motion.main>
         )}
       </AnimatePresence>
@@ -376,7 +386,7 @@ function App() {
               ))}
               {activeModule === 'library' && <Library />}
               {activeModule === 'settings' && (
-                <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} focus={settingsFocus} />
+                <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} />
               )}
             </main>
           </motion.div>
@@ -413,8 +423,6 @@ function App() {
           resume={resume}
           isInert={isIntroPlaying}
           onContinue={continueInvestigation}
-          onOpenInvestigations={() => openModule('investigations', { opener: 'home-ready' })}
-          onOpenCredits={() => openModule('settings', { opener: 'home-credits', focus: 'credits' })}
         />
       )}
       </div>

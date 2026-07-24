@@ -252,6 +252,8 @@ async function connect(child, { width = 1280, height = 720, isInstalled } = {}) 
     .catch((error) => {
       throw new Error([error.message, ...problems, ...output].join('\n'), { cause: error.cause })
     })
+  // Any key hurries the opening, which is long and longer still without a GPU
+  await evaluate(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })))
 
   /** Finds a visible control by its accessible name, inside an optional container. */
   const locate = (name, within = 'body') =>
