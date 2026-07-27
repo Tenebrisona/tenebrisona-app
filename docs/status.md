@@ -73,7 +73,7 @@
 
 ## Fase 8 (tela inicial, idioma e testes)
 
-- [x] Tela inicial com teclas físicas e quatro cantos: versão e novidades, continuar a última investigação, idioma, música e créditos. Conferida em 800x600, 1280x720 e 1920x1080, nos dois idiomas (`e2e/home.e2e.mjs`)
+- [x] Tela inicial com abertura cinematográfica, eclipse, selos rúnicos e cantos: versão e novidades, continuar a última investigação, música e tradução. Conferida em 800x600, 1280x720 e 1920x1080, nos dois idiomas (`e2e/home.e2e.mjs`)
 - [x] Português e inglês em todo o app, nos diálogos do sistema e na exportação; a troca é imediata. Um teste garante as mesmas chaves e parâmetros nos dois (`src/shared/i18n/`)
 - [x] Música do menu em loop, com volume próprio. Silêncio exato no Liber, na sessão e com uma investigação aberta atrás do menu (`e2e/menu-music.e2e.mjs`). O arquivo não está no Git: `resources/audio/README.md`
 - [x] Sair pelo menu salva antes de fechar; links externos só os da lista de `src/shared/external-links.ts`
