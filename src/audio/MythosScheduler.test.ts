@@ -6,6 +6,7 @@ import { FakeLibrary } from './testing/fake-media'
 import type { FakeSource } from './testing/fake-audio-context'
 import type { MythosLevel } from '../shared/types/audio.types'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 let audio: LoadedAudio
 let scheduler: typeof import('./MythosScheduler').MythosScheduler
@@ -169,6 +170,7 @@ describe('vacuum', () => {
     const line = (id: number): Asset => {
       library.files.set(id, { duration: 60 })
       return {
+  ...NEW_ASSET,
         id, type: 'voice', title: `Line ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
         start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
       }

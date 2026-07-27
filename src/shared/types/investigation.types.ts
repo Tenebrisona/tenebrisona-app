@@ -1,4 +1,5 @@
 import type { MythosLevel } from './audio.types.js'
+import type { AssetSound } from '../asset-sound.js'
 import type { MusicalKey } from '../harmony.js'
 import type { Mind } from './sanity.types.js'
 
@@ -53,7 +54,19 @@ export interface AssetCredit {
   author: string
 }
 
-export interface Asset {
+/** Where a cover came from. The last two have no image, and are not looked for again. */
+export const COVER_SOURCES = ['embedded', 'folder', 'web', 'upload', 'none', 'removed'] as const
+export type CoverSource = (typeof COVER_SOURCES)[number]
+
+/** Who made an image that came from the internet. */
+export interface CoverCredit {
+  title: string
+  author: string
+  license: string
+  source_url: string
+}
+
+export interface Asset extends AssetSound {
   id: number
   title: string
   file_path: string | null
@@ -73,6 +86,13 @@ export interface Asset {
   file_size: number | null
   /** Null for a sound that did not come in a pack. */
   credit: AssetCredit | null
+  /** 1 for what only serves the sounds of the app: it stays out of the library and of the campaigns. */
+  is_native_only: 0 | 1
+  /** Name of the image in the folder of covers. It changes with the image. */
+  cover_file: string | null
+  /** Null until someone looks for a cover. */
+  cover_source: CoverSource | null
+  cover_credit: CoverCredit | null
 }
 
 export const PLAYLIST_MODES = ['loop', 'oneshot'] as const

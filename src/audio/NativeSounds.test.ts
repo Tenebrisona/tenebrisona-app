@@ -9,6 +9,7 @@ import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../sha
 import type { Asset } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
 import type { SessionSoundState } from './SessionAudio'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 const CALM: SessionSoundState = {
   threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
@@ -45,6 +46,7 @@ async function change(id: NativeSoundId, { dsp_params, ...data }: NativeSoundUpd
 function addFile(id: number, duration: number, data: Partial<Asset> = {}): void {
   library.files.set(id, { duration })
   assets = [...assets, {
+  ...NEW_ASSET,
     id, type: 'sfx', title: `File ${id}`, file_path: `${id}.wav`, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null,
     bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, ...data
   }]
@@ -347,12 +349,12 @@ it('raises the tension of a file as it does with the heart, and keeps the place 
   await useFile('push.tension_loop', 1)
   session.enter(CALM)
   session.apply({ ...CALM, isPushing: true })
-  audio.advance(12.5)
+  audio.advance(6.5)
   const level = () => levelBetween(files('madnessBus')[0], audio.bus.madnessBus)
-  expect(level()).toBeCloseTo(0.675, 2)
+  expect(level()).toBeCloseTo(0.85, 2)
   await change('push.tension_loop', { volume: 0.5 })
   audio.advance(0.1)
-  expect(level()).toBeCloseTo(0.34, 2)
+  expect(level()).toBeCloseTo(0.426, 2)
   audio.advance(13)
   expect(level()).toBeCloseTo(0.5)
 })

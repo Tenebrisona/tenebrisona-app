@@ -5,6 +5,8 @@ import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../sha
 import type { Asset } from '../shared/types/investigation.types'
 import type { PackImportResult } from '../shared/types/ipc'
 import { useAudioStore } from './audio.store'
+// The app only opens this store, and both read their configuration with the library
+import './psychological.store'
 
 interface NativeSoundsState {
   /** Every slot, in the order of the screens. */

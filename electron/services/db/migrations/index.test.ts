@@ -3,8 +3,14 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { DEFAULT_ASSET_SOUND } from '../../../../src/shared/asset-sound.js'
 import { backupPath, openDatabase } from '../open.js'
 import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
+
+/** What the later versions add to an asset. */
+const NEW_COLUMNS = {
+  missing_flag: 0, file_size: null, is_native_only: 0, cover_file: null, cover_source: null, cover_credit_json: null, ...DEFAULT_ASSET_SOUND
+}
 
 /** A database as version 5 of the schema left it, before the notes column. */
 function createOldDatabase(): Database.Database {
@@ -34,7 +40,7 @@ it('adds tags without changing the existing assets', () => {
   const before = db.prepare('SELECT * FROM assets').all() as object[]
   runMigrations(db)
   expect(before).toHaveLength(1)
-  expect(db.prepare('SELECT * FROM assets').all()).toEqual(before.map((row) => ({ ...row, missing_flag: 0, file_size: null })))
+  expect(db.prepare('SELECT * FROM assets').all()).toEqual(before.map((row) => ({ ...row, ...NEW_COLUMNS })))
   expect(db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
 })
 
@@ -166,7 +172,7 @@ describe.each([5, 6, 7, 8, 9, 10])('a full database of version %i', (version) =>
       const expected = before[table].map((row) => expect.objectContaining(row))
       expect(after[table], table).toEqual(expected)
     }
-    expect(after.assets).toEqual(before.assets.map((row) => ({ ...row, missing_flag: 0, file_size: null })))
+    expect(after.assets).toEqual(before.assets.map((row) => ({ ...row, ...NEW_COLUMNS })))
     expect(read(db, ['native_sound_configs', 'asset_credits', 'voice_presets']))
       .toEqual({ native_sound_configs: [], asset_credits: [], voice_presets: [] })
     expect(db.pragma('foreign_key_check')).toEqual([])
@@ -182,6 +188,75 @@ describe.each([5, 6, 7, 8, 9, 10])('a full database of version %i', (version) =>
     expect(read(again, [...tablesOf(again), '_migrations'])).toEqual(whole)
     again.close()
     expect(readdirSync(dir).filter((name) => name.includes('.bak'))).toEqual([basename(backupPath(path, version))])
+  })
+})
+
+describe('version 15, over a full database of version 14', () => {
+  let db: Database.Database
+  beforeEach(() => {
+    db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 14)
+    db.exec(`
+      INSERT INTO investigations (id, title, type) VALUES (1, 'Cairo', 'campaign');
+      INSERT INTO assets (id, title, type) VALUES
+        (1, 'Do pacote', 'ambience'), (2, 'Só no slot', 'sfx'), (3, 'Do pacote, na playlist', 'music'), (4, 'No slot e na cena', 'sfx'), (5, 'Comum', 'music');
+      INSERT INTO asset_credits SELECT id, 'Noite', 'CC0', 'https://a.b', 'Ana' FROM assets WHERE id IN (1, 3);
+      INSERT INTO playlists (id, investigation_id, name) VALUES (1, 1, 'L');
+      INSERT INTO playlist_items (playlist_id, asset_id) VALUES (1, 3);
+      INSERT INTO scenes (id, investigation_id, name) VALUES (1, 1, 'Porta');
+      INSERT INTO scene_steps (scene_id, position, kind, asset_id, level) VALUES (1, 0, 'effect', 4, NULL), (1, 1, 'level', NULL, 2);
+    `)
+  })
+  const slot = (id: string, volume: number, asset: number | null = null, params = '{}') =>
+    db.prepare('INSERT INTO native_sound_configs (slot_id, mode, custom_asset_id, volume, dsp_params_json) VALUES (?, ?, ?, ?, ?)')
+      .run(id, asset === null ? 'synthetic' : 'custom', asset, volume, params)
+  const configs = () => db.prepare('SELECT slot_id, volume, enabled FROM native_sound_configs ORDER BY slot_id').all()
+
+  it('sets apart only the sounds of the app that no campaign uses', () => {
+    slot('mythos.level2_drone', 1, 2)
+    slot('sanity.vinyl_glitch', 1, 4)
+    slot('sanity.whispers_mid', 1)
+    runMigrations(db)
+    expect(db.prepare('SELECT id FROM assets WHERE is_native_only = 1 ORDER BY id').pluck().all()).toEqual([1, 2])
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  it('turns off a loud level 1 that came from a pack', () => {
+    slot('mythos.level1_bed', 1, 1)
+    runMigrations(db)
+    expect(configs()).toEqual([{ slot_id: 'mythos.level1_bed', volume: 1, enabled: 0 }])
+  })
+
+  it.each([['quiet', 0.3, 1], ['chosen by the Keeper', 1, 2]])('leaves a level 1 that is %s', (_name, volume, asset) => {
+    slot('mythos.level1_bed', volume, asset)
+    runMigrations(db)
+    expect(configs()).toEqual([{ slot_id: 'mythos.level1_bed', volume, enabled: 1 }])
+  })
+
+  it('brings the saved defaults of a pushed roll to the new mix, and leaves what was chosen', () => {
+    slot('push.success_chord', 1, 1)
+    slot('push.fail_impact', 0.4, 1)
+    slot('push.tension_loop', 1, null, '{"start_bpm":70,"rise_seconds":25,"start_volume":0.35}')
+    runMigrations(db)
+    expect(configs()).toMatchObject([{ volume: 0.4 }, { volume: 0.65 }, { volume: 1 }])
+    const params = () => JSON.parse(db.prepare("SELECT dsp_params_json FROM native_sound_configs WHERE slot_id = 'push.tension_loop'").pluck().get() as string) as unknown
+    expect(params()).toEqual({ start_bpm: 70, rise_seconds: 13, start_volume: 0.7 })
+  })
+
+  it('survives settings that cannot be read, and keeps a tension that the Keeper chose', () => {
+    slot('push.tension_loop', 1, null, '{broken')
+    expect(() => runMigrations(db)).not.toThrow()
+    expect(db.prepare('SELECT dsp_params_json FROM native_sound_configs').pluck().all()).toEqual(['{broken'])
+  })
+
+  it('drops a sting with its file, and refuses the same one twice in a pool', () => {
+    runMigrations(db)
+    const add = db.prepare("INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('phobia', ?)")
+    add.run(2)
+    expect(() => add.run(2)).toThrow('UNIQUE')
+    db.exec('DELETE FROM assets WHERE id = 2')
+    expect(db.prepare('SELECT * FROM psychological_stingers').all()).toEqual([])
   })
 })
 

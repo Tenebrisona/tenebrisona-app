@@ -7,6 +7,8 @@ import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
 import { MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../../src/shared/harmony.js'
 import { MAX_TAGS, normalizeTags, TAG_MAX_LENGTH } from '../../../src/shared/tags.js'
+import { ASSET_SOUND_RANGES, FILTER_TYPES, RETRIGGER_MODES } from '../../../src/shared/asset-sound.js'
+import type { AssetSound } from '../../../src/shared/asset-sound.js'
 import { asId, asInteger, asNumber, asOneOf, asRecord, asText } from './validate.js'
 
 function asTrim(data: Record<string, unknown>): Trim {
@@ -25,9 +27,21 @@ function asTags(value: unknown): string[] {
   return normalizeTags(value.map((tag) => asText(tag, 'tag', TAG_MAX_LENGTH)))
 }
 
+function parseSound(data: Record<string, unknown>): Partial<AssetSound> {
+  const sound: Partial<AssetSound> = {}
+  for (const id of Object.keys(ASSET_SOUND_RANGES) as (keyof typeof ASSET_SOUND_RANGES)[]) {
+    const { min, max } = ASSET_SOUND_RANGES[id]
+    if (data[id] !== undefined) sound[id] = (id === 'fade_in_ms' || id === 'fade_out_ms' ? asInteger : asNumber)(data[id], id, min, max)
+  }
+  if (data.filter_type !== undefined) sound.filter_type = asOneOf(data.filter_type, 'filter_type', FILTER_TYPES)
+  if (data.retrigger_mode !== undefined) sound.retrigger_mode = asOneOf(data.retrigger_mode, 'retrigger_mode', RETRIGGER_MODES)
+  if (data.duck_ambient !== undefined) sound.duck_ambient = asInteger(data.duck_ambient, 'duck_ambient', 0, 1) as 0 | 1
+  return sound
+}
+
 export function parseAssetUpdate(value: unknown): AssetUpdate {
   const data = asRecord(value, 'asset')
-  const update: AssetUpdate = {}
+  const update: AssetUpdate = parseSound(data)
   if (data.title !== undefined) update.title = asText(data.title, 'title')
   if (data.type !== undefined) update.type = asOneOf(data.type, 'type', ASSET_TYPES)
   if (data.volume !== undefined) update.volume = asNumber(data.volume, 'volume', 0, 1)

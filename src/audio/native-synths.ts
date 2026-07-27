@@ -60,6 +60,22 @@ export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
     () => startWhispers(ctx, to, { sharp: true, ...whispers(param) })
   ),
   'madness.scar_whisper': (ctx, to, { param }) => startWhispers(ctx, to, whispers(param)),
+  'madness.significant_sobs': (ctx, to, { param, seconds, onEnded }) => together(onEnded,
+    (onEnded) => playSobbingWind(ctx, to, { seconds, onEnded }),
+    () => startWhispers(ctx, to, { sparse: true, ...whispers(param) })
+  ),
+  'madness.faint_collapse': (ctx, to, { param, onEnded }) => together(onEnded,
+    (onEnded) => playImpact(ctx, to, { onEnded }),
+    () => startHeartbeat(ctx, to, { bpm: param('bpm') })
+  ),
+  'madness.flee_breath': (ctx, to, { param }) => startHeartbeat(ctx, to, { bpm: param('bpm'), drive: param('drive'), breath: true }),
+  'madness.mania_pulse': (ctx, to, { param, onEnded }) => together(onEnded,
+    () => startIndustrialPulse(ctx, to, { bpm: param('bpm') }),
+    () => startWhispers(ctx, to, { sharp: true, ...whispers(param) })
+  ),
+  'psych.loss_minor': (ctx, to, { onEnded }) => playGlassShard(ctx, to, { onEnded }),
+  'psych.loss_major': (ctx, to, { onEnded }) => playImpact(ctx, to, { onEnded }),
+  'psych.loss_tension': (ctx, to, { param }) => startHeartbeat(ctx, to, { bpm: param('bpm'), breath: true }),
   'push.tension_loop': (ctx, to, { param, elapsed }) => {
     const [start, top, rise] = [param('start_bpm'), param('top_bpm'), param('rise_seconds')]
     const heart = startHeartbeat(ctx, to, { bpm: start + (top - start) * Math.min(1, elapsed / rise), breath: true })

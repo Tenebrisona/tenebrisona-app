@@ -3,6 +3,7 @@ import { FakeWorkletNode, levelBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 afterEach(() => {
   unloadAudio()
@@ -10,6 +11,7 @@ afterEach(() => {
 })
 
 const RAIN: Asset = {
+  ...NEW_ASSET,
   id: 1, type: 'ambience', title: 'Rain', file_path: 'rain.wav', spotify_uri: null, volume: 1,
   start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 }

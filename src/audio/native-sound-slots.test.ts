@@ -6,7 +6,7 @@ const slot = (id: string) => NATIVE_SOUND_SLOTS.find((item) => item.id === id)!
 
 it('describes every slot once, in a known module', () => {
   expect(NATIVE_SOUND_SLOTS.map(({ id }) => id)).toEqual(NATIVE_SOUND_IDS)
-  expect(new Set(NATIVE_SOUND_SLOTS.map(({ name }) => name)).size).toBe(18)
+  expect(new Set(NATIVE_SOUND_SLOTS.map(({ name }) => name)).size).toBe(NATIVE_SOUND_IDS.length)
   for (const { module } of NATIVE_SOUND_SLOTS) expect(NATIVE_SOUND_MODULES).toContain(module)
 })
 

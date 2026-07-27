@@ -19,6 +19,13 @@ export const NATIVE_SOUND_IDS = [
   'madness.phobia_sting',
   'madness.hysteria_voices',
   'madness.scar_whisper',
+  'madness.significant_sobs',
+  'madness.faint_collapse',
+  'madness.flee_breath',
+  'madness.mania_pulse',
+  'psych.loss_minor',
+  'psych.loss_major',
+  'psych.loss_tension',
   'push.tension_loop',
   'push.success_chord',
   'push.fail_impact'
@@ -32,7 +39,7 @@ export type NativeSoundMode = (typeof NATIVE_SOUND_MODES)[number]
 
 type ParamLabelKey =
   | 'echo' | 'bpm' | 'drive' | 'droneHz' | 'humHz' | 'mouths' | 'maxSilence' | 'skipLength' | 'skipPause' | 'walk' | 'run'
-  | 'orbit' | 'startBpm' | 'topBpm' | 'rise' | 'startVolume' | 'transpose' | 'length' | 'silence'
+  | 'orbit' | 'startBpm' | 'topBpm' | 'rise' | 'startVolume' | 'transpose' | 'length' | 'silence' | 'wobble'
 
 /** A number that the synthesizer of the slot obeys. */
 export interface NativeSoundParam {
@@ -77,10 +84,13 @@ const whispers = (mouths: number, minPause: number, maxPause: number, pause: num
   { id: 'max_pause_seconds', labelKey: 'maxSilence', min: minPause, max: maxPause, step: 0.1, default: pause, unit: 's' }
 ]
 
+/** How long the music is unsteady after a loss. Bigger losses make it longer. */
+const wobble = (value: number): NativeSoundParam =>
+  ({ id: 'wobble_seconds', labelKey: 'wobble', min: 0, max: 10, step: 0.1, default: value, unit: 's', worksWithFile: true })
+
 const loop = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ isLoop: true, volume: 1, enabled: true, params })
 const once = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ ...loop(params), isLoop: false })
 
-/** The defaults are what the synthesizers do today: without a configuration, nothing sounds different. */
 export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules>> = {
   // Level 1 was always silent, so its sound only plays after the Keeper turns it on
   'mythos.level1_bed': { ...loop([echo]), enabled: false },
@@ -106,20 +116,29 @@ export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules
   'madness.hysteria_voices': loop(whispers(2, 0.2, 10, 0.9)),
   // Cicatriz Sonora: whispers at 1%
   'madness.scar_whisper': { ...loop(whispers(2, 0.2, 10, 0.9)), volume: 0.01 },
+  'madness.significant_sobs': loop(whispers(1, 4.5, 30, 12)),
+  'madness.faint_collapse': once([bpm(44)]),
+  'madness.flee_breath': loop([bpm(180), drive(0.7)]),
+  'madness.mania_pulse': loop([bpm(150), ...whispers(2, 0.2, 10, 0.9)]),
+  'psych.loss_minor': once([wobble(2)]),
+  'psych.loss_major': once([wobble(4)]),
+  // From a traumatic loss until the Keeper decides what comes of it
+  'psych.loss_tension': loop([bpm(56)]),
   // The two ranges of speed do not meet, so the heart always speeds up
   'push.tension_loop': loop([
     { id: 'start_bpm', labelKey: 'startBpm', min: 40, max: 100, step: 1, default: 62, unit: 'bpm' },
     { id: 'top_bpm', labelKey: 'topBpm', min: 110, max: 240, step: 1, default: 170, unit: 'bpm' },
-    { id: 'rise_seconds', labelKey: 'rise', min: 3, max: 120, step: 1, default: 25, unit: 's', worksWithFile: true },
-    { id: 'start_volume', labelKey: 'startVolume', min: 0, max: 1, step: 0.05, default: 0.35, unit: '', worksWithFile: true }
+    { id: 'rise_seconds', labelKey: 'rise', min: 3, max: 120, step: 1, default: 13, unit: 's', worksWithFile: true },
+    { id: 'start_volume', labelKey: 'startVolume', min: 0, max: 1, step: 0.05, default: 0.7, unit: '', worksWithFile: true }
   ]),
-  'push.success_chord': once([
+  // The two endings are level with the top of the tension
+  'push.success_chord': { ...once([
     { id: 'transpose', labelKey: 'transpose', min: -12, max: 12, step: 1, default: 0, unit: 'st' },
     { id: 'length_seconds', labelKey: 'length', min: 2, max: 12, step: 0.5, default: 5, unit: 's' }
-  ]),
-  'push.fail_impact': once([
+  ]), volume: 0.65 },
+  'push.fail_impact': { ...once([
     { id: 'silence_seconds', labelKey: 'silence', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's', worksWithFile: true }
-  ])
+  ]), volume: 0.65 }
 }
 
 /** The configuration in use, with the defaults already filled in. */

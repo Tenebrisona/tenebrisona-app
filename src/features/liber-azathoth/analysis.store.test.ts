@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Analysis } from '../../audio/analysis/analyze'
 import type { Asset } from '../../shared/types/investigation.types'
+import { NEW_ASSET } from '../../shared/testing/new-asset'
 
 const { analyzeAsset, updateAsset } = vi.hoisted(() => ({ analyzeAsset: vi.fn(), updateAsset: vi.fn() }))
 vi.mock('../../audio/analysis/analyzeAsset', () => ({ analyzeAsset }))
@@ -12,6 +13,7 @@ const { useAudioStore } = await import('../../state/audio.store')
 const { useAnalysisStore } = await import('./analysis.store')
 
 const make = (id: number): Asset => ({
+  ...NEW_ASSET,
   id, title: `Som ${id}`, type: 'music', file_path: null, spotify_uri: null, volume: 1,
   start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 })

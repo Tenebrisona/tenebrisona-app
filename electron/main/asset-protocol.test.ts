@@ -12,7 +12,7 @@ const { protocol, connection } = vi.hoisted(() => ({
   connection: {} as { db: Database.Database }
 }))
 vi.mock('electron', () => ({
-  app: { isPackaged: false, getAppPath: () => dir },
+  app: { isPackaged: false, getAppPath: () => dir, getPath: () => dir },
   protocol: { handle: (_scheme: string, handler: Handler) => { protocol.handler = handler } }
 }))
 vi.mock('../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -48,6 +48,18 @@ it('finds nothing by a path, by an unknown id, or for an asset without a file', 
   for (const path of [`asset/${file}`, `asset/../${id}`, 'asset/99', `asset/${id}`, `other/${id}`, 'asset/']) {
     expect((await get(`tenebris-asset://${path}`)).status, path).toBe(404)
   }
+})
+
+it('serves the cover of a sound, and only an image of the folder of covers', async () => {
+  const cover = (file: string | null) => {
+    connection.db.prepare('UPDATE assets SET cover_file = ? WHERE id = ?').run(file, id)
+    return get(`tenebris-asset://cover/${id}?v=1`)
+  }
+  mkdirSync(join(dir, 'covers'))
+  for (const file of ['covers/a.png', 'covers/a.svg', 'b.png']) writeFileSync(join(dir, file), 'image')
+  const response = await cover('a.png')
+  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'image/png', 'image'])
+  for (const file of [null, 'a.svg', 'none.png', '../b.png', join(dir, 'b.png')]) expect((await cover(file)).status, String(file)).toBe(404)
 })
 
 it('serves the music of the menu when this copy has it', async () => {

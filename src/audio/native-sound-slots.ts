@@ -3,7 +3,7 @@ import { MAX_NATIVE_VOLUME, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shar
 import type { NativeSoundId, NativeSoundRules } from '../shared/native-sounds'
 import type { AudioBus } from '../shared/types/audio.types'
 
-export const NATIVE_SOUND_MODULES = ['mythos', 'sanity', 'madness', 'push'] as const
+export const NATIVE_SOUND_MODULES = ['mythos', 'sanity', 'madness', 'psych', 'push'] as const
 export type NativeSoundModule = (typeof NATIVE_SOUND_MODULES)[number]
 
 export interface NativeSoundSlot extends NativeSoundRules {
@@ -48,6 +48,13 @@ const BUSES: Record<NativeSoundId, NativeSoundSlot['bus']> = {
   'madness.phobia_sting': 'madnessBus',
   'madness.hysteria_voices': 'madnessBus',
   'madness.scar_whisper': 'madnessBus',
+  'madness.significant_sobs': 'madnessBus',
+  'madness.faint_collapse': 'madnessBus',
+  'madness.flee_breath': 'madnessBus',
+  'madness.mania_pulse': 'madnessBus',
+  'psych.loss_minor': 'madnessBus',
+  'psych.loss_major': 'madnessBus',
+  'psych.loss_tension': 'madnessBus',
   'push.tension_loop': 'madnessBus',
   'push.success_chord': 'madnessBus',
   'push.fail_impact': 'madnessBus'
