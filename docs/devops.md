@@ -28,6 +28,19 @@ docker compose --profile build-win run --rm --build build-win
 - As imagens base são fixas. Ao mudar o Node, atualize `.nvmrc` e `Dockerfile.ci` juntos; o `validate-devops.mjs` acusa a diferença.
 - O `.devcontainer/` serve para checagens e testes. A janela e o som do app são do Windows.
 
+## E2E em paralelo
+
+`npm run e2e` prepara o app uma vez e roda várias suítes ao mesmo tempo, cada uma com seu Electron, sua porta e sua pasta temporária. O log de cada uma fica em `.cache/e2e-logs/`.
+
+| Medida em 23/12/2026 (i5-9300H, 8 threads, 32 GB) | Tempo |
+|---|---|
+| Uma por vez, 23 suítes | 1.509 s |
+| 4 ao mesmo tempo, 26 suítes (3 novas) | 857 s |
+
+- A suíte `loops` levou 791 s nessa rodada e define o tempo total: mais suítes ao mesmo tempo não ajudam enquanto ela não for dividida.
+- O som é gerado em tempo real. Com o processador cheio, `loops` pode acusar buracos de milissegundos que somem quando ela roda sozinha: na rodada acima, dois testes falharam assim e passaram na repetição. Antes de investigar, rode `npm run e2e -- loops`.
+- `--retries=1` repete uma suíte que falhou e informa isso no resumo.
+
 ## GitHub Actions
 
 | Workflow | Quando | O que faz |
