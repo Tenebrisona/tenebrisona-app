@@ -11,8 +11,8 @@ const DRIFT = 0.0035
 const FALL = 0.3
 /** Turn of the whole sky around the eclipse, in radians per second. */
 const TURN = 0.0045
-/** The eclipse bends the light: a star behind it is seen around its edge. */
-const LENS = 0.56 * ECLIPSE.radius
+/** The eclipse bends the light: a star behind it is seen around its edge. In radii. */
+const LENS = 0.56
 const TINTS = ['214, 232, 236', '236, 226, 208', '158, 214, 200', '236, 190, 126']
 
 /** Place in the sky at depth 1, in heights of the window from the eclipse. */
@@ -92,6 +92,8 @@ export function createStarsRenderer(): BackgroundRenderer {
       if (intro.stars === 0) return
       const turn = dt * TURN * (1 + 8 * intro.fall)
       const speed = dt * (DRIFT + FALL * intro.fall)
+      const body = ECLIPSE.radius * intro.loom
+      const lens = (LENS * body) ** 2
       context.lineCap = 'round'
 
       for (const star of stars) {
@@ -107,7 +109,7 @@ export function createStarsRenderer(): BackgroundRenderer {
         const flatX = star.x / (0.35 + 0.65 * star.depth) - pointer.x * (0.004 + 0.022 * near)
         const flatY = star.y / (0.35 + 0.65 * star.depth) - pointer.y * (0.004 + 0.022 * near)
         const distance = Math.hypot(flatX, flatY) || 1e-3
-        const bent = 1 + (LENS * LENS) / (distance * distance)
+        const bent = 1 + lens / (distance * distance)
         const x = width / 2 + flatX * bent * height
         const y = (ECLIPSE.top + flatY * bent) * height
         if (x < -20 || x > width + 20 || y < -20 || y > height + 20) {
@@ -120,17 +122,18 @@ export function createStarsRenderer(): BackgroundRenderer {
         const twinkle = 0.72 + 0.28 * Math.sin(time * (0.5 + star.size * 0.4) + star.phase * 5)
         // The arms hide what is close to the eclipse
         const hidden = intro.arms * Math.max(0, 1 - (distance * bent - ECLIPSE.radius) / (1.5 * ECLIPSE.radius))
-        const alpha = (1 - hidden) * intro.stars * fade * twinkle * (0.55 + 0.45 * near + 0.2 * pulse)
+        const isBehind = distance * bent < body && star.depth > 0.45
+        const alpha = isBehind ? 0 : (1 - hidden) * intro.stars * fade * twinkle * (0.55 + 0.45 * near + 0.2 * pulse + 0.35 * intro.fall)
         const radius = star.size * (2.6 + 3.8 * near)
         const { last } = star
         star.last = { x, y }
         context.globalAlpha = Math.min(1, alpha)
         if (last && intro.fall > 0.02 && dt > 0) {
           context.strokeStyle = `rgba(${TINTS[star.tint]}, 0.55)`
-          context.lineWidth = radius * 0.32
+          context.lineWidth = radius * 0.36
           context.beginPath()
           // Longer than one frame of travel, as a shutter that stays open
-          context.moveTo(x - ((x - last.x) / dt) * 0.045, y - ((y - last.y) / dt) * 0.045)
+          context.moveTo(x - ((x - last.x) / dt) * 0.08, y - ((y - last.y) / dt) * 0.08)
           context.lineTo(x, y)
           context.stroke()
         }

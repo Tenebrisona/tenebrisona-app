@@ -1,6 +1,7 @@
 /**
- * The opening, as a pure function of time: a fall between the stars, something huge that
- * hides them, an eye that opens in it, and the pupil that grows until it is an eclipse.
+ * The opening, as a pure function of time: a dive between the stars towards something that
+ * hides them and comes closer, a line of light in it that opens into an eye, and the pupil
+ * that grows until it is an eclipse. Each part starts before the last one ends.
  * Every value goes from 0 to 1 unless noted.
  */
 export const INTRO_SECONDS = 9
@@ -15,11 +16,14 @@ export interface IntroPose {
   fall: number
   /** The clouds between the stars. */
   haze: number
-  epigraph: number
+  /** How close the body is: from far away to its place. Never 0. */
+  loom: number
   /** The eyelids, from a closed line to the whole circle. */
   lid: number
-  /** The iris. Comes and goes. */
+  /** The light of the iris. Comes and goes. */
   iris: number
+  /** The pupil, from a slit to the whole eye. */
+  pupil: number
   /** Where the eye looks, from -1 to 1. */
   gaze: number
   /** The light around the eclipse. */
@@ -42,13 +46,15 @@ const ramp = (t: number, start: number, end: number) => easeInOut(span(t, start,
 
 export function introPose(t: number): IntroPose {
   return {
-    stars: ramp(t, 0.2, 2.2),
-    fall: 1 - ramp(t, 1.6, ECLIPSE_AT),
-    haze: ramp(t, 1.4, 4.6),
-    epigraph: ramp(t, 0.5, 1.3) * (1 - ramp(t, 2.3, 2.9)),
-    lid: ramp(t, 3, 4.1),
-    iris: ramp(t, 2.9, 3.4) * (1 - ramp(t, 4.7, ECLIPSE_AT)),
-    gaze: -0.9 * ramp(t, 3.7, 3.95) + 1.6 * ramp(t, 4.15, 4.4) - 0.7 * ramp(t, 4.55, 4.8),
+    stars: easeOut(span(t, 0, 0.9)),
+    fall: 1 - ramp(t, 1.9, ECLIPSE_AT),
+    haze: easeOut(span(t, 0.1, 4)),
+    loom: 0.34 + 0.66 * easeInOut(span(t, 0, ECLIPSE_AT)) ** 0.8,
+    // It wakes as a line of light, holds, and only then opens
+    lid: 0.07 * ramp(t, 1.7, 2.3) + 0.93 * ramp(t, 2.5, 3.6),
+    iris: ramp(t, 1.6, 2.4) * (1 - ramp(t, 4.85, ECLIPSE_AT)),
+    pupil: ramp(t, 4.35, ECLIPSE_AT - 0.05),
+    gaze: -0.85 * ramp(t, 3.1, 3.28) + 1.5 * ramp(t, 3.62, 3.82) - 0.65 * ramp(t, 4.08, 4.24),
     corona: easeOut(span(t, ECLIPSE_AT - 0.2, 6.4)),
     arms: easeOut(span(t, ECLIPSE_AT, 8.6)),
     shock: easeOut(span(t, ECLIPSE_AT, 7.4)),

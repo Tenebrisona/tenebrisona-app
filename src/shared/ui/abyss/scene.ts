@@ -45,13 +45,19 @@ export const PULSE_STRENGTH = 2.6
 const NOT_BACKGROUND = 'button, a, input, select, textarea, label, summary, nav, section, dialog'
 /** The scene goes on for a moment while the panel comes in over it. */
 const COVER_SECONDS = 1
-/** From time to time the eclipse opens an eye, for a few seconds. */
-const GLANCE_SECONDS = 6
+/** From time to time the eclipse opens an eye, for a few seconds. It looks around first, and then at the pointer. */
+const GLANCE_SECONDS = 6.5
+const WANDER_SECONDS = 3.4
 const GLANCE_MIN_WAIT = 16
 const GLANCE_MAX_WAIT = 34
-/** How much of the iris shows in a glance, and while an option is pointed. The letters are over it. */
-const GLANCE_IRIS = 0.75
-const FOCUS_IRIS = 0.45
+/** How far the eyelids open in a glance, and while an option is pointed. The letters are over the eye. */
+const GLANCE_LID = 0.86
+const FOCUS_LID = 0.72
+/** An eye is never still: it jumps, rests, and jumps again. How far, from -1 to 1, and how long it rests. */
+const SACCADE = 0.05
+const WANDER = 0.42
+const REST_MIN = 0.35
+const REST_MAX = 1.3
 
 /** What every layer draws from. The same object is reused in all frames. */
 export interface SceneFrame {
@@ -68,8 +74,12 @@ export interface SceneFrame {
   palette: Palette
   /** 0 to 1: how much the scene concentrates on a highlighted option. */
   focus: number
-  /** 0 to 1: how open the eye is, in the opening or later. */
+  /** 0 to 1: the eyelids, from closed, when there is only the eclipse, to the whole eye. */
+  lid: number
+  /** 0 to 1: the light of the iris. */
   iris: number
+  /** 0 to 1: the pupil, from a slit to the whole eye. */
+  pupil: number
   /** Where it looks, from -1 to 1 on each axis (y down). */
   gaze: { x: number; y: number }
   /** 0 to 1: how loud the music of the menu is now. */
@@ -112,7 +122,9 @@ export class Scene {
     ripples: Array.from({ length: RIPPLE_COUNT }, () => ({ x: 0, y: 0, age: RIPPLE_LIFETIME, strength: 0 })),
     palette: clonePalette(PALETTES.calm),
     focus: 0,
+    lid: 0,
     iris: 0,
+    pupil: 0,
     gaze: { x: 0, y: 0 },
     pulse: 0
   }
@@ -125,6 +137,9 @@ export class Scene {
   private introRate = 1
   private readLevel: () => number = () => 0
   private nextGlance = Infinity
+  /** What the eye looks at instead of the pointer, as an option chosen with the keyboard. */
+  private attention: { x: number; y: number } | null = null
+  private saccade = { x: 0, y: 0, until: 0 }
   private isIntroDone = false
   private isAttached = false
   /** Seconds since something covered the scene; null while it is visible. */
@@ -186,6 +201,11 @@ export class Scene {
     this.mood = mood
   }
 
+  /** A point of the window for the eye to look at, in pixels, or null to go back to the pointer. */
+  lookAt(point: { x: number; y: number } | null): void {
+    this.attention = point && { x: (point.x / window.innerWidth) * 2 - 1, y: (point.y / window.innerHeight) * 2 - 1 }
+  }
+
   skipIntro(): void {
     if (this.introRate > 1) return
     this.introTime = Math.max(this.introTime, ECLIPSE_AT)
@@ -203,7 +223,7 @@ export class Scene {
     this.introTime = INTRO_SECONDS
     frame.intro = introPose(INTRO_SECONDS)
     frame.dt = 0
-    frame.focus = frame.iris = frame.pulse = 0
+    frame.focus = frame.lid = frame.iris = frame.pupil = frame.pulse = 0
     frame.gaze.x = frame.gaze.y = 0
     frame.pointer.x = frame.pointer.y = 0
     frame.palette = clonePalette(PALETTES.calm)
@@ -255,20 +275,36 @@ export class Scene {
     this.nextGlance = this.frame.time + GLANCE_MIN_WAIT + Math.random() * (GLANCE_MAX_WAIT - GLANCE_MIN_WAIT)
   }
 
-  /** In the opening it follows the timeline. Later it wakes by itself, or when an option is pointed, and looks at the pointer. */
+  /** In the opening it follows the timeline. Later it wakes by itself, or when an option is pointed, and looks at it. */
   private stepEye(dt: number): void {
-    const { frame } = this
+    const { frame, saccade } = this
     if (!this.isIntroDone) {
+      frame.lid = frame.intro.lid
       frame.iris = frame.intro.iris
+      frame.pupil = frame.intro.pupil
       frame.gaze.x = frame.intro.gaze
       return
     }
     const glancing = frame.time - this.nextGlance
     if (glancing > GLANCE_SECONDS) this.planGlance()
-    const glance = glancing > 0 ? GLANCE_IRIS : 0
-    frame.iris = approach(frame.iris, Math.max(glance, frame.focus * FOCUS_IRIS), dt, 0.9)
-    frame.gaze.x = approach(frame.gaze.x, this.target.x, dt, 0.25)
-    frame.gaze.y = approach(frame.gaze.y, this.target.y, dt, 0.25)
+    const isGlancing = glancing > 0 && glancing <= GLANCE_SECONDS
+    const open = Math.max(isGlancing ? GLANCE_LID : 0, frame.focus * FOCUS_LID)
+    // The light goes out before the eyelids close, so that the eclipse is black again without an edge
+    frame.iris = approach(frame.iris, open > 0.02 ? 0.35 + 0.65 * open : 0, dt, 0.3)
+    frame.lid = approach(frame.lid, open, dt, open > frame.lid ? 0.42 : 0.6)
+    // The pupil that ate the eye in the opening is a slit again once nobody sees it
+    if (frame.iris < 0.02) frame.pupil = 0
+
+    const isWandering = isGlancing && glancing < WANDER_SECONDS && !this.attention && frame.focus < 0.1
+    if (frame.time > saccade.until) {
+      const reach = isWandering ? WANDER : SACCADE
+      saccade.x = (Math.random() * 2 - 1) * reach
+      saccade.y = (Math.random() * 2 - 1) * reach * 0.5
+      saccade.until = frame.time + REST_MIN + Math.random() * (REST_MAX - REST_MIN)
+    }
+    const goal = isWandering ? { x: 0, y: 0 } : this.attention ?? this.target
+    frame.gaze.x = approach(frame.gaze.x, goal.x + saccade.x, dt, isWandering ? 0.05 : 0.12)
+    frame.gaze.y = approach(frame.gaze.y, goal.y + saccade.y, dt, isWandering ? 0.05 : 0.12)
   }
 
   private stepPalette(dt: number): void {
