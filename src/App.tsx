@@ -8,7 +8,6 @@ import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import { t } from './shared/i18n';
 import { useLocale } from './shared/i18n/use-locale.ts';
-import Epigraph from './features/home/Epigraph.tsx';
 import FilmGrain from './features/home/FilmGrain.tsx';
 import HomeCorners from './features/home/HomeCorners.tsx';
 import { pickInvestigation } from './features/home/resume.ts';
@@ -320,7 +319,6 @@ function App() {
       onDrop={(e) => e.preventDefault()}
     >
       <Abyss scene={scene} isCovered={!isMainMenu} onEngineChange={setEngine} />
-      {isMainMenu && isIntroPlaying && <Epigraph scene={scene} />}
       {isMainMenu && hasGrain && <FilmGrain />}
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 

@@ -1,5 +1,4 @@
 export const home = {
-  epigraph: 'Quando as estrelas estiverem certas…',
   console: 'Console do Guardião',
   investigations: 'Investigações',
   investigationsHint: 'Campanhas e one-shots',

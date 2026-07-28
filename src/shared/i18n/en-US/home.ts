@@ -2,7 +2,6 @@ import type { MessagesLike } from '../types.js'
 import type { home as base } from '../pt-BR/home.js'
 
 export const home = {
-  epigraph: 'When the stars are right…',
   console: 'Keeper’s console',
   investigations: 'Investigations',
   investigationsHint: 'Campaigns and one-shots',
