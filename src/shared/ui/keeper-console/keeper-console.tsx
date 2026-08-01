@@ -15,6 +15,8 @@ export type ConsoleItemData = {
   iconEffect: 'lens' | 'cover' | 'dial' | 'vortex';
   /** O desenho do selo, um para cada opção. */
   figure: SealFigure;
+  /** A principal: o aro dela é mais nobre, do mesmo tamanho dos outros. */
+  isLead?: boolean;
   /** A luz do selo. */
   aura: Mood;
   label: string;
@@ -59,8 +61,22 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
     if (e.currentTarget.matches(':focus-visible')) onHighlight(id);
   };
 
+  /** O cursor e o foco podem estar em selos diferentes: quando um sai, vale o outro. */
+  const release = (button: HTMLButtonElement, other: ':hover' | ':focus-visible') => {
+    const left = button.parentElement?.querySelector(`.console-item${other}`);
+    onHighlight(left ? left.id.replace('console-', '') : null);
+  };
+
   return (
     <nav className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`} aria-label={t('home.console')} onKeyDown={moveFocus}>
+      {isMain && (
+        // O arco graduado em que os selos estão presos, como num planetário de latão
+        <svg className="console-arc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 2Q50 22 100 2" />
+          <path className="is-degrees" d="M0 5Q50 25 100 5" />
+          <path className="is-thin" d="M0 8Q50 28 100 8" />
+        </svg>
+      )}
       {items.filter(({ isHomeOnly }) => isMain || !isHomeOnly).map((item, index) => (
         <motion.button
           key={item.id}
@@ -73,9 +89,9 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
           style={{ '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties}
           onClick={item.onClick}
           onPointerEnter={() => onHighlight(item.id)}
-          onPointerLeave={() => onHighlight(null)}
+          onPointerLeave={(e) => release(e.currentTarget, ':focus-visible')}
           onFocus={(e) => handleFocus(e, item.id)}
-          onBlur={() => onHighlight(null)}
+          onBlur={(e) => release(e.currentTarget, ':hover')}
           aria-label={isMain ? undefined : [item.label, item.alert].filter(Boolean).join('. ')}
           aria-current={item.id === activeId ? 'page' : undefined}
         >
@@ -83,6 +99,7 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
             figure={item.figure}
             icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
             isSmall={!isMain}
+            isLead={item.isLead}
             badge={item.alert && <span className="console-alert">!</span>}
           />
           {isMain && (

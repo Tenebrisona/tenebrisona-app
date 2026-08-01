@@ -247,6 +247,7 @@ function App() {
       icon: <GiMagnifyingGlass />,
       iconEffect: 'lens',
       figure: 'heptagram',
+      isLead: true,
       label: t('home.investigations'),
       description: t('home.investigationsHint'),
       onClick: () => openModule('investigations'),
