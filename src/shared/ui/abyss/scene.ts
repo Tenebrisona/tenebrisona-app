@@ -51,8 +51,8 @@ const WANDER_SECONDS = 3.4
 const GLANCE_MIN_WAIT = 16
 const GLANCE_MAX_WAIT = 34
 /** How far the eyelids open in a glance, and while an option is pointed. The letters are over the eye. */
-const GLANCE_LID = 0.86
-const FOCUS_LID = 0.72
+const GLANCE_LID = 0.95
+const FOCUS_LID = 0.88
 /** An eye is never still: it jumps, rests, and jumps again. How far, from -1 to 1, and how long it rests. */
 const SACCADE = 0.05
 const WANDER = 0.42
