@@ -31,10 +31,18 @@ function insanityOf(phase: MindPhase): Insanity | undefined {
   return 'insanity' in phase ? phase.insanity : undefined
 }
 
+/** A fifth of the day's Sanity, compared in integers to avoid rounding. */
+const hasLostFifthOfDay = ({ dayStart, dayLoss }: Pick<Mind, 'dayStart' | 'dayLoss'>) => dayLoss > 0 && dayLoss * 5 >= dayStart
+
+/** 5 or more at once, the loss that completes a fifth of the day, or the one that takes the last point. */
+export function isTraumaticLoss(before: Mind, amount: number): boolean {
+  const after = { dayStart: before.dayStart, dayLoss: before.dayLoss + amount }
+  return amount >= INT_CHECK_LOSS || amount >= before.sanity || (hasLostFifthOfDay(after) && !hasLostFifthOfDay(before))
+}
+
 function phaseAfterLoss(mind: Mind, sanity: number, dayLoss: number, amount: number): MindPhase {
   if (sanity === 0) return { name: 'permanent' }
-  // A fifth of the day's Sanity, compared in integers to avoid rounding.
-  if (dayLoss * 5 >= mind.dayStart) {
+  if (hasLostFifthOfDay({ dayStart: mind.dayStart, dayLoss })) {
     return { name: 'bout_due', insanity: { type: 'indefinite' } }
   }
   if (mind.phase.name === 'latent') return { name: 'bout_due', insanity: mind.phase.insanity }
