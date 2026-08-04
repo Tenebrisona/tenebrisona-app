@@ -212,7 +212,9 @@ Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shar
 
 **A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde: uma fresta de luz, um olho que se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
 
-O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; pálpebras com espessura, que fazem sombra no globo; e um brilho úmido, que anda menos do que a pupila. As pálpebras são curvas que se movem, nunca um desenho achatado.
+O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; e um brilho úmido, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: curvas que se movem e fazem sombra no globo, sem pele, dobra nem contorno forte.
+
+Os tentáculos são silhuetas escuras contra a luz: só um fio aceso nas bordas e o lábio das ventosas, mais fortes perto do eclipse.
 
 **Selos** (`seal.tsx`), no lugar de botões comuns: um medalhão, com aro de latão fundido, graduado e iluminado de cima, e um prato côncavo de obsidiana com runas inventadas. Cada opção tem a sua figura e a sua luz. O eclipse toma a mesma cor.
 
@@ -227,12 +229,10 @@ O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas
 - Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
 - Investigações é a principal: o aro dela tem um segundo filete e quatro pontas, sem ser maior que os outros.
 - Os quatro ficam presos num arco graduado de latão, que some nas pontas. Uma sombra sem borda atrás deles garante a leitura do texto.
-- Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo.
-- O alvo é o botão inteiro, com nome escrito embaixo, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
+- Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo. Só o Continuar não tem placa: o texto fica solto, com sombra.
+- O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
 **O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. No "o" mora um olho, numa cavidade escura: entreaberto em repouso, ele segue o cursor e se abre com o do eclipse. De tempos em tempos, um clarão passa pelas letras.
-
-**A onda sonora** sob cada opção é uma corda reta em silêncio, que soa com o cursor e com o foco.
 
 As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
