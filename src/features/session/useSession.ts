@@ -3,20 +3,22 @@ import { SessionAudio } from '../../audio/SessionAudio'
 import type { SessionSoundState } from '../../audio/SessionAudio'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
-import { activeBouts, hasGroupScar, silentBouts } from '../../state/group-sanity'
+import { activeBouts, hasGroupScar, silentBouts, undecidedMinds } from '../../state/group-sanity'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { groupEvents, tensionEvents } from './recorder'
 import { closeInterrupted } from './session-mode'
 import type { RecordedEvent } from './recorder'
 
 function soundState(): SessionSoundState {
-  const { investigators, groupThreshold } = useInvestigatorsStore.getState()
+  const { investigators, groupThreshold, losses } = useInvestigatorsStore.getState()
   const { level, isVacuum, isPushing, lastPush } = useMythosStore.getState()
   return {
     threshold: groupThreshold,
     isScarred: hasGroupScar(investigators),
     bouts: activeBouts(investigators),
     silentBouts: silentBouts(investigators),
+    losses,
+    undecided: undecidedMinds(investigators),
     level,
     isVacuum,
     isPushing,
