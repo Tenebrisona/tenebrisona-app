@@ -217,9 +217,10 @@ test('Ctrl+Z gives the music back at once, not as a slow recovery', async () => 
     music.connect(new GainNode(AudioEngine.ctx, { gain: 0.2 })).connect(AudioEngine.bus.ambientBus)
     music.start()
     window.stopMusic = () => music.stop()
-    // The abyss also whispers, louder than what is left of the music
+    // The abyss also whispers, and the loss strikes and leaves a tension, louder than what is left of the music
     const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
-    NativeSounds.configure([{ ...NativeSounds.config('sanity.whispers_panic'), enabled: false }], [])
+    NativeSounds.configure(['sanity.whispers_panic', 'psych.loss_major', 'psych.loss_tension']
+      .map((id) => ({ ...NativeSounds.config(id), enabled: false })), [])
   })
   const threshold = () => app.evaluate(async () =>
     (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().groupThreshold)

@@ -166,7 +166,7 @@ test('leaving is quick', async () => {
   await assertSilent(2)
 })
 
-test('every bout has a sound that ends by itself, and gives the music back', async () => {
+test('every bout has a sound, and gives the music back when it ends', async () => {
   await lab('music', 0.2)
   await lab('enter')
   await sleep(1500)
@@ -188,12 +188,19 @@ test('every bout has a sound that ends by itself, and gives the music back', asy
   }
 })
 
-test('a bout stops without the Keeper, after its seconds', async () => {
-  await lab('music', 0)
-  await lab('set', { bouts: [[1, { kind: 'violence', rounds: 1 }]] })
-  assert.ok((await listen(3)).peak > 0.1)
-  await assertSilent(8)
+test('a bout lasts until the Keeper ends it, but its blow does not', async () => {
+  await lab('music', 0.2)
+  const music = await listen(1)
+  await lab('set', { bouts: [[1, { kind: 'amnesia', rounds: 1 }]] })
+  assert.ok((await listen(3)).bout > 0.005)
+  // The blow takes 8 s, the next sting comes from 12 s on, and the meter looks 0.7 s back
+  await sleep(6000)
+  const between = await listen(1)
+  assert.equal(between.bout, 0)
+  assert.ok(between.rms < music.rms * 0.3, `the music is not held down: ${between.rms} of ${music.rms}`)
   await lab('set', { bouts: [] })
+  await lab('music', 0)
+  await assertSilent(4)
 })
 
 test('a pushed roll lowers the music, and each result ends its own way', async () => {
