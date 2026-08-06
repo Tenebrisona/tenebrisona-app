@@ -15,6 +15,7 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
   useLocale()
   const [status, setStatus] = useState<'idle' | 'removing' | 'failed'>('idle')
   const losses = describeLosses(asset)
+  const isInLibrary = asset.is_native_only === 0
 
   const confirm = async () => {
     setStatus('removing')
@@ -28,10 +29,10 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
   }
 
   return (
-    <Modal title={t('library.removeTitle')} onClose={onClose}>
+    <Modal title={t(isInLibrary ? 'library.removeTitle' : 'library.removeEffectTitle')} onClose={onClose}>
       <div className="library-editor">
         <p>
-          <strong>{asset.title}</strong> {t('library.removeBody')}
+          <strong>{asset.title}</strong> {t(isInLibrary ? 'library.removeBody' : 'library.removeEffectBody')}
         </p>
         {losses.length > 0 && <p>{t('library.removeLosses', { losses: losses.join(', ') })}</p>}
         <p className="hint">
