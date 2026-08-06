@@ -3,7 +3,7 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
-import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
+import type { Investigation, InvestigationSummary, Investigator, Asset, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetSound } from '../asset-sound.js'
@@ -60,6 +60,30 @@ export interface PackImportResult {
   /** The slots that still use the synthesizer after the import. */
   synthetic: NativeSoundId[]
 }
+
+export type AssetCover = Pick<Asset, 'cover_file' | 'cover_source' | 'cover_credit'>
+/** An image that a search found. The page never sees its address: it chooses by `id`. */
+export interface CoverCandidate {
+  id: string
+  /** Data URL. */
+  thumbnail: string
+  credit: CoverCredit
+}
+export type CoverSearchResult =
+  | { status: 'found'; candidates: CoverCandidate[] }
+  | { status: 'nothing' }
+  /** No internet, no answer in time, or too many searches. */
+  | { status: 'unavailable' }
+export type CoverUploadResult =
+  | { status: 'saved'; cover: AssetCover }
+  | { status: 'canceled' }
+  /** `message` is in the language of the interface, for the screen. */
+  | { status: 'refused'; message: string }
+export interface CoverFound {
+  asset_id: number
+  cover: AssetCover
+}
+export const COVER_QUERY_MAX_LENGTH = 100
 
 /** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'> & AssetSound> &
@@ -124,6 +148,17 @@ export interface TenebrisonaAPI {
   relinkAsset: (id: number) => Promise<RelinkResult>
   /** Asks for a folder and looks in it for every missing file, by name and size. Null if the Keeper gave up. */
   relinkAssetFolder: () => Promise<RelinkFolderResult | null>
+
+  // Covers
+  /** Only this text goes to the internet. The candidates of a search last until the next one. */
+  searchCovers: (query: string) => Promise<CoverSearchResult>
+  chooseCover: (assetId: number, candidateId: string) => Promise<AssetCover>
+  /** Asks for an image of the computer. */
+  uploadCover: (assetId: number) => Promise<CoverUploadResult>
+  /** The app does not look for another one by itself. */
+  removeCover: (assetId: number) => Promise<AssetCover>
+  /** Runs for each cover that is found while nobody waits for it. */
+  onCoverFound: (listener: (found: CoverFound) => void) => () => void
 
   // Native sounds
   /** Every slot, in the order of NATIVE_SOUND_IDS, with the defaults filled in. */

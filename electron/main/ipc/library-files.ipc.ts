@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
+import { queueMissingCovers, queueNewCover } from '../../services/cover-art.service.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
 import {
@@ -103,10 +104,16 @@ async function relinkFolder(folder: string): Promise<RelinkFolderResult> {
 }
 
 export function registerLibraryFileHandlers(): void {
-  ipcMain.handle('asset:import', (_event, data: unknown) => importAsset(data))
+  ipcMain.handle('asset:import', async (_event, data: unknown) => {
+    const result = await importAsset(data)
+    // The library may use a copy, and the image is beside the original
+    queueNewCover(result.asset.id, String(asRecord(data, 'asset').file_path))
+    return result
+  })
 
   ipcMain.handle('asset:checkFiles', async () => {
     await checkLibraryFiles()
+    queueMissingCovers()
     return AssetRepo.getAll()
   })
 
