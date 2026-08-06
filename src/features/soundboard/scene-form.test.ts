@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import type { Asset, SceneStep } from '../../shared/types/investigation.types'
-import { describeStep, describeStepBriefly, parseDelay, readDrafts, toDraft } from './scene-form'
+import type { Asset, Scene, SceneStep } from '../../shared/types/investigation.types'
+import { describeStep, describeStepBriefly, offeredSounds, parseDelay, readDrafts, toDraft } from './scene-form'
 
 const assets = [{ id: 1, title: 'Porta', type: 'sfx' }, { id: 2, title: 'Chuva', type: 'ambience' }] as Asset[]
 const STEPS: SceneStep[] = [
@@ -31,6 +31,13 @@ it('says which step has a problem', () => {
       problem: 'Passo 1: escolha o som.', at: { step: 0, field: 'asset' }
     })
   }
+})
+
+it('offers the library, and the sound of the app that an old scene already has', () => {
+  const sounds = [{ id: 1, is_native_only: 0 }, { id: 2, is_native_only: 1 }, { id: 3, is_native_only: 1 }] as Asset[]
+  const scene = { id: 1, investigation_id: 1, name: 'Velha', steps: [{ delay_ms: 0, kind: 'effect', asset_id: 3 }] } as Scene
+  expect(offeredSounds(sounds).map(({ id }) => id)).toEqual([1])
+  expect(offeredSounds(sounds, scene).map(({ id }) => id)).toEqual([1, 3])
 })
 
 it('describes each step', () => {

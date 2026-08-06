@@ -64,6 +64,21 @@ it('drops the mark of a missing sound that is imported again from where it was',
   expect(useAudioStore.getState().assets).toMatchObject([{ id: 5, volume: 0.3, missing_flag: 0 }])
 })
 
+it('brings to the library, once, a file that was only for the sounds of the app', async () => {
+  const updateAsset = vi.fn(async () => {})
+  Object.assign(window.api, { updateAsset })
+  useAudioStore.setState({ assets: [{ id: 5, title: 'Velho', type: 'sfx', volume: 0.3, is_native_only: 1 } as Asset] })
+  importAsset.mockImplementationOnce(async () => ({
+    asset: { id: 5, title: 'Velho', type: 'sfx', is_native_only: 0, bpm: null, key: null } as Asset, isNew: false
+  }))
+  await useImportStore.getState().importFiles(files('Velho.wav'), 'music')
+  expect(importAsset.mock.lastCall![0]).not.toHaveProperty('native_only')
+  expect(report()).toMatchObject({ added: [{ id: 5, type: 'music' }], repeated: [] })
+  expect(useAudioStore.getState().assets).toEqual([expect.objectContaining({ id: 5, type: 'music', volume: 0.3, is_native_only: 0 })])
+  expect(updateAsset).toHaveBeenCalledWith(5, { type: 'music' })
+  expect(enqueue).toHaveBeenCalledWith(5)
+})
+
 it('shows the progress and does not start another batch over the first one', async () => {
   const first = useImportStore.getState().importFiles(files('a.mp3', 'bb.mp3'), 'music')
   expect(useImportStore.getState().progress).toEqual({ current: 1, total: 2 })

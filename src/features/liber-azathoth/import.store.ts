@@ -7,6 +7,7 @@ import { useAnalysisStore } from './analysis.store'
 import { isEffect } from './sounds'
 
 export interface ImportReport {
+  /** Also the files that were only for the sounds of the app until now. */
   added: Asset[]
   /** Files that were already in the library. */
   repeated: Asset[]
@@ -57,16 +58,28 @@ export const useImportStore = create<ImportStore>((set, get) => ({
           type,
           file_path: window.api.getPathForFile(file)
         })
+        const { assets, addAsset, updateAsset } = useAudioStore.getState()
         if (isNew) {
           report.added.push(asset)
-          useAudioStore.getState().addAsset(asset)
+          addAsset(asset)
           if (!isEffect(asset.type)) useAnalysisStore.getState().enqueue(asset.id)
-        } else {
-          report.repeated.push(asset)
-          // Importing a missing sound again from where it was brings it back
-          const { file_path, file_size, missing_flag } = asset
-          useAudioStore.getState().updateAsset(asset.id, { file_path, file_size, missing_flag })
+          continue
         }
+        const wasNativeOnly = assets.some(({ id, is_native_only }) => id === asset.id && is_native_only === 1)
+        // Importing a missing sound again from where it was brings it back
+        const { file_path, file_size, missing_flag, is_native_only } = asset
+        updateAsset(asset.id, { file_path, file_size, missing_flag, is_native_only })
+        if (!wasNativeOnly) {
+          report.repeated.push(asset)
+          continue
+        }
+        // Until now it had the type that its slot asked for, and not one that the Keeper chose
+        if (asset.type !== type) {
+          await window.api.updateAsset(asset.id, { type })
+          updateAsset(asset.id, { type })
+        }
+        report.added.push({ ...asset, type })
+        if (!isEffect(type) && asset.bpm === null && asset.key === null) useAnalysisStore.getState().enqueue(asset.id)
       } catch (cause) {
         if (cause instanceof EffectTooLongError) report.tooLong.push(file.name)
         else {
