@@ -1,6 +1,9 @@
-/** Efeitos Nativos in the real app: the page, a pack, a file of the Keeper, and what the levels sound like with it. */
+/**
+ * Efeitos Nativos and Efeitos Psicológicos in the real app: the pages, a pack, a file of the
+ * Keeper, the stings of a bout, and what the levels sound like with it.
+ */
 import assert from 'node:assert/strict'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
@@ -16,7 +19,7 @@ before(async () => {
   app = await launchApp(join(dir, 'data'), { openFrom: choices, width: 800, height: 600 })
   await app.click('Liber Azathoth')
   await app.click('Efeitos Nativos')
-  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 18), 'the 18 slots')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 8), 'the 8 slots')
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { MythosScheduler } = await import('/src/audio/MythosScheduler.ts')
@@ -118,7 +121,7 @@ test('volume, switch and parameters are saved, and one slot goes back to the def
     const { volume, enabled, dsp_params } = await saved(DRONE)
     return volume === 0.99 && !enabled && dsp_params.pitch_hz === 37
   }, 'the changes to be saved')
-  await waitForIn('.liber-status', '1 de 18 mudados')
+  await waitForIn('.liber-status', '1 de 8 mudados')
   await pressOn('Restaurar padrão', row(DRONE))
   await waitForIn('.liber-status', 'Tudo no padrão')
   assert.equal(await focused(), 'Restaurar padrão')
@@ -193,10 +196,13 @@ test('a pack says what entered, what did not and why, and who made it', async ()
   assert.equal(await app.evaluate(() => document.querySelector('dialog[open]').scrollTop), 0)
   for (const text of ['1 item foi recusado', 'CC BY 4.0', 'Ana', 'https://freesound.org/s/1', 'Continuam com o som do app']) await waitForIn('dialog[open]', text)
   await waitForIn('dialog[open]', 'O arquivo não pôde ser aberto')
+  // The pack fills the slots of both tabs, and the summary says where each one is
+  await waitForIn('dialog[open]', 'Impacto da falha: sino Efeitos Nativos')
+  await waitForIn('dialog[open]', 'Efeitos Psicológicos: ')
   await shots('native-pack')
   await app.click('Fechar')
   await waitFor(async () => (await focused()) === 'Importar pacote', 'the focus back on the button')
-  assert.equal(await app.evaluate((row) => document.querySelector(`${row} .native-problem`).getAttribute('role'), row('push.success_chord')), 'status')
+  assert.equal(await app.evaluate((row) => document.querySelector(`${row} .native-problem p`).getAttribute('role'), row('push.success_chord')), 'status')
   await waitForIn(row('push.success_chord'), 'Som do app no lugar do arquivo')
   await waitForIn(row('push.fail_impact'), 'Arquivo: ')
   await shots('native-problem')
@@ -216,18 +222,133 @@ test('the session tells that a file did not open', async () => {
   await app.click('Efeitos Nativos')
 })
 
+const bout = (kind) => `.native-list li[data-bout="${kind}"]`
+const config = () => app.evaluate(() => window.api.getPsychologicalConfig())
+const stingersOf = async (pool) => (await config()).stingers.filter(({ pool_id }) => pool_id === pool)
+const effectOf = async (kind) => (await config()).bouts.find((item) => item.kind === kind)
+/** Moves a range from the keyboard, some steps. */
+const nudge = async (selector, key, code, times = 1) => {
+  await app.evaluate((selector) => document.querySelector(selector).focus(), selector)
+  for (let i = 0; i < times; i++) await app.press(key, key, code)
+}
+
+test('the tabs are reached with the arrows, and the psychological page has its three groups', async () => {
+  await app.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').focus())
+  await app.press('ArrowLeft', 'ArrowLeft', 37)
+  await waitFor(async () => (await focused()).endsWith('Efeitos Psicológicos'), 'the tab before')
+  assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('.native-list section > h3')].map((node) => node.textContent)),
+    ['Choques de perda', 'Limiares de distorção do grupo', 'Surtos da Tabela VII'])
+  assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('[data-bout] .bout-row')].map((node) => node.innerText.split(/\s+/).slice(1, 3).join(' '))),
+    ['1 Amnésia', '2 Deficiência', '3 Violência', '4 Paranoia', '5 Pessoa', '6 Desmaio', '7 Fuga', '8 Histeria', '9 Fobia', '10 Mania'])
+  // Four tabs, their warnings and the count, in one line
+  const lines = await app.evaluate(() => new Set([...document.querySelectorAll('.liber-tabs button')].map((node) => Math.round(node.getBoundingClientRect().top))).size)
+  assert.equal(lines, 1)
+  await shots('psychological-list')
+})
+
+test('many stings enter a bout at once, and each one is changed and removed without losing the focus', async () => {
+  const files = ['Grito', 'Riso', 'Unhas'].map((name) => join(dir, `${name}.wav`))
+  files.forEach((file, i) => writeTone(file, { seconds: 1 + i / 2, frequency: 300 + i * 50 }))
+  await app.click('Ajustes de Fobia', bout('phobia'))
+  await waitForIn(bout('phobia'), 'Nenhum ainda: toca o som do app.')
+  await app.chooseFiles(`${bout('phobia')} input[type=file]`, files)
+  await waitForIn(`${bout('phobia')} .stinger-status`, '3 stings adicionados.')
+  await waitForIn(`${bout('phobia')} .bout-row`, '3 stings')
+  await app.chooseFiles(`${bout('phobia')} input[type=file]`, files.slice(0, 1))
+  await waitForIn(`${bout('phobia')} .stinger-status`, '1 já estava na lista.')
+  await shots('psychological-stings')
+
+  await app.click('Riso: ligado', bout('phobia'))
+  await nudge(`${bout('phobia')} input[aria-label="Volume de Grito"]`, 'ArrowLeft', 37, 2)
+  await waitFor(async () => {
+    const [grito, riso] = await stingersOf('phobia')
+    return grito.volume === 0.98 && !riso.enabled
+  }, 'the changes to be saved')
+  await waitForIn(`${bout('phobia')} .bout-row`, '2 de 3 stings ligados')
+
+  // Its only use: the file would be lost, so the app asks
+  await app.click('Remover Riso', bout('phobia'))
+  await waitForIn('dialog[open]', 'nenhum outro efeito o usa')
+  await app.click('Remover som', 'dialog[open]')
+  await waitFor(async () => (await focused()) === 'Remover Unhas', 'the focus on the next sting')
+  assert.ok(!(await app.evaluate(() => window.api.getAllAssets())).some(({ title }) => title === 'Riso'))
+
+  // From the ones that the app already has. In two places, leaving one needs no question
+  await app.click('Ajustes de Trauma', row('psych.loss_major'))
+  await app.evaluate((row) => {
+    const select = document.querySelector(`${row} select[aria-label="Sons do app para Trauma"]`)
+    const { value } = [...select.options].find(({ text }) => text === 'Unhas')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }, row('psych.loss_major'))
+  await app.click('Usar este som em Trauma', row('psych.loss_major'))
+  await waitFor(async () => (await stingersOf('loss_major')).length === 1, 'the sting of the trauma')
+  await shots('psychological-shock')
+  await app.click('Remover Unhas', row('psych.loss_major'))
+  await waitFor(async () => (await stingersOf('loss_major')).length === 0, 'it to leave the trauma')
+  await waitFor(async () => (await focused()) === 'Adicionar sting a Trauma', 'the focus on what is left')
+  assert.equal((await stingersOf('phobia')).length, 2)
+})
+
+test('the soundtrack of a bout is saved, and the interval never crosses', async () => {
+  const range = (label) => `${bout('phobia')} input[aria-label="${label}"]`
+  await nudge(range('Volume da trilha'), 'ArrowLeft', 37)
+  await nudge(range('Abafamento'), 'Home', 36)
+  await nudge(range('Distorção'), 'ArrowRight', 39)
+  await nudge(range('No mínimo'), 'End', 35)
+  await waitFor(async () => {
+    const { level, cutoff_hz, distortion, min_interval_s, max_interval_s } = await effectOf('phobia')
+    return level === 0.39 && cutoff_hz === 20_000 && distortion === 0.01 && min_interval_s === 30 && max_interval_s === 30
+  }, 'the changes to be saved')
+  await waitForIn(bout('phobia'), 'nada cortado')
+  await shots('psychological-mix')
+})
+
+test('a sting whose file is gone is told in its row and in the tab, and is found from there', async () => {
+  renameSync(join(dir, 'Unhas.wav'), join(dir, 'Unhas novas.wav'))
+  await app.evaluate(async () => (await import('/src/state/audio.store.ts')).useAudioStore.getState().checkFiles())
+  await waitForIn(`${bout('phobia')} .bout-row`, 'Arquivo com problema')
+  await waitFor(() => app.evaluate(() => document.querySelector('#liber-tab-psychological .liber-warning') !== null), 'the warning in the tab')
+  await shots('psychological-problem')
+  writeFileSync(choices, JSON.stringify([join(dir, 'Unhas novas.wav')]))
+  await app.click('Localizar arquivo de Unhas', bout('phobia'))
+  await waitFor(() => app.evaluate(() => document.querySelector('.stinger-list .native-problem') === null), 'the problem to go away')
+  await waitFor(async () => (await focused()) === 'Ouvir Unhas', 'the focus to stay on the sting')
+  // The editor of the library opens over the page
+  await app.click('Editar Unhas', bout('phobia'))
+  await app.waitForText('Usar o áudio inteiro')
+  await app.click('Cancelar')
+  await waitFor(async () => (await focused()) === 'Editar Unhas', 'the focus back on the button')
+})
+
+test('a bout with stings goes back to the default only after a confirmation', async () => {
+  await app.click('Restaurar padrão de Fobia', bout('phobia'))
+  await waitForIn('dialog[open]', '2 stings saem')
+  await shots('psychological-reset')
+  await app.click('Cancelar')
+  assert.equal((await stingersOf('phobia')).length, 2)
+  await app.click('Restaurar padrão de Fobia', bout('phobia'))
+  await app.click('Restaurar padrão', 'dialog[open]')
+  await waitFor(async () => (await stingersOf('phobia')).length === 0 && (await effectOf('phobia')).level === 0.4, 'the defaults')
+  await waitFor(async () => (await focused()) === 'Restaurar padrão de Fobia', 'the focus to stay')
+  // The slot of the bout is reset by its own page, and not by the one of the native sounds
+  await app.evaluate(() => window.api.updateNativeSound('madness.phobia_sting', { volume: 0.5 }))
+  await app.click('Efeitos Nativos')
+})
+
 test('everything goes back to the default only after a confirmation', async () => {
   await app.click('Restaurar todos')
-  await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
+  await waitForIn('dialog[open]', 'Restaurar todos os efeitos nativos?')
   await shots('native-reset')
   await app.click('Cancelar')
   assert.equal((await saved(DRONE)).mode, 'custom')
   await pressOn('Restaurar todos')
-  await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
+  await waitForIn('dialog[open]', 'Restaurar todos os efeitos nativos?')
   await pressOn('Restaurar todos', 'dialog[open]')
   await waitForIn('.liber-status', 'Tudo no padrão')
   await waitFor(async () => (await focused()) === 'Restaurar todos', 'the focus to stay on the button, now off')
   assert.equal((await saved(DRONE)).mode, 'synthetic')
+  assert.equal((await saved('madness.phobia_sting')).volume, 0.5, 'a slot of the other tab')
   await app.click('Biblioteca')
   await shots('native-library')
   // The broken file is told to the Keeper. The session also tried to have it ready

@@ -567,6 +567,28 @@ async function captureLibrary() {
     await app.waitForText('Importar pacote')
     await shot('library', 'native-sounds', { isMain: true })
   })
+  await step('library psychological', async () => {
+    await openLibrary()
+    await app.click('Efeitos Psicológicos')
+    await app.waitForText('Choques de perda')
+    await shot('library', 'psychological', { isMain: true })
+    await app.click('Ajustes de Abalo')
+    await app.waitForText('Nenhum ainda')
+    await shot('library', 'psychological-shock', { enter: () => find('Adicionar sting a Abalo') })
+    await app.click('Ajustes de Abalo')
+    // Two effects of the library, so that the list has rows
+    await app.evaluate(async (ids) => {
+      const { usePsychologicalStore } = await import('/src/state/psychological.store.ts')
+      for (const id of ids) await usePsychologicalStore.getState().addStinger('phobia', id)
+    }, [soundIds[8], soundIds[11]])
+    await app.click('Ajustes de Fobia')
+    await shot('library', 'psychological-bout', { enter: () => find('Adicionar sting a Fobia') })
+    await shot('library', 'psychological-mix', { enter: () => find('No máximo') })
+    await app.click('Restaurar padrão de Fobia')
+    await app.waitForText('Restaurar Fobia?')
+    await shot('library', 'psychological-reset')
+    await app.click('Restaurar padrão')
+  })
   await step('library voice studio', async () => {
     await openLibrary()
     await app.click('Criador de Vozes')
