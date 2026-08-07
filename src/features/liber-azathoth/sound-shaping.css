@@ -1,0 +1,107 @@
+.sound-shaping {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.sound-shaping summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-bone-bright);
+  cursor: pointer;
+}
+
+.sound-shaping summary:hover {
+  background: var(--tint);
+}
+
+/* `display: flex` takes the arrow of the browser away */
+.sound-shaping summary::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--color-bone-dim);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.sound-shaping[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.sound-shaping-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.sound-shaping-body > :is(.is-wide, .sound-shaping-choice) {
+  grid-column: 1 / -1;
+}
+
+.sound-shaping-slider {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 var(--space-2);
+}
+
+.sound-shaping-slider output {
+  color: var(--color-bone-dim);
+}
+
+.sound-shaping-slider input {
+  position: relative;
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 2.5rem;
+  margin: 0;
+}
+
+/* Where the sound is the original */
+.sound-shaping-slider.has-center::after {
+  position: absolute;
+  bottom: 0.25rem;
+  left: calc(50% - 1px);
+  width: 2px;
+  height: 0.5rem;
+  background: var(--line-control);
+  content: '';
+  pointer-events: none;
+}
+
+.sound-shaping-choice {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sound-shaping-choice .segments button {
+  flex: 1 1 0;
+  padding-inline: var(--space-2);
+}
+
+.sound-shaping-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.sound-shaping-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (max-width: 34rem) {
+  .sound-shaping-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
