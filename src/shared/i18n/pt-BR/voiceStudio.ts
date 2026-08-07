@@ -1,6 +1,7 @@
 export const voiceStudio = {
   'preset.deep-one': 'Profundo',
   'preset.cultist': 'Cultista',
+  'preset.radio-1920': 'Rádio 1920',
   newVoiceName: 'Nova voz',
   copyName: '{name} (cópia)',
   'param.pitch': 'Tom',
@@ -47,6 +48,7 @@ export const voiceStudio = {
   unsaved: 'As últimas mudanças estão valendo, mas não foram salvas.',
   saveAgain: 'Salvar de novo',
   nativeFixed: 'Uma voz nativa não muda. Duplique-a para ter uma cópia com o mesmo som e todos os controles.',
+  nativeNear: 'Uma voz nativa não muda. Duplique-a para ter uma cópia parecida, com todos os controles: o chiado e a faixa estreita do rádio só existem aqui.',
   silence: 'silêncio',
   name: 'Nome',
   undo: 'Desfazer ajustes',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   distortionCurve, distortionGains, echoAmount, echoFeedback, GATE_FLOOR, gateCurve, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio,
-  reverbTail, SPEECH_LEVEL, throatShape
+  recordNoise, reverbTail, SPEECH_LEVEL, throatShape
 } from './voice-dsp'
 
 const SAMPLE_RATE = 48_000
@@ -117,6 +117,16 @@ it('a throat of the same size changes nothing, and a larger one has lower resona
   expect(throatShape(0)).toEqual({ resonanceDb: 0, ratio: 1, tiltDb: 0 })
   expect(throatShape(-12)).toMatchObject({ ratio: 0.5 })
   expect(throatShape(-12).tiltDb).toBeLessThan(0)
+})
+
+it('the record hisses far under the voice, crackles above the hiss, and is the same each time', () => {
+  const noise = recordNoise(SAMPLE_RATE)
+  const rms = Math.sqrt(noise.reduce((sum, x) => sum + x * x, 0) / noise.length)
+  const peak = noise.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+  expect(20 * Math.log10(rms)).toBeLessThan(-24)
+  expect(peak).toBeGreaterThan(rms * 5)
+  expect(peak).toBeLessThan(0.7)
+  expect(recordNoise(SAMPLE_RATE)).toEqual(noise)
 })
 
 it('the room fades away, is the same each time, and has no direct sound of its own', () => {

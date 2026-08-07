@@ -1,5 +1,5 @@
 import {
-  distortionCurve, distortionGains, echoFeedback, FORMANTS, gateCurve, grainSweep, grainTables, rectifierCurve, reverbTail, throatShape
+  distortionCurve, distortionGains, echoFeedback, FORMANTS, gateCurve, grainSweep, grainTables, recordNoise, rectifierCurve, reverbTail, throatShape
 } from './voice-dsp'
 import { NATIVE_BUBBLE_DEPTH } from './voice-presets'
 import type { ChainParams } from './voice-presets'
@@ -25,6 +25,10 @@ const MAX_ECHO_SLIDE_SECONDS = 0.03
 const ECHO_JUMP = { fadeOut: 0.02, silence: 0.01, fadeIn: 0.05 }
 const FORMANT_Q = 1.4
 const TILT_HZ = 1000
+/** What a horn or a radio of 1920 lets through. Each edge falls by 24 dB per octave, flat inside (Butterworth). */
+const RADIO = { lowHz: 300, highHz: 3000, edgeQ: [-5.33, 2.32] }
+/** How fast the noise of the record follows the voice. */
+const RECORD_FOLLOW_HZ = 8
 const EQ = { lowHz: 200, midHz: 1000, midQ: 0.7, highHz: 3500 }
 /** With all of the reverb, the voice itself is this much lower, as if it were far. */
 const REVERB_DISTANCE = 0.6
@@ -61,9 +65,9 @@ type SetParam = (param: AudioParam, value: number, shape?: 'linear' | 'ratio') =
 /**
  * One voice, from the microphone to the voiceBus:
  *
- *   input → leveler → pitch shifter → throat → distortion → bubbles → EQ ─┬─────────────→ level → volume → output
- *                                                                         ├→ echo A ⇄ echo B → level
- *                                                                         └→ reverb → level
+ *   input → leveler → pitch shifter → throat → distortion → bubbles → EQ → radio ─┬─────────────→ level → volume → output
+ *                                                                                 ├→ echo A ⇄ echo B → level
+ *                                                                                 └→ reverb → level
  *
  * It uses native nodes only: a worklet would be one more file to load under
  * the CSP and to run in its own time slice, for the same delay lines.
@@ -87,6 +91,7 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
   const distortion = createDistortion(ctx)
   const bubbles = createBubbles(ctx)
   const eq = createEq(ctx)
+  const radio = createRadio(ctx)
   const echo = createEcho(ctx)
   const reverb = createReverb(ctx)
   input.connect(rumble).connect(leveler.input)
@@ -95,13 +100,14 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
   throat.output.connect(distortion.input)
   distortion.output.connect(bubbles.input)
   bubbles.output.connect(eq.input)
-  eq.output.connect(reverb.input)
-  eq.output.connect(echo.input)
+  eq.output.connect(radio.input)
+  radio.output.connect(reverb.input)
+  radio.output.connect(echo.input)
   echo.output.connect(level)
   reverb.output.connect(level)
 
   const set = (setParam: SetParam, next: ChainParams) => {
-    for (const stage of [pitch, throat, distortion, bubbles, eq, echo, reverb]) stage.set(setParam, next)
+    for (const stage of [pitch, throat, distortion, bubbles, eq, radio, echo, reverb]) stage.set(setParam, next)
     setParam(level.gain, next.level ?? 1, 'ratio')
   }
   const glide: SetParam = (param, value, shape) => glideParam(ctx, param, value, shape)
@@ -123,7 +129,7 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
         level.disconnect()
         awake.disconnect()
       }
-      for (const source of [awake, pitch.source, ...bubbles.sources]) source.stop(ctx.currentTime + RELEASE_SECONDS)
+      for (const source of [awake, pitch.source, ...bubbles.sources, ...radio.sources]) source.stop(ctx.currentTime + RELEASE_SECONDS)
     }
   }
 }
@@ -253,6 +259,46 @@ function createEq(ctx: BaseAudioContext) {
       setParam(low.gain, eqLowDb)
       setParam(mid.gain, eqMidDb)
       setParam(high.gain, eqHighDb)
+    }
+  }
+}
+
+/** A narrow band, with the noise of an old record that is only there while the voice is. */
+function createRadio(ctx: BaseAudioContext) {
+  const input = new GainNode(ctx)
+  const output = new GainNode(ctx)
+  const direct = new GainNode(ctx)
+  const wet = new GainNode(ctx, { gain: 0 })
+  input.connect(direct).connect(output)
+  const sources: AudioScheduledSourceNode[] = []
+  /** As the room of the reverb, it comes with the first voice that uses it. */
+  const addBand = () => {
+    const band = (['highpass', 'lowpass'] as const).flatMap((type) =>
+      RADIO.edgeQ.map((Q) => new BiquadFilterNode(ctx, { type, frequency: type === 'highpass' ? RADIO.lowHz : RADIO.highHz, Q })))
+    input.connect(band[0])
+    chainOf(band).connect(wet).connect(output)
+
+    const samples = recordNoise(ctx.sampleRate)
+    const buffer = new AudioBuffer({ length: samples.length, sampleRate: ctx.sampleRate })
+    buffer.copyToChannel(samples, 0)
+    const record = new AudioBufferSourceNode(ctx, { buffer, loop: true })
+    const follower = new GainNode(ctx, { gain: 0 })
+    input
+      .connect(new WaveShaperNode(ctx, { curve: rectifierCurve() }))
+      .connect(new BiquadFilterNode(ctx, { type: 'lowpass', frequency: RECORD_FOLLOW_HZ, Q: -6 }))
+      .connect(follower.gain)
+    record.connect(follower).connect(band[0])
+    record.start()
+    sources.push(record)
+  }
+  return {
+    input,
+    output,
+    sources,
+    set: (setParam: SetParam, { radio = 0 }: ChainParams) => {
+      if (radio > 0 && sources.length === 0) addBand()
+      setParam(direct.gain, 1 - radio)
+      setParam(wet.gain, radio)
     }
   }
 }
