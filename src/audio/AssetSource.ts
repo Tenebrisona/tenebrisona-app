@@ -1,4 +1,6 @@
 import { AudioEngine } from './AudioEngine'
+import { SpeedClock } from './SpeedClock'
+import { speedOf } from './asset-chain'
 import { recordedVoice } from './RecordedVoice'
 import { clipBuffer } from './clip'
 import { metadataOf, streamAsset } from './stream'
@@ -28,10 +30,18 @@ export interface SourceOptions {
   buffer?: AudioBuffer | null
   /** Where to start, in seconds of the original file. */
   from?: number
+  /** 1 is the speed of the file. Left out, it is the one that the pitch of the asset gives. */
+  speed?: number
+  /** When a sound that does not loop ends, as a time of the AudioContext. Called again when that moves. */
+  onEndsAt?: (time: number) => void
 }
 
 /** Position in seconds of the original file. */
-export type ReadPosition = () => number
+export interface ReadPosition {
+  (): number
+  /** Changes the speed while it plays. A stream cannot: it has to start again from where it is. */
+  setSpeed?: (speed: number) => void
+}
 
 export function isLooped(type: AssetType): boolean {
   return type === 'music' || type === 'ambience'
@@ -96,22 +106,33 @@ function playClip(
   destination: AudioNode,
   options: SourceOptions
 ): ReadPosition {
-  const { signal, from = clipStart, onEnded } = options
+  const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt } = options
   const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
   source.loop = loops
+  if (speed !== 1) source.playbackRate.value = speed
   source.connect(destination)
   source.onended = () => {
     source.disconnect()
     if (!signal.aborted) onEnded?.()
   }
   const offset = Math.min(Math.max(from - clipStart, 0), clip.duration)
-  const startedAt = AudioEngine.currentTime
+  const clock = new SpeedClock(offset, speed, AudioEngine.currentTime)
+  const tellEnd = () => {
+    if (!loops) onEndsAt?.(clock.timeOf(clip.duration))
+  }
   source.start(0, offset)
+  tellEnd()
   signal.addEventListener('abort', () => source.stop(), { once: true })
 
-  return () => {
-    const elapsed = offset + AudioEngine.currentTime - startedAt
-    return clipStart + (loops ? elapsed % clip.duration : Math.min(elapsed, clip.duration))
+  const read = () => {
+    const position = clock.positionAt(AudioEngine.currentTime)
+    return clipStart + (loops ? position % clip.duration : Math.min(position, clip.duration))
   }
+  return Object.assign(read, {
+    setSpeed: (next: number) => {
+      clock.change(source.playbackRate, next)
+      tellEnd()
+    }
+  })
 }
