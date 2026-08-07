@@ -391,6 +391,50 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
   }
   assert.equal((await state()).openTracks, 0)
 
+  // Clean and modulated, in the same turn of the recording
+  const playing = () => app.evaluate(async () => {
+    const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
+    window.source ??= VoiceModulator.playback.source
+    return { same: VoiceModulator.playback.source === window.source, lufs: VoiceModulator.readOutputLufs() }
+  })
+  const pressed = () => app.evaluate(() => document.querySelector('.studio-compare [aria-pressed="true"]').textContent)
+  /** The loudest reading of a second: the recording has soft ends. */
+  const loudest = async () => {
+    const readings = []
+    for (let i = 0; i < 5; i++) {
+      readings.push((await playing()).lufs)
+      await sleep(200)
+    }
+    return Math.max(...readings)
+  }
+  const pressKey = () => app.press('c', 'KeyC', 67)
+  await playing()
+  const modulated = await loudest()
+  await app.click('Voz limpa')
+  await waitForTone(440, 6, 'the clean voice')
+  const clean = await loudest()
+  console.log(`  modulated ${modulated.toFixed(1)} LUFS, clean ${clean.toFixed(1)}`)
+  assert.ok(Math.abs(modulated - clean) < 3, `${modulated} and ${clean} LUFS`)
+  await shootStudio('clean')
+  for (const [width, height] of SIZES) {
+    await setSize(width, height)
+    const top = () => app.evaluate(() => document.querySelector('.studio-scroll').getBoundingClientRect().y)
+    const before = await top()
+    await app.click('Modulada')
+    await sleep(100)
+    assert.equal(await top(), before, `the choice moves the controls in ${width}x${height}`)
+    await app.click('Voz limpa')
+  }
+  // The focus is on the choice, so its key works; on a control of the voice, it does not
+  await pressKey()
+  await waitForTone(880, 25, 'the modulated voice, by the key')
+  assert.equal(await pressed(), 'Modulada')
+  await app.evaluate(() => document.querySelector('[data-param="pitch_semitones"]').focus())
+  await pressKey()
+  await sleep(300)
+  assert.equal(await pressed(), 'Modulada')
+  assert.equal((await playing()).same, true, 'the recording began again')
+
   await slide('bubble_rate', 'ArrowRight', 39, 6)
   await slide('echo_delay_ms', 'ArrowRight', 39, 20)
   await waitFor(async () => (await savedVoices())[0].echo_delay_ms === 200, 'the echo to be saved')

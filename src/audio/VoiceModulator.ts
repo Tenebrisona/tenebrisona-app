@@ -3,7 +3,7 @@ import { VoiceDucking } from './VoiceDucking'
 import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import type { VoiceChain } from './voice-chain'
 import { createLoudnessMeter, levelOf, measureVoice } from './voice-loudness'
-import { customVoiceId, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
+import { cleanVoice, customVoiceId, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
 import type { ChainParams, KnobId, Voice } from './voice-presets'
 import { recordTake } from './voice-take'
 import type { TakeRecorder } from './voice-take'
@@ -31,6 +31,8 @@ export interface VoiceState {
   /** The preset with the knobs turned since it was chosen. */
   current: Voice
   take: TakeState
+  /** The recording repeats without the effects, to compare. The microphone always has them. */
+  isTakeClean: boolean
 }
 
 /** A few seconds of the Keeper's voice, only in memory, to try the voices with the microphone closed. */
@@ -72,7 +74,7 @@ const NATIVE: readonly Voice[] = VOICE_PRESETS
 class VoiceModulatorClass {
   private static instance: VoiceModulatorClass
   private capture: Capture | null = null
-  private state: VoiceState = { mic: 'off', preset: NATIVE[0], current: NATIVE[0], take: 'none' }
+  private state: VoiceState = { mic: 'off', preset: NATIVE[0], current: NATIVE[0], take: 'none', isTakeClean: false }
   private customVoices: readonly CustomVoicePreset[] = []
   /** What the studio is trying. It leaves the choice of the session alone. */
   private audition: Voice | null = null
@@ -139,6 +141,8 @@ class VoiceModulatorClass {
       const recorder = recordTake(AudioEngine.ctx, capture.stream)
       capture.recorder = recorder
       this.update({ mic: 'on', take: 'recording' })
+      // The level of the clean voice is ready when it is asked for
+      void this.measure()
       await recorder.finished
       if (this.capture !== capture) return
       this.capture = null
@@ -179,12 +183,19 @@ class VoiceModulatorClass {
     this.stopPlayback()
   }
 
+  /** Goes on from the same place: the chain that is playing glides from one to the other. */
+  setTakeClean(isTakeClean: boolean): void {
+    if (this.state.isTakeClean === isTakeClean) return
+    this.update({ isTakeClean })
+    this.applyVoice()
+  }
+
   /** Leaves nothing of it in memory. */
   discardTake(): void {
     this.stopPlayback()
     if (this.capture?.recorder) this.close('off')
     this.take = null
-    if (this.state.take !== 'none') this.update({ take: 'none' })
+    if (this.state.take !== 'none' || this.state.isTakeClean) this.update({ take: 'none', isTakeClean: false })
   }
 
   /** The same for every voice. 1 is the level of the music. */
@@ -254,7 +265,8 @@ class VoiceModulatorClass {
   }
 
   private get heard(): Voice {
-    return this.audition ?? this.state.current
+    const voice = this.audition ?? this.state.current
+    return this.state.isTakeClean && !this.capture ? cleanVoice(voice) : voice
   }
 
   private applyVoice(): void {
@@ -285,6 +297,8 @@ class VoiceModulatorClass {
     }
     try {
       await measureHeard()
+      const clean = cleanVoice(this.heard)
+      if (this.state.take !== 'none' && levelOf(clean) === null) await measureVoice(clean)
       for (const { id } of this.customVoices) {
         const voice = this.findVoice(customVoiceId(id))
         if (voice && levelOf(voice) === null) await measureVoice(voice)

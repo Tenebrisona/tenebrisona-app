@@ -152,6 +152,16 @@ const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -
 /** Whether a copy sounds the same: the controls have neither the band nor the noise of the radio. */
 export const isCopyExact = ({ params }: Voice): boolean => !params.radio
 
+/** What the Keeper says without any effect, as loud as this voice, to compare them. */
+export const cleanVoice = ({ id, custom }: Voice): Voice =>
+  toVoice('clean', {
+    ...NEUTRAL,
+    name: '',
+    quick_knobs: [],
+    target_lufs: custom?.target_lufs ?? NATIVE_LUFS[id] ?? NEUTRAL.target_lufs,
+    output_gain: custom?.output_gain ?? 1
+  })
+
 /** The same sound, now with every control. See isCopyExact. */
 export function copyVoice({ id, name, params, custom }: Voice, taken: readonly string[]): CustomVoiceData {
   const copyName = freeName(t('voiceStudio.copyName', { name }), taken)
