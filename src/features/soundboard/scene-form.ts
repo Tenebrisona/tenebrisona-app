@@ -1,7 +1,7 @@
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
-import type { Asset, SceneStep, SceneStepKind } from '../../shared/types/investigation.types'
+import type { Asset, Scene, SceneStep, SceneStepKind } from '../../shared/types/investigation.types'
 import type { MythosLevel } from '../../shared/types/audio.types'
 import { formatNumber, t } from '../../shared/i18n'
 
@@ -41,6 +41,12 @@ export function toDraft(step: SceneStep, key: number, assets: Asset[]): StepDraf
     asset: asset && stepAccepts(step.kind, asset.type) ? String(asset.id) : '',
     level: 'level' in step ? String(step.level) : '1'
   }
+}
+
+/** The library, and what the scene already plays: an old one may use a sound that is now only of the app. */
+export function offeredSounds(assets: readonly Asset[], scene?: Scene): Asset[] {
+  const used = new Set(scene?.steps.map((step) => ('asset_id' in step ? step.asset_id : null)))
+  return assets.filter(({ id, is_native_only }) => is_native_only === 0 || used.has(id))
 }
 
 /** What the Keeper has to fix, and where: the index of the step and its field. */
