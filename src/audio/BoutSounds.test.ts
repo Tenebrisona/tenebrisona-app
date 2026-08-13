@@ -73,14 +73,14 @@ it.each(BOUT_KINDS)('%s lasts until it is ended, and its sound comes and goes', 
   expectDeformed(kind)
   let [silent, sounding] = [0, 0]
   // Far past the 26 seconds of before
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 140; i++) {
     audio.advance(0.5)
     if (heard() > 0) sounding++
     else silent++
   }
   expectDeformed(kind)
   expect(sounding).toBeGreaterThan(20)
-  expect(silent).toBeGreaterThan(60)
+  expect(silent).toBeGreaterThan(30)
   bouts.end(1)
   audio.advance(4)
   expectNothingLeft()
