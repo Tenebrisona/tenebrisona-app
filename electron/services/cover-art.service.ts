@@ -1,8 +1,8 @@
 import { randomUUID } from 'node:crypto'
 import { deleteCover, findLocalCover, readImageFile, saveCover } from './cover-files.service.js'
 import { readImageInfo } from './cover-image.js'
-import { findWebCover, SearchUnavailable, searchWebCovers } from './cover-search.js'
-import type { DownloadedImage } from './cover-search.js'
+import { areAllOut, findWebCover, SearchBusy, SearchUnavailable, searchWebCovers } from './cover-search.js'
+import type { DownloadedImage, Provider } from './cover-search.js'
 import { AssetRepo } from './db/repositories/asset.repo.js'
 import { coverQuery } from '../../src/shared/cover-query.js'
 import type { AssetCover, CoverFound, CoverSearchResult } from '../../src/shared/types/ipc.js'
@@ -11,6 +11,9 @@ import type { AssetCover, CoverFound, CoverSearchResult } from '../../src/shared
 const LOCAL_INTERVAL_MS = 50
 /** About 10 searches a minute, which is what Wikimedia accepts from a client without a contact. */
 const WEB_INTERVAL_MS = 6000
+const BUSY_INTERVAL_MS = 5 * 60 * 1000
+/** In a row. After that, the provider is out. */
+const MAX_BUSY_ANSWERS = 3
 
 const NO_IMAGE = { cover_file: null, cover_credit: null }
 const MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' }
@@ -50,6 +53,8 @@ function store(id: number, image: Buffer, rest: Omit<AssetCover, 'cover_file'>, 
 
 // --- What the Keeper asks for ---
 
+/** The providers that failed, until the app opens again. */
+let out = new Set<Provider>()
 let candidates = new Map<string, DownloadedImage>()
 let searches = 0
 
@@ -58,7 +63,7 @@ export async function searchCovers(request: typeof fetch, query: string): Promis
   if (!isWebSearchOn()) return { status: 'unavailable' }
   let images: DownloadedImage[]
   try {
-    images = await searchWebCovers(request, query)
+    images = await searchWebCovers(request, query, out)
   } catch (error) {
     if (!(error instanceof SearchUnavailable)) throw error
     return { status: 'unavailable' }
@@ -109,18 +114,23 @@ interface Background {
   onFound: (found: CoverFound) => void
   localInterval?: number
   webInterval?: number
+  busyInterval?: number
 }
 interface LocalJob {
   id: number
   original: string
 }
+interface WebJob {
+  id: number
+  /** What was asked, and who had nothing for it: a second try does not spend another search there. */
+  query: string
+  empty: Set<Provider>
+}
 
 let background: Background | null = null
 let isWorking = false
-/** False after the first failure, until the app opens again. */
-let isWebOpen = true
 let localJobs: LocalJob[] = []
-let webJobs: number[] = []
+let webJobs: WebJob[] = []
 /** Each sound is tried once while the app is open. */
 let tried = new Set<number>()
 let wake = () => {}
@@ -157,16 +167,21 @@ async function lookInFiles({ id, original }: LocalJob): Promise<void> {
   if (local) await saveFound(id, local.image, { cover_source: local.source, cover_credit: null })
   // The title of a song says little about an image, and a voice has none
   else if (asset.type === 'music' || asset.type === 'voice') markNone(id)
-  else if (isWebOpen && isWebSearchOn()) webJobs.push(id)
+  else if (!areAllOut(out) && isWebSearchOn()) webJobs.push({ id, query: '', empty: new Set() })
 }
 
-async function lookInWeb(id: number): Promise<void> {
+async function lookInWeb(job: WebJob): Promise<void> {
+  const { id } = job
   const asset = getWaiting(id)
   if (!asset) return
   const query = coverQuery(asset.title)
   // Another title may have something to look for
   if (!query) return
-  const found = await findWebCover(background!.request, query)
+  if (query !== job.query) {
+    job.query = query
+    job.empty.clear()
+  }
+  const found = await findWebCover(background!.request, query, out, job.empty)
   if (!background || found === null) return
   if (found === 'nothing') markNone(id)
   else await saveFound(id, found.image, { cover_source: 'web', cover_credit: found.credit })
@@ -176,8 +191,9 @@ async function work(): Promise<void> {
   if (isWorking) return
   isWorking = true
   let nextSearch = 0
+  let busyAnswers = 0
   while (background) {
-    const { localInterval = LOCAL_INTERVAL_MS, webInterval = WEB_INTERVAL_MS } = background
+    const { localInterval = LOCAL_INTERVAL_MS, webInterval = WEB_INTERVAL_MS, busyInterval = BUSY_INTERVAL_MS } = background
     const job = localJobs.shift()
     if (job) {
       // A sound that cannot be read now is tried the next time that the app opens
@@ -192,11 +208,19 @@ async function work(): Promise<void> {
       continue
     }
     nextSearch = Date.now() + webInterval
-    await lookInWeb(webJobs.shift()!).catch((error) => {
-      if (!(error instanceof SearchUnavailable)) return console.error('Could not look for a cover in the internet', error)
-      isWebOpen = false
-      webJobs = []
-    })
+    const webJob = webJobs.shift()!
+    try {
+      await lookInWeb(webJob)
+      busyAnswers = 0
+    } catch (error) {
+      if (!(error instanceof SearchBusy)) console.error('Could not look for a cover in the internet', error)
+      else if (++busyAnswers >= MAX_BUSY_ANSWERS) out.add('commons')
+      else if (background) {
+        webJobs.push(webJob)
+        nextSearch = Date.now() + busyInterval
+      }
+    }
+    if (areAllOut(out)) webJobs = []
   }
   isWorking = false
 }
@@ -226,7 +250,7 @@ export function queueMissingCovers(): void {
 /** Until it is called, nothing is looked for. Returns how to stop. */
 export function startCoverQueue(options: Background): () => void {
   background = options
-  isWebOpen = true
+  out = new Set()
   return () => {
     background = null
     localJobs = []

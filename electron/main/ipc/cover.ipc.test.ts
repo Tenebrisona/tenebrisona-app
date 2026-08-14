@@ -61,7 +61,7 @@ beforeEach(() => {
   }
 })
 const start = () => {
-  stop = startCoverQueue({ request: fetch, onFound, localInterval: 1, webInterval: 1 })
+  stop = startCoverQueue({ request: fetch, onFound, localInterval: 1, webInterval: 1, busyInterval: 20 })
 }
 const write = (name: string, content: string | Buffer = name) => {
   const path = join(dir, name)
@@ -77,7 +77,7 @@ const result = (title = 'Storm') => ({ id: '11111111-1111-4111-8111-111111111111
 /** Openverse answers with these results, and Commons with nothing. */
 const answerWith = (results: object[], thumbnail = png(9)) => fetch.mockImplementation(async (url: string) => {
   if (url.includes('/thumb/')) return new Response(thumbnail)
-  return Response.json(url.includes('openverse') ? { results } : {})
+  return Response.json(url.includes('openverse') ? { results } : { batchcomplete: true })
 })
 /** The default of 1 s is short when every test runs at once. */
 const eventually = (check: () => void) => vi.waitFor(check, { timeout: 15_000 })
@@ -228,26 +228,58 @@ describe('what the app looks for by itself', () => {
   it.each([
     ['offline', () => Promise.reject(new TypeError('offline'))],
     ['a limit', async () => new Response('', { status: 429 })]
-  ])('stops asking after %s until the app opens again, and still looks in the files', async (_name, answer) => {
+  ])('stops asking when both providers fail (%s) until the app opens again, and still looks in the files', async (_name, answer) => {
     start()
     fetch.mockImplementation(answer)
     const ids = [add('Thunder'), add('Rain'), add('Wind')]
     queueMissingCovers()
-    await eventually(() => expect(fetch).toHaveBeenCalled())
+    await eventually(() => expect(fetch).toHaveBeenCalledTimes(2))
     await quiet()
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
     expect(ids.map(sourceOf)).toEqual([null, null, null])
 
     const song = add('Song', 'music')
     queueMissingCovers()
     await eventually(() => expect(sourceOf(song)).toBe('none'))
-    expect(fetch).toHaveBeenCalledTimes(1)
+    expect(fetch).toHaveBeenCalledTimes(2)
 
     stop()
     answerWith([result()])
     start()
     queueMissingCovers()
     await eventually(() => expect(ids.map(sourceOf)).toEqual(['web', 'web', 'web']))
+  })
+
+  const commonsSearches = () => fetch.mock.calls.filter(([url]) => url.includes('commons')).length
+  const openverseSearches = () => fetch.mock.calls.filter(([url]) => url.includes('openverse')).length
+
+  it('goes on with Commons when Openverse is over its limit, and writes nothing after an empty answer of one alone', async () => {
+    start()
+    fetch.mockImplementation(async (url: string) => (url.includes('openverse') ? new Response('', { status: 429 }) : Response.json({ batchcomplete: true })))
+    const ids = [add('Thunder'), add('Rain'), add('Wind')]
+    queueMissingCovers()
+    await eventually(() => expect(commonsSearches()).toBe(3))
+    await quiet()
+    expect(openverseSearches()).toBe(1)
+    expect(ids.map(sourceOf)).toEqual([null, null, null])
+  })
+
+  it('comes back later to a busy Commons, without asking Openverse twice, and gives up after three times in a row', async () => {
+    start()
+    const busy = { error: { code: 'cirrussearch-too-busy-error' } }
+    const answers: object[] = [busy, busy, { batchcomplete: true }]
+    fetch.mockImplementation(async (url: string) => Response.json(url.includes('openverse') ? { results: [] } : (answers.shift() ?? busy)))
+    const id = add('Thunder')
+    queueMissingCovers()
+    await eventually(() => expect(sourceOf(id)).toBe('none'))
+    expect([openverseSearches(), commonsSearches()]).toEqual([1, 3])
+
+    fetch.mockClear()
+    const other = add('Rain')
+    queueMissingCovers()
+    await eventually(() => expect(commonsSearches()).toBe(3))
+    await quiet()
+    expect([openverseSearches(), commonsSearches(), sourceOf(other)]).toEqual([1, 3, null])
   })
 
   it('leaves a sound that cannot be read for another day', async () => {
