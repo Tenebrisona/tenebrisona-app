@@ -1,8 +1,7 @@
 import { useEffect, useRef } from 'react'
-import type { FileProblem } from '../../audio/NativeSounds'
+import type { FileProblem, ProblemKey } from '../../audio/NativeSounds'
 import { slotOf } from '../../audio/native-sound-slots'
 import { isNativeSoundId } from '../../shared/native-sounds'
-import type { NativeSoundId } from '../../shared/native-sounds'
 import type { PackImportResult } from '../../shared/types/ipc'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -13,7 +12,7 @@ import { NATIVE_TAB_SLOTS, problemText, PSYCHOLOGICAL_TAB_SLOTS, tabOf } from '.
 type PackSummaryModalProps = {
   result: PackImportResult
   /** Found when the files are read, a moment after the import. */
-  problems: ReadonlyMap<NativeSoundId, FileProblem>
+  problems: ReadonlyMap<ProblemKey, FileProblem>
   onClose: () => void
 }
 

@@ -29,6 +29,8 @@ const NEVER_RESTART = ['echo_seconds', 'silence_seconds']
 
 /** Why a slot plays its synthesizer although it has a file. */
 export type FileProblem = 'missing' | 'too_long' | 'unreadable'
+/** A slot, or a file of a psychological pool by the id of its stinger. */
+export type ProblemKey = NativeSoundId | `stinger:${number}`
 
 export interface SlotClip {
   clip: AudioBuffer
@@ -51,7 +53,7 @@ interface Slot {
 }
 
 /** Changes when the slot must read another file, or another part of it. */
-const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
@@ -95,7 +97,8 @@ class NativeSoundsClass {
   private readonly playing = new Set<NativeSound>()
   private readonly changeListeners = new Set<(id: NativeSoundId) => void>()
   private readonly problemListeners = new Set<() => void>()
-  private problems: ReadonlyMap<NativeSoundId, FileProblem> = new Map()
+  private problems: ReadonlyMap<ProblemKey, FileProblem> = new Map()
+  private stingerProblems: ReadonlyMap<number, FileProblem> = new Map()
   private preloading: AbortController | null = null
 
   private constructor() {}
@@ -166,7 +169,14 @@ class NativeSoundsClass {
     if (asset && this.failed.delete(clipKey(NATIVE_SOUND_RULES[id].isLoop, asset))) this.announce([id])
   }
 
-  getProblems = (): ReadonlyMap<NativeSoundId, FileProblem> => this.problems
+  /** Of the slots and of the psychological pools. */
+  getProblems = (): ReadonlyMap<ProblemKey, FileProblem> => this.problems
+
+  /** From StingerPools, by the id of the stinger: the screens warn about every file in one place. */
+  setStingerProblems(problems: ReadonlyMap<number, FileProblem>): void {
+    this.stingerProblems = problems
+    this.announce([])
+  }
 
   subscribeProblems = (listener: () => void): (() => void) => {
     this.problemListeners.add(listener)
@@ -197,10 +207,12 @@ class NativeSoundsClass {
   }
 
   private announce(ids: readonly NativeSoundId[]): void {
-    this.problems = new Map(NATIVE_SOUND_IDS.flatMap((id) => {
+    const ofSlots = NATIVE_SOUND_IDS.flatMap((id) => {
       const problem = this.problemOf(id)
       return problem ? [[id, problem] as const] : []
-    }))
+    })
+    const ofStingers = [...this.stingerProblems].map(([id, problem]) => [`stinger:${id}` as const, problem] as const)
+    this.problems = new Map<ProblemKey, FileProblem>([...ofSlots, ...ofStingers])
     for (const sound of [...this.playing]) if (ids.includes(sound.id)) sound.refresh()
     for (const id of ids) this.changeListeners.forEach((listener) => listener(id))
     this.problemListeners.forEach((listener) => listener())
