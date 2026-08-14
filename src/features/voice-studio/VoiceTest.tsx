@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { KeyboardEvent } from 'react'
 import { PiMicrophoneFill, PiMicrophoneSlashFill, PiPlayFill, PiRecordFill, PiStopFill } from 'react-icons/pi'
 import { VoiceModulator } from '../../audio/VoiceModulator'
 import type { VoiceState } from '../../audio/VoiceModulator'
@@ -7,11 +8,14 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import Meter from './Meter'
 
+/** Only with the focus in the test: elsewhere the letter is free. */
+const COMPARE_KEY = 'C'
+
 const readInput = () => VoiceModulator.readInputDb()
 const readOutput = () => VoiceModulator.readOutputLufs()
 
 /** One line, always there, so that nothing below moves. */
-function describe({ mic, take }: VoiceState): { text: string; isProblem?: boolean } {
+function describe({ mic, take, isTakeClean }: VoiceState): { text: string; isProblem?: boolean } {
   if (mic === 'failed') {
     return { text: t('voiceStudio.micFailed'), isProblem: true }
   }
@@ -19,7 +23,7 @@ function describe({ mic, take }: VoiceState): { text: string; isProblem?: boolea
   if (mic === 'on') return { text: t('voiceStudio.micOn') }
   switch (take) {
     case 'preparing': return { text: t('voiceStudio.preparing') }
-    case 'playing': return { text: t('voiceStudio.playing') }
+    case 'playing': return { text: t(isTakeClean ? 'voiceStudio.playingClean' : 'voiceStudio.playing') }
     case 'stopped': return { text: t('voiceStudio.stopped') }
     case 'silent': return { text: t('voiceStudio.silent'), isProblem: true }
     case 'failed': return { text: t('voiceStudio.recordFailed'), isProblem: true }
@@ -30,7 +34,7 @@ function describe({ mic, take }: VoiceState): { text: string; isProblem?: boolea
 export default function VoiceTest() {
   useLocale()
   const state = useSyncExternalStore(VoiceModulator.subscribe, VoiceModulator.getState)
-  const { mic, take } = state
+  const { mic, take, isTakeClean } = state
   const isRecording = take === 'recording'
   const isLive = mic === 'on' && !isRecording
   const isPlaying = take === 'playing'
@@ -41,8 +45,13 @@ export default function VoiceTest() {
   const canRecord = mic !== 'starting' && take !== 'preparing'
   const canPlay = hasTake && mic !== 'on' && mic !== 'starting'
 
+  const compareByKey = (event: KeyboardEvent) => {
+    if (event.key.toUpperCase() !== COMPARE_KEY || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return
+    if (canPlay) VoiceModulator.setTakeClean(!isTakeClean)
+  }
+
   return (
-    <section className="studio-test" aria-label={t('voiceStudio.test')}>
+    <section className="studio-test" aria-label={t('voiceStudio.test')} onKeyDown={compareByKey}>
       <div className="studio-test-buttons">
         <button
           type="button"
@@ -72,6 +81,23 @@ export default function VoiceTest() {
           {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           {isPlaying ? t('voiceStudio.stopPlayback') : t('voiceStudio.play')}
         </button>
+      </div>
+      <div className="studio-compare">
+        <div className="segments" role="group" aria-label={t('voiceStudio.compare')}>
+          {[true, false].map((isClean) => (
+            <button
+              key={String(isClean)}
+              type="button"
+              aria-pressed={isTakeClean === isClean}
+              aria-disabled={!canPlay}
+              aria-keyshortcuts={COMPARE_KEY}
+              onClick={() => canPlay && VoiceModulator.setTakeClean(isClean)}
+            >
+              {t(isClean ? 'voiceStudio.clean' : 'voiceStudio.modulated')}
+            </button>
+          ))}
+        </div>
+        <kbd aria-hidden="true">{COMPARE_KEY}</kbd>
       </div>
       <div className="studio-meters">
         <Meter label={t('voiceStudio.input')} read={readInput} isOn={mic === 'on'} unit="dB" min={-65} max={-10} />

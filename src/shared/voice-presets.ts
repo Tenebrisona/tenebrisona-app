@@ -1,4 +1,4 @@
-/** Limits of the voices that the Keeper creates. The four native voices are in src/audio/voice-presets.ts. */
+/** Limits of the voices that the Keeper creates. The native voices are in src/audio/voice-presets.ts. */
 interface VoiceParamRange {
   min: number
   max: number
