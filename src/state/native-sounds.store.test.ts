@@ -30,7 +30,8 @@ beforeEach(async () => {
     resetNativeSounds: vi.fn(async () => (saved = NATIVE_SOUND_IDS.map(defaultNativeSound))),
     importNativeSoundPack: vi.fn(async () => null),
     getAllAssets: vi.fn(async () => [asset(1)]),
-    checkAssetFiles: vi.fn(async () => [asset(1)])
+    checkAssetFiles: vi.fn(async () => [asset(1)]),
+    onCoverFound: vi.fn()
   }
   vi.stubGlobal('window', { api })
   store = (await import('./native-sounds.store')).useNativeSoundsStore

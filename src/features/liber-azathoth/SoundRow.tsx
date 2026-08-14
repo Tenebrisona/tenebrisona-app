@@ -8,6 +8,7 @@ import type { Asset } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import HarmonyCells from './HarmonyCells'
+import SoundCover from './SoundCover'
 import { cutLabel, isEffect, typeLabel } from './sounds'
 
 type SoundRowProps = {
@@ -41,6 +42,7 @@ export default memo(function SoundRow({ asset, position, count, gap, relation, i
       aria-posinset={position}
       aria-setsize={count}
     >
+      <SoundCover asset={asset} />
       <div className="library-title">
         <span>{title}</span>
         {relation && <span className="badge">{t(`library.relation.${relation}`)}</span>}

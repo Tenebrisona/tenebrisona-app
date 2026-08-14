@@ -1,4 +1,5 @@
 import { registerAppHandlers } from './app.ipc.js'
+import { registerCoverHandlers } from './cover.ipc.js'
 import { registerDatabaseHandlers } from './database.ipc.js'
 import { registerInvestigationHandlers } from './investigation.ipc.js'
 import { registerInvestigatorHandlers } from './investigator.ipc.js'
@@ -20,6 +21,7 @@ export function registerIpcHandlers(): void {
   registerInvestigatorHandlers()
   registerLibraryHandlers()
   registerLibraryFileHandlers()
+  registerCoverHandlers()
   registerNativeSoundHandlers()
   registerPsychologicalHandlers()
   registerSceneHandlers()
