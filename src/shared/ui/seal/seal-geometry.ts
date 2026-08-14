@@ -50,19 +50,3 @@ export function degreePath(count: number, long: number, inner: number, outer: nu
 export function starTips(points: number, radius: number): [number, number][] {
   return Array.from({ length: points }, (_, i) => pointAt((i / points) * Math.PI * 2, radius))
 }
-
-/** A star of `points` tips, joining each one to the one `step` ahead: {7/3}, {8/3}... In as many turns as it takes. */
-export function starPath(points: number, step: number, radius: number): string {
-  const tips = starTips(points, radius).map((tip) => tip.map(number).join(' '))
-  let path = ''
-  const seen = new Set<number>()
-  for (let start = 0; start < points; start++) {
-    if (seen.has(start)) continue
-    for (let i = start, isFirst = true; isFirst || i !== start; i = (i + step) % points, isFirst = false) {
-      seen.add(i)
-      path += `${isFirst ? 'M' : 'L'}${tips[i]}`
-    }
-    path += 'Z'
-  }
-  return path
-}

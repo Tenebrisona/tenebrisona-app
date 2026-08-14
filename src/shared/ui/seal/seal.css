@@ -34,6 +34,7 @@
   --seal-size: 6.5rem;
 
   position: relative;
+  isolation: isolate;
   display: grid;
   flex: none;
   place-items: center;
@@ -47,8 +48,9 @@
   grid-area: 1 / 1;
 }
 
-/* A luz que escapa por trás do medalhão */
+/* A luz que escapa por trás do medalhão. Por cima, ela tingiria o prato de cada selo de uma cor */
 .seal-aura {
+  z-index: -1;
   width: 190%;
   height: 190%;
   border-radius: 50%;
@@ -137,7 +139,7 @@
   height: 87.5%;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 50% 118%, color-mix(in srgb, var(--aura) 20%, transparent), transparent 52%),
+    radial-gradient(circle at 50% 118%, color-mix(in srgb, var(--color-brass) 16%, transparent), transparent 52%),
     radial-gradient(circle at 50% 46%, #04090b 32%, #0a1416 62%, #162224 100%);
   box-shadow:
     inset 0 0.35em 0.7em rgba(0, 0, 0, 0.95),
@@ -155,11 +157,6 @@
   transition: stroke 260ms ease-out, opacity 260ms ease-out;
 }
 
-.seal-circle.is-inner {
-  stroke-dasharray: 0.2 2.61;
-  stroke-width: 1;
-}
-
 .seal-runes {
   stroke-width: 1.05;
   opacity: 0.78;
@@ -170,38 +167,6 @@
 /* O giro lento é contínuo; o impulso ao apontar é do traçado, para não dar salto na volta */
 .seal-runes path {
   transition: transform 1500ms var(--ease-out);
-}
-
-.seal-figure {
-  transition: transform 1200ms var(--ease-out);
-}
-
-.seal-figure > path:not(.is-lit) {
-  opacity: 0.62;
-}
-
-.seal-node {
-  fill: var(--color-brass);
-  stroke: var(--color-ink);
-  stroke-width: 0.8;
-  transition: fill 320ms ease-out;
-}
-
-.seal-figure .is-lit {
-  stroke: var(--aura);
-  stroke-width: 1.4;
-  stroke-dasharray: 1 1;
-  stroke-dashoffset: 1;
-  opacity: 0;
-  transition: stroke-dashoffset 260ms ease-in, opacity 260ms ease-in;
-}
-
-/* O brilho que atravessa a pedra polida */
-.seal-sheen {
-  width: 87.5%;
-  height: 87.5%;
-  border-radius: 50%;
-  background: linear-gradient(118deg, transparent 40%, rgba(255, 246, 226, 0.2) 49%, rgba(255, 246, 226, 0.05) 54%, transparent 60%) 115% 0 / 300% 100% no-repeat;
 }
 
 .seal-burst {
@@ -217,20 +182,10 @@
   position: relative;
   display: flex;
   color: var(--color-brass-bright);
-  font-size: calc(var(--seal-size) * 0.37);
+  font-size: calc(var(--seal-size) * 0.4);
   filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.9));
   perspective: 6em;
   transition: color 240ms ease-out;
-}
-
-/* Um disco de escuro atrás do ícone: a figura passa por trás dele, e não por cima */
-.seal-icon::before {
-  content: '';
-  position: absolute;
-  inset: -20%;
-  z-index: -1;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(4, 9, 11, 0.95) 52%, transparent 72%);
 }
 
 /* Pequeno, fica o medalhão com uma figura simples */
@@ -246,16 +201,13 @@
   stroke-width: 1.6;
 }
 
-.is-small .seal-figure > path:not(.is-lit) {
-  opacity: 0.45;
-}
-
-.is-small .seal-figure .is-lit {
-  stroke-width: 2.6;
-}
-
 .is-small .seal-icon {
   font-size: calc(var(--seal-size) * 0.48);
+}
+
+/* Aceso, o anel dos pequenos é o que se vê de longe */
+.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .is-small .seal-circle {
+  stroke-width: 3;
 }
 
 /* Desperto: apontado, com o foco, ligado ou aberto */
@@ -273,17 +225,6 @@
   opacity: 1;
 }
 
-.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .seal-node {
-  fill: color-mix(in srgb, var(--aura) 55%, #fff);
-  stroke: var(--aura);
-}
-
-.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .is-lit {
-  stroke-dashoffset: 0;
-  opacity: 1;
-  transition: stroke-dashoffset 900ms ease-out, opacity 120ms ease-out;
-}
-
 .seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .seal-icon {
   color: var(--color-bone-bright);
 }
@@ -298,17 +239,8 @@
   transform: scale(0.85);
 }
 
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal-sheen {
-  background-position: -15% 0;
-  transition: background-position 1100ms var(--ease-out);
-}
-
 .seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal-runes path {
   transform: rotate(60deg);
-}
-
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal:not(.is-small) .seal-figure {
-  transform: rotate(-45deg);
 }
 
 /* Ao clicar, só o prato cede: o aro fica, e o vão escuro aparece em volta dele */
@@ -327,7 +259,7 @@
   transition: none;
 }
 
-:root[data-motion='reduced'] .seal-button:is(:hover, :focus-visible) :is(.seal, .seal.is-small, .seal-runes path, .seal:not(.is-small) .seal-figure) {
+:root[data-motion='reduced'] .seal-button:is(:hover, :focus-visible) :is(.seal, .seal.is-small, .seal-runes path) {
   scale: none;
   translate: none;
   transform: none;

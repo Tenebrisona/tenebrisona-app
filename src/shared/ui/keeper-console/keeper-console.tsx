@@ -4,7 +4,6 @@ import { t } from '../../i18n';
 import { useLocale } from '../../i18n/use-locale';
 import type { Mood } from '../abyss/scene';
 import Seal from '../seal/seal';
-import type { SealFigure } from '../seal/seal';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -12,8 +11,6 @@ export type ConsoleItemData = {
   icon: ReactNode;
   /** Movimento do ícone quando a opção é apontada. */
   iconEffect: 'lens' | 'cover' | 'dial' | 'vortex';
-  /** O desenho do selo, um para cada opção. */
-  figure: SealFigure;
   /** A principal: o aro dela é mais nobre, do mesmo tamanho dos outros. */
   isLead?: boolean;
   /** A luz do selo. */
@@ -92,8 +89,8 @@ export default function KeeperConsole({ items, activeId, isReduced, onHighlight 
           aria-current={item.id === activeId ? 'page' : undefined}
         >
           <Seal
-            figure={item.figure}
             icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
+            seed={index * 3}
             isSmall={!isMain}
             isLead={item.isLead}
             badge={item.alert && <span className="console-alert">!</span>}

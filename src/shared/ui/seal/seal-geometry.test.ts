@@ -1,11 +1,5 @@
 import { expect, it } from 'vitest'
-import { degreePath, runePath, starPath, starTips } from './seal-geometry'
-
-it('draws a star in one turn, or in as many as it needs', () => {
-  expect(starPath(7, 3, 38).match(/M/g)).toHaveLength(1)
-  expect(starPath(7, 3, 38).match(/L/g)).toHaveLength(6)
-  expect(starPath(6, 2, 38).match(/M/g)).toHaveLength(2)
-})
+import { degreePath, runePath, starTips } from './seal-geometry'
 
 it('keeps the runes between the two circles', () => {
   const radii = [...runePath(18, 3).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map(([, x, y]) => Math.hypot(Number(x), Number(y)))
