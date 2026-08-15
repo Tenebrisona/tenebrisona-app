@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeExternalSource, FakeGain, levelBetween } from './testing/fake-audio-context'
+import { FakeDelay, FakeExternalSource, FakeGain, levelBetween } from './testing/fake-audio-context'
 import type { FakeNode } from './testing/fake-audio-context'
 import type { SessionSoundState } from './SessionAudio'
 
@@ -26,6 +26,16 @@ afterEach(() => {
   unloadAudio()
   vi.restoreAllMocks()
 })
+
+/** Whether a signal from here arrives at this parameter, by any way. */
+function reaches(from: FakeNode, param: unknown): boolean {
+  const seen = new Set<unknown>([from])
+  for (const node of seen) {
+    if (node === param) return true
+    if (node && typeof node === 'object' && 'outputs' in node) (node as FakeNode).outputs.forEach((next) => seen.add(next))
+  }
+  return false
+}
 
 /** Whether a signal from here can move the volume of this bus. */
 function controls(from: FakeNode, bus: 'ambientBus' | 'sfxBus' | 'madnessBus' | 'voiceBus'): boolean {
@@ -59,6 +69,21 @@ it('lets the microphone move only the volume of the ambientBus, and nothing once
   voice.stop()
   audio.advance(0.1)
   expect(controls(source, 'ambientBus')).toBe(false)
+})
+
+it('lets the microphone move the layers of the Mythos, before the bus of the effects', async () => {
+  const { mythosLayers } = await import('./MythosLayers')
+  const layers = mythosLayers as unknown as FakeGain
+  expect([...layers.outputs]).toEqual([audio.bus.sfxBus])
+  await voice.start()
+  expect(reaches(microphone(), layers.gain)).toBe(true)
+  // The detector hears them after this gain: a loop, which needs a delay to work in the browser
+  const way = audio.ctx.nodes.filter((node) => node.outputs.has(layers.gain))
+  expect(way).toHaveLength(1)
+  expect(way[0]).toBeInstanceOf(FakeDelay)
+  voice.stop()
+  audio.advance(0.1)
+  expect(layers.gain.value).toBe(1)
 })
 
 it('leaves every bus as loud as before while nobody speaks', () => {

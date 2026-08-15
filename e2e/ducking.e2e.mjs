@@ -185,9 +185,10 @@ test('the switch, the reduction and a closed microphone act at once and without 
  * Renders all the audio of the app, with its real buses and effects, out of the
  * speakers. Everything it plays comes back through the microphone, `leakDb` lower,
  * and nobody speaks. The game changes as `changes` say, and the timers of the app
- * follow the audio clock. `isMuted` leaves out the app's own sounds. Gives the volume of the ducking, in dB, at each millisecond.
+ * follow the audio clock. `isMuted` leaves out the app's own sounds, and `hasMusic: false` leaves only them.
+ * With `words`, the Keeper speaks as in `render`. Gives the volume of the ducking, in dB, at each millisecond.
  */
-const renderSession = (options) => app.evaluate(async ({ settings, seconds, leakDb, changes, isMuted }) => {
+const renderSession = (options) => app.evaluate(async ({ settings, seconds, leakDb, changes, isMuted, hasMusic = true, words = [], voiceDb = -36 }) => {
   const RATE = 48_000
   const gainOf = (db) => 10 ** (db / 20)
   // The engine is a singleton that opens its own context: a frame gives it a new copy and an offline context
@@ -235,12 +236,19 @@ const renderSession = (options) => app.evaluate(async ({ settings, seconds, leak
     const { NativeSounds } = await page.load('/src/audio/NativeSounds.ts')
     NativeSounds.start = () => ({ stop() {} })
   }
-  noise(-14).connect(AudioEngine.bus.ambientBus)
+  if (hasMusic) noise(-14).connect(AudioEngine.bus.ambientBus)
   const microphone = new page.GainNode(ctx)
   AudioEngine.output.disconnect()
   AudioEngine.output.connect(new page.DelayNode(ctx, { delayTime: 0.06 }))
     .connect(new page.GainNode(ctx, { gain: gainOf(leakDb) })).connect(microphone)
   noise(-62).connect(microphone)
+  if (words.length) {
+    const voice = new page.OscillatorNode(ctx, { type: 'sawtooth', frequency: 140 })
+    const level = new page.GainNode(ctx, { gain: 0 })
+    for (const [start, end] of words) level.gain.setValueAtTime(gainOf(voiceDb + 4.77), start).setValueAtTime(0, end)
+    voice.connect(level).connect(microphone)
+    voice.start()
+  }
   VoiceDucking.apply(settings)
   VoiceDucking.listen(microphone)
   VoiceDucking.sidechain.output.connect(ctx.destination)
@@ -277,6 +285,26 @@ test('the music that comes back after the game silenced it is not taken for a vo
   assert.deepEqual(wrong, [])
 })
 
+test('the layers of the Mythos go down with the voice, and their way back is not taken for one', async () => {
+  const wrong = []
+  // Without music, only the beats and the drone tell the detector what comes back. Nobody speaks for the first 20 s
+  const words = [[20, 20.3], [23, 25], [29, 29.3]]
+  for (const reductionDb of [9, 24]) {
+    for (const leakDb of [-31, -25]) {
+      const db = await renderSession({
+        settings: { ...SETTINGS, reductionDb }, seconds: 32, leakDb, hasMusic: false, changes: [{ time: 1, level: 3 }],
+        words, voiceDb: Math.max(-36, leakDb + 5)
+      })
+      const early = falls(db.slice(0, 20 * MS), reductionDb)
+      const count = falls(db, reductionDb)
+      const name = `${reductionDb} dB, leak ${leakDb} dB`
+      console.log(`  ${name}: ${early} falls in silence, ${count} in all with 3 words, ${db[24 * MS]} dB in the second`)
+      if (early !== 0 || count !== 3 || Math.abs(db[24 * MS] + reductionDb) > 1) wrong.push(name)
+    }
+  }
+  assert.deepEqual(wrong, [])
+})
+
 /** How loud each bus comes out, in dB below what goes in, and the peak in the speakers. */
 const listen = async () => app.evaluate(() => {
   const rms = (node) => {
@@ -284,14 +312,14 @@ const listen = async () => app.evaluate(() => {
     node.getFloatTimeDomainData(samples)
     return Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
   }
-  const { ambient, sfx, madness, output } = window.taps
+  const { ambient, sfx, madness, mythos, output } = window.taps
   const samples = new Float32Array(output.fftSize)
   output.getFloatTimeDomainData(samples)
   const db = ({ tap, reference }) => 20 * Math.log10(rms(tap) / reference)
-  return { ambient: db(ambient), sfx: db(sfx), madness: db(madness), peak: samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0) }
+  return { ambient: db(ambient), sfx: db(sfx), madness: db(madness), mythos: db(mythos), peak: samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0) }
 })
 
-test('in the app, only the ambientBus goes down, the switch is one click and the choice is saved', async () => {
+test('in the app, only the ambientBus and the layers of the Mythos go down, the switch is one click and the choice is saved', async () => {
   await app.evaluate(() => window.api.createInvestigation({ title: 'Innsmouth', type: 'oneshot', notes: '' }))
   await app.reload()
   await app.evaluate(async () => {
@@ -299,15 +327,18 @@ test('in the app, only the ambientBus goes down, the switch is one click and the
     const { ctx, bus, output } = AudioEngine
     await AudioEngine.resume()
     // One tone for each bus, told apart after the sum by a narrow filter
-    const tapOf = (busName, frequency) => {
+    const tapOf = (input, frequency) => {
       const tone = new OscillatorNode(ctx, { frequency })
-      tone.connect(new GainNode(ctx, { gain: 0.1 })).connect(bus[busName])
+      tone.connect(new GainNode(ctx, { gain: 0.1 })).connect(input)
       tone.start()
       const tap = new AnalyserNode(ctx, { fftSize: 8192 })
       bus.masterOutput.connect(new BiquadFilterNode(ctx, { type: 'bandpass', frequency, Q: 40 })).connect(tap)
       return { tap, reference: 0.1 / Math.SQRT2 }
     }
-    window.taps = { ambient: tapOf('ambientBus', 500), sfx: tapOf('sfxBus', 2000), madness: tapOf('madnessBus', 6000) }
+    const { mythosLayers } = await import('/src/audio/MythosLayers.ts')
+    window.taps = {
+      ambient: tapOf(bus.ambientBus, 500), sfx: tapOf(bus.sfxBus, 2000), madness: tapOf(bus.madnessBus, 6000), mythos: tapOf(mythosLayers, 9000)
+    }
     window.taps.output = new AnalyserNode(ctx, { fftSize: 32_768 })
     output.connect(window.taps.output)
     navigator.mediaDevices.getUserMedia = async () => {
@@ -334,7 +365,7 @@ test('in the app, only the ambientBus goes down, the switch is one click and the
   await sleep(1000)
   const talking = await listen()
   console.log(`  speaking: ${JSON.stringify(talking)}`)
-  assert.ok(near(talking.ambient, -9) && untouched(talking))
+  assert.ok(near(talking.ambient, -9) && near(talking.mythos, -9) && untouched(talking))
   assert.ok(talking.peak <= 0.99)
   for (const [width, height] of [[800, 600], [1280, 720]]) {
     await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
@@ -344,7 +375,8 @@ test('in the app, only the ambientBus goes down, the switch is one click and the
 
   await app.click('Baixar a música quando falo')
   await sleep(500)
-  assert.ok(near((await listen()).ambient, 0), 'the switch did not act at once')
+  const off = await listen()
+  assert.ok(near(off.ambient, 0) && near(off.mythos, 0), 'the switch did not act at once')
   assert.equal(await app.evaluate(async () => (await window.api.getSettings()).voiceDuckingEnabled), false)
 
   await app.click('Ao Vivo', '.session-modes')
