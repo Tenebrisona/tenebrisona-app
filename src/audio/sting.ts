@@ -1,7 +1,7 @@
 import { AudioEngine } from './AudioEngine'
 import { NativeSounds } from './NativeSounds'
 import { rampTo } from './ramp'
-import { playClip } from './sounds'
+import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
 import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
@@ -39,7 +39,7 @@ export function playStinger({ id, clip }: DrawnStinger, to: AudioNode, onEnded: 
   const unfollow = StingerPools.onChange(() => rampTo(level.gain, StingerPools.volumeOf(id), 0.05))
   return limited(to, MAX_STING_SECONDS, (input, onEnded) => {
     level.connect(input)
-    return playClip(AudioEngine.ctx, level, { clip, loop: false, onEnded })
+    return playShapedClip(level, { clip, sound: StingerPools.soundOf(id), loop: false, random: StingerPools.random, onEnded })
   }, onEnded, () => {
     unfollow()
     level.disconnect()

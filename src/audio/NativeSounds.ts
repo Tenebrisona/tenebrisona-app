@@ -6,7 +6,8 @@ import { slotOf } from './native-sound-slots'
 import { NATIVE_SYNTHS } from './native-synths'
 import type { SoundSlotId } from './native-synths'
 import { rampTo } from './ramp'
-import { playClip } from './sounds'
+import { RADIO_GAIN } from './asset-chain'
+import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
 import { assetUrl } from '../shared/local-audio'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
@@ -54,6 +55,10 @@ interface Slot {
 
 /** Changes when the slot must read another file, or another part of it. */
 export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+
+/** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
+const soundKey = (asset: Asset) =>
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
@@ -193,7 +198,9 @@ class NativeSoundsClass {
   private gainOf(id: NativeSoundId, asset: Asset, clip: AudioBuffer): number {
     const { peak } = slotOf(id)
     if (peak === null) return asset.volume
-    return Math.min(1, asset.volume) * Math.min(1, peak / Math.max(peakOf(clip), 1e-6))
+    // The radio lifts what it lets through, which could pass the ceiling
+    const lift = asset.filter_type === 'bandpass' ? RADIO_GAIN : 1
+    return Math.min(1, asset.volume) * Math.min(1, peak / Math.max(peakOf(clip) * lift, 1e-6))
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {
@@ -305,7 +312,7 @@ class NativeSound implements SoundHandle {
     const isOn = config.enabled || this.options.evenIfOff === true
     const asset = NativeSounds.fileOf(this.id)
     const params = Object.entries(config.dsp_params).filter(([name]) => !NEVER_RESTART.includes(name))
-    const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)}` : `synthetic ${JSON.stringify(params)}`
+    const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)} ${soundKey(asset)}` : `synthetic ${JSON.stringify(params)}`
     if (key === this.key) {
       this.applyVolume()
       return
@@ -345,7 +352,7 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playClip(AudioEngine.ctx, to, { clip: ready.clip, loop: isLoop, onEnded }))
+      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
       return
     }
     const { turn } = this

@@ -2,6 +2,8 @@ import { AudioEngine } from './AudioEngine'
 import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
+import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
+import type { AssetSound } from '../shared/asset-sound'
 import { fileKey, NativeSounds } from './NativeSounds'
 import type { FileProblem, ProblemKey } from './NativeSounds'
 import { assetUrl } from '../shared/local-audio'
@@ -82,6 +84,12 @@ class StingerPoolsClass {
     const stinger = this.stingerOf(id)
     const asset = stinger && this.assets.get(stinger.asset_id)
     return asset ? Math.min(MAX_NATIVE_VOLUME, stinger.volume * asset.volume) : 0
+  }
+
+  /** What is done to the file of the stinger while it plays. */
+  soundOf(id: number): AssetSound {
+    const stinger = this.stingerOf(id)
+    return (stinger && this.assets.get(stinger.asset_id)) ?? DEFAULT_ASSET_SOUND
   }
 
   /** The name of the file behind a problem of `NativeSounds.getProblems`. */
