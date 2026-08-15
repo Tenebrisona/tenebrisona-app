@@ -62,29 +62,23 @@ export default function TitleEye({ scene }: { scene: Scene }) {
   return (
     <svg ref={svgRef} className="title-eye" viewBox="-20 -20 40 40">
       <defs>
-        {/* A cavidade: funda no meio, e some antes da borda da letra */}
-        <radialGradient id={`${id}-socket`}>
-          <stop offset="55%" className="title-eye-dark" />
-          <stop offset="88%" className="title-eye-dark" stopOpacity="0.9" />
-          <stop offset="100%" className="title-eye-dark" stopOpacity="0" />
-        </radialGradient>
         {/* A curva do globo por baixo da pele: clara no alto, e escura em toda a volta */}
         <radialGradient id={`${id}-lid`} cx="46%" cy="24%" r="78%">
           <stop offset="0%" className="title-eye-skin-light" />
           <stop offset="38%" className="title-eye-skin" />
           <stop offset="100%" className="title-eye-skin-dark" />
         </radialGradient>
+        {/* A sombra da letra na cavidade */}
         <radialGradient id={`${id}-vignette`}>
           <stop offset="62%" className="title-eye-dark" stopOpacity="0" />
-          <stop offset="88%" className="title-eye-dark" stopOpacity="0.88" />
-          <stop offset="100%" className="title-eye-dark" stopOpacity="0" />
+          <stop offset="96%" className="title-eye-dark" stopOpacity="0.95" />
         </radialGradient>
         <radialGradient id={`${id}-ember`}>
           <stop offset="25%" stopColor="#fff0bf" />
           <stop offset="55%" stopColor="#ffc25e" stopOpacity="0.75" />
           <stop offset="100%" stopColor="#f0912c" stopOpacity="0" />
         </radialGradient>
-        <radialGradient id={`${id}-ball`} gradientUnits="userSpaceOnUse" cx="0" cy="1" r="18">
+        <radialGradient id={`${id}-ball`} gradientUnits="userSpaceOnUse" cx="0" cy="1" r="20">
           <stop offset="35%" stopColor="#3a2413" />
           <stop offset="72%" stopColor="#1a0d07" />
           <stop offset="100%" stopColor="#040201" />
@@ -100,10 +94,9 @@ export default function TitleEye({ scene }: { scene: Scene }) {
           <path className="title-eye-opening" d={RESTING.opening} />
         </clipPath>
       </defs>
-      <circle r="19.5" fill={url('socket')} />
-      <circle className="title-eye-lid" r="18" fill={url('lid')} />
+      <circle className="title-eye-lid" r="20" fill={url('lid')} />
       <g clipPath={url('opening')}>
-        <circle r="18" fill={url('ball')} />
+        <circle r="20" fill={url('ball')} />
         <g className="title-eye-iris">
           <circle r={IRIS_RADIUS} fill={url('iris')} />
           <path className="title-eye-fibres is-dark" d={FIBRES[1]} />
