@@ -40,6 +40,17 @@ it('lowers the music under a heart that speeds up', () => {
   expect(beatsIn(5)).toBeGreaterThan(slow * 2)
 })
 
+it('has the heart, the panting and the quiet of the music in the first second', () => {
+  hold()
+  audio.advance(1)
+  expect(audio.level('ambientBus')).toBeCloseTo(0.2)
+  const started = audio.ctx.nodes.filter((node) => 'startedAt' in node && node.startedAt !== null && Number(node.startedAt) > 0 && Number(node.startedAt) < 0.5)
+  const [hearts, noises] = [true, false].map((isTone) => started.filter((node) => 'frequency' in node === isTone).length)
+  // Two strokes, with a valve each, and one breath
+  expect(hearts).toBe(2)
+  expect(noises).toBe(3)
+})
+
 it('ignores the same state sent again', () => {
   hold()
   audio.advance(5)

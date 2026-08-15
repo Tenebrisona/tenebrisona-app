@@ -11,6 +11,10 @@ export interface HeartbeatOptions {
   drive?: number
   /** Adds panting that follows the heart rate. */
   breath?: boolean
+  /** Linear gain of the strokes, without the panting. */
+  level?: number
+  /** Linear gain of the panting. */
+  breathLevel?: number
 }
 
 export interface HeartbeatHandle extends SoundHandle {
@@ -56,11 +60,11 @@ export function strokeGap(period: number): number {
 export function startHeartbeat(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { bpm, drive = 0, breath = false }: HeartbeatOptions
+  { bpm, drive = 0, breath = false, level = 1, breathLevel = 1 }: HeartbeatOptions
 ): HeartbeatHandle {
   const graph = new SoundGraph(ctx, destination, 0.02)
   // A clipped wave stays near its peak, so it needs more room
-  const chest = gainNode(ctx, drive > 0 ? 0.58 : 0.75)
+  const chest = gainNode(ctx, (drive > 0 ? 0.58 : 0.75) * level)
   chest.connect(graph.output)
   const strokes = gainNode(ctx, 1)
   graph.keep(chest, strokes)
@@ -81,8 +85,8 @@ export function startHeartbeat(
     stroke(graph, strokes, time + strokeGap(period), 0.58, 80, decay * 0.8)
     if (breath && beat % BEATS_PER_BREATH === 0) {
       const cycle = period * BEATS_PER_BREATH
-      breathe(graph, time + cycle * 0.04, cycle * 0.36, 'in')
-      breathe(graph, time + cycle * 0.46, cycle * 0.48, 'out')
+      breathe(graph, time + cycle * 0.04, cycle * 0.36, 'in', breathLevel)
+      breathe(graph, time + cycle * 0.46, cycle * 0.48, 'out', breathLevel)
     }
     beat++
     return time + period
@@ -113,7 +117,7 @@ function stroke(graph: SoundGraph, target: AudioNode, time: number, level: numbe
   graph.play([thump, valve], [thumpGain, valveFilter, valveGain], time, time + decay + 0.07)
 }
 
-function breathe(graph: SoundGraph, time: number, length: number, direction: 'in' | 'out'): void {
+function breathe(graph: SoundGraph, time: number, length: number, direction: 'in' | 'out', loudness: number): void {
   const { ctx } = graph
   const inward = direction === 'in'
   const air = noiseSource(ctx)
@@ -122,7 +126,7 @@ function breathe(graph: SoundGraph, time: number, length: number, direction: 'in
   const level = gainNode(ctx)
   throat.frequency.setValueAtTime(inward ? 1500 : 1050, time)
   throat.frequency.exponentialRampToValueAtTime(inward ? 2500 : 520, time + length)
-  swell(level.gain, time, inward ? 0.22 : 0.3, length, inward ? 0.6 : 0.15, inward ? 0.2 : 0.7)
+  swell(level.gain, time, (inward ? 0.22 : 0.3) * loudness, length, inward ? 0.6 : 0.15, inward ? 0.2 : 0.7)
   chain(air, throat, mouth, level, graph.output)
   graph.play([air], [throat, mouth, level], time, time + length)
 }

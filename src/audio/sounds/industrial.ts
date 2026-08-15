@@ -22,6 +22,8 @@ export interface IndustrialHit {
 
 export interface IndustrialOptions extends RandomOptions {
   bpm: number
+  /** Linear gain. */
+  level?: number
 }
 
 /** One heavy hit per cycle and, now and then, a weaker answer off the beat. */
@@ -37,7 +39,7 @@ export function industrialCycle(bpm: number, random: () => number): { hits: Indu
 export function startIndustrialPulse(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { bpm, random = Math.random }: IndustrialOptions
+  { bpm, level = 1, random = Math.random }: IndustrialOptions
 ): SoundHandle {
   const graph = new SoundGraph(ctx, destination, 0.02)
   const wall = filterNode(ctx, 'lowpass', 420, 0.8)
@@ -45,7 +47,7 @@ export function startIndustrialPulse(
   graph.keep(wall)
   graph.schedule(graph.startTime + 0.03, (time) => {
     const { hits, length } = industrialCycle(bpm, random)
-    for (const hit of hits) clang(graph, wall, time + hit.at, hit)
+    for (const hit of hits) clang(graph, wall, time + hit.at, { ...hit, level: hit.level * level })
     return time + length
   })
   return graph

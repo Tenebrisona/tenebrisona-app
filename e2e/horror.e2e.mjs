@@ -105,6 +105,103 @@ async function assertSilent(seconds, limit = 0.001) {
   assert.ok(peak < limit, `still sounding at ${peak}`)
 }
 
+/**
+ * Renders what the slots play together, out of the speakers, at their default volumes. In dB:
+ * the peak, the RMS of the loudest 0.4 s, the same in the first second, and the first second over 800 Hz.
+ * `file` puts a file normalized to 0 dBFS in each slot: 'tone' never rests, 'hits' die out.
+ * `elapsed` is how long ago the sounds began, for the tension that rises.
+ */
+const mix = (ids, { file = null, seconds = 24, from = 0, elapsed = 0 } = {}) => app.evaluate(async (ids, file, seconds, from, elapsed) => {
+  const { NATIVE_SYNTHS } = await import('/src/audio/native-synths.ts')
+  const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
+  const { defaultNativeSound, NATIVE_SOUND_RULES } = await import('/src/shared/native-sounds.ts')
+  const { playClip } = await import('/src/audio/sounds/index.ts')
+  const RATE = 48_000
+  const ctx = new OfflineAudioContext(2, seconds * RATE, RATE)
+  const sides = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
+  const sum = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit' })
+  sum.connect(sides, 0, 0)
+  sum.connect(new BiquadFilterNode(ctx, { type: 'highpass', frequency: 800 })).connect(sides, 0, 1)
+  sides.connect(ctx.destination)
+  const defaults = ids.map((id) => defaultNativeSound(id))
+  ids.forEach((id, i) => {
+    const { volume, dsp_params } = defaults[i]
+    const { start_volume = 1, rise_seconds = 1 } = dsp_params
+    const level = new GainNode(ctx)
+    level.connect(sum)
+    let gain = volume
+    if (file) {
+      const clip = new AudioBuffer({ length: 7 * RATE, sampleRate: RATE })
+      clip.getChannelData(0).forEach((_, n, samples) => {
+        const time = n / RATE
+        samples[n] = file === 'tone' ? Math.sin(2 * Math.PI * 110 * time) : Math.cos(2 * Math.PI * 110 * time) * Math.exp(-(time % 0.7) * 12)
+      })
+      // As if it had been read from the library
+      const asset = { id: 9000 + i, file_path: `${file}.wav`, volume: 1, start_ms: 0, end_ms: null, missing_flag: 0 }
+      const { isLoop } = NATIVE_SOUND_RULES[id]
+      NativeSounds.clips[isLoop ? 'loop' : 'once'].set(asset.id, asset, clip)
+      NativeSounds.configure([{ ...defaults[i], mode: 'custom', custom_asset_id: asset.id, enabled: false }], [asset])
+      gain *= NativeSounds.clipOf(id).gain
+      playClip(ctx, level, { clip, loop: isLoop })
+    } else {
+      NATIVE_SYNTHS[id](ctx, level, { param: (name) => dsp_params[name], seconds: 10, elapsed, onEnded() {} })
+    }
+    const volumeAt = (time) => gain * (start_volume + (1 - start_volume) * Math.min(1, (elapsed + time) / rise_seconds))
+    level.gain.setValueAtTime(volumeAt(0), 0)
+    level.gain.linearRampToValueAtTime(volumeAt(seconds), Math.max(0.01, Math.min(seconds, rise_seconds - elapsed)))
+  })
+  const buffer = await ctx.startRendering()
+  NativeSounds.configure(defaults, [])
+  const [all, high] = [buffer.getChannelData(0), buffer.getChannelData(1)]
+  const db = (level) => Math.round(200 * Math.log10(level + 1e-9)) / 10
+  const loudest = (samples, start, end) => {
+    let power = 0
+    for (let i = start * RATE; i + 0.4 * RATE <= end * RATE; i += 0.1 * RATE) {
+      power = Math.max(power, samples.subarray(i, i + 0.4 * RATE).reduce((sum, x) => sum + x * x, 0) / (0.4 * RATE))
+    }
+    return db(Math.sqrt(power))
+  }
+  return {
+    peak: db(all.reduce((max, x) => Math.max(max, Math.abs(x)), 0)),
+    loud: loudest(all, from, seconds), first: loudest(all, 0, 1), firstHigh: loudest(high, 0, 1)
+  }
+}, ids, file, seconds, from, elapsed)
+const show = (name, level) => console.log(`  ${name}: ${Object.entries(level).map(([key, db]) => `${key} ${db}`).join(', ')} dB`)
+/** Where the limiter starts to work. */
+const LIMITER_DB = -3
+
+test('a pushed roll is full from the first second, and its endings are level with the top of the tension', async () => {
+  for (const file of [null, 'tone', 'hits']) {
+    const name = file ? `file, ${file}` : 'synthesizer'
+    const start = await mix(['push.tension_loop'], { file, seconds: 3 })
+    const top = await mix(['push.tension_loop'], { file, seconds: 10, elapsed: 13 })
+    show(`${name}, tension at the start`, start)
+    show(`${name}, tension at the top`, top)
+    assert.ok(top.loud - start.first < 4.5, `${name}: the first second is ${top.loud - start.first} dB under the top`)
+    if (!file) assert.ok(start.firstHigh > -40, `the panting is at ${start.firstHigh} dB in the first second`)
+    for (const id of ['push.success_chord', 'push.fail_impact']) {
+      const ending = await mix([id], { file, seconds: 7 })
+      show(`${name}, ${id}`, ending)
+      assert.ok(Math.abs(ending.loud - top.loud) < 2.5, `${name}: ${id} at ${ending.loud} dB, the tension at ${top.loud} dB`)
+      assert.ok(ending.peak < LIMITER_DB, `${name}: ${id} peaks at ${ending.peak} dB`)
+    }
+    assert.ok(top.peak < LIMITER_DB, `${name}: the tension peaks at ${top.peak} dB`)
+  }
+})
+
+test('the levels of the Mythos go up by steps, with room before the limiter', async () => {
+  const [bed, drone, heartbeat, industrial] = ['level1_bed', 'level2_drone', 'level3_heartbeat', 'level3_industrial'].map((id) => `mythos.${id}`)
+  for (const file of [null, 'tone', 'hits']) {
+    const name = file ? `file, ${file}` : 'synthesizer'
+    const levels = []
+    for (const ids of [[bed], [drone], [drone, heartbeat, industrial]]) levels.push(await mix(ids, { file, from: 2 }))
+    levels.forEach((level, i) => show(`${name}, level ${i + 1}`, level))
+    assert.ok(levels[1].loud - levels[0].loud > 3, `${name}: level 2 is not over level 1`)
+    assert.ok(levels[2].loud - levels[1].loud > 1.5, `${name}: level 3 is not over level 2`)
+    assert.ok(levels[2].peak < LIMITER_DB, `${name}: level 3 peaks at ${levels[2].peak} dB`)
+  }
+})
+
 test('each level adds its layer, and the vacuum leaves only a hum', async () => {
   await lab('enter')
   await assertSilent(1)
