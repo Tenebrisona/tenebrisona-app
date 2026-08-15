@@ -7,6 +7,8 @@ import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } fr
 
 const SHOTS = process.env.E2E_SHOTS
 const DRONE = 'mythos.level2_drone'
+/** Of the file below, a tone at 0.4: the slot brings it down to an RMS of 0.1, to stay under level 3. */
+const DRONE_PEAK = 0.1 * Math.SQRT2
 let dir, vite, app, choices
 
 before(async () => {
@@ -16,7 +18,7 @@ before(async () => {
   app = await launchApp(join(dir, 'data'), { openFrom: choices, width: 800, height: 600 })
   await app.click('Liber Azathoth')
   await app.click('Efeitos Nativos')
-  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 18), 'the 18 slots')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 25), 'the 25 slots')
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { MythosScheduler } = await import('/src/audio/MythosScheduler.ts')
@@ -118,7 +120,7 @@ test('volume, switch and parameters are saved, and one slot goes back to the def
     const { volume, enabled, dsp_params } = await saved(DRONE)
     return volume === 0.99 && !enabled && dsp_params.pitch_hz === 37
   }, 'the changes to be saved')
-  await waitForIn('.liber-status', '1 de 18 mudados')
+  await waitForIn('.liber-status', '1 de 25 mudados')
   await pressOn('Restaurar padrão', row(DRONE))
   await waitForIn('.liber-status', 'Tudo no padrão')
   assert.equal(await focused(), 'Restaurar padrão')
@@ -149,7 +151,7 @@ test('a file is imported in the slot, and no layer is left behind with it', asyn
       if (layers[step].includes(id)) assert.ok(heard[id] > 0.05, `${path}: ${id} is missing`)
       else assert.equal(heard[id], 0, `${path}: ${id} is still there`)
     }
-    if (step === 2) assert.ok(Math.abs(heard.drone - 0.4) < 0.01, `the file is at ${heard.drone}`)
+    if (step === 2) assert.ok(Math.abs(heard.drone - DRONE_PEAK) < 0.01, `the file is at ${heard.drone}`)
     if (step === 1) assert.equal(heard.output, 0)
   }
 })
@@ -163,7 +165,7 @@ test('changing the source at level 3 leaves only the new one', async () => {
   await waitForIn(`${row(DRONE)} .native-name`, 'Som do app')
   await app.click('Meu arquivo', row(DRONE))
   const both = await lab('peaks', 2)
-  assert.ok(Math.abs(both.drone - 0.4) < 0.01, `only the file: ${both.drone}`)
+  assert.ok(Math.abs(both.drone - DRONE_PEAK) < 0.01, `only the file: ${both.drone}`)
   await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
   assert.equal((await lab('peaks', 1.8)).drone, 0)
   await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
