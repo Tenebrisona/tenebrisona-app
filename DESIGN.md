@@ -214,18 +214,18 @@ Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shar
 
 O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; e um brilho úmido, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: curvas que se movem e fazem sombra no globo, sem pele, dobra nem contorno forte.
 
-Os tentáculos são silhuetas escuras contra a luz: só um fio aceso nas bordas e o lábio das ventosas, mais fortes perto do eclipse.
+Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se estica entre elas sem nenhum canto, e a mesma lâmpada sombreia tudo. A luz que escapa por trás segue esse contorno, com um fio aceso na borda.
 
-**Selos** (`seal.tsx`), no lugar de botões comuns: um medalhão, com aro de latão fundido, graduado e iluminado de cima, e um prato côncavo de obsidiana com runas inventadas. Cada opção tem a sua figura e a sua luz. O eclipse toma a mesma cor.
+**Selos** (`seal.tsx`), no lugar de botões comuns: um medalhão, com aro de latão fundido, graduado e iluminado de cima, e um prato côncavo de obsidiana com runas inventadas. Por dentro, todos são iguais: as runas, um anel e o ícone, sem figura. O que muda é a luz. O eclipse toma a mesma cor.
 
-| Selo | Figura | Luz |
-|---|---|---|
-| Investigações | estrela de sete pontas | âmbar, `--aura-lantern` |
-| Liber Azathoth | estrela de oito pontas | verde-água, `--aura-depths` |
-| Configurações | três órbitas | violeta, `--aura-astral` |
-| Sair | dois arcos que não se tocam | brasa, `--aura-dusk`; nunca `--live` |
+| Selo | Luz |
+|---|---|
+| Investigações | âmbar, `--aura-lantern` |
+| Liber Azathoth | verde-água, `--aura-depths` |
+| Configurações | violeta, `--aura-astral` |
+| Sair | brasa, `--aura-dusk`; nunca `--live` |
 
-- Adormecido, a figura é traço de latão. Com o cursor, o foco, ligado ou aberto, ela se traça de luz, as pontas acendem, e as runas giram contra ela. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
+- Adormecido, é todo de latão. Com o cursor, o foco, ligado ou aberto, as runas e o anel acendem, e as runas giram. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
 - Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
 - Investigações é a principal: o aro dela tem um segundo filete e quatro pontas, sem ser maior que os outros.
 - Os quatro ficam presos num arco graduado de latão, que some nas pontas. Uma sombra sem borda atrás deles garante a leitura do texto.
@@ -233,6 +233,6 @@ Os tentáculos são silhuetas escuras contra a luz: só um fio aceso nas bordas 
 - O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
-**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. No "o" mora um olho, numa cavidade escura: entreaberto em repouso, ele segue o cursor e se abre com o do eclipse. De tempos em tempos, um clarão passa pelas letras.
+**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. No "o" mora um olho, numa cavidade escura: atrás da letra, que o recorta com o próprio contorno. Entreaberto em repouso, ele segue o cursor e se abre com o do eclipse. De tempos em tempos, um clarão passa pelas letras.
 
 As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
