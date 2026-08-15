@@ -16,6 +16,7 @@ interface Scheduled {
   /** Time of the AudioContext and of the file. */
   at: number
   time: number
+  /** As it is heard. */
   duration: number
 }
 
@@ -24,6 +25,8 @@ export interface StreamRange {
   start: number
   end: number
   loop: boolean
+  /** 1 is the one of the file. */
+  speed?: number
 }
 
 /** The last sample of a channel, and the largest step before it. */
@@ -39,7 +42,7 @@ interface Edge {
  */
 export function playStream(
   scan: FileScan,
-  { from, start, end, loop }: StreamRange,
+  { from, start, end, loop, speed = 1 }: StreamRange,
   destination: AudioNode,
   { onStart, onEnded, onError }: { onStart: () => void; onEnded: () => void; onError: () => void }
 ): { position: () => number; stop: () => void } {
@@ -64,12 +67,13 @@ export function playStream(
     const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate)
     planes.forEach((plane, channel) => buffer.copyToChannel(plane as Float32Array<ArrayBuffer>, channel))
     const source = AudioEngine.createBufferSource(buffer)
+    if (speed !== 1) source.playbackRate.value = speed
     source.connect(output)
     // After a stall the clock is ahead of the queue
     const at = Math.max(next, ctx.currentTime + LEAD)
-    const piece = { source, at, time, duration: buffer.duration }
+    const piece = { source, at, time, duration: buffer.duration / speed }
     scheduled.push(piece)
-    next = at + buffer.duration
+    next = at + piece.duration
     source.onended = () => {
       source.disconnect()
       scheduled.splice(scheduled.indexOf(piece), 1)
@@ -127,7 +131,7 @@ export function playStream(
         // Silence follows, and a cut may be anywhere in a wave
         const length = declickLength(sampleRate)
         const { time, duration } = scheduled[scheduled.length - 1]
-        schedule(edges.map(({ last }) => Float32Array.from({ length }, (_, i) => last * declickWeight(i, length))), time + duration)
+        schedule(edges.map(({ last }) => Float32Array.from({ length }, (_, i) => last * declickWeight(i, length))), time + duration * speed)
       },
       onError: () => {
         if (scheduled.length > 0) brokenAt = { time: readTo, received }
@@ -150,7 +154,7 @@ export function playStream(
     position() {
       const now = ctx.currentTime
       const current = scheduled.find(({ at, duration }) => now >= at && now < at + duration)
-      return current ? current.time + (now - current.at) : first
+      return current ? current.time + (now - current.at) * speed : first
     },
     stop() {
       if (stopped) return

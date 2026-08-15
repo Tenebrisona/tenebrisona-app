@@ -1,4 +1,5 @@
 import { AudioEngine } from './AudioEngine'
+import { speedOf } from './asset-chain'
 import { command, loadSplicer, releaseMedia, returnSlot, takeSlot } from './stream-slots'
 import { assetUrl } from '../shared/local-audio'
 import { isTrimmed, resolveTrim } from '../shared/trim'
@@ -11,6 +12,9 @@ export interface StreamOptions {
   onError: () => void
   onEnded?: () => void
   from?: number
+  /** As in SourceOptions. */
+  speed?: number
+  onEndsAt?: (time: number) => void
 }
 
 /** The next pass starts this long before it is heard, and must fit in the recording of the splicer. */
@@ -34,6 +38,8 @@ const SEEK_ERROR = 0.05
 const MIN_STALL = 0.02
 /** The end of a file is known this late. If it is further from the declared one, the file was wrong. */
 const DURATION_ERROR = 0.3
+/** A sound that is still heard this long after its end is longer than its file declared. */
+const OVERTIME = 1
 const PADDED = /\.(ogg|oga|opus|webm)$/i
 
 interface Pass {
@@ -48,16 +54,23 @@ interface Pass {
   onArmed: (() => void) | null
 }
 
-/** Plays a file as it is read, inside its cut points. Its loop has no seam: see LoopSplicer. */
+/**
+ * Plays a file as it is read, inside its cut points. Its loop has no seam: see LoopSplicer.
+ * The element itself plays at another speed, so what the splicer records and counts is what is heard,
+ * and the joint is as exact as at the speed of the file. The speed cannot change on the way: nobody
+ * tells on which sample an element obeys, and the next joint would miss by that much.
+ */
 export async function streamAsset(
   asset: Asset,
   destination: AudioNode,
-  { signal, loops, onError, onEnded, from }: StreamOptions
+  { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt }: StreamOptions
 ): Promise<() => number> {
   await loadSplicer()
   signal.throwIfAborted()
 
   const { sampleRate } = AudioEngine.ctx
+  /** Frames that are heard for each second of the file. */
+  const rate = sampleRate / speed
   const url = assetUrl(asset.id)
   const isWhole = asset.end_ms === null
   /** Better than what the file declares, once it was played to its end. */
@@ -88,19 +101,35 @@ export async function streamAsset(
   )
 
   const cut = (input: number) => resolveTrim(asset, realDuration ?? elements[input].duration)
-  const lengthOf = (input: number) => Math.round((cut(input).end - passes[input].from) * sampleRate)
+  const lengthOf = (input: number) => Math.round((cut(input).end - passes[input].from) * rate)
   /** When the first sample of the pass arrived, as far as the element knows. */
   const arrivalOf = (input: number) =>
-    Math.round((AudioEngine.currentTime - (elements[input].currentTime - passes[input].from)) * sampleRate)
+    Math.round(AudioEngine.currentTime * sampleRate - (elements[input].currentTime - passes[input].from) * rate)
   const fail = () => {
     if (!signal.aborted) onError()
+  }
+
+  /** For a sound that plays once. If it goes on after that, it has no known end anymore. */
+  const tellEnd = () => {
+    if (loops || !onEndsAt) return
+    clearTimeout(timer)
+    const end = (passes[0].arrival + lengthOf(0) + delay) / sampleRate
+    if (!Number.isFinite(end)) return onEndsAt(Infinity)
+    onEndsAt(end)
+    timer = setTimeout(() => onEndsAt(Infinity), Math.max(0, end - AudioEngine.currentTime + OVERTIME) * 1000)
   }
 
   const prerollOf = (position: number) => Math.min(position, PREROLL)
 
   function open(input: number): void {
     const element = elements[input]
-    if (!element.src) element.src = url
+    if (element.src) return
+    // Reading another file brings the default speed back
+    if (element.defaultPlaybackRate !== speed) {
+      element.defaultPlaybackRate = speed
+      element.preservesPitch = speed === 1
+    }
+    element.src = url
   }
 
   async function play(input: number, position: number): Promise<void> {
@@ -118,19 +147,20 @@ export async function streamAsset(
     pass.isReady = true
     pass.arrival = arrivalOf(input)
     const isFromStart = position === cut(input).start
-    const preroll = Math.round(prerollOf(position) * sampleRate)
+    const preroll = Math.round(prerollOf(position) * rate)
     command(slot, {
       type: 'play',
       input,
       frame: pass.arrival - preroll,
       // A track that plays once ends when its file does, whatever it declared
       length: isWhole && !loops ? Infinity : lengthOf(input),
-      tolerance: Math.round((position > 0 ? SEEK_TOLERANCE : START_TOLERANCE) * sampleRate),
+      tolerance: Math.round((position > 0 ? SEEK_TOLERANCE : START_TOLERANCE) * Math.max(rate, sampleRate)),
       preroll,
       fromStart: isFromStart,
       toFileEnd: isWhole,
-      padding: isFromStart ? (PADDED.test(asset.file_path ?? '') ? PADDING : 0) : Math.round(SEEK_ERROR * sampleRate),
-      once: !loops
+      padding: isFromStart ? (PADDED.test(asset.file_path ?? '') ? Math.round(PADDING / speed) : 0) : Math.round(SEEK_ERROR * rate),
+      once: !loops,
+      speed
     })
   }
 
@@ -199,6 +229,7 @@ export async function streamAsset(
         schedule(SETTLE)
         // The pass that was heard until now, if there was one
         stopPass(1 - heard)
+        tellEnd()
         break
       }
       case 'held':
@@ -220,7 +251,7 @@ export async function streamAsset(
         isNextPrepared = false
         break
       case 'length':
-        realDuration = passes[event.input].from + event.length / sampleRate
+        realDuration = passes[event.input].from + event.length / rate
         if (event.input !== heard) break
         endsAt = AudioEngine.currentTime
         schedule()
@@ -253,12 +284,17 @@ export async function streamAsset(
       if (input !== heard) return
       endsAt = (frame + lengthOf(input) + delay) / sampleRate
       schedule()
+      tellEnd()
+    })
+    // The length of some files is only a guess, which gets better as they are read
+    listen('durationchange', () => {
+      if (pass.isReady) tellEnd()
     })
     listen('ended', () => {
       if (!pass.isReady) return
       // The element jumps to the declared end, so only the audio clock tells
       const played = (AudioEngine.currentTime * sampleRate - pass.arrival) / sampleRate
-      const isRight = Math.abs(cut(input).end - pass.from - played) < DURATION_ERROR
+      const isRight = Math.abs((cut(input).end - pass.from) / speed - played) < DURATION_ERROR
       if (!isRight || (input === heard && endsAt === Infinity)) command(slot, { type: 'ended', input })
     })
   })
@@ -293,14 +329,15 @@ export async function streamAsset(
   await play(0, position)
   hasStarted = true
   if (loops && !Number.isFinite(elements[0].duration)) findDuration()
+  tellEnd()
 
   return () => {
-    if (held) return held.start + (Math.max(AudioEngine.currentTime - held.at, 0) % held.length)
+    if (held) return held.start + (Math.max(AudioEngine.currentTime - held.at, 0) % held.length) * speed
     const { start, end } = cut(heard)
     // The element may be over while its last second is still to be heard, so the audio clock tells
     const position = endsAt === Infinity
-      ? elements[heard].currentTime - delay / sampleRate
-      : end - (endsAt - AudioEngine.currentTime)
+      ? elements[heard].currentTime - delay / rate
+      : end - (endsAt - AudioEngine.currentTime) * speed
     return Math.min(Math.max(position, start), end)
   }
 }

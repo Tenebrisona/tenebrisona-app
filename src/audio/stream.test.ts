@@ -123,3 +123,38 @@ it('keeps a very short loop that is held while its second element still opens', 
   expect(player.getPlayingIds().has(1)).toBe(true)
   expect(failed).not.toHaveBeenCalled()
 })
+
+it('plays the element itself at another speed, and counts the pass in what is heard', async () => {
+  const audio = await loadAudio()
+  const library = new FakeLibrary(audio.ctx)
+  library.files.set(1, { duration: 60 })
+  const { streamAsset } = await import('./stream')
+  const abort = new AbortController()
+  const sent: Record<string, unknown>[] = []
+  const answer = FakeWorkletNode.prototype.answer
+  vi.spyOn(FakeWorkletNode.prototype, 'answer').mockImplementation(function (this: FakeWorkletNode, event) {
+    const { port } = this
+    const post = port.postMessage
+    port.postMessage = (message) => {
+      sent.push(message)
+      port.postMessage = post
+      post(message)
+    }
+    answer.call(this, event)
+  })
+  const ends: number[] = []
+  await streamAsset({ ...RAIN, end_ms: 40_000, pitch_semitones: 12 }, audio.AudioEngine.bus.ambientBus, {
+    signal: abort.signal, loops: false, onError: () => {}, onEndsAt: (time) => ends.push(time)
+  })
+  const [element] = library.open
+  expect(element).toMatchObject({ defaultPlaybackRate: 2, preservesPitch: false })
+  expect(sent.find(({ type }) => type === 'play')).toMatchObject({ speed: 2, length: 20 * audio.ctx.sampleRate })
+  expect(ends.at(-1)).toBeCloseTo(20)
+  // Past its declared end, the file goes on and there is no end to fade before
+  audio.advance(21.5)
+  expect(ends.at(-1)).toBe(Infinity)
+
+  abort.abort()
+  await streamAsset(RAIN, audio.AudioEngine.bus.ambientBus, { signal: new AbortController().signal, loops: true, onError: () => {} })
+  expect(element).toMatchObject({ defaultPlaybackRate: 1, preservesPitch: true })
+})
