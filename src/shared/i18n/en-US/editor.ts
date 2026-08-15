@@ -19,7 +19,7 @@ export const editor = {
   endHere: 'End here',
   wholeAudio: 'Use the whole audio',
   playFailed: 'Could not play the file.',
-  originalHint: 'The original file is not changed: cut and volume apply only in the app.',
+  originalHint: 'The original file is not changed: cut, volume and sound apply only in the app.',
   type: 'Type',
   effectTooLong: 'This file is over 10 minutes, the limit for effects and voices.',
   effectTooLongChoose: 'This file is over 10 minutes, the limit for effects and voices. Choose Music or Ambience.',

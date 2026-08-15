@@ -45,6 +45,11 @@
   grid-column: 1 / -1;
 }
 
+/* The footer of the editor floats over the end of what scrolls */
+.sound-shaping :is(summary, button, input) {
+  scroll-margin-bottom: 6rem;
+}
+
 .sound-shaping-slider {
   position: relative;
   display: grid;
