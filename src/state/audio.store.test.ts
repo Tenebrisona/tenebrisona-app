@@ -5,6 +5,7 @@ import { clipsKey, saveAssetVolume, selectEffects, useAudioStore } from './audio
 const asset = (id: number, volume = 1) => ({ id, title: `A${id}`, volume, tags: ['x'] }) as Asset
 const api = {
   getAllAssets: vi.fn<() => Promise<Asset[]>>(),
+  onCoverFound: vi.fn(),
   updateAsset: vi.fn<(id: number, data: Partial<Asset>) => Promise<void>>()
 }
 const store = () => useAudioStore.getState()

@@ -1,18 +1,21 @@
 import { AudioEngine } from './AudioEngine'
+import { AssetChain, NO_DRAW, drawShot, speedOf, volumeOf } from './asset-chain'
+import type { Draw } from './asset-chain'
 import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
-import { clipBuffer, computePeaks } from './clip'
+import { computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
 import { rampTo } from './ramp'
-import { resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
 const PEAK_COUNT = 600
 const FADE_IN = 0.005
 const STOP_FADE = 0.03
-/** A media element that disagrees this much about the duration seeks to the wrong places. */
-const DURATION_TOLERANCE = 0.5
+/** A stream starts again at another speed once the slider rests this long. */
+const RESTART_DELAY_MS = 150
+/** The browser and our own reading may disagree this much about the duration. */
+const DURATION_TOLERANCE = 1
 
 /** What is known of the file so far. Without a duration it is still being read. */
 export interface PreviewFile {
@@ -25,15 +28,28 @@ export interface PreviewFile {
 
 /** How the file is played: from memory, from pieces read as they are needed, or left to a media element. */
 type Opened =
-  | { kind: 'memory'; id: number; buffer: AudioBuffer; canStream: boolean }
+  | { kind: 'memory'; id: number; buffer: AudioBuffer }
   | { kind: 'stream'; id: number; scan: FileScan }
   | { kind: 'element'; id: number }
 
 interface Playback {
+  /** The draft as it is heard. */
+  asset: Asset
+  draw: Draw
   abort: AbortController
   volume: GainNode
+  chain: AssetChain
   fade: GainNode
-  position: ReadPosition | null
+  speed: number
+  /** Null until it is heard. */
+  read: ReadPosition | null
+  startedAt: number
+  /** Time of the AudioContext; Infinity for a loop. */
+  endsAt: number
+  /** Seconds. */
+  fadeIn: number
+  /** The same draft at its old speed, heard until this one is ready. */
+  replaces: Playback | null
 }
 
 /**
@@ -46,6 +62,7 @@ class AssetPreviewClass {
   private scan: FileScan | null = null
   private opened: Opened | null = null
   private playback: Playback | null = null
+  private restarting: ReturnType<typeof setTimeout> | undefined
 
   private constructor() {}
 
@@ -86,9 +103,8 @@ class AssetPreviewClass {
       const buffer = await AudioEngine.decodeAsset(asset.id).catch(() => null)
       signal.throwIfAborted()
       // The browser stops early on some broken headers; then only our reading has the whole file
-      if (buffer && Math.abs(buffer.duration - duration) <= DURATION_TOLERANCE * 2) {
-        const canStream = !(await this.elementAgrees(asset.id, buffer.duration, signal))
-        this.opened = { kind: 'memory', id: asset.id, buffer, canStream }
+      if (buffer && Math.abs(buffer.duration - duration) <= DURATION_TOLERANCE) {
+        this.opened = { kind: 'memory', id: asset.id, buffer }
         update({ progress: 1, duration: buffer.duration, peaks: peaksOf(buffer) })
         scan.close()
         return
@@ -107,17 +123,56 @@ class AssetPreviewClass {
     }
   }
 
-  /** Plays the draft with its own cut points, volume and type. */
+  /** Plays the draft with its own cut points, volume, type and sound. Its fade in is only heard from the start. */
   async play(asset: Asset, from?: number): Promise<void> {
     this.stop()
+    const draw = isLooped(asset.type) ? NO_DRAW : drawShot(Math.random)
+    await this.launch(asset, draw, { from, fadeIn: from === undefined ? asset.fade_in_ms / 1000 : 0, replaces: null })
+  }
+
+  /** Changes the sound of the draft while it plays. Another cut or type needs another `play`. */
+  update(asset: Asset): void {
+    const { playback } = this
+    if (!playback) return
+    playback.asset = asset
+    // Once it is ready, `launch` brings it to the last draft
+    if (!playback.read) return
+    playback.chain.update(asset)
+    rampTo(playback.volume.gain, volumeOf(asset, playback.draw), STOP_FADE)
+    clearTimeout(this.restarting)
+    const speed = speedOf(asset, playback.draw)
+    if (speed !== playback.speed) {
+      if (playback.read.setSpeed) {
+        playback.speed = speed
+        playback.read.setSpeed(speed)
+      } else {
+        this.restarting = setTimeout(() => {
+          if (this.playback !== playback) return
+          this.launch(playback.asset, playback.draw, { from: playback.read?.(), fadeIn: 0, replaces: playback })
+            .catch((error: unknown) => console.error('[AssetPreview]', error))
+        }, RESTART_DELAY_MS)
+      }
+    }
+    scheduleFades(playback)
+  }
+
+  private async launch(
+    asset: Asset,
+    draw: Draw,
+    { from, fadeIn, replaces }: { from?: number } & Pick<Playback, 'fadeIn' | 'replaces'>
+  ): Promise<void> {
     const ctx = AudioEngine.ctx
     const abort = new AbortController()
     const volume = ctx.createGain()
     const fade = ctx.createGain()
-    volume.gain.value = asset.volume
+    volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
-    volume.connect(fade).connect(busFor(asset.type))
-    const playback: Playback = { abort, volume, fade, position: null }
+    const chain = new AssetChain(volume, fade, asset)
+    fade.connect(busFor(asset.type))
+    const playback: Playback = {
+      asset, draw, abort, volume, chain, fade, speed: speedOf(asset, draw),
+      read: null, startedAt: 0, endsAt: Infinity, fadeIn, replaces
+    }
     this.playback = playback
 
     const finish = () => {
@@ -127,10 +182,15 @@ class AssetPreviewClass {
     try {
       await AudioEngine.resume()
       if (this.playback !== playback) return
-      const position = await this.start(asset, volume, abort.signal, finish, from)
+      const read = await this.start(playback, finish, from)
       if (this.playback !== playback) return
-      playback.position = position
-      rampTo(fade.gain, 1, FADE_IN)
+      playback.startedAt = AudioEngine.currentTime
+      playback.read = read
+      scheduleFades(playback)
+      rampTo(fade.gain, 1, replaces ? STOP_FADE : FADE_IN)
+      if (playback.replaces) this.retire(playback.replaces)
+      playback.replaces = null
+      if (playback.asset !== asset) this.update(playback.asset)
     } catch (error) {
       // Stopped or replaced while loading: stop() cleans up.
       if (this.playback !== playback) return
@@ -141,15 +201,17 @@ class AssetPreviewClass {
 
   stop(): void {
     const playback = this.playback
+    clearTimeout(this.restarting)
     if (!playback) return
     this.playback = null
-    rampTo(playback.fade.gain, 0, STOP_FADE)
-    setTimeout(() => this.dispose(playback), STOP_FADE * 1000 + 50)
+    this.retire(playback)
+    if (playback.replaces) this.retire(playback.replaces)
   }
 
   /** Seconds in the original file, or null when nothing is playing. */
   position(): number | null {
-    return this.playback?.position?.() ?? null
+    const { playback } = this
+    return (playback?.read ?? playback?.replaces?.read)?.() ?? null
   }
 
   close(): void {
@@ -161,10 +223,16 @@ class AssetPreviewClass {
     this.opened = null
   }
 
-  private dispose({ abort, volume, fade }: Playback): void {
+  private retire(playback: Playback): void {
+    rampTo(playback.fade.gain, 0, STOP_FADE)
+    setTimeout(() => this.dispose(playback), STOP_FADE * 1000 + 50)
+  }
+
+  private dispose({ abort, chain, fade, replaces }: Playback): void {
     abort.abort()
-    volume.disconnect()
+    chain.disconnect()
     fade.disconnect()
+    if (replaces) this.dispose(replaces)
   }
 
   private async openByBrowser(asset: Asset, signal: AbortSignal, update: (file: PreviewFile) => void): Promise<void> {
@@ -179,69 +247,31 @@ class AssetPreviewClass {
     }
     const buffer = await AudioEngine.decodeAsset(asset.id)
     signal.throwIfAborted()
-    this.opened = { kind: 'memory', id: asset.id, buffer, canStream: false }
+    this.opened = { kind: 'memory', id: asset.id, buffer }
     update({ progress: 1, duration: buffer.duration, peaks: peaksOf(buffer) })
   }
 
-  private async elementAgrees(id: number, duration: number, signal: AbortSignal): Promise<boolean> {
-    try {
-      const element = await openMedia(id, signal)
-      const agrees = Math.abs(element.duration - duration) <= DURATION_TOLERANCE
-      releaseMedia(element)
-      return agrees
-    } catch {
-      signal.throwIfAborted()
-      return false
+  private async start(playback: Playback, finish: () => void, from?: number): Promise<ReadPosition> {
+    const { asset, volume, speed, abort: { signal } } = playback
+    const onEndsAt = (time: number) => {
+      playback.endsAt = time
+      if (playback.read) scheduleFades(playback)
     }
-  }
-
-  private async start(
-    asset: Asset,
-    destination: AudioNode,
-    signal: AbortSignal,
-    finish: () => void,
-    from?: number
-  ): Promise<ReadPosition> {
+    const options = { signal, from, speed, onError: finish, onEnded: finish, onEndsAt }
     const opened = this.opened?.id === asset.id ? this.opened : null
     if (opened?.kind === 'stream') {
-      return playScan(opened.scan, asset, destination, { signal, loops: isLooped(asset.type), from, onError: finish, onEnded: finish })
+      return playScan(opened.scan, asset, volume, { ...options, loops: isLooped(asset.type) })
     }
-    // The element cannot be trusted to seek in this file, so the loop is played from memory too
-    if (opened?.kind === 'memory' && opened.canStream && isLooped(asset.type)) {
-      return startFromMemory(opened.buffer, asset, destination, signal, from)
-    }
-    return startSource(asset, destination, {
-      signal,
-      buffer: opened?.kind === 'memory' ? opened.buffer : null,
-      from,
-      onError: finish,
-      onEnded: finish
-    })
+    return startSource(asset, volume, { ...options, buffer: opened?.kind === 'memory' ? opened.buffer : null })
   }
+}
+
+function scheduleFades({ chain, asset, startedAt, endsAt, fadeIn }: Playback): void {
+  chain.setFades({ start: startedAt, end: endsAt, fadeIn, fadeOut: asset.fade_out_ms / 1000 })
 }
 
 function peaksOf(buffer: AudioBuffer): Float32Array {
   return computePeaks(Array.from({ length: buffer.numberOfChannels }, (_, i) => buffer.getChannelData(i)), PEAK_COUNT)
-}
-
-function startFromMemory(
-  buffer: AudioBuffer,
-  asset: Asset,
-  destination: AudioNode,
-  signal: AbortSignal,
-  from?: number
-): ReadPosition {
-  const trim = resolveTrim(asset, buffer.duration)
-  const source = AudioEngine.createBufferSource(clipBuffer(AudioEngine.ctx, buffer, trim, 'loop'))
-  source.loop = true
-  source.connect(destination)
-  source.onended = () => source.disconnect()
-  const length = source.buffer!.duration
-  const offset = Math.min(Math.max((from ?? trim.start) - trim.start, 0), length)
-  const startedAt = AudioEngine.currentTime
-  source.start(0, offset)
-  signal.addEventListener('abort', () => source.stop(), { once: true })
-  return () => trim.start + ((offset + AudioEngine.currentTime - startedAt) % length)
 }
 
 export const AssetPreview = AssetPreviewClass.getInstance()

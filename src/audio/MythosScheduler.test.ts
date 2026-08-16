@@ -6,6 +6,7 @@ import { FakeLibrary } from './testing/fake-media'
 import type { FakeSource } from './testing/fake-audio-context'
 import type { MythosLevel } from '../shared/types/audio.types'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 let audio: LoadedAudio
 let scheduler: typeof import('./MythosScheduler').MythosScheduler
@@ -76,7 +77,7 @@ describe('layers', () => {
     setLevel(3)
     audio.advance(4)
     const encounter = () => audio.playingOn('sfxBus').filter((source) => !drone.includes(source))
-    const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-2)!
+    const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-3)!
     setLevel(2)
     audio.advance(2)
     setLevel(1)
@@ -105,8 +106,8 @@ describe('only the layers of the level survive', () => {
   const STEPS: Step[] = [1, 2, 3, 'vacuum']
   const go = (step: Step) =>
     scheduler.apply(step === 'vacuum' ? { level: 3, isVacuum: true } : { level: step, isVacuum: false })
-  /** The layers with a source alive. Each one has its own volume node, the last before the bus. */
-  const layers = () => new Set(audio.playingOn('sfxBus').map((source) => pathsBetween(source, audio.bus.sfxBus)[0].at(-2)))
+  /** The layers with a source alive. Each one has its own volume node, the last before the one they share. */
+  const layers = () => new Set(audio.playingOn('sfxBus').map((source) => pathsBetween(source, audio.bus.sfxBus)[0].at(-3)))
   const COUNT: Record<Step, number> = { 1: 0, 2: 1, 3: 3, vacuum: 0 }
   const hums = () => new Set(audio.playingOn('voiceBus').map((source) => pathsBetween(source, audio.bus.voiceBus)[0].at(-2))).size
 
@@ -169,6 +170,7 @@ describe('vacuum', () => {
     const line = (id: number): Asset => {
       library.files.set(id, { duration: 60 })
       return {
+  ...NEW_ASSET,
         id, type: 'voice', title: `Line ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
         start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
       }

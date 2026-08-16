@@ -9,12 +9,12 @@ const { electron } = vi.hoisted(() => ({
     handled: [] as string[],
     exposed: new Map<string, unknown>(),
     invoke: vi.fn(async (...args: unknown[]) => args),
-    listeners: new Map<string, () => void>(),
+    listeners: new Map<string, (...args: unknown[]) => void>(),
     send: vi.fn()
   }
 }))
 vi.mock('electron', () => ({
-  app: { getPath: () => '' },
+  app: { getPath: () => '', once: () => {} },
   ipcMain: { handle: (channel: string) => electron.handled.push(channel) }
 }))
 /** What the preload imports. */
@@ -23,8 +23,8 @@ const renderer = {
   ipcRenderer: {
     invoke: electron.invoke,
     send: electron.send,
-    on: (channel: string, listener: () => void) => electron.listeners.set(channel, listener),
-    off: (channel: string, listener: () => void) => {
+    on: (channel: string, listener: (...args: unknown[]) => void) => electron.listeners.set(channel, listener),
+    off: (channel: string, listener: (...args: unknown[]) => void) => {
       if (electron.listeners.get(channel) === listener) electron.listeners.delete(channel)
     }
   },
@@ -43,7 +43,7 @@ beforeAll(async () => {
   api = electron.exposed.get('api') as TenebrisonaAPI
 })
 
-const NOT_A_CALL = ['onBeforeClose', 'getPathForFile']
+const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'getPathForFile']
 const calls = () =>
   Object.entries(api).filter(([name]) => !NOT_A_CALL.includes(name)) as [string, (...args: unknown[]) => Promise<unknown[]>][]
 
@@ -71,4 +71,14 @@ describe('onBeforeClose', () => {
     unsubscribe()
     expect(electron.listeners.size).toBe(0)
   })
+})
+
+it('tells the page of each cover that is found, without the event, until it unsubscribes', () => {
+  const listener = vi.fn()
+  const unsubscribe = api.onCoverFound(listener)
+  const found = { asset_id: 1, cover: { cover_file: 'a.png', cover_source: 'folder', cover_credit: null } }
+  electron.listeners.get('cover:found')!({ sender: 'electron' }, found)
+  expect(listener.mock.calls).toEqual([[found]])
+  unsubscribe()
+  expect(electron.listeners.size).toBe(0)
 })

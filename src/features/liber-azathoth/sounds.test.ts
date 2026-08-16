@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { Asset } from '../../shared/types/investigation.types'
 import { NO_FILTERS, describeLosses, filterSounds, listNames, sortByTitle } from './sounds'
+import { NEW_ASSET } from '../../shared/testing/new-asset'
 
 const sound = (id: number, title: string, change: Partial<Asset> = {}): Asset => ({
+  ...NEW_ASSET,
   id, title, type: 'sfx', file_path: null, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null, bpm: null, key: null, tags: [],
   missing_flag: 0, file_size: null, credit: null, ...change
 })

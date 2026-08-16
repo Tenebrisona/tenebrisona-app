@@ -1,12 +1,14 @@
 import { AudioEngine } from './AudioEngine'
 import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
+import { levelsOf } from './clip-levels'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
 import { slotOf } from './native-sound-slots'
 import { NATIVE_SYNTHS } from './native-synths'
 import type { SoundSlotId } from './native-synths'
 import { rampTo } from './ramp'
-import { playClip } from './sounds'
+import { highestLift } from './asset-chain'
+import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
 import { assetUrl } from '../shared/local-audio'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
@@ -29,6 +31,8 @@ const NEVER_RESTART = ['echo_seconds', 'silence_seconds']
 
 /** Why a slot plays its synthesizer although it has a file. */
 export type FileProblem = 'missing' | 'too_long' | 'unreadable'
+/** A slot, or a file of a psychological pool by the id of its stinger. */
+export type ProblemKey = NativeSoundId | `stinger:${number}`
 
 export interface SlotClip {
   clip: AudioBuffer
@@ -51,22 +55,14 @@ interface Slot {
 }
 
 /** Changes when the slot must read another file, or another part of it. */
-const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+
+/** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
+const soundKey = (asset: Asset) =>
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
-
-const peaks = new WeakMap<AudioBuffer, number>()
-function peakOf(clip: AudioBuffer): number {
-  const known = peaks.get(clip)
-  if (known !== undefined) return known
-  let peak = 0
-  for (let channel = 0; channel < clip.numberOfChannels; channel++) {
-    for (const sample of clip.getChannelData(channel)) peak = Math.max(peak, Math.abs(sample))
-  }
-  peaks.set(clip, peak)
-  return peak
-}
 
 function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
   if (!isLoop && !isTrimmed(asset)) return file
@@ -95,7 +91,8 @@ class NativeSoundsClass {
   private readonly playing = new Set<NativeSound>()
   private readonly changeListeners = new Set<(id: NativeSoundId) => void>()
   private readonly problemListeners = new Set<() => void>()
-  private problems: ReadonlyMap<NativeSoundId, FileProblem> = new Map()
+  private problems: ReadonlyMap<ProblemKey, FileProblem> = new Map()
+  private stingerProblems: ReadonlyMap<number, FileProblem> = new Map()
   private preloading: AbortController | null = null
 
   private constructor() {}
@@ -166,7 +163,14 @@ class NativeSoundsClass {
     if (asset && this.failed.delete(clipKey(NATIVE_SOUND_RULES[id].isLoop, asset))) this.announce([id])
   }
 
-  getProblems = (): ReadonlyMap<NativeSoundId, FileProblem> => this.problems
+  /** Of the slots and of the psychological pools. */
+  getProblems = (): ReadonlyMap<ProblemKey, FileProblem> => this.problems
+
+  /** From StingerPools, by the id of the stinger: the screens warn about every file in one place. */
+  setStingerProblems(problems: ReadonlyMap<number, FileProblem>): void {
+    this.stingerProblems = problems
+    this.announce([])
+  }
 
   subscribeProblems = (listener: () => void): (() => void) => {
     this.problemListeners.add(listener)
@@ -179,11 +183,13 @@ class NativeSoundsClass {
     return () => this.changeListeners.delete(listener)
   }
 
-  /** The volume that the file has in the library, held down in the slots that must stay quiet. */
+  /** The volume that the file has in the library, held down in the slots that must stay quiet or level with others. */
   private gainOf(id: NativeSoundId, asset: Asset, clip: AudioBuffer): number {
-    const { peak } = slotOf(id)
-    if (peak === null) return asset.volume
-    return Math.min(1, asset.volume) * Math.min(1, peak / Math.max(peakOf(clip), 1e-6))
+    const limits = slotOf(id)
+    if (limits.peak === null && limits.rms === null) return asset.volume
+    const { peak, rms } = levelsOf(clip)
+    const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
+    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(asset))
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {
@@ -197,10 +203,12 @@ class NativeSoundsClass {
   }
 
   private announce(ids: readonly NativeSoundId[]): void {
-    this.problems = new Map(NATIVE_SOUND_IDS.flatMap((id) => {
+    const ofSlots = NATIVE_SOUND_IDS.flatMap((id) => {
       const problem = this.problemOf(id)
       return problem ? [[id, problem] as const] : []
-    }))
+    })
+    const ofStingers = [...this.stingerProblems].map(([id, problem]) => [`stinger:${id}` as const, problem] as const)
+    this.problems = new Map<ProblemKey, FileProblem>([...ofSlots, ...ofStingers])
     for (const sound of [...this.playing]) if (ids.includes(sound.id)) sound.refresh()
     for (const id of ids) this.changeListeners.forEach((listener) => listener(id))
     this.problemListeners.forEach((listener) => listener())
@@ -217,6 +225,8 @@ class NativeSoundsClass {
         if (![...this.slots.values()].some((slot) => slot.asset && fileKey(slot.asset) === file)) return clip
         const cache = this.cacheOf(id)
         cache.set(asset.id, asset, clip)
+        // Measured now, and not when a scene starts it
+        this.gainOf(id, asset, clip)
         // It would be read again at every start
         if (!cache.get(asset.id, asset)) throw new EffectTooLongError()
         return clip
@@ -253,7 +263,11 @@ class NativeSoundsClass {
 
   /** For NativeSound: calls back when the file is in the cache. Failures come by `refresh`. */
   whenLoaded(id: NativeSoundId, asset: Asset, action: (ready: SlotClip) => void): void {
-    this.load(id, asset).then((clip) => action({ clip, gain: this.gainOf(id, asset, clip) }), () => {})
+    this.load(id, asset).then((clip) => {
+      // Its volume may have changed while it was being read
+      const current = this.fileOf(id)
+      action({ clip, gain: this.gainOf(id, current?.id === asset.id ? current : asset, clip) })
+    }, () => {})
   }
 }
 
@@ -293,7 +307,7 @@ class NativeSound implements SoundHandle {
     const isOn = config.enabled || this.options.evenIfOff === true
     const asset = NativeSounds.fileOf(this.id)
     const params = Object.entries(config.dsp_params).filter(([name]) => !NEVER_RESTART.includes(name))
-    const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)}` : `synthetic ${JSON.stringify(params)}`
+    const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)} ${soundKey(asset)}` : `synthetic ${JSON.stringify(params)}`
     if (key === this.key) {
       this.applyVolume()
       return
@@ -333,7 +347,7 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playClip(AudioEngine.ctx, to, { clip: ready.clip, loop: isLoop, onEnded }))
+      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
       return
     }
     const { turn } = this

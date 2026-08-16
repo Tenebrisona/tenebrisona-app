@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 /** A long file whose pieces are read by the test. */
 const stream = vi.hoisted(() => ({ callbacks: null as { onStart: () => void; onError: () => void } | null }))
@@ -25,6 +26,7 @@ afterEach(() => {
 })
 
 const LONG: Asset = {
+  ...NEW_ASSET,
   id: 1, type: 'ambience', title: 'Long', file_path: 'long.mp3', spotify_uri: null, volume: 1,
   start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 }
@@ -52,4 +54,36 @@ it('ends the preview when a long file fails later', async () => {
   expect(AssetPreview.position()).toBe(5)
   callbacks.onError()
   expect(AssetPreview.position()).toBeNull()
+})
+
+it('changes a draft while it plays, and starts a stream again only when its speed changes', async () => {
+  const { AssetPreview, playing, callbacks } = await play()
+  callbacks.onStart()
+  await playing
+  AssetPreview.update({ ...LONG, pan: 0.5, volume: 0.3 })
+  await vi.advanceTimersByTimeAsync(500)
+  expect(stream.callbacks).toBe(callbacks)
+  AssetPreview.update({ ...LONG, pitch_semitones: 3 })
+  AssetPreview.update({ ...LONG, pitch_semitones: 5 })
+  await vi.advanceTimersByTimeAsync(100)
+  expect(stream.callbacks).toBe(callbacks)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(stream.callbacks).not.toBe(callbacks)
+  // The old one is heard until the new one is ready
+  expect(AssetPreview.position()).toBe(5)
+  stream.callbacks!.onStart()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(AssetPreview.position()).toBe(5)
+  AssetPreview.stop()
+  expect(AssetPreview.position()).toBeNull()
+})
+
+it('does not start a stream again after it is stopped', async () => {
+  const { AssetPreview, playing, callbacks } = await play()
+  callbacks.onStart()
+  await playing
+  AssetPreview.update({ ...LONG, pitch_semitones: 3 })
+  AssetPreview.stop()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(stream.callbacks).toBe(callbacks)
 })

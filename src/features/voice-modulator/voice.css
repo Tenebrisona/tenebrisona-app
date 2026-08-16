@@ -81,6 +81,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Cinco vozes em duas linhas: uma terceira não cabe na coluna em 1280x720 */
+.is-live .voice-presets {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.is-live .voice-presets button {
+  grid-column: span 2;
+  padding: 0 var(--space-1);
+  line-height: 1.2;
+}
+
+.is-live .voice-presets button:nth-child(-n + 2) {
+  grid-column: span 3;
+}
+
 .voice-select {
   display: none;
   width: 100%;

@@ -6,16 +6,19 @@
 
 ### At the table
 - Investigations with their investigators, in two modes: Prep, to set up the night, and Live, with everything a scene uses on one screen.
-- Group Sanity, bouts of madness and sonic scars that change the sound, with undo for the last loss.
+- Group Sanity, bouts of madness that last until the Keeper ends them and sonic scars that change the sound, with undo for the last loss.
 - Mythos Meter in three levels, Vacuum, and suspense when a roll is pushed.
-- The Keeper's voice transformed live, with the music going down while they speak.
+- The Keeper's voice transformed live into five voices, a 1920 radio among them, with the music going down while they speak.
 - Session timeline, exported to Markdown and JSON.
 
 ### Liber Azathoth
 - Sound library with cut, volume, tags, BPM and key; the original files never change.
 - Playlists and scenes, to play several steps with a single button.
-- Native Effects: the 18 sounds of the app take adjustments, your own files or a whole pack.
-- Voice Creator, with a test recording and volume leveling.
+- Native Effects: the sounds of the app take adjustments, your own files or a whole pack, and stay out of the campaign library.
+- Psychological Effects: Sanity shocks and the 10 bouts of madness, each with several sounds, a random interval and a deformation of the music, with a preview.
+- Covers for the sounds: from the file itself, its folder or the internet, and changed in the editor.
+- Fades, pitch, filter, pan and variation at each shot, without changing the file.
+- Voice Creator, with a test recording, a comparison with the clean voice and volume leveling.
 - Moved files are flagged and can be located again, one by one or by folder.
 
 ### Application

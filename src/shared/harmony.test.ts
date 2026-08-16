@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { areCompatible, findCompatibleMusic, harmonyLabel, keyLabel, MUSICAL_KEYS, relateKeys, tempoDistance } from './harmony'
 import type { MusicalKey } from './harmony'
 import type { Asset } from './types/investigation.types'
+import { NEW_ASSET } from './testing/new-asset'
 
 describe('keys', () => {
   it('has a different name for each of the 24', () => {
@@ -60,6 +61,7 @@ describe('compatibility', () => {
 
   it('lists only other music, closest first', () => {
     const make = (id: number, key: MusicalKey | null, bpm: number | null, type: Asset['type'] = 'music'): Asset => ({
+  ...NEW_ASSET,
       id, key, bpm, type, title: String(id), file_path: null, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null, tags: [],
       missing_flag: 0, file_size: null, credit: null
     })

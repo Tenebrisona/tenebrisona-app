@@ -156,7 +156,57 @@ const MIGRATIONS: string[] = [
 
   // The size recognizes a file that was moved. It is unknown until the file is checked for the first time.
   `ALTER TABLE assets ADD COLUMN missing_flag INTEGER NOT NULL DEFAULT 0 CHECK(missing_flag IN (0, 1));
-  ALTER TABLE assets ADD COLUMN file_size INTEGER`
+  ALTER TABLE assets ADD COLUMN file_size INTEGER`,
+
+  // Sounds of the app apart from the library, covers, what is done to a sound while it plays
+  // (src/shared/asset-sound.ts) and the psychological effects (src/shared/psychological.ts).
+  // The updates come last: the settings saved with the old mix would keep it, and level 1 was turned on by packs.
+  `ALTER TABLE assets ADD COLUMN is_native_only INTEGER NOT NULL DEFAULT 0 CHECK(is_native_only IN (0, 1));
+  ALTER TABLE assets ADD COLUMN cover_file TEXT;
+  ALTER TABLE assets ADD COLUMN cover_source TEXT CHECK(cover_source IN ('embedded', 'folder', 'web', 'upload', 'none', 'removed'));
+  ALTER TABLE assets ADD COLUMN cover_credit_json TEXT;
+  ALTER TABLE assets ADD COLUMN fade_in_ms INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN fade_out_ms INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN pitch_semitones REAL NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN filter_type TEXT NOT NULL DEFAULT 'off' CHECK(filter_type IN ('off', 'lowpass', 'bandpass', 'highpass'));
+  ALTER TABLE assets ADD COLUMN filter_hz REAL NOT NULL DEFAULT 1000;
+  ALTER TABLE assets ADD COLUMN pan REAL NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN pitch_jitter_cents REAL NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN volume_jitter_db REAL NOT NULL DEFAULT 0;
+  ALTER TABLE assets ADD COLUMN retrigger_mode TEXT NOT NULL DEFAULT 'overlap' CHECK(retrigger_mode IN ('overlap', 'restart', 'toggle'));
+  ALTER TABLE assets ADD COLUMN duck_ambient INTEGER NOT NULL DEFAULT 1 CHECK(duck_ambient IN (0, 1));
+
+  CREATE TABLE psychological_stingers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    pool_id TEXT NOT NULL,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    volume REAL NOT NULL DEFAULT 1,
+    UNIQUE(pool_id, asset_id)
+  );
+  CREATE TABLE bout_effect_configs (
+    kind TEXT PRIMARY KEY,
+    level REAL NOT NULL,
+    cutoff_hz REAL NOT NULL,
+    distortion REAL NOT NULL,
+    min_interval_s REAL NOT NULL,
+    max_interval_s REAL NOT NULL
+  );
+
+  UPDATE assets SET is_native_only = 1
+    WHERE (id IN (SELECT asset_id FROM asset_credits)
+        OR (id IN (SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL)
+          AND id NOT IN (SELECT asset_id FROM asset_tags)))
+      AND id NOT IN (SELECT asset_id FROM playlist_items)
+      AND id NOT IN (SELECT asset_id FROM scene_steps WHERE asset_id IS NOT NULL);
+  UPDATE native_sound_configs SET enabled = 0
+    WHERE slot_id = 'mythos.level1_bed' AND enabled = 1 AND volume >= 0.9
+      AND custom_asset_id IN (SELECT asset_id FROM asset_credits);
+  UPDATE native_sound_configs SET volume = volume * 0.65
+    WHERE slot_id IN ('push.success_chord', 'push.fail_impact') AND volume >= 0.9;
+  UPDATE native_sound_configs SET dsp_params_json = json_set(dsp_params_json, '$.start_volume', 0.7, '$.rise_seconds', 13)
+    WHERE slot_id = 'push.tension_loop' AND json_valid(dsp_params_json)
+      AND json_extract(dsp_params_json, '$.start_volume') = 0.35 AND json_extract(dsp_params_json, '$.rise_seconds') = 25`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

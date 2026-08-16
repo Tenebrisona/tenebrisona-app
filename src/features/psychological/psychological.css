@@ -1,0 +1,127 @@
+/* The rows, the lists and the settings come from native-sounds.css */
+.native-list h3 + .hint {
+  padding: 0 var(--space-2) var(--space-2);
+}
+
+.bout-row {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+}
+
+/* The result of the die: one width, so that the names line up under each other */
+.bout-number {
+  min-width: 2ch;
+  color: var(--color-bone-dim);
+  text-align: right;
+}
+
+.row-problem {
+  margin-left: var(--space-2);
+  color: var(--color-lamp);
+}
+
+.row-problem svg {
+  margin-right: var(--space-1);
+  vertical-align: -0.125em;
+}
+
+.bout-details {
+  gap: var(--space-5);
+}
+
+.bout-details h4,
+.shock-app-sound h4,
+.stinger-pool h4 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-bone-bright);
+  font-size: var(--text-m);
+}
+
+.stinger-pool {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.stinger-pool h4 {
+  margin: 0;
+}
+
+.stinger-list,
+.bout-app-sound {
+  border-top: 1px solid var(--line-soft);
+}
+
+.bout-details .bout-app-sound {
+  margin-top: var(--space-2);
+}
+
+.stinger-list .native-row,
+.bout-app-sound > li > .native-row {
+  padding-inline: 0;
+}
+
+.stinger-actions {
+  display: flex;
+}
+
+.stinger-add,
+.stinger-add form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+}
+
+.stinger-add form {
+  flex: 1 1 18rem;
+  flex-wrap: nowrap;
+}
+
+.stinger-add select {
+  flex: 0 1 18rem;
+  min-width: 0;
+}
+
+.stinger-add form button {
+  flex: none;
+}
+
+/* Empty, it stays in the page for the screen readers and takes no room */
+.stinger-status:empty {
+  position: absolute;
+}
+
+.stinger-errors {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.stinger-errors ul {
+  flex: 1;
+  min-width: 0;
+}
+
+.stinger-errors li {
+  border: 0;
+}
+
+.stinger-errors button {
+  flex: none;
+}
+
+@media (max-width: 45rem) {
+  .bout-row {
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+  }
+
+  .bout-row .native-more {
+    grid-column: 4;
+  }
+
+  .stinger-actions {
+    grid-row: 1;
+    grid-column: 3;
+  }
+}

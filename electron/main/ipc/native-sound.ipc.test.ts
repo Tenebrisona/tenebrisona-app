@@ -94,7 +94,7 @@ describe('nativeSound:update', () => {
 
   it('ignores what is stored and cannot be read', () => {
     connection.db.exec(`INSERT INTO native_sound_configs (slot_id, volume, dsp_params_json) VALUES
-      ('mythos.level2_drone', 9, '{broken'), ('push.fail_impact', 1, '{"silence_seconds":99,"x":1}'), ('old.slot', 1, 'null'), ('push.tension_loop', 1, 'null')`)
+      ('mythos.level2_drone', 9, '{broken'), ('push.fail_impact', 0.65, '{"silence_seconds":99,"x":1}'), ('old.slot', 1, 'null'), ('push.tension_loop', 1, 'null')`)
     expect(getAll()).toEqual(DEFAULTS)
   })
 })
@@ -105,6 +105,11 @@ it('resets one slot or all of them, only when told which', () => {
   expect(rows()).toBe(2)
   for (const id of [undefined, null, 'x']) expect(() => invoke('nativeSound:reset', id)).toThrow('slot_id')
   expect(rows()).toBe(2)
+  update('mythos.vacuum_hum', { volume: 0.1 })
+  invoke('nativeSound:reset', ['mythos.vacuum_hum', 'push.success_chord'])
+  expect(rows()).toBe(1)
+  expect(() => invoke('nativeSound:reset', ['mythos.level2_drone', 'x'])).toThrow('slot_id')
+  expect(rows()).toBe(1)
   expect(invoke('nativeSound:reset', 'all')).toEqual(DEFAULTS)
   expect(rows()).toBe(0)
 })
@@ -156,8 +161,9 @@ describe('nativeSound:importPack', () => {
     expect(result.synthetic).toEqual(NATIVE_SOUND_IDS.filter((id) => !['mythos.level2_drone', 'mythos.level1_bed'].includes(id)))
     expect(get('mythos.level2_drone')).toMatchObject({ mode: 'custom', custom_asset_id: result.mapped[0].asset.id, enabled: true })
     expect(get('mythos.level2_drone').volume).toBeCloseTo(0.501, 3)
-    // It starts off only because it has no sound of its own
-    expect(get('mythos.level1_bed').enabled).toBe(true)
+    // Level 1 is the clean ambience of the investigation until the Keeper says otherwise
+    expect(get('mythos.level1_bed')).toMatchObject({ mode: 'custom', enabled: false })
+    expect(result.mapped.map(({ asset }) => asset.is_native_only)).toEqual([1, 1])
   })
 
   it('keeps what the Keeper had already set: a slot turned off, and the cut of a known sound', async () => {
@@ -166,7 +172,7 @@ describe('nativeSound:importPack', () => {
     AssetRepo.update(id, { start_ms: 100, end_ms: 900, volume: 0.2 })
     update('mythos.level2_drone', { enabled: false })
     const { mapped } = await importPack(entry('mythos.level2_drone', 'a.mp3', { trim_start: 3 }))
-    expect(mapped).toMatchObject([{ isNew: false, asset: { id, title: 'Meu som', type: 'music', start_ms: 100, end_ms: 900, volume: 0.2, credit: CREDIT } }])
+    expect(mapped).toMatchObject([{ isNew: false, asset: { id, title: 'Meu som', type: 'music', start_ms: 100, end_ms: 900, volume: 0.2, credit: CREDIT, is_native_only: 0 } }])
     expect(get('mythos.level2_drone')).toMatchObject({ mode: 'custom', enabled: false })
   })
 
@@ -212,7 +218,7 @@ describe('nativeSound:importPack', () => {
     for (const [content, reason] of [['{', 'JSON'], ['[]', 'objeto'], [' '.repeat(MAX_MANIFEST_LENGTH * 4 + 1), 'grande demais']]) {
       const result = await importPath(write('pack/pack.json', content))
       expect(result).toMatchObject({ pack_name: null, mapped: [], refused: [{ index: null, reason: expect.stringContaining(reason) }] })
-      expect(result!.synthetic).toHaveLength(18)
+      expect(result!.synthetic).toEqual(NATIVE_SOUND_IDS)
     }
     expect(await importPath(null)).toBeNull()
     expect(rows()).toBe(0)

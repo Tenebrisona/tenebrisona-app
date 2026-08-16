@@ -1,110 +1,63 @@
+import { AssetPlayer } from './AssetPlayer'
 import { AudioEngine } from './AudioEngine'
-import { BusGate } from './BusGate'
-import { NativeSounds } from './NativeSounds'
-import { glideTo, rampTo } from './ramp'
-import { playImpact, playSobbingWind, softClipper, startHeartbeat, startIndustrialPulse, startWhispers } from './sounds'
+import { BoutMix } from './BoutMix'
+import { between } from './sounds'
 import type { SoundHandle } from './sounds'
-import type { Bout, BoutKind } from '../shared/types/sanity.types'
+import { CUT_SECONDS, playSting } from './sting'
+import { StingerPools } from './StingerPools'
+import type { BoutKind } from '../shared/types/sanity.types'
 
-/** The rest of the soundtrack during a bout. */
-interface Mix {
-  /** Volume of the music and the effects. */
-  level: number
-  /** Low-pass over everything, in Hz. */
-  cutoff: number
-  /** Heavy distortion on the music, from 0 to 1. */
-  distortion: number
-}
+/** The blow that opens a bout, when it is the sound of the app. Most of those sounds have no end of their own. */
+const OPENING_SECONDS = 8
+/** The same for the stings that follow. */
+const BURST_SECONDS = 6
+/** For the whole table, however many bouts there are. */
+const MAX_SOUNDING = 2
+const MIN_GAP_SECONDS = 3
+/** Until a sting that had no room tries again. */
+const RETRY_SECONDS = 1
 
-interface Signature {
-  mix: Partial<Mix>
-  play: (ctx: AudioContext, to: AudioNode, seconds: number) => SoundHandle[]
-}
-
-const CLEAN: Mix = { level: 1, cutoff: 20000, distortion: 0 }
+const ATTACK_SECONDS = 0.08
 const RETURN_SECONDS = 3
 
-/** Each result of the table sounds like what the investigator lives. The ones with a slot can use a file of the Keeper. */
-const SIGNATURES: Record<BoutKind, Signature> = {
-  // Everything goes away, and nothing is left to remember
-  amnesia: {
-    mix: { level: 0.04, cutoff: 300 },
-    play: (_ctx, to) => [NativeSounds.start('madness.amnesia_void', to)]
-  },
-  psychosomatic_disability: {
-    mix: { level: 0.5, cutoff: 180 },
-    play: (_ctx, to) => [NativeSounds.start('madness.sensory_tinnitus', to)]
-  },
-  violence: {
-    mix: { distortion: 1 },
-    play: (_ctx, to) => [NativeSounds.start('madness.violence_heartbeat', to)]
-  },
-  // Dead silence, and fast steps around the table
-  paranoia: {
-    mix: { level: 0 },
-    play: (_ctx, to, seconds) => [NativeSounds.start('madness.paranoia_steps', to, { seconds })]
-  },
-  significant_person: {
-    mix: { level: 0.25, cutoff: 900 },
-    play: (ctx, to, seconds) => [playSobbingWind(ctx, to, { seconds }), startWhispers(ctx, to, { sparse: true })]
-  },
-  faint: {
-    mix: { level: 0.12, cutoff: 200 },
-    play: (ctx, to) => [playImpact(ctx, to), startHeartbeat(ctx, to, { bpm: 44 })]
-  },
-  flee: {
-    mix: { distortion: 0.7 },
-    play: (ctx, to) => [startHeartbeat(ctx, to, { bpm: 180, drive: 0.7, breath: true })]
-  },
-  hysteria: {
-    mix: { level: 0.4 },
-    play: (_ctx, to, seconds) => [NativeSounds.start('madness.hysteria_voices', to, { seconds })]
-  },
-  phobia: {
-    mix: { level: 0.3, cutoff: 1200 },
-    play: (_ctx, to) => [NativeSounds.start('madness.phobia_sting', to)]
-  },
-  mania: {
-    mix: { distortion: 0.4 },
-    play: (ctx, to) => [startIndustrialPulse(ctx, to, { bpm: 150 }), startWhispers(ctx, to, { sharp: true })]
-  }
-}
-
-/** A short burst: longer for longer bouts, from 8 to 26 seconds. */
-const secondsOf = ({ rounds }: Bout) => 6 + rounds * 2
-
 interface Playing {
-  mix: Mix
-  sounds: SoundHandle[]
-  timer: ReturnType<typeof setTimeout>
+  kind: BoutKind
+  /** The wait in use, to notice when the Keeper changes it. */
+  wait: string
+  timer?: ReturnType<typeof setTimeout>
+  /** Time of the context when its next sting should have started, while there is no room for it. */
+  dueAt?: number
 }
 
-/** BoutSounds — Surtos de Loucura. The newest bout decides how the soundtrack sounds. */
+const waitKey = (kind: BoutKind) => {
+  const { min_interval_s, max_interval_s } = StingerPools.effectOf(kind)
+  return `${min_interval_s}-${max_interval_s}`
+}
+
+/**
+ * BoutSounds — Surtos de Loucura. For as long as a bout lasts, it deforms the
+ * soundtrack and strikes now and then with a file of its pool, or with a burst of
+ * the sound of the app.
+ *
+ * "Parar tudo" silences the bouts of that moment for good: they give the soundtrack
+ * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
+ * deformation for when the sound returns. The pause of the session only stops its clock.
+ */
 class BoutSoundsClass {
   private static instance: BoutSoundsClass
   /** By investigator, oldest first. */
   private readonly playing = new Map<number, Playing>()
-  private readonly level = new BusGate(['ambientBus', 'sfxBus'])
-  private readonly filters: BiquadFilterNode[]
-  private readonly clean: GainNode
-  private readonly dirty: GainNode
+  /** The stings heard now, oldest first. */
+  private sounding: { investigatorId: number; sound: SoundHandle }[] = []
+  /** Time of the context. */
+  private lastStingAt = -Infinity
+  private isHeld = false
 
   private constructor() {
-    const { ctx } = AudioEngine
-    this.filters = (['ambientBus', 'sfxBus'] as const).map((bus) => {
-      const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: CLEAN.cutoff })
-      AudioEngine.insertEffect(bus, filter)
-      return filter
+    AssetPlayer.onStopAll(() => this.endAll(CUT_SECONDS, 0.5))
+    StingerPools.onChange(() => {
+      for (const [id, bout] of this.playing) if (bout.wait !== waitKey(bout.kind)) this.schedule(id, bout)
     })
-
-    const input = new GainNode(ctx)
-    const output = new GainNode(ctx)
-    this.clean = new GainNode(ctx)
-    this.dirty = new GainNode(ctx, { gain: 0 })
-    input.connect(this.clean).connect(output)
-    // Driven hard, then brought back to about the same loudness
-    input.connect(new GainNode(ctx, { gain: 6 })).connect(softClipper(ctx, 1)).connect(this.dirty).connect(output)
-    AudioEngine.insertEffect('ambientBus', input, output)
   }
 
   static getInstance(): BoutSoundsClass {
@@ -114,37 +67,99 @@ class BoutSoundsClass {
     return BoutSoundsClass.instance
   }
 
-  start(investigatorId: number, bout: Bout): void {
-    this.end(investigatorId)
-    const seconds = secondsOf(bout)
-    const { mix, play } = SIGNATURES[bout.kind]
-    this.playing.set(investigatorId, {
-      mix: { ...CLEAN, ...mix },
-      sounds: play(AudioEngine.ctx, AudioEngine.bus.madnessBus, seconds),
-      timer: setTimeout(() => this.end(investigatorId), seconds * 1000)
-    })
-    this.applyMix(0.08)
+  /** `isResumed`: the bout was already happening, so it does not strike as it begins. */
+  start(investigatorId: number, kind: BoutKind, { isResumed = false } = {}): void {
+    this.silence(investigatorId, 0.3)
+    clearTimeout(this.playing.get(investigatorId)?.timer)
+    // The newest goes to the end
+    this.playing.delete(investigatorId)
+    const bout: Playing = { kind, wait: '' }
+    this.playing.set(investigatorId, bout)
+    BoutMix.hold(investigatorId, kind, ATTACK_SECONDS)
+    if (!isResumed && !this.isHeld) {
+      // Never late and never missing: an older sting makes room for it
+      for (const { sound } of this.sounding.splice(0, this.sounding.length - MAX_SOUNDING + 1)) sound.stop(0.3)
+      this.strike(investigatorId, kind, OPENING_SECONDS)
+    }
+    this.schedule(investigatorId, bout)
   }
 
-  end(investigatorId: number, fadeSeconds = 1.5): void {
-    const bout = this.playing.get(investigatorId)
-    if (!bout) return
-    clearTimeout(bout.timer)
-    bout.sounds.forEach((sound) => sound.stop(fadeSeconds))
-    this.playing.delete(investigatorId)
-    this.applyMix(RETURN_SECONDS)
+  /** `isCut`: the bout never happened. */
+  end(investigatorId: number, { isCut = false } = {}): void {
+    this.finish(investigatorId, isCut ? CUT_SECONDS : 1.5, isCut ? CUT_SECONDS : RETURN_SECONDS)
+  }
+
+  /** While the vacuum lasts, no sting starts. */
+  hold(isHeld: boolean): void {
+    if (isHeld === this.isHeld) return
+    this.isHeld = isHeld
+    for (const [id, bout] of this.playing) {
+      if (isHeld) {
+        clearTimeout(bout.timer)
+        this.silence(id, CUT_SECONDS)
+      } else {
+        this.schedule(id, bout)
+      }
+    }
   }
 
   suspend(): void {
-    for (const id of [...this.playing.keys()]) this.end(id, 0.3)
+    this.endAll(0.3, 0.5)
+    this.isHeld = false
   }
 
-  private applyMix(seconds: number): void {
-    const { level, cutoff, distortion } = [...this.playing.values()].at(-1)?.mix ?? CLEAN
-    this.level.to(level, seconds)
-    this.filters.forEach((filter) => glideTo(filter.frequency, cutoff, seconds))
-    rampTo(this.clean.gain, 1 - distortion, seconds)
-    rampTo(this.dirty.gain, distortion * 0.5, seconds)
+  private endAll(fadeSeconds: number, returnSeconds: number): void {
+    for (const id of [...this.playing.keys()]) this.finish(id, fadeSeconds, returnSeconds)
+  }
+
+  private finish(investigatorId: number, fadeSeconds: number, returnSeconds: number): void {
+    const bout = this.playing.get(investigatorId)
+    if (!bout) return
+    clearTimeout(bout.timer)
+    this.playing.delete(investigatorId)
+    this.silence(investigatorId, fadeSeconds)
+    BoutMix.release(investigatorId, returnSeconds)
+  }
+
+  private silence(investigatorId: number, fadeSeconds: number): void {
+    for (const sting of this.sounding) if (sting.investigatorId === investigatorId) sting.sound.stop(fadeSeconds)
+    this.sounding = this.sounding.filter((sting) => sting.investigatorId !== investigatorId)
+  }
+
+  private schedule(investigatorId: number, bout: Playing, seconds?: number): void {
+    clearTimeout(bout.timer)
+    bout.wait = waitKey(bout.kind)
+    if (seconds === undefined) bout.dueAt = undefined
+    if (this.isHeld) return
+    const { min_interval_s, max_interval_s } = StingerPools.effectOf(bout.kind)
+    bout.timer = setTimeout(() => {
+      bout.dueAt ??= AudioEngine.currentTime
+      const hasRoom = this.hasRoomFor(investigatorId, bout.dueAt)
+      if (hasRoom) this.strike(investigatorId, bout.kind, BURST_SECONDS)
+      this.schedule(investigatorId, bout, hasRoom ? undefined : RETRY_SECONDS)
+    }, (seconds ?? between(StingerPools.random, min_interval_s, max_interval_s)) * 1000)
+  }
+
+  /** Who has waited longer goes first, or two bouts could take every turn. */
+  private hasRoomFor(investigatorId: number, dueAt: number): boolean {
+    const isSounding = (id: number) => this.sounding.some((sting) => sting.investigatorId === id)
+    const isAhead = ([id, other]: [number, Playing]) => other.dueAt !== undefined && other.dueAt < dueAt && !isSounding(id)
+    return this.sounding.length < MAX_SOUNDING
+      && !isSounding(investigatorId)
+      && AudioEngine.currentTime - this.lastStingAt >= MIN_GAP_SECONDS
+      && ![...this.playing].some(isAhead)
+  }
+
+  private strike(investigatorId: number, kind: BoutKind, seconds: number): void {
+    const sound = playSting(kind, AudioEngine.bus.madnessBus, {
+      seconds,
+      onEnded: () => {
+        this.sounding = this.sounding.filter((sting) => sting.sound !== sound)
+      }
+    })
+    if (!sound) return
+    this.lastStingAt = AudioEngine.currentTime
+    this.sounding.push({ investigatorId, sound })
   }
 }
 

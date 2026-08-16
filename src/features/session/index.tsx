@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSounds } from '../../audio/NativeSounds'
+import { StingerPools } from '../../audio/StingerPools'
+import { isNativeSoundId } from '../../shared/native-sounds'
 import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -80,7 +82,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     // The tab of the voice says it next to the button
     mic === 'failed' && (mode === 'live' || tab !== 'voice') ? t('voice.micFailed') : null,
     isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? t('voice.duckingNotSaved') : null,
-    describeProblems([...nativeProblems.keys()].map((id) => slotOf(id).name))
+    describeProblems([...nativeProblems.keys()].map((id) => (isNativeSoundId(id) ? slotOf(id).name : StingerPools.titleOf(id))))
   ].flatMap((text) => (text ? [{ text }] : []))
 
   return (

@@ -1,6 +1,7 @@
 import { protocol } from 'electron'
-import { ASSET_SCHEME, MENU_MUSIC_URL, parseAssetUrl } from '../../src/shared/local-audio.js'
+import { ASSET_SCHEME, MENU_MUSIC_URL, parseAssetUrl, parseCoverUrl } from '../../src/shared/local-audio.js'
 import { createAudioResponse } from '../services/audio-file.service.js'
+import { createCoverResponse } from '../services/cover-files.service.js'
 import { findMenuMusic } from '../services/menu-music.js'
 import { AssetRepo } from '../services/db/repositories/asset.repo.js'
 
@@ -14,9 +15,14 @@ export function registerAssetScheme(): void {
   ])
 }
 
-/** Serves only files registered in the database, looked up by id, and the music of the menu. */
+/** Serves only files registered in the database, looked up by id, the cover of each one, and the music of the menu. */
 export function handleAssetProtocol(): void {
   protocol.handle(ASSET_SCHEME, async (request) => {
+    const coverId = parseCoverUrl(request.url)
+    if (coverId !== null) {
+      const cover = AssetRepo.getById(coverId)?.cover_file
+      return cover ? createCoverResponse(cover) : new Response(null, { status: 404 })
+    }
     const id = parseAssetUrl(request.url)
     const filePath = request.url === MENU_MUSIC_URL ? findMenuMusic() : id === null ? null : AssetRepo.getById(id)?.file_path
     if (!filePath) return new Response(null, { status: 404 })

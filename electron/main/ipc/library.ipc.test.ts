@@ -45,6 +45,23 @@ describe('asset channels', () => {
     expect(AssetRepo.getById(id)).toMatchObject({ title: 'Chuva', file_path: '/sons/chuva.mp3' })
   })
 
+  it('saves what is done to the sound, each part by itself', () => {
+    const { id } = create()
+    const before = AssetRepo.getById(id)!
+    const sound = {
+      fade_in_ms: 200, fade_out_ms: 1500, pitch_semitones: -3.5, filter_type: 'bandpass', filter_hz: 1800, pan: -0.4,
+      pitch_jitter_cents: 60, volume_jitter_db: 2, retrigger_mode: 'toggle', duck_ambient: 0
+    }
+    for (const [name, value] of Object.entries(sound)) invoke('asset:update', id, { [name]: value })
+    expect(AssetRepo.getById(id)).toEqual({ ...before, ...sound })
+    for (const change of [
+      { fade_in_ms: 1.5 }, { fade_out_ms: -1 }, { pitch_semitones: 13 }, { filter_type: 'notch' }, { filter_hz: 10 }, { pan: 2 },
+      { retrigger_mode: '' }, { duck_ambient: true }, { duck_ambient: 2 }, { volume_jitter_db: null }
+    ]) expect(() => invoke('asset:update', id, change), JSON.stringify(change)).toThrow(Object.keys(change)[0])
+    invoke('asset:update', id, { is_native_only: 1, cover_file: '../x.png' })
+    expect(AssetRepo.getById(id)).toEqual({ ...before, ...sound })
+  })
+
   it('rejects invalid values', () => {
     const { id } = create()
     expect(() => invoke('asset:update', id, { volume: 5 })).toThrow('volume')

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { addTags, formatTime, moveHandle, parseBpm, parseTime, scaleBpm, toCut, toTrim } from './editor'
+import { DEFAULT_ASSET_SOUND } from '../../shared/asset-sound'
+import { NEW_ASSET } from '../../shared/testing/new-asset'
+import {
+  addTags, changedSound, formatTime, hzToSlider, isOriginalSound, moveHandle, parseBpm, parseTime, scaleBpm, sliderToHz, soundOf, toCut, toTrim
+} from './editor'
 
 describe('formatTime', () => {
   it('writes minutes, and hours only when needed', () => {
@@ -81,5 +85,20 @@ describe('scaleBpm', () => {
 
   it('has nothing to scale without a valid tempo', () => {
     expect(['', 'rápido', '400'].map((text) => scaleBpm(text, 0.5))).toEqual([null, null, null])
+  })
+})
+
+describe('sound', () => {
+  it('saves only what changed', () => {
+    const saved = soundOf({ ...NEW_ASSET, pan: 0.5 })
+    expect(saved).toEqual({ ...DEFAULT_ASSET_SOUND, pan: 0.5 })
+    expect(changedSound(saved, { ...saved, pan: 0, fade_in_ms: 200 })).toEqual({ pan: 0, fade_in_ms: 200 })
+    expect(changedSound(saved, { ...saved })).toEqual({})
+    expect([isOriginalSound(saved), isOriginalSound(DEFAULT_ASSET_SOUND)]).toEqual([false, true])
+  })
+
+  it('goes through the frequencies in equal ratios, and no step gets stuck', () => {
+    expect([0, 50, 100].map(sliderToHz)).toEqual([80, 1130, 16_000])
+    for (let step = 0; step <= 100; step++) expect(Math.round(hzToSlider(sliderToHz(step)))).toBe(step)
   })
 })

@@ -1,6 +1,7 @@
 import { stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
+import { queueMissingCovers, queueNewCover } from '../../services/cover-art.service.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
 import {
@@ -13,7 +14,7 @@ import type { Asset } from '../../../src/shared/types/investigation.types.js'
 import type { ImportResult, RelinkFolderResult, RelinkResult, UnresolvedReason } from '../../../src/shared/types/ipc.js'
 import { choosePath } from './dialogs.js'
 import { readSettings } from './settings.ipc.js'
-import { asId, asOneOf, asRecord, asText } from './validate.js'
+import { asBoolean, asId, asOneOf, asRecord, asText } from './validate.js'
 import { t } from '../../../src/shared/i18n/index.js'
 
 export const libraryFolder = (): string => join(app.getPath('userData'), 'library')
@@ -24,12 +25,14 @@ async function importAsset(value: unknown): Promise<ImportResult> {
   const data = asRecord(value, 'asset')
   const title = asText(data.title, 'title')
   const type = asOneOf(data.type, 'type', ASSET_TYPES)
+  const isNativeOnly = data.native_only !== undefined && asBoolean(data.native_only, 'native_only')
   const original = await resolveAudioFile(data.file_path)
   const file = await prepareFile(original, { folder: libraryFolder(), copy: readSettings().copyImportsToLibrary })
   try {
     // No await from here on, so that two imports of the same file cannot both pass
     const existing = AssetRepo.getByPath(file.path)
-    if (!existing) return { asset: AssetRepo.create({ title, type, file_path: file.path, file_size: file.size }), isNew: true }
+    if (!existing) return { asset: AssetRepo.create({ title, type, file_path: file.path, file_size: file.size, is_native_only: isNativeOnly ? 1 : 0 }), isNew: true }
+    if (!isNativeOnly) AssetRepo.addToLibrary(existing.id)
     AssetRepo.saveFileChecks([{ id: existing.id, file_path: existing.file_path!, size: file.size }])
     return { asset: AssetRepo.getById(existing.id)!, isNew: false }
   } catch (error) {
@@ -101,10 +104,16 @@ async function relinkFolder(folder: string): Promise<RelinkFolderResult> {
 }
 
 export function registerLibraryFileHandlers(): void {
-  ipcMain.handle('asset:import', (_event, data: unknown) => importAsset(data))
+  ipcMain.handle('asset:import', async (_event, data: unknown) => {
+    const result = await importAsset(data)
+    // The library may use a copy, and the image is beside the original
+    queueNewCover(result.asset.id, String(asRecord(data, 'asset').file_path))
+    return result
+  })
 
   ipcMain.handle('asset:checkFiles', async () => {
     await checkLibraryFiles()
+    queueMissingCovers()
     return AssetRepo.getAll()
   })
 

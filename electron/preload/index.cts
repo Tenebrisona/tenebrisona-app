@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
+import type { CoverFound, TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
 
 const api: TenebrisonaAPI = {
   // --- Database ---
@@ -35,11 +35,30 @@ const api: TenebrisonaAPI = {
   relinkAsset: (id) => ipcRenderer.invoke('asset:relink', id),
   relinkAssetFolder: () => ipcRenderer.invoke('asset:relinkFolder'),
 
+  // --- Covers ---
+  searchCovers: (query) => ipcRenderer.invoke('cover:search', query),
+  chooseCover: (assetId, candidateId) => ipcRenderer.invoke('cover:choose', assetId, candidateId),
+  uploadCover: (assetId) => ipcRenderer.invoke('cover:upload', assetId),
+  removeCover: (assetId) => ipcRenderer.invoke('cover:remove', assetId),
+  onCoverFound: (listener) => {
+    const receive = (_event: unknown, found: CoverFound) => listener(found)
+    ipcRenderer.on('cover:found', receive)
+    return () => ipcRenderer.off('cover:found', receive)
+  },
+
   // --- Native sounds ---
   getNativeSounds: () => ipcRenderer.invoke('nativeSound:getAll'),
   updateNativeSound: (slotId, data) => ipcRenderer.invoke('nativeSound:update', slotId, data),
-  resetNativeSounds: (slotId) => ipcRenderer.invoke('nativeSound:reset', slotId),
+  resetNativeSounds: (slotIds) => ipcRenderer.invoke('nativeSound:reset', slotIds),
   importNativeSoundPack: () => ipcRenderer.invoke('nativeSound:importPack'),
+
+  // --- Psychological effects ---
+  getPsychologicalConfig: () => ipcRenderer.invoke('psychological:getAll'),
+  updateBoutEffect: (kind, data) => ipcRenderer.invoke('psychological:updateBout', kind, data),
+  resetPsychological: (poolId) => ipcRenderer.invoke('psychological:reset', poolId),
+  addStinger: (poolId, assetId) => ipcRenderer.invoke('psychological:addStinger', poolId, assetId),
+  updateStinger: (id, data) => ipcRenderer.invoke('psychological:updateStinger', id, data),
+  removeStinger: (id) => ipcRenderer.invoke('psychological:removeStinger', id),
 
   // --- Voice presets ---
   getVoicePresets: () => ipcRenderer.invoke('voicePreset:getAll'),

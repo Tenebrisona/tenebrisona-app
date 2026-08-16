@@ -24,6 +24,11 @@ function finiteGraph(ctx: BaseAudioContext, destination: AudioNode, onEnded?: ()
   return graph
 }
 
+export interface LevelOptions extends FiniteOptions {
+  /** Linear gain. */
+  level?: number
+}
+
 export interface ChordOptions extends FiniteOptions {
   seconds?: number
   /** Semitones up or down. */
@@ -52,7 +57,7 @@ export function playReliefChord(
   notes.forEach((frequency, i) => {
     const time = start + i * 0.09
     const level = gainNode(ctx)
-    strike(level.gain, time, 0.15 / (1 + i * 0.18), 0.5, end - time - 0.5)
+    strike(level.gain, time, 0.22 / (1 + i * 0.18), 0.5, end - time - 0.5)
     const pair = [-3, 3].map((cents) => {
       const source = oscillator(ctx, 'triangle', frequency * ratio)
       source.detune.value = cents
@@ -69,14 +74,14 @@ export function playReliefChord(
 export function playImpact(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { onEnded }: FiniteOptions = {}
+  { onEnded, level = 1 }: LevelOptions = {}
 ): SoundHandle {
   const graph = finiteGraph(ctx, destination, onEnded)
   const start = graph.startTime + LEAD
   const crush = softClipper(ctx, 2.5)
-  const level = gainNode(ctx, 0.7)
-  chain(crush, level, graph.output)
-  graph.keep(crush, level)
+  const mix = gainNode(ctx, 0.7 * level)
+  chain(crush, mix, graph.output)
+  graph.keep(crush, mix)
 
   const sub = oscillator(ctx, 'sine', 130)
   sub.frequency.setValueAtTime(130, start)
@@ -130,21 +135,21 @@ const BELL: readonly [number, number, number][] = [
 export function playFuneralBell(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { onEnded }: FiniteOptions = {}
+  { onEnded, level = 1 }: LevelOptions = {}
 ): SoundHandle {
   const graph = finiteGraph(ctx, destination, onEnded)
   const start = graph.startTime + LEAD
-  for (const [ratio, level, decay] of BELL) {
+  for (const [ratio, amount, decay] of BELL) {
     const partial = oscillator(ctx, 'sine', 174.6 * ratio)
     const gain = gainNode(ctx)
-    strike(gain.gain, start, level, 0.004, decay)
+    strike(gain.gain, start, amount * level, 0.004, decay)
     chain(partial, gain, graph.output)
     graph.play([partial], [gain], start, start + decay + 0.02)
   }
   const clapper = noiseSource(ctx)
   const filter = filterNode(ctx, 'bandpass', 1300, 1.2)
   const gain = gainNode(ctx)
-  strike(gain.gain, start, 0.3, 0.002, 0.05)
+  strike(gain.gain, start, 0.3 * level, 0.002, 0.05)
   chain(clapper, filter, gain, graph.output)
   graph.play([clapper], [filter, gain], start, start + 0.08)
   return graph

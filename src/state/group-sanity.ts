@@ -1,4 +1,4 @@
-import { hasSonicScar } from './sanity-rules'
+import { hasSonicScar, needsDecision } from './sanity-rules'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { Bout, GroupSanityMode, Mind } from '../shared/types/sanity.types'
 
@@ -63,6 +63,11 @@ export function silentBouts(group: { id: number; status: string; mind: Mind }[])
 /** The bouts that begin with a change. Coming back from the dead goes on with the same one. */
 export function startedBouts(before: GroupBouts, now: GroupBouts): Map<number, Bout> {
   return new Map([...now.bouts].filter(([id]) => !before.bouts.has(id) && !before.silentBouts.has(id)))
+}
+
+/** The living who wait for the Keeper to decide the INT roll or to start the bout, by id. */
+export function undecidedMinds(group: { id: number; status: string; mind: Mind }[]): Set<number> {
+  return new Set(group.filter(({ status, mind }) => status !== 'dead' && needsDecision(mind)).map(({ id }) => id))
 }
 
 /** The scar of one living investigator is heard by the whole table. */
