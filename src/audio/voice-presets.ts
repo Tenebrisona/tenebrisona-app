@@ -56,7 +56,7 @@ export const VOICE_PRESETS: readonly (VoicePreset & { params: ChainParams })[] =
       return t('voiceStudio.preset.radio-1920')
     },
     // The equalizer leans the same way as the band, so that a copy, which has no band, still comes close
-    params: { pitchShift: 0, reverbAmount: 0, distortion: 0.25, echoDelay: 0.06, eqLowDb: -12, eqMidDb: 4, eqHighDb: -12, radio: 1, level: 2.8 }
+    params: { pitchShift: 0, reverbAmount: 0, distortion: 0.25, echoDelay: 0.06, eqLowDb: -12, eqMidDb: 4, eqHighDb: -12, radio: 1, level: 3.15 }
   }
 ]
 
@@ -147,7 +147,7 @@ export const newVoice = (taken: readonly string[]): CustomVoiceData => ({
 })
 
 /** How loud the native voices come out, so that a copy of one is as loud as it. */
-const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -17, cultist: -17, shoggoth: -17, 'radio-1920': -16 }
+const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -17, cultist: -17, shoggoth: -17, 'radio-1920': -15 }
 
 /** Whether a copy sounds the same: the controls have neither the band nor the noise of the radio. */
 export const isCopyExact = ({ params }: Voice): boolean => !params.radio
