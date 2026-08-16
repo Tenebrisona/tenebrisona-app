@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/balatro-keeper-console`, a partir de `feat/post-review-marathon`. Commits: `git log e16177f..`.
+**Branch:** `feat/psychological-audio-and-liber-pro`, a partir da `main` em `7d0a4b6`. Commits: `git log 7d0a4b6..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -30,7 +30,7 @@
 ## Fase 5 (módulos)
 
 - [x] Mythos Meter (2.3), surtos e cicatriz (2.4), Sanidade (2.2) e Forçar a Rolagem (2.5), com sons gerados pelo app (`e2e/horror.e2e.mjs`)
-- [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes. Um nivelador traz a fala de um microfone fraco (-40 dB) para cerca de -18 LUFS nas quatro vozes (era -42 no Profundo); a aba Voz tem volume próprio e medidor
+- [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes. Um nivelador traz a fala de um microfone fraco (-40 dB) para cerca de -18 LUFS nas vozes do app (era -42 no Profundo); a aba Voz tem volume próprio e medidor
 - [x] BPM e tom (1.2): automáticos ao importar, com correção à mão e sugestão de músicas que combinam no Preparo
 - [x] Playlists e Sequenciador de Cenas (1.3), com migração 10 (`e2e/scenes.e2e.mjs`)
 
@@ -52,7 +52,7 @@
 - [x] Medidor do Mythos: cada nível declara as suas camadas; as outras somem em 3 s e são destruídas. Medido camada a camada no app, em sequência e em trocas a cada 80 ms: zero fora do nível (`e2e/horror.e2e.mjs`)
 - [x] Migrações 11 a 14 e IPC de efeitos nativos, vozes próprias e arquivos da biblioteca
 - [x] Aba Criador de Vozes no Liber: criar, copiar, gravar 5 s e ouvir a voz mudar, com nivelamento por LUFS e controles rápidos na sessão (`e2e/voice-studio.e2e.mjs`). Falta conferir de ouvido e com microfone real
-- [x] Aba Efeitos Nativos no Liber: os 18 sons do app aceitam ajustes, arquivo próprio ou pacote com `manifest.json`, e a sessão muda na hora (`e2e/native-sounds.e2e.mjs`)
+- [x] Aba Efeitos Nativos no Liber: os sons do app aceitam ajustes, arquivo próprio ou pacote com `manifest.json`, e a sessão muda na hora (`e2e/native-sounds.e2e.mjs`)
 - [x] Loops sem emenda audível na medição: a maior queda em 5 ms foi do silêncio total para no máximo 1,6 dB. Depois do aquecimento, 300 inícios somam de 0,1 a 4,9 MB; antes, de 15 a 29 MB (`e2e/loops.e2e.mjs`)
 - [x] Página compilada, como no app instalado, testada com áudio, bloqueio de scripts e permissões (`e2e/installed.e2e.mjs`)
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
@@ -79,7 +79,21 @@
 - [x] Sair pelo menu salva antes de fechar; links externos só os da lista de `src/shared/external-links.ts`
 - [x] Suítes E2E em paralelo com `npm run e2e` (`e2e/run-parallel.mjs`): números em [devops.md](devops.md)
 
+## Fase 9 (áudio psicológico e Liber)
+
+- [x] Forçar a Rolagem: a tensão enche a sala desde o primeiro segundo, e sucesso e falha têm o mesmo volume percebido, com som do app ou arquivo. Níveis I a III do Mythos crescem com folga antes do limitador e baixam quando o Guardião fala (`e2e/horror.e2e.mjs`, `e2e/ducking.e2e.mjs`)
+- [x] Os sons dos efeitos não aparecem mais na campanha: Biblioteca, Soundboard, playlists, cenas e sugestões (`e2e/native-isolation.e2e.mjs`). A migração 15 separa os que já existiam, menos os que estão em playlist ou cena e os que têm marcador
+- [x] Cada perda de Sanidade tem o seu choque (abalo ou trauma) e uma tensão enquanto há decisão pendente. Os 10 surtos deformam a trilha e repetem golpes sorteados até o Guardião encerrar (`e2e/psychological.e2e.mjs`)
+- [x] Aba Efeitos Psicológicos no Liber: vários arquivos por surto e por choque, intervalo, deformação e prévia
+- [x] Capas: do próprio arquivo, da pasta ou da internet (Openverse e Wikimedia Commons), com busca, envio e remoção no editor (`e2e/covers.e2e.mjs`)
+- [x] Seção "Som" no editor: fades, tom, filtro, pan, variação por disparo e disparo repetido, também nos arquivos dos efeitos (`e2e/sound-shaping.e2e.mjs`)
+- [x] Voz "Rádio 1920" e comparação "Voz limpa / Modulada" no teste gravado, com a tecla `C` (`e2e/voice-studio.e2e.mjs`)
+
 ## Decisões
+
+- A busca automática de capas manda à internet só o título limpo de efeitos e ambientes. `TENEBRISONA_COVER_SEARCH=off` a desliga; não há opção na tela. `OPENVERSE_TOKEN` é opcional: sem ele, o Openverse informa 10 buscas por dia. Se um dos dois sites falha, o outro continua até o app reabrir.
+- Fades, tom, filtro, pan e variação valem para um arquivo em um efeito do app; "Disparo repetido" e a redução do ambiente valem só na campanha.
+- Um pacote importado não liga sozinho o ambiente do nível I.
 
 - O Eco do Mito dura 3 s, e não os 60 a 90 s do requisito original: na mesa, o nível anterior parecia não acabar.
 - A pausa da sessão só para a contagem do tempo; o som continua.
@@ -106,6 +120,10 @@
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade: em ritmos que não serviram de ajuste, a oitava sai certa em 50 de 61. O editor corrige com um clique (½ e ×2). Um critério novo, pela resposta entre bumbo e caixa, acertou os casos conhecidos, mas foi revertido: nesses 61 ficou em 48 e errou valsas e músicas sem bateria que hoje saem certas. Uma nova tentativa precisa de outros ritmos para a avaliação.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
+- Um loop em Ogg perdeu cerca de 5 ms na emenda em 3 de 48 execuções, com o computador carregado. A causa não foi achada.
+- Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
+- O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
+- A cópia da voz "Rádio 1920" no estúdio é aproximada: não leva a faixa estreita nem o chiado.
 
 ## Bloqueado (precisa de você)
 
@@ -118,8 +136,8 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 1. `npm run dist:win`: instalar `dist/Tenebrisona Setup 0.1.0.exe`, de preferência por cima da 0.0.0, conferir se os dados vieram, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
-4. Ouvir: faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
-5. Microfone real: as quatro vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto. Falar com música tocando nas caixas e com fones, também com o app minimizado.
+4. Ouvir: os 10 surtos e os choques de Sanidade (caráter, e se a tensão cansa depois de minutos), sons com filtro e outro tom, faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
+5. Microfone real: as cinco vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto. Falar com música tocando nas caixas e com fones, também com o app minimizado.
 6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
 8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.

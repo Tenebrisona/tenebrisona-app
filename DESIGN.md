@@ -193,6 +193,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
+- **Capa**: `SoundCover`, só na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. O console usa Game Icons (`react-icons/gi`), de 1.75 a 2.25rem conforme a janela; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
