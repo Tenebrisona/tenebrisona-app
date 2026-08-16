@@ -3,6 +3,7 @@ import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { FakeBuffer, FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
+import { levelsOf } from './clip-levels'
 import { slotOf } from './native-sound-slots'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
@@ -281,6 +282,65 @@ describe('the quiet slots', () => {
     audio.advance(2)
     const sum = audio.playingOn('madnessBus').reduce((total, source) => total + levelBetween(source, audio.bus.madnessBus), 0)
     expect(sum).toBeCloseTo(0.12)
+  })
+})
+
+describe('files mastered loud', () => {
+  const RATE = 8000
+  const dense = (time: number) => Math.sin(2 * Math.PI * 100 * time)
+  /** Hits that die out, with the same peak as the tone and much less in between. */
+  const hits = (time: number) => Math.cos(2 * Math.PI * 100 * time) * Math.exp(-(time % 0.7) * 12)
+  const db = (level: number) => 20 * Math.log10(level)
+
+  /** What a slot plays with a file normalized to 0 dBFS, or to `gain`: the volume, and the loudness and the peak it gives. */
+  async function heard(id: NativeSoundId, sampleAt: (time: number) => number, gain = 1) {
+    Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) => {
+      const buffer = new FakeBuffer({ length: duration * RATE, sampleRate: RATE })
+      buffer.getChannelData(0).forEach((_, i, samples) => (samples[i] = sampleAt(i / RATE) * gain))
+      return buffer
+    })
+    const asset = assets.length + 1
+    addFile(asset, 20)
+    await change(id, { mode: 'custom', custom_asset_id: asset, enabled: true })
+    const { clip, gain: level } = native.clipOf(id)!
+    const { peak, rms } = levelsOf(clip)
+    const volume = level * native.config(id).volume
+    return { level, loudness: db(rms * volume), peak: peak * volume }
+  }
+
+  it.each([['a tone', dense], ['hits', hits]])('keeps the endings of a pushed roll level with the top of the tension: %s', async (_name, sampleAt) => {
+    const top = await heard('push.tension_loop', sampleAt)
+    for (const id of ['push.success_chord', 'push.fail_impact'] as const) {
+      const ending = await heard(id, sampleAt)
+      expect(Math.abs(ending.loudness - top.loudness), id).toBeLessThan(1)
+      // -3 dBFS, where the limiter starts
+      expect(ending.peak, id).toBeLessThan(0.7)
+    }
+    expect(top.peak).toBeLessThan(0.7)
+    // The first second, at the volume where the tension begins
+    expect(db(native.param('push.tension_loop', 'start_volume'))).toBeGreaterThan(-3.5)
+  })
+
+  it.each([['a tone', dense], ['hits', hits]])('goes up by steps in the levels of the Mythos, under the limiter: %s', async (_name, sampleAt) => {
+    const bed = await heard('mythos.level1_bed', sampleAt)
+    const drone = await heard('mythos.level2_drone', sampleAt)
+    const encounter = [drone, await heard('mythos.level3_heartbeat', sampleAt), await heard('mythos.level3_industrial', sampleAt)]
+    const together = 10 * Math.log10(encounter.reduce((sum, { loudness }) => sum + 10 ** (loudness / 10), 0))
+    expect(drone.loudness - bed.loudness).toBeGreaterThan(3)
+    expect(together - drone.loudness).toBeGreaterThan(3)
+    // Even if the three peaks meet
+    expect(encounter.reduce((sum, { peak }) => sum + peak, 0)).toBeLessThan(0.7)
+  })
+
+  it('never makes a quiet file louder, and keeps the volume it has in the library', async () => {
+    expect((await heard('push.fail_impact', dense, 0.05)).level).toBe(1)
+    assets = assets.map((asset) => ({ ...asset, volume: 0.5 }))
+    send()
+    expect(native.clipOf('push.fail_impact')!.gain).toBe(0.5)
+  })
+
+  it('leaves the other slots as they are', async () => {
+    expect((await heard('madness.phobia_sting', dense)).level).toBe(1)
   })
 })
 

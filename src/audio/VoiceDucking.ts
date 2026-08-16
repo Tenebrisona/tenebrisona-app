@@ -1,5 +1,6 @@
 import { AudioEngine } from './AudioEngine'
 import { createDuckingSidechain } from './ducking-sidechain'
+import { mythosLayers } from './MythosLayers'
 // Effects go in series in the order they load. These must come first, so that the
 // detector is after them and hears what the speakers play, not what they silence.
 import './BoutSounds'
@@ -8,9 +9,12 @@ import './PushSuspense'
 import './SanityDistortion'
 import type { DuckingSettings, DuckingSidechain } from './ducking-sidechain'
 
+/** The Web Audio API silences a loop without a delay, and the detector hears the layers after this gain. */
+const LOOP_SECONDS = 0.005
+
 /**
- * VoiceDucking — lowers the ambientBus while the Keeper speaks, through a gain of
- * its own. Effects and madness stay where they are.
+ * VoiceDucking — lowers the ambientBus and the layers of the Mythos Meter while the
+ * Keeper speaks, through a gain of its own on each. Effects and madness stay where they are.
  */
 class VoiceDuckingClass {
   private static instance: VoiceDuckingClass
@@ -25,6 +29,7 @@ class VoiceDuckingClass {
     music.connect(this.sidechain.music)
     this.sidechain.output.connect(gate.gain)
     AudioEngine.insertEffect('ambientBus', music, gate)
+    this.sidechain.output.connect(new DelayNode(ctx, { delayTime: LOOP_SECONDS })).connect(mythosLayers.gain)
     for (const bus of ['sfxBus', 'madnessBus'] as const) {
       const heard = ctx.createGain()
       heard.connect(this.sidechain.others)

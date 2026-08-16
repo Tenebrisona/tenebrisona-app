@@ -3,6 +3,8 @@ import type { SoundHandle } from './types'
 
 const FADE_IN = 1.5
 const PITCH = 38
+/** Under the encounter, which adds a heart and a machine to it, and over the room of level 1. */
+const LEVEL = 0.3
 
 export interface DroneOptions {
   /** Lowest note, in Hz. The others keep their distance from it. */
@@ -28,12 +30,12 @@ const UPPER: readonly [number, number, number][] = [
 export function startDrone(ctx: BaseAudioContext, destination: AudioNode, { pitch = PITCH }: DroneOptions = {}): SoundHandle {
   const ratio = pitch / PITCH
   const graph = new SoundGraph(ctx, destination, FADE_IN)
-  const body = gainNode(ctx, 0.8)
+  const body = gainNode(ctx, LEVEL)
   body.connect(graph.output)
   graph.keep(body)
   // Periods with no short common multiple, so the movement never seems to loop
-  graph.modulate(body.gain, 1 / 23, 0.12)
-  graph.modulate(body.gain, 1 / 37, 0.08)
+  graph.modulate(body.gain, 1 / 23, LEVEL * 0.15)
+  graph.modulate(body.gain, 1 / 37, LEVEL * 0.1)
 
   for (const [frequency, level] of LOW) {
     const source = oscillator(ctx, 'sine', frequency * ratio)

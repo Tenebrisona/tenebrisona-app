@@ -10,6 +10,8 @@ import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } fr
 
 const SHOTS = process.env.E2E_SHOTS
 const DRONE = 'mythos.level2_drone'
+/** Of the file below, a tone at 0.4: the slot brings it down to an RMS of 0.1, to stay under level 3. */
+const DRONE_PEAK = 0.1 * Math.SQRT2
 let dir, vite, app, choices
 
 before(async () => {
@@ -152,7 +154,7 @@ test('a file is imported in the slot, and no layer is left behind with it', asyn
       if (layers[step].includes(id)) assert.ok(heard[id] > 0.05, `${path}: ${id} is missing`)
       else assert.equal(heard[id], 0, `${path}: ${id} is still there`)
     }
-    if (step === 2) assert.ok(Math.abs(heard.drone - 0.4) < 0.01, `the file is at ${heard.drone}`)
+    if (step === 2) assert.ok(Math.abs(heard.drone - DRONE_PEAK) < 0.01, `the file is at ${heard.drone}`)
     if (step === 1) assert.equal(heard.output, 0)
   }
 })
@@ -166,7 +168,7 @@ test('changing the source at level 3 leaves only the new one', async () => {
   await waitForIn(`${row(DRONE)} .native-name`, 'Som do app')
   await app.click('Meu arquivo', row(DRONE))
   const both = await lab('peaks', 2)
-  assert.ok(Math.abs(both.drone - 0.4) < 0.01, `only the file: ${both.drone}`)
+  assert.ok(Math.abs(both.drone - DRONE_PEAK) < 0.01, `only the file: ${both.drone}`)
   await app.click('Drone do Presságio (nível II): ligado', row(DRONE))
   assert.equal((await lab('peaks', 1.8)).drone, 0)
   await app.click('Drone do Presságio (nível II): ligado', row(DRONE))

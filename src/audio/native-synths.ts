@@ -33,12 +33,19 @@ const whispers = (param: SynthOptions['param']) => ({ mouths: param('mouths'), m
 /** The slots that are a sound of their own. The scratched record is an effect on the music: see RecordSkips. */
 export type SoundSlotId = Exclude<NativeSoundId, 'sanity.vinyl_glitch'>
 
+/** The heart and the machine strike together over the drone: with this, their sum stays under the limiter. */
+const ENCOUNTER = 0.55
+/** Brings the blow of a failed roll to the top of the tension. */
+const BLOW = 0.6
+/** A little drive gives the strokes a body that small speakers play too, and the panting is heard from the first breath. */
+const SUSPENSE = { drive: 0.2, level: 0.82, breath: true, breathLevel: 2 }
+
 /** What each slot plays without a file. */
 export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
   'mythos.level1_bed': startRoomTone,
   'mythos.level2_drone': (ctx, to, { param }) => startDrone(ctx, to, { pitch: param('pitch_hz') }),
-  'mythos.level3_heartbeat': (ctx, to, { param }) => startHeartbeat(ctx, to, { bpm: param('bpm'), drive: param('drive') }),
-  'mythos.level3_industrial': (ctx, to, { param }) => startIndustrialPulse(ctx, to, { bpm: param('bpm') }),
+  'mythos.level3_heartbeat': (ctx, to, { param }) => startHeartbeat(ctx, to, { bpm: param('bpm'), drive: param('drive'), level: ENCOUNTER }),
+  'mythos.level3_industrial': (ctx, to, { param }) => startIndustrialPulse(ctx, to, { bpm: param('bpm'), level: ENCOUNTER }),
   'mythos.vacuum_hum': (ctx, to, { param }) => startResidualHum(ctx, to, { pitch: param('pitch_hz') }),
   'sanity.whispers_mid': (ctx, to, { param }) => startWhispers(ctx, to, { sparse: true, ...whispers(param) }),
   'sanity.whispers_panic': (ctx, to, { param }) => startWhispers(ctx, to, { sharp: true, ...whispers(param) }),
@@ -89,14 +96,14 @@ export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
   'psych.loss_tension': (ctx, to, { param }) => startSuspense(ctx, to, { bpm: param('bpm') }),
   'push.tension_loop': (ctx, to, { param, elapsed }) => {
     const [start, top, rise] = [param('start_bpm'), param('top_bpm'), param('rise_seconds')]
-    const heart = startHeartbeat(ctx, to, { bpm: start + (top - start) * Math.min(1, elapsed / rise), breath: true })
+    const heart = startHeartbeat(ctx, to, { bpm: start + (top - start) * Math.min(1, elapsed / rise), ...SUSPENSE })
     heart.setRate(top, Math.max(0, rise - elapsed))
     return heart
   },
   'push.success_chord': (ctx, to, { param, onEnded }) =>
     playReliefChord(ctx, to, { onEnded, transpose: param('transpose'), seconds: param('length_seconds') }),
   'push.fail_impact': (ctx, to, { onEnded }) => together(onEnded,
-    (onEnded) => playImpact(ctx, to, { onEnded }),
-    (onEnded) => playFuneralBell(ctx, to, { onEnded })
+    (onEnded) => playImpact(ctx, to, { onEnded, level: BLOW }),
+    (onEnded) => playFuneralBell(ctx, to, { onEnded, level: BLOW })
   )
 }
