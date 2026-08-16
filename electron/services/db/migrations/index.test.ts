@@ -200,7 +200,9 @@ describe('version 15, over a full database of version 14', () => {
     db.exec(`
       INSERT INTO investigations (id, title, type) VALUES (1, 'Cairo', 'campaign');
       INSERT INTO assets (id, title, type) VALUES
-        (1, 'Do pacote', 'ambience'), (2, 'Só no slot', 'sfx'), (3, 'Do pacote, na playlist', 'music'), (4, 'No slot e na cena', 'sfx'), (5, 'Comum', 'music');
+        (1, 'Do pacote', 'ambience'), (2, 'Só no slot', 'sfx'), (3, 'Do pacote, na playlist', 'music'), (4, 'No slot e na cena', 'sfx'), (5, 'Comum', 'music'),
+        (6, 'No slot, com etiqueta', 'sfx');
+      INSERT INTO asset_tags (asset_id, tag) VALUES (6, 'porta');
       INSERT INTO asset_credits SELECT id, 'Noite', 'CC0', 'https://a.b', 'Ana' FROM assets WHERE id IN (1, 3);
       INSERT INTO playlists (id, investigation_id, name) VALUES (1, 1, 'L');
       INSERT INTO playlist_items (playlist_id, asset_id) VALUES (1, 3);
@@ -217,6 +219,8 @@ describe('version 15, over a full database of version 14', () => {
     slot('mythos.level2_drone', 1, 2)
     slot('sanity.vinyl_glitch', 1, 4)
     slot('sanity.whispers_mid', 1)
+    // The Keeper organized it in the library
+    slot('madness.phobia_sting', 1, 6)
     runMigrations(db)
     expect(db.prepare('SELECT id FROM assets WHERE is_native_only = 1 ORDER BY id').pluck().all()).toEqual([1, 2])
     expect(db.pragma('foreign_key_check')).toEqual([])

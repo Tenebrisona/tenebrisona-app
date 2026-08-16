@@ -195,7 +195,8 @@ const MIGRATIONS: string[] = [
 
   UPDATE assets SET is_native_only = 1
     WHERE (id IN (SELECT asset_id FROM asset_credits)
-        OR id IN (SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL))
+        OR (id IN (SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL)
+          AND id NOT IN (SELECT asset_id FROM asset_tags)))
       AND id NOT IN (SELECT asset_id FROM playlist_items)
       AND id NOT IN (SELECT asset_id FROM scene_steps WHERE asset_id IS NOT NULL);
   UPDATE native_sound_configs SET enabled = 0

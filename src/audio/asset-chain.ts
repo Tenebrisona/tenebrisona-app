@@ -10,7 +10,7 @@ const FLAT_Q = -3
 /** Two in a row leave about an octave, as an old radio does. */
 const RADIO_Q = 0.9
 /** Gives back part of what the radio takes from a sound with every frequency. */
-export const RADIO_GAIN = 2
+const RADIO_GAIN = 2
 
 /** What the jitter of one shot drew, from -1 to 1. */
 export interface Draw {
@@ -66,6 +66,9 @@ const isPlain = ({ filter_type, pan }: Shape) => filter_type === 'off' && pan ==
  */
 const panLevel = (pan: number) => (1 + Math.sin((Math.abs(pan) * Math.PI) / 2)) ** -0.25
 const levelOf = ({ filter_type, pan }: Shape) => (filter_type === 'bandpass' ? RADIO_GAIN : 1) * panLevel(pan)
+
+/** How much higher than in the file a peak can come out: a panner puts both channels on one side. */
+export const highestLift = (sound: Shape): number => levelOf(sound) * (1 + Math.sin((Math.abs(sound.pan) * Math.PI) / 2))
 
 /**
  * What one playback goes through between two nodes: filter, pan, and the fades that belong to the sound

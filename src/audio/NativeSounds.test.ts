@@ -270,10 +270,12 @@ describe('the quiet slots', () => {
     sound.stop()
   })
 
-  it('leaves room for what the radio filter lifts', async () => {
-    loud(1, 1, { filter_type: 'bandpass' })
+  it.each([
+    ['the radio filter', { filter_type: 'bandpass' }, 2], ['a pan to one side', { pan: -1 }, 2 ** 0.75]
+  ] as const)('leaves room for what %s lifts', async (_name, sound, lift) => {
+    loud(1, 1, sound)
     await useFile('madness.sensory_tinnitus', 1)
-    expect(native.clipOf('madness.sensory_tinnitus')!.gain).toBeCloseTo(slotOf('madness.sensory_tinnitus').peak! / 2)
+    expect(native.clipOf('madness.sensory_tinnitus')!.gain).toBeCloseTo(slotOf('madness.sensory_tinnitus').peak! / lift)
   })
 
   it('also holds the synthesizer of the tinnitus under 0.12', async () => {
