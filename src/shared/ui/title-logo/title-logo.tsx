@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef } from 'react';
 import type { Scene } from '../abyss/scene';
-import TitleEye from './title-eye.tsx';
 import './title-logo.css';
 
 type TitleLogoProps = {
@@ -9,8 +8,6 @@ type TitleLogoProps = {
 };
 
 const TITLE = 'Tenebrisona';
-/** O "o" é a órbita do olho: a letra fica só para o seu lugar na palavra ser medido. */
-const [BEFORE_EYE, AFTER_EYE] = ['Tenebris', 'na'];
 const MAX_DISPLACEMENT = 90;
 const PARALLAX_PX = 7;
 /** A respiração: sobe e desce devagar e inclina em outro ritmo, para o ciclo não se repetir à vista. */
@@ -124,15 +121,6 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
       </svg>
       <span className="title-shadow" aria-hidden="true">{TITLE}</span>
       <span ref={heatRef} className="title-heat" aria-hidden="true">{TITLE}</span>
-      {/* Atrás das letras: é o contorno do "o" que recorta o olho */}
-      <span className="title-orbit" aria-hidden="true">
-        {BEFORE_EYE}
-        <span className="title-eye-place">
-          o
-          <TitleEye scene={scene} />
-        </span>
-        {AFTER_EYE}
-      </span>
       <span className="title-ink" aria-hidden="true">{TITLE}</span>
       <span className="title-cast" aria-hidden="true">{TITLE}</span>
       <span ref={gleamRef} className="title-gleam" aria-hidden="true">{TITLE}</span>
