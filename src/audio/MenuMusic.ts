@@ -11,6 +11,8 @@ const REVIVE_MARGIN = 0.05
 /** Going in and out of a screen does not decode the file again. */
 const RELEASE_AFTER = 5
 const CURVE_POINTS = 65
+/** RMS that counts as the loudest: the theme is at about -18 LUFS. */
+const FULL_LEVEL = 0.22
 
 const quarterTurn = (shape: (angle: number) => number) =>
   Float32Array.from({ length: CURVE_POINTS }, (_, i) => shape((i / (CURVE_POINTS - 1)) * (Math.PI / 2)))
@@ -37,6 +39,7 @@ interface Playback {
   crossfade: number
   fade: GainNode
   volume: GainNode
+  meter: AnalyserNode
   passes: Pass[]
   /** Set during the fade-out. */
   stopsAt: number | null
@@ -61,6 +64,7 @@ class MenuMusicClass {
   private releaseTimer: ReturnType<typeof setTimeout> | undefined
   /** Where the next start continues, in seconds. */
   private position = 0
+  private readonly samples = new Float32Array(1024)
   private readonly listeners = new Set<() => void>()
 
   private constructor() {}
@@ -78,6 +82,15 @@ class MenuMusicClass {
   }
 
   getStatus = (): MenuMusicStatus => this.status
+
+  /** How loud it is now, from 0 to 1, whatever the volume chosen for it. For what moves with the music. */
+  getLevel = (): number => {
+    if (!this.playback) return 0
+    this.playback.meter.getFloatTimeDomainData(this.samples)
+    let power = 0
+    for (const sample of this.samples) power += sample * sample
+    return Math.min(1, Math.sqrt(power / this.samples.length) / FULL_LEVEL)
+  }
 
   setWanted(isWanted: boolean): void {
     if (isWanted === this.isWanted) return
@@ -157,9 +170,11 @@ class MenuMusicClass {
     const { ctx, bus } = AudioEngine
     const fade = new GainNode(ctx, { gain: 0 })
     const volume = new GainNode(ctx, { gain: this.volume })
+    const meter = new AnalyserNode(ctx, { fftSize: this.samples.length })
     fade.connect(volume).connect(bus.masterOutput)
+    fade.connect(meter)
     const playback: Playback = {
-      buffer, fade, volume, passes: [], stopsAt: null,
+      buffer, fade, volume, meter, passes: [], stopsAt: null,
       crossfade: Math.min(CROSSFADE, buffer.duration / 3)
     }
     this.playback = playback

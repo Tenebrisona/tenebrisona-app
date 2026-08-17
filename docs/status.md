@@ -73,7 +73,7 @@
 
 ## Fase 8 (tela inicial, idioma e testes)
 
-- [x] Tela inicial com teclas físicas e quatro cantos: versão e novidades, continuar a última investigação, idioma, música e créditos. Conferida em 800x600, 1280x720 e 1920x1080, nos dois idiomas (`e2e/home.e2e.mjs`)
+- [x] Tela inicial com abertura cinematográfica, eclipse com olho, medalhões de latão e obsidiana, e cantos: versão e novidades, continuar a última investigação, música e tradução. Conferida em 800x600, 1280x720 e 1920x1080, nos dois idiomas (`e2e/home.e2e.mjs`)
 - [x] Português e inglês em todo o app, nos diálogos do sistema e na exportação; a troca é imediata. Um teste garante as mesmas chaves e parâmetros nos dois (`src/shared/i18n/`)
 - [x] Música do menu em loop, com volume próprio. Silêncio exato no Liber, na sessão e com uma investigação aberta atrás do menu (`e2e/menu-music.e2e.mjs`). O arquivo não está no Git: `resources/audio/README.md`
 - [x] Sair pelo menu salva antes de fechar; links externos só os da lista de `src/shared/external-links.ts`
@@ -103,7 +103,9 @@
 - Soltar o botão de Forçar a Rolagem mantém o suspense; os botões, o sinal no cabeçalho ou "Parar tudo" encerram.
 - O Ao Vivo não tem botão de saída: sai-se pelo Preparo, para um clique perdido não encerrar a sessão.
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
-- O clarão do letreiro e a névoa da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
+- O eclipse, os selos e o letreiro da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
+- A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
+- O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa quase o mesmo num computador sem placa de vídeo, e ainda não foi medido na UHD 630.
 
 ## Para você decidir
 

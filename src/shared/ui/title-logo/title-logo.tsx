@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import type { Scene } from '../abyss/scene';
+import TitleEye from './title-eye.tsx';
 import './title-logo.css';
 
 type TitleLogoProps = {
@@ -8,6 +9,8 @@ type TitleLogoProps = {
 };
 
 const TITLE = 'Tenebrisona';
+/** O "o" é a órbita do olho: a letra fica só para o seu lugar na palavra ser medido. */
+const [BEFORE_EYE, AFTER_EYE] = ['Tenebris', 'na'];
 const MAX_DISPLACEMENT = 90;
 const PARALLAX_PX = 7;
 /** A respiração: sobe e desce devagar e inclina em outro ritmo, para o ciclo não se repetir à vista. */
@@ -22,6 +25,7 @@ const CANDLE_MAX_MS = 13000;
 export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
   const filterId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const heatRef = useRef<HTMLSpanElement>(null);
   const gleamRef = useRef<HTMLSpanElement>(null);
   const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
 
@@ -29,11 +33,20 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
   useEffect(() => {
     const title = titleRef.current!;
     const gleam = gleamRef.current!;
+    const heat = heatRef.current!;
     const displacement = displacementRef.current!;
     let isSettled = false;
     let floating = 0;
+    let cast = '';
 
-    return scene.subscribe(({ intro, pointer, dt, time }) => {
+    return scene.subscribe(({ intro, pointer, palette, pulse, dt, time }) => {
+      // As letras chegam em brasa e esfriam; depois, a brasa só acompanha a música
+      const burning = Math.min(1, intro.title * 1.5) * (1 - intro.gleam) ** 1.5;
+      heat.style.opacity = Math.max(burning, 0.2 + 0.55 * pulse).toFixed(3);
+      // A cor do eclipse nas letras. Em degraus, para só redesenhá-las enquanto a cor muda
+      const eclipse = `rgb(${palette.rim.map((value, i) => Math.round((value * 0.6 + palette.glow[i] * 0.4) / 16) * 16).join(' ')})`;
+      if (eclipse !== cast) title.style.setProperty('--eclipse-light', (cast = eclipse));
+
       if (dt === 0) floating = 0;
       if (isSettled && dt > 0) {
         // Desenhado no dobro do tamanho e reduzido à metade, o texto continua nítido em posição fracionada e inclinado
@@ -110,7 +123,18 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
         </filter>
       </svg>
       <span className="title-shadow" aria-hidden="true">{TITLE}</span>
+      <span ref={heatRef} className="title-heat" aria-hidden="true">{TITLE}</span>
+      {/* Atrás das letras: é o contorno do "o" que recorta o olho */}
+      <span className="title-orbit" aria-hidden="true">
+        {BEFORE_EYE}
+        <span className="title-eye-place">
+          o
+          <TitleEye scene={scene} />
+        </span>
+        {AFTER_EYE}
+      </span>
       <span className="title-ink" aria-hidden="true">{TITLE}</span>
+      <span className="title-cast" aria-hidden="true">{TITLE}</span>
       <span ref={gleamRef} className="title-gleam" aria-hidden="true">{TITLE}</span>
     </h1>
   );
