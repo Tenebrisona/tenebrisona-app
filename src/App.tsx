@@ -40,8 +40,8 @@ import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
-  GiAstrolabe,
   GiEvilBook,
+  GiGearHammer,
   GiMagicPortal,
   GiMagnifyingGlass
 } from 'react-icons/gi';
@@ -262,7 +262,7 @@ function App() {
     {
       id: 'settings',
       aura: MOODS.settings,
-      icon: <GiAstrolabe />,
+      icon: <GiGearHammer />,
       iconEffect: 'dial',
       label: t('home.settings'),
       onClick: () => openModule('settings'),

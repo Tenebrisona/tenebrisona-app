@@ -49,7 +49,6 @@
 /* A sombra animada cria uma camada própria: sem isto, ela cobriria as letras */
 .title-ink,
 .title-cast,
-.title-orbit,
 .title-gleam {
   z-index: 1;
 }
@@ -86,96 +85,6 @@
     0 0 0.6em rgba(92, 190, 160, 0.5);
   opacity: 0;
   will-change: opacity;
-}
-
-/* A mesma palavra, invisível, só para o olho cair dentro do "o" */
-.title-orbit {
-  color: transparent;
-}
-
-.title-eye-place {
-  position: relative;
-}
-
-.title-eye {
-  position: absolute;
-  /* O meio do vão da letra, medido na fonte: o vão tem 0,40em, e o contorno de fora passa a 0,213em do meio */
-  top: 0.8795em;
-  left: 0.301em;
-  width: 0.425em;
-  height: 0.425em;
-  overflow: visible;
-  transform: translate(-50%, -50%);
-}
-
-.title-eye-dark {
-  stop-color: #020303;
-}
-
-/* As pálpebras são o escuro da cavidade, com pouca forma: a luz é da íris */
-.title-eye-skin-light {
-  stop-color: color-mix(in srgb, var(--color-brass-dim) 45%, var(--color-ink));
-}
-
-.title-eye-skin {
-  stop-color: color-mix(in srgb, var(--color-brass-dim) 16%, var(--color-ink));
-}
-
-.title-eye-skin-dark {
-  stop-color: #080504;
-}
-
-.title-eye :is(.title-eye-upper, .title-eye-lower, .title-eye-fibres, .title-eye-limbus, .title-eye-shadow) {
-  fill: none;
-}
-
-/* Um fio de luz na borda das pálpebras, mais forte na de cima */
-.title-eye-upper {
-  stroke: var(--color-brass);
-  stroke-width: 0.7;
-}
-
-.title-eye-lower {
-  stroke: var(--color-brass);
-  stroke-width: 0.6;
-  opacity: 0.6;
-}
-
-.title-eye-fibres {
-  stroke: #ffdf9c;
-  stroke-width: 0.32;
-  opacity: 0.75;
-}
-
-.title-eye-fibres.is-dark {
-  stroke: #2a0f05;
-  stroke-width: 0.6;
-  opacity: 0.7;
-}
-
-.title-eye-fibres.is-ember {
-  stroke: #fff3cf;
-  stroke-width: 0.4;
-}
-
-.title-eye-limbus {
-  stroke: #080302;
-  stroke-width: 1.8;
-  opacity: 0.85;
-}
-
-.title-eye-pupil {
-  fill: #020101;
-}
-
-.title-eye-shadow {
-  stroke: #020101;
-  opacity: 0.23;
-}
-
-.title-eye-glint {
-  fill: #fff8e6;
-  opacity: 0.85;
 }
 
 /* A luz: âmbar nas bordas e marfim no centro, recortada pelas letras */
