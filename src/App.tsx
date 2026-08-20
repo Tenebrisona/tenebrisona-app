@@ -6,6 +6,7 @@ import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.tsx';
 import { introVars } from './shared/ui/keeper-console/intro-vars.ts';
+import PlaqueButton from './shared/ui/plaque-button/plaque-button.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import { useLastInput } from './shared/ui/use-last-input.ts';
 import { t } from './shared/i18n';
@@ -42,12 +43,13 @@ import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
+  GiEclipse,
   GiEvilBook,
   GiGearHammer,
   GiMagnifyingGlass,
+  GiPlainSquare,
   GiPortal
 } from 'react-icons/gi';
-import { PiStopFill } from 'react-icons/pi';
 import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
@@ -343,19 +345,17 @@ function App() {
       >
       {/* O som continua ao trocar de tela, então o controle fica sempre à mão e vem antes do conteúdo no Tab */}
       {isAnythingPlaying && (
-        <button
-          type="button"
-          className="stop-all"
-          data-ui-sound="small"
+        <PlaqueButton
+          className="stop-all is-dusk"
+          icon={<GiPlainSquare />}
           onClick={() => {
             AssetPlayer.stopAll();
             useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
             focusView();
           }}
         >
-          <PiStopFill aria-hidden="true" />
-          {t('common.stopAll')}
-        </button>
+          <span className="plaque-label">{t('common.stopAll')}</span>
+        </PlaqueButton>
       )}
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
@@ -407,7 +407,9 @@ function App() {
 
       {/* Ao lado do console, não rola com o conteúdo. A sessão tem o seu */}
       {!isMainMenu && !isInInvestigation && (
-        <button type="button" className="back-to-menu" data-ui-sound="small" onClick={() => setActiveModule(null)}>{t('common.mainMenu')}</button>
+        <PlaqueButton className="back-to-menu" icon={<GiEclipse />} onClick={() => setActiveModule(null)}>
+          <span className="plaque-label">{t('common.mainMenu')}</span>
+        </PlaqueButton>
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
