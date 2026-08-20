@@ -7,6 +7,7 @@ import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.tsx';
 import { introVars } from './shared/ui/keeper-console/intro-vars.ts';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
+import { useLastInput } from './shared/ui/use-last-input.ts';
 import { t } from './shared/i18n';
 import { useLocale } from './shared/i18n/use-locale.ts';
 import FilmGrain from './features/home/FilmGrain.tsx';
@@ -107,6 +108,7 @@ function App() {
   /** Para onde o foco volta quando o módulo fecha: o controle que o abriu. */
   const openerId = useRef('');
   const panelRef = useRef<HTMLElement>(null);
+  const { giveFocus, holdHover } = useLastInput(stageRef);
 
   useEffect(() => {
     const detach = scene.attach({
@@ -212,7 +214,7 @@ function App() {
 
   // Um botão que some leva o foco com ele: quem usa o teclado continua na tela que ficou
   const focusView = () => {
-    (panelRef.current ?? consoleRef.current?.querySelector<HTMLElement>('button'))?.focus();
+    giveFocus(panelRef.current ?? consoleRef.current?.querySelector<HTMLElement>('button'));
   };
 
   const retryDatabase = async () => {
@@ -283,7 +285,8 @@ function App() {
   // Nos módulos, a cor do fundo acompanha o que está aberto
   const setHighlight = (id: string | null) => {
     scene.setMood(moodOf(id ?? activeModule));
-    // O olho encara a opção, também a escolhida pelo teclado, longe do cursor
+    // O olho encara a opção, também a escolhida pelo teclado, longe do cursor. O botão já está no lugar
+    // final quando recebe o foco: na troca de tela, só o desenho do selo ainda está a caminho
     const box = id === null ? null : document.getElementById(`console-${id}`)?.getBoundingClientRect();
     scene.lookAt(box ? { x: box.x + box.width / 2, y: box.y + box.height / 3 } : null);
   };
@@ -293,6 +296,13 @@ function App() {
     scene.setMood(moodOf(activeModule));
     scene.lookAt(null);
   }, [scene, activeModule]);
+
+  // O cursor ficou onde estava, e a tela mudou debaixo dele: até ele andar, não aponta nada
+  const wasMainMenu = useRef(isMainMenu);
+  useLayoutEffect(() => {
+    if (wasMainMenu.current !== isMainMenu) holdHover();
+    wasMainMenu.current = isMainMenu;
+  }, [isMainMenu, holdHover]);
 
   // Todo módulo cobre o fundo, então ele para e deixa a GPU livre
   useEffect(() => scene.setCovered(!isMainMenu), [scene, isMainMenu]);
@@ -304,11 +314,11 @@ function App() {
     previousModule.current = activeModule;
     if (activeModule === null) {
       // O "Continuar" que abriu some quando a investigação deixa de existir
-      if (previous) (document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`))?.focus();
+      if (previous) giveFocus(document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`));
     } else if (!panelRef.current?.contains(document.activeElement)) {
-      panelRef.current?.focus();
+      giveFocus(panelRef.current);
     }
-  }, [activeModule, isInInvestigation]);
+  }, [activeModule, isInInvestigation, giveFocus]);
 
   return (
     <MotionConfig reducedMotion={isReduced ? 'always' : 'never'}>
