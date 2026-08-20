@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { Scene } from '../abyss/scene';
 import './title-logo.css';
 
@@ -26,8 +26,8 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
   const gleamRef = useRef<HTMLSpanElement>(null);
   const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
 
-  // Abertura e paralaxe, no relógio da cena
-  useEffect(() => {
+  // Abertura e paralaxe, no relógio da cena. Antes da primeira pintura, para as letras já nascerem apagadas
+  useLayoutEffect(() => {
     const title = titleRef.current!;
     const gleam = gleamRef.current!;
     const heat = heatRef.current!;
