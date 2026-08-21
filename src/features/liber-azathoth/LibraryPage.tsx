@@ -319,7 +319,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
             </div>
           )}
 
-          <ul className="library-list" ref={listRef} aria-label={t('library.list')} hidden={visible.length === 0} onFocus={rows.onFocus}>
+          <ul className="library-list" ref={listRef} aria-label={t('library.list')} hidden={visible.length === 0} onFocus={rows.onFocus} onKeyDown={rows.onKeyDown}>
             {rows.slots.map(({ index, gap }) => {
               const asset = visible[index]
               return (

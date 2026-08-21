@@ -30,6 +30,7 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
           <button
             type="button"
             className="is-quiet"
+            data-control="analyze"
             aria-label={t('library.analyzeOf', { title })}
             onClick={(e) => {
               // This button is about to become a status
@@ -59,6 +60,7 @@ export default function HarmonyCells({ asset, onMatch }: HarmonyCellsProps) {
           <button
             type="button"
             className="is-quiet"
+            data-control="matches"
             aria-label={t('library.seeMatchesOf', { key: keyLabel(key), title })}
             title={t('library.seeMatches')}
             onClick={() => onMatch(asset)}

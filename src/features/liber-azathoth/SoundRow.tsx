@@ -53,6 +53,7 @@ export default memo(function SoundRow({ asset, position, count, gap, relation, i
             <button
               type="button"
               className="relink-button"
+              data-control="relink"
               aria-label={t('library.findFileOf', { title })}
               disabled={isSearching}
               onClick={() => onRelink(asset.id)}
@@ -73,13 +74,14 @@ export default memo(function SoundRow({ asset, position, count, gap, relation, i
       </div>
       <VolumeSlider label={t('library.volumeOf', { title })} value={asset.volume} onChange={(volume) => onVolume(asset, volume)} />
       <div className="library-row-actions">
-        <button type="button" className="is-quiet" aria-label={t('library.editOf', { title })} title={t('library.edit')} onClick={() => onEdit(asset)}>
+        <button type="button" className="is-quiet" data-control="edit" aria-label={t('library.editOf', { title })} title={t('library.edit')} onClick={() => onEdit(asset)}>
           <PiPencilSimpleFill aria-hidden="true" />
           <span>{t('library.edit')}</span>
         </button>
         <button
           type="button"
           className="is-quiet is-danger"
+          data-control="remove"
           aria-label={t('library.removeOf', { title })}
           title={t('library.remove')}
           onClick={() => onRemove(asset)}
