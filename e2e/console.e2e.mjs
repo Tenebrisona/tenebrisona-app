@@ -212,3 +212,14 @@ test('from one module to another, the tip stays with the pointer and leaves with
   await isInMenu(true)
   assert.deepEqual(app.problems.filter((text) => !/webgl/i.test(text)), [])
 })
+
+test('the controls that navigate have a sound, and the sliders have none', async () => {
+  await clickOn('#console-library')
+  await isInMenu(false)
+  const marks = (selector) => app.evaluate((selector) => [...document.querySelectorAll(selector)].map((node) => node.dataset.uiSound ?? 'none'), selector)
+  assert.deepEqual(await marks('[role=tab]'), ['small', 'small', 'small', 'small'])
+  assert.deepEqual(await marks('.back-to-menu'), ['small'])
+  await clickOn('[role=tab]:nth-of-type(2)')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.module-frame input[type=range]').length > 0), 'the psychological effects')
+  assert.deepEqual([...new Set(await marks('.module-frame input[type=range]'))], ['none'])
+})
