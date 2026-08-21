@@ -164,7 +164,7 @@ export default function Investigations() {
 
   return (
     <div ref={rootRef} className="feature-investigations">
-      <header className="inv-header">
+      <header className="inv-header has-rule">
         <h2 ref={headingRef} tabIndex={-1}>{t('investigations.heading')}</h2>
         {status === 'ready' && investigations.length > 0 && newButton}
       </header>

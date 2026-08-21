@@ -34,6 +34,9 @@
 }
 
 .studio-list h3 {
+  margin-bottom: var(--space-1);
+  padding-bottom: var(--space-1);
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
   font-size: var(--text-l);
 }
 
@@ -85,6 +88,7 @@
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--color-leather);
+  box-shadow: var(--key-sunk);
 }
 
 .studio-test-buttons {
@@ -223,9 +227,14 @@
 }
 
 .studio-groups legend {
-  padding: 0;
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: var(--space-2);
+  padding: 0 0 var(--space-1);
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
   color: var(--color-bone-bright);
-  font-weight: 600;
+  font-family: var(--font-display);
+  font-size: var(--text-l);
 }
 
 .studio-groups .hint {
