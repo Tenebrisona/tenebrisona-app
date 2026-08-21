@@ -82,7 +82,7 @@ export default function PackSummaryModal({ result: { pack_name, mapped, refused,
         </section>
 
         <div className="actions">
-          <button type="button" className="is-primary" onClick={onClose}>{t('common.close')}</button>
+          <button type="button" data-ui-sound="small" className="is-primary" onClick={onClose}>{t('common.close')}</button>
         </div>
       </div>
     </Modal>

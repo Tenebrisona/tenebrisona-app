@@ -96,9 +96,10 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           <p>{t('investigations.endDayText')}</p>
           <p>{t('investigations.endDayNoUndo')}</p>
           <div className="actions">
-            <button type="button" onClick={close}>{t('common.cancel')}</button>
+            <button type="button" data-ui-sound="small" onClick={close}>{t('common.cancel')}</button>
             <button
               type="button"
+              data-ui-sound="small"
               className="is-primary"
               onClick={() => {
                 investigators.forEach(({ id }) => dispatchSanity(id, { type: 'day_ended' }))

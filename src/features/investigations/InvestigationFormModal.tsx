@@ -104,8 +104,8 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
         )}
 
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="is-primary" disabled={saving}>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving}>
             {t(investigation ? 'investigations.save' : 'investigations.create')}
           </button>
         </div>

@@ -15,7 +15,7 @@ export const settings = {
   menuMusicUnavailable: 'The menu music did not come with this copy of the app.',
   menuMusicVolume: 'Menu music volume',
   uiSounds: 'Interface sounds',
-  uiSoundsHint: 'The clicks of the buttons on the home screen. Never heard in Live mode.',
+  uiSoundsHint: 'The clicks of the menu, tabs, filters and dialogs. Never heard in Live mode.',
 
   ducking: 'Music and voice',
   duckingToggle: 'Lower the music when I speak into the microphone',
