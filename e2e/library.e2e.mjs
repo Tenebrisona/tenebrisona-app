@@ -349,6 +349,18 @@ test('the list glides after the focus, and jumps with reduced motion', async () 
   try {
     const glide = await steps()
     assert.ok(glide > 3, `${glide} steps`)
+    // To the ends, only the last rows glide by
+    for (const name of ['End', 'Home']) {
+      await run(() => window.listPlaces.clear())
+      await key(name)
+      assert.equal((await atRest()).isInView, true)
+      const middle = await run(() => {
+        const { scrollHeight } = document.querySelector('.library-list')
+        return [...window.listPlaces].filter((top) => top > scrollHeight * 0.05 && top < scrollHeight * 0.95).length
+      })
+      // Where it left from
+      assert.ok(middle <= 1, `${name} drew the list at ${middle} places on the way`)
+    }
     await setMotion('reduced')
     const jump = await steps()
     // One more when a row on the way was not as tall as expected
@@ -521,5 +533,21 @@ test('with a large zoom the panel scrolls instead of the list, and the rows stil
     assert.equal(await run(() => document.elementFromPoint(320, 200)?.closest('[data-sound], .library-list')?.matches('li')), true, `at ${part}`)
     assert.ok((await run(() => document.querySelectorAll('.library-list > li').length)) < 80)
   }
+  // A page is what the panel shows: both rows would fit in it
+  await run((label) => document.querySelector(`.library-list [aria-label="${label}"]`)?.focus(), await run(() =>
+    document.elementFromPoint(320, 200).closest('[data-sound]').querySelector('[data-control=edit]').getAttribute('aria-label')))
+  const top = () => run(() => document.activeElement.closest('[data-sound]').getBoundingClientRect().top + document.querySelector('.module-panel').scrollTop)
+  const from = await top()
+  await key('PageDown')
+  await settle()
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  const page = (await top()) - from
+  const { height, isInView } = await run(() => {
+    const panel = document.querySelector('.module-panel').getBoundingClientRect()
+    const row = document.activeElement.closest('[data-sound]').getBoundingClientRect()
+    return { height: panel.height, isInView: row.top >= panel.top - 1 && row.bottom <= panel.bottom + 1 }
+  })
+  assert.ok(page > 0 && page < height, `${page} px of ${height} px`)
+  assert.equal(isInView, true)
   assert.deepEqual(app.problems, [])
 })

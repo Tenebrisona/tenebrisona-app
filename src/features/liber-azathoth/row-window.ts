@@ -3,7 +3,7 @@
 /** Mounted above and below what is in view, so that scrolling and Tab find the next row. */
 const OVERSCAN_PX = 600
 /** Around a row that must stay, so that Tab and Shift+Tab go on from it. */
-const NEIGHBOURS = 2
+export const NEIGHBOURS = 2
 
 export interface RowSlot {
   index: number

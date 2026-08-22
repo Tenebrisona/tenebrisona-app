@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { FocusEvent, KeyboardEvent, RefObject } from 'react'
 import { flushSync } from 'react-dom'
 import { selectIsReduced, useMotionStore } from '../../state/motion.store'
-import { planRows, rowForKey } from './row-window'
+import { NEIGHBOURS, planRows, rowForKey } from './row-window'
 
 /** Until a row is measured. */
 const FIRST_HEIGHT_PX = 56
@@ -14,7 +14,8 @@ const FOLLOW_LIMIT_MS = 1500
 const OWN_KEYS = 'input, select, textarea, [contenteditable]'
 
 /** In a very narrow window the list is as tall as its rows, and the panel shows a part of it. */
-const heightInView = (list: HTMLElement) => Math.min(list.clientHeight || window.innerHeight, window.innerHeight)
+const heightInView = (list: HTMLElement) =>
+  Math.min(list.clientHeight || window.innerHeight, list.closest('.module-panel')?.clientHeight || window.innerHeight)
 
 /** Brings a row into view. From far away, only the last rows glide by. */
 function scrollToRow(row: HTMLElement, isSmooth: boolean) {
@@ -125,10 +126,12 @@ export function useRowWindow(listRef: RefObject<HTMLUListElement | null>, ids: n
     const to = rowForKey(e.key, ids.indexOf(Number(row.dataset.sound)), heights, heightInView(list))
     if (to === null) return
     e.preventDefault()
-    const find = () => list.querySelector<HTMLElement>(`[data-sound="${ids[to]}"]`)
-    // Now, and not on the next render: with the key held down, the next press comes from the new row
-    if (!find()) flushSync(() => keep(ids[to]))
-    const next = find()
+    const find = (index: number) => list.querySelector<HTMLElement>(`[data-sound="${ids[index]}"]`)
+    // Now, and not on the next render: with the key held down, the next press comes from the new row.
+    // The first and the last rows are always there, but the ones that glide by before them may not be
+    const isAlone = [to - NEIGHBOURS, to, to + NEIGHBOURS].some((index) => index in ids && !find(index))
+    if (isAlone) flushSync(() => keep(ids[to]))
+    const next = find(to)
     if (!next) return
     const same = control.dataset.control && next.querySelector<HTMLElement>(`[data-control="${control.dataset.control}"]:not(:disabled)`)
     const target = same || next.querySelector<HTMLElement>('[data-control="edit"]')
