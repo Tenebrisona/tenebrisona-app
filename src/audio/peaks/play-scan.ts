@@ -1,5 +1,4 @@
 import { playStream } from './stream-playback'
-import { AudioEngine } from '../AudioEngine'
 import { speedOf } from '../asset-chain'
 import { resolveTrim } from '../../shared/trim'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -28,9 +27,9 @@ export function playScan(
       {
         onStart: () => {
           hasStarted = true
-          if (!loops) onEndsAt?.(AudioEngine.currentTime + (end - first) / speed)
           resolve(stream.position)
         },
+        onEndsAt,
         onEnded: () => onEnded?.(),
         onError: () => {
           // Before that, whoever waits for the start must hear of it: `onError` would look like a stop
