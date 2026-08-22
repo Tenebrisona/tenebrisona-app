@@ -6,7 +6,7 @@ import { introVars } from './intro-vars'
 
 const HIDDEN = { '--console-in': '0', '--console-item-0': '0', '--console-item-1': '0', '--console-item-2': '0', '--console-item-3': '0' }
 
-it.each([['whole', false], ['quick', true]])('hides the console and the title in the first frame of the %s opening', (_name, isQuick) => {
+it.each([['whole', false], ['quick', true]])('has the console and the title at zero in the first pose of the %s opening', (_name, isQuick) => {
   const { intro } = new Scene({ isQuick }).frame
   expect(introVars(intro)).toEqual(HIDDEN)
   expect(intro.title).toBe(0)
