@@ -43,6 +43,46 @@ it('does not play the file before its recording is on, and leaves the slot free 
   expect(audio.ctx.nodes.filter((node) => node instanceof FakeWorkletNode)).toHaveLength(1)
 })
 
+/** A start of a file that opens, and whose sound takes time to be decoded. */
+async function startSlowly() {
+  const audio = await loadAudio()
+  const library = new FakeLibrary(audio.ctx)
+  library.files.set(1, { duration: 60 })
+  library.isSlowToDecode = true
+  const { streamAsset } = await import('./stream')
+  const abort = new AbortController()
+  const started = streamAsset(RAIN, audio.AudioEngine.bus.ambientBus, { signal: abort.signal, loops: true, onError: () => {} })
+  await settle()
+  return { audio, abort, started, element: [...library.open][0] }
+}
+
+it('plays an element only when it has enough decoded, or its silences would shift the joint', async () => {
+  const { element, started } = await startSlowly()
+  expect(element.paused).toBe(true)
+  element.decodeEnough()
+  await started
+  expect(element.paused).toBe(false)
+})
+
+it('plays an element that never says it is ready, a little late', async () => {
+  const { audio, element, started } = await startSlowly()
+  audio.advance(1.9)
+  await settle()
+  expect(element.paused).toBe(true)
+  audio.advance(0.2)
+  await started
+  expect(element.paused).toBe(false)
+})
+
+it('does not play an element that was stopped while it got ready', async () => {
+  const { abort, element, started } = await startSlowly()
+  abort.abort()
+  await expect(started).rejects.toThrow()
+  element.decodeEnough()
+  await settle()
+  expect(element.paused).toBe(true)
+})
+
 /** A loop of 60 s, with the times that the splicer would tell. */
 async function startLoop(duration = 60) {
   const audio = await loadAudio()
@@ -122,6 +162,18 @@ it('keeps a very short loop that is held while its second element still opens', 
   await wait(1)
   expect(player.getPlayingIds().has(1)).toBe(true)
   expect(failed).not.toHaveBeenCalled()
+})
+
+it('gives up a pass that is not needed anymore, though its element gets ready later', async () => {
+  const { library, splicer, wait } = await startLoop()
+  library.isSlowToDecode = true
+  await wait(59)
+  const next = [...library.open][1]
+  expect(next.paused).toBe(true)
+  splicer.answer({ type: 'longer', input: 0 })
+  next.decodeEnough()
+  await wait(1)
+  expect(next.paused).toBe(true)
 })
 
 it('plays the element itself at another speed, and counts the pass in what is heard', async () => {
