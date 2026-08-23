@@ -12,17 +12,21 @@ const tempoOf = (song: Song) => estimateTempo(play(song), song.rate ?? RATE)?.bp
 
 /** What was measured, not a goal. Raise a number when the analysis improves; never change a rhythm for it. */
 const RIGHT: Record<'tuning' | 'heldOut', Record<Kind, number>> = {
-  // 43 of 61
-  tuning: { 'slow drums': 8, 'funk': 5, 'fast swing': 2, 'waltz without drums': 8, 'no percussion': 8, 'ordinary drums': 12 },
-  // 44 of 61
-  heldOut: { 'slow drums': 8, 'funk': 7, 'fast swing': 4, 'waltz without drums': 6, 'no percussion': 9, 'ordinary drums': 10 }
+  // 55 of 61
+  tuning: { 'slow drums': 11, 'funk': 8, 'fast swing': 8, 'waltz without drums': 8, 'no percussion': 8, 'ordinary drums': 12 },
+  // 54 of 61, against 44 before the clues of swing and of the bar
+  heldOut: { 'slow drums': 10, 'funk': 9, 'fast swing': 8, 'waltz without drums': 6, 'no percussion': 9, 'ordinary drums': 12 }
 }
 
 describe('the tempo octave by kind of music', () => {
-  it('is right in the first rhythm of every kind but funk, which comes out doubled', () => {
-    const wrong = WIDE_TUNING.map(({ songs: [song] }) => ({ name: song.name, ratio: tempoOf(song) / song.bpm }))
-      .filter(({ ratio }) => !isNear(ratio, 1))
-    expect(wrong).toEqual([{ name: 'tight funk 86', ratio: expect.closeTo(2, 1) }])
+  it('is right in the first rhythm of every kind', () => {
+    const wrong = WIDE_TUNING.map(({ songs: [song] }) => song).filter((song) => !isNear(tempoOf(song), song.bpm))
+    expect(wrong.map(({ name }) => name)).toEqual([])
+  }, 60_000)
+
+  it('goes past 200 BPM for swing', () => {
+    const bebop = WIDE_TUNING.flatMap(({ songs }) => songs).find(({ name }) => name === 'bebop trio 236')!
+    expect(tempoOf(bebop)).toSatisfy((bpm: number) => isNear(bpm, 236))
   }, 60_000)
 
   // All 122 rhythms take minutes: run them with TEMPO_FULL=1
