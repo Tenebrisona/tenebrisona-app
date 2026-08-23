@@ -32,6 +32,14 @@ export function shortcutGroups(mode: ShortcutMode): ShortcutGroup[] {
       items: [{ keys: ['Esc'], action: t('shortcuts.escape') }]
     },
     {
+      title: t('shortcuts.groupLibrary'),
+      items: [
+        { keys: [t('shortcuts.arrowKeys')], action: t('shortcuts.libraryArrows') },
+        { keys: ['Page Up', 'Page Down'], action: t('shortcuts.libraryPage') },
+        { keys: ['Home', 'End'], action: t('shortcuts.libraryEnds') }
+      ]
+    },
+    {
       title: t('shortcuts.groupInvestigation'),
       items: [
         ...[level1, level2, level3, vacuum, push].flatMap((item) => inMode(item, mode)),
