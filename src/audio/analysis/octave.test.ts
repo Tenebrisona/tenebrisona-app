@@ -21,16 +21,16 @@ function measure(songs: Song[]): { right: number; other: number } {
 
 // These totals are what was measured, not a goal: a change to the analysis must not lower either of them
 describe('the choice between a tempo, its half and its double', () => {
-  it('is right in 54 of the 69 rhythms to adjust with', () => {
+  it('is right in 60 of the 69 rhythms to adjust with', () => {
     const { right, other } = measure(OCTAVE_TRAINING)
-    expect(right).toBeGreaterThanOrEqual(54)
-    expect(right + other).toBeGreaterThanOrEqual(55)
+    expect(right).toBeGreaterThanOrEqual(60)
+    expect(right + other).toBeGreaterThanOrEqual(61)
   }, SLOW_TEST)
 
-  it('is right in 50 of the 61 rhythms kept aside', () => {
+  it('is right in 52 of the 61 rhythms kept aside', () => {
     const { right, other } = measure(OCTAVE_EVALUATION)
-    expect(right).toBeGreaterThanOrEqual(50)
-    expect(right + other).toBeGreaterThanOrEqual(52)
+    expect(right).toBeGreaterThanOrEqual(52)
+    expect(right + other).toBeGreaterThanOrEqual(53)
   }, SLOW_TEST)
 
   it('has no single answer: rock at 70 and half-time drums at 140 can be the same sound', () => {
