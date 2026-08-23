@@ -21,3 +21,8 @@ it('draws it smaller on a slow one, in steps, down to a limit', () => {
   expect(run(frames(68, 33))).toBeLessThan(once)
   expect(run(frames(40, 400))).toBe(MIN_QUALITY)
 })
+
+it('takes frames of seconds, one after the other, for a slow computer and not for a hidden window', () => {
+  expect(run(frames(3, 2300))).toBe(MIN_QUALITY)
+  expect(run([...frames(2, 2300), 16.7, ...frames(2, 2300)])).toBe(1)
+})
