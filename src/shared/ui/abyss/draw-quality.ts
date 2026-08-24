@@ -10,14 +10,18 @@ const MIN_FRAMES = 6
 const SAMPLE_MS = 1000
 
 /** Watches the frames and says, once a second, at which fraction of its size the picture should be drawn. It only goes down. */
-export function createDrawQuality(): (now: number) => number {
+export function createDrawQuality(): (now: number, sceneTime: number) => number {
   let quality = 1
   let last = 0
+  let lastScene = NaN
   let elapsed = 0
   let intervals: number[] = []
   let pauses = 0
 
-  return (now) => {
+  return (now, sceneTime) => {
+    // The same picture again, as when the window changes size over a scene that stopped, tells nothing
+    if (sceneTime === lastScene) return quality
+    lastScene = sceneTime
     // The first call has nothing to measure from
     const interval = last === 0 ? 0 : now - last
     last = now

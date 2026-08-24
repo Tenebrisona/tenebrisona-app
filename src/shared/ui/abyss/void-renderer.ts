@@ -293,7 +293,7 @@ const setRgb = (target: number[], source: Rgb) => {
 }
 
 /** Throws when WebGL is not available or refuses the shader. `watchFrames` comes from `createDrawQuality`. */
-export function createVoidRenderer(watchFrames: (now: number) => number): BackgroundRenderer & { gpuName: string; destroy: () => void } {
+export function createVoidRenderer(watchFrames: (now: number, sceneTime: number) => number): BackgroundRenderer & { gpuName: string; destroy: () => void } {
   const renderer = new Renderer({ depth: false })
   const { gl } = renderer
   const canvas = gl.canvas as HTMLCanvasElement
@@ -347,8 +347,8 @@ export function createVoidRenderer(watchFrames: (now: number) => number): Backgr
 
   let size = { width: 1, height: 1 }
   const maxQuality = SOFTWARE_GPU.test(gpuName) ? MIN_QUALITY : 1
-  const measure = () => Math.min(maxQuality, watchFrames(performance.now()))
-  let quality = measure()
+  const measure = (sceneTime: number) => Math.min(maxQuality, watchFrames(performance.now(), sceneTime))
+  let quality = measure(-1)
 
   const applySize = () => {
     const { width, height } = size
@@ -361,8 +361,8 @@ export function createVoidRenderer(watchFrames: (now: number) => number): Backgr
   }
 
   /** A slow GPU gets a smaller picture, which the clouds hide well. */
-  const adapt = () => {
-    const next = measure()
+  const adapt = (sceneTime: number) => {
+    const next = measure(sceneTime)
     if (next === quality) return
     quality = next
     applySize()
@@ -376,7 +376,7 @@ export function createVoidRenderer(watchFrames: (now: number) => number): Backgr
       applySize()
     },
     draw(frame) {
-      if (frame.dt > 0) adapt()
+      if (frame.dt > 0) adapt(frame.time)
       const { intro, palette, pointer, drag } = frame
       uniforms.uFlow.value = frame.flow
       setRgb(uniforms.uDeep.value, palette.deep)
