@@ -160,11 +160,18 @@
   margin-top: var(--space-1);
 }
 
-/* Duas linhas de nome, uma do valor e uma da fase: juntas, são a altura da ficha */
+/*
+ * Duas linhas de nome, uma do valor e uma da fase cabem na ficha com folga, porque as letras passam
+ * 2px da linha. Em 800x600, três fileiras deixam 4px livres na lista: a borda e a fonte variam com o sistema
+ */
 @media (max-width: 75rem), (max-height: 43rem) {
+  .sanity-rail {
+    gap: var(--space-1);
+  }
+
   .sanity-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 4.3125rem;
+    grid-auto-rows: 4.375rem;
   }
 
   .sanity-pick {
@@ -191,7 +198,7 @@
   /* Sem isto, os pontos encostam na segunda linha do nome */
   .sanity-value,
   .sanity-worst {
-    margin-top: 0.1875rem;
+    margin-top: 0.125rem;
   }
 
   .sanity-value {
@@ -212,6 +219,10 @@
   }
 
   /* O que as fichas ganharam sai daqui */
+  .loss-pad {
+    padding-block: var(--space-1);
+  }
+
   .loss-title {
     line-height: 1.125rem;
   }

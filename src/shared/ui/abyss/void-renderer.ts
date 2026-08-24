@@ -1,4 +1,5 @@
 import { Mesh, Program, Renderer, Texture, Triangle } from 'ogl'
+import { MIN_QUALITY } from './draw-quality'
 import { NOISE_SIZE, createNoiseTile } from './noise-tile'
 import { ECLIPSE, RIPPLE_COUNT } from './scene'
 import type { Rgb, SceneFrame } from './scene'
@@ -12,6 +13,8 @@ export interface BackgroundRenderer {
 
 /** The clouds are soft, so a large window is drawn smaller and enlarged. The stars have their own canvas. */
 const MAX_PIXELS = 1600 * 900
+/** WebGL without a video card. A full frame takes seconds there, and the page waits for it. */
+const SOFTWARE_GPU = /swiftshader|llvmpipe|basic render/i
 
 const vertexShader = `
 attribute vec2 uv;
@@ -343,7 +346,9 @@ export function createVoidRenderer(watchFrames: (now: number) => number): Backgr
   const mesh = new Mesh(gl, { geometry, program })
 
   let size = { width: 1, height: 1 }
-  let quality = watchFrames(performance.now())
+  const maxQuality = SOFTWARE_GPU.test(gpuName) ? MIN_QUALITY : 1
+  const measure = () => Math.min(maxQuality, watchFrames(performance.now()))
+  let quality = measure()
 
   const applySize = () => {
     const { width, height } = size
@@ -357,7 +362,7 @@ export function createVoidRenderer(watchFrames: (now: number) => number): Backgr
 
   /** A slow GPU gets a smaller picture, which the clouds hide well. */
   const adapt = () => {
-    const next = watchFrames(performance.now())
+    const next = measure()
     if (next === quality) return
     quality = next
     applySize()
