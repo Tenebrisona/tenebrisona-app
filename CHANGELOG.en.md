@@ -23,6 +23,7 @@
 
 ### Application
 - Home screen with a cosmic horror opening, rune seals, continue the last investigation, and music and translation at hand.
+- Inner screens in the same brass and leather as the home screen, and the console moves from the menu to the bar without jumps.
 - Interface in Portuguese and English.
 - Menu music, button sounds and period texture, each with its own control.
 - Keyboard shortcuts that can ask for Alt or be turned off.

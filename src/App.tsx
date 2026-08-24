@@ -5,7 +5,10 @@ import { Scene } from './shared/ui/abyss/scene.ts';
 import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.tsx';
+import { introVars } from './shared/ui/keeper-console/intro-vars.ts';
+import PlaqueButton from './shared/ui/plaque-button/plaque-button.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
+import { useLastInput } from './shared/ui/use-last-input.ts';
 import { t } from './shared/i18n';
 import { useLocale } from './shared/i18n/use-locale.ts';
 import FilmGrain from './features/home/FilmGrain.tsx';
@@ -40,12 +43,13 @@ import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
+  GiEclipse,
   GiEvilBook,
   GiGearHammer,
   GiMagnifyingGlass,
+  GiPlainSquare,
   GiPortal
 } from 'react-icons/gi';
-import { PiStopFill } from 'react-icons/pi';
 import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
@@ -106,6 +110,7 @@ function App() {
   /** Para onde o foco volta quando o módulo fecha: o controle que o abriu. */
   const openerId = useRef('');
   const panelRef = useRef<HTMLElement>(null);
+  const { giveFocus, holdHover } = useLastInput(stageRef);
 
   useEffect(() => {
     const detach = scene.attach({
@@ -150,13 +155,13 @@ function App() {
       .catch((error: unknown) => console.error('Could not save the last investigation', error));
   }), []);
 
-  // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera
-  useEffect(() => {
+  // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera.
+  // Antes da primeira pintura: depois dela, o console piscaria inteiro. O estilo inicial vem no JSX, e sai com a abertura
+  useLayoutEffect(() => {
     if (!isIntroPlaying) return;
     const node = stageRef.current!;
     const unsubscribe = scene.subscribe(({ intro }) => {
-      node.style.setProperty('--console-in', String(intro.dock));
-      intro.dockItems.forEach((value, i) => node.style.setProperty(`--console-item-${i}`, String(value)));
+      for (const [name, value] of Object.entries(introVars(intro))) node.style.setProperty(name, value);
     });
     const skip = () => scene.skipIntro();
     window.addEventListener('pointerdown', skip);
@@ -165,7 +170,6 @@ function App() {
       unsubscribe();
       window.removeEventListener('pointerdown', skip);
       window.removeEventListener('keydown', skip);
-      node.removeAttribute('style');
     };
   }, [scene, isIntroPlaying]);
 
@@ -212,7 +216,7 @@ function App() {
 
   // Um botão que some leva o foco com ele: quem usa o teclado continua na tela que ficou
   const focusView = () => {
-    (panelRef.current ?? consoleRef.current?.querySelector<HTMLElement>('button'))?.focus();
+    giveFocus(panelRef.current ?? consoleRef.current?.querySelector<HTMLElement>('button'));
   };
 
   const retryDatabase = async () => {
@@ -283,7 +287,8 @@ function App() {
   // Nos módulos, a cor do fundo acompanha o que está aberto
   const setHighlight = (id: string | null) => {
     scene.setMood(moodOf(id ?? activeModule));
-    // O olho encara a opção, também a escolhida pelo teclado, longe do cursor
+    // O olho encara a opção, também a escolhida pelo teclado, longe do cursor. O botão já está no lugar
+    // final quando recebe o foco: na troca de tela, só o desenho do selo ainda está a caminho
     const box = id === null ? null : document.getElementById(`console-${id}`)?.getBoundingClientRect();
     scene.lookAt(box ? { x: box.x + box.width / 2, y: box.y + box.height / 3 } : null);
   };
@@ -293,6 +298,13 @@ function App() {
     scene.setMood(moodOf(activeModule));
     scene.lookAt(null);
   }, [scene, activeModule]);
+
+  // O cursor ficou onde estava, e a tela mudou debaixo dele: até ele andar, não aponta nada
+  const wasMainMenu = useRef(isMainMenu);
+  useLayoutEffect(() => {
+    if (wasMainMenu.current !== isMainMenu) holdHover();
+    wasMainMenu.current = isMainMenu;
+  }, [isMainMenu, holdHover]);
 
   // Todo módulo cobre o fundo, então ele para e deixa a GPU livre
   useEffect(() => scene.setCovered(!isMainMenu), [scene, isMainMenu]);
@@ -304,11 +316,11 @@ function App() {
     previousModule.current = activeModule;
     if (activeModule === null) {
       // O "Continuar" que abriu some quando a investigação deixa de existir
-      if (previous) (document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`))?.focus();
+      if (previous) giveFocus(document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`));
     } else if (!panelRef.current?.contains(document.activeElement)) {
-      panelRef.current?.focus();
+      giveFocus(panelRef.current);
     }
-  }, [activeModule, isInInvestigation]);
+  }, [activeModule, isInInvestigation, giveFocus]);
 
   return (
     <MotionConfig reducedMotion={isReduced ? 'always' : 'never'}>
@@ -326,22 +338,24 @@ function App() {
         <DatabaseAlert failure={databaseFailure} isOpenByDefault={isMainMenu} onRetry={retryDatabase} />
       )}
 
-      <div ref={stageRef} className={`app-stage ${isMainMenu ? 'is-home' : ''}`}>
+      <div
+        ref={stageRef}
+        className={`app-stage ${isMainMenu ? 'is-home' : ''}`}
+        style={isIntroPlaying ? introVars(scene.frame.intro) : undefined}
+      >
       {/* O som continua ao trocar de tela, então o controle fica sempre à mão e vem antes do conteúdo no Tab */}
       {isAnythingPlaying && (
-        <button
-          type="button"
-          className="stop-all"
-          data-ui-sound="small"
+        <PlaqueButton
+          className="stop-all is-dusk"
+          icon={<GiPlainSquare />}
           onClick={() => {
             AssetPlayer.stopAll();
             useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
             focusView();
           }}
         >
-          <PiStopFill aria-hidden="true" />
-          {t('common.stopAll')}
-        </button>
+          <span className="plaque-label">{t('common.stopAll')}</span>
+        </PlaqueButton>
       )}
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
@@ -393,7 +407,9 @@ function App() {
 
       {/* Ao lado do console, não rola com o conteúdo. A sessão tem o seu */}
       {!isMainMenu && !isInInvestigation && (
-        <button type="button" className="back-to-menu" data-ui-sound="small" onClick={() => setActiveModule(null)}>{t('common.mainMenu')}</button>
+        <PlaqueButton className="back-to-menu" icon={<GiEclipse />} onClick={() => setActiveModule(null)}>
+          <span className="plaque-label">{t('common.mainMenu')}</span>
+        </PlaqueButton>
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}

@@ -128,7 +128,7 @@ export default function LiberAzathoth() {
 
   return (
     <div className="feature-library">
-      <header>
+      <header className="has-rule">
         <h2>Liber Azathoth</h2>
         <div className="liber-tabs" role="tablist" aria-label="Liber Azathoth" onKeyDown={moveTab}>
           {TABS.map(({ id, label }) => (
@@ -137,6 +137,8 @@ export default function LiberAzathoth() {
               id={`liber-tab-${id}`}
               type="button"
               role="tab"
+              className="index-tab"
+              data-ui-sound="small"
               aria-selected={tab === id}
               aria-controls="liber-tabpanel"
               tabIndex={tab === id ? 0 : -1}

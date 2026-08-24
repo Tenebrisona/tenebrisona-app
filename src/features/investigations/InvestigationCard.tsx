@@ -1,4 +1,4 @@
-import { PiCaretRightBold } from 'react-icons/pi'
+import { PiBookmarkSimpleFill, PiBooksFill, PiBrainFill, PiCaretRightBold, PiSkullFill } from 'react-icons/pi'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import { parseSqliteDate } from '../../shared/sqlite-date'
 import { typeLabel } from './investigation-list'
@@ -29,17 +29,13 @@ export default function InvestigationCard({
     lowest_sanity: lowest, average_sanity: average
   } = investigation
   const createdAt = parseSqliteDate(created_at)
-  const conditions = [
-    insane > 0 && tn('investigations.insane', insane),
-    dead > 0 && tn('investigations.dead', dead)
-  ].filter((part) => part !== false)
 
   return (
     <li className="inv-row" data-investigation={id}>
       <div className="inv-info">
         <h3>{title}</h3>
         <p className="inv-meta">
-          <span className={`badge inv-type is-${type}`}>{typeLabel(type)}</span>
+          <span className={`badge inv-type is-${type}`}>{type === 'campaign' ? <PiBooksFill aria-hidden /> : <PiBookmarkSimpleFill aria-hidden />}{typeLabel(type)}</span>
           <span>
             {t('investigations.createdOn')}{' '}
             <time className="numeric" dateTime={createdAt.toISOString()}>{formatDate(createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</time>
@@ -50,7 +46,12 @@ export default function InvestigationCard({
 
       <div className="inv-people numeric">
         <p>{count === 0 ? t('investigations.noInvestigators') : tn('investigations.investigators', count)}</p>
-        {conditions.length > 0 && <p className="inv-detail">{conditions.join(', ')}</p>}
+        {(insane > 0 || dead > 0) && (
+          <p className="inv-conditions">
+            {insane > 0 && <span className="badge"><PiBrainFill aria-hidden />{tn('investigations.insane', insane)}</span>}
+            {dead > 0 && <span className="badge"><PiSkullFill aria-hidden />{tn('investigations.dead', dead)}</span>}
+          </p>
+        )}
       </div>
 
       <dl className="inv-sanity numeric">
@@ -86,7 +87,7 @@ export default function InvestigationCard({
         </button>
       </div>
 
-      <button type="button" className="inv-open" onClick={onOpen} aria-label={t('investigations.openNamed', { name: title })}>
+      <button type="button" className="inv-open" data-ui-sound="small" onClick={onOpen} aria-label={t('investigations.openNamed', { name: title })}>
         {t('investigations.open')}
         <PiCaretRightBold aria-hidden />
       </button>

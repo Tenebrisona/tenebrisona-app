@@ -1,0 +1,225 @@
+/** The console between the menu and the modules: every part starts where it was, and nothing stays lit behind. */
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
+
+const ESCAPE = ['Escape', 'Escape', 27]
+const ENTER = ['Enter', 'Enter', 13]
+const MODULES = ['investigations', 'library', 'settings']
+const SIZES = [[1280, 720], [800, 600]]
+const CENTER = { x: 400, y: 300 }
+
+let dir, vite, app
+const centerOf = (selector) => app.evaluate((selector) => {
+  const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+  return { x: x + width / 2, y: y + height / 2 }
+}, selector)
+const moveTo = ({ x, y }) => app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+/** As a hand does: the pointer arrives, and then it presses. */
+const clickOn = async (selector) => {
+  const point = await centerOf(selector)
+  await moveTo(point)
+  await app.clickAt(point)
+}
+const isInMenu = (expected) => waitFor(() => app.evaluate((expected) =>
+  document.querySelector('.app-stage').classList.contains('is-home') === expected && document.querySelectorAll('.module-frame').length === (expected ? 0 : 1) &&
+  document.querySelector('.console-panel').getAnimations({ subtree: true }).every(({ id }) => id !== 'console-morph'), expected), expected ? 'the menu' : 'the module')
+
+/** What is lit, dimmed or raised in the console and in the corners, and where the eye looks. */
+const highlights = async () => {
+  await sleep(300)
+  return app.evaluate(async () => {
+    // A busy computer starts the transitions late: only their end tells
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    const nodes = [...document.querySelectorAll('.seal, .console-tooltip')]
+    await Promise.allSettled(nodes.flatMap((node) => node.getAnimations()).map(({ finished }) => finished))
+    const seals = [...document.querySelectorAll('button.console-item')].map((node) => ({ id: node.id, style: getComputedStyle(node.querySelector('.seal')) }))
+    return {
+      raised: seals.filter(({ style }) => !['none', '1'].includes(style.scale) && Number(style.scale) > 1).map(({ id }) => id),
+      dimmed: seals.filter(({ style }) => style.filter !== 'none').map(({ id }) => id),
+      corners: [...document.querySelectorAll('.home-seal')].filter((node) => Number(getComputedStyle(node.querySelector('.seal')).scale) > 1).map(({ id }) => id),
+      tips: [...document.querySelectorAll('.console-tooltip')].filter((node) => getComputedStyle(node).opacity !== '0').length,
+      focused: document.activeElement.id || document.activeElement.tagName,
+      focusVisible: document.activeElement.matches(':focus-visible')
+    }
+  })
+}
+const CALM = { raised: [], dimmed: [], corners: [], tips: 0 }
+
+before(async () => {
+  dir = createDataDir()
+  vite = await startVite()
+  app = await launchApp(join(dir, 'data'))
+  await app.evaluate(async () => {
+    await window.api.updateSettings({ motion: 'full' })
+    await window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: '' })
+  })
+  await app.reload()
+  await waitFor(() => app.evaluate(() => document.getElementById('home-continue') !== null), 'the corners')
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+/** Changes the screen and reads the console in the same instant, before any frame: with the clock of the animations at zero. */
+const change = (action) => app.evaluate(async (action) => {
+  const read = () => Object.fromEntries([...document.querySelectorAll('.console-panel [data-morph]')].map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return [node.dataset.morph, { box: [x, y, width, height], opacity: Number(getComputedStyle(node).opacity) }]
+  }))
+  const before = read()
+  if (action === 'back') document.querySelector('.back-to-menu').click()
+  else document.getElementById(`console-${action}`).click()
+  await Promise.resolve()
+  const animations = document.querySelector('.console-panel').getAnimations({ subtree: true }).filter(({ id }) => id === 'console-morph')
+  const at = (time) => {
+    for (const animation of animations) {
+      animation.pause()
+      animation.currentTime = time
+    }
+    return read()
+  }
+  const targets = () => [...document.querySelectorAll('button.console-item')].map((node) => Object.values(node.getBoundingClientRect().toJSON()))
+  const targetsAtStart = targets()
+  const start = at(0)
+  const path = [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1].map((share) => at(440 * share))
+  const buttons = [...document.querySelectorAll('button.console-item')].map((node) => getComputedStyle(node).transform)
+  for (const animation of animations) animation.finish()
+  return { before, start, path, end: read(), buttons, targetsAtStart, targetsAtEnd: targets() }
+}, action)
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: from the menu to a module and back, every part leaves from where it was`, async () => {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await moveTo(CENTER)
+    await isInMenu(true)
+    const near = (a, b, message) => a.forEach((value, i) => assert.ok(Math.abs(value - b[i]) < 0.75, `${message}: ${a} and ${b}`))
+    let menu = null
+    for (const module of MODULES) {
+      for (const action of [module, 'back']) {
+        const { before, start, path, end, buttons, targetsAtStart, targetsAtEnd } = await change(action)
+        const name = `${module}, ${action === 'back' ? 'back' : 'in'}`
+        assert.deepEqual(Object.keys(start).sort(), ['arc', 'floor', 'investigations', 'library', 'quit', 'settings'], name)
+        for (const [part, { box, opacity }] of Object.entries(start)) {
+          near(box, before[part].box, `${name}: ${part} jumps`)
+          assert.ok(Math.abs(opacity - before[part].opacity) < 0.01, `${name}: ${part} blinks, ${before[part].opacity} to ${opacity}`)
+          // Straight to the new place: the distance left only gets smaller
+          const left = path.map((places) => Math.hypot(places[part].box[0] - end[part].box[0], places[part].box[1] - end[part].box[1]))
+          left.slice(1).forEach((distance, i) => assert.ok(distance <= left[i] + 0.5, `${name}: ${part} goes back, ${left.map(Math.round)}`))
+          near(path.at(-1)[part].box, end[part].box, `${name}: ${part} jumps at the end`)
+        }
+        // What is clicked, and what the eye of the eclipse measures, is in its place from the first frame
+        assert.deepEqual(targetsAtStart, targetsAtEnd, name)
+        // A transform on the button would hold its tip
+        assert.ok(buttons.every((transform) => transform === 'none'), name)
+        assert.equal(end.quit.opacity, action === 'back' ? 1 : 0)
+        if (action === 'back') {
+          menu ??= end
+          for (const part of Object.keys(end)) near(end[part].box, menu[part].box, `${name}: the menu is another one, ${part}`)
+        }
+        await isInMenu(action === 'back')
+      }
+    }
+  })
+}
+
+test('a change in the middle of the way goes on from where it is', async () => {
+  const { middle, after } = await app.evaluate(async () => {
+    const read = () => [...document.querySelectorAll('.console-body')].map((node) => node.getBoundingClientRect().toJSON())
+    document.getElementById('console-library').click()
+    await Promise.resolve()
+    for (const animation of document.querySelector('.console-panel').getAnimations({ subtree: true })) {
+      if (animation.id !== 'console-morph') continue
+      animation.pause()
+      animation.currentTime = 150
+    }
+    const middle = read()
+    document.querySelector('.back-to-menu').click()
+    await Promise.resolve()
+    for (const animation of document.querySelector('.console-panel').getAnimations({ subtree: true })) {
+      if (animation.id === 'console-morph') animation.currentTime = 0
+    }
+    return { middle, after: read() }
+  })
+  middle.forEach(({ x, y, width }, i) => {
+    assert.ok(Math.abs(x - after[i].x) < 1 && Math.abs(y - after[i].y) < 1 && Math.abs(width - after[i].width) < 1, `${JSON.stringify(middle[i])} ${JSON.stringify(after[i])}`)
+  })
+  await isInMenu(true)
+})
+
+test('with the mouse, going back lights nothing, even with the pointer over a seal', async () => {
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+  for (let round = 0; round < 2; round++) {
+    for (const module of MODULES) {
+      await clickOn(`#console-${module}`)
+      await isInMenu(false)
+      await clickOn('.back-to-menu')
+      await isInMenu(true)
+      // "Continuar" comes in under the pointer, and is not lit either
+      assert.deepEqual(await highlights(), { ...CALM, focused: `console-${module}`, focusVisible: false }, module)
+    }
+  }
+})
+
+test('with the keyboard, going back shows where the focus is, and only there', async () => {
+  for (const module of MODULES) {
+    await app.press('Tab', 'Tab', 9)
+    await app.evaluate((id) => document.getElementById(id).focus(), `console-${module}`)
+    await app.press(...ENTER)
+    await isInMenu(false)
+    // The pointer rests where a seal will be
+    await moveTo({ x: 640, y: 500 })
+    await app.press(...ESCAPE)
+    await isInMenu(true)
+    const { raised, dimmed, focused, focusVisible } = await highlights()
+    assert.deepEqual({ raised, focused, focusVisible, dimmed: dimmed.length }, { raised: [`console-${module}`], focused: `console-${module}`, focusVisible: true, dimmed: 3 })
+    await app.press('ArrowRight', 'ArrowRight', 39)
+    assert.equal((await highlights()).raised.length, 1, 'the arrows go on from there')
+  }
+  await app.evaluate(() => document.activeElement.blur())
+})
+
+test('after the change, the pointer lights a seal as soon as it moves', async () => {
+  const target = await centerOf('#console-library')
+  await clickOn('#console-settings')
+  await isInMenu(false)
+  await moveTo(target)
+  await app.press(...ESCAPE)
+  await isInMenu(true)
+  await app.evaluate(() => document.activeElement.blur())
+  assert.deepEqual((await highlights()).raised, [])
+  await moveTo({ x: target.x + 3, y: target.y })
+  assert.deepEqual((await highlights()).raised, ['console-library'])
+  await moveTo(CENTER)
+  assert.deepEqual((await highlights()).raised, [])
+})
+
+test('from one module to another, the tip stays with the pointer and leaves with it', async () => {
+  await clickOn('#console-investigations')
+  await isInMenu(false)
+  await clickOn('#console-library')
+  await sleep(300)
+  const tips = () => app.evaluate(() => [...document.querySelectorAll('.console-tooltip')].filter((node) => getComputedStyle(node).opacity === '1').map((node) => node.textContent))
+  assert.deepEqual(await tips(), ['Liber Azathoth'])
+  await moveTo(CENTER)
+  await sleep(300)
+  assert.deepEqual(await tips(), [])
+  await clickOn('.back-to-menu')
+  await isInMenu(true)
+  assert.deepEqual(app.problems.filter((text) => !/webgl/i.test(text)), [])
+})
+
+test('the controls that navigate have a sound, and the sliders have none', async () => {
+  await clickOn('#console-library')
+  await isInMenu(false)
+  const marks = (selector) => app.evaluate((selector) => [...document.querySelectorAll(selector)].map((node) => node.dataset.uiSound ?? 'none'), selector)
+  assert.deepEqual(await marks('[role=tab]'), ['small', 'small', 'small', 'small'])
+  assert.deepEqual(await marks('.back-to-menu'), ['small'])
+  await clickOn('[role=tab]:nth-of-type(2)')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.module-frame input[type=range]').length > 0), 'the psychological effects')
+  assert.deepEqual([...new Set(await marks('.module-frame input[type=range]'))], ['none'])
+})

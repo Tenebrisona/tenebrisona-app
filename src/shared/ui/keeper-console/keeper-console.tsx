@@ -1,9 +1,9 @@
-import { motion } from 'motion/react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useLocale } from '../../i18n/use-locale';
 import type { Mood } from '../abyss/scene';
 import Seal from '../seal/seal';
+import ConsoleMorph from './console-morph';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -46,65 +46,72 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
 export default function KeeperConsole({ items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
   const locale = useLocale();
   const isMain = activeId === null;
-  const transition = isReduced
-    ? { duration: 0 }
-    : ({ type: 'spring', stiffness: 150, damping: 24 } as const);
 
   const handleFocus = (e: FocusEvent<HTMLButtonElement>, id: string) => {
     if (e.currentTarget.matches(':focus-visible')) onHighlight(id);
   };
 
   /** O cursor e o foco podem estar em selos diferentes: quando um sai, vale o outro. */
-  const release = (button: HTMLButtonElement, other: ':hover' | ':focus-visible') => {
+  const release = (button: HTMLButtonElement, other: ':hover:not([data-still] *)' | ':focus-visible') => {
     const left = button.parentElement?.querySelector(`.console-item${other}`);
     onHighlight(left ? left.id.replace('console-', '') : null);
   };
 
   return (
-    <nav className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`} aria-label={t('home.console')} onKeyDown={moveFocus}>
-      {isMain && (
-        // O arco graduado em que os selos estão presos, como num planetário de latão
-        <svg className="console-arc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-          <path d="M0 2Q50 22 100 2" />
-          <path className="is-degrees" d="M0 5Q50 25 100 5" />
-          <path className="is-thin" d="M0 8Q50 28 100 8" />
-        </svg>
-      )}
-      {items.filter(({ isHomeOnly }) => isMain || !isHomeOnly).map((item, index) => (
-        <motion.button
-          key={item.id}
-          id={`console-${item.id}`}
-          layout="position"
-          transition={transition}
-          type="button"
-          className={`console-item seal-button is-${item.aura}`}
-          data-ui-sound="key"
-          style={{ '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties}
-          onClick={item.onClick}
-          onPointerEnter={() => onHighlight(item.id)}
-          onPointerLeave={(e) => release(e.currentTarget, ':focus-visible')}
-          onFocus={(e) => handleFocus(e, item.id)}
-          onBlur={(e) => release(e.currentTarget, ':hover')}
-          aria-label={isMain ? undefined : [item.label, item.alert].filter(Boolean).join('. ')}
-          aria-current={item.id === activeId ? 'page' : undefined}
-        >
-          <Seal
-            icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
-            seed={index * 3}
-            isSmall={!isMain}
-            isLead={item.isLead}
-            badge={item.alert && <span className="console-alert">!</span>}
-          />
-          {isMain && (
-            // Outro idioma é outro texto: ele se desfaz e volta escrito de novo
+    <ConsoleMorph isMain={isMain} isReduced={isReduced} label={t('home.console')} onKeyDown={moveFocus}>
+      <span className="console-floor" data-morph="floor" aria-hidden="true" />
+      {/* O arco graduado em que os selos estão presos, como num planetário de latão */}
+      <svg className="console-arc" data-morph="arc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 2Q50 22 100 2" />
+        <path className="is-degrees" d="M0 5Q50 25 100 5" />
+        <path className="is-thin" d="M0 8Q50 28 100 8" />
+      </svg>
+      {items.map((item, index) => {
+        const isAway = !isMain && item.isHomeOnly;
+        const look = {
+          className: `console-item seal-button is-${item.aura}`,
+          style: { '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties,
+        };
+        // Selo e nome num corpo só: os dois encolhem e crescem juntos, e o botão nunca tem transform
+        const body = (
+          <span className="console-body" data-morph={item.id}>
+            <Seal
+              icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
+              seed={index * 3}
+              isSmall={!isMain}
+              isLead={item.isLead}
+              badge={item.alert && <span className="console-alert">!</span>}
+            />
+            {/* Outro idioma é outro texto: ele se desfaz e volta escrito de novo */}
             <span key={locale} className="console-text">
               <span className="console-label">{item.label}</span>
             </span>
-          )}
-          {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
-          {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
-        </motion.button>
-      ))}
-    </nav>
+          </span>
+        );
+        // Nos módulos não há saída a um clique perdido: fica só o lugar de onde o selo sai e para onde volta
+        if (isAway) return <span key={item.id} {...look} className={`${look.className} is-away`} aria-hidden="true">{body}</span>;
+        return (
+          <button
+            key={item.id}
+            id={`console-${item.id}`}
+            type="button"
+            {...look}
+            data-ui-sound="key"
+            onClick={item.onClick}
+            // E não ao entrar: uma tela nova debaixo do cursor parado também dispara a entrada
+            onPointerMove={() => onHighlight(item.id)}
+            onPointerLeave={(e) => release(e.currentTarget, ':focus-visible')}
+            onFocus={(e) => handleFocus(e, item.id)}
+            onBlur={(e) => release(e.currentTarget, ':hover:not([data-still] *)')}
+            aria-label={isMain ? undefined : [item.label, item.alert].filter(Boolean).join('. ')}
+            aria-current={item.id === activeId ? 'page' : undefined}
+          >
+            {body}
+            {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
+            {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
+          </button>
+        );
+      })}
+    </ConsoleMorph>
   );
 }

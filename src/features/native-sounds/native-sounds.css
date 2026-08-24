@@ -42,6 +42,7 @@
 .native-list h3 {
   margin: 0;
   padding: var(--space-4) var(--space-2) var(--space-1);
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
 }
 
 .native-list ul {

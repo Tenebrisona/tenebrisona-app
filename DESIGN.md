@@ -125,6 +125,7 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 - **Superfícies**: `--surface-sunken` (campos, trilhas), `--color-leather` (modais, recados), `--surface` (painel), `--surface-raised` (botões, fichas), `--surface-selected` (escolhido).
 - **Texto**: `--color-bone-bright` (títulos e valores), `--color-bone` (corpo), `--color-bone-dim` (apoio; não usar sobre `--danger-surface` nem `--live`).
 - **Camadas sem conteúdo**: `--backdrop` (atrás de tudo), `--veil` (sob um modal), `--tint` (realce ao passar o cursor).
+- **Acabamento**: `--frame-line` (moldura de módulo e aba), `--rule-brass` e `--rule-brass-center` (filete que some na ponta), `--brass-face` (botão primário), `--tag-face` (fundo de badge) e `--plaque-face` (placa de couro).
 - **Linhas**: `--line-soft` e `--line` separam conteúdo; `--line-control` desenha botões e campos (3:1).
 
 ### Estados do jogo
@@ -177,6 +178,10 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 
 Profundidade por tom: cada nível é um couro mais claro. Sombra só no que flutua, sempre neutra e deslocada: `--shadow-raised` (console, painel) e `--shadow-overlay` (modal). Sem halo colorido.
 
+**Controles como peças de um instrumento de 1920.** Uma tecla tem um fio de luz no alto (`--key-light`); o que está apertado, escolhido ou é campo de texto tem sombra por dentro (`--key-sunk`). É só isso: sem textura nem relevo maior. No Ao Vivo os controles ficam lisos: `.feature-session.is-live` desliga esses tokens, para nada competir com o estado do jogo.
+
+**Filetes.** O cabeçalho de uma tela, o título de um modal e os títulos de seção têm embaixo um filete de latão que some para a direita (`.has-rule` ou `--rule-brass`). Um por título, nunca entre itens de uma lista: esses usam `--line-soft`.
+
 ## Shapes
 
 Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 px por inteiro; nunca uma faixa de um lado só. Tracejado quer dizer "solte aqui" ou "ainda não".
@@ -186,9 +191,11 @@ Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 
 Classes em `components.css`, com especificidade zero (`:where`).
 
 - **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`, com fundo aceso e borda de espessura dobrada.
+- **Aba**: `.index-tab`, em IM Fell, como as divisões de um índice; a aberta usa `--surface-selected` e borda de latão. Vale no Liber e no Preparo.
+- **Placa**: `src/shared/ui/plaque-button`, um selo pequeno com o nome numa placa de couro. Nos cantos da tela inicial e na barra de baixo ("Menu principal" e "Parar tudo"), sempre fora do painel. "Parar tudo" tem o anel de brasa e a borda `--danger-line`; nunca `--live`.
 - **Escolha única**: `.segments` com `aria-pressed`.
 - **Campo**: `.field` com `label`; erro com `aria-invalid` e texto ligado por `aria-describedby`.
-- **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom).
+- **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom, investigadores insanos ou mortos), com ícone quando ele ajuda a distinguir.
 - **Recado**: `.message`, `.is-error` (com `role="alert"`), `.is-success`.
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
@@ -197,8 +204,15 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
+### Sons da interface
+`data-ui-sound` marca quem navega: `key` nos selos do console, `small` em placas, abas, segmentos, abrir, voltar e botões de modal. Não use em slider, em botão que dispara áudio nem em ação que se repete, como −1 de Sanidade. No Ao Vivo, nenhum toca.
+
 ### Movimento
 De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
+
+- **Abertura:** o primeiro quadro sai com o console, os cantos e o título invisíveis. A opacidade vem do relógio da cena (`intro-vars.ts`), nunca de um efeito depois da pintura.
+- **Console:** do menu para a barra e de volta, cada selo viaja em 440 ms de onde está (`console-morph.tsx`), também se a viagem for interrompida. Os textos somem antes de ele encolher e voltam depois de ele crescer. Com movimento reduzido, a troca é direta.
+- **Cursor parado não aponta:** depois da troca, um selo que chegou debaixo do cursor só acende quando o cursor se move (`data-still`, em `use-last-input.ts`). O anel de foco só aparece para quem usou o teclado.
 
 ## Do's and Don'ts
 
@@ -209,7 +223,7 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 - **Não** use cor crua no CSS de uma tela.
 
 ### Exceções aprovadas da tela inicial
-Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` e `src/features/home`. Nunca dentro de um módulo.
+Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` e `src/features/home`. Nunca dentro de um painel; da mesma família, só as placas ficam na barra de baixo dos módulos.
 
 **A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde: uma fresta de luz, um olho que se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
 

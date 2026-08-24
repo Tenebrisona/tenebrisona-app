@@ -1,7 +1,17 @@
-/* Os selos ficam presos num arco de latão sobre a cena, sem bandeja: um é a porta de cada módulo */
+/* Os selos ficam presos num arco de latão sobre a cena, sem bandeja: um é a porta de cada módulo.
+   No menu e na dock as partes são as mesmas, em outra escala (--k): é o que deixa console-morph.tsx
+   levar cada uma de um lugar ao outro sem salto */
 .console-panel {
+  --main-seal: 7.5rem;
+  --main-label: 1.5rem;
+  --arc-top: 2.5rem;
+  --arc-height: 3.25rem;
+  --k: 1;
+  --console-seal: calc(var(--main-seal) * var(--k));
+
   position: relative;
   display: flex;
+  isolation: isolate;
 }
 
 .console-item {
@@ -10,17 +20,33 @@
   align-items: center;
 }
 
-/* --item-in vai de 0 a 1 durante a abertura: o selo gira até o lugar, e o texto vem com ele */
-.console-item > * {
+/* Do tamanho exato do selo, para a escala entre o menu e a dock ser a dele. O nome pende embaixo.
+   --item-in vai de 0 a 1 durante a abertura: o selo gira até o lugar, e o texto vem com ele */
+.console-body {
+  position: relative;
+  flex: none;
+  width: var(--console-seal);
+  height: var(--console-seal);
   opacity: var(--item-in);
+}
+
+.console-floor,
+.console-arc,
+.console-body {
+  transform-origin: 0 0;
+}
+
+.console-item .seal {
+  --seal-size: var(--console-seal);
 }
 
 .console-item .seal {
   transform: scale(calc(0.55 + 0.45 * var(--item-in))) rotate(calc((1 - var(--item-in)) * -70deg));
 }
 
-/* Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o arco. O texto continua inteiro */
-.is-main:has(.console-item:is(:hover, :focus-visible)) .console-item:not(:hover, :focus-visible) .seal {
+/* Um cursor parado sobre a tela que acabou de chegar ([data-still]) não aponta nada: vale em todo :hover daqui.
+   Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o arco. O texto continua inteiro */
+.is-main:has(.console-item:is(:hover:not(:where([data-still] *)), :focus-visible)) .console-item:not(:hover:not(:where([data-still] *)), :focus-visible) .seal {
   scale: 0.95;
   filter: brightness(0.68) saturate(0.8);
 }
@@ -47,11 +73,11 @@
   background: linear-gradient(115deg, transparent 38%, color-mix(in srgb, var(--color-bone-bright) 85%, transparent) 50%, transparent 62%) 130% 0 / 300% 100% no-repeat;
 }
 
-.console-item:is(:hover, :focus-visible) .is-lens svg {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .is-lens svg {
   transform: rotate(-9deg) scale(1.08);
 }
 
-.console-item:is(:hover, :focus-visible) .is-lens::after {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .is-lens::after {
   background-position: -30% 0;
   transition: background-position 900ms ease-in-out;
 }
@@ -62,12 +88,12 @@
   transition: transform 520ms var(--ease-out);
 }
 
-.console-item:is(:hover, :focus-visible) .is-cover svg {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .is-cover svg {
   transform: rotateY(-26deg) scale(1.05);
 }
 
 /* Astrolábio: procura a posição, passa do ponto e volta */
-.console-item:is(:hover, :focus-visible) .is-dial svg {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .is-dial svg {
   animation: dial-seek 1200ms ease-in-out 1;
 }
 
@@ -84,7 +110,7 @@
   transition: transform 700ms var(--ease-out);
 }
 
-.console-item:is(:hover, :focus-visible) .is-vortex svg {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .is-vortex svg {
   transform: scale(1.14);
 }
 
@@ -110,27 +136,26 @@
 /* Menu principal */
 .is-main {
   gap: clamp(0.25rem, 1.5vw, 2rem);
-  isolation: isolate;
 }
 
 /* Um chão de sombra, sem borda: o texto se lê sobre qualquer nuvem */
-.is-main::before {
-  content: '';
+.console-floor {
   position: absolute;
-  inset: 0 -5rem -1.5rem;
+  inset: 0 calc(var(--k) * -5rem) calc(var(--k) * -1.5rem);
   z-index: -1;
   background: radial-gradient(ellipse closest-side at 50% 58%, rgba(2, 5, 6, 0.72) 30%, rgba(2, 5, 6, 0.42) 66%, transparent);
   opacity: var(--console-item-0, 1);
+  pointer-events: none;
 }
 
 /* O arco passa por trás dos selos e some nas pontas */
 .console-arc {
   position: absolute;
-  top: 2.5rem;
-  left: -4rem;
+  top: calc(var(--k) * var(--arc-top));
+  left: calc(var(--k) * -4rem);
   z-index: -1;
-  width: calc(100% + 8rem);
-  height: 3.25rem;
+  width: calc(100% + var(--k) * 8rem);
+  height: calc(var(--k) * var(--arc-height));
   fill: none;
   stroke: var(--color-brass);
   opacity: var(--console-item-0, 1);
@@ -154,40 +179,62 @@
   stroke-width: 1;
 }
 
-.is-main .seal {
-  --seal-size: 7.5rem;
-}
-
 .is-main .console-item {
   width: 11.5rem;
+  height: calc(0.25rem + var(--console-seal) + var(--main-label) * 1.5);
   padding-top: 0.25rem;
 }
 
 .console-text {
-  display: grid;
-  gap: 0.1rem;
-  margin-top: 0.5rem;
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  translate: -50% 0;
+  margin-top: calc(var(--main-label) * var(--k) * 0.333);
+  font-size: calc(var(--main-label) * var(--k));
   text-align: center;
   text-shadow: 0 1px 3px rgba(2, 5, 6, 0.95), 0 0 0.9em rgba(2, 5, 6, 0.9);
   white-space: nowrap;
+  transition: opacity 260ms 140ms ease-out, visibility 260ms 140ms;
   animation: text-appear 460ms 120ms ease-out backwards;
 }
 
 .console-label {
   color: var(--color-bone-bright);
   font-family: var(--font-display);
-  font-size: 1.5rem;
   line-height: 1.15;
   transition: color 260ms ease-out;
 }
 
-.console-item:is(:hover, :focus-visible) .console-label {
+.console-item:is(:hover:not(:where([data-still] *)), :focus-visible) .console-label {
   color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
-/* Barra dos módulos: os mesmos selos, sem as runas */
+/* Barra dos módulos: os mesmos selos, sem as runas. O arco, o nome e o Sair estão ali, apagados */
 .is-dock {
+  /* 2.75rem, o tamanho dos selos pequenos */
+  --k: calc(2.75 / 7.5);
+
   gap: 0.5rem;
+}
+
+.is-dock :is(.console-arc, .console-floor, .console-text, .is-away .console-body) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.is-dock .console-text {
+  transition: opacity 140ms ease-out, visibility 140ms;
+}
+
+.console-item.is-away {
+  pointer-events: none;
+}
+
+/* Fora da fila: a dock fica centrada nos três módulos */
+.is-dock .console-item.is-away {
+  position: absolute;
+  left: calc(100% + 0.5rem);
 }
 
 .is-dock .console-item {
@@ -227,14 +274,14 @@
   transition: opacity 140ms ease-out, transform 140ms ease-out;
 }
 
-.console-item:hover .console-tooltip,
+.console-item:hover:not(:where([data-still] *)) .console-tooltip,
 .console-item:focus-visible .console-tooltip {
   opacity: 1;
   transform: translate(0, -50%);
 }
 
 /* Uma dica por vez: a do cursor vence a do foco */
-.is-dock:has(.console-item:hover) .console-item:not(:hover) .console-tooltip {
+.is-dock:has(.console-item:hover:not(:where([data-still] *))) .console-item:not(:hover:not(:where([data-still] *))) .console-tooltip {
   opacity: 0;
 }
 
@@ -245,32 +292,30 @@
 
 /* Com altura de sobra, os selos crescem com a cena */
 @media (min-width: 90rem) and (min-height: 52rem) {
-  .is-main .seal {
-    --seal-size: 9.5rem;
+  .console-panel {
+    --main-seal: 9.5rem;
+    --main-label: 1.875rem;
+    --arc-top: 3.25rem;
+    --arc-height: 4rem;
   }
 
-  .console-arc {
-    top: 3.25rem;
-    height: 4rem;
+  .is-dock {
+    --k: calc(2.75 / 9.5);
   }
 
   .is-main .console-item {
     width: 15rem;
   }
-
-  .is-main .console-label {
-    font-size: 1.875rem;
-  }
-
 }
 
 @media (max-height: 43rem) {
-  .is-main .seal {
-    --seal-size: 6.25rem;
+  .console-panel {
+    --main-seal: 6.25rem;
+    --arc-top: 1.875rem;
   }
 
-  .console-arc {
-    top: 1.875rem;
+  .is-dock {
+    --k: calc(2.75 / 6.25);
   }
 }
 

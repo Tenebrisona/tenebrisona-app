@@ -156,7 +156,7 @@ export default function Investigations() {
   const isFiltering = filters.query.trim() !== '' || filters.type !== 'all'
 
   const newButton = (
-    <button type="button" className="is-primary" onClick={() => openModal({ kind: 'create' })}>
+    <button type="button" className="is-primary" data-ui-sound="small" onClick={() => openModal({ kind: 'create' })}>
       <PiPlusBold aria-hidden />
       {t('investigations.newInvestigation')}
     </button>
@@ -164,7 +164,7 @@ export default function Investigations() {
 
   return (
     <div ref={rootRef} className="feature-investigations">
-      <header className="inv-header">
+      <header className="inv-header has-rule">
         <h2 ref={headingRef} tabIndex={-1}>{t('investigations.heading')}</h2>
         {status === 'ready' && investigations.length > 0 && newButton}
       </header>
@@ -215,16 +215,16 @@ export default function Investigations() {
             />
             <div className="segments" role="group" aria-label={t('investigations.typeGroup')}>
               {TYPE_FILTERS.map(({ value, label }) => (
-                <button key={value} type="button" aria-pressed={filters.type === value} onClick={() => changeList({ type: value })}>
+                <button key={value} type="button" data-ui-sound="small" aria-pressed={filters.type === value} onClick={() => changeList({ type: value })}>
                   {t(label)}
                 </button>
               ))}
             </div>
             <div className="segments" role="group" aria-label={t('investigations.statusGroup')}>
-              <button type="button" aria-pressed={!filters.archived} onClick={() => changeList({ archived: false })}>
+              <button type="button" data-ui-sound="small" aria-pressed={!filters.archived} onClick={() => changeList({ archived: false })}>
                 {t('investigations.active', { count: activeCount })}
               </button>
-              <button type="button" aria-pressed={filters.archived} onClick={() => changeList({ archived: true })}>
+              <button type="button" data-ui-sound="small" aria-pressed={filters.archived} onClick={() => changeList({ archived: true })}>
                 {t('investigations.archived', { count: archivedCount })}
               </button>
             </div>
@@ -261,19 +261,19 @@ export default function Investigations() {
               <div className="empty-state">
                 <h3>{t('investigations.nothingFound')}</h3>
                 <p>{t(filters.archived ? 'investigations.noneArchivedMatches' : 'investigations.noneActiveMatches')}</p>
-                <button type="button" onClick={clearFilters}>{t('investigations.clearFilters')}</button>
+                <button type="button" data-ui-sound="small" onClick={clearFilters}>{t('investigations.clearFilters')}</button>
               </div>
             ) : filters.archived ? (
               <div className="empty-state">
                 <h3>{t('investigations.noArchivedTitle')}</h3>
                 <p>{t('investigations.noArchived')}</p>
-                <button type="button" onClick={() => changeList({ archived: false })}>{t('investigations.seeActive')}</button>
+                <button type="button" data-ui-sound="small" onClick={() => changeList({ archived: false })}>{t('investigations.seeActive')}</button>
               </div>
             ) : (
               <div className="empty-state">
                 <h3>{t('investigations.noActiveTitle')}</h3>
                 <p>{t('investigations.noActive')}</p>
-                <button type="button" onClick={() => changeList({ archived: true })}>{t('investigations.seeArchived')}</button>
+                <button type="button" data-ui-sound="small" onClick={() => changeList({ archived: true })}>{t('investigations.seeArchived')}</button>
               </div>
             )}
           </section>

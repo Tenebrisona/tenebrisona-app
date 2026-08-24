@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ComponentProps, ReactNode } from 'react'
+import type { ComponentProps } from 'react'
 import { GiGlobe, GiMusicalNotes, GiOldLantern, GiWaxSeal } from 'react-icons/gi'
 import { saveLocale } from '../../state/locale.store'
 import { useMenuStore } from '../../state/menu.store'
@@ -9,7 +9,7 @@ import type { Locale } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { keyLabel } from '../../shared/shortcuts'
 import type { Investigation } from '../../shared/types/investigation.types'
-import Seal from '../../shared/ui/seal/seal'
+import PlaqueButton from '../../shared/ui/plaque-button/plaque-button'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import VersionModal from './VersionModal'
@@ -86,7 +86,7 @@ export default function HomeCorners({
               onClick={() => void resumeNow(resume.title)}
             >
               <span key={locale} className="home-resume">
-                <span className="home-seal-label">{t('home.continue')}</span>{' '}
+                <span className="plaque-label">{t('home.continue')}</span>{' '}
                 <span className="home-resume-title">{resume.title}</span>
               </span>
             </CornerSeal>
@@ -107,7 +107,7 @@ export default function HomeCorners({
           onClick={toggleMusic}
           tip={isMusicMissing ? t('home.musicUnavailable') : t('home.musicLabel')}
         >
-          <span key={locale} className="home-seal-label">{t('home.music')}</span>
+          <span key={locale} className="plaque-label">{t('home.music')}</span>
         </CornerSeal>
         {isMusicMissing && <span id="home-music-missing" className="visually-hidden">{t('home.musicUnavailable')}</span>}
         <CornerSeal
@@ -117,7 +117,7 @@ export default function HomeCorners({
           aria-label={translateLabel}
           onClick={() => void attempt(() => saveLocale(nextLocale), () => t('home.languageNotSaved'))}
         >
-          <span key={locale} className="home-seal-label" lang={nextLocale}>{LANGUAGES[nextLocale]}</span>
+          <span key={locale} className="plaque-label" lang={nextLocale}>{LANGUAGES[nextLocale]}</span>
         </CornerSeal>
       </div>
 
@@ -140,18 +140,17 @@ export default function HomeCorners({
   )
 }
 
-type CornerSealProps = Omit<ComponentProps<'button'>, 'type'> & {
-  icon: ReactNode
+type CornerSealProps = Omit<ComponentProps<typeof PlaqueButton>, 'after'> & {
   /** What it does, when the label does not say it all. */
   tip?: string
 }
 
-function CornerSeal({ icon, tip, className = '', children, ...button }: CornerSealProps) {
+function CornerSeal({ tip, className = '', ...button }: CornerSealProps) {
   return (
-    <button type="button" className={`seal-button home-seal ${className}`} data-ui-sound="small" {...button}>
-      <Seal icon={icon} isSmall />
-      {children && <span className="home-plaque">{children}</span>}
-      {tip && <span className="home-tip" aria-hidden="true">{tip}</span>}
-    </button>
+    <PlaqueButton
+      className={`home-seal ${className}`}
+      after={tip && <span className="home-tip" aria-hidden="true">{tip}</span>}
+      {...button}
+    />
   )
 }

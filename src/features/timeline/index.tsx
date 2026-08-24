@@ -86,13 +86,14 @@ export default function Timeline({ investigationId }: { investigationId: number 
     <div className="timeline">
       <div className="timeline-bar">
         <div className="segments timeline-filters" role="group" aria-label={t('timeline.show')}>
-          <button type="button" aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
+          <button type="button" data-ui-sound="small" aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
             {t('timeline.everything')} <span className="numeric">{events.length}</span>
           </button>
           {EVENT_GROUPS.map((value) => (
             <button
               key={value}
               type="button"
+              data-ui-sound="small"
               aria-pressed={group === value}
               disabled={count(value) === 0}
               onClick={() => setGroup(value)}
