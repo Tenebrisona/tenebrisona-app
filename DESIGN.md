@@ -248,6 +248,6 @@ Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se es
 - O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
-**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. As letras são só letras: o único olho da tela é o do eclipse. De tempos em tempos, um clarão passa pelas letras.
+**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. As letras são só letras: o único olho da tela é o do eclipse. De tempos em tempos, um clarão passa pelas letras. A sombra e o calor em volta são desenhados uma vez por tamanho (`title-glow.ts`): borrões grandes em `text-shadow` param a tela a cada volta ao menu.
 
 As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
