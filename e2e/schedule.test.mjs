@@ -28,6 +28,9 @@ it('gives two places to a suite that counts frames, and lets a light one pass wh
   expect(nextThatFits(['navigation', 'files'], 2, 4)).toBe('navigation')
   expect(nextThatFits(['navigation', 'files'], 1, 4)).toBe('files')
   expect(nextThatFits(['navigation'], 1, 4)).toBeUndefined()
+  // The joints of the loops are measured with the computer to themselves
+  expect(nextThatFits(['long-loops', 'files'], 3, 4)).toBe('files')
+  expect(nextThatFits(['long-loops', 'files'], 4, 4)).toBe('long-loops')
   // With one place in all, it still runs
   expect(weightOf('navigation', 1)).toBe(1)
 })
