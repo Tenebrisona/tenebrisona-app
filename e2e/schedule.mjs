@@ -22,9 +22,10 @@ const UNKNOWN_SECONDS = 60
 
 /**
  * Places that a suite takes. The first two count frames, or already use every core by themselves. The others
- * measure joints of a few samples as they are heard, and a processor full of other suites leaves real gaps in them.
+ * measure joints of a few samples as they are heard, or the longest frame, and a processor full of other suites
+ * leaves real gaps in them.
  */
-const WEIGHTS = { navigation: 2, analysis: 2, 'long-loops': MOST_JOBS, loops: MOST_JOBS, 'sound-shaping': MOST_JOBS }
+const WEIGHTS = { navigation: 2, analysis: 2, 'long-loops': MOST_JOBS, loops: MOST_JOBS, 'sound-shaping': MOST_JOBS, relink: MOST_JOBS }
 
 /**
  * Suites at the same time. Memory is rarely the limit: the sound is made in real time, and a
