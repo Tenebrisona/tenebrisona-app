@@ -71,6 +71,12 @@ async function playFrom(fraction) {
   await waitFor(async () => (await position()) !== null, 'the preview to start')
 }
 
+/** What a file really has. A busy computer records less than it was asked to. */
+const decodedLength = (path) => app.evaluate(async (base64) => {
+  const bytes = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0))
+  return (await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes.buffer)).duration
+}, readFileSync(path).toString('base64'))
+
 before(async () => {
   dir = createDataDir()
   vite = await startVite()
@@ -89,7 +95,9 @@ before(async () => {
   lengths.Aac = lengths.Ogg = 12
   await record(app, pathOf('gravacao.webm'), 'audio/webm;codecs=opus', 6)
   await record(app, pathOf('gravacao.m4a'), 'audio/mp4;codecs=mp4a.40.2', 6)
-  lengths.Webm = lengths.M4a = 6
+  lengths.Webm = await decodedLength(pathOf('gravacao.webm'))
+  lengths.M4a = await decodedLength(pathOf('gravacao.m4a'))
+  assert.ok(lengths.Webm > 3 && lengths.M4a > 3, `recorded ${lengths.Webm} and ${lengths.M4a} s`)
   writeFileSync(pathOf('quebrado.mp3'), Buffer.from('this is not audio '.repeat(2000)))
   writeFileSync(pathOf('vazio.wav'), Buffer.alloc(0))
 
@@ -119,7 +127,7 @@ test('files that do not declare their duration open with the right one and a wav
   for (const title of ['Curta', 'Zero', 'Maximo', 'Aac', 'Ogg', 'Flac', 'Webm', 'M4a']) {
     const state = await openEditor(title)
     console.log(title, state.seconds, 'expected', lengths[title], state.bars)
-    assert.ok(Math.abs(state.seconds - lengths[title]) < (['Webm', 'M4a'].includes(title) ? 1 : 0.2), `${title}: ${state.seconds} s`)
+    assert.ok(Math.abs(state.seconds - lengths[title]) < 0.2, `${title}: ${state.seconds} s`)
     assert.ok(state.bars[0] > 0.2, `${title}: flat wave`)
     await playFrom(0.1)
     assert.ok((await level()) > 0.01, `${title}: silent preview`)
