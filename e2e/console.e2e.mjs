@@ -223,3 +223,28 @@ test('the controls that navigate have a sound, and the sliders have none', async
   await waitFor(() => app.evaluate(() => document.querySelectorAll('.module-frame input[type=range]').length > 0), 'the psychological effects')
   assert.deepEqual([...new Set(await marks('.module-frame input[type=range]'))], ['none'])
 })
+
+test('going back to the menu does not blur the title again', async () => {
+  // Blurs as large as these stop the page for almost a second each time that they are drawn
+  await isInMenu(false)
+  await app.evaluate(() => {
+    window.drawnTexts = 0
+    const { fillText } = CanvasRenderingContext2D.prototype
+    CanvasRenderingContext2D.prototype.fillText = function (...args) {
+      window.drawnTexts++
+      return fillText.apply(this, args)
+    }
+  })
+  await clickOn('.back-to-menu')
+  await isInMenu(true)
+  const { drawn, shadows, glows } = await app.evaluate(() => ({
+    drawn: window.drawnTexts,
+    shadows: [...document.querySelectorAll('.title-logo > span')].map((node) => getComputedStyle(node).textShadow).filter((shadow) => shadow !== 'none'),
+    // Two canvases, and something in each
+    glows: [...document.querySelectorAll('.title-glow')].map((canvas) =>
+      canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some((value) => value > 0))
+  }))
+  assert.equal(drawn, 0)
+  assert.deepEqual(glows, [true, true])
+  for (const shadow of shadows) assert.match(shadow, / 0px$/, 'only sharp shadows are left to the page')
+})
