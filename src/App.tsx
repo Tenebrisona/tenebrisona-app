@@ -250,7 +250,6 @@ function App() {
       aura: MOODS.investigations,
       icon: <GiMagnifyingGlass />,
       iconEffect: 'lens',
-      isLead: true,
       label: t('home.investigations'),
       onClick: () => openModule('investigations'),
     },
