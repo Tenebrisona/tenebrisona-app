@@ -92,7 +92,7 @@ test('with nothing to continue, the corner is empty, and Esc gives the focus bac
   await clickOn('console-investigations')
   await heading('Investigações')
   assert.equal(await textOf('.home-corner'), null, 'no corner over a module')
-  assert.equal(await textOf('#console-quit'), null, 'no way out by accident inside a module')
+  assert.equal(await app.evaluate(() => document.getElementById('console-quit').inert), true, 'no way out by accident inside a module')
   await app.press(...ESCAPE)
   await isFocused('console-investigations')
 })
