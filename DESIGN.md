@@ -242,7 +242,6 @@ Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se es
 
 - Adormecido, é todo de latão. Com o cursor, o foco, ligado ou aberto, as runas e o anel acendem, e as runas giram. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
 - Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
-- Investigações é a principal: o aro dela tem um segundo filete e quatro pontas, sem ser maior que os outros.
 - Os quatro selos têm o mesmo aro e ficam presos num arco graduado de latão, que some nas pontas. Ao abrir um módulo, o arco se apaga no mesmo tamanho: reduzido junto com os selos, os graus dele engrossariam. Uma sombra sem borda atrás deles garante a leitura do texto.
 - Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo. Só o Continuar não tem placa: o texto fica solto, com sombra.
 - O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
