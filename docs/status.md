@@ -95,7 +95,9 @@
 - [x] O console vai do menu para a barra e volta sem salto, sem selo aceso debaixo do cursor parado e sem anel de foco para quem usa o mouse; o olho só segue o que foi apontado (`e2e/console.e2e.mjs`)
 - [x] Telas internas com o acabamento da tela inicial: placas na barra de baixo, filetes, abas de índice e controles com luz e sombra discretas. O painel do Ao Vivo não mudou: nas capturas de 800x600, 1280x720 e 1920x1080, só o fio de luz de 1 px na moldura é novo
 - [x] Sons da interface também em abas, segmentos, voltar e modais
-- [x] Voltar ao menu não redesenha mais a sombra do letreiro: a pior parada caiu de cerca de 760 para 110 ms, a 1600x900, num Linux sem placa de vídeo (`e2e/console.e2e.mjs`). Falta conferir no Windows
+- [x] Voltar ao menu não redesenha mais a sombra do letreiro: a pior parada caiu de cerca de 760 para 110 ms, a 1600x900, num Linux sem placa de vídeo (`e2e/console.e2e.mjs`)
+- [x] Troca entre o menu e os módulos revista quadro a quadro: o arco do console se apaga sem engrossar, "Sair" não pisca, e placas e cantos não surgem mais de uma vez. O eclipse para durante a troca, e o letreiro não é mais recriado. No mesmo Linux, a ida passou de cerca de 30 para 65 quadros em 1,3 s, e a volta, de 13 para 23. Falta conferir a fluidez no Windows
+- [x] Os quatro selos do menu têm o mesmo aro, e o olho da abertura abre as duas pálpebras por igual
 
 ## Decisões
 
