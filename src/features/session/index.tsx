@@ -159,6 +159,8 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
             id={`session-tab-${id}`}
             type="button"
             role="tab"
+            className="index-tab"
+            data-ui-sound="small"
             aria-selected={tab === id}
             aria-controls="session-tabpanel"
             tabIndex={tab === id ? 0 : -1}

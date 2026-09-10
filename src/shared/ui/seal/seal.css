@@ -10,6 +10,7 @@
   border: 0;
   border-radius: var(--radius);
   background: none;
+  box-shadow: none;
   color: var(--color-bone);
   font: inherit;
   cursor: pointer;
@@ -107,6 +108,7 @@
   stroke: #1c140c;
   stroke-width: 0.6;
   opacity: 0.8;
+  transition: opacity 260ms ease-out;
 }
 
 .seal-cardinals {
@@ -152,9 +154,10 @@
 }
 
 .seal-circle {
+  r: 34px;
   stroke-width: 0.7;
   opacity: 0.6;
-  transition: stroke 260ms ease-out, opacity 260ms ease-out;
+  transition: stroke 260ms ease-out, opacity 260ms ease-out, r 260ms ease-out;
 }
 
 .seal-runes {
@@ -185,7 +188,7 @@
   font-size: calc(var(--seal-size) * 0.4);
   filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, 0.9));
   perspective: 6em;
-  transition: color 240ms ease-out;
+  transition: color 240ms ease-out, scale 260ms ease-out;
 }
 
 /* Pequeno, fica o medalhão com uma figura simples */
@@ -197,39 +200,45 @@
   opacity: 0;
 }
 
-.is-small .seal-lines {
-  stroke-width: 1.6;
+.is-small :is(.seal-marks, .seal-runes) {
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+.is-small .seal-circle {
+  r: 38px;
 }
 
 .is-small .seal-icon {
-  font-size: calc(var(--seal-size) * 0.48);
+  scale: 1.2;
 }
 
 /* Aceso, o anel dos pequenos é o que se vê de longe */
-.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .is-small .seal-circle {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .is-small .seal-circle {
   stroke-width: 3;
 }
 
-/* Desperto: apontado, com o foco, ligado ou aberto */
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal {
+/* Desperto: apontado, com o foco, ligado ou aberto. Um cursor parado sobre a tela que acabou de
+   chegar ([data-still]) não aponta nada */
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible):not([aria-disabled='true']) .seal {
   scale: 1.06;
   translate: 0 -0.3rem;
 }
 
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal.is-small {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible):not([aria-disabled='true']) .seal.is-small {
   translate: 0 -1px;
 }
 
-.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) :is(.seal-circle, .seal-runes) {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) :is(.seal-circle, .seal:not(.is-small) .seal-runes) {
   stroke: var(--aura);
   opacity: 1;
 }
 
-.seal-button:is(:hover, :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .seal-icon {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible, [aria-pressed='true'], [aria-current]):not([aria-disabled='true']) .seal-icon {
   color: var(--color-bone-bright);
 }
 
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal-aura {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible):not([aria-disabled='true']) .seal-aura {
   opacity: 1;
   transform: none;
 }
@@ -239,7 +248,7 @@
   transform: scale(0.85);
 }
 
-.seal-button:is(:hover, :focus-visible):not([aria-disabled='true']) .seal-runes path {
+.seal-button:is(:hover:not(:where([data-still] *)), :focus-visible):not([aria-disabled='true']) .seal-runes path {
   transform: rotate(60deg);
 }
 
@@ -259,7 +268,7 @@
   transition: none;
 }
 
-:root[data-motion='reduced'] .seal-button:is(:hover, :focus-visible) :is(.seal, .seal.is-small, .seal-runes path) {
+:root[data-motion='reduced'] .seal-button:is(:hover:not(:where([data-still] *)), :focus-visible) :is(.seal, .seal.is-small, .seal-runes path) {
   scale: none;
   translate: none;
   transform: none;

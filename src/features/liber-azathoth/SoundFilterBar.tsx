@@ -55,6 +55,7 @@ export default function SoundFilterBar({ filters, tags, searchRef, onChange }: S
           <button
             key={value}
             type="button"
+            data-ui-sound="small"
             aria-pressed={filters.type === value}
             onClick={() => onChange({ ...filters, type: value })}
           >
