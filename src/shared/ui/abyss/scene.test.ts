@@ -19,6 +19,7 @@ const target = {
 function play(seconds: number) {
   for (let i = 0; i < seconds * 60; i++) {
     now += 1000 / 60
+    vi.advanceTimersByTime(1000 / 60)
     const pending = [...requests.values()]
     requests = new Map()
     pending.forEach((callback) => callback(now))
@@ -34,7 +35,8 @@ beforeEach(() => {
   requests = new Map()
   listeners.clear()
   now = 1000
-  vi.stubGlobal('window', { ...target, innerWidth: 800, innerHeight: 600 })
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+  vi.stubGlobal('window', { ...target, innerWidth: 800, innerHeight: 600, setTimeout, clearTimeout })
   vi.stubGlobal('document', { ...target, hidden: false, documentElement: target })
   vi.stubGlobal('requestAnimationFrame', (callback: (now: number) => void) => {
     requests.set(nextId, callback)
@@ -42,7 +44,10 @@ beforeEach(() => {
   })
   vi.stubGlobal('cancelAnimationFrame', (id: number) => requests.delete(id))
 })
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 it('ends the opening once, after nine seconds', () => {
   const { onIntroEnd } = attach(new Scene())
@@ -73,22 +78,39 @@ it('shows the settled picture without any loop when motion is reduced', () => {
   expect(requests.size + listeners.size).toBe(0)
 })
 
-it('rests while it is covered and goes on when it is seen again', () => {
+it('rests as soon as it is covered, and goes on once the panel has left', () => {
   const scene = new Scene({ isQuick: true })
   const { detach } = attach(scene)
   play(2)
   scene.setCovered(true)
-  play(0.5)
-  expect(requests.size).toBe(1)
-  play(1)
-  expect(requests.size).toBe(0)
-  scene.setCovered(true)
   expect(requests.size).toBe(0)
 
   scene.setCovered(false)
+  play(0.5)
+  expect(requests.size, 'still while the screens change').toBe(0)
+  play(0.2)
   expect(requests.size).toBe(1)
-  detach()
+
+  scene.setCovered(true)
   scene.setCovered(false)
+  play(0.3)
+  scene.setCovered(true)
+  play(1)
+  expect(requests.size, 'covered again on the way back').toBe(0)
+
+  scene.setCovered(false)
+  detach()
+  play(1)
+  expect(requests.size).toBe(0)
+})
+
+it('finishes the opening even when it is covered in the middle of it', () => {
+  const scene = new Scene({ isQuick: true })
+  const { onIntroEnd } = attach(scene)
+  play(0.3)
+  scene.setCovered(true)
+  play(2)
+  expect(onIntroEnd).toHaveBeenCalledOnce()
   expect(requests.size).toBe(0)
 })
 
@@ -102,7 +124,7 @@ it('measures the frames only after the opening and while nothing covers it', () 
   expect(onFps).not.toHaveBeenCalled()
 
   scene.setCovered(false)
-  play(1.5)
+  play(2.1)
   expect(onFps).toHaveBeenCalledExactlyOnceWith(60)
 })
 

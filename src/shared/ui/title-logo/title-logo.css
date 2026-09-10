@@ -40,6 +40,11 @@
   color: transparent;
   /* Só o fio nítido: os borrões vêm prontos de title-glow.ts */
   text-shadow: 0 0.02em 0 var(--color-ink);
+}
+
+/* A opacidade fica no próprio desenho: num elemento com texto dentro, cada quadro
+   comporia antes o conjunto inteiro, no dobro do tamanho */
+.title-shadow .title-glow {
   animation: title-breath 7.3s ease-in-out infinite;
 }
 
@@ -76,6 +81,9 @@
 /* O calor do eclipse em volta das letras. Só a opacidade muda, no ritmo da música */
 .title-heat {
   color: transparent;
+}
+
+.title-heat .title-glow {
   opacity: 0;
   will-change: opacity;
 }
@@ -117,6 +125,6 @@
   45% { opacity: 1; }
 }
 
-:root[data-motion='reduced'] .title-shadow {
+:root[data-motion='reduced'] .title-shadow .title-glow {
   animation: none;
 }
