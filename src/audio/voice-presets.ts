@@ -1,6 +1,6 @@
 import { echoAmount, echoFeedback } from './voice-dsp'
 import { t } from '../shared/i18n'
-import { VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
+import { NO_VOICE_TEXTS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { CustomVoiceData, VoiceParamId } from '../shared/voice-presets'
 import type { VoiceKnob, VoiceKnobId, VoiceParams, VoicePreset } from '../shared/types/audio.types'
 
@@ -139,6 +139,7 @@ function freeName(base: string, taken: readonly string[]): string {
 /** A voice that only levels the speech, until its controls are moved. */
 export const newVoice = (taken: readonly string[]): CustomVoiceData => ({
   ...NEUTRAL,
+  ...NO_VOICE_TEXTS,
   // Ready for when their speed and their time leave zero
   bubble_depth: NATIVE_BUBBLE_DEPTH,
   echo_feedback: 0.3,
@@ -156,6 +157,7 @@ export const isCopyExact = ({ params }: Voice): boolean => !params.radio
 export const cleanVoice = ({ id, custom }: Voice): Voice =>
   toVoice('clean', {
     ...NEUTRAL,
+    ...NO_VOICE_TEXTS,
     name: '',
     quick_knobs: [],
     target_lufs: custom?.target_lufs ?? NATIVE_LUFS[id] ?? NEUTRAL.target_lufs,
@@ -167,11 +169,13 @@ export function copyVoice({ id, name, params, custom }: Voice, taken: readonly s
   const copyName = freeName(t('voiceStudio.copyName', { name }), taken)
   if (custom) {
     const values = Object.fromEntries(VOICE_PARAM_IDS.map((param) => [param, custom[param]])) as Record<VoiceParamId, number>
-    return { ...values, name: copyName, quick_knobs: [...custom.quick_knobs] }
+    const { npc_role, campaign_hint, acting_notes } = custom
+    return { ...values, npc_role, campaign_hint, acting_notes, name: copyName, quick_knobs: [...custom.quick_knobs] }
   }
   const hasBubbles = params.bubbleRate !== undefined
   return {
     ...NEUTRAL,
+    ...NO_VOICE_TEXTS,
     name: copyName,
     pitch_semitones: params.pitchShift,
     distortion_drive: params.distortion,

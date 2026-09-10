@@ -38,7 +38,15 @@ export const VOICE_NAME_MAX_LENGTH = 60
 /** How many knobs stay at hand during the session. */
 export const QUICK_KNOBS = { min: 2, max: 3 } as const
 
-export interface CustomVoiceData extends Record<VoiceParamId, number> {
+/** What the Keeper writes to play the part, with the most characters of each text. */
+export const VOICE_TEXTS = { npc_role: 100, campaign_hint: 100, acting_notes: 1000 } as const
+export type VoiceTextId = keyof typeof VOICE_TEXTS
+export const VOICE_TEXT_IDS = Object.keys(VOICE_TEXTS) as VoiceTextId[]
+
+export const NO_VOICE_TEXTS: Readonly<Record<VoiceTextId, string>> = { npc_role: '', campaign_hint: '', acting_notes: '' }
+
+/** Every text may be empty. */
+export interface CustomVoiceData extends Record<VoiceParamId, number>, Record<VoiceTextId, string> {
   name: string
   /** QUICK_KNOBS.min to QUICK_KNOBS.max different parameters. */
   quick_knobs: VoiceParamId[]
