@@ -22,6 +22,10 @@ vi.mock('electron', () => ({
   BrowserWindow: { fromWebContents: () => null, getAllWindows: () => [{ webContents: { send } }] },
   dialog: { showOpenDialog },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) },
+  safeStorage: {
+    isEncryptionAvailable: () => true, encryptString: (text: string) => Buffer.from(text).reverse(),
+    decryptString: (bytes: Buffer) => Buffer.from(bytes).reverse().toString()
+  },
   nativeImage: { createFromBuffer: () => image },
   net: { fetch }
 }))
@@ -318,4 +322,75 @@ describe('what the app looks for by itself', () => {
     expect(fetch).not.toHaveBeenCalled()
     expect(sourceOf(id)).toBeNull()
   })
+})
+
+describe('while the editor is open', () => {
+  const set = (id: number, tail: number) => invoke<CoverUploadResult>('cover:setFromBytes', id, new Uint8Array(png(tail)))
+
+  it('gives back the cover from before, with its image, and drops the ones that were tried', async () => {
+    const id = add('Trovão')
+    await set(id, 1)
+    const before = AssetRepo.getById(id)
+    const [file] = covers()
+    await invoke('cover:beginEdit', id)
+    await set(id, 2)
+    await invoke('cover:remove', id)
+    await set(id, 3)
+    expect(covers()).toHaveLength(2)
+    expect(await invoke('cover:endEdit', id, false)).toEqual({ cover_file: file, cover_source: 'upload', cover_credit: null })
+    expect(AssetRepo.getById(id)).toEqual(before)
+    expect(covers()).toEqual([file])
+  })
+
+  it('keeps the new one when the editor is saved, and drops the old image', async () => {
+    const id = add('Trovão')
+    await set(id, 1)
+    const [old] = covers()
+    await invoke('cover:beginEdit', id)
+    await set(id, 2)
+    expect(await invoke('cover:endEdit', id, true)).toMatchObject({ cover_source: 'upload' })
+    expect(covers()).toHaveLength(1)
+    expect(covers()).not.toContain(old)
+  })
+
+  it('does not take back what the app found meanwhile', async () => {
+    const id = add('Trovão')
+    await invoke('cover:beginEdit', id)
+    AssetRepo.setCover(id, { cover_file: 'x.png', cover_source: 'folder', cover_credit: null }, { onlyIfNew: true })
+    expect(await invoke('cover:endEdit', id, false)).toMatchObject({ cover_source: 'folder' })
+    expect(await invoke('cover:endEdit', 99, false)).toBeNull()
+    await expect(invoke('cover:beginEdit', 99)).rejects.toThrow('not found')
+  })
+
+  it('refuses bytes that are not an image', async () => {
+    const id = add('Trovão')
+    expect(await invoke('cover:setFromBytes', id, new Uint8Array(Buffer.from('<svg/>')))).toMatchObject({ status: 'refused' })
+    for (const bytes of ['x', null, new Uint8Array(0), [1, 2]]) await expect(invoke('cover:setFromBytes', id, bytes)).rejects.toThrow('bytes')
+    expect(sourceOf(id)).toBeNull()
+  })
+})
+
+describe('the keys of the providers', () => {
+  it('never come back to the page, and are not saved as they are', async () => {
+    expect(await invoke('cover:getKeys')).toEqual({ pexels: false, pixabay: false })
+    expect(await invoke('cover:setKey', 'pexels', ' abc-123 ')).toEqual({ pexels: true, pixabay: false })
+    expect(JSON.stringify(connection.db.prepare('SELECT * FROM settings').all())).not.toContain('abc-123')
+    expect(await invoke('cover:setKey', 'pexels', null)).toEqual({ pexels: false, pixabay: false })
+    for (const [provider, key] of [['other', 'x'], ['pexels', ''], ['pexels', 'a\r\nX: y'], ['pixabay', 'x'.repeat(201)]]) {
+      await expect(invoke('cover:setKey', provider, key), String(key)).rejects.toThrow()
+    }
+  })
+})
+
+it('looks again only for the ones that nobody found', async () => {
+  const [none, removed, found, other] = [add('A'), add('B'), add('C'), add('D')]
+  const mark = (id: number, cover_source: 'none' | 'removed' | 'upload', cover_file: string | null = null) => AssetRepo.setCover(id, { cover_file, cover_source, cover_credit: null })
+  mark(none, 'none')
+  mark(removed, 'removed')
+  mark(found, 'upload', 'x.png')
+  mark(other, 'none')
+  expect(await invoke('cover:retryMissing', [none, removed, found])).toBe(1)
+  expect([none, removed, found, other].map(sourceOf)).toEqual([null, 'removed', 'upload', 'none'])
+  expect(await invoke('cover:retryMissing')).toBe(2)
+  await expect(invoke('cover:retryMissing', 'x')).rejects.toThrow('assetIds')
 })

@@ -1,5 +1,5 @@
 import { stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { app, ipcMain } from 'electron'
 import { queueMissingCovers, queueNewCover } from '../../services/cover-art.service.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
@@ -31,7 +31,7 @@ async function importAsset(value: unknown): Promise<ImportResult> {
   try {
     // No await from here on, so that two imports of the same file cannot both pass
     const existing = AssetRepo.getByPath(file.path)
-    if (!existing) return { asset: AssetRepo.create({ title, type, file_path: file.path, file_size: file.size, is_native_only: isNativeOnly ? 1 : 0 }), isNew: true }
+    if (!existing) return { asset: AssetRepo.create({ title, type, file_path: file.path, file_size: file.size, is_native_only: isNativeOnly ? 1 : 0, original_filename: basename(original) }), isNew: true }
     if (!isNativeOnly) AssetRepo.addToLibrary(existing.id)
     AssetRepo.saveFileChecks([{ id: existing.id, file_path: existing.file_path!, size: file.size }])
     return { asset: AssetRepo.getById(existing.id)!, isNew: false }

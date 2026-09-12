@@ -1,16 +1,21 @@
 import { ipcMain } from 'electron'
 import { releaseCover } from '../../services/cover-art.service.js'
+import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { ASSET_TYPES, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
-import type { AssetUpdate } from '../../../src/shared/types/ipc.js'
+import type { AssetBatchPatch, AssetUpdate } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
 import { MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../../src/shared/harmony.js'
 import { MAX_TAGS, normalizeTags, TAG_MAX_LENGTH } from '../../../src/shared/tags.js'
+import {
+  COLOR_ACCENTS, KEEPER_NOTES_MAX_LENGTH, MAX_BATCH, MEASURE_RANGES, METADATA_CHOICES, METADATA_TEXTS
+} from '../../../src/shared/asset-metadata.js'
+import type { AssetMeasures, AssetMetadata, Intensity } from '../../../src/shared/asset-metadata.js'
 import { ASSET_SOUND_RANGES, FILTER_TYPES, RETRIGGER_MODES } from '../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../src/shared/asset-sound.js'
-import { asId, asInteger, asNumber, asOneOf, asRecord, asText } from './validate.js'
+import { asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 function asTrim(data: Record<string, unknown>): Trim {
   const trim = {
@@ -40,9 +45,39 @@ function parseSound(data: Record<string, unknown>): Partial<AssetSound> {
   return sound
 }
 
+function parseMetadata(data: Record<string, unknown>): Partial<AssetMetadata> {
+  const metadata: Record<string, unknown> = {}
+  const read = (name: keyof AssetMetadata, check: (value: unknown) => unknown, canBeNull = true) => {
+    if (data[name] !== undefined) metadata[name] = canBeNull && data[name] === null ? null : check(data[name])
+  }
+  read('favorite', (value) => asInteger(value, 'favorite', 0, 1), false)
+  read('keeper_notes', (value) => asOptionalText(value, 'keeper_notes', KEEPER_NOTES_MAX_LENGTH), false)
+  read('color_accent', (value) => asOneOf(value, 'color_accent', COLOR_ACCENTS), false)
+  read('intensity', (value) => asInteger(value, 'intensity', 1, 3) as Intensity)
+  read('intro_end_ms', (value) => asInteger(value, 'intro_end_ms', 1, MAX_TRIM_MS))
+  read('linked_voice_preset_id', (value) => asId(value, 'linked_voice_preset_id'))
+  for (const name of Object.keys(METADATA_TEXTS) as (keyof typeof METADATA_TEXTS)[]) {
+    read(name, (value) => asOptionalText(value, name, METADATA_TEXTS[name]) || null)
+  }
+  for (const name of Object.keys(METADATA_CHOICES) as (keyof typeof METADATA_CHOICES)[]) {
+    read(name, (value) => asOneOf(value, name, METADATA_CHOICES[name] as readonly string[]))
+  }
+  return metadata
+}
+
+function parseMeasures(data: Record<string, unknown>): Partial<AssetMeasures> {
+  const measures: Partial<AssetMeasures> = {}
+  for (const name of Object.keys(MEASURE_RANGES) as (keyof AssetMeasures)[]) {
+    const { min, max } = MEASURE_RANGES[name]
+    if (data[name] === undefined) continue
+    measures[name] = data[name] === null ? null : (name === 'duration_ms' ? asInteger : asNumber)(data[name], name, min, max)
+  }
+  return measures
+}
+
 export function parseAssetUpdate(value: unknown): AssetUpdate {
   const data = asRecord(value, 'asset')
-  const update: AssetUpdate = parseSound(data)
+  const update: AssetUpdate = { ...parseSound(data), ...parseMetadata(data), ...parseMeasures(data) }
   if (data.title !== undefined) update.title = asText(data.title, 'title')
   if (data.type !== undefined) update.type = asOneOf(data.type, 'type', ASSET_TYPES)
   if (data.volume !== undefined) update.volume = asNumber(data.volume, 'volume', 0, 1)
@@ -53,13 +88,43 @@ export function parseAssetUpdate(value: unknown): AssetUpdate {
   return { ...update, ...asTrim(data) }
 }
 
+const BATCH_FIELDS = ['type', 'era', 'intensity', 'favorite', 'mythos_affinity', 'mood', 'space_kind', 'sfx_category', 'color_accent'] as const satisfies (keyof AssetBatchPatch)[]
+
+export function parseBatchPatch(value: unknown): AssetBatchPatch {
+  const data = asRecord(value, 'patch')
+  // Only these: the others belong to one sound
+  const patch = parseAssetUpdate(Object.fromEntries(BATCH_FIELDS.map((name) => [name, data[name]]))) as AssetBatchPatch
+  if (data.add_tags !== undefined) patch.add_tags = asTags(data.add_tags)
+  if (data.remove_tags !== undefined) patch.remove_tags = asTags(data.remove_tags)
+  if (data.add_to_collection !== undefined) patch.add_to_collection = asId(data.add_to_collection, 'add_to_collection')
+  if (data.remove_from_collection !== undefined) patch.remove_from_collection = asId(data.remove_from_collection, 'remove_from_collection')
+  return patch
+}
+
 export function registerLibraryHandlers(): void {
   ipcMain.handle('asset:getAll', () => {
     return AssetRepo.getAll()
   })
 
   ipcMain.handle('asset:update', (_event, id: unknown, data: unknown) => {
-    return AssetRepo.update(asId(id), parseAssetUpdate(data))
+    const update = parseAssetUpdate(data)
+    // A clear message, instead of the one of the foreign key
+    if (update.linked_voice_preset_id) VoicePresetRepo.get(update.linked_voice_preset_id)
+    AssetRepo.update(asId(id), update)
+  })
+
+  ipcMain.handle('asset:getUsage', (_event, id: unknown) => AssetRepo.getUsage(asId(id)))
+
+  ipcMain.handle('asset:getUsedIds', () => AssetRepo.getUsedIds())
+
+  ipcMain.handle('asset:batchUpdate', (_event, ids: unknown, patch: unknown) =>
+    AssetRepo.updateMany(asIds(ids, 'ids', MAX_BATCH), parseBatchPatch(patch)))
+
+  ipcMain.handle('asset:batchDelete', (_event, value: unknown) => {
+    const ids = asIds(value, 'ids', MAX_BATCH)
+    const covers = new Set(ids.map((id) => AssetRepo.getById(id)?.cover_file))
+    AssetRepo.removeMany(ids)
+    for (const cover of covers) if (cover) void releaseCover(cover)
   })
 
   ipcMain.handle('asset:delete', (_event, id: unknown) => {
