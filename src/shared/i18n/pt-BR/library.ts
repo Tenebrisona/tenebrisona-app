@@ -121,4 +121,12 @@ export const library = {
   relinkFailed: 'Não foi possível localizar o arquivo. Tente de novo.',
   folderTooBig: 'A pasta tem arquivos demais. Escolha uma pasta menor.',
   folderFailed: 'Não foi possível procurar nesta pasta. Tente de novo.',
+  'row.usageTitle': 'Onde está em uso',
+  'row.usageLoading': 'Procurando onde está em uso…',
+  'row.usageFailed': 'Não foi possível ver onde este som está em uso.',
+  'row.usageNone': 'Nenhuma playlist, cena ou efeito usa este som.',
+  'row.usagePlaylist': 'Playlist “{name}”, em {investigation}',
+  'row.usageScene': 'Cena “{name}”, em {investigation}',
+  'row.usageSlot': 'Efeito nativo: {name}',
+  'row.usagePool': 'Stings de {name}',
 } as const
