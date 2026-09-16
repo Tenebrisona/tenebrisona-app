@@ -79,7 +79,7 @@ export const SOUND_TERMS: readonly (readonly [pt: string, en: string, visual?: s
   ['vapor', 'steam', 'steam pipes'], ['cano', 'pipe', 'rusty pipes'], ['alarme', 'alarm', 'red warning light'], ['sirene', 'siren', 'vintage siren'],
   ['estatica', 'static', 'tv static'], ['serra', 'saw', 'old saw'], ['martelo', 'hammer', 'old hammer'],
   // Weapons and blows
-  ['tiro', 'gunshot', 'old revolver'], ['disparo', 'gunshot', 'old revolver'], ['tiro', 'shot', 'old revolver'], ['arma', 'gun', 'old revolver'],
+  ['tiro', 'gunshot', 'old revolver'], ['disparo', 'gunshot', 'old revolver'], ['tiro', 'shot', 'old revolver'], ['tiro de arma', 'gun shot', 'old revolver'], ['arma', 'gun', 'old revolver'],
   ['revolver', 'revolver', 'old revolver'], ['pistola', 'pistol', 'old pistol'], ['rifle', 'rifle', 'old rifle'], ['espingarda', 'shotgun', 'old shotgun'],
   ['metralhadora', 'machine gun', 'tommy gun'], ['bala', 'bullet', 'old bullets'], ['canhao', 'cannon', 'old cannon'], ['explosao', 'explosion', 'explosion'],
   ['bomba', 'bomb', 'explosion'], ['faca', 'knife', 'old knife'], ['punhal', 'dagger', 'ancient dagger'], ['espada', 'sword', 'old sword'],
