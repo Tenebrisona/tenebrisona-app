@@ -1,5 +1,5 @@
 import { AudioEngine } from './AudioEngine'
-import { AssetChain, NO_DRAW, drawShot, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, NO_DRAW, drawShot, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
@@ -137,7 +137,7 @@ class AssetPreviewClass {
     playback.asset = asset
     // Once it is ready, `launch` brings it to the last draft
     if (!playback.read) return
-    playback.chain.update(asset)
+    playback.chain.update(placed(asset, playback.draw))
     rampTo(playback.volume.gain, volumeOf(asset, playback.draw), STOP_FADE)
     clearTimeout(this.restarting)
     const speed = speedOf(asset, playback.draw)
@@ -167,7 +167,7 @@ class AssetPreviewClass {
     const fade = ctx.createGain()
     volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
-    const chain = new AssetChain(volume, fade, asset)
+    const chain = new AssetChain(volume, fade, placed(asset, draw))
     fade.connect(busFor(asset.type))
     const playback: Playback = {
       asset, draw, abort, volume, chain, fade, speed: speedOf(asset, draw),

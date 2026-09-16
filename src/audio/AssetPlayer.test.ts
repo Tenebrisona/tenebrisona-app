@@ -3,6 +3,7 @@ import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { FakeLibrary } from './testing/fake-media'
 import { FakeBufferSource, FakeExternalSource, levelBetween } from './testing/fake-audio-context'
+import type { FakeParam } from './testing/fake-audio-context'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
 import { NEW_ASSET } from '../shared/testing/new-asset'
@@ -426,8 +427,18 @@ describe('the sound of each asset', () => {
     expect(volumes('sfxBus')).toEqual([isAbout(0.501), isAbout(1), isAbout(1)])
   })
 
+  it('draws the side of each shot, and keeps it when the sound is saved', async () => {
+    const sides = () => audio.ctx.nodes.flatMap((node) => ('pan' in node ? [(node.pan as FakeParam).value] : []))
+    const item = shot({ pan: 0.5, pan_jitter: 0.4 })
+    for (const drawn of [0, 0.5, 1]) await player.fire(item, { random: () => drawn })
+    expect(sides()).toEqual([isAbout(0.1), 0.5, isAbout(0.9)])
+    player.applySound({ ...item, pan: 0 })
+    audio.advance(0.1)
+    expect(sides()).toEqual([isAbout(-0.4), 0, isAbout(0.4)])
+  })
+
   it('leaves the jitter out of loops', async () => {
-    await player.startLoop(asset(1, 'ambience', 60, { ...cut, pitch_jitter_cents: 300, volume_jitter_db: 12 }))
+    await player.startLoop(asset(1, 'ambience', 60, { ...cut, pitch_jitter_cents: 300, volume_jitter_db: 12, pan_jitter: 1 }))
     wait()
     expect(speeds()).toEqual([1])
     expect(volumes('ambientBus')).toEqual([isAbout(1)])
