@@ -5,6 +5,8 @@ import { FakeBuffer, FakeBufferSource, FakeDelay, levelBetween } from './testing
 import { FakeLibrary } from './testing/fake-media'
 import { levelsOf } from './clip-levels'
 import { slotOf } from './native-sound-slots'
+import { nativeRecordingUrl } from '../shared/local-audio'
+import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
@@ -86,8 +88,8 @@ describe('the encounter with a file', () => {
     expect(audio.playingOn('sfxBus')).toEqual([])
   })
 
-  it('changes its source in the middle of level 3, and the old one is gone', async () => {
-    session.apply({ ...CALM, level: 3 })
+  it('changes its source in the middle of level 2, and the old one is gone', async () => {
+    session.apply({ ...CALM, level: 2 })
     audio.advance(4)
     await change('mythos.level2_drone', { mode: 'synthetic' })
     audio.advance(1)
@@ -122,6 +124,64 @@ describe('the encounter with a file', () => {
     session.leave()
     audio.advance(1.5)
     expect(audio.playingOn('sfxBus')).toEqual([])
+  })
+})
+
+describe('the recordings that come with the app', () => {
+  const record = async (ids: NativeSoundId[], duration = 20) => {
+    for (const id of ids) library.recordings.set(nativeRecordingUrl(id), { duration })
+    native.setRecordings(ids)
+    await settle()
+  }
+
+  it('play instead of the synthesizer, and a file of the Keeper plays instead of them', async () => {
+    await record(['mythos.level2_drone'])
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(3)
+    expect(files('sfxBus').map(({ loop, buffer }) => [loop, Math.round(buffer!.duration)])).toEqual([[true, 20]])
+    expect(synths('sfxBus')).toEqual([])
+    addFile(1, 30)
+    await useFile('mythos.level2_drone', 1)
+    audio.advance(1)
+    expect(files('sfxBus').map(({ buffer }) => Math.round(buffer!.duration))).toEqual([30])
+    expect(native.playsRecording('mythos.level2_drone')).toBe(false)
+    await change('mythos.level2_drone', { mode: 'synthetic' })
+    audio.advance(1)
+    expect(files('sfxBus').map(({ buffer }) => Math.round(buffer!.duration))).toEqual([20])
+  })
+
+  it('give their place to the synthesizer when they cannot be read, without a warning on the screen', async () => {
+    native.setRecordings(['mythos.level2_drone'])
+    await settle()
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(3)
+    expect(files('sfxBus')).toEqual([])
+    expect(synths('sfxBus').length).toBeGreaterThan(5)
+    expect(native.getProblems().size).toBe(0)
+  })
+
+  it('take the place of a file of the Keeper that is missing', async () => {
+    await record(['mythos.level2_drone'])
+    addFile(1, 30, { missing_flag: 1 })
+    await useFile('mythos.level2_drone', 1)
+    expect(native.playsRecording('mythos.level2_drone')).toBe(true)
+    expect(native.getProblems().get('mythos.level2_drone')).toBe('missing')
+  })
+
+  it('repeat only from where the heart is at its fastest', async () => {
+    await record(['push.tension_loop'], 30)
+    session.enter({ ...CALM, isPushing: true })
+    audio.advance(1)
+    const [heart] = files('madnessBus')
+    expect([heart.loop, heart.loopStart, heart.loopEnd]).toEqual([true, NATIVE_RECORDINGS['push.tension_loop']!.loop_start, 30])
+  })
+
+  it('leave the skip of the record to the music, with the needle over it', async () => {
+    await record(['sanity.vinyl_glitch'], 4)
+    session.enter({ ...CALM, threshold: 'broken' })
+    audio.advance(1.1)
+    expect([...audio.ctx.sources].filter(isFile)).toHaveLength(1)
+    expect(audio.ctx.nodes.some((node) => node instanceof FakeDelay && node.delayTime.value === 0.11)).toBe(true)
   })
 })
 
@@ -326,11 +386,11 @@ describe('files mastered loud', () => {
   it.each([['a tone', dense], ['hits', hits]])('goes up by steps in the levels of the Mythos, under the limiter: %s', async (_name, sampleAt) => {
     const bed = await heard('mythos.level1_bed', sampleAt)
     const drone = await heard('mythos.level2_drone', sampleAt)
-    const encounter = [drone, await heard('mythos.level3_heartbeat', sampleAt), await heard('mythos.level3_industrial', sampleAt)]
+    const encounter = [await heard('mythos.level3_ambience', sampleAt), await heard('mythos.level3_heartbeat', sampleAt)]
     const together = 10 * Math.log10(encounter.reduce((sum, { loudness }) => sum + 10 ** (loudness / 10), 0))
     expect(drone.loudness - bed.loudness).toBeGreaterThan(3)
     expect(together - drone.loudness).toBeGreaterThan(3)
-    // Even if the three peaks meet
+    // Even if the two peaks meet
     expect(encounter.reduce((sum, { peak }) => sum + peak, 0)).toBeLessThan(0.7)
   })
 

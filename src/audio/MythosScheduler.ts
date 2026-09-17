@@ -13,8 +13,8 @@ const RISE_SECONDS = 2
 const SLOTS = {
   bed: 'mythos.level1_bed',
   drone: 'mythos.level2_drone',
-  heartbeat: 'mythos.level3_heartbeat',
-  industrial: 'mythos.level3_industrial'
+  ambience: 'mythos.level3_ambience',
+  heartbeat: 'mythos.level3_heartbeat'
 } as const
 type LayerId = keyof typeof SLOTS
 
@@ -22,7 +22,7 @@ type LayerId = keyof typeof SLOTS
 const LAYERS: Record<MythosLevel | 'vacuum', readonly LayerId[]> = {
   1: ['bed'],
   2: ['drone'],
-  3: ['drone', 'heartbeat', 'industrial'],
+  3: ['ambience', 'heartbeat'],
   vacuum: []
 }
 
@@ -71,7 +71,7 @@ class Layer {
  *
  * Level 1: only the Keeper's ambience, and a quiet bed if it is turned on
  * Level 2: + a continuous low drone
- * Level 3: + an oppressive heartbeat and industrial hits
+ * Level 3: a dark air in the place of the drone, and an oppressive heartbeat
  *
  * Whatever does not belong to the new level fades in its Eco do Mito and is destroyed.
  *
@@ -90,8 +90,8 @@ class MythosSchedulerClass {
   private readonly layers: Record<LayerId, Layer> = {
     bed: new Layer(SLOTS.bed),
     drone: new Layer(SLOTS.drone),
-    heartbeat: new Layer(SLOTS.heartbeat),
-    industrial: new Layer(SLOTS.industrial)
+    ambience: new Layer(SLOTS.ambience),
+    heartbeat: new Layer(SLOTS.heartbeat)
   }
 
   private constructor() {}

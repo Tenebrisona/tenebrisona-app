@@ -23,7 +23,7 @@ it('has parameters with a default inside the range', () => {
 
 it('changes nothing of what is heard: level 1 is off, and the echo of each layer lasts 3 s', () => {
   expect(NATIVE_SOUND_SLOTS.filter(({ enabled }) => !enabled).map(({ id }) => id)).toEqual(['mythos.level1_bed'])
-  for (const id of ['mythos.level1_bed', 'mythos.level2_drone', 'mythos.level3_heartbeat', 'mythos.level3_industrial']) {
+  for (const id of ['mythos.level1_bed', 'mythos.level2_drone', 'mythos.level3_ambience', 'mythos.level3_heartbeat']) {
     expect(slot(id).params.find((param) => param.id === 'echo_seconds')).toMatchObject({ min: 0.2, max: 90, default: 3, unit: 's' })
   }
   expect(slot('madness.scar_whisper').volume).toBe(0.01)

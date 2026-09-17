@@ -87,9 +87,14 @@ class AudioEngineClass {
     this.busTail[busName] = output
   }
 
-  async decodeAsset(id: number): Promise<AudioBuffer> {
-    const response = await fetch(assetUrl(id))
-    if (!response.ok) throw new Error(`Asset ${id} is not available (${response.status})`)
+  decodeAsset(id: number): Promise<AudioBuffer> {
+    return this.decode(assetUrl(id), `Asset ${id}`)
+  }
+
+  /** `name` is for the error. */
+  async decode(url: string, name: string): Promise<AudioBuffer> {
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`${name} is not available (${response.status})`)
     const arrayBuffer = await response.arrayBuffer()
     return this.ctx.decodeAudioData(arrayBuffer)
   }
