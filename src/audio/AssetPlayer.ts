@@ -150,12 +150,19 @@ class AssetPlayerClass {
     return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone })
   }
 
-  /** Call after new cut points are saved. A playing loop crossfades into them. */
+  /**
+   * Call after a new cut, or a new end of the introduction, is saved. A playing loop crossfades into it: from
+   * the start of the cut or, when only the introduction changed, from where it is.
+   */
   applyTrim(asset: Asset): void {
     this.clips.delete(asset.id)
     this.applyToShots(asset)
     const current = this.loops.get(asset.id)
-    if (current) this.relaunch(current, asset)
+    if (!current) return
+    const { asset: old, read, replaces } = current
+    const hasOnlyNewIntro = old.intro_end_ms !== asset.intro_end_ms && old.file_path === asset.file_path &&
+      old.start_ms === asset.start_ms && old.end_ms === asset.end_ms
+    this.relaunch(current, asset, hasOnlyNewIntro ? (read ?? replaces?.read)?.() : undefined)
   }
 
   /**

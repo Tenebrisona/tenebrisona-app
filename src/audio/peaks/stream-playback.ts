@@ -22,7 +22,8 @@ interface Scheduled {
 
 export interface StreamRange {
   from: number
-  start: number
+  /** Where every pass after the first one starts. */
+  repeat: number
   end: number
   loop: boolean
   /** 1 is the one of the file. */
@@ -42,7 +43,7 @@ interface Edge {
  */
 export function playStream(
   scan: FileScan,
-  { from, start, end, loop, speed = 1 }: StreamRange,
+  { from, repeat, end, loop, speed = 1 }: StreamRange,
   destination: AudioNode,
   { onStart, onEndsAt, onEnded, onError }: {
     onStart: () => void
@@ -151,8 +152,8 @@ export function playStream(
   const startPass = () => {
     if (scheduled.length >= AHEAD) return
     isPassOver = false
-    first = start
-    run(start)
+    first = repeat
+    run(repeat)
   }
 
   run(from)
