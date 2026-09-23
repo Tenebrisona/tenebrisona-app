@@ -108,5 +108,16 @@ export const editor = {
   retriggerRestart: 'Start again',
   retriggerToggle: 'Turn off',
   retriggerHint: 'In a scene, the sound always plays.',
-  duckAmbient: 'Lower the music while it plays'
+  duckAmbient: 'Lower the music while it plays',
+  'shaping.presets': 'Acoustics',
+  'shaping.original': 'Original',
+  'shaping.door': 'Behind the Door',
+  'shaping.gramophone': 'Gramophone 1925',
+  'shaping.telephone': 'Arkham Telephone',
+  'shaping.rlyeh': "Sunken in R'lyeh",
+  'shaping.crypt': 'Muffled Crypt',
+  'shaping.hintEffect': 'Changes the filter, the pitch, the variations and the fades. The side and the way to fire stay as they are.',
+  'shaping.hintLoop': 'Changes the filter, the pitch and the fades. The side stays as it is.',
+  'shaping.panJitter': 'Vary the side',
+  'shaping.panUpTo': 'up to {percent}'
 } as const satisfies MessagesLike<typeof base>
