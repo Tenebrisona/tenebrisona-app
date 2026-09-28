@@ -1,18 +1,22 @@
 import { randomUUID } from 'node:crypto'
-import { deleteCover, findLocalCover, readImageFile, saveCover } from './cover-files.service.js'
+import { canBeCover, deleteCover, findLocalCover, readImageFile, saveCover } from './cover-files.service.js'
 import { readImageInfo } from './cover-image.js'
-import { areAllOut, findWebCover, SearchBusy, SearchUnavailable, searchWebCovers } from './cover-search.js'
-import type { DownloadedImage, Provider } from './cover-search.js'
+import { getCoverKey, setCoverKey } from './cover-keys.js'
+import { areAllOut, Cooldown, findAlbumCover, findWebCover, SearchBusy, SearchUnavailable, searchWebCovers } from './cover-search.js'
+import type { DownloadedImage, Provider, Web, WebRequest } from './cover-search.js'
 import { AssetRepo } from './db/repositories/asset.repo.js'
-import { coverQuery } from '../../src/shared/cover-query.js'
-import type { AssetCover, CoverFound, CoverSearchOptions, CoverSearchResult } from '../../src/shared/types/ipc.js'
+import { coverQueries, typedQueries } from '../../src/shared/cover-query.js'
+import type { Asset } from '../../src/shared/types/investigation.types.js'
+import type { AssetCover, CoverFound, CoverKeyProvider, CoverSearchOptions, CoverSearchResult, CoverStyle } from '../../src/shared/types/ipc.js'
 
 /** Between two sounds, so that the search never takes the disk from an import or from what is playing. */
 const LOCAL_INTERVAL_MS = 50
 /** About 10 searches a minute, which is what Wikimedia accepts from a client without a contact. */
 const WEB_INTERVAL_MS = 6000
 const BUSY_INTERVAL_MS = 5 * 60 * 1000
-/** In a row. After that, the provider is out. */
+/** With every provider out, how often to see if one is back. It asks nothing of the internet. */
+const COOLDOWN_CHECK_MS = 30 * 1000
+/** In a row. After that, the provider is out for a while. */
 const MAX_BUSY_ANSWERS = 3
 
 const NO_IMAGE = { cover_file: null, cover_credit: null }
@@ -61,24 +65,44 @@ function store(id: number, image: Buffer, rest: Omit<AssetCover, 'cover_file'>, 
 
 // --- What the Keeper asks for ---
 
-/** The providers that failed, until the app opens again. */
-let out = new Set<Provider>()
-let candidates = new Map<string, DownloadedImage>()
-let searches = 0
+/** The providers that failed, for the Keeper and for the background. */
+let out = new Cooldown<Provider>()
+const webOf = (request: WebRequest): Web => ({ request, keyOf: getCoverKey, out })
 
-export async function searchCovers(request: typeof fetch, query: string, options: CoverSearchOptions = {}): Promise<CoverSearchResult> {
-  void options
-  const turn = ++searches
+/** What the Keeper is looking at. Each page keeps its images, and asking for one again replaces only that one. */
+interface Session {
+  query: string
+  style: CoverStyle
+  /** The text that had an answer: the next pages are of the same one. */
+  answered: string | null
+  pages: Map<number, Map<string, DownloadedImage>>
+}
+let session: Session | null = null
+
+async function searchPages(request: WebRequest, current: Session, page: number): Promise<DownloadedImage[]> {
+  const queries = current.answered !== null ? [current.answered] : typedQueries(current.query, current.style)
+  for (const query of queries) {
+    const images = await searchWebCovers(webOf(request), query, { style: current.style, page })
+    if (images.length === 0) continue
+    current.answered = query
+    return images
+  }
+  return []
+}
+
+export async function searchCovers(request: WebRequest, query: string, { style = 'all', page = 1 }: CoverSearchOptions = {}): Promise<CoverSearchResult> {
   if (!isWebSearchOn()) return { status: 'unavailable' }
+  if (session?.query !== query || session.style !== style) session = { query, style, answered: null, pages: new Map() }
+  const current = session
   let images: DownloadedImage[]
   try {
-    images = await searchWebCovers(request, query, out)
+    images = await searchPages(request, current, page)
   } catch (error) {
     if (!(error instanceof SearchUnavailable)) throw error
     return { status: 'unavailable' }
   }
   const found = new Map(images.map((image) => [randomUUID() as string, image]))
-  if (turn === searches) candidates = found
+  current.pages.set(page, found)
   if (found.size === 0) return { status: 'nothing' }
   return {
     status: 'found',
@@ -86,6 +110,12 @@ export async function searchCovers(request: typeof fetch, query: string, options
       id, credit, thumbnail: `data:${MIME[readImageInfo(image)!.extension]};base64,${image.toString('base64')}`
     }))
   }
+}
+
+/** A new key deserves a new chance, whatever the old one did. */
+export function changeCoverKey(provider: CoverKeyProvider, key: string | null): void {
+  setCoverKey(provider, key)
+  out.delete(provider)
 }
 
 /** Cancelling the editor only takes back what the Keeper did, and not what the app found meanwhile. */
@@ -102,7 +132,7 @@ async function storeOrFail(id: number, image: Buffer, rest: Omit<AssetCover, 'co
 }
 
 export async function chooseCover(id: number, candidateId: string): Promise<AssetCover> {
-  const candidate = candidates.get(candidateId)
+  const candidate = [...(session?.pages.values() ?? [])].find((page) => page.has(candidateId))?.get(candidateId)
   if (!candidate) throw new Error('This image is from an older search')
   return storeOrFail(id, candidate.image, { cover_source: 'web', cover_credit: candidate.credit })
 }
@@ -115,7 +145,7 @@ export async function setCoverFromFile(id: number, path: string): Promise<AssetC
 
 /** Null when the bytes are not an accepted image. */
 export async function setCoverFromBytes(id: number, image: Buffer): Promise<AssetCover | null> {
-  return readImageInfo(image) && storeOrFail(id, image, { cover_source: 'upload', cover_credit: null })
+  return canBeCover(image) ? storeOrFail(id, image, { cover_source: 'upload', cover_credit: null }) : null
 }
 
 const coverOf = (id: number): AssetCover | null => {
@@ -160,8 +190,11 @@ export function removeCover(id: number): Promise<AssetCover> {
 // --- What the app looks for by itself ---
 
 interface Background {
-  request: typeof fetch
+  request: WebRequest
   onFound: (found: CoverFound) => void
+  /** For tests. */
+  now?: () => number
+  cooldownCheck?: number
   localInterval?: number
   webInterval?: number
   busyInterval?: number
@@ -172,10 +205,15 @@ interface LocalJob {
 }
 interface WebJob {
   id: number
-  /** What was asked, and who had nothing for it: a second try does not spend another search there. */
-  query: string
+  /** The searches for this sound, best first, and the one to do now. They start again when the Keeper writes another title. */
+  steps: WebStep[]
+  at: number
+  /** Who had nothing for this step: a second try does not spend another search there. */
   empty: Set<Provider>
+  /** Some step had no clear answer, so nobody can say that there is no cover. */
+  isUncertain: boolean
 }
+type WebStep = { album: string; artist: string } | { query: string; style: CoverStyle }
 
 let background: Background | null = null
 let isWorking = false
@@ -215,26 +253,42 @@ async function lookInFiles({ id, original }: LocalJob): Promise<void> {
   const local = await findLocalCover(asset.file_path, original)
   if (!background) return
   if (local) await saveFound(id, local.image, { cover_source: local.source, cover_credit: null })
-  // The title of a song says little about an image, and a voice has none
-  else if (asset.type === 'music' || asset.type === 'voice') markNone(id)
-  else if (!areAllOut(out) && isWebSearchOn()) webJobs.push({ id, query: '', empty: new Set() })
+  // What somebody says has no image
+  else if (asset.type === 'voice') markNone(id)
+  else if (isWebSearchOn()) webJobs.push({ id, steps: [], at: 0, empty: new Set(), isUncertain: false })
 }
 
-async function lookInWeb(job: WebJob): Promise<void> {
+/** A music has the cover of its record. Without one, it gets a picture and not a photograph. */
+function stepsFor({ title, type, artist, album, mood }: Asset): WebStep[] {
+  const style = type === 'music' ? 'art' : 'all'
+  const queries = coverQueries(title, { style, mood: type === 'music' ? mood : null }).map((query) => ({ query, style }) as const)
+  return type === 'music' && artist && album ? [{ album, artist }, ...queries] : queries
+}
+
+/** One step of one sound. What is left to do goes back to the front of the line. */
+async function lookInWeb(job: WebJob, web: Web): Promise<void> {
   const { id } = job
   const asset = getWaiting(id)
   if (!asset) return
-  const query = coverQuery(asset.title)
+  const steps = stepsFor(asset)
+  if (JSON.stringify(steps) !== JSON.stringify(job.steps)) Object.assign(job, { steps, at: 0, isUncertain: false, empty: new Set() })
+  const step = steps.at(job.at)
   // Another title may have something to look for
-  if (!query) return
-  if (query !== job.query) {
-    job.query = query
-    job.empty.clear()
+  if (!step) return
+  const found = 'album' in step ? await findAlbumCover(web, step) : await findWebCover(web, step.query, job.empty, step.style)
+  if (!background) return
+  if (found !== null && found !== 'nothing') return saveFound(id, found.image, { cover_source: 'web', cover_credit: found.credit })
+  if (found === null && 'query' in step && areAllOut(web, step.style)) {
+    // Nobody answered: this same step waits for them
+    webJobs.push(job)
+    return
   }
-  const found = await findWebCover(background!.request, query, out, job.empty)
-  if (!background || found === null) return
-  if (found === 'nothing') markNone(id)
-  else await saveFound(id, found.image, { cover_source: 'web', cover_credit: found.credit })
+  if (found === null) job.isUncertain = true
+  job.at++
+  job.empty = new Set()
+  if (job.at < steps.length) webJobs.unshift(job)
+  // With a doubt, it is tried the next time that the app opens
+  else if (!job.isUncertain) markNone(id)
 }
 
 async function work(): Promise<void> {
@@ -243,7 +297,7 @@ async function work(): Promise<void> {
   let nextSearch = 0
   let busyAnswers = 0
   while (background) {
-    const { localInterval = LOCAL_INTERVAL_MS, webInterval = WEB_INTERVAL_MS, busyInterval = BUSY_INTERVAL_MS } = background
+    const { localInterval = LOCAL_INTERVAL_MS, webInterval = WEB_INTERVAL_MS, busyInterval = BUSY_INTERVAL_MS, cooldownCheck = COOLDOWN_CHECK_MS } = background
     const job = localJobs.shift()
     if (job) {
       // A sound that cannot be read now is tried the next time that the app opens
@@ -257,20 +311,25 @@ async function work(): Promise<void> {
       await pause(wait)
       continue
     }
+    const web = webOf(background.request)
+    if (areAllOut(web)) {
+      await pause(cooldownCheck)
+      continue
+    }
     nextSearch = Date.now() + webInterval
     const webJob = webJobs.shift()!
     try {
-      await lookInWeb(webJob)
+      await lookInWeb(webJob, web)
       busyAnswers = 0
     } catch (error) {
       if (!(error instanceof SearchBusy)) console.error('Could not look for a cover in the internet', error)
-      else if (++busyAnswers >= MAX_BUSY_ANSWERS) out.add('commons')
       else if (background) {
         webJobs.push(webJob)
-        nextSearch = Date.now() + busyInterval
+        // The next time, it goes on without the busy one
+        if (++busyAnswers >= MAX_BUSY_ANSWERS) out.add('commons')
+        else nextSearch = Date.now() + busyInterval
       }
     }
-    if (areAllOut(out)) webJobs = []
   }
   isWorking = false
 }
@@ -308,7 +367,7 @@ export function retryMissingCovers(ids?: readonly number[]): number {
 /** Until it is called, nothing is looked for. Returns how to stop. */
 export function startCoverQueue(options: Background): () => void {
   background = options
-  out = new Set()
+  out = new Cooldown(options.now)
   return () => {
     background = null
     localJobs = []
