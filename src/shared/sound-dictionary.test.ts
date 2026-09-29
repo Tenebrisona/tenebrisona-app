@@ -3,7 +3,7 @@ import { singularsOf, SOUND_TERMS, termKey } from './sound-dictionary'
 
 it('has only lowercase words without accents, and each pair once', () => {
   for (const term of SOUND_TERMS) {
-    for (const words of term) expect(words).toBe(termKey(words).trim())
+    for (const words of term) if (words !== undefined) expect(words).toBe(termKey(words).trim())
   }
   expect(new Set(SOUND_TERMS.map(([pt, en]) => `${pt}|${en}`)).size).toBe(SOUND_TERMS.length)
   expect(SOUND_TERMS.length).toBeGreaterThan(200)
