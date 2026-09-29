@@ -57,7 +57,7 @@ export interface PackImportResult {
   mapped: { slot_id: NativeSoundId; asset: Asset; isNew: boolean }[]
   /** In the order of the manifest. */
   refused: PackProblem[]
-  /** The slots that still use the synthesizer after the import. */
+  /** The slots that still use the sound of the app after the import. */
   synthetic: NativeSoundId[]
 }
 
@@ -163,6 +163,8 @@ export interface TenebrisonaAPI {
   // Native sounds
   /** Every slot, in the order of NATIVE_SOUND_IDS, with the defaults filled in. */
   getNativeSounds: () => Promise<NativeSoundConfig[]>
+  /** The slots whose recording came with this copy of the app. The others use the synthesizer. */
+  getNativeRecordings: () => Promise<NativeSoundId[]>
   /** Returns the slot as it is now. Without a `custom_asset_id`, `mode: 'custom'` is refused. */
   updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
   /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */

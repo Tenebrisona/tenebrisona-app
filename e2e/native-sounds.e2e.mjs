@@ -138,19 +138,18 @@ test('a file is imported in the slot, and no layer is left behind with it', asyn
   await shots('native-file')
 
   await lab('enter')
-  const layers = { 1: [], 2: ['drone'], 3: ['drone', 'heartbeat', 'industrial'], vacuum: [] }
+  const layers = { 1: [], 2: ['drone'], 3: ['ambience', 'heartbeat'], vacuum: [] }
   for (const path of [[2], [1], [3], ['vacuum'], [1], [3, 2, 3, 2], [3, 1, 3, 1], [1, 3, 'vacuum', 2], [1]]) {
     for (const step of path) {
       await lab('set', step === 'vacuum' ? { level: 3, isVacuum: true } : { level: step })
       await lab('peaks', 0.08)
     }
     await lab('peaks', 4)
-    // The industrial hits come every 2.9 s
     const heard = {}
     for (let i = 0; i < 7; i++) for (const [id, peak] of Object.entries(await lab('peaks', 0.5))) heard[id] = Math.max(heard[id] ?? 0, peak)
     console.log(`  ${path.join(' > ')}: ${Object.entries(heard).map(([id, peak]) => `${id} ${peak.toFixed(4)}`).join(', ')}`)
     const step = path.at(-1)
-    for (const id of ['bed', 'drone', 'heartbeat', 'industrial']) {
+    for (const id of ['bed', 'drone', 'ambience', 'heartbeat']) {
       if (layers[step].includes(id)) assert.ok(heard[id] > 0.05, `${path}: ${id} is missing`)
       else assert.equal(heard[id], 0, `${path}: ${id} is still there`)
     }
@@ -159,8 +158,8 @@ test('a file is imported in the slot, and no layer is left behind with it', asyn
   }
 })
 
-test('changing the source at level 3 leaves only the new one', async () => {
-  await lab('set', { level: 3 })
+test('changing the source at level 2 leaves only the new one', async () => {
+  await lab('set', { level: 2 })
   await lab('peaks', 3)
   await app.click('Som do app', row(DRONE))
   await lab('peaks', 1.5)

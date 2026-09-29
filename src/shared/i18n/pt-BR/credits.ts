@@ -7,6 +7,7 @@ export const credits = {
   listen: 'Ouvir no Spotify',
   effects: 'Efeitos nativos',
   effectsSynthetic: 'Sintetizados pelo próprio app, sem gravações de terceiros.',
+  effectsRecorded: 'Sons do app',
   effectsMixed: 'Os outros efeitos nativos são sintetizados pelo próprio app.',
   effectsOwn: 'Alguns efeitos usam arquivos que você escolheu, sem crédito registrado.',
   effectsBy: '{author} ({license})',
