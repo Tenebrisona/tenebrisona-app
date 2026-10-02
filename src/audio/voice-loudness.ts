@@ -5,7 +5,7 @@ import type { ChainParams, Voice } from './voice-presets'
 export const BLOCK_SECONDS = 0.4
 const OFFSET_DB = -0.691
 /** What the reference voice has, about the level of speech in a microphone. */
-const REFERENCE_DB = -38
+export const MICROPHONE_LUFS = -38
 const REFERENCE_RATE = 48_000
 /** The leveler takes this long to settle. */
 const SETTLE_SECONDS = 0.8
@@ -58,7 +58,7 @@ function createReference(ctx: BaseAudioContext, seconds: number): AudioNode {
   }
   // The filters and the syllables together give back about what the sawtooth lacks to be at full scale
   const syllables = new GainNode(ctx, { gain: 0 })
-  const peak = 10 ** ((REFERENCE_DB + 4) / 20)
+  const peak = 10 ** ((MICROPHONE_LUFS + 4) / 20)
   for (let time = 0; time < seconds; time += 0.25) {
     syllables.gain.setTargetAtTime(peak, time, 0.02).setTargetAtTime(peak / 8, time + 0.17, 0.02)
   }
