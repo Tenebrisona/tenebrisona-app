@@ -1,8 +1,10 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeLibrary } from './testing/fake-media'
 import { FakePools, filesAmong } from './testing/fake-pools'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
+import { NEW_ASSET } from '../shared/testing/new-asset'
+import type { Asset } from '../shared/types/investigation.types'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 
 let audio: LoadedAudio
@@ -118,4 +120,79 @@ it('never plays together with the preview of a native sound', async () => {
   NativeSoundPreview.stop()
   audio.advance(1)
   expectNothingLeft()
+})
+
+describe('over a track of the library', () => {
+  const TRACK: Asset = { ...NEW_ASSET, id: 9, title: 'Jazz', type: 'music', file_path: 'jazz.wav', volume: 0.5, end_ms: 40_000, fade_in_ms: 20_000 }
+  const track = () => filesAmong(audio.playingOn('ambientBus')).filter(({ buffer }) => buffer?.duration === 40)
+  const wobble = async () => {
+    const { MusicWobble } = await import('./MusicWobble')
+    return (Reflect.get(MusicWobble, 'tremor') as { gain: AudioParam }).gain.value
+  }
+  beforeEach(() => library.files.set(9, { duration: 60 }))
+
+  it.each([
+    { type: 'bout', kind: 'faint' }, { type: 'shock', kind: 'loss_major' }, { type: 'threshold', threshold: 'abyss' }
+  ] as const)('$type changes the track itself, and leaves nothing', async (target) => {
+    await preview.play(target, TRACK)
+    audio.advance(1)
+    // The only sound of the bus, at its own volume and without its slow start
+    expect(track()).toHaveLength(1)
+    expect(audio.playingOn('ambientBus')).toHaveLength(1)
+    const isBefore = { bout: 1, shock: 0, threshold: 1 }[target.type]
+    expect(Number(audio.level('ambientBus') < 1 || audio.cutoff('ambientBus') < 20_000)).toBe(isBefore)
+    audio.advance(1)
+    expect(await wobble()).toBeCloseTo(target.type === 'shock' ? 0.3 : 0)
+    if (target.type === 'threshold') expect(audio.cutoff('ambientBus')).toBeCloseTo(200)
+    preview.stop()
+    audio.advance(2)
+    expect(await wobble()).toBeCloseTo(0)
+    expectNothingLeft()
+  })
+
+  it('ends by itself, also a threshold, which has more time', async () => {
+    await preview.play({ type: 'threshold', threshold: 'broken' }, TRACK)
+    audio.advance(19)
+    expect(preview.getPlaying()).not.toBeNull()
+    expect(audio.playingOn('madnessBus').length).toBeGreaterThan(0)
+    audio.advance(3)
+    expectNothingLeft()
+  })
+
+  it('does not count as playing in the library, and stops with "Parar tudo"', async () => {
+    const { AssetPlayer } = await import('./AssetPlayer')
+    await preview.play({ type: 'threshold', threshold: 'stressed' }, TRACK)
+    expect(AssetPlayer.getPlayingIds().size).toBe(0)
+    AssetPlayer.stopAll()
+    audio.advance(2)
+    expectNothingLeft()
+  })
+
+  it('changes nothing when it is stopped while the track is read', async () => {
+    const release = library.hold(9)
+    const playing = preview.play({ type: 'threshold', threshold: 'abyss' }, TRACK)
+    await settle()
+    expect(preview.getPlaying()).not.toBeNull()
+    preview.stop()
+    release()
+    await playing
+    audio.advance(2)
+    expectNothingLeft()
+  })
+
+  it('says that the track cannot be read, and ends', async () => {
+    library.files.delete(9)
+    await expect(preview.play({ type: 'bout', kind: 'mania' }, TRACK)).rejects.toThrow()
+    audio.advance(1)
+    expectNothingLeft()
+  })
+
+  it('uses an old record for a threshold without a track', async () => {
+    await preview.play({ type: 'threshold', threshold: 'stressed' })
+    audio.advance(1)
+    expect(audio.playingOn('ambientBus').length).toBeGreaterThan(0)
+    preview.stop()
+    audio.advance(2)
+    expectNothingLeft()
+  })
 })
