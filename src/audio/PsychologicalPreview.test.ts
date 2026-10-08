@@ -152,9 +152,10 @@ describe('over a track of the library', () => {
 
   it('ends by itself, also a threshold, which has more time', async () => {
     await preview.play({ type: 'threshold', threshold: 'broken' }, TRACK)
-    audio.advance(19)
-    expect(preview.getPlaying()).not.toBeNull()
+    audio.advance(0.5)
     expect(audio.playingOn('madnessBus').length).toBeGreaterThan(0)
+    audio.advance(18.5)
+    expect(preview.getPlaying()).not.toBeNull()
     audio.advance(3)
     expectNothingLeft()
   })
