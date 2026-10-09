@@ -1,0 +1,34 @@
+.import-link {
+  flex: 1 0 100%;
+}
+
+.import-link summary {
+  width: fit-content;
+  color: var(--color-bone-dim);
+  line-height: 2.5rem;
+  cursor: pointer;
+}
+
+.import-link summary:hover {
+  color: var(--color-bone-bright);
+}
+
+.import-link form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.import-link .field {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.import-link .message {
+  margin: var(--space-2) 0 0;
+}
+
+.import-group {
+  display: block;
+}

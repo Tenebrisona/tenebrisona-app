@@ -7,7 +7,7 @@ import { findCompatibleMusic, harmonyLabel, relateKeys } from '../../shared/harm
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { listTags } from '../../shared/tags'
-import type { Asset, AssetType } from '../../shared/types/investigation.types'
+import type { Asset } from '../../shared/types/investigation.types'
 import { currentVolume, saveAssetVolume, selectLibrary, useAudioStore } from '../../state/audio.store'
 import AssetEditorModal from './AssetEditorModal'
 import ImportBar from './ImportBar'
@@ -18,10 +18,12 @@ import RemoveAssetModal from './RemoveAssetModal'
 import SoundFilterBar from './SoundFilterBar'
 import SoundRow from './SoundRow'
 import { useAnalysisStore } from './analysis.store'
+import { dropLabel, isShortOnly } from './import-type'
+import type { ImportType } from './import-type'
 import { useImportStore } from './import.store'
 import { useRelinkStore } from './relink.store'
 import { useRowWindow } from './useRowWindow'
-import { NO_FILTERS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf, typeLabel } from './sounds'
+import { NO_FILTERS, countSounds, filterSounds, sortByTitle, tagsOf, typeLabel } from './sounds'
 import './library.css'
 import './relink.css'
 import './covers.css'
@@ -43,7 +45,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     ({ states }) => Object.values(states).filter(({ status }) => status === 'queued' || status === 'analyzing').length
   )
   const { progress, report, importFiles, dismiss } = useImportStore()
-  const [importType, setImportType] = useState<AssetType>('music')
+  const [importType, setImportType] = useState<ImportType>('music')
   const [isDragging, setIsDragging] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
   /** The music whose matches are on the list. */
@@ -350,9 +352,9 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
                   <p>{t('library.waitImport')}</p>
                 ) : (
                   <>
-                    <p>{t('library.dropAs', { type: typeLabel(importType) })}</p>
+                    <p>{dropLabel(importType)}</p>
                     <p className="hint">
-                      {isEffect(importType) ? t('library.dropLimit') : t('library.originalKept')}
+                      {isShortOnly(importType) ? t('library.dropLimit') : t('library.originalKept')}
                     </p>
                   </>
                 )}
