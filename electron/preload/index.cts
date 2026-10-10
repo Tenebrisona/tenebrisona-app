@@ -82,6 +82,8 @@ const api: TenebrisonaAPI = {
   createVoicePreset: (data) => ipcRenderer.invoke('voicePreset:create', data),
   updateVoicePreset: (id, data) => ipcRenderer.invoke('voicePreset:update', id, data),
   deleteVoicePreset: (id) => ipcRenderer.invoke('voicePreset:delete', id),
+  exportVoicePreset: (id) => ipcRenderer.invoke('voicePreset:export', id),
+  importVoicePreset: () => ipcRenderer.invoke('voicePreset:import'),
 
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),

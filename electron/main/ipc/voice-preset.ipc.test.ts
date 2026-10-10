@@ -1,15 +1,23 @@
 import Database from 'better-sqlite3'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
 import { VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../../../src/shared/voice-presets.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../../../src/shared/voice-presets.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
-const { handlers, connection } = vi.hoisted(() => ({
+const { handlers, connection, showOpenDialog, showSaveDialog } = vi.hoisted(() => ({
+  showOpenDialog: vi.fn(),
+  showSaveDialog: vi.fn(),
   handlers: new Map<string, Handler>(),
   connection: {} as { db: Database.Database }
 }))
 vi.mock('electron', () => ({
+  app: { getPath: () => '/docs' },
+  BrowserWindow: { fromWebContents: () => null },
+  dialog: { showOpenDialog, showSaveDialog },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -86,4 +94,57 @@ it('deletes one voice, and reports one that does not exist', () => {
   expect(() => invoke('voicePreset:delete', first.id)).toThrow('not found')
   expect(() => invoke('voicePreset:update', first.id, { name: 'x' })).toThrow('not found')
   for (const id of ['1', 0, null]) expect(() => invoke('voicePreset:delete', id)).toThrow('id')
+})
+
+describe('the file of a voice', () => {
+  let file: string
+  beforeEach(() => {
+    const dir = mkdtempSync(join(tmpdir(), 'tenebrisona-voice-'))
+    file = join(dir, 'voz.json')
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    showOpenDialog.mockReset().mockImplementation(async () => ({ canceled: false, filePaths: [file] }))
+    showSaveDialog.mockReset().mockImplementation(async () => ({ canceled: false, filePath: file }))
+    return () => {
+      vi.restoreAllMocks()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+  const bring = () => invoke('voicePreset:import')
+  const TEXTS = { npc_role: 'Dagon', campaign_hint: 'Innsmouth', acting_notes: 'Fale devagar.\nPausas.' }
+
+  it('brings the same voice back, as a new one', async () => {
+    const voice = create({ ...TEXTS, name: 'Coisa: "o poço"' })
+    expect(await invoke('voicePreset:export', voice.id)).toBe(file)
+    expect(basename(showSaveDialog.mock.calls[0][0].defaultPath)).toBe('Coisa- -o poço-.json')
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
+    expect(saved).toEqual({ type: 'tenebrisona-voice', version: 1, voice: { ...VOICE, ...TEXTS, name: 'Coisa: "o poço"' } })
+    expect(await bring()).toEqual({
+      status: 'imported', voice: { ...voice, id: voice.id + 1, created_at: expect.any(String), updated_at: expect.any(String) }
+    })
+    expect(getAll()).toHaveLength(2)
+  })
+
+  it('does nothing when the Keeper gives up', async () => {
+    const { id } = create()
+    showSaveDialog.mockResolvedValue({ canceled: true, filePath: '' })
+    showOpenDialog.mockResolvedValue({ canceled: true, filePaths: [] })
+    expect(await invoke('voicePreset:export', id)).toBeNull()
+    expect(await bring()).toEqual({ status: 'canceled' })
+    await expect(invoke('voicePreset:export', 99)).rejects.toThrow('not found')
+  })
+
+  it('refuses what is not a voice, and what it does not know', async () => {
+    const whole = { type: 'tenebrisona-voice', version: 1, voice: VOICE }
+    for (const content of ['', '{', 'null', '[]', JSON.stringify(VOICE), JSON.stringify({ ...whole, type: 'x' }), JSON.stringify({ ...whole, voice: null }),
+      JSON.stringify({ ...whole, voice: { ...VOICE, reverb_mix: 5 } }), JSON.stringify({ ...whole, voice: { ...VOICE, acting_notes: 'x'.repeat(1001) } }),
+      JSON.stringify(whole) + ' '.repeat(64 * 1024)]) {
+      writeFileSync(file, content)
+      expect(await bring(), content.slice(0, 80)).toEqual({ status: 'refused', message: expect.stringContaining('não é uma voz') })
+    }
+    writeFileSync(file, JSON.stringify({ ...whole, version: 2 }))
+    expect(await bring()).toEqual({ status: 'refused', message: expect.stringContaining('mais nova') })
+    expect(getAll()).toEqual([])
+    writeFileSync(file, `\uFEFF${JSON.stringify({ ...whole, voice: { ...VOICE, id: 40, is_builtin: 1, x: 1 } })}`)
+    expect(await bring()).toMatchObject({ status: 'imported', voice: { ...VOICE, id: 1, is_builtin: 0, npc_role: '' } })
+  })
 })
