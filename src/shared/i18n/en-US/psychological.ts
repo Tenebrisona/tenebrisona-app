@@ -65,7 +65,7 @@ export const psychological = {
   noTrack: 'None',
   trackMusic: 'Music',
   trackAmbience: 'Ambiences',
-  trackHint: 'With a track, testing a bout, a shock or a threshold changes it as in the session.',
+  trackHint: 'Bouts, shocks and thresholds change it as in the session.',
   thresholdTest: 'Hear the soundtrack at each threshold',
   'threshold.stressed': 'Shaken',
   'threshold.broken': 'Broken',

@@ -113,8 +113,8 @@ export const editor = {
   'shaping.telephone': 'Telefone de Arkham',
   'shaping.rlyeh': "Submerso em R'lyeh",
   'shaping.crypt': 'Cripta Abafada',
-  'shaping.hintEffect': 'Troca o filtro, a altura, as variações e as entradas e saídas. O lado e o disparo ficam como estão.',
-  'shaping.hintLoop': 'Troca o filtro, a altura e as entradas e saídas graduais. O lado fica como está.',
+  'shaping.hintEffect': 'Muda tudo abaixo, menos o lado e o jeito de disparar.',
+  'shaping.hintLoop': 'Muda tudo abaixo, menos o lado.',
   'shaping.panJitter': 'Variar o lado',
   'shaping.panUpTo': 'até {percent}'
 } as const

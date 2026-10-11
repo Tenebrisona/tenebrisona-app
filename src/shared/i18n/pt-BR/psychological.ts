@@ -62,7 +62,7 @@ export const psychological = {
   noTrack: 'Nenhuma',
   trackMusic: 'Músicas',
   trackAmbience: 'Ambientes',
-  trackHint: 'Com uma faixa, o teste de um surto, de um choque ou de um limiar mexe nela como na sessão.',
+  trackHint: 'Surtos, choques e limiares mexem nela como na sessão.',
   thresholdTest: 'Ouvir a trilha em cada limiar',
   'threshold.stressed': 'Abalado',
   'threshold.broken': 'Quebrado',
