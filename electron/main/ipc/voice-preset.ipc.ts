@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { app, ipcMain } from 'electron'
 import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
 import { NO_VOICE_TEXTS, QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES, VOICE_TEXT_IDS, VOICE_TEXTS } from '../../../src/shared/voice-presets.js'
-import type { CustomVoiceData, CustomVoicePreset, VoiceParamId } from '../../../src/shared/voice-presets.js'
+import type { CustomVoiceData, VoiceParamId } from '../../../src/shared/voice-presets.js'
 import type { VoiceImportResult } from '../../../src/shared/types/ipc.js'
 import { t } from '../../../src/shared/i18n/index.js'
 import { asFileName, choosePath, chooseSavePath } from './dialogs.js'
@@ -37,7 +37,7 @@ export const parseNewVoice = (value: unknown): CustomVoiceData =>
   parseVoice({ ...NO_VOICE_TEXTS, ...asRecord(value, 'voice preset') }, () => true) as CustomVoiceData
 
 /** What a voice is, without what belongs to this database. Always in the same order. */
-export function voiceData(voice: CustomVoicePreset): CustomVoiceData {
+export function voiceData(voice: CustomVoiceData): CustomVoiceData {
   const fields = ['name', 'quick_knobs', ...VOICE_TEXT_IDS, ...VOICE_PARAM_IDS] as const
   return Object.fromEntries(fields.map((field) => [field, voice[field]])) as unknown as CustomVoiceData
 }

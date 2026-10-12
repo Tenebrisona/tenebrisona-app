@@ -66,6 +66,15 @@ export interface PackImportResult {
   pack_name: string | null
   /** `isNew` is false when the file was already in the library: it keeps its cut, type and volume. */
   mapped: { slot_id: NativeSoundId; asset: Asset; isNew: boolean }[]
+  /** Every sound that the pack brought or uses, with the ones of `mapped`. */
+  assets: Asset[]
+  /** Slots with the sound of the app and the settings of the pack. */
+  adjusted: number
+  /** Bouts whose mix changed. */
+  bouts: number
+  /** Only the new ones, as the voices: what was already there does not repeat. */
+  stingers: number
+  voices: number
   /** In the order of the manifest. */
   refused: PackProblem[]
   /** The slots that still use the synthesizer after the import. */
@@ -76,6 +85,13 @@ export type VoiceImportResult =
   | { status: 'imported'; voice: CustomVoicePreset }
   | { status: 'canceled' }
   | { status: 'refused'; message: string }
+
+export type PackExportResult =
+  /** `missing` has the titles of the sounds that are not on the disk, and stayed out. */
+  | { status: 'exported'; folder: string; slots: number; bouts: number; stingers: number; voices: number; missing: string[] }
+  /** Everything is as it came. */
+  | { status: 'empty'; missing: string[] }
+  | { status: 'canceled' }
 
 export type AssetCover = Pick<Asset, 'cover_file' | 'cover_source' | 'cover_credit'>
 /** An image that a search found. The page never sees its address: it chooses by `id`. */
@@ -252,8 +268,12 @@ export interface TenebrisonaAPI {
   updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
   /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */
   resetNativeSounds: (slotIds: NativeSoundId | readonly NativeSoundId[] | 'all') => Promise<NativeSoundConfig[]>
-  /** Asks for the manifest of a pack and links its files. Null if the Keeper gave up. */
-  importNativeSoundPack: () => Promise<PackImportResult | null>
+
+  // Packs
+  /** Asks for a folder, and creates another one inside with what the Keeper changed in the effects, the voices and copies of the files. */
+  exportPack: () => Promise<PackExportResult>
+  /** Asks for the manifest of a pack, of version 1 or 2, and links its files. Null if the Keeper gave up. */
+  importPack: () => Promise<PackImportResult | null>
 
   // Psychological effects
   getPsychologicalConfig: () => Promise<PsychologicalConfig>

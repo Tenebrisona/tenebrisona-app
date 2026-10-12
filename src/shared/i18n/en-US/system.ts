@@ -49,5 +49,6 @@ export const system = {
   chooseVoice: 'Choose the file of a voice',
   voiceFilter: 'Tenebrisona voice',
   voiceRefused: 'This file is not a Tenebrisona voice, or it is damaged. Nothing was imported.',
-  voiceVersion: 'This voice is from a newer version of Tenebrisona. Update the app to import it.'
+  voiceVersion: 'This voice is from a newer version of Tenebrisona. Update the app to import it.',
+  choosePackFolder: 'Where should the pack folder be created?'
 } as const satisfies MessagesLike<typeof base>
