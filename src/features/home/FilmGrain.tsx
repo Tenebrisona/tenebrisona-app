@@ -24,8 +24,9 @@ function createTile(): HTMLCanvasElement {
 /**
  * The film of 1920 over the background of the menu, behind its letters and keys. The
  * grain is drawn once for each size of the window; what moves is the finished layer.
+ * Under a module it is hidden and stopped, and not removed: going back would draw it again.
  */
-export default function FilmGrain() {
+export default function FilmGrain({ isCovered }: { isCovered: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useLayoutEffect(() => {
@@ -45,7 +46,7 @@ export default function FilmGrain() {
   }, [])
 
   return (
-    <div className="film" aria-hidden="true">
+    <div className={`film ${isCovered ? 'is-covered' : ''}`} aria-hidden="true">
       <canvas ref={canvasRef} className="film-grain" />
       <div className="film-vignette" />
     </div>

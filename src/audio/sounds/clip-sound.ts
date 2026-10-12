@@ -9,6 +9,8 @@ export interface ClipOptions extends FiniteOptions {
   clip: AudioBuffer
   /** Repeats until it is stopped. */
   loop: boolean
+  /** Where a loop goes back to, in seconds. What comes before it plays once. */
+  loopStart?: number
   /** Time of the context. In the past, or left out, it plays now. */
   at?: number
   /** 1 is the speed of the file. */
@@ -16,10 +18,14 @@ export interface ClipOptions extends FiniteOptions {
 }
 
 /** Plays a decoded file as the synthesizers play: it ends and stops in the same way. */
-export function playClip(ctx: BaseAudioContext, destination: AudioNode, { clip, loop, at = 0, speed = 1, onEnded }: ClipOptions): SoundHandle {
+export function playClip(ctx: BaseAudioContext, destination: AudioNode, { clip, loop, loopStart = 0, at = 0, speed = 1, onEnded }: ClipOptions): SoundHandle {
   const source = ctx.createBufferSource()
   source.buffer = clip
   source.loop = loop
+  if (loopStart > 0) {
+    source.loopStart = loopStart
+    source.loopEnd = clip.duration
+  }
   source.playbackRate.value = speed
   const fade = ctx.createGain()
   source.connect(fade).connect(destination)

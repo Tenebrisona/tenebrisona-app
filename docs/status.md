@@ -95,7 +95,9 @@
 - [x] O console vai do menu para a barra e volta sem salto, sem selo aceso debaixo do cursor parado e sem anel de foco para quem usa o mouse; o olho só segue o que foi apontado (`e2e/console.e2e.mjs`)
 - [x] Telas internas com o acabamento da tela inicial: placas na barra de baixo, filetes, abas de índice e controles com luz e sombra discretas. O painel do Ao Vivo não mudou: nas capturas de 800x600, 1280x720 e 1920x1080, só o fio de luz de 1 px na moldura é novo
 - [x] Sons da interface também em abas, segmentos, voltar e modais
-- [x] Voltar ao menu não redesenha mais a sombra do letreiro: a pior parada caiu de cerca de 760 para 110 ms, a 1600x900, num Linux sem placa de vídeo (`e2e/console.e2e.mjs`). Falta conferir no Windows
+- [x] Voltar ao menu não redesenha mais a sombra do letreiro: a pior parada caiu de cerca de 760 para 110 ms, a 1600x900, num Linux sem placa de vídeo (`e2e/console.e2e.mjs`)
+- [x] Troca entre o menu e os módulos revista quadro a quadro: o arco do console se apaga sem engrossar, "Sair" não pisca, e placas e cantos não surgem mais de uma vez. O eclipse para durante a troca, e o letreiro não é mais recriado. No mesmo Linux, a ida passou de cerca de 30 para 65 quadros em 1,3 s, e a volta, de 13 para 23. Falta conferir a fluidez no Windows
+- [x] Os quatro selos do menu têm o mesmo aro, e o olho da abertura abre as duas pálpebras por igual
 
 ## Decisões
 
@@ -115,7 +117,16 @@
 - A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
 - O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa quase o mesmo num computador sem placa de vídeo, e ainda não foi medido na UHD 630.
 
+## Sons base
+
+- 18 dos 25 sons do app são gravações, em `resources/audio/native/`, fora do Git (`resources/audio/README.md`). Sem os arquivos, cada um volta ao sintetizador. Os outros 7 (choro, desmaio, fuga, mania, Abalo, Trauma e Tensão suspensa) não têm gravação e seguem sintetizados.
+- Nível III do Mito: saíram as batidas industriais, e a ambiência nova (`mythos.level3_ambience`) toma o lugar do drone. Ela pode ser desligada em Efeitos Nativos.
+- As gravações foram feitas e conferidas por medição (volume, picos e emendas). **Ninguém as ouviu ainda.**
+- Decodificadas, ocupam cerca de 150 MB de memória.
+
 ## Para você decidir
+
+- Os instaladores feitos pelo GitHub saem sem as gravações, como já acontece com a música do menu. Só o `dist:win` desta máquina as inclui.
 
 - O instalador não tem assinatura digital; exige comprar um certificado.
 - A música do menu entra no instalador feito nesta máquina. Dar o crédito não é ter a licença: antes de distribuir, é preciso a autorização de quem detém os direitos.

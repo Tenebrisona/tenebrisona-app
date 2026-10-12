@@ -45,8 +45,3 @@ export function degreePath(count: number, long: number, inner: number, outer: nu
   }
   return path
 }
-
-/** The tips of a star, the first one at the top. */
-export function starTips(points: number, radius: number): [number, number][] {
-  return Array.from({ length: points }, (_, i) => pointAt((i / points) * Math.PI * 2, radius))
-}

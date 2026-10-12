@@ -28,8 +28,7 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
   const filterId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
   const shadowRef = useRef<HTMLCanvasElement>(null);
-  const heatRef = useRef<HTMLSpanElement>(null);
-  const heatGlowRef = useRef<HTMLCanvasElement>(null);
+  const heatRef = useRef<HTMLCanvasElement>(null);
   const gleamRef = useRef<HTMLSpanElement>(null);
   const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
 
@@ -39,7 +38,7 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
     const gleam = gleamRef.current!;
     const heat = heatRef.current!;
     const displacement = displacementRef.current!;
-    let isSettled = false;
+    let isSettled = scene.frame.intro.title >= 1 && scene.frame.intro.gleam >= 1;
     let floating = 0;
     let cast = '';
 
@@ -52,7 +51,8 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
       if (eclipse !== cast) title.style.setProperty('--eclipse-light', (cast = eclipse));
 
       if (dt === 0) floating = 0;
-      if (isSettled && dt > 0) {
+      // Já ao voltar ao menu, antes da primeira pintura: mudar de tamanho depois redesenharia as letras
+      if (isSettled && !isReduced) {
         // Desenhado no dobro do tamanho e reduzido à metade, o texto continua nítido em posição fracionada e inclinado
         title.classList.add('is-afloat');
         floating = Math.min(1, floating + dt / FLOAT_EASE_IN_SECONDS);
@@ -82,7 +82,7 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
         gleam.style.opacity = gleam.style.backgroundPosition = '';
       }
     });
-  }, [scene, filterId]);
+  }, [scene, filterId, isReduced]);
 
   // Antes da primeira pintura, para o letreiro já voltar com a sombra
   useLayoutEffect(() => {
@@ -96,7 +96,7 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
       drawn = em;
       const { shadow, heat } = titleGlow({ text: TITLE, family: fontFamily, em, spacing: LETTER_SPACING });
       copyInto(shadowRef.current!, shadow);
-      copyInto(heatGlowRef.current!, heat);
+      copyInto(heatRef.current!, heat);
     };
     const { fontSize, fontFamily } = getComputedStyle(title);
     const font = `${fontSize} ${fontFamily}`;
@@ -161,9 +161,9 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
         {TITLE}
         <canvas ref={shadowRef} className="title-glow" />
       </span>
-      <span ref={heatRef} className="title-heat" aria-hidden="true">
+      <span className="title-heat" aria-hidden="true">
         {TITLE}
-        <canvas ref={heatGlowRef} className="title-glow" />
+        <canvas ref={heatRef} className="title-glow" />
       </span>
       <span className="title-ink" aria-hidden="true">{TITLE}</span>
       <span className="title-cast" aria-hidden="true">{TITLE}</span>

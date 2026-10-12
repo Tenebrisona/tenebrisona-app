@@ -301,6 +301,8 @@ export class FakeBuffer {
 export class FakeBufferSource extends FakeSource {
   buffer: FakeBuffer | null = null
   loop = false
+  loopStart = 0
+  loopEnd = 0
   readonly playbackRate: FakeParam
 
   constructor(ctx: FakeAudioContext, options: object = {}) {

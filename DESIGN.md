@@ -227,7 +227,7 @@ Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shar
 
 **A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde: uma fresta de luz, um olho que se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
 
-O olho do eclipse tem pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; e só um fio de reflexo na córnea, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: curvas que se movem e fazem sombra no globo, sem dobra nem contorno forte. Um anel preto, de corte nítido, segura a íris. A pele em volta é fosca e escura como a dos tentáculos: no corpo, só a íris brilha.
+O olho do eclipse tem pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; e só um fio de reflexo na córnea, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: abrem por igual, a partir de um fio de luz no meio da fresta, e nenhuma tem contorno, dobra nem sombra própria. Um anel preto, de corte nítido, segura a íris. A pele em volta é fosca e escura como a dos tentáculos: no corpo, só a íris brilha.
 
 Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se estica entre elas sem nenhum canto, e a mesma lâmpada sombreia tudo. A luz que escapa por trás segue esse contorno, com um fio aceso na borda.
 
@@ -242,12 +242,13 @@ Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se es
 
 - Adormecido, é todo de latão. Com o cursor, o foco, ligado ou aberto, as runas e o anel acendem, e as runas giram. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
 - Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
-- Investigações é a principal: o aro dela tem um segundo filete e quatro pontas, sem ser maior que os outros.
-- Os quatro ficam presos num arco graduado de latão, que some nas pontas. Uma sombra sem borda atrás deles garante a leitura do texto.
+- Os quatro selos têm o mesmo aro e ficam presos num arco graduado de latão, que some nas pontas. Ao abrir um módulo, o arco se apaga no mesmo tamanho: reduzido junto com os selos, os graus dele engrossariam. Uma sombra sem borda atrás deles garante a leitura do texto.
 - Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo. Só o Continuar não tem placa: o texto fica solto, com sombra.
 - O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
 **O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. As letras são só letras: o único olho da tela é o do eclipse. De tempos em tempos, um clarão passa pelas letras. A sombra e o calor em volta são desenhados uma vez por tamanho (`title-glow.ts`): borrões grandes em `text-shadow` param a tela a cada volta ao menu.
+
+**A troca de tela.** O que sai apaga em 0,2 s, e o que entra começa pouco antes do fim disso. Só mudam `opacity` e `transform`, sem borrão. O eclipse fica parado durante a troca e volta a se mover 0,6 s depois da volta ao menu. O letreiro, o grão e o selo "Sair" não saem da página: ficam escondidos, sem foco nem clique, porque recriá-los custa caro bem no meio do movimento.
 
 As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.

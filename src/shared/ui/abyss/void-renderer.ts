@@ -126,19 +126,14 @@ vec3 drawEye(vec2 q, float r) {
   color += uRim * vec3(1.0, 0.66, 0.34) * ember * (0.35 + 0.7 * threads) * (0.75 + 0.7 * uPulse) * limbal;
   color *= smoothstep(0.0, 0.05, slit) * (0.45 + 0.55 * smoothstep(0.0, 0.16, slit));
 
-  // The eyelids are not a circle until the eye is wide open, and the lower one moves less
+  // The eyelids are not a circle until the eye is wide open. Both move the same, and none stands out
   float side = clamp(1.0 - q.x * q.x, 0.0, 1.0);
-  float almond = mix(side, sqrt(side), uLid * uLid);
-  float top = almond * uLid;
-  float bottom = -almond * uLid * mix(0.72, 1.0, uLid * uLid);
+  float under = mix(side, sqrt(side), uLid * uLid) * uLid - abs(q.y);
   // They fade into the disc, softer as they open
   float soft = uPixel / FULL_R + 0.004 + 0.05 * uLid * (1.0 - uLid * uLid * 0.8);
-  float under = top - q.y;
-  float over = q.y - bottom;
-  float open = smoothstep(-soft, soft, under) * smoothstep(-soft, soft, over);
-  // The upper lid throws a curved shadow on the ball, and the lower one a thin one
-  float shade = mix(smoothstep(-0.02, 0.5, under), 1.0, 0.12 + 0.25 * uLid * uLid) * smoothstep(-0.05, 0.12, over);
-  color *= shade;
+  float open = smoothstep(-soft, soft, under);
+  // A thin shadow on the ball
+  color *= smoothstep(-0.05, 0.14, under);
 
   // Wet: only a thin curved thread on the cornea, which follows the look much less than the pupil does
   vec2 lamp = q - uGaze * 0.07;
@@ -146,9 +141,10 @@ vec3 drawEye(vec2 q, float r) {
   float wet = exp(-square((length(lamp) - 0.62) * 75.0)) * exp(-square(bow * 5.5));
   color += mix(uRim, vec3(1.0), 0.6) * wet * 0.55 * smoothstep(0.0, 0.12, under);
 
-  // The lids are the dark itself: no skin and no folds, only a trace of light on the upper edge while it is narrow
-  vec3 lids = uRim * exp(-abs(under) * 60.0) * 0.4 * smoothstep(1.0, 0.7, r) * side * (1.0 - smoothstep(0.1, 0.6, uLid));
-  return color * open + lids * smoothstep(0.0, 0.05, uLid);
+  // The lids are the dark itself: no skin, no folds and no edge. Barely open, the eye is a line of light in the
+  // middle of the gap, which gives way to the iris
+  vec3 gleam = mix(uRim, uGlow, 0.5) * exp(-abs(q.y) * 42.0) * side * side * (1.0 - smoothstep(0.07, 0.32, uLid));
+  return color * open + gleam * smoothstep(0.0, 0.06, uLid);
 }
 
 void main() {

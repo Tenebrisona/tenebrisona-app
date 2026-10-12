@@ -22,7 +22,7 @@ const setLevel = (level: MythosLevel) => scheduler.apply({ level, isVacuum: fals
 const volumeOf = (source: FakeSource) => levelBetween(source, audio.bus.sfxBus)
 
 describe('layers', () => {
-  it('has nothing at level 1, the drone at 2 and more on top of it at 3', () => {
+  it('has nothing at level 1, the drone at 2, and other layers in its place at 3', () => {
     setLevel(1)
     expect(audio.playingOn('sfxBus')).toEqual([])
     setLevel(2)
@@ -31,9 +31,10 @@ describe('layers', () => {
     expect(drone.length).toBeGreaterThan(0)
     setLevel(3)
     audio.advance(3)
-    const all = audio.playingOn('sfxBus')
-    expect(all).toEqual(expect.arrayContaining(drone))
-    expect(all.length).toBeGreaterThan(drone.length)
+    audio.advance(0.5)
+    const encounter = audio.playingOn('sfxBus')
+    expect(encounter.length).toBeGreaterThan(0)
+    expect(encounter.filter((source) => drone.includes(source))).toEqual([])
   })
 
   it('takes 3 seconds to go away, and then stops every source', () => {
@@ -72,20 +73,19 @@ describe('layers', () => {
 
   it('does not start the echo over when the level drops again', () => {
     setLevel(2)
-    audio.advance(1)
-    const drone = audio.playingOn('sfxBus')
     setLevel(3)
     audio.advance(4)
-    const encounter = () => audio.playingOn('sfxBus').filter((source) => !drone.includes(source))
-    const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-3)!
+    const encounter = audio.playingOn('sfxBus')
+    const layer = pathsBetween(encounter[0], audio.bus.sfxBus)[0].at(-3)!
     setLevel(2)
     audio.advance(2)
+    // Without the beats of the heart, that go on during the echo
+    const drone = audio.playingOn('sfxBus').filter((source) => !encounter.includes(source) && !Number.isFinite(source.endsAt))
     setLevel(1)
     audio.advance(0.7)
     expect(levelBetween(layer, audio.bus.sfxBus)).toBeCloseTo(0.1, 2)
     audio.advance(0.4)
-    expect(encounter()).toEqual([])
-    // The drone only began to fall with the second drop
+    // The encounter is over, and the drone only began to fall with the second drop
     expect(audio.playingOn('sfxBus')).toEqual(drone)
     audio.advance(2)
     expect(audio.playingOn('sfxBus')).toEqual([])
@@ -108,7 +108,7 @@ describe('only the layers of the level survive', () => {
     scheduler.apply(step === 'vacuum' ? { level: 3, isVacuum: true } : { level: step, isVacuum: false })
   /** The layers with a source alive. Each one has its own volume node, the last before the one they share. */
   const layers = () => new Set(audio.playingOn('sfxBus').map((source) => pathsBetween(source, audio.bus.sfxBus)[0].at(-3)))
-  const COUNT: Record<Step, number> = { 1: 0, 2: 1, 3: 3, vacuum: 0 }
+  const COUNT: Record<Step, number> = { 1: 0, 2: 1, 3: 2, vacuum: 0 }
   const hums = () => new Set(audio.playingOn('voiceBus').map((source) => pathsBetween(source, audio.bus.voiceBus)[0].at(-2))).size
 
   const expectOnly = (step: Step, path: string) => {

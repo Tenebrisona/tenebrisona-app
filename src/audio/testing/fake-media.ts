@@ -77,6 +77,8 @@ class FakeAudioElement extends EventTarget {
 /** The imported files, by asset id. Install it after `loadAudio`. */
 export class FakeLibrary {
   readonly files = new Map<number, FakeFile>()
+  /** The sounds that come with the app, by URL. */
+  readonly recordings = new Map<string, FakeFile>()
   /** Media elements that still hold a file. */
   readonly open = new Set<FakeAudioElement>()
   /** Ids in the order they were decoded. */
@@ -98,7 +100,7 @@ export class FakeLibrary {
   }
 
   async read(url: string): Promise<FakeFile> {
-    const file = this.files.get(parseAssetUrl(url) ?? 0)
+    const file = this.recordings.get(url) ?? this.files.get(parseAssetUrl(url) ?? 0)
     if (!file) throw new Error('missing file')
     await file.ready
     return file

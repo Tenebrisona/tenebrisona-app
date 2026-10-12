@@ -3,6 +3,7 @@
   position: absolute;
   z-index: 50;
   opacity: var(--console-in, 1);
+  animation: stage-arrive 260ms 180ms ease-out backwards;
 }
 
 .home-corner.is-top-right {
@@ -125,6 +126,7 @@
   }
 }
 
+:root[data-motion='reduced'] .home-corner,
 :root[data-motion='reduced'] .home-seal :is(.plaque, .plaque-label, .home-resume) {
   animation: none;
   transition: none;

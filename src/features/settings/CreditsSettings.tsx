@@ -10,9 +10,11 @@ import { creditsInUse } from './credits-in-use'
 export default function CreditsSettings() {
   useLocale()
   const configs = useNativeSoundsStore((s) => s.configs)
+  const recordings = useNativeSoundsStore((s) => s.recordings)
   const assets = useAudioStore((s) => s.assets)
   const [failedLink, setFailedLink] = useState(false)
-  const { packs, hasUncredited, hasSynthetic } = creditsInUse(configs, assets)
+  const { packs, recorded, hasUncredited, hasSynthetic } = creditsInUse(configs, assets, recordings)
+  const groups = recorded.length > 0 ? [{ name: t('credits.effectsRecorded'), authors: recorded }, ...packs] : packs
 
   const open = (link: keyof typeof EXTERNAL_LINKS) => {
     setFailedLink(false)
@@ -51,15 +53,15 @@ export default function CreditsSettings() {
         <div>
           <dt>{t('credits.effects')}</dt>
           <dd>
-            {packs.length === 0 && !hasUncredited && <p>{t('credits.effectsSynthetic')}</p>}
-            {packs.map(({ name, authors }) => (
+            {groups.length === 0 && !hasUncredited && <p>{t('credits.effectsSynthetic')}</p>}
+            {groups.map(({ name, authors }) => (
               <div key={name}>
                 {name}
                 <ul>{authors.map(({ author, license }) => <li key={`${author} ${license}`}>{t('credits.effectsBy', { author, license })}</li>)}</ul>
               </div>
             ))}
             {hasUncredited && <p>{t('credits.effectsOwn')}</p>}
-            {(packs.length > 0 || hasUncredited) && hasSynthetic && <p>{t('credits.effectsMixed')}</p>}
+            {(groups.length > 0 || hasUncredited) && hasSynthetic && <p>{t('credits.effectsMixed')}</p>}
           </dd>
         </div>
         <div>

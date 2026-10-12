@@ -10,7 +10,9 @@ import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
-import { assetUrl } from '../shared/local-audio'
+import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
+import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
+import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId } from '../shared/native-sounds'
 import { isTrimmed, resolveTrim } from '../shared/trim'
@@ -64,7 +66,24 @@ const soundKey = (asset: Asset) =>
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
 
+/** A recording of the app is treated as a file of the library, with an id that no file has. */
+const recordingOf = (id: NativeSoundId): Asset => ({
+  ...DEFAULT_ASSET_SOUND,
+  id: -1 - NATIVE_SOUND_IDS.indexOf(id), title: id, file_path: null, spotify_uri: null, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx',
+  volume: 1, start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, is_native_only: 1,
+  cover_file: null, cover_source: null, cover_credit: null
+})
+const isRecording = ({ id }: Asset) => id < 0
+/** Null for a file of the Keeper. */
+const slotRecordedIn = (asset: Asset): NativeSoundId | null => (isRecording(asset) ? NATIVE_SOUND_IDS[-1 - asset.id] : null)
+const loopStartOf = (asset: Asset): number | undefined => {
+  const slot = slotRecordedIn(asset)
+  return slot === null ? undefined : NATIVE_RECORDINGS[slot]?.loop_start
+}
+
 function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
+  // Its end already leads into the part that repeats
+  if (loopStartOf(asset) !== undefined) return file
   if (!isLoop && !isTrimmed(asset)) return file
   const { start, end } = resolveTrim(asset, file.duration)
   // A loop needs something before its start to lead into it, or any file would click when it repeats
@@ -73,17 +92,19 @@ function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
 }
 
 /**
- * NativeSounds — the sounds of the app, each one by its synthesizer or by a file of
- * the Keeper. The session modules say when a sound starts and stops; what it is made
+ * NativeSounds — the sounds of the app, each one by its recording, by its synthesizer
+ * when this copy of the app has no recording of it, or by a file of the Keeper. The session modules say when a sound starts and stops; what it is made
  * of comes from the configuration, and a change is heard at once in what is playing.
  *
- * Without a configuration, every slot is its synthesizer at the default volume.
+ * Without a configuration, every slot is the sound of the app at the default volume.
  */
 class NativeSoundsClass {
   private static instance: NativeSoundsClass
   private readonly slots = new Map<NativeSoundId, Slot>(
     NATIVE_SOUND_IDS.map((id) => [id, { config: defaultNativeSound(id), asset: null }])
   )
+  /** By slot, the ones that came with this copy of the app. */
+  private recordings: ReadonlyMap<NativeSoundId, Asset> = new Map()
   private readonly clips = { loop: new ClipCache(), once: new ClipCache(SHORT_CACHE_BYTES) }
   private readonly loading = new Map<string, Promise<AudioBuffer>>()
   /** By `clipKey`, so that another file has another chance. */
@@ -123,6 +144,13 @@ class NativeSoundsClass {
     void this.preload()
   }
 
+  /** The slots whose recording came with this copy of the app. */
+  setRecordings(ids: readonly NativeSoundId[]): void {
+    this.recordings = new Map(ids.map((id) => [id, recordingOf(id)]))
+    this.announce(ids)
+    void this.preload()
+  }
+
   param(id: NativeSoundId, name: string): number {
     return this.slots.get(id)!.config.dsp_params[name]
   }
@@ -131,10 +159,21 @@ class NativeSoundsClass {
     return this.slots.get(id)!.config
   }
 
-  /** The file of the slot, or null when it uses the synthesizer, by choice or because the file has a problem. */
+  /**
+   * What the slot plays: the file of the Keeper or, without one that can be used, the recording
+   * of the app. Null when it uses the synthesizer.
+   */
   fileOf(id: NativeSoundId): Asset | null {
     const { config, asset } = this.slots.get(id)!
-    return config.mode === 'custom' && asset && !this.problemOf(id) ? asset : null
+    if (config.mode === 'custom' && asset && !this.problemOf(id)) return asset
+    const recording = this.recordings.get(id)
+    return recording && !this.failed.has(clipKey(NATIVE_SOUND_RULES[id].isLoop, recording)) ? recording : null
+  }
+
+  /** Whether `fileOf` is the recording of the app, and not a file of the Keeper. */
+  playsRecording(id: NativeSoundId): boolean {
+    const file = this.fileOf(id)
+    return file !== null && isRecording(file)
   }
 
   /** The decoded file of the slot, or null while it is read. */
@@ -222,7 +261,7 @@ class NativeSoundsClass {
     const loading = this.loading.get(key) ?? this.read(asset, isLoop).then(
       (clip) => {
         // The asset may point to another file by now, and the cache only knows its id
-        if (![...this.slots.values()].some((slot) => slot.asset && fileKey(slot.asset) === file)) return clip
+        if (!isRecording(asset) && ![...this.slots.values()].some((slot) => slot.asset && fileKey(slot.asset) === file)) return clip
         const cache = this.cacheOf(id)
         cache.set(asset.id, asset, clip)
         // Measured now, and not when a scene starts it
@@ -233,9 +272,9 @@ class NativeSoundsClass {
       }
     ).catch(
       (error: unknown) => {
-        console.warn(`[NativeSounds] asset ${asset.id} cannot be used`, error)
+        console.warn(`[NativeSounds] ${slotRecordedIn(asset) ?? `asset ${asset.id}`} cannot be used`, error)
         this.failed.set(key, error instanceof EffectTooLongError ? 'too_long' : 'unreadable')
-        this.announce(NATIVE_SOUND_IDS.filter((other) => this.slots.get(other)!.asset?.id === asset.id))
+        this.announce(NATIVE_SOUND_IDS.filter((other) => other === slotRecordedIn(asset) || this.slots.get(other)!.asset?.id === asset.id))
         throw error
       }
     ).finally(() => this.loading.delete(key))
@@ -244,6 +283,8 @@ class NativeSoundsClass {
   }
 
   private async read(asset: Asset, isLoop: boolean): Promise<AudioBuffer> {
+    const slot = slotRecordedIn(asset)
+    if (slot !== null) return cut(await AudioEngine.decode(nativeRecordingUrl(slot), slot), asset, isLoop)
     await assertEffectLength(assetUrl(asset.id))
     return cut(await AudioEngine.decodeAsset(asset.id), asset, isLoop)
   }
@@ -347,7 +388,7 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
+      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, loopStart: loopStartOf(asset), onEnded }))
       return
     }
     const { turn } = this
