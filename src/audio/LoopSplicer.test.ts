@@ -91,6 +91,62 @@ describe('the clock', () => {
   })
 })
 
+describe('a first reading of the clocks that is wrong', () => {
+  /** The same loop with every reading right, and with the first one of each pass wrong until it is corrected. */
+  const hear = (file: Float32Array, error: number, first: Partial<PassOptions> = {}) => {
+    frame = 0
+    heard = []
+    splicer.handle({ type: 'reset', run: 1 })
+    const start = (input: number, changes: Partial<PassOptions> = {}) => {
+      const right = frame + 50
+      play(input, file, changes, { error })
+      run(3000)
+      splicer.handle({ type: 'arrival', input, frame: right })
+    }
+    start(0, first)
+    run(LENGTH - 8000)
+    start(1)
+    run(LENGTH - 3000)
+    start(0)
+    run(10_000)
+    // Up to where the first pass begins, a wrong reading may only change how much silence comes before it
+    return sound().slice(0, 2 * LENGTH + 4000)
+  }
+  const silent = counting(LENGTH).fill(0, 0, 700)
+
+  it.each([['early', 512], ['late', -512]])('does not put it in the joints, nor take sound from them: %s', (_, error) => {
+    expect(hear(counting(LENGTH), error)).toEqual(hear(counting(LENGTH), 0))
+    // The silence that the file does have stays as it is
+    expect(hear(silent, error)).toEqual(hear(silent, 0))
+  })
+
+  it('is corrected in the second pass when the first starts in the middle', () => {
+    const middle = { fromStart: false, tolerance: 1000 }
+    expect(hear(counting(LENGTH), 512, middle)).toEqual(hear(counting(LENGTH), 0, middle))
+  })
+
+  it('is corrected in a loop that is already held', () => {
+    const turns = [512, 0].map((error) => {
+      frame = 1024
+      events = []
+      splicer.handle({ type: 'reset', run: 1 })
+      const right = frame + 50
+      play(0, counting(2000), {}, { error })
+      run(5120)
+      expect(types()).toContain('held')
+      splicer.handle({ type: 'arrival', input: 0, frame: right })
+      run(4096)
+      heard = []
+      run(8192)
+      // From the end of a turn on, with the slope that hides the jump
+      const end = heard.findIndex((sample) => position(sample) === 1999)
+      return heard.slice(end, end + 6000)
+    })
+    expect(turns[0]).toHaveLength(6000)
+    expect(turns[0]).toEqual(turns[1])
+  })
+})
+
 describe('the joint', () => {
   it('starts the next pass on the sample after the last one, whenever its element started', () => {
     const file = counting(LENGTH)

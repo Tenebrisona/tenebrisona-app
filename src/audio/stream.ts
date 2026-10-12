@@ -34,6 +34,11 @@ const PREROLL = 0.1
 const PADDING = 256
 /** After a seek, MP3 and Vorbis are this many seconds ahead of the clock, at most. */
 const SEEK_ERROR = 0.05
+/** One reading of the clock of an element may be 10 ms wrong, so the start of a loop takes the middle one of these. */
+const CLOCK_READINGS = 9
+const READING_INTERVAL_MS = 50
+/** Fewer do not tell which one is wrong. */
+const MIN_READINGS = 3
 /** A shorter stop is an error of the clock. */
 const MIN_STALL = 0.02
 /** A start waits for about 0.05 s, and for more than 1 s when something else takes the whole computer. */
@@ -175,6 +180,25 @@ export async function streamAsset(
       once: !loops,
       speed
     })
+    if (loops && isFromStart) void correctArrival(input, preroll)
+  }
+
+  /** The splicer has until the next joint to know whether the file starts with silence. */
+  async function correctArrival(input: number, preroll: number): Promise<void> {
+    const pass = passes[input]
+    const { turn, arrival } = pass
+    const readings = [arrival]
+    while (readings.length < CLOCK_READINGS) {
+      await new Promise((resolve) => setTimeout(resolve, READING_INTERVAL_MS))
+      // After a stall, the splicer already has another arrival
+      if (signal.aborted || pass.turn !== turn || pass.isStalled || pass.arrival !== arrival) return
+      // A short loop is over before all the readings, and repeats what the splicer recorded
+      if (held || elements[input].paused) break
+      readings.push(arrivalOf(input))
+    }
+    if (readings.length < MIN_READINGS) return
+    pass.arrival = readings.sort((a, b) => a - b)[readings.length >> 1]
+    command(slot, { type: 'arrival', input, frame: pass.arrival - preroll })
   }
 
   const stopPass = (input: number) => Object.assign(passes[input], { isOn: false, isReady: false })
