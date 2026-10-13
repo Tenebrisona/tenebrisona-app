@@ -79,5 +79,14 @@ export const voiceStudio = {
   clean: 'Voz limpa',
   modulated: 'Modulada',
   input: 'Entrada',
-  output: 'Saída'
+  output: 'Saída',
+  'group.acting': 'Interpretação',
+  'text.npc_role': 'NPC / Entidade',
+  'text.campaign_hint': 'Campanha',
+  'text.acting_notes': 'Notas de interpretação',
+  importVoice: 'Importar voz',
+  exportVoice: 'Exportar',
+  exported: 'Voz salva em {path}',
+  exportFailed: 'Não foi possível exportar a voz. Tente de novo.',
+  importFailed: 'Não foi possível importar a voz. Tente de novo.'
 } as const

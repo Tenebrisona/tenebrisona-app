@@ -82,5 +82,14 @@ export const voiceStudio = {
   clean: 'Clean voice',
   modulated: 'Modulated',
   input: 'Input',
-  output: 'Output'
+  output: 'Output',
+  'group.acting': 'Acting',
+  'text.npc_role': 'NPC / Entity',
+  'text.campaign_hint': 'Campaign',
+  'text.acting_notes': 'Acting notes',
+  importVoice: 'Import voice',
+  exportVoice: 'Export',
+  exported: 'Voice saved to {path}',
+  exportFailed: 'Could not export the voice. Try again.',
+  importFailed: 'Could not import the voice. Try again.'
 } as const satisfies MessagesLike<typeof base>

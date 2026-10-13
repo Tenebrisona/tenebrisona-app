@@ -1,15 +1,23 @@
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, beforeEach, expect, it, vi } from 'vitest'
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }))
 vi.mock('child_process', () => ({ spawn }))
 vi.mock('electron', () => ({ app: { getPath: () => 'data' } }))
 const { DownloaderService } = await import('./downloader.service.js')
 
+const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'tenebrisona-download-')))
+afterAll(() => rmSync(dir, { recursive: true, force: true }))
+const path = join(dir, 'Órgão da igreja [abc-123].mp3')
+writeFileSync(path, 'x')
+
 let child: EventEmitter & { stdout: PassThrough }
 beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
   spawn.mockReset().mockImplementation(() => {
     child = Object.assign(new EventEmitter(), { stdout: new PassThrough() })
     return child
@@ -22,6 +30,12 @@ function finish(pieces: Buffer[], code = 0): void {
   for (const piece of pieces) child.stdout.write(piece)
   child.stdout.end()
 }
+async function argsFor(uri: string): Promise<string[]> {
+  const download = DownloaderService.download(uri)
+  finish([])
+  await download
+  return spawn.mock.lastCall![1]
+}
 
 it('runs nothing for an address that is not of the web', async () => {
   for (const uri of ['--exec=calc', 'file:///etc/passwd', 'javascript:1', 'x', '']) {
@@ -31,49 +45,44 @@ it('runs nothing for an address that is not of the web', async () => {
 })
 
 it('gives the address to yt-dlp as the last argument, after the end of the options', async () => {
-  const download = DownloaderService.download('https://example.com/?a=1&b=$(calc)')
-  finish([Buffer.from('x.mp3\n')])
-  await download
-  const [, args, options] = spawn.mock.lastCall!
+  const args = await argsFor('https://example.com/?a=1&b=$(calc)')
   expect(args.slice(-2)).toEqual(['--', 'https://example.com/?a=1&b=$(calc)'])
-  expect(options.shell).toBeFalsy()
+  expect(spawn.mock.lastCall![2].shell).toBeFalsy()
 })
 
-it('asks for one video even when the address is inside a list', async () => {
-  const download = DownloaderService.download('https://example.com/watch?v=1&list=2')
-  finish([Buffer.from('x.mp3\n')])
-  await download
-  const args: string[] = spawn.mock.lastCall![1]
-  expect(args).toContain('--no-playlist')
-  expect(args.indexOf('--no-playlist')).toBeLessThan(args.indexOf('--'))
-})
-
-it('asks yt-dlp to write in UTF-8, which is not what a pipe gets on Windows', async () => {
-  const download = DownloaderService.download('https://example.com/som')
-  finish([Buffer.from('x.mp3\n')])
-  await download
-  const args: string[] = spawn.mock.lastCall![1]
-  const at = args.indexOf('--encoding')
-  expect(at).toBeGreaterThanOrEqual(0)
-  expect(at).toBeLessThan(args.indexOf('--'))
-  expect(args[at + 1]).toBe('utf-8')
+it('asks for one video, with its image, and for a text in UTF-8, which is not what a pipe gets on Windows', async () => {
+  const args = await argsFor('https://example.com/watch?v=1&list=2')
+  const options = args.slice(0, args.indexOf('--'))
+  for (const option of ['--no-playlist', '--write-thumbnail', '--ignore-errors']) expect(options).toContain(option)
+  expect(options[options.indexOf('--encoding') + 1]).toBe('utf-8')
+  expect(options[options.indexOf('--convert-thumbnails') + 1]).toBe('jpg')
 })
 
 it('reads the whole path wherever the output is cut', async () => {
-  const path = join('data', 'downloads', 'Órgão da igreja.mp3')
-  const output = Buffer.from(`${path}\r\n`)
+  const output = Buffer.from(`${path}\r\n12.5\r\n`)
   for (let cut = 0; cut <= output.length; cut++) {
     const download = DownloaderService.download('https://example.com/som')
     finish([output.subarray(0, cut), output.subarray(cut)])
-    expect(await download).toEqual({ filePath: path, title: 'Órgão da igreja.mp3' })
+    expect(await download).toEqual({ status: 'downloaded', filePath: path, title: 'Órgão da igreja', duration_ms: 12_500 })
   }
 })
 
-it('reports a download that failed and a yt-dlp that is not installed', async () => {
-  const failed = DownloaderService.download('https://example.com/som')
-  finish([], 1)
-  await expect(failed).rejects.toThrow('code 1')
+it('keeps the sound when only something else failed, as the cover without ffmpeg', async () => {
+  const download = DownloaderService.download('https://example.com/som')
+  finish([Buffer.from(`${path}\nNA\n`)], 1)
+  expect(await download).toMatchObject({ status: 'downloaded', filePath: path, duration_ms: null })
+})
+
+it('tells a download that failed from a yt-dlp that is not installed', async () => {
+  for (const [output, code] of [['', 1], ['', 0], [`${join(dir, 'gone.mp3')}\n1\n`, 0], ['relative.mp3\n1\n', 0]] as const) {
+    const failed = DownloaderService.download('https://example.com/som')
+    finish([Buffer.from(output)], code)
+    expect(await failed).toEqual({ status: 'failed' })
+  }
   const missing = DownloaderService.download('https://example.com/som')
-  child.emit('error', new Error('spawn yt-dlp ENOENT'))
-  await expect(missing).rejects.toThrow('ENOENT')
+  child.emit('error', Object.assign(new Error('spawn yt-dlp ENOENT'), { code: 'ENOENT' }))
+  expect(await missing).toEqual({ status: 'missing_tool' })
+  const broken = DownloaderService.download('https://example.com/som')
+  child.emit('error', Object.assign(new Error('spawn yt-dlp EACCES'), { code: 'EACCES' }))
+  expect(await broken).toEqual({ status: 'failed' })
 })

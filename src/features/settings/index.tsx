@@ -1,6 +1,7 @@
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { DatabaseFailure } from '../../shared/types/ipc'
+import CoverKeySettings from './CoverKeySettings'
 import CreditsSettings from './CreditsSettings'
 import Diagnostics from './Diagnostics'
 import LanguageSettings from './LanguageSettings'
@@ -28,6 +29,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
           <SoundSettings hasMenuMusic={hasMenuMusic} />
           <VoiceDuckingSettings />
           <LibrarySettings />
+          <CoverKeySettings />
           <LanguageSettings />
           <MotionSettings />
           <Diagnostics databaseFailure={databaseFailure} />

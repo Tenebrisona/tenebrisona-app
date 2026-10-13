@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { areCompatible, findCompatibleMusic, harmonyLabel, keyLabel, MUSICAL_KEYS, relateKeys, tempoDistance } from './harmony'
+import { areCompatible, findCompatibleMusic, harmonyLabel, keyLabel, MUSICAL_KEYS, parseMusicalKey, relateKeys, tempoDistance } from './harmony'
 import type { MusicalKey } from './harmony'
 import type { Asset } from './types/investigation.types'
 import { NEW_ASSET } from './testing/new-asset'
 
 describe('keys', () => {
+  it.each([
+    ['C', 'C'], ['Am', 'Am'], ['A minor', 'Am'], ['Amin', 'Am'], ['F# maj', 'F#'], ['Gb', 'F#'], ['D#', 'Eb'], ['C#', 'Db'], ['Cb', 'B'], ['B#', 'C'], ['Dbm', 'C#m'],
+    ['A♭ minor', 'G#m'], ['E flat major', 'Eb'], ['AM', 'A'], ['8A', 'Am'], ['8B', 'C'], ['08b', 'C'], ['9B', 'G'], ['1A', 'G#m'], ['12B', 'E'], ['5A', 'Cm']
+  ])('reads %s as %s', (text, key) => expect(parseMusicalKey(text)).toBe(key))
+
+  it.each(['', 'o', 'H', '13A', '0A', 'a', 'Amazing', 'C##', 'All', '8C'])('does not read "%s"', (text) => expect(parseMusicalKey(text)).toBeNull())
+
   it('has a different name for each of the 24', () => {
     expect(new Set(MUSICAL_KEYS.map(keyLabel)).size).toBe(24)
     expect(keyLabel('Am')).toBe('Lá menor')

@@ -3,10 +3,11 @@ import { NativeSounds } from '../audio/NativeSounds'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
-import type { PackImportResult } from '../shared/types/ipc'
+import type { PackExportResult, PackImportResult } from '../shared/types/ipc'
 import { useAudioStore } from './audio.store'
 // The app only opens this store, and both read their configuration with the library
-import './psychological.store'
+import { usePsychologicalStore } from './psychological.store'
+import { useVoicesStore } from './voices.store'
 
 interface NativeSoundsState {
   /** Every slot, in the order of the screens. */
@@ -17,6 +18,7 @@ interface NativeSoundsState {
   /** Heard at once. If it cannot be saved, goes back to what is saved, and rejects. */
   update: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
   reset: (ids: NativeSoundId | readonly NativeSoundId[]) => Promise<void>
+  exportPack: () => Promise<PackExportResult>
   /** Null if the Keeper gave up. */
   importPack: () => Promise<PackImportResult | null>
 }
@@ -30,10 +32,10 @@ const merge = (config: NativeSoundConfig, change: NativeSoundUpdate): NativeSoun
 }
 
 /** Adds what is new, and brings the credit and the file of what was already there. */
-function addToLibrary(mapped: PackImportResult['mapped']): void {
+function addToLibrary(brought: readonly Asset[]): void {
   const { assets, addAsset, updateAsset } = useAudioStore.getState()
   const known = new Set(assets.map(({ id }) => id))
-  for (const { asset } of mapped) {
+  for (const asset of brought) {
     // One file may be in two slots
     if (!known.has(asset.id)) addAsset(asset)
     else updateAsset(asset.id, { credit: asset.credit, file_path: asset.file_path, file_size: asset.file_size, missing_flag: asset.missing_flag, is_native_only: asset.is_native_only })
@@ -81,11 +83,18 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
       }))
     },
 
+    exportPack: async () => {
+      // A voice is saved a moment after it changes
+      await useVoicesStore.getState().flush()
+      return window.api.exportPack()
+    },
+
     importPack: async () => {
-      const result = await window.api.importNativeSoundPack()
+      const result = await window.api.importPack()
       if (!result) return null
-      addToLibrary(result.mapped)
-      await get().load()
+      // First: the pools drop the files that are not in the library
+      addToLibrary(result.assets)
+      await Promise.all([get().load(), usePsychologicalStore.getState().load(), useVoicesStore.getState().load()])
       return result
     }
   }

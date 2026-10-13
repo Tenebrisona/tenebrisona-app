@@ -1,38 +1,67 @@
 import { stat } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { app, ipcMain } from 'electron'
 import { queueMissingCovers, queueNewCover } from '../../services/cover-art.service.js'
+import { NO_METADATA, readEmbeddedMetadata } from '../../services/embedded-metadata.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
 import {
   checkLibraryFiles, discardFreshCopies, findByName, nameKey, prepareFile
 } from '../../services/library-files.service.js'
 import type { FoundFile } from '../../services/library-files.service.js'
+import { MEASURE_RANGES } from '../../../src/shared/asset-metadata.js'
+import { classifySound } from '../../../src/shared/classify-sound.js'
 import { AUDIO_MIME_TYPES } from '../../../src/shared/local-audio.js'
 import { ASSET_TYPES } from '../../../src/shared/types/investigation.types.js'
 import type { Asset } from '../../../src/shared/types/investigation.types.js'
 import type { ImportResult, RelinkFolderResult, RelinkResult, UnresolvedReason } from '../../../src/shared/types/ipc.js'
 import { choosePath } from './dialogs.js'
 import { readSettings } from './settings.ipc.js'
-import { asBoolean, asId, asOneOf, asRecord, asText } from './validate.js'
+import { asBoolean, asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
 import { t } from '../../../src/shared/i18n/index.js'
 
 export const libraryFolder = (): string => join(app.getPath('userData'), 'library')
 
 const audioFilter = () => ({ name: t('system.audioFilter'), extensions: Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1)) })
 
+/** Some programs write it in every file. The name of the file says more. */
+const GENERIC_TITLE = /^(?:untitled|unknown|desconhecid[oa]|(?:audio )?(?:track|faixa))[\s\d#._-]*$/i
+
 async function importAsset(value: unknown): Promise<ImportResult> {
   const data = asRecord(value, 'asset')
   const title = asText(data.title, 'title')
-  const type = asOneOf(data.type, 'type', ASSET_TYPES)
+  const chosen = asOneOf(data.type, 'type', [...ASSET_TYPES, 'auto'])
+  const duration_ms = data.duration_ms === undefined || data.duration_ms === null
+    ? null : asInteger(data.duration_ms, 'duration_ms', MEASURE_RANGES.duration_ms.min, MEASURE_RANGES.duration_ms.max)
   const isNativeOnly = data.native_only !== undefined && asBoolean(data.native_only, 'native_only')
   const original = await resolveAudioFile(data.file_path)
+  const metadata = await readEmbeddedMetadata(original).catch((error) => {
+    console.error('Could not read what a file says of itself', error)
+    return NO_METADATA
+  })
+  const { artist, album } = metadata
+  const type = chosen !== 'auto' ? chosen
+    : classifySound({ duration_ms, name: `${metadata.title ?? ''} ${basename(original)}`, folder: dirname(original), artist, album })
   const file = await prepareFile(original, { folder: libraryFolder(), copy: readSettings().copyImportsToLibrary })
   try {
     // No await from here on, so that two imports of the same file cannot both pass
     const existing = AssetRepo.getByPath(file.path)
-    if (!existing) return { asset: AssetRepo.create({ title, type, file_path: file.path, file_size: file.size, is_native_only: isNativeOnly ? 1 : 0, original_filename: basename(original) }), isNew: true }
-    if (!isNativeOnly) AssetRepo.addToLibrary(existing.id)
+    if (!existing) {
+      const asset = AssetRepo.transaction(() => {
+        const { id } = AssetRepo.create({
+          title: isNativeOnly || !metadata.title || GENERIC_TITLE.test(metadata.title) ? title : metadata.title, type,
+          file_path: file.path, file_size: file.size, is_native_only: isNativeOnly ? 1 : 0, original_filename: basename(original)
+        })
+        AssetRepo.update(id, { artist, album, bpm: metadata.bpm, key: metadata.key, duration_ms })
+        return AssetRepo.getById(id)!
+      })
+      return { asset, isNew: true }
+    }
+    if (!isNativeOnly) {
+      // Until now it had the type that its slot asked for, and not one that the Keeper chose
+      if (existing.is_native_only === 1) AssetRepo.update(existing.id, { type })
+      AssetRepo.addToLibrary(existing.id)
+    }
     AssetRepo.saveFileChecks([{ id: existing.id, file_path: existing.file_path!, size: file.size }])
     return { asset: AssetRepo.getById(existing.id)!, isNew: false }
   } catch (error) {

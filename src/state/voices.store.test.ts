@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { CustomVoicePreset } from '../shared/voice-presets'
 
-const api = { getVoicePresets: vi.fn(), createVoicePreset: vi.fn(), updateVoicePreset: vi.fn(), deleteVoicePreset: vi.fn() }
+const api = { getVoicePresets: vi.fn(), createVoicePreset: vi.fn(), updateVoicePreset: vi.fn(), deleteVoicePreset: vi.fn(), exportVoicePreset: vi.fn(), importVoicePreset: vi.fn() }
 let store: typeof import('./voices.store').useVoicesStore
 
 const voice = (id: number, change: object = {}) => ({
@@ -80,4 +80,22 @@ it('keeps the voices it has when they cannot be read again', async () => {
   await store.getState().load()
   expect(store.getState().status).toBe('error')
   expect(names()).toEqual(['Voz 1', 'Voz 2'])
+})
+
+it('exports what is saved, and never an old version of the voice', async () => {
+  api.exportVoicePreset.mockResolvedValue('/voz.json')
+  store.getState().change(1, { npc_role: 'Dagon' })
+  expect(await store.getState().exportVoice(1)).toBe('/voz.json')
+  expect(api.updateVoicePreset.mock.invocationCallOrder[0]).toBeLessThan(api.exportVoicePreset.mock.invocationCallOrder[0])
+  api.updateVoicePreset.mockRejectedValueOnce(new Error('disk'))
+  store.getState().change(1, { npc_role: 'Hydra' })
+  await expect(store.getState().exportVoice(1)).rejects.toThrow()
+  expect(api.exportVoicePreset).toHaveBeenCalledTimes(1)
+})
+
+it('puts an imported voice in the list', async () => {
+  api.importVoicePreset.mockResolvedValueOnce({ status: 'imported', voice: voice(3) }).mockResolvedValueOnce({ status: 'refused', message: 'x' })
+  await store.getState().importVoice()
+  expect(await store.getState().importVoice()).toEqual({ status: 'refused', message: 'x' })
+  expect(names()).toEqual(['Voz 1', 'Voz 2', 'Voz 3'])
 })

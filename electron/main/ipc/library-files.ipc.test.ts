@@ -64,6 +64,44 @@ it('keeps the sounds of the app apart, until the Keeper brings one to the librar
   expect((await bring(mine, true)).asset.is_native_only).toBe(0)
 })
 
+describe('what a file says of itself', () => {
+  const u32 = (value: number) => Buffer.from([value >>> 24, (value >> 16) & 255, (value >> 8) & 255, value & 255])
+  const mp3 = (frames: Record<string, string>) => {
+    const body = Buffer.concat(Object.entries(frames).map(([id, text]) => Buffer.concat([Buffer.from(id), u32(text.length + 1), Buffer.from([0, 0, 0]), Buffer.from(text, 'latin1')])))
+    return Buffer.concat([Buffer.from('ID3\x03\0\0'), Buffer.from([0, 0, body.length >> 7, body.length & 127]), body, Buffer.from('sound')])
+  }
+  const bring = (file: string, more = {}) =>
+    invoke('asset:import', { title: 'arquivo_01', type: 'auto', file_path: join(dir, file), duration_ms: 200_000, ...more }) as Promise<ImportResult>
+  const put = (name: string, frames: Record<string, string>) => {
+    write(name, '')
+    writeFileSync(join(dir, name), mp3(frames))
+    return name
+  }
+  const tags = { TIT2: 'Noturno', TPE1: 'Ana', TALB: 'Noite', TBPM: '92.5', TKEY: 'Dbm' }
+
+  it('is saved with a new sound, and says what it is', async () => {
+    expect((await bring(put('a.mp3', tags))).asset).toMatchObject({
+      title: 'Noturno', type: 'music', artist: 'Ana', album: 'Noite', bpm: 92.5, key: 'C#m', duration_ms: 200_000, original_filename: 'a.mp3'
+    })
+    expect((await bring(put('Chuva.mp3', {}))).asset).toMatchObject({ title: 'arquivo_01', type: 'ambience', artist: null, bpm: null, key: null })
+    expect((await bring(put('Porta.mp3', { TIT2: 'Track 03' }), { duration_ms: 2000 })).asset).toMatchObject({ title: 'arquivo_01', type: 'sfx' })
+    expect((await bring(put('voz.mp3', {}), { duration_ms: null })).asset.type).toBe('music')
+  })
+
+  it('does not rename a sound of the app, or one that was already in the library', async () => {
+    const file = put('a.mp3', tags)
+    const native = await bring(file, { native_only: true, type: 'sfx' })
+    expect(native.asset).toMatchObject({ title: 'arquivo_01', type: 'sfx' })
+    expect((await bring(file)).asset).toMatchObject({ title: 'arquivo_01', type: 'music', is_native_only: 0 })
+    await bring(file, { type: 'voice' })
+    expect(AssetRepo.getById(native.asset.id)!.type).toBe('music')
+  })
+
+  it('refuses a duration that is not one', async () => {
+    for (const duration_ms of [-1, 1.5, '3', 1e12]) await expect(bring(put('a.mp3', {}), { duration_ms })).rejects.toThrow('duration_ms')
+  })
+})
+
 describe('asset:import', () => {
   it('refuses an import without a valid title, type or path', async () => {
     const valid = { title: 'x', type: 'sfx', file_path: '/x.mp3' }
