@@ -3,6 +3,7 @@ import type { Asset } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import AssetUsageList from './AssetUsageList'
 import { describeLosses } from './sounds'
 
 type RemoveAssetModalProps = {
@@ -34,6 +35,7 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
         <p>
           <strong>{asset.title}</strong> {t(isInLibrary ? 'library.removeBody' : 'library.removeEffectBody')}
         </p>
+        <AssetUsageList assetId={asset.id} />
         {losses.length > 0 && <p>{t('library.removeLosses', { losses: losses.join(', ') })}</p>}
         <p className="hint">
           {asset.missing_flag === 1

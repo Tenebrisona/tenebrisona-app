@@ -1,0 +1,98 @@
+/* The bar of the selection, and the dialogs of many sounds and of the collections */
+.library-body > .batch-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--frame-line);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+
+.batch-count {
+  margin: 0;
+}
+
+.batch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.batch-actions button:not(.is-icon) {
+  padding-inline: var(--space-2);
+}
+
+.batch-note {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: var(--text-s);
+}
+
+.batch-note p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.batch-note.is-error p {
+  color: var(--danger-text);
+}
+
+.batch-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.batch-form .is-wide {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.batch-remove,
+.collection-manager {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.batch-remove p,
+.collection-manager p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.modal:has(.collection-manager) {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.collection-manager ul {
+  max-height: 40vh;
+  margin: 0;
+  padding: var(--space-1);
+  overflow-y: auto;
+  list-style: none;
+}
+
+.collection-manager li {
+  padding-block: var(--space-2);
+  border-top: 1px solid var(--line-soft);
+}
+
+.collection-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.collection-form .field {
+  flex: 1 1 10rem;
+}
+
+.collection-form select {
+  width: 100%;
+}

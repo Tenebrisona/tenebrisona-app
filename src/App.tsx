@@ -29,6 +29,7 @@ import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
+import { StingerPools } from './audio/StingerPools.ts';
 import { VoiceDucking } from './audio/VoiceDucking.ts';
 import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.store.ts';
 import { VoiceModulator } from './audio/VoiceModulator.ts';
@@ -89,6 +90,7 @@ function App() {
   const hasGrain = useMenuStore((s) => s.analogGrainEnabled);
   const isSoundMissing = useAudioStore((s) => s.assets.some(({ missing_flag }) => missing_flag === 1));
   const hasNativeProblem = useSyncExternalStore(NativeSounds.subscribeProblems, () => NativeSounds.getProblems().size > 0);
+  const hasStingerProblem = useSyncExternalStore(StingerPools.subscribeProblems, () => StingerPools.getProblems().size > 0);
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
@@ -260,7 +262,7 @@ function App() {
       icon: <GiEvilBook />,
       iconEffect: 'cover',
       label: t('home.library'),
-      alert: isSoundMissing ? t('home.libraryMissing') : hasNativeProblem ? t('home.libraryProblem') : null,
+      alert: isSoundMissing ? t('home.libraryMissing') : hasNativeProblem || hasStingerProblem ? t('home.libraryProblem') : null,
       onClick: () => openModule('library'),
     },
     {
