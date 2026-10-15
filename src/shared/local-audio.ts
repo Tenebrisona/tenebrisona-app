@@ -1,3 +1,6 @@
+import { isNativeSoundId } from './native-sounds.js'
+import type { NativeSoundId } from './native-sounds.js'
+
 /** Accepted local audio formats, by lowercase extension. */
 export const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
   '.mp3': 'audio/mpeg',
@@ -14,6 +17,7 @@ export const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
 export const ASSET_SCHEME = 'tenebris-asset'
 const ASSET_HOST = 'asset'
 const COVER_HOST = 'cover'
+const NATIVE_HOST = 'native'
 /** Answers only if `hasMenuMusic` is true. */
 export const MENU_MUSIC_URL = `${ASSET_SCHEME}://theme/menu`
 
@@ -25,6 +29,14 @@ export function assetUrl(id: number): string {
 /** The version is the name of the image, so that a new one is not taken for the old one. */
 export function coverUrl(id: number, version: string): string {
   return `${ASSET_SCHEME}://${COVER_HOST}/${id}?v=${encodeURIComponent(version)}`
+}
+
+/** Answers only for the slots of `getNativeRecordings`. */
+export const nativeRecordingUrl = (id: NativeSoundId): string => `${ASSET_SCHEME}://${NATIVE_HOST}/${id}`
+
+export function parseNativeRecordingUrl(url: string): NativeSoundId | null {
+  const id = url.slice(`${ASSET_SCHEME}://${NATIVE_HOST}/`.length)
+  return isNativeSoundId(id) && url === nativeRecordingUrl(id) ? id : null
 }
 
 export const parseAssetUrl = (url: string): number | null => parseId(url, ASSET_HOST)

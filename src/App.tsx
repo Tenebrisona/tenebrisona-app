@@ -252,7 +252,6 @@ function App() {
       aura: MOODS.investigations,
       icon: <GiMagnifyingGlass />,
       iconEffect: 'lens',
-      isLead: true,
       label: t('home.investigations'),
       onClick: () => openModule('investigations'),
     },
@@ -333,7 +332,7 @@ function App() {
       onDrop={(e) => e.preventDefault()}
     >
       <Abyss scene={scene} isCovered={!isMainMenu} onEngineChange={setEngine} />
-      {isMainMenu && hasGrain && <FilmGrain />}
+      {hasGrain && <FilmGrain isCovered={!isMainMenu} />}
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 
       {databaseFailure && (
@@ -361,21 +360,29 @@ function App() {
       )}
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
-      <AnimatePresence>
-        {isMainMenu && (
-          <motion.main
-            key="title"
-            className="home-title"
-            // A primeira entrada é da abertura; nas voltas, o título emerge da névoa em meio segundo
-            initial={isIntroPlaying ? false : { opacity: 0, scale: 0.94, filter: 'blur(14px)' }}
-            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
-            exit={{ opacity: 0, scale: 0.9, filter: 'blur(14px)' }}
-            transition={{ duration: isReduced ? 0 : 0.55, ease: [0.3, 0, 0.2, 1] }}
-          >
-            <TitleLogo scene={scene} isReduced={isReduced} />
-          </motion.main>
-        )}
-      </AnimatePresence>
+      {/* O letreiro só se esconde: criado de novo a cada volta, ele seria desenhado bem no meio da troca.
+          `transform` inteiro, e não `scale`: só assim quem anima é o compositor, sem redesenhar a cada quadro */}
+      <motion.main
+        className="home-title"
+        inert={!isMainMenu}
+        // A primeira entrada é da abertura
+        initial={false}
+        animate={isMainMenu
+          ? {
+              visibility: 'visible',
+              opacity: 1,
+              transform: 'scale(1)',
+              transition: { duration: isReduced ? 0 : 0.45, delay: isReduced ? 0 : 0.14, ease: [0.2, 0.7, 0.2, 1], visibility: { duration: 0 } },
+            }
+          : {
+              opacity: 0,
+              transform: 'scale(0.95)',
+              transition: { duration: isReduced ? 0 : 0.2, ease: 'easeOut' },
+              transitionEnd: { visibility: 'hidden' },
+            }}
+      >
+        <TitleLogo scene={scene} isReduced={isReduced} />
+      </motion.main>
       
       {/* --- HUD DO MÓDULO --- */}
       <AnimatePresence>
@@ -383,9 +390,13 @@ function App() {
           <motion.div
             key="module"
             className="module-frame"
-            initial={{ opacity: 0, y: 28, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: isReduced ? 0 : 0.45, delay: isReduced ? 0 : 0.18, ease: [0.2, 0.7, 0.2, 1] } }}
-            exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: isReduced ? 0 : 0.25, ease: 'easeIn' } }}
+            initial={{ opacity: 0, transform: 'translateY(28px) scale(0.97)' }}
+            animate={{
+              opacity: 1,
+              transform: 'translateY(0px) scale(1)',
+              transition: { duration: isReduced ? 0 : 0.36, delay: isReduced ? 0 : 0.14, ease: [0.2, 0.7, 0.2, 1] },
+            }}
+            exit={{ opacity: 0, transform: 'translateY(20px) scale(0.98)', transition: { duration: isReduced ? 0 : 0.2, ease: 'easeIn' } }}
           >
             <main ref={panelRef} className="module-panel" tabIndex={-1}>
               {activeModule === 'investigations' && (activeInvestigation ? (

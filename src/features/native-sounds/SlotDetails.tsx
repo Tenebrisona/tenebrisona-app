@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PiFolderOpenFill, PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
 import type { Asset } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
+import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import { useLocale } from '../../shared/i18n/use-locale'
 import Credit from './Credit'
 import FileOptions from './FileOptions'
@@ -29,7 +30,9 @@ export default function SlotDetails({ slot, config, files, file, fileActions, is
   // Under the last visible row, it would open out of sight
   useEffect(() => revealRow(panel.current), [])
   const isCustom = config.mode === 'custom' || isChoosing
-  const shown = config.mode === 'custom' ? params.filter(({ worksWithFile }) => worksWithFile) : params
+  const isRecorded = useNativeSoundsStore((s) => s.recordings.includes(id))
+  const shown = params.filter(({ worksWithFile, worksWithRecording }) =>
+    worksWithFile || (config.mode === 'synthetic' && (!isRecorded || worksWithRecording)))
   // The last file stays saved, so that the two can be compared
   const lastId = files.some((asset) => asset.id === config.custom_asset_id) ? config.custom_asset_id : null
 
@@ -154,8 +157,8 @@ export default function SlotDetails({ slot, config, files, file, fileActions, is
           ))}
         </div>
       )}
-      {config.mode === 'custom' && shown.length < params.length && (
-        <p className="hint">{t('nativeSounds.onlyAppSound')}</p>
+      {shown.length < params.length && (
+        <p className="hint">{t(isRecorded ? 'nativeSounds.onlySynthetic' : 'nativeSounds.onlyAppSound')}</p>
       )}
 
       {onReset && (
