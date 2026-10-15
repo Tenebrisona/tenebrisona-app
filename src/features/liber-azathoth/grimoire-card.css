@@ -1,0 +1,217 @@
+/* What the editor of a sound has besides the cut, the harmony, the cover and the sound */
+.editor-identity {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.editor-title {
+  display: flex;
+  align-items: end;
+  gap: var(--space-2);
+}
+
+.editor-title .field {
+  flex: 1;
+}
+
+.editor-original {
+  overflow-wrap: anywhere;
+}
+
+.editor-identity textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+/* With the harmony beside the type, the tags take a row of their own */
+.library-details > .editor-tags {
+  min-width: 0;
+}
+
+.library-details > .editor-tags.is-wide {
+  grid-column: 1 / -1;
+}
+
+.editor-level {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.editor-level p {
+  flex: 1 1 100%;
+}
+
+.grimoire-card {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.grimoire-card summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 2.5rem;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-bone-bright);
+  cursor: pointer;
+}
+
+.grimoire-card summary:hover {
+  background: var(--tint);
+}
+
+/* The same arrow as the one of the sound, which `display: flex` takes away */
+.grimoire-card summary::before {
+  width: 0.45rem;
+  height: 0.45rem;
+  border: solid var(--color-bone-dim);
+  border-width: 0 2px 2px 0;
+  content: '';
+  transform: rotate(-45deg);
+}
+
+.grimoire-card[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.grimoire-card-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+.grimoire-card-body > .is-wide {
+  grid-column: 1 / -1;
+}
+
+.grimoire-card-body :is(select, input[type='text']) {
+  width: 100%;
+  min-width: 0;
+}
+
+.grimoire-card-body h4 {
+  margin: 0;
+  font-size: var(--text-m);
+}
+
+.grimoire-choice {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.grimoire-choice .segments button {
+  flex: 1 1 auto;
+  padding-inline: var(--space-2);
+}
+
+.grimoire-colors,
+.grimoire-collections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.grimoire-colors {
+  gap: var(--space-2);
+}
+
+.grimoire-collections {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.grimoire-collections legend {
+  padding: 0;
+}
+
+.grimoire-collections label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+/* The end of the introduction: a diamond with its name, apart from the two grips of the cut */
+.library-intro {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2.75rem;
+  height: 2.5rem;
+  margin: auto 0 auto -1.375rem;
+  cursor: ew-resize;
+}
+
+.library-intro::before {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid var(--color-ink);
+  background: var(--color-lamp);
+  content: '';
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+/* The dashed line across the whole track */
+.library-intro::after {
+  position: absolute;
+  top: calc(50% - 3rem);
+  left: calc(50% - 1px);
+  height: 6rem;
+  border-left: 2px dashed var(--color-lamp);
+  content: '';
+  pointer-events: none;
+}
+
+@media (max-height: 40rem) {
+  .library-intro::after {
+    top: calc(50% - 2rem);
+    height: 4rem;
+  }
+}
+
+/* The name stays with the marker, in the middle of the track */
+.library-intro > span {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + 0.75rem);
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-s);
+  background: var(--color-leather);
+  color: var(--color-lamp);
+  font-size: var(--text-s);
+  line-height: 1.25rem;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+/* The footer of the editor floats over the end of what scrolls */
+.library-editor :is(.grimoire-card, .editor-level, .editor-identity) :is(summary, button, input, select, textarea) {
+  scroll-margin-bottom: 6rem;
+}
+
+@media (max-width: 34rem) {
+  .grimoire-card-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.grimoire-colors button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}

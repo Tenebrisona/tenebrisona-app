@@ -155,13 +155,23 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     ...notices
   ]
 
+  /** The marker color of a sound, only in Preparo: Ao Vivo stays as it is. */
+  const accentOf = ({ color_accent }: Asset) => (isLive || color_accent === 'default' ? undefined : color_accent)
+  const accentName = (asset: Asset) => {
+    const accent = accentOf(asset)
+    return accent && t('editor.card.colorOf', { color: t(`grimoire.color.${accent}`) })
+  }
+  const swatch = (asset: Asset) =>
+    accentOf(asset) && <span className="accent-swatch" role="img" aria-label={accentName(asset)} title={accentName(asset)} />
+
   const loopRow = (asset: Asset) => {
     const playing = playingIds.has(asset.id)
     return (
       <div key={asset.id} className="loop-row">
-        <button type="button" className="loop-button" aria-pressed={playing} title={asset.title} onClick={() => toggleLoop(asset)}>
+        <button type="button" className="loop-button" data-accent={accentOf(asset)} aria-pressed={playing} title={asset.title} onClick={() => toggleLoop(asset)}>
           {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           <span className="loop-title">{asset.title}</span>
+          {swatch(asset)}
         </button>
         <VolumeSlider
           label={t('sounds.volumeOf', { title: asset.title })}
@@ -233,10 +243,11 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
               type="button"
               className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
               title={asset.title}
+              data-accent={accentOf(asset)}
               aria-keyshortcuts={effectKey(i)}
               onClick={() => fire(asset)}
             >
-              <span className="sfx-title">{asset.title}</span>
+              <span className="sfx-title">{swatch(asset)}{asset.title}</span>
               {effectKey(i) && <kbd aria-hidden="true">{effectKey(i)}</kbd>}
             </button>
           ))}
