@@ -7,6 +7,8 @@ export type SplicerCommand =
   | { type: 'arm'; input: number }
   /** It plays. `frame` is about when its first sample arrived, before the preroll, right to within `tolerance`. */
   | ({ type: 'play'; input: number; frame: number } & PassOptions)
+  /** A better `frame` than the one of `play`, from many readings of the clocks. */
+  | { type: 'arrival'; input: number; frame: number }
   /** The element stopped for lack of data and is back: the pass would have begun at `frame`. */
   | { type: 'moved'; input: number; frame: number }
   /** The real length became known. */
@@ -143,6 +145,8 @@ export class LoopSplicer {
   private isHeld = false
   /** Silence before the first sound of the loop, longer than the tolerance. Null until it is known. */
   private lead: number | null = null
+  /** Of that silence, once the arrival it was measured from is certain. The other passes repeat it. */
+  private isLeadCertain = false
   /** Input that ended its pass, until it is certain that its file ended too. */
   private leaving = -1
   private leavingDelay = 0
@@ -176,6 +180,9 @@ export class LoopSplicer {
         track.estimate = frame
         break
       }
+      case 'arrival':
+        this.correctLead(command.input, command.frame)
+        break
       case 'moved':
         track.hasMoved = true
         track.anchor = command.frame
@@ -233,9 +240,36 @@ export class LoopSplicer {
     this.end = Infinity
     this.isHeld = false
     this.lead = null
+    this.isLeadCertain = false
     this.last.fill(0)
     this.step.fill(0)
     this.declickAt = this.declickLength
+  }
+
+  private onsetOf({ onset, clearOnset, options }: Recording): number {
+    // Changing the speed makes a sound that follows zeros ring a little before it starts
+    const isRinging = (options!.speed ?? 1) !== 1 && clearOnset - onset > MAX_RISE
+    return isRinging ? clearOnset : onset
+  }
+
+  /** The first reading of the arrival may be 10 ms wrong, and the difference was taken for silence of the file. */
+  private correctLead(input: number, frame: number): void {
+    const track = this.tracks[input]
+    const { options } = track
+    if (!options?.fromStart || track.hasMoved || this.isLeadCertain) return
+    this.isLeadCertain = true
+    const onset = this.onsetOf(track)
+    let change = frame - track.estimate
+    track.estimate = frame
+    if (onset >= 0) {
+      const lead = onset - frame > options.tolerance ? onset - frame : 0
+      change = (this.lead ?? lead) - lead
+      this.lead = lead
+    }
+    // A pass that is not heard yet is placed again by `locate`. This one goes on, and only its end moves
+    if (this.current !== input) return
+    track.anchor += change
+    this.end += change
   }
 
   /** Finds the first sample of the pass, which only the sound itself tells exactly. */
@@ -243,9 +277,7 @@ export class LoopSplicer {
     const track = this.tracks[input]
     const { options, estimate } = track
     if (!options || track.hasMoved) return
-    // Changing the speed makes a sound that follows zeros ring a little before it starts
-    const isRinging = (options.speed ?? 1) !== 1 && track.clearOnset - track.onset > MAX_RISE
-    const onset = isRinging ? track.clearOnset : track.onset
+    const onset = this.onsetOf(track)
     const isHeard = this.current === input
     if (onset >= 0) {
       if (options.fromStart && this.lead === null) {

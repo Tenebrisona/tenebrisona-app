@@ -3,12 +3,12 @@
  * The folder of the applications is a temporary one: the user's is never read.
  */
 import assert from 'node:assert/strict'
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
 import Database from 'better-sqlite3'
 import { runMigrations } from '../dist-electron/electron/services/db/migrations/index.js'
-import { createDataDir, launchApp, removeDir, startVite, writeTone } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
 let dir, vite, app
 before(async () => {
@@ -131,6 +131,15 @@ test('the app waits for the old version to close', { skip: process.platform !== 
   } finally {
     old.close()
   }
+  // The graphics process of Chromium outlives the app for a moment, and a copy opened over its cache hangs.
+  // Windows does not rename a folder with an open file
+  const cache = join(data, 'ShaderCache')
+  await waitFor(() => {
+    if (!existsSync(cache)) return true
+    renameSync(cache, `${cache}-free`)
+    renameSync(`${cache}-free`, cache)
+    return true
+  }, 'the copy that closed to leave its folder', 60_000)
   app = await launch()
   assert.deepEqual((await readApp()).investigations, ['Máscaras'])
   await app.close()

@@ -178,6 +178,55 @@ it('keeps a very short loop that is held while its second element still opens', 
   expect(failed).not.toHaveBeenCalled()
 })
 
+/** A loop whose clock is 10 ms wrong in the first reading and in some of the others. */
+async function startWithWrongClock() {
+  const { audio, started, element } = await startSlowly()
+  const node = audio.ctx.nodes.find((one) => one instanceof FakeWorkletNode) as FakeWorkletNode
+  const sent = vi.spyOn(node.port, 'postMessage')
+  let reading = 0
+  vi.spyOn(element, 'currentTime', 'get').mockImplementation(() => audio.ctx.currentTime + (reading++ % 4 ? 0 : 0.0107))
+  element.decodeEnough()
+  await started
+  return {
+    element,
+    splicer: node,
+    told: (type: string) => sent.mock.calls.map(([message]) => message).filter((message) => message.type === type),
+    wait: async (seconds: number) => {
+      for (let i = 0; i < seconds * 20; i++) {
+        audio.advance(0.05)
+        await settle()
+      }
+    }
+  }
+}
+
+it('reads the clocks again after the start of a loop, and tells the splicer the middle reading', async () => {
+  const { told, wait } = await startWithWrongClock()
+  expect(told('play')).toMatchObject([{ frame: -86 }])
+  await wait(1)
+  // The first reading and the last one, the ninth, are wrong
+  expect(told('arrival')).toEqual([{ type: 'arrival', input: 0, frame: 0 }])
+})
+
+it('corrects a loop that is over before all the readings', async () => {
+  const { told, wait, splicer } = await startWithWrongClock()
+  await wait(0.15)
+  splicer.answer({ type: 'held', length: 1000, frame: 0 })
+  await wait(0.5)
+  expect(told('arrival')).toEqual([{ type: 'arrival', input: 0, frame: 0 }])
+})
+
+it('forgets the readings from before a stall', async () => {
+  const { told, wait, element } = await startWithWrongClock()
+  await wait(0.2)
+  element.dispatchEvent(new Event('waiting'))
+  vi.spyOn(element, 'currentTime', 'get').mockImplementation(() => 0)
+  element.dispatchEvent(new Event('playing'))
+  await wait(1)
+  expect(told('moved')).toHaveLength(1)
+  expect(told('arrival')).toEqual([])
+})
+
 it('gives up a pass that is not needed anymore, though its element gets ready later', async () => {
   const { library, splicer, wait } = await startLoop()
   library.isSlowToDecode = true
