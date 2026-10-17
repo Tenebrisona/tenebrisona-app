@@ -7,6 +7,7 @@ const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { registerIpcHandlers } from './ipc/register.js';
+import { cancelCoverEdits } from '../services/cover-art.service.js';
 import { closeDb } from '../services/db/connection.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
@@ -152,6 +153,8 @@ if (canStart) app.whenReady().then(() => {
   });
 });
 
+// O editor aberto não foi salvo: a capa volta ao que era, antes de o banco fechar
+app.on('will-quit', cancelCoverEdits);
 // Junta o log de escrita ao arquivo do banco
 app.on('will-quit', closeDb);
 

@@ -127,13 +127,19 @@ async function importV2(folder: string, pack: CheckedPack): Promise<PackImportRe
       else reasons.set(file, located.reason)
     }
 
-    return AssetRepo.transaction(() => {
-      const linked = new Map([...prepared].map(([file, disk]) => [file, linkSound(file, disk)]))
+    const linked = new Map<PackSound, ReturnType<typeof linkSound>>()
+    /** Only a sound that is used enters the app. Undefined when its file was refused. */
+    const linkOf = (file: PackSound) => {
+      const disk = prepared.get(file)
+      if (disk && !linked.has(file)) linked.set(file, linkSound(file, disk))
+      return linked.get(file)
+    }
+    const result = AssetRepo.transaction(() => {
       const result: PackImportResult = { pack_name: pack.pack_name, mapped: [], assets: [], adjusted: 0, bouts: 0, stingers: 0, voices: 0, refused, synthetic: [] }
       const assetOf = (id: number): Asset => AssetRepo.getById(id)!
 
       for (const { index, slot_id, update, file } of pack.slots) {
-        const link = file && linked.get(file)
+        const link = file && linkOf(file)
         if (link) {
           NativeSoundRepo.update(slot_id, { ...update, custom_asset_id: link.id })
           result.mapped.push({ slot_id, asset: assetOf(link.id), isNew: link.isNew })
@@ -148,18 +154,19 @@ async function importV2(folder: string, pack: CheckedPack): Promise<PackImportRe
         result.bouts++
       }
       for (const { index, pool_id, file, enabled, volume } of pack.stingers) {
-        const link = linked.get(file)
+        const disk = prepared.get(file)
         const refuse = (reason: string) => refused.push({ list: 'stingers', index, slot_id: pool_id, reason })
-        if (!link) {
+        if (!disk) {
           refuse(reasons.get(file)!)
           continue
         }
-        const existing = PsychologicalRepo.findStinger(pool_id, link.id)
+        const known = AssetRepo.getByPath(disk.path)
+        const existing = known && PsychologicalRepo.findStinger(pool_id, known.id)
         if (!existing && PsychologicalRepo.countStingers(pool_id) >= MAX_STINGERS_PER_POOL) {
           refuse(t('nativeSounds.manifest.poolFull', { max: MAX_STINGERS_PER_POOL }))
           continue
         }
-        const { id } = existing ?? PsychologicalRepo.addStinger(pool_id, link.id)
+        const { id } = existing ?? PsychologicalRepo.addStinger(pool_id, linkOf(file)!.id)
         PsychologicalRepo.updateStinger(id, { enabled, volume })
         if (!existing) result.stingers++
       }
@@ -177,6 +184,8 @@ async function importV2(folder: string, pack: CheckedPack): Promise<PackImportRe
       result.synthetic = syntheticSlots()
       return result
     })
+    await discardFreshCopies([...prepared].filter(([file]) => !linked.has(file)).map(([, disk]) => disk))
+    return result
   } catch (error) {
     await discardFreshCopies([...prepared.values()])
     throw error

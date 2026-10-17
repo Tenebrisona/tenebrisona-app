@@ -58,6 +58,8 @@ function store(id: number, image: Buffer, rest: Omit<AssetCover, 'cover_file'>, 
     }
     const before = AssetRepo.getById(id)?.cover_file
     const isStored = AssetRepo.setCover(id, cover, { onlyIfNew: isWanted !== undefined })
+    // Found under an open editor, it is what Cancel goes back to
+    if (isStored && isWanted && editing.has(id)) editing.set(id, cover)
     await deleteIfUnused(isStored ? before : cover.cover_file)
     return isStored ? cover : null
   })
@@ -174,6 +176,12 @@ export function endCoverEdit(id: number, keep: boolean): Promise<AssetCover | nu
     for (const file of new Set([before?.cover_file, now?.cover_file])) await deleteIfUnused(file)
     return coverOf(id)
   })
+}
+
+/** For when the app closes over an open editor: nothing was saved. Not in the queue, because the database is about to close. */
+export function cancelCoverEdits(): void {
+  for (const [id, before] of editing) if (before.isChanged) AssetRepo.setCover(id, before)
+  editing.clear()
 }
 
 export function removeCover(id: number): Promise<AssetCover> {
