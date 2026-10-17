@@ -210,7 +210,8 @@ test('Tab goes through the rows in order, also far down and after scrolling away
     assert.ok(position === last || position === last + 1, `from the row ${last} to ${position}`)
     last = position
   }
-  assert.ok(last > 25, `only got to the row ${last}`)
+  // Six or seven controls in each row
+  assert.ok(last > 20, `only got to the row ${last}`)
 
   const here = await focused()
   await scrollList(1)

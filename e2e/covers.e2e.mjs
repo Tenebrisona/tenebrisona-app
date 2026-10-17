@@ -74,6 +74,7 @@ const importAs = async (type, ...files) => {
   }, type)
   await app.chooseFiles('.library-import input[type=file]', files)
 }
+const editorCloses = () => waitFor(() => run(() => document.querySelector('dialog[open]') === null), 'the editor to close')
 const saved = () => readdirSync(path('data', 'covers'))
 const shot = async (name) => {
   if (!process.env.E2E_SHOTS) return
@@ -126,17 +127,15 @@ test('an effect gets the image of a search, which only has its clean title', asy
   assert.deepEqual(app.problems, [])
 })
 
-test('the image takes no height from the rows, and no width from the titles of a small window', async () => {
+test('the image takes no height from the rows, and leaves room for the titles of a small window', async () => {
   await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
   const { now, without } = await run(async () => {
     const measure = () => [...document.querySelectorAll('.library-list > li')].map((row) => ({
       height: row.getBoundingClientRect().height, title: row.querySelector('.library-title').getBoundingClientRect().width
     }))
     const now = measure()
-    // The row as it was before the images
     const style = document.createElement('style')
-    style.textContent = `.library-list > li { grid-template-columns: minmax(0, 1fr) 9.5rem auto !important; column-gap: .75rem !important; padding-inline: .5rem !important }
-      .library-list .sound-cover { display: none !important }`
+    style.textContent = '.library-list .sound-cover { display: none !important }'
     document.head.append(style)
     const without = measure()
     style.remove()
@@ -145,7 +144,7 @@ test('the image takes no height from the rows, and no width from the titles of a
   assert.equal(now.length, 4)
   now.forEach(({ height, title }, i) => {
     assert.equal(height, without[i].height)
-    assert.ok(title >= without[i].title, `${title} px for the title, and it had ${without[i].title}`)
+    assert.ok(title >= 240, `${title} px for the title`)
   })
   await shot('list')
   await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
@@ -203,7 +202,8 @@ test('an image of the computer replaces it, a file that is not one is refused, a
   await app.click('Remover imagem')
   await waitForEditor('Sem imagem.')
   await waitFor(async () => (await focused()) === 'Buscar imagem', 'the focus on a button that is still there')
-  await app.click('Cancelar')
+  await app.click('Salvar')
+  await editorCloses()
   assert.equal(await coverOf('Marcha'), 0)
 
   answerWith('found')
@@ -214,6 +214,26 @@ test('an image of the computer replaces it, a file that is not one is refused, a
   await new Promise((resolve) => setTimeout(resolve, 1000))
   assert.equal(await coverOf('Marcha'), 0)
   assert.deepEqual(takeSearches(), [])
+})
+
+test('leaving the editor without saving gives back the image from before', async () => {
+  const before = await coverOf('Hino')
+  const files = saved()
+  const source = () => run(() => document.querySelector('.library-list .sound-cover img')?.src)
+  const image = await source()
+  await app.click('Editar Hino')
+  await waitForEditor('Buscar imagem')
+  await app.click('Remover imagem')
+  await waitForEditor('Sem imagem.')
+  await waitFor(async () => (await coverOf('Hino')) === 0, 'the row without its image')
+  await app.click('Cancelar')
+  await app.waitForText('Descartar')
+  await app.click('Descartar')
+  await editorCloses()
+  await waitForCover('Hino')
+  assert.equal(await coverOf('Hino'), before)
+  assert.equal(await source(), image)
+  assert.deepEqual(saved(), files)
 })
 
 test('the image of a removed sound goes away when no other uses it', async () => {
