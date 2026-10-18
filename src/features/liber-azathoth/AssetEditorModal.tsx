@@ -285,7 +285,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     try {
       if (hasChange) {
         await window.api.updateAsset(asset.id, change)
-        updateAsset(asset.id, change)
+        // The levels were the ones of the old cut, and the database forgets them too
+        updateAsset(asset.id, 'start_ms' in change ? { measured_lufs: null, peak_db: null, ...change } : change)
         applyToPlayer(asset, change)
       }
       await collections.save()

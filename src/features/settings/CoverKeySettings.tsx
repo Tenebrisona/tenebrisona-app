@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PiCheckBold } from 'react-icons/pi'
 import { t } from '../../shared/i18n'
@@ -54,6 +54,7 @@ function KeyField({ name, isSaved, onChange }: KeyFieldProps) {
   useLocale()
   const id = useId()
   const [key, setKey] = useState('')
+  const field = useRef<HTMLInputElement>(null)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -65,6 +66,7 @@ function KeyField({ name, isSaved, onChange }: KeyFieldProps) {
       <div className="field">
         <label htmlFor={id}>{t('settings.coverKeyOf', { name })}</label>
         <input
+          ref={field}
           id={id}
           type="password"
           autoComplete="off"
@@ -77,7 +79,7 @@ function KeyField({ name, isSaved, onChange }: KeyFieldProps) {
       </div>
       <button type="submit" aria-disabled={!key.trim()} aria-label={t('settings.coverKeySaveOf', { name })}>{t('settings.coverKeySave')}</button>
       {isSaved && (
-        <button type="button" className="is-quiet is-danger" aria-label={t('settings.coverKeyRemoveOf', { name })} onClick={() => void onChange(null)}>
+        <button type="button" className="is-quiet is-danger" aria-label={t('settings.coverKeyRemoveOf', { name })} onClick={() => void onChange(null).then((isDone) => isDone && field.current?.focus())}>
           {t('settings.coverKeyRemove')}
         </button>
       )}
