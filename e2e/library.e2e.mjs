@@ -46,11 +46,16 @@ const waitForFocus = async (label) => {
   }
 }
 const scrollList = async (part) => {
-  await run((part) => {
-    const list = document.querySelector('.library-list')
-    list.scrollTop = (list.scrollHeight - list.clientHeight) * part
-  }, part)
-  await settle()
+  const scroll = async () => {
+    await run((part) => {
+      const list = document.querySelector('.library-list')
+      list.scrollTop = (list.scrollHeight - list.clientHeight) * part
+    }, part)
+    await settle()
+  }
+  await scroll()
+  // The rows that came into view may be taller than expected, and move the end
+  if (part === 1) await scroll()
 }
 /** The sounds in view, from the top, and the tallest stretch of the list without a row. */
 const inView = () => run(() => {
