@@ -230,7 +230,7 @@ class NativeSoundsClass {
     if (limits.peak === null && limits.rms === null) return asset.volume
     const { peak, rms } = levelsOf(clip)
     const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
-    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(asset))
+    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(NATIVE_SOUND_RULES[id].isLoop ? { ...asset, pan_jitter: 0 } : asset))
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {

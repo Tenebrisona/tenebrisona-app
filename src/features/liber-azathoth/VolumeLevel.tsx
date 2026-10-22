@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { levelVolume, measureAsset } from '../../audio/measure-loudness'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -24,6 +24,14 @@ export default function VolumeLevel({ draft, savedVolume, measured, onMeasured }
   useLocale()
   const [status, setStatus] = useState<'idle' | 'measuring' | 'failed'>('idle')
   const isMeasuring = useRef(false)
+  /** The one of the last render: the draft may change while it is measured. Null after the editor closes. */
+  const tell = useRef<typeof onMeasured | null>(null)
+  useEffect(() => {
+    tell.current = onMeasured
+    return () => {
+      tell.current = null
+    }
+  }, [onMeasured])
   const current = measured && measured.start_ms === draft.start_ms && measured.end_ms === draft.end_ms ? measured : null
 
   const level = async () => {
@@ -34,7 +42,7 @@ export default function VolumeLevel({ draft, savedVolume, measured, onMeasured }
       const measures = await measureAsset(draft)
       const volume = levelVolume(measures)
       if (volume === null) return setStatus('failed')
-      onMeasured({ volume, measures, start_ms: draft.start_ms, end_ms: draft.end_ms })
+      tell.current?.({ volume, measures, start_ms: draft.start_ms, end_ms: draft.end_ms })
       setStatus('idle')
     } catch (cause) {
       console.error('[Library]', cause)

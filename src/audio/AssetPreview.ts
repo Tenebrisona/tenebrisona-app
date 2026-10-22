@@ -141,7 +141,8 @@ class AssetPreviewClass {
   /** Changes the sound, the introduction or the voice of the draft while it plays. Another cut or type needs another `play`. */
   update(asset: Asset): void {
     const { playback } = this
-    if (!playback) return
+    // The change may arrive late, over the preview of another sound
+    if (playback?.asset.id !== asset.id) return
     playback.asset = asset
     // Once it is ready, `launch` brings it to the last draft
     if (!playback.read) return

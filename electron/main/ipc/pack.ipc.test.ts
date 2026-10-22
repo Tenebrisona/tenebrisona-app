@@ -323,6 +323,8 @@ describe('a pack of version 2', () => {
     const { stingers, refused } = await importV2({ files: names.map((name) => file(name)), stingers: names.map((name) => stinger(name)) })
     expect(stingers).toBe(MAX_STINGERS_PER_POOL)
     expect(refused.map(({ index }) => index)).toEqual([50, 51])
+    // What was refused does not enter the app
+    expect(AssetRepo.getAll()).toHaveLength(MAX_STINGERS_PER_POOL)
   })
 
   it('changes nothing when the database fails halfway', async () => {

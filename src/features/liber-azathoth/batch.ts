@@ -33,6 +33,8 @@ export async function splitByEffectLength(
 }
 
 export interface Meter {
+  /** As it is now: it may be edited while it waits. Undefined when it was removed. */
+  current: (id: number) => Asset | undefined
   measure: (asset: Asset) => Promise<AssetMeasures>
   volumeFor: (levels: Pick<AssetMeasures, 'measured_lufs' | 'peak_db'>) => number | null
   saveMeasures: (asset: Asset, measures: AssetMeasures) => Promise<void>
@@ -43,17 +45,28 @@ export interface Meter {
 export async function levelAssets(assets: readonly Asset[], meter: Meter, { signal, onProgress }: Run): Promise<{ leveled: number; failed: Asset[] }> {
   let leveled = 0
   const failed: Asset[] = []
-  for (const [i, asset] of assets.entries()) {
+  for (const [i, { id }] of assets.entries()) {
     if (signal.aborted) break
     onProgress(i, assets.length)
+    let asset = meter.current(id)
+    if (!asset) continue
     try {
       let levels: Pick<AssetMeasures, 'measured_lufs' | 'peak_db'> = asset
-      if (asset.measured_lufs === null || asset.peak_db === null) {
+      while (asset.measured_lufs === null || asset.peak_db === null) {
         const measures = await meter.measure(asset)
-        if (signal.aborted) break
+        if (signal.aborted) return { leveled, failed }
+        const now = meter.current(id)
+        if (!now) break
+        const isSameCut = now.start_ms === asset.start_ms && now.end_ms === asset.end_ms
+        asset = now
+        // The levels are the ones of a cut
+        levels = now
+        if (!isSameCut) continue
         await meter.saveMeasures(asset, measures)
         levels = measures
+        break
       }
+      if (!meter.current(id)) continue
       const volume = meter.volumeFor(levels)
       if (volume === null) failed.push(asset)
       else {

@@ -41,11 +41,17 @@ export default function BatchBar({ assets, hidden, tags, onClear, onRemoved, onO
   const [note, setNote] = useState<Note | null>(null)
   const stop = useRef<AbortController | null>(null)
   const isBusy = note?.isRunning === true
+  const editButton = useRef<HTMLButtonElement>(null)
   const ids = assets.map(({ id }) => id)
   const isAllFavorite = assets.every(({ favorite }) => favorite === 1)
 
   // Leaving the list stops what was under way
   useEffect(() => () => stop.current?.abort(), [])
+
+  // The button that stops the action leaves with it
+  useEffect(() => {
+    if (!isBusy && document.activeElement === document.body) editButton.current?.focus()
+  }, [isBusy])
 
   const open = (next: typeof modal) => {
     onOpen()
@@ -82,8 +88,12 @@ export default function BatchBar({ assets, hidden, tags, onClear, onRemoved, onO
         }
         typed = fit.filter((asset) => asset.type !== type).map(({ id }) => id)
       }
-      if (Object.keys(patch).length > 0) await change(ids, patch)
-      if (type && typed.length > 0) await change(typed, { type })
+      // At once when it can be, so that all of it is saved or none
+      if (type && typed.length === ids.length) await change(ids, { ...patch, type })
+      else {
+        if (Object.keys(patch).length > 0) await change(ids, patch)
+        if (type && typed.length > 0) await change(typed, { type })
+      }
       const count = Object.keys(patch).length > 0 ? ids.length : typed.length
       setNote({
         text: [tn('library.batch.saved', count), leftOut.length > 0 && t('library.batch.leftOut', { names: listNames(leftOut.map(({ title }) => title), 5) })]
@@ -108,6 +118,7 @@ export default function BatchBar({ assets, hidden, tags, onClear, onRemoved, onO
   const level = async () => {
     const signal = start()
     const { leveled, failed } = await levelAssets(assets, {
+      current: (id) => useAudioStore.getState().assets.find((asset) => asset.id === id),
       measure: measureAsset,
       volumeFor: levelVolume,
       saveMeasures: async ({ id }, measures) => {
@@ -152,23 +163,23 @@ export default function BatchBar({ assets, hidden, tags, onClear, onRemoved, onO
         {tn('library.batch.selected', assets.length)} {hidden > 0 && <span className="hint">{t('library.batch.hidden', { count: hidden })}</span>}
       </p>
       <div className="batch-actions">
-        <button type="button" disabled={isBusy} onClick={() => open('edit')}>
+        <button ref={editButton} type="button" aria-disabled={isBusy} onClick={() => !isBusy && open('edit')}>
           <PiPencilSimpleFill aria-hidden="true" />
           {t('library.batch.edit')}
         </button>
-        <button type="button" disabled={isBusy} onClick={() => void favorite()}>
+        <button type="button" aria-disabled={isBusy} onClick={() => !isBusy && void favorite()}>
           <PiStarFill aria-hidden="true" />
           {t(isAllFavorite ? 'library.batch.unfavorite' : 'library.batch.favorite')}
         </button>
-        <button type="button" disabled={isBusy} onClick={() => void level()}>
+        <button type="button" aria-disabled={isBusy} onClick={() => !isBusy && void level()}>
           <PiWaveformBold aria-hidden="true" />
           {t('library.batch.level')}
         </button>
-        <button type="button" disabled={isBusy} onClick={() => void findCovers()}>
+        <button type="button" aria-disabled={isBusy} onClick={() => !isBusy && void findCovers()}>
           <PiImageFill aria-hidden="true" />
           {t('library.batch.covers')}
         </button>
-        <button type="button" className="is-quiet is-danger" disabled={isBusy} onClick={() => open('remove')}>
+        <button type="button" className="is-quiet is-danger" aria-disabled={isBusy} onClick={() => !isBusy && open('remove')}>
           <PiTrashFill aria-hidden="true" />
           {t('library.batch.remove')}
         </button>
