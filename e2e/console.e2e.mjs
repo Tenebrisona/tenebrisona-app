@@ -275,3 +275,23 @@ test('going back to the menu does not blur the title again', async () => {
   assert.deepEqual(glows, [true, true])
   for (const shadow of shadows) assert.match(shadow, / 0px$/, 'only sharp shadows are left to the page')
 })
+
+test('nothing can scroll the window itself, where no bar would bring the header back', async () => {
+  for (const [width, height] of [...SIZES, [1600, 1000]]) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await app.click('Configurações')
+    await sleep(1000)
+    const scrolled = await app.evaluate(() => {
+      // As the focus does with a control at the bottom
+      const node = document.querySelector('.app')
+      node.scrollTop = 500
+      const top = node.scrollTop
+      node.scrollTop = 0
+      return top
+    })
+    await app.press(...ESCAPE)
+    await app.waitForText('Sair')
+    await sleep(1000)
+    assert.equal(scrolled, 0, `at ${width}x${height}`)
+  }
+})
