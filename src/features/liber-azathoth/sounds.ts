@@ -127,11 +127,15 @@ function indexOf(asset: Asset): Indexed {
 
 const hasWord = (text: string, word: string) => ` ${text} `.includes(` ${word} `) || ` ${text} `.includes(` ${word}s `)
 
+const hasStart = (text: string, start: string) => ` ${text}`.includes(` ${start}`)
+
 interface Term {
   /** Empty when only the tempo or the key can answer. */
   text: string
-  /** A number matches only a whole word, or "90" would find "1920". */
+  /** A key matches only a whole word. */
   isWhole?: boolean
+  /** A number matches from the start of a word, as it is typed: "19" finds "1920", but "20" does not. */
+  isStart?: boolean
   bpm?: [number, number]
   key?: MusicalKey
 }
@@ -157,7 +161,7 @@ export function parseQuery(query: string): Term[] {
     const tempo = /^(\d{2,3}(?:[.,]\d+)?)(?:bpm)?$/i.exec(words[i])
     if (tempo) {
       const value = Number(tempo[1].replace(',', '.'))
-      terms.push({ text: plain[i], isWhole: true, bpm: [value, value] })
+      terms.push({ text: plain[i], isStart: true, bpm: [value, value] })
       continue
     }
     if (plain[i] === 'bpm' && terms.at(-1)?.bpm) continue
@@ -187,11 +191,12 @@ export function parseQuery(query: string): Term[] {
 }
 
 /** How well a word is found: 0 when it is not. */
-function scoreTerm(asset: Asset, { title, names, all }: Indexed, { text, isWhole, bpm, key }: Term): number {
+function scoreTerm(asset: Asset, { title, names, all }: Indexed, { text, isWhole, isStart, bpm, key }: Term): number {
   if (text !== '') {
-    if (isWhole ? hasWord(title, text) : ` ${title}`.includes(` ${text}`)) return 3
-    if (isWhole ? hasWord(names, text) : names.includes(text)) return 2
-    if (isWhole ? hasWord(all, text) : all.includes(text)) return 1
+    const isIn = (field: string) => (isWhole ? hasWord(field, text) : isStart ? hasStart(field, text) : field.includes(text))
+    if (isWhole ? hasWord(title, text) : hasStart(title, text)) return 3
+    if (isIn(names)) return 2
+    if (isIn(all)) return 1
   }
   // Half a beat of room, since the screen rounds
   if (bpm && asset.bpm !== null && asset.bpm >= bpm[0] - 0.5 && asset.bpm < bpm[1] + 0.5) return 1

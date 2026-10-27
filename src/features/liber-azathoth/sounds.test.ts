@@ -47,6 +47,9 @@ describe('search', () => {
     expect(search('abrirem')).toEqual([3])
     expect(search('agourenta')).toEqual([1])
     expect(search('1920')).toEqual([4])
+    // As it is typed, but not from the middle of a number
+    expect(search('192')).toEqual([4])
+    expect(search('920')).toEqual([])
     setLocale('en-US')
     expect(search('ominous')).toEqual([1])
   })
