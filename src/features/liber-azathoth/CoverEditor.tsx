@@ -128,6 +128,7 @@ export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverE
       onChanged()
       setNotice({ text: done })
       if (isOpen) close()
+      else keepFocus()
     } catch (cause) {
       console.error('[Library]', cause)
       setNotice({ text: t('editor.coverFailed'), isError: true })
