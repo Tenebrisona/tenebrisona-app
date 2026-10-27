@@ -37,6 +37,8 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
       .map((node) => node.textContent)
   })
   assert.deepEqual(await covered(), [])
+  // Until the opening ends, the console takes no click. A busy computer takes its time
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console:not([inert])') !== null), 'the opening to end', 30_000)
   for (const name of ['Investigações', 'Liber Azathoth', 'Configurações']) {
     await app.click(name, '.app-console')
     assert.deepEqual(await covered(), [], name)

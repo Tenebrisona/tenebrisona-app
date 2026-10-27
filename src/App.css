@@ -4,7 +4,8 @@
   flex-direction: column;
   width: 100vw;
   height: 100vh;
-  overflow: hidden;
+  /* Não `hidden`: o foco ainda rolaria a janela inteira, sem barra para voltar */
+  overflow: clip;
   background: var(--backdrop);
 }
 

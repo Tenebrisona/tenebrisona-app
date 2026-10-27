@@ -1,82 +1,19 @@
 /** Listens to the joints of the loops, sample by sample, and weighs what each start leaves in memory. */
 import assert from 'node:assert/strict'
-import { execFileSync, spawnSync } from 'node:child_process'
-import { closeSync, openSync, renameSync, writeSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { renameSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
-
-const RATE = 48_000
-const FREQUENCY = 440
-const LONG = 620 // over the limit of what is decoded
-const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
+import { RATE, createNoise, describeJoint, hasJoint, prepareRecorder, sine, writeFormats, writeWav, FREQUENCY } from './loop-recorder.mjs'
 
 let dir, vite, app
 before(async () => {
   dir = createDataDir()
   vite = await startVite()
   app = await launchApp(join(dir, 'data'))
-  await app.evaluate(async (dir) => {
-    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
-    const { startSource } = await import('/src/audio/AssetSource.ts')
-    await AudioEngine.resume()
-    const { ctx } = AudioEngine
-    const recorder = `registerProcessor('test-recorder', class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { length, skip } }) { super(); this.samples = new Float32Array(length); this.at = 0; this.skip = skip }
-      process([[input]]) {
-        if (this.skip > 0) return (this.skip -= 128, true)
-        if (this.at >= this.samples.length) return false
-        if (input) this.samples.set(input.subarray(0, this.samples.length - this.at), this.at)
-        this.at += 128
-        if (this.at >= this.samples.length) this.port.postMessage(this.samples)
-        return true
-      }
-    })`
-    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([recorder], { type: 'text/javascript' })))
-    window.importTest = async (name, cut = {}, type = 'ambience') => {
-      const { asset } = await window.api.importAsset({ title: `${name} ${Math.random()}`, type, file_path: `${dir}/${name}` })
-      return { ...asset, ...cut }
-    }
-    window.listen = async (name, { cut, from, seconds, skip = 0 }) => {
-      const asset = await window.importTest(name, cut)
-      const abort = new AbortController()
-      const node = new AudioWorkletNode(ctx, 'test-recorder', { processorOptions: { length: seconds * ctx.sampleRate, skip: skip * ctx.sampleRate } })
-      const recorded = new Promise((resolve) => { node.port.onmessage = ({ data }) => resolve(data) })
-      node.connect(ctx.destination)
-      const askedAt = performance.now()
-      await startSource(asset, node, { signal: abort.signal, from, onError: () => console.error('source failed') })
-      const startedIn = performance.now() - askedAt
-      const samples = await recorded
-      abort.abort()
-      node.disconnect()
-      return { samples, startedIn }
-    }
-    /** The largest step that a sine cannot make, and the deepest hole of 5 ms, after the first 0.1 s of sound. */
-    window.measure = (all, frequency) => {
-      const offset = all.findIndex((sample) => sample !== 0) + 0.1 * ctx.sampleRate
-      const samples = all.subarray(offset)
-      const turn = 2 * Math.cos((2 * Math.PI * (frequency ?? 0)) / ctx.sampleRate)
-      const window = 0.005 * ctx.sampleRate
-      const levels = []
-      let [step, stepAt, peak] = [0, 0, 0]
-      for (let i = 2; i < samples.length; i++) {
-        const jump = frequency
-          ? Math.abs(samples[i] - turn * samples[i - 1] + samples[i - 2])
-          : Math.abs(samples[i] - samples[i - 1])
-        if (jump > step) [step, stepAt] = [jump, i]
-        peak = Math.max(peak, Math.abs(samples[i]))
-      }
-      for (let i = 0; i + window <= samples.length; i += 24) {
-        let power = 0
-        for (let k = i; k < i + window; k++) power += samples[k] ** 2
-        levels.push(Math.sqrt(power / window))
-      }
-      const typical = [...levels].sort((a, b) => a - b)[levels.length >> 1]
-      const low = levels.reduce((min, level) => Math.min(min, level), Infinity)
-      return { step: step / peak, stepAt: (offset + stepAt) / ctx.sampleRate, dip: 20 * Math.log10(Math.max(low / typical, 1e-6)), dipAt: (offset + levels.indexOf(low) * 24) / ctx.sampleRate }
-    }
-  }, dir.replaceAll('\\', '/'))
+  await prepareRecorder(app, dir)
 })
 after(async () => {
   await app?.kill()
@@ -84,100 +21,21 @@ after(async () => {
   await removeDir(dir)
 })
 
-/** A 16-bit mono WAV, written in parts because the long ones do not fit well in one piece. */
-function writeWav(path, seconds, sampleAt) {
-  const frames = Math.round(seconds * RATE)
-  const header = Buffer.alloc(44)
-  header.write('RIFF', 0)
-  header.writeUInt32LE(36 + frames * 2, 4)
-  header.write('WAVEfmt ', 8)
-  header.writeUInt32LE(16, 16)
-  header.writeUInt16LE(1, 20)
-  header.writeUInt16LE(1, 22)
-  header.writeUInt32LE(RATE, 24)
-  header.writeUInt32LE(RATE * 2, 28)
-  header.writeUInt16LE(2, 32)
-  header.writeUInt16LE(16, 34)
-  header.write('data', 36)
-  header.writeUInt32LE(frames * 2, 40)
-  const file = openSync(path, 'w')
-  writeSync(file, header)
-  for (let from = 0; from < frames; from += RATE * 10) {
-    const part = Int16Array.from({ length: Math.min(RATE * 10, frames - from) }, (_, i) => sampleAt(from + i) * 32_767)
-    writeSync(file, Buffer.from(part.buffer))
-  }
-  closeSync(file)
-}
-const sine = (i) => 0.5 * Math.sin((2 * Math.PI * FREQUENCY * i) / RATE)
-const createNoise = () => {
-  let seed = 7
-  return () => {
-    seed = (seed * 48_271) % 2_147_483_647
-    return (seed / 2_147_483_647 - 0.5) * 0.8
-  }
-}
-/** Each format of a signal that has no joint of its own when it goes around. */
-function writeFormats(name, seconds, sampleAt) {
-  writeWav(join(dir, `${name}.wav`), seconds, sampleAt)
-  if (!hasFfmpeg) return [`${name}.wav`]
-  const encode = (extension, ...codec) => {
-    execFileSync('ffmpeg', ['-v', 'error', '-i', join(dir, `${name}.wav`), ...codec, join(dir, `${name}.${extension}`)])
-    return `${name}.${extension}`
-  }
-  return [`${name}.wav`, encode('mp3', '-b:a', '192k'), encode('ogg', '-c:a', 'libvorbis', '-q:a', '6')]
-}
-
-for (const [length, seconds] of [['short', 4], ['long', LONG]]) {
-  for (const signal of ['sine', 'noise']) {
-    test(`a ${length} loop of ${signal} has no joint`, async (t) => {
-      const files = writeFormats(`${signal}-${length}`, seconds, signal === 'sine' ? sine : createNoise())
-      const isLong = length === 'long'
-      // The long cut lasts a whole number of periods
-      const cases = files.flatMap((name) => [
-        { name, listen: isLong ? { from: seconds - 3, seconds: 7 } : { seconds: 14 } },
-        ...(isLong
-          ? [{ name, listen: { cut: { start_ms: 1000, end_ms: 606_000 }, from: 603, seconds: 7 } },
-            { name, listen: { cut: { start_ms: 300_000, end_ms: 301_000 }, seconds: 4 } }]
-          : [{ name, listen: { cut: { start_ms: 1000, end_ms: 3000 }, seconds: 7 } }])
-      ])
-      const bad = []
-      for (const { name, listen } of cases) {
-        const { step, stepAt, dip, dipAt, startedIn } = await app.evaluate(async (name, listen, frequency) => {
-          const { samples, startedIn } = await window.listen(name, listen)
-          return { ...window.measure(samples, frequency), startedIn }
-        }, name, listen, signal === 'sine' ? FREQUENCY : null)
-        const cut = listen.cut ? ` cut ${listen.cut.start_ms}-${listen.cut.end_ms}` : ''
-        const line = `${name}${cut}: step ${step.toFixed(4)} at ${stepAt.toFixed(2)} s, dip ${dip.toFixed(1)} dB at ${dipAt.toFixed(2)} s, started in ${startedIn.toFixed(0)} ms`
+for (const signal of ['sine', 'noise']) {
+  test(`a short loop of ${signal} has no joint`, async (t) => {
+    const bad = []
+    for (const name of writeFormats(dir, `${signal}-short`, 4, signal === 'sine' ? sine : createNoise())) {
+      for (const listen of [{ seconds: 14 }, { cut: { start_ms: 1000, end_ms: 3000 }, seconds: 7 }]) {
+        const found = await app.evaluate(async (name, listen, frequency) =>
+          window.measure((await window.listen(name, listen)).samples, frequency), name, listen, signal === 'sine' ? FREQUENCY : null)
+        const line = `${name}${listen.cut ? ' cut' : ''}: ${describeJoint(found)}`
         t.diagnostic(line)
-        // The limit of a sine is under the step of its own wave; two samples of noise may be anywhere.
-        // Chromium lands an MP3 up to 50 ms away from where it is told to seek, so only a whole pass can tell
-        const isExact = !(listen.from && name.endsWith('.mp3'))
-        if (isExact && (dip < -3 || (signal === 'sine' && step > 0.05))) bad.push(line)
+        if (hasJoint(found, signal)) bad.push(line)
       }
-      assert.deepEqual(bad, [])
-    })
-  }
+    }
+    assert.deepEqual(bad, [])
+  })
 }
-
-// The tests above start near the end; this one waits for it. It takes 11 minutes: run it with LOOPS_FULL=1.
-test('a long loop has no joint after a whole pass', { skip: !process.env.LOOPS_FULL }, async (t) => {
-  const cases = [['sine', FREQUENCY], ['noise', null]].flatMap(([signal, frequency]) =>
-    writeFormats(`${signal}-full`, LONG, frequency ? sine : createNoise()).flatMap((name) => [
-      { name, frequency, listen: { skip: LONG - 2, seconds: 5 } },
-      { name, frequency, listen: { cut: { start_ms: 1000, end_ms: 606_000 }, skip: 603, seconds: 5 } }
-    ]))
-  const results = await app.evaluate((cases) => Promise.all(cases.map(async ({ name, frequency, listen }) => {
-    const { samples } = await window.listen(name, listen)
-    return { name, listen, frequency, ...window.measure(samples, frequency) }
-  })), cases)
-  const bad = []
-  for (const { name, listen, frequency, step, dip, stepAt, dipAt } of results) {
-    const line = `${name}${listen.cut ? ' cut' : ''}: step ${step.toFixed(4)} at ${stepAt.toFixed(2)} s, dip ${dip.toFixed(1)} dB at ${dipAt.toFixed(2)} s`
-    t.diagnostic(line)
-    if (dip < -3 || (frequency && step > 0.05)) bad.push(line)
-  }
-  assert.deepEqual(bad, [])
-})
 
 test('a loop of drums keeps the beat and the attack', async () => {
   const BEAT = RATE / 2

@@ -9,7 +9,7 @@ import { PROGRESSIONS } from './test-songs'
 import type { Groove, Song } from './test-songs'
 
 /** `isHalfTime`: the drums play at half the speed, so a listener could tap to either. */
-type Rhythm = Groove & { bpms: number[]; isHalfTime?: boolean }
+export type Rhythm = Groove & { bpms: number[]; isHalfTime?: boolean }
 
 const ALL = [70, 92, 118, 140, 165, 178]
 const SLOW = [70, 92, 118]
@@ -93,7 +93,7 @@ const EVALUATION_RHYTHMS: Record<string, Rhythm> = {
     tom: 'x...x.x.', kick: 'x.......', rim: '....x...', pad: 'x...............' } }
 }
 
-function songsOf(rhythms: Record<string, Rhythm>, seed: number, kits: Song['kit'][]): Song[] {
+export function songsOf(rhythms: Record<string, Rhythm>, seed: number, kits: Song['kit'][]): Song[] {
   const progressions = Object.entries(PROGRESSIONS)
   return Object.entries(rhythms)
     .flatMap(([name, { bpms, isHalfTime, ...groove }]) => bpms.map((bpm) => ({ name, bpm, isHalfTime, groove })))

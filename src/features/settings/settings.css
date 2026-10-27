@@ -130,6 +130,7 @@
 
 .settings-shortcuts dt {
   display: flex;
+  flex-wrap: wrap;
   align-items: start;
   gap: var(--space-1);
 }

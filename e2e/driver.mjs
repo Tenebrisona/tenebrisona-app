@@ -158,6 +158,8 @@ function spawnApp(dataDir, { saveTo, openFrom, preload, isInstalled }) {
       cwd: root,
       env: {
         ...process.env, NODE_ENV: isInstalled ? 'production' : 'development',
+        // Without its settings, the app speaks the language of the computer, and the tests read Portuguese. Linux takes it from here
+        ...(process.platform === 'linux' && { LANGUAGE: 'pt_BR', LC_ALL: 'pt_BR.UTF-8' }),
         // The music of the menu would be in what the tests measure. One that wants it gives a file
         TENEBRISONA_MENU_MUSIC: process.env.TENEBRISONA_MENU_MUSIC ?? 'none',
         TENEBRISONA_NATIVE_SOUNDS: process.env.TENEBRISONA_NATIVE_SOUNDS ?? 'none',

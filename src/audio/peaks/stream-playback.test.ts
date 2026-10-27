@@ -37,7 +37,7 @@ async function start({ from = 0, end = 2, loop = true, speed = 1, sampleAt = (ti
       return { more: () => (wanted++, queueMicrotask(send)), stop: () => (wanted = -Infinity) }
     }
   } as unknown as FileScan
-  const callbacks = { onStart: vi.fn(), onEnded: vi.fn(), onError: vi.fn() }
+  const callbacks = { onStart: vi.fn(), onEndsAt: vi.fn<(time: number) => void>(), onEnded: vi.fn(), onError: vi.fn() }
   const stream = playStream(scan, { from, start: 0, end, loop, speed }, audio.ctx.destination as unknown as AudioNode, callbacks)
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds * 20; i++) {
@@ -120,4 +120,18 @@ it('plays the pieces one after the other at another speed', async () => {
   const all = pieces()
   for (const [i, { at }] of all.entries()) if (i > 0) expect(at).toBeCloseTo(all[i - 1].at + 0.25, 9)
   expect(stream.position()).toBeCloseTo((audio.ctx.currentTime - all[0].at) * 2, 5)
+})
+
+it('tells when a sound that plays once ends, and again when it is late', async () => {
+  const { audio, wait, state, callbacks, pieces } = await start({ end: 60, from: 40, loop: false })
+  await wait(1)
+  expect(callbacks.onEndsAt.mock.calls).toEqual([[pieces()[0].at + 20]])
+  // The page was held for longer than what was scheduled
+  audio.advance(15)
+  await wait(1)
+  const late = pieces().findIndex(({ at }, i) => i > 0 && at > pieces()[i - 1].at + 0.51)
+  expect(late).toBeGreaterThan(0)
+  expect(callbacks.onEndsAt).toHaveBeenCalledTimes(2)
+  expect(callbacks.onEndsAt.mock.calls[1][0]).toBeCloseTo(pieces()[late].at + 20 - late * 0.5, 6)
+  expect(state.isBroken).toBe(false)
 })
