@@ -3,9 +3,10 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
-import type { Investigation, InvestigationSummary, Investigator, Asset, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
+import type { Investigation, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
+import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
 import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../psychological.js'
 import type { BoutKind } from './sanity.types.js'
@@ -14,8 +15,12 @@ import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
-export type AssetImport = Pick<Asset, 'title' | 'type'> & {
+export type AssetImport = Pick<Asset, 'title'> & {
+  /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */
+  type: AssetType | 'auto'
   file_path: string
+  /** What the page measured. A file without it is never taken for an effect. */
+  duration_ms?: number | null
   /**
    * For a sound of the app, and not for the library. A file that is already in the
    * library stays there; without this, one that was only for the app joins it.
@@ -27,6 +32,12 @@ export interface ImportResult {
   asset: Asset
   isNew: boolean
 }
+export type DownloadResult =
+  /** `duration_ms` is null when the site does not tell. */
+  | { status: 'downloaded'; filePath: string; title: string; duration_ms: number | null }
+  /** yt-dlp is not installed. */
+  | { status: 'missing_tool' }
+  | { status: 'failed' }
 export type RelinkResult =
   | { status: 'relinked'; asset: Asset }
   | { status: 'canceled' }
@@ -55,11 +66,32 @@ export interface PackImportResult {
   pack_name: string | null
   /** `isNew` is false when the file was already in the library: it keeps its cut, type and volume. */
   mapped: { slot_id: NativeSoundId; asset: Asset; isNew: boolean }[]
+  /** Every sound that the pack brought or uses, with the ones of `mapped`. */
+  assets: Asset[]
+  /** Slots with the sound of the app and the settings of the pack. */
+  adjusted: number
+  /** Bouts whose mix changed. */
+  bouts: number
+  /** Only the new ones, as the voices: what was already there does not repeat. */
+  stingers: number
+  voices: number
   /** In the order of the manifest. */
   refused: PackProblem[]
   /** The slots that still use the sound of the app after the import. */
   synthetic: NativeSoundId[]
 }
+
+export type VoiceImportResult =
+  | { status: 'imported'; voice: CustomVoicePreset }
+  | { status: 'canceled' }
+  | { status: 'refused'; message: string }
+
+export type PackExportResult =
+  /** `missing` has the titles of the sounds that are not on the disk, and stayed out. */
+  | { status: 'exported'; folder: string; slots: number; bouts: number; stingers: number; voices: number; missing: string[] }
+  /** Everything is as it came. */
+  | { status: 'empty'; missing: string[] }
+  | { status: 'canceled' }
 
 export type AssetCover = Pick<Asset, 'cover_file' | 'cover_source' | 'cover_credit'>
 /** An image that a search found. The page never sees its address: it chooses by `id`. */
@@ -84,10 +116,52 @@ export interface CoverFound {
   cover: AssetCover
 }
 export const COVER_QUERY_MAX_LENGTH = 100
+export const COVER_STYLES = ['all', 'photo', 'art'] as const
+export type CoverStyle = (typeof COVER_STYLES)[number]
+export const MAX_COVER_PAGE = 20
+export interface CoverSearchOptions {
+  /** 'all' when omitted. */
+  style?: CoverStyle
+  /** From 1, which is the default. */
+  page?: number
+}
+/** The ones that need a key of the Keeper. */
+export const COVER_KEY_PROVIDERS = ['pexels', 'pixabay'] as const
+export type CoverKeyProvider = (typeof COVER_KEY_PROVIDERS)[number]
+export const COVER_KEY_MAX_LENGTH = 200
+/** Which ones have a key. The key itself never comes to the page. */
+export type CoverKeys = Record<CoverKeyProvider, boolean>
 
-/** The two cut points always travel together. `tags` replaces the whole list. A null `bpm` or `key` clears it. */
-export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'> & AssetSound> &
+/** Every place that uses a sound, and would lose it. */
+export interface AssetUsage {
+  /** The ones of the playlists and of the scenes, once each. */
+  investigations: { id: number; title: string }[]
+  playlists: AssetPlace[]
+  scenes: AssetPlace[]
+  nativeSlots: NativeSoundId[]
+  psychologicalPools: StingerPoolId[]
+}
+export interface AssetPlace {
+  id: number
+  name: string
+  investigation_id: number
+  /** Its title. */
+  investigation: string
+}
+
+/** The two cut points always travel together, and a new cut clears the measured levels. `tags` replaces the whole list. Null clears a field. */
+export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'> & AssetSound & AssetMetadata & AssetMeasures> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
+/** The same change to many sounds. What belongs to one sound, such as its title and its cut, is not here. */
+export type AssetBatchPatch = Partial<
+  Pick<Asset, 'type' | 'era' | 'intensity' | 'favorite' | 'mythos_affinity' | 'mood' | 'space_kind' | 'sfx_category' | 'color_accent'>
+> & {
+  /** Refused for all when one of the sounds would have more than MAX_TAGS. */
+  add_tags?: string[]
+  remove_tags?: string[]
+  add_to_collection?: number
+  remove_from_collection?: number
+}
 export type PlaylistInput = Omit<Playlist, 'id' | 'items'>
 export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
@@ -137,11 +211,18 @@ export interface TenebrisonaAPI {
   deleteInvestigator: (id: number) => Promise<void>
 
   // Assets
-  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. */
+  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. What the file says of itself is better than its name. */
   importAsset: (data: AssetImport) => Promise<ImportResult>
   getAllAssets: () => Promise<Asset[]>
   updateAsset: (id: number, data: AssetUpdate) => Promise<void>
   deleteAsset: (id: number) => Promise<void>
+  getAssetUsage: (id: number) => Promise<AssetUsage>
+  /** Every sound that some playlist, scene or effect uses. */
+  getUsedAssetIds: () => Promise<number[]>
+  /** All of them or none. Returns the sounds as they are now. */
+  batchUpdateAssets: (ids: number[], patch: AssetBatchPatch) => Promise<Asset[]>
+  /** All of them or none. */
+  batchDeleteAssets: (ids: number[]) => Promise<void>
   /** Looks for every file, updates `missing_flag` and returns the whole library. */
   checkAssetFiles: () => Promise<Asset[]>
   /** Asks where the file is now. Everything but the path stays: id, cut, volume, tags, BPM, key and links. */
@@ -149,12 +230,32 @@ export interface TenebrisonaAPI {
   /** Asks for a folder and looks in it for every missing file, by name and size. Null if the Keeper gave up. */
   relinkAssetFolder: () => Promise<RelinkFolderResult | null>
 
+  // Collections
+  getCollections: () => Promise<Collection[]>
+  createCollection: (data: CollectionInput) => Promise<Collection>
+  updateCollection: (id: number, data: Partial<CollectionInput>) => Promise<Collection>
+  /** The sounds stay in the library. */
+  deleteCollection: (id: number) => Promise<void>
+  /** Replaces the whole list. */
+  setCollectionAssets: (id: number, assetIds: number[]) => Promise<Collection>
+
   // Covers
-  /** Only this text goes to the internet. The candidates of a search last until the next one. */
-  searchCovers: (query: string) => Promise<CoverSearchResult>
+  /** Only this text goes to the internet. The candidates last until the search for another text or style; the next pages add to them. */
+  searchCovers: (query: string, options?: CoverSearchOptions) => Promise<CoverSearchResult>
   chooseCover: (assetId: number, candidateId: string) => Promise<AssetCover>
   /** Asks for an image of the computer. */
   uploadCover: (assetId: number) => Promise<CoverUploadResult>
+  /** For an image that was dropped or pasted. Its bytes say what it is, whatever its name. */
+  setCoverFromBytes: (assetId: number, bytes: Uint8Array) => Promise<CoverUploadResult>
+  /** Looks again, in the background, for the ones that nobody found. Without a list, for the whole library. Returns how many. */
+  retryMissingCovers: (assetIds?: number[]) => Promise<number>
+  /** From here to `endCoverEdit`, the image that the sound had is kept. */
+  beginCoverEdit: (assetId: number) => Promise<void>
+  /** Without `keep`, the sound gets back the cover from before. Returns the one it has now, or null when the sound is gone. */
+  endCoverEdit: (assetId: number, keep: boolean) => Promise<AssetCover | null>
+  getCoverKeys: () => Promise<CoverKeys>
+  /** Null removes it. */
+  setCoverKey: (provider: CoverKeyProvider, key: string | null) => Promise<CoverKeys>
   /** The app does not look for another one by itself. */
   removeCover: (assetId: number) => Promise<AssetCover>
   /** Runs for each cover that is found while nobody waits for it. */
@@ -169,8 +270,12 @@ export interface TenebrisonaAPI {
   updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
   /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */
   resetNativeSounds: (slotIds: NativeSoundId | readonly NativeSoundId[] | 'all') => Promise<NativeSoundConfig[]>
-  /** Asks for the manifest of a pack and links its files. Null if the Keeper gave up. */
-  importNativeSoundPack: () => Promise<PackImportResult | null>
+
+  // Packs
+  /** Asks for a folder, and creates another one inside with what the Keeper changed in the effects, the voices and copies of the files. */
+  exportPack: () => Promise<PackExportResult>
+  /** Asks for the manifest of a pack, of version 1 or 2, and links its files. Null if the Keeper gave up. */
+  importPack: () => Promise<PackImportResult | null>
 
   // Psychological effects
   getPsychologicalConfig: () => Promise<PsychologicalConfig>
@@ -190,6 +295,10 @@ export interface TenebrisonaAPI {
   /** Omitted fields keep their value. */
   updateVoicePreset: (id: number, data: Partial<CustomVoiceData>) => Promise<CustomVoicePreset>
   deleteVoicePreset: (id: number) => Promise<void>
+  /** Asks where to save the voice, as JSON. Returns the path, or null if the Keeper gave up. */
+  exportVoicePreset: (id: number) => Promise<string | null>
+  /** Asks for the file of a voice, and always creates a new one. */
+  importVoicePreset: () => Promise<VoiceImportResult>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
@@ -212,7 +321,8 @@ export interface TenebrisonaAPI {
   getPathForFile: (file: File) => string
 
   // Audio
-  downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
+  /** Downloads with the yt-dlp of the computer, without importing. The image of the page goes beside the file. */
+  downloadAudio: (uri: string) => Promise<DownloadResult>
 
   /** If the music of the menu came with this copy of the app: it is not in the repository. Its URL is MENU_MUSIC_URL. */
   hasMenuMusic: () => Promise<boolean>

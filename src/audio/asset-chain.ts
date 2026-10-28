@@ -16,13 +16,14 @@ const RADIO_GAIN = 2
 export interface Draw {
   pitch: number
   volume: number
+  pan: number
 }
 
-export const NO_DRAW: Draw = { pitch: 0, volume: 0 }
+export const NO_DRAW: Draw = { pitch: 0, volume: 0, pan: 0 }
 
 /** `random` goes from 0 to 1. */
 export function drawShot(random: () => number): Draw {
-  return { pitch: random() * 2 - 1, volume: random() * 2 - 1 }
+  return { pitch: random() * 2 - 1, volume: random() * 2 - 1, pan: random() * 2 - 1 }
 }
 
 /** How much faster than the file it plays. */
@@ -33,6 +34,11 @@ export function speedOf({ pitch_semitones, pitch_jitter_cents }: AssetSound, dra
 /** Never over the top of the volume slider. */
 export function volumeOf({ volume, volume_jitter_db }: Pick<Asset, 'volume' | 'volume_jitter_db'>, draw: Draw): number {
   return Math.min(1, volume * 10 ** ((draw.volume * volume_jitter_db) / 20))
+}
+
+/** The sound with the side of one shot. */
+export function placed<T extends Pick<AssetSound, 'pan' | 'pan_jitter'>>(sound: T, draw: Draw): T {
+  return { ...sound, pan: Math.max(-1, Math.min(1, sound.pan + draw.pan * sound.pan_jitter)) }
 }
 
 /** A fade of the sound in seconds, or `fallback` when it has none of its own. */
@@ -68,7 +74,10 @@ const panLevel = (pan: number) => (1 + Math.sin((Math.abs(pan) * Math.PI) / 2)) 
 const levelOf = ({ filter_type, pan }: Shape) => (filter_type === 'bandpass' ? RADIO_GAIN : 1) * panLevel(pan)
 
 /** How much higher than in the file a peak can come out: a panner puts both channels on one side. */
-export const highestLift = (sound: Shape): number => levelOf(sound) * (1 + Math.sin((Math.abs(sound.pan) * Math.PI) / 2))
+export function highestLift(sound: Shape & Pick<AssetSound, 'pan_jitter'>): number {
+  const pan = Math.min(1, Math.abs(sound.pan) + sound.pan_jitter)
+  return levelOf({ ...sound, pan }) * (1 + Math.sin((pan * Math.PI) / 2))
+}
 
 /**
  * What one playback goes through between two nodes: filter, pan, and the fades that belong to the sound

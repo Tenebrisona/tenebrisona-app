@@ -142,7 +142,7 @@ export function recordNoise(sampleRate: number): Float32Array<ArrayBuffer> {
   return noise
 }
 
-const REVERB_SECONDS = 1.8
+export const REVERB_SECONDS = 1.8
 const REVERB_DELAY_SECONDS = 0.012
 
 /** The answer of a stone room, one channel for each side: noise that fades by 60 dB and loses its highs on the way. */

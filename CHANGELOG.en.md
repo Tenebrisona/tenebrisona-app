@@ -14,10 +14,16 @@
 
 ### Liber Azathoth
 - Sound library with cut, volume, tags, BPM and key; the original files never change.
+- Search by title, tags, notes, tempo and key, in Portuguese or English, with the title first; filters, sorting and Ctrl+F.
+- Preview of each sound in the list, selection of many sounds, and changes to all of them at once: type, era, tags, collection, favorite, volume and covers.
+- Grimoire card: title, notes, era, intensity and the fields of music, ambiences, effects and voice lines, plus collections.
+- Import that detects the type, reads the artist, album, tempo and key of the file, and downloads from a link with the yt-dlp of the computer.
+- Volume leveling by LUFS, an introduction that does not repeat in the loop, and five ready acoustics, such as "Behind the Door" and "Gramophone 1925".
+- System Pack: takes the effects, the bouts, the audio files and the voices to another computer.
 - Playlists and scenes, to play several steps with a single button.
 - Native Effects: the sounds of the app take adjustments, your own files or a whole pack, and stay out of the campaign library.
 - Psychological Effects: Sanity shocks and the 10 bouts of madness, each with several sounds, a random interval and a deformation of the music, with a preview.
-- Covers for the sounds: from the file itself, its folder or the internet, and changed in the editor.
+- Covers for the sounds: from the file itself, its folder or the internet (free collections and museums), dropped or pasted in the editor.
 - Fades, pitch, filter, pan and variation at each shot, without changing the file.
 - Voice Creator, with a test recording, a comparison with the clean voice and volume leveling.
 - Moved files are flagged and can be located again, one by one or by folder.

@@ -12,11 +12,12 @@ export class EffectTooLongError extends Error {
 
 /** Reads only the metadata of the file at this URL. Throws EffectTooLongError when it goes over the limit. */
 export async function assertEffectLength(url: string): Promise<void> {
-  const duration = await readDuration(url)
+  const duration = await readSeconds(url)
   if (duration > MAX_DECODED_SECONDS) throw new EffectTooLongError()
 }
 
-function readDuration(url: string): Promise<number> {
+/** How long the file at this URL is, in seconds. It reads only the metadata, unless the file does not declare it. */
+export function readSeconds(url: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const element = new Audio()
     const listeners = new AbortController()

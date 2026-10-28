@@ -1,0 +1,249 @@
+/*
+ * The rows of the library. The same fixed columns in every one, so the eye goes straight down.
+ * `li.library-row` wins over the plainer rules of the list, whatever the order of the files.
+ */
+.library-list > li.library-row {
+  --facts: 4.5rem 3rem 6rem minmax(0, 11.5rem);
+
+  display: grid;
+  grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) 6.5rem 2.5rem auto;
+  align-items: center;
+  gap: 2px var(--space-2);
+  padding: var(--space-1);
+}
+
+.library-list > li.library-row.is-selected {
+  background: var(--surface-selected);
+}
+
+.library-list > li.library-row > .library-row-select,
+.library-list > li.library-row > .library-row-play,
+.library-list > li.library-row > .library-row-favorite,
+.library-list > li.library-row > .volume-slider,
+.library-list > li.library-row > .library-row-actions {
+  grid-row: 1 / span 2;
+}
+
+.library-list > li.library-row > .library-row-select {
+  display: grid;
+  grid-column: 1;
+  place-items: center;
+  width: 2.5rem;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.library-row-select > span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 1.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-s);
+  background: var(--surface-sunken);
+}
+
+.library-row-select[aria-checked='true'] > span {
+  border-color: var(--color-brass);
+  color: var(--color-brass);
+}
+
+/* The cover is the key that plays it, with the sign on a corner of the image */
+.library-list > li.library-row > .library-row-play {
+  position: relative;
+  grid-column: 2;
+  width: 2.5rem;
+  height: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  overflow: hidden;
+}
+
+.library-row-play > .sound-cover {
+  position: absolute;
+  inset: 0;
+  width: auto;
+  height: auto;
+  opacity: 0.45;
+}
+
+.library-row-play > svg {
+  position: relative;
+  color: var(--color-bone-bright);
+  font-size: 1.25rem;
+}
+
+.library-row-play.is-playing {
+  border-color: var(--color-lamp);
+  box-shadow: inset 0 0 0 1px var(--color-lamp);
+}
+
+.library-row-play.is-playing > svg {
+  color: var(--color-lamp);
+}
+
+.library-list > li.library-row > .library-title {
+  grid-area: 1 / 3;
+}
+
+.library-list > li.library-row > .library-facts {
+  grid-area: 2 / 3;
+}
+
+.library-list > li.library-row > .volume-slider {
+  grid-column: 4;
+}
+
+.library-list > li.library-row > .library-row-favorite {
+  grid-column: 5;
+  border-color: transparent;
+}
+
+.library-row-favorite[aria-pressed='true'] {
+  color: var(--color-brass);
+}
+
+.library-list > li.library-row > .library-row-actions {
+  grid-column: 6;
+}
+
+.library-flag {
+  padding-inline: var(--space-1);
+  color: var(--color-brass);
+}
+
+.library-duration {
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.library-facts > .library-wide-cell {
+  grid-column: 3 / -1;
+}
+
+.library-facts > .library-bpm {
+  flex-wrap: wrap;
+}
+
+.library-facts > .library-key {
+  grid-column: 4;
+}
+
+/* "Fá sustenido menor" does not fit in the column of a small window */
+.library-key .badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  line-height: 1.25rem;
+  white-space: normal;
+}
+
+.library-key button {
+  min-width: 0;
+}
+
+.library-title-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The whole height is clickable without making the row taller */
+.library-row .library-tag-button {
+  min-width: 2.5rem;
+  max-width: 100%;
+  margin-block: calc(var(--space-2) * -1);
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+}
+
+.library-tag-button > .badge {
+  display: block;
+}
+
+.library-tag-button[aria-pressed='true'] > .badge {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+  color: var(--color-bone-bright);
+}
+
+.library-wide-cell li {
+  display: flex;
+  min-width: 0;
+}
+
+/* A wide window has one line, with the names of the actions */
+@media (min-width: 75rem) {
+  .library-list > li.library-row {
+    grid-template-columns: 2.5rem 2.5rem minmax(0, 40rem) var(--facts) minmax(8rem, 1fr) 2.5rem auto;
+    column-gap: var(--space-2);
+  }
+
+  .library-list > li.library-row > .library-facts {
+    display: grid;
+    grid-area: 1 / 4 / auto / span 4;
+    grid-template-columns: subgrid;
+  }
+
+  .library-list > li.library-row > .volume-slider {
+    grid-area: 1 / 8;
+    justify-self: end;
+    width: min(100%, 18rem);
+  }
+
+  .library-list > li.library-row > .library-row-favorite {
+    grid-area: 1 / 9;
+  }
+
+  .library-list > li.library-row > .library-row-actions {
+    grid-area: 1 / 10;
+  }
+
+  .library-list > li.library-row > .library-row-select,
+  .library-list > li.library-row > .library-row-play,
+  .library-list > li.library-row > .library-title {
+    grid-row: 1;
+  }
+}
+
+/* Under the smallest window, which is what a large zoom gives: the panel scrolls, and the controls go below */
+@media (max-width: 45rem) {
+  .library-list > li.library-row {
+    grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) 2.5rem auto;
+  }
+
+  .library-list > li.library-row > .library-title,
+  .library-list > li.library-row > .library-facts {
+    grid-column: 3 / -1;
+  }
+
+  .library-list > li.library-row > .library-facts {
+    grid-template-columns: repeat(4, auto);
+    justify-content: start;
+  }
+
+  .library-facts > .library-wide-cell,
+  .library-facts > .library-key {
+    grid-column: auto;
+  }
+
+  .library-list > li.library-row > .volume-slider {
+    grid-area: 3 / 1 / auto / span 3;
+  }
+
+  .library-list > li.library-row > .library-row-favorite {
+    grid-area: 3 / 4;
+  }
+
+  .library-list > li.library-row > .library-row-actions {
+    grid-area: 3 / 5;
+  }
+}

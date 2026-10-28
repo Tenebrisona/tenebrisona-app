@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `fix/technical-debt-zero`, a partir da `main` em `da95ecb`, com a `main` até o PR #21. Commits: `git log origin/main..`.
+**Branch:** `feat/liber-azathoth-grimoire-v2`, com a `main` até `da011e6` (dívida técnica incluída). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -106,9 +106,24 @@
 - [x] Lista do Liber pelo teclado: Page Down anda a altura do painel, e o foco não se perde nas linhas fora da vista (`e2e/library.e2e.mjs`)
 - [x] A janela não rola mais inteira quando o foco vai a um controle do fim da tela (`e2e/console.e2e.mjs`)
 
+## Fase 12 (Grimório v2)
+
+- [x] Migração 16: ficha do som (favorito, notas, época, intensidade, artista, álbum e campos de cada tipo), fim da introdução, variação de posição, LUFS medido, coleções e dados das vozes. Testada a partir da versão 15, com as linhas antigas intactas
+- [x] Capas: a consulta sai do título limpo e traduzido, sem termos técnicos. Fontes: Openverse, Wikimedia Commons, museus de acervo livre, MusicBrainz com Cover Art Archive (músicas) e, com chave própria, Pexels e Pixabay. Uma imagem recusada não derruba a fonte. Estilo, clima 1920, "Mais resultados", arrastar, colar e crédito; a troca só fica ao salvar (`e2e/covers.e2e.mjs`)
+- [x] Busca da biblioteca por relevância em título, tags, notas, ficha, andamento e tom, com sinônimos em português e inglês; filtros, ordenação e `Ctrl+F`. A navegação da lista pelo teclado continua (`e2e/library.e2e.mjs`)
+- [x] Título e ficha no editor, prévia na linha, seleção com `Shift`, mudanças em lote e coleções (`e2e/grimoire.e2e.mjs`)
+- [x] Importação que detecta o tipo e lê os dados do arquivo; link pelo `yt-dlp` do computador
+- [x] Nivelamento por LUFS, introdução que não se repete no loop e cinco acústicas prontas
+- [x] Efeitos Psicológicos com uma música de fundo de teste e a trilha em cada limiar; Pacote v2 com áudios, surtos e vozes; ficha e exportação de vozes
+
 ## Decisões
 
-- A busca automática de capas manda à internet só o título limpo de efeitos e ambientes. `TENEBRISONA_COVER_SEARCH=off` a desliga; não há opção na tela. `OPENVERSE_TOKEN` é opcional: sem ele, o Openverse informa 10 buscas por dia. Se um dos dois sites falha, o outro continua até o app reabrir.
+- As chaves do Pexels e do Pixabay ficam no processo principal, cifradas pelo sistema (`safeStorage`), e nunca voltam à tela. Num Linux sem chaveiro, ficam em texto simples no banco local.
+- O nivelamento só baixa o volume: um som mais baixo que o alvo fica como está.
+- O tipo padrão ao importar continua "Música"; "Automático (detectar tipo)" é uma opção.
+- Um número na busca casa com o começo da palavra: "192" acha "1920", e "20" não.
+
+- A busca automática de capas manda à internet só palavras tiradas do título (e, para música, o artista e o álbum). `TENEBRISONA_COVER_SEARCH=off` a desliga; não há opção na tela. `OPENVERSE_TOKEN` é opcional: sem ele, o Openverse informa 10 buscas por dia. Se um site falha, os outros continuam.
 - Fades, tom, filtro, pan e variação valem para um arquivo em um efeito do app; "Disparo repetido" e a redução do ambiente valem só na campanha.
 - Um pacote importado não liga sozinho o ambiente do nível I.
 
@@ -146,12 +161,17 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. `cockpit`, `navigation` e `database` passaram uma vez depois de corrigidas; numa rodada nova, interrompida, `long-loops` passou e `horror` falhou. Em 24/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 11 de 31 suítes falharam na rodada cheia: `covers` e `menu-music` passaram sozinhas, `sound-shaping` falha de vez em quando também na `main`, e `cockpit`, `undo`, `database`, `upgrade`, `waveform`, `horror`, `voice-studio` e `loops` falham igual na `main`. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 - A cópia da voz "Rádio 1920" no estúdio é aproximada: não leva a faixa estreita nem o chiado.
+
+- As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O Commons pode limitar o app, que não envia contato no `User-Agent`.
+- As acústicas prontas são aproximações com filtro, tom e fades: "Cripta" não tem reverberação, e "Gramofone 1925" não tem chiado nem flutuação.
+- Uma música com introdução usada em um efeito do app repete o corte inteiro.
+- O `yt-dlp` real não foi testado, só um simulado.
 
 ## Bloqueado (precisa de você)
 
@@ -170,3 +190,5 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
 8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.
 9. Percorrer Preparo e Ao Vivo com o Narrador.
+10. Grimório v2: buscar capas de verdade para uma música, um ambiente e um efeito; colar uma imagem com `Ctrl+V`; importar de um link com o `yt-dlp` instalado; exportar um pacote e importá-lo em outro computador.
+11. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.

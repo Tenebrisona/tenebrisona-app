@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { QUICK_KNOBS, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { CustomVoiceData, CustomVoicePreset } from '../shared/voice-presets'
+import type { VoiceImportResult } from '../shared/types/ipc'
 
 /** After the last step of a slider. */
 const SAVE_DELAY_MS = 400
@@ -17,6 +18,9 @@ interface VoicesState {
   load: () => Promise<void>
   /** Rejects if it cannot be saved. */
   add: (data: CustomVoiceData) => Promise<CustomVoicePreset>
+  /** As it is now. Returns the path, or null if the Keeper gave up. Rejects if it cannot be saved. */
+  exportVoice: (id: number) => Promise<string | null>
+  importVoice: () => Promise<VoiceImportResult>
   /** Heard at once, and saved after a moment. */
   change: (id: number, change: Partial<CustomVoiceData>) => void
   /** Saves now what waits, also what failed before. */
@@ -91,6 +95,19 @@ export const useVoicesStore = create<VoicesState>((set, get) => {
       const voice = await window.api.createVoicePreset(data)
       set((state) => ({ voices: [...state.voices, voice] }))
       return voice
+    },
+
+    exportVoice: async (id) => {
+      // The file is made from the database
+      await flush()
+      if (pending.has(id)) throw new Error('The last changes of the voice are not saved')
+      return window.api.exportVoicePreset(id)
+    },
+
+    importVoice: async () => {
+      const result = await window.api.importVoicePreset()
+      if (result.status === 'imported') set((state) => ({ voices: [...state.voices, result.voice] }))
+      return result
     },
 
     change: (id, change) => {

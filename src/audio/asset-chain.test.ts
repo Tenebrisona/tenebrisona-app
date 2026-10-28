@@ -28,15 +28,28 @@ describe('numbers', () => {
   it('turns semitones and the draw into speed', () => {
     expect(module.speedOf(sound())).toBe(1)
     expect(module.speedOf(sound({ pitch_semitones: 12 }))).toBe(2)
-    expect(module.speedOf(sound({ pitch_jitter_cents: 100 }), { pitch: 1, volume: 0 })).toBeCloseTo(2 ** (1 / 12))
-    expect(module.speedOf(sound({ pitch_jitter_cents: 100 }), { pitch: -1, volume: 0 })).toBeCloseTo(2 ** (-1 / 12))
+    expect(module.speedOf(sound({ pitch_jitter_cents: 100 }), { ...module.NO_DRAW, pitch: 1 })).toBeCloseTo(2 ** (1 / 12))
+    expect(module.speedOf(sound({ pitch_jitter_cents: 100 }), { ...module.NO_DRAW, pitch: -1 })).toBeCloseTo(2 ** (-1 / 12))
   })
 
   it('draws the volume both ways, and never over the top', () => {
     const asset = { volume: 0.5, volume_jitter_db: 6 }
-    expect(module.volumeOf(asset, { pitch: 0, volume: -1 })).toBeCloseTo(0.2506, 3)
-    expect(module.volumeOf(asset, { pitch: 0, volume: 1 })).toBeCloseTo(0.9976, 3)
-    expect(module.volumeOf({ ...asset, volume: 0.8 }, { pitch: 0, volume: 1 })).toBe(1)
+    expect(module.volumeOf(asset, { ...module.NO_DRAW, volume: -1 })).toBeCloseTo(0.2506, 3)
+    expect(module.volumeOf(asset, { ...module.NO_DRAW, volume: 1 })).toBeCloseTo(0.9976, 3)
+    expect(module.volumeOf({ ...asset, volume: 0.8 }, { ...module.NO_DRAW, volume: 1 })).toBe(1)
+  })
+
+  it('draws the side around the one of the sound, and never past the speakers', () => {
+    const sideOf = (changes: Partial<AssetSound>, pan: number) => module.placed(sound(changes), { ...module.NO_DRAW, pan }).pan
+    expect(sideOf({ pan: 0.2, pan_jitter: 0.5 }, -1)).toBeCloseTo(-0.3)
+    expect(sideOf({ pan: 0.2, pan_jitter: 0.5 }, 0.5)).toBeCloseTo(0.45)
+    expect(sideOf({ pan: 0.8, pan_jitter: 1 }, 1)).toBe(1)
+    expect(sideOf({ pan: 0.2 }, 1)).toBe(0.2)
+  })
+
+  it('counts the furthest side of the draw in the highest peak', () => {
+    expect(module.highestLift(sound({ pan_jitter: 1 }))).toBeCloseTo(module.highestLift(sound({ pan: 1 })))
+    expect(module.highestLift(sound())).toBe(1)
   })
 })
 

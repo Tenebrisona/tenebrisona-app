@@ -2,10 +2,10 @@ import { createVoiceChain } from './voice-chain'
 import type { ChainParams, Voice } from './voice-presets'
 
 /** Of a block, as ITU-R BS.1770 defines. */
-const BLOCK_SECONDS = 0.4
+export const BLOCK_SECONDS = 0.4
 const OFFSET_DB = -0.691
 /** What the reference voice has, about the level of speech in a microphone. */
-const REFERENCE_DB = -38
+export const MICROPHONE_LUFS = -38
 const REFERENCE_RATE = 48_000
 /** The leveler takes this long to settle. */
 const SETTLE_SECONDS = 0.8
@@ -14,7 +14,8 @@ const MEASURED_SECONDS = 1.6
 const MAX_ECHO_SECONDS = 4
 const MAX_LEVEL = 16
 
-const toDb = (power: number): number => OFFSET_DB + 10 * Math.log10(power)
+/** From a power after the filters of `weigh`. */
+export const toDb = (power: number): number => OFFSET_DB + 10 * Math.log10(power)
 
 /** The two filters of BS.1770: what the head adds, and the lows that the ear hardly hears. */
 function weigh(ctx: BaseAudioContext, input: AudioNode): AudioNode {
@@ -57,7 +58,7 @@ function createReference(ctx: BaseAudioContext, seconds: number): AudioNode {
   }
   // The filters and the syllables together give back about what the sawtooth lacks to be at full scale
   const syllables = new GainNode(ctx, { gain: 0 })
-  const peak = 10 ** ((REFERENCE_DB + 4) / 20)
+  const peak = 10 ** ((MICROPHONE_LUFS + 4) / 20)
   for (let time = 0; time < seconds; time += 0.25) {
     syllables.gain.setTargetAtTime(peak, time, 0.02).setTargetAtTime(peak / 8, time + 0.17, 0.02)
   }

@@ -95,12 +95,12 @@ class SanityDistortionClass {
   }
 
   /** Gives back the clean sound right away, when the session screen closes. */
-  suspend(): void {
-    this.change('normal', false)
+  suspend(seconds = FALL_SECONDS): void {
+    this.change('normal', false, seconds)
     this.setScar(false)
   }
 
-  private change(threshold: SanityThreshold, isRecovering: boolean): void {
+  private change(threshold: SanityThreshold, isRecovering: boolean, seconds = FALL_SECONDS): void {
     this.current = threshold
     const { cutoff, wow, echo } = SOUNDS[threshold]
     const params = [this.filter.frequency, this.wowDepth.gain, this.echo.gain] as const
@@ -109,12 +109,12 @@ class SanityDistortionClass {
       recover(params[1], wow, false)
       recover(params[2], echo, false)
     } else {
-      glideTo(params[0], cutoff, FALL_SECONDS)
-      rampTo(params[1], wow, FALL_SECONDS)
-      rampTo(params[2], echo, FALL_SECONDS)
+      glideTo(params[0], cutoff, seconds)
+      rampTo(params[1], wow, seconds)
+      rampTo(params[2], echo, seconds)
     }
 
-    this.whispers?.stop(2)
+    this.whispers?.stop(Math.min(2, seconds * 2))
     this.whispers = null
     if (threshold === 'broken' || threshold === 'abyss') {
       const slot = threshold === 'abyss' ? 'sanity.whispers_panic' : 'sanity.whispers_mid'

@@ -1,15 +1,19 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { PiDownloadSimpleFill, PiWarningFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
+import { AssetPreview } from '../../audio/AssetPreview'
 import { findCompatibleMusic, harmonyLabel, relateKeys } from '../../shared/harmony'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { listTags } from '../../shared/tags'
-import type { Asset, AssetType } from '../../shared/types/investigation.types'
+import { hasTag, listTags, tagKey } from '../../shared/tags'
+import type { Asset } from '../../shared/types/investigation.types'
 import { currentVolume, saveAssetVolume, selectLibrary, useAudioStore } from '../../state/audio.store'
+import { useCollectionsStore } from '../../state/collections.store'
 import AssetEditorModal from './AssetEditorModal'
+import BatchBar from './BatchBar'
+import CollectionsModal from './CollectionsModal'
 import ImportBar from './ImportBar'
 import ImportNotices from './ImportNotices'
 import Notice from './Notice'
@@ -18,15 +22,22 @@ import RemoveAssetModal from './RemoveAssetModal'
 import SoundFilterBar from './SoundFilterBar'
 import SoundRow from './SoundRow'
 import { useAnalysisStore } from './analysis.store'
+import { dropLabel, isShortOnly } from './import-type'
+import type { ImportType } from './import-type'
+import { rangeOf } from './batch'
+import { fillDurations, needsDuration, nextUnmeasured } from './durations'
 import { useImportStore } from './import.store'
 import { useRelinkStore } from './relink.store'
+import { useRowPreview } from './useRowPreview'
 import { useRowWindow } from './useRowWindow'
-import { NO_FILTERS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf, typeLabel } from './sounds'
+import { NO_FILTERS, countSounds, filterSounds, isFiltering, sortByTitle, sortSounds, typeLabel } from './sounds'
+import type { FilterContext, SoundSort } from './sounds'
 import './library.css'
 import './relink.css'
 import './covers.css'
 
-const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
+/** Files over a dialog of the batch bar, which is inside the drop zone, are not for the library. */
+const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files') && !(e.target as Element).closest?.('dialog')
 
 /**
  * LibraryPage — Biblioteca, the first tab of the Liber Azathoth
@@ -43,9 +54,14 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     ({ states }) => Object.values(states).filter(({ status }) => status === 'queued' || status === 'analyzing').length
   )
   const { progress, report, importFiles, dismiss } = useImportStore()
-  const [importType, setImportType] = useState<AssetType>('music')
+  const [importType, setImportType] = useState<ImportType>('music')
   const [isDragging, setIsDragging] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
+  const [sort, setSort] = useState<SoundSort>('relevance')
+  const collections = useCollectionsStore((s) => s.collections)
+  const [isManaging, setManaging] = useState(false)
+  const [usedIds, setUsedIds] = useState<ReadonlySet<number>>()
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<number>>(new Set())
   /** The music whose matches are on the list. */
   const [matchId, setMatchId] = useState<number | null>(null)
   /** A sound to bring into view. A new object asks again for the same one. */
@@ -63,16 +79,22 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
 
   const sorted = useMemo(() => sortByTitle(assets, locale), [assets, locale])
   // The set first: this runs on every step of a volume, and most tags repeat
-  const tags = useMemo(() => listTags([{ tags: [...new Set(assets.flatMap(tagsOf))] }], locale), [assets, locale])
-  // The last sound with a tag may lose it, and then the filter has nothing to say
-  const tag = filters.tag !== null && tags.includes(filters.tag) ? filters.tag : null
-  const active = { ...filters, tag }
+  const tags = useMemo(() => listTags([{ tags: [...new Set(assets.flatMap((asset) => asset.tags))] }], locale), [assets, locale])
+  // The last sound with a tag may lose it, and a collection may be deleted: then the filter has nothing to say
+  const collection = collections.find(({ id }) => id === filters.collection)
+  const collectionId = collection?.id ?? null
+  const active = useMemo(() => {
+    const liveTags = filters.tags.filter((tag) => hasTag({ tags }, tag))
+    return { ...filters, tags: liveTags.length === filters.tags.length ? filters.tags : liveTags, collection: collectionId }
+  }, [filters, tags, collectionId])
   // Typing stays ahead of a long list
   const query = useDeferredValue(filters.query)
+  const searched = useMemo(() => ({ ...active, query }), [active, query])
+  const context = useMemo((): FilterContext => ({ used: usedIds, members: collection && new Set(collection.asset_ids) }), [usedIds, collection])
   const matched = assets.find(({ id, type, key }) => id === matchId && type === 'music' && key !== null) ?? null
   const visible = useMemo(
-    () => (matched ? findCompatibleMusic(matched, sorted) : filterSounds(sorted, { query, type: filters.type, tag })),
-    [matched, sorted, query, filters.type, tag]
+    () => (matched ? findCompatibleMusic(matched, sorted) : sortSounds(filterSounds(sorted, searched, context), sort, query)),
+    [matched, sorted, searched, context, sort, query]
   )
   const visibleIds = useMemo(() => visible.map(({ id }) => id), [visible])
   const rows = useRowWindow(listRef, visibleIds, found?.id ?? null)
@@ -85,14 +107,123 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   // Files may have been moved since the app opened
   useEffect(() => void checkFiles(), [checkFiles])
 
+  useEffect(() => {
+    useCollectionsStore.getState().load().catch((cause: unknown) => {
+      console.error('[Library]', cause)
+      setError(t('library.collection.loadFailed'))
+    })
+  }, [])
+
+  // Asked again each time the filter is turned on: a playlist may have changed since
+  useEffect(() => {
+    if (filters.usage === 'all') return
+    window.api.getUsedAssetIds().then((ids) => setUsedIds(new Set(ids)), (cause: unknown) => console.error('[Library]', cause))
+  }, [filters.usage])
+
+  const playFailed = useCallback((asset: Asset) => setError(t('library.row.playFailed', { title: asset.title })), [])
+  const { playingId, toggle: togglePlay, stop: stopPlaying } = useRowPreview(playFailed)
+
+  // For what reads the latest list without making the rows draw again
+  const latest = useRef({ assets, visibleIds, inView: new Set<number>(), playingId })
+  const anchor = useRef<number | null>(null)
+
+  const selected = useMemo(() => assets.filter(({ id }) => selectedIds.has(id)), [assets, selectedIds])
+  const hiddenCount = useMemo(() => {
+    const shown = new Set(visibleIds)
+    return selected.filter(({ id }) => !shown.has(id)).length
+  }, [selected, visibleIds])
+
+  const select = useCallback((asset: Asset, isRange: boolean) => {
+    const from = isRange ? anchor.current : null
+    anchor.current = asset.id
+    setSelectedIds((old) => {
+      const next = new Set(old)
+      const isOn = !old.has(asset.id)
+      for (const id of rangeOf(latest.current.visibleIds, from, asset.id)) {
+        if (isOn) next.add(id)
+        else next.delete(id)
+      }
+      return next
+    })
+  }, [])
+
+  const clearSelection = () => setSelectedIds(new Set())
+
+  const favorite = useCallback(async (asset: Asset) => {
+    const next = asset.favorite === 1 ? 0 : 1
+    const { updateAsset } = useAudioStore.getState()
+    updateAsset(asset.id, { favorite: next })
+    try {
+      await window.api.updateAsset(asset.id, { favorite: next })
+    } catch (cause) {
+      console.error('[Library]', cause)
+      updateAsset(asset.id, { favorite: asset.favorite })
+      setError(t('library.row.favoriteFailed', { title: asset.title }))
+    }
+  }, [])
+
+  const toggleTag = useCallback((tag: string) => {
+    setFound(null)
+    setFilters((old) => ({
+      ...old,
+      tags: hasTag({ tags: [...old.tags] }, tag) ? old.tags.filter((other) => tagKey(other) !== tagKey(tag)) : [...old.tags, tag]
+    }))
+  }, [])
+
+  const edit = useCallback((asset: Asset) => {
+    stopPlaying()
+    setEditing(asset)
+  }, [stopPlaying])
+
+  const askToRemove = useCallback((asset: Asset) => {
+    stopPlaying()
+    setRemoving(asset)
+  }, [stopPlaying])
+
+  // Ctrl+F goes to the search, from anywhere in the list
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.key.toLowerCase() !== 'f' || document.querySelector('dialog[open]')) return
+      e.preventDefault()
+      setMatchId(null)
+      // The bar may be coming back from the matches
+      requestAnimationFrame(() => {
+        searchRef.current?.focus()
+        searchRef.current?.select()
+      })
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const hasUnmeasured = assets.some(needsDuration)
+  useEffect(() => {
+    if (!hasUnmeasured) return
+    const stop = new AbortController()
+    void fillDurations(
+      () => nextUnmeasured(latest.current.assets, latest.current.inView),
+      async (id, duration_ms) => {
+        await window.api.updateAsset(id, { duration_ms })
+        useAudioStore.getState().updateAsset(id, { duration_ms })
+      },
+      stop.signal
+    )
+    return () => stop.abort()
+  }, [hasUnmeasured])
+
+  useLayoutEffect(() => {
+    latest.current = { assets, visibleIds, playingId, inView: new Set(rows.slots.map(({ index }) => visibleIds[index])) }
+  })
+
   const changeFilters = (next: typeof filters) => {
+    anchor.current = null
     setFilters(next)
     setFound(null)
   }
 
   /** Brings a sound into view, dropping the filters only when they hide it. */
   const reveal = (asset: Asset) => {
-    if (filterSounds([asset], active).length === 0) setFilters(NO_FILTERS)
+    if (filterSounds([asset], active, context).length === 0) setFilters(NO_FILTERS)
     setMatchId(null)
     isRevealing.current = true
     setFound({ id: asset.id })
@@ -116,7 +247,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     center()
     // Once more when the rows that came into view have their real heights
     requestAnimationFrame(() => requestAnimationFrame(center))
-    row.querySelector<HTMLElement>('.library-row-actions button')?.focus({ preventScroll: true })
+    row.querySelector<HTMLElement>('[data-control="edit"]')?.focus({ preventScroll: true })
   }, [found, query, filters.query])
 
   const relink = useCallback(async (id: number) => {
@@ -124,12 +255,13 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     // The button goes away with the mark, and the focus stays on the sound
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return
-      listRef.current?.querySelector<HTMLElement>(`[data-sound="${id}"] .library-row-actions button`)?.focus()
+      listRef.current?.querySelector<HTMLElement>(`[data-sound="${id}"] [data-control="edit"]`)?.focus()
     })
   }, [relinkOne])
 
   const changeVolume = useCallback(async (asset: Asset, volume: number) => {
     AssetPlayer.setVolume(asset.id, volume)
+    if (latest.current.playingId === asset.id) AssetPreview.update({ ...asset, volume })
     try {
       await saveAssetVolume(asset, volume)
     } catch (cause) {
@@ -163,7 +295,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     const after = afterRemoval.current
     if (removing || !after) return
     afterRemoval.current = null
-    const next = listRef.current?.querySelector<HTMLElement>(`[data-sound="${after.id}"] .library-row-actions button`)
+    const next = listRef.current?.querySelector<HTMLElement>(`[data-sound="${after.id}"] [data-control="edit"]`)
     if (next) next.focus()
     else (searchRef.current ?? fileRef.current)?.focus()
   }, [removing, assets])
@@ -174,7 +306,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     void importFiles(files, importType)
   }
 
-  const isFiltered = matched !== null || query !== '' || filters.type !== 'all' || tag !== null
+  const isFiltered = matched !== null || isFiltering(searched)
   const count = isFiltered ? t('library.countFiltered', { shown: visible.length, total: countSounds(assets.length) }) : countSounds(assets.length)
 
   return (
@@ -182,10 +314,11 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
       <div
         className="library-page"
         onKeyDown={(e) => {
-          // One step back, and not out of the library
-          if (e.key !== 'Escape' || !matched) return
+          // One step back, and not out of the library: first the selection, and then the matches
+          if (e.key !== 'Escape' || e.defaultPrevented || (selected.length === 0 && !matched) || document.querySelector('dialog[open]')) return
           e.stopPropagation()
-          reveal(matched)
+          if (selected.length > 0) clearSelection()
+          else if (matched) reveal(matched)
         }}
       >
         {status && createPortal(
@@ -245,7 +378,15 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
               <p role="status">
                 {t(missingIds.size === 1 ? 'library.missingNotice_one' : 'library.missingNotice_other', { count: missingIds.size })}
               </p>
-              <button type="button" disabled={busy !== null} onClick={() => void relinkFolder()}>
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => {
+                  // The summary of the search opens over the list
+                  stopPlaying()
+                  void relinkFolder()
+                }}
+              >
                 {busy === 'folder' ? t('library.searching') : t('library.findFolder')}
               </button>
             </div>
@@ -292,8 +433,38 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
               <button type="button" autoFocus onClick={() => reveal(matched)}>{t('library.backToAll')}</button>
             </div>
           ) : (
-            <SoundFilterBar filters={active} tags={tags} searchRef={searchRef} onChange={changeFilters} />
+            <SoundFilterBar
+              filters={active}
+              sort={sort}
+              tags={tags}
+              collections={collections}
+              searchRef={searchRef}
+              onChange={changeFilters}
+              onSort={setSort}
+              onManageCollections={() => {
+                stopPlaying()
+                setManaging(true)
+              }}
+              onSelectAll={() => setSelectedIds(new Set([...selectedIds, ...visibleIds]))}
+            />
           ))}
+
+          {selected.length > 0 && (
+            <BatchBar
+              assets={selected}
+              hidden={hiddenCount}
+              tags={tags}
+              onClear={() => {
+                clearSelection()
+                focusTools()
+              }}
+              onRemoved={() => {
+                clearSelection()
+                focusTools()
+              }}
+              onOpen={stopPlaying}
+            />
+          )}
 
           {assets.length > 0 && visible.length === 0 && (
             <div className="empty-state">
@@ -332,9 +503,16 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
                   relation={matched?.key && asset.key ? relateKeys(matched.key, asset.key) : null}
                   isFound={found?.id === asset.id}
                   isSearching={asset.missing_flag === 1 && busy !== null}
+                  isSelected={selectedIds.has(asset.id)}
+                  isPlaying={playingId === asset.id}
+                  activeTags={active.tags}
                   onRelink={relink}
-                  onEdit={setEditing}
-                  onRemove={setRemoving}
+                  onEdit={edit}
+                  onRemove={askToRemove}
+                  onSelect={select}
+                  onPlay={togglePlay}
+                  onFavorite={favorite}
+                  onTag={toggleTag}
                   onMatch={showMatches}
                   onVolume={changeVolume}
                 />
@@ -350,9 +528,9 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
                   <p>{t('library.waitImport')}</p>
                 ) : (
                   <>
-                    <p>{t('library.dropAs', { type: typeLabel(importType) })}</p>
+                    <p>{dropLabel(importType)}</p>
                     <p className="hint">
-                      {isEffect(importType) ? t('library.dropLimit') : t('library.originalKept')}
+                      {isShortOnly(importType) ? t('library.dropLimit') : t('library.originalKept')}
                     </p>
                   </>
                 )}
@@ -379,6 +557,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
           }}
         />
       )}
+      {isManaging && <CollectionsModal onClose={() => setManaging(false)} />}
       {removing && (
         <RemoveAssetModal asset={removing} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} />
       )}

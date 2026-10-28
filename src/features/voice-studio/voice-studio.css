@@ -28,6 +28,16 @@
   flex: none;
 }
 
+.studio-new {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.studio-new .is-primary {
+  flex: 1;
+  min-width: 0;
+}
+
 .studio-list {
   display: grid;
   gap: var(--space-1);
@@ -239,6 +249,23 @@
 
 .studio-groups .hint {
   font-size: var(--text-s);
+}
+
+.studio-groups .field {
+  margin-bottom: var(--space-3);
+}
+
+.studio-groups .field :is(input, textarea) {
+  width: 100%;
+}
+
+.studio-groups textarea {
+  resize: vertical;
+}
+
+.studio-path {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .studio-control {

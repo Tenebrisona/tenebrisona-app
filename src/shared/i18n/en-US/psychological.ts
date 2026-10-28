@@ -60,5 +60,14 @@ export const psychological = {
   resetOneTitle: 'Reset {name}?',
   resetOneBody: 'The sound and the settings go back to what the app does by default.',
   stingsLost_one: '{count} sting leaves the list, with its volume.',
-  stingsLost_other: '{count} stings leave the lists, with the volume of each one.'
+  stingsLost_other: '{count} stings leave the lists, with the volume of each one.',
+  track: 'Background music for testing',
+  noTrack: 'None',
+  trackMusic: 'Music',
+  trackAmbience: 'Ambiences',
+  trackHint: 'Bouts, shocks and thresholds change it as in the session.',
+  thresholdTest: 'Hear the soundtrack at each threshold',
+  'threshold.stressed': 'Shaken',
+  'threshold.broken': 'Broken',
+  'threshold.abyss': 'Abyss'
 } as const satisfies MessagesLike<typeof base>

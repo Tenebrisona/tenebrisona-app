@@ -67,6 +67,16 @@ it('does not decode a whole loop only because it goes on from the middle', async
   expect((await play(CUT, { duration: 540 })).ways).toEqual(['memory'])
 })
 
+it('cuts a loop with an introduction on the sample, as one with cut points', async () => {
+  const intro = { intro_end_ms: 20_000 }
+  expect((await play(intro, { duration: 700 })).ways).toEqual(['reader'])
+  expect((await play(intro, { duration: 540 })).ways).toEqual(['memory'])
+  expect((await play({ file_path: 'rain.ogg', ...intro }, { duration: 540 })).ways).toEqual(['memory'])
+  expect((await play({ file_path: 'rain.ogg', ...intro }, { duration: 700 })).ways).toEqual(['element'])
+  // Outside of the file it is as none
+  expect((await play({ file_path: 'rain.ogg', end_ms: null, intro_end_ms: 0 }, { duration: 540 })).ways).toEqual(['element'])
+})
+
 it('falls back to the element for a file that only the browser reads', async () => {
   expect(await play(CUT, { duration: 700, isUnreadable: true })).toEqual({ ways: ['element'], whilePlaying: 0, left: 0 })
 })

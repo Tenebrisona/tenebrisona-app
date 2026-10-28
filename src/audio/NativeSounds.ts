@@ -10,6 +10,7 @@ import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
+import { DEFAULT_ASSET_METADATA } from '../shared/asset-metadata'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
@@ -61,14 +62,15 @@ export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${
 
 /** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
 const soundKey = (asset: Asset) =>
-  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db].join()
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
 
 /** A recording of the app is treated as a file of the library, with an id that no file has. */
 const recordingOf = (id: NativeSoundId): Asset => ({
-  ...DEFAULT_ASSET_SOUND,
+  ...DEFAULT_ASSET_SOUND, ...DEFAULT_ASSET_METADATA,
+  original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null,
   id: -1 - NATIVE_SOUND_IDS.indexOf(id), title: id, file_path: null, spotify_uri: null, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx',
   volume: 1, start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, is_native_only: 1,
   cover_file: null, cover_source: null, cover_credit: null
@@ -228,7 +230,7 @@ class NativeSoundsClass {
     if (limits.peak === null && limits.rms === null) return asset.volume
     const { peak, rms } = levelsOf(clip)
     const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
-    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(asset))
+    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(NATIVE_SOUND_RULES[id].isLoop ? { ...asset, pan_jitter: 0 } : asset))
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {

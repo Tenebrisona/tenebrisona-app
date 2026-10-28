@@ -269,3 +269,21 @@
   outline: 2px solid var(--color-lamp);
   outline-offset: 4px;
 }
+
+.settings-key {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings-key .field {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.settings-key .hint {
+  flex-basis: 100%;
+  margin: 0;
+}

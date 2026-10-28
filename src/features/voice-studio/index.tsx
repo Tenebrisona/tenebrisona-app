@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { PiCopyFill, PiPlusBold, PiTrashFill } from 'react-icons/pi'
+import { PiCopyFill, PiDownloadSimpleBold, PiPlusBold, PiTrashFill, PiUploadSimpleBold } from 'react-icons/pi'
 import { useVoiceLibrary } from '../../audio/useVoiceLibrary'
 import { VoiceModulator } from '../../audio/VoiceModulator'
 import { copyVoice, customVoiceId, isCopyExact, newVoice, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { Voice } from '../../audio/voice-presets'
-import type { CustomVoiceData } from '../../shared/voice-presets'
+import type { CustomVoiceData, CustomVoicePreset } from '../../shared/voice-presets'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { useVoicesStore } from '../../state/voices.store'
@@ -24,10 +24,12 @@ const NATIVE: readonly Voice[] = VOICE_PRESETS
 export default function VoiceStudio() {
   useLocale()
   const own = useVoiceLibrary()
-  const { status, voices, broken, hasSaveError, load, add, change, flush, remove } = useVoicesStore()
+  const { status, voices, broken, hasSaveError, load, add, change, flush, remove, exportVoice, importVoice } = useVoicesStore()
   const [selectedId, setSelectedId] = useState(NATIVE[0].id)
   const [deleting, setDeleting] = useState<{ id: number; name: string } | null>(null)
-  const [failed, setFailed] = useState(false)
+  /** What went wrong with the last button. */
+  const [failure, setFailure] = useState<string | null>(null)
+  const [exported, setExported] = useState<{ voice: string; path: string } | null>(null)
   const [isAdding, setIsAdding] = useState(false)
   const editorRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
@@ -43,11 +45,14 @@ export default function VoiceStudio() {
     void useVoicesStore.getState().flush()
   }, [])
 
-  const create = async (make: (taken: string[]) => CustomVoiceData) => {
+  /** Null when the Keeper gave up. */
+  const bring = async (get: () => Promise<CustomVoicePreset | null>, problem: 'voiceStudio.createFailed' | 'voiceStudio.importFailed') => {
     setIsAdding(true)
-    setFailed(false)
+    setFailure(null)
+    setExported(null)
     try {
-      const voice = await add(make([...NATIVE, ...voices].map(({ name }) => name)))
+      const voice = await get()
+      if (!voice) return
       // On the page before the next line, which looks for it there
       flushSync(() => setSelectedId(customVoiceId(voice.id)))
       // The name is what comes next, and the new voice may be out of view in the list
@@ -57,9 +62,28 @@ export default function VoiceStudio() {
       name?.select()
     } catch (cause) {
       console.error('[VoiceStudio]', cause)
-      setFailed(true)
+      setFailure(t(problem))
     } finally {
       setIsAdding(false)
+    }
+  }
+  const create = (make: (taken: string[]) => CustomVoiceData) =>
+    bring(() => add(make([...NATIVE, ...voices].map(({ name }) => name))), 'voiceStudio.createFailed')
+  const importFile = () => bring(async () => {
+    const result = await importVoice()
+    if (result.status === 'refused') setFailure(result.message)
+    return result.status === 'imported' ? result.voice : null
+  }, 'voiceStudio.importFailed')
+
+  const exportFile = async (id: number) => {
+    setFailure(null)
+    setExported(null)
+    try {
+      const path = await exportVoice(id)
+      if (path !== null) setExported({ voice: customVoiceId(id), path })
+    } catch (cause) {
+      console.error('[VoiceStudio]', cause)
+      setFailure(t('voiceStudio.exportFailed'))
     }
   }
 
@@ -70,10 +94,17 @@ export default function VoiceStudio() {
   return (
     <div className="feature-voice-studio">
       <div className="studio-voices" ref={listRef}>
-        <button type="button" className="is-primary" disabled={isAdding || status !== 'ready'} onClick={() => void create(newVoice)}>
-          <PiPlusBold aria-hidden="true" />
-          {t('voiceStudio.newVoice')}
-        </button>
+        <div className="studio-new">
+          <button type="button" className="is-primary" disabled={isAdding || status !== 'ready'} onClick={() => void create(newVoice)}>
+            <PiPlusBold aria-hidden="true" />
+            {t('voiceStudio.newVoice')}
+          </button>
+          {/* Only the icon: the native voices still fit below without scrolling */}
+          <button type="button" className="is-icon" aria-label={t('voiceStudio.importVoice')} title={t('voiceStudio.importVoice')}
+            disabled={isAdding || status !== 'ready'} onClick={() => void importFile()}>
+            <PiDownloadSimpleBold aria-hidden="true" />
+          </button>
+        </div>
         <div className="studio-list" role="group" aria-labelledby="studio-own">
           <h3 id="studio-own">{t('voiceStudio.yours')}</h3>
           {own.map(choice)}
@@ -101,6 +132,12 @@ export default function VoiceStudio() {
             {t('voiceStudio.duplicate')}
           </button>
           {saved && (
+            <button type="button" onClick={() => void exportFile(saved.id)}>
+              <PiUploadSimpleBold aria-hidden="true" />
+              {t('voiceStudio.exportVoice')}
+            </button>
+          )}
+          {saved && (
             <button type="button" className="is-quiet is-danger" onClick={() => setDeleting({ id: saved.id, name: saved.name })}>
               <PiTrashFill aria-hidden="true" />
               {t('voiceStudio.delete')}
@@ -115,7 +152,8 @@ export default function VoiceStudio() {
               <button type="button" onClick={() => void load()}>{t('common.retry')}</button>
             </div>
           )}
-          {failed && <p className="message is-error" role="alert">{t('voiceStudio.createFailed')}</p>}
+          {failure && <p className="message is-error" role="alert">{failure}</p>}
+          {exported?.voice === selected.id && <p className="message studio-path" role="status">{t('voiceStudio.exported', { path: exported.path })}</p>}
           {hasSaveError && (
             <div className="message is-error studio-notice" role="alert">
               <p>{t('voiceStudio.unsaved')}</p>

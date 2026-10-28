@@ -4,26 +4,55 @@ import { coverQuery } from '../../shared/cover-query'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { Asset, CoverCredit } from '../../shared/types/investigation.types'
-import { COVER_QUERY_MAX_LENGTH } from '../../shared/types/ipc'
-import type { AssetCover, CoverCandidate, CoverSearchResult } from '../../shared/types/ipc'
+import { COVER_QUERY_MAX_LENGTH, COVER_STYLES, MAX_COVER_PAGE } from '../../shared/types/ipc'
+import type { AssetCover, CoverCandidate, CoverSearchResult, CoverStyle, CoverUploadResult } from '../../shared/types/ipc'
 import SoundCover from './SoundCover'
+import { COVER_IMAGE_TYPES, COVER_MOOD_WORDS, addCandidates, coverSearchText, imageProblem } from './cover-search'
 
 const describe = ({ title, author }: CoverCredit) =>
   t('editor.coverBy', { title: title || t('editor.coverUntitled'), author: author || t('editor.coverUnknownAuthor') })
 
-type Search = { status: 'idle' } | { status: 'searching' } | (CoverSearchResult & { query: string })
+/** The museums say it in English. The names of the other licenses are the same in every language. */
+const licenseOf = ({ license }: CoverCredit) => (license === 'Public domain' ? t('editor.coverV2.publicDomain') : license)
+
+const STYLE_LABELS = { all: 'editor.coverV2.all', photo: 'editor.coverV2.photo', art: 'editor.coverV2.art' } as const
+
+type Search =
+  | { status: 'idle' }
+  | { status: 'searching' }
+  | { status: 'nothing' | 'unavailable'; query: string }
+  | {
+    status: 'found'
+    query: string
+    style: CoverStyle
+    candidates: CoverCandidate[]
+    page: number
+    /** `end` when a page brought nothing new. */
+    more: 'ready' | 'loading' | 'failed' | 'end'
+  }
 type Notice = { text: string; isError?: boolean }
 
-/** The image of a sound. Each change is saved at once, apart from the rest of the editor. */
-export default function CoverEditor({ asset: opened }: { asset: Asset }) {
+type CoverEditorProps = {
+  asset: Asset
+  /** The Keeper changed the image; it is only kept when the editor is saved. */
+  onChanged: () => void
+  /** While an image is on its way the editor cannot be left, or it would arrive after. */
+  onBusy: (isBusy: boolean) => void
+}
+
+/** The image of a sound. Each change shows at once, and leaving the editor without saving takes it back. */
+export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverEditorProps) {
   useLocale()
   // A cover may be found while the editor is open
   const asset = useAudioStore((s) => s.assets.find(({ id }) => id === opened.id)) ?? opened
   const updateAsset = useAudioStore((s) => s.updateAsset)
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState(() => coverQuery(opened.title))
+  const [style, setStyle] = useState<CoverStyle>('all')
+  const [hasMood, setHasMood] = useState(false)
   const [search, setSearch] = useState<Search>({ status: 'idle' })
   const [isBusy, setIsBusy] = useState(false)
+  const [isDropping, setIsDropping] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   /** Tells a late answer that there is a newer search. */
   const turn = useRef(0)
@@ -37,21 +66,41 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
   }, [isOpen])
 
   // The answer comes under the field, where the buttons of the editor would cover it
+  const status = search.status
   useEffect(() => {
     panel.current?.scrollIntoView({ block: 'nearest' })
-  }, [isOpen, search])
+  }, [isOpen, status])
 
-  const run = async () => {
-    const text = query.trim()
+  const ask = (text: string, options: { style: CoverStyle; page: number }) =>
+    window.api.searchCovers(text, options).catch((cause): CoverSearchResult => {
+      console.error('[Library]', cause)
+      return { status: 'unavailable' }
+    })
+
+  const run = async (nextStyle = style, mood = hasMood) => {
+    const text = coverSearchText(query, mood)
     if (!text) return field.current?.focus()
     const request = ++turn.current
     setNotice(null)
     setSearch({ status: 'searching' })
-    const result = await window.api.searchCovers(text).catch((cause): CoverSearchResult => {
-      console.error('[Library]', cause)
-      return { status: 'unavailable' }
-    })
-    if (request === turn.current) setSearch({ ...result, query: text })
+    const result = await ask(text, { style: nextStyle, page: 1 })
+    if (request !== turn.current) return
+    setSearch(result.status === 'found'
+      ? { status: 'found', query: text, style: nextStyle, candidates: result.candidates, page: 1, more: 'ready' }
+      : { status: result.status, query: text })
+  }
+
+  const loadMore = async () => {
+    if (search.status !== 'found' || search.more === 'loading') return
+    const request = ++turn.current
+    const page = search.page + 1
+    setSearch({ ...search, more: 'loading' })
+    const result = await ask(search.query, { style: search.style, page })
+    if (request !== turn.current) return
+    if (result.status === 'unavailable') return setSearch({ ...search, more: 'failed' })
+    const candidates = addCandidates(search.candidates, result.status === 'found' ? result.candidates : [])
+    const isEnd = candidates.length === search.candidates.length
+    setSearch({ ...search, candidates, page, more: isEnd ? 'end' : 'ready' })
   }
 
   /** The focused button may have just left the page. */
@@ -70,39 +119,80 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
   const save = async (change: () => Promise<AssetCover | null>, done: string) => {
     if (isBusy) return
     setIsBusy(true)
+    onBusy(true)
     setNotice(null)
     try {
       const cover = await change()
       if (!cover) return
       updateAsset(asset.id, cover)
+      onChanged()
       setNotice({ text: done })
-      close()
+      if (isOpen) close()
+      else keepFocus()
     } catch (cause) {
       console.error('[Library]', cause)
       setNotice({ text: t('editor.coverFailed'), isError: true })
     } finally {
       setIsBusy(false)
+      onBusy(false)
     }
   }
 
-  const choose = ({ id: candidateId }: CoverCandidate) => save(() => window.api.chooseCover(asset.id, candidateId), t('editor.coverSaved'))
-  const upload = () => save(async () => {
-    const result = await window.api.uploadCover(asset.id)
+  const taken = (result: CoverUploadResult): AssetCover | null => {
     if (result.status === 'refused') setNotice({ text: result.message, isError: true })
     return result.status === 'saved' ? result.cover : null
-  }, t('editor.coverSaved'))
+  }
+
+  const choose = ({ id: candidateId }: CoverCandidate) => save(() => window.api.chooseCover(asset.id, candidateId), t('editor.coverV2.changed'))
+  const upload = () => save(async () => taken(await window.api.uploadCover(asset.id)), t('editor.coverV2.changed'))
+
+  /** An image that was dropped or pasted. */
+  const take = (file: File) => {
+    const problem = imageProblem(file)
+    if (problem) return setNotice({ text: t(problem === 'type' ? 'editor.coverV2.badType' : 'editor.coverV2.tooBig'), isError: true })
+    void save(async () => taken(await window.api.setCoverFromBytes(asset.id, new Uint8Array(await file.arrayBuffer()))), t('editor.coverV2.changed'))
+  }
 
   const { cover_source: source, cover_credit: credit } = asset
   const origin = { embedded: 'editor.coverEmbedded', folder: 'editor.coverFolder', upload: 'editor.coverUpload' } as const
 
   return (
-    <section className="cover-editor" aria-labelledby={`${id}-title`}>
+    <section
+      className={`cover-editor${isDropping ? ' is-dropping' : ''}`}
+      aria-labelledby={`${id}-title`}
+      // Takes the focus on a click, so that Ctrl+V has somewhere to land
+      tabIndex={-1}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setIsDropping(true)
+      }}
+      onDragLeave={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDropping(false)
+      }}
+      onDrop={(e) => {
+        setIsDropping(false)
+        const file = e.dataTransfer.files[0]
+        if (!file) return
+        e.preventDefault()
+        take(file)
+      }}
+      onPaste={(e) => {
+        // Text fields keep their own paste
+        if ((e.target as HTMLElement).matches('input, textarea')) return
+        const file = [...e.clipboardData.files].find(({ type }) => COVER_IMAGE_TYPES.includes(type)) ?? e.clipboardData.files[0]
+        if (!file) return
+        e.preventDefault()
+        take(file)
+      }}
+    >
       <SoundCover asset={asset} />
       <div className="cover-facts">
         <h4 id={`${id}-title`}>{t('editor.cover')}</h4>
         {source === 'web' && credit ? (
           <p className="cover-credit">
-            {describe(credit)}. {credit.license && `${t('editor.coverLicense', { license: credit.license })}. `}
+            {describe(credit)}. {credit.license && `${t('editor.coverLicense', { license: licenseOf(credit) })}. `}
             <span className="hint">{credit.source_url}</span>
           </p>
         ) : (
@@ -119,7 +209,7 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
             </button>
           )}
         </div>
-        <p className="hint">{t('editor.coverHint')}</p>
+        <p className="hint">{t('editor.coverV2.hint')}</p>
       </div>
       {notice && <p className={`message cover-wide ${notice.isError ? 'is-error' : 'is-success'}`} role={notice.isError ? 'alert' : 'status'}>{notice.text}</p>}
 
@@ -147,7 +237,39 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
               <button type="button" onClick={() => void run()}>{t('editor.coverGo')}</button>
             </div>
           </div>
-          <p id={`${id}-hint`} className="hint">{t('editor.coverQueryHint')}</p>
+          <div className="cover-filters">
+            <div className="segments" role="group" aria-label={t('editor.coverV2.styles')}>
+              {COVER_STYLES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={value === style}
+                  onClick={() => {
+                    if (value === style) return
+                    setStyle(value)
+                    if (status !== 'idle') void run(value)
+                  }}
+                >
+                  {t(STYLE_LABELS[value])}
+                </button>
+              ))}
+            </div>
+            <label className="cover-mood">
+              <input
+                type="checkbox"
+                checked={hasMood}
+                onChange={(e) => {
+                  setHasMood(e.target.checked)
+                  if (status !== 'idle') void run(style, e.target.checked)
+                }}
+              />
+              {t('editor.coverV2.mood')}
+            </label>
+          </div>
+          <p id={`${id}-hint`} className="hint">
+            {t('editor.coverQueryHint')}
+            {hasMood && ` ${t('editor.coverV2.moodHint', { words: COVER_MOOD_WORDS })}`}
+          </p>
           <p className="cover-status" role="status">
             {search.status === 'searching' && t('editor.coverSearching')}
             {search.status === 'nothing' && t('editor.coverNothing', { query: search.query })}
@@ -157,7 +279,7 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
           {search.status === 'found' && (
             <ul className="cover-results" aria-label={t('editor.coverResults')}>
               {search.candidates.map((candidate) => {
-                const name = [describe(candidate.credit), candidate.credit.license].filter(Boolean).join('. ')
+                const name = [describe(candidate.credit), licenseOf(candidate.credit)].filter(Boolean).join('. ')
                 return (
                   <li key={candidate.id}>
                     <button type="button" aria-label={name} title={name} aria-disabled={isBusy} onClick={() => void choose(candidate)}>
@@ -168,6 +290,12 @@ export default function CoverEditor({ asset: opened }: { asset: Asset }) {
               })}
             </ul>
           )}
+          {search.status === 'found' && search.more !== 'end' && search.page < MAX_COVER_PAGE && (
+            <button type="button" className="cover-more" aria-disabled={search.more === 'loading'} onClick={() => void loadMore()}>
+              {t(search.more === 'loading' ? 'editor.coverV2.searchingMore' : 'editor.coverV2.more')}
+            </button>
+          )}
+          {search.status === 'found' && search.more === 'failed' && <p className="message is-error" role="alert">{t('editor.coverUnavailable')}</p>}
         </div>
       )}
     </section>

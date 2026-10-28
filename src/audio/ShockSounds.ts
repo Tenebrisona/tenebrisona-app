@@ -17,6 +17,12 @@ const STRENGTH: Record<ShockKind, number> = { loss_minor: 0.4, loss_major: 1 }
 const MAX_STRETCH = 2
 const MAX_WOBBLE_SECONDS = 12
 
+/** How long and how much the music loses its footing. */
+export function wobbleOf({ kind, amount }: Shock): { seconds: number; strength: number } {
+  const seconds = NativeSounds.param(SHOCK_SLOTS[kind], 'wobble_seconds') * Math.min(MAX_STRETCH, 1 + (amount - 1) / 10)
+  return { seconds: Math.min(MAX_WOBBLE_SECONDS, seconds), strength: STRENGTH[kind] }
+}
+
 /**
  * ShockSounds — a loss of Sanity: a sound, a music that loses its footing and, while
  * somebody waits for a decision of the Keeper, a tension that does not resolve.
@@ -47,19 +53,19 @@ class ShockSoundsClass {
     return ShockSoundsClass.instance
   }
 
-  strike({ kind, amount }: Shock): void {
+  strike(shock: Shock): void {
     for (const oldest of this.shocks.splice(0, this.shocks.length - MAX_SOUNDING + 1)) oldest.stop(0.3)
-    const sound = playSting(kind, AudioEngine.bus.madnessBus, {
+    const sound = playSting(shock.kind, AudioEngine.bus.madnessBus, {
       seconds: SHOCK_SECONDS,
       onEnded: () => {
-        this.shocks = this.shocks.filter((shock) => shock !== sound)
+        this.shocks = this.shocks.filter((other) => other !== sound)
       }
     })
     // Turned off, and without a file: nothing happens to the music either
     if (!sound) return
     this.shocks.push(sound)
-    const seconds = NativeSounds.param(SHOCK_SLOTS[kind], 'wobble_seconds') * Math.min(MAX_STRETCH, 1 + (amount - 1) / 10)
-    MusicWobble.start(Math.min(MAX_WOBBLE_SECONDS, seconds), STRENGTH[kind])
+    const { seconds, strength } = wobbleOf(shock)
+    MusicWobble.start(seconds, strength)
   }
 
   /** Takes the shock back, with nothing left of it. The tension only depends on who waits. */

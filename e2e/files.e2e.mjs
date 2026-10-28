@@ -66,7 +66,7 @@ test('a pack is copied to the library, linked to its slots, and still there afte
   }))
   await call('updateSettings', { copyImportsToLibrary: true })
   choose(join(pack, 'pack.json'))
-  const { mapped, refused, synthetic } = await call('importNativeSoundPack')
+  const { mapped, refused, synthetic } = await call('importPack')
   assert.deepEqual(mapped.map(({ slot_id, isNew }) => [slot_id, isNew]), [['mythos.level2_drone', true]])
   assert.deepEqual(refused.map(({ index }) => index), [1])
   assert.equal(synthetic.length, 24)

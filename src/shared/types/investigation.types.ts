@@ -1,4 +1,5 @@
 import type { MythosLevel } from './audio.types.js'
+import type { AssetMeasures, AssetMetadata } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
 import type { MusicalKey } from '../harmony.js'
 import type { Mind } from './sanity.types.js'
@@ -66,9 +67,13 @@ export interface CoverCredit {
   source_url: string
 }
 
-export interface Asset extends AssetSound {
+export interface Asset extends AssetSound, AssetMetadata, AssetMeasures {
   id: number
   title: string
+  /** The name that the file had when it was imported, with its extension. Null for what came before that was recorded. */
+  original_filename: string | null
+  /** UTC, as SQLite writes it. Null for what came before that was recorded. */
+  created_at: string | null
   file_path: string | null
   spotify_uri: string | null
   type: AssetType
