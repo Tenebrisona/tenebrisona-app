@@ -11,7 +11,7 @@ function group(...minds: Mind[]) {
   return {
     investigators: minds.map((mind, i) => ({
       id: i + 1, investigation_id: 1, player_name: 'J', character_name: `P${i + 1}`,
-      sanity: mind.sanity, status: statusOf(mind, false), mind
+      sanity: mind.sanity, status: statusOf(mind, false), mind, external_id: null
     })),
     groupSanity: sanity,
     groupThreshold: threshold,

@@ -326,6 +326,17 @@ describe('version 16, over a full database of version 15', () => {
   })
 })
 
+it('gives investigators a place for their actor, and leaves the ones from version 16 as they were', () => {
+  const db = new Database(':memory:')
+  runMigrations(db, 16)
+  db.exec(`INSERT INTO investigations (id, title, type) VALUES (1, 'A', 'campaign');
+    INSERT INTO investigators (investigation_id, player_name, character_name, sanity) VALUES (1, 'Ana', 'Harvey', 47)`)
+  const before = db.prepare('SELECT * FROM investigators').get() as object
+  runMigrations(db)
+  expect(appliedVersion(db)).toBe(17)
+  expect(db.prepare('SELECT * FROM investigators').get()).toEqual({ ...before, external_id: null })
+})
+
 it('gives a slot back when its sound is removed, and drops the credit with it', () => {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')
