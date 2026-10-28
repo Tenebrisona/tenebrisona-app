@@ -7,7 +7,7 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { hasTag } from '../../shared/tags'
 import type { AssetType } from '../../shared/types/investigation.types'
-import { ASSET_TYPES, NO_FILTERS, SORTS, countPanelFilters, isFiltering, typeLabel } from './sounds'
+import { ASSET_TYPES, NO_FILTERS, SORTS, countPanelFilters, typeLabel } from './sounds'
 import type { SoundFilters, SoundSort } from './sounds'
 import './filters.css'
 
@@ -198,7 +198,8 @@ export default function SoundFilterBar(props: SoundFilterBarProps) {
           </div>
         )}
       </div>
-      {(filters.tags.length > 0 || isFiltering(filters)) && (
+      {/* The search, the type and the collection are cleared in their own controls, and the row costs a sound of the list */}
+      {(filters.tags.length > 0 || active > 0) && (
         <div className="library-active">
           {filters.tags.map((tag) => (
             <button
