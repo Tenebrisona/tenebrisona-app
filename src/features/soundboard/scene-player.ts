@@ -108,6 +108,12 @@ export const cancelScene = runner.cancel
 /** Starts a scene, or cancels it if it is already running. */
 export function toggleScene(scene: Scene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id) return cancelScene()
+  playScene(scene)
+}
+
+/** Does nothing if it is already running. */
+export function playScene(scene: Scene): void {
+  if (useScenePlayer.getState().running?.scene.id === scene.id) return
   runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
 }
 
