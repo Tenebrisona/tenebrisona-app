@@ -252,7 +252,66 @@ const MIGRATIONS: string[] = [
 
   ALTER TABLE voice_presets ADD COLUMN npc_role TEXT NOT NULL DEFAULT '';
   ALTER TABLE voice_presets ADD COLUMN campaign_hint TEXT NOT NULL DEFAULT '';
-  ALTER TABLE voice_presets ADD COLUMN acting_notes TEXT NOT NULL DEFAULT ''`
+  ALTER TABLE voice_presets ADD COLUMN acting_notes TEXT NOT NULL DEFAULT ''`,
+
+  // What Preparo sends to Ao Vivo, and the scenes that hold an atmosphere. The defaults keep an old investigation as it was.
+  `ALTER TABLE investigations ADD COLUMN era TEXT;
+  ALTER TABLE investigations ADD COLUMN default_collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL;
+  ALTER TABLE investigations ADD COLUMN soundboard_scope TEXT NOT NULL DEFAULT 'all' CHECK(soundboard_scope IN ('curated', 'collection', 'all'));
+  ALTER TABLE investigations ADD COLUMN live_voice_enabled INTEGER NOT NULL DEFAULT 1 CHECK(live_voice_enabled IN (0, 1));
+  ALTER TABLE investigations ADD COLUMN last_opened_at TEXT;
+  ALTER TABLE investigators ADD COLUMN in_session INTEGER NOT NULL DEFAULT 1 CHECK(in_session IN (0, 1));
+  ALTER TABLE playlists ADD COLUMN show_in_live INTEGER NOT NULL DEFAULT 1 CHECK(show_in_live IN (0, 1));
+  ALTER TABLE playlists ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+
+  ALTER TABLE scenes ADD COLUMN kind TEXT NOT NULL DEFAULT 'sequential' CHECK(kind IN ('sequential', 'continuous'));
+  ALTER TABLE scenes ADD COLUMN show_in_live INTEGER NOT NULL DEFAULT 1 CHECK(show_in_live IN (0, 1));
+  ALTER TABLE scenes ADD COLUMN position INTEGER NOT NULL DEFAULT 0;
+  ALTER TABLE scenes ADD COLUMN notes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE scenes ADD COLUMN music_mode TEXT NOT NULL DEFAULT 'keep' CHECK(music_mode IN ('playlist', 'track', 'keep', 'silence'));
+  ALTER TABLE scenes ADD COLUMN playlist_id INTEGER REFERENCES playlists(id) ON DELETE SET NULL;
+  ALTER TABLE scenes ADD COLUMN music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL;
+  ALTER TABLE scenes ADD COLUMN music_volume REAL NOT NULL DEFAULT 1.0;
+  ALTER TABLE scenes ADD COLUMN mythos_level INTEGER CHECK(mythos_level BETWEEN 1 AND 3);
+  ALTER TABLE scenes ADD COLUMN sting_min_interval_s REAL NOT NULL DEFAULT 20;
+  ALTER TABLE scenes ADD COLUMN sting_max_interval_s REAL NOT NULL DEFAULT 50;
+  ALTER TABLE scenes ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 2500;
+
+  UPDATE playlists SET position = (SELECT COUNT(*) FROM playlists o WHERE o.investigation_id = playlists.investigation_id AND o.id < playlists.id);
+  UPDATE scenes SET position = (SELECT COUNT(*) FROM scenes o WHERE o.investigation_id = scenes.investigation_id AND o.id < scenes.id);
+
+  CREATE TABLE investigation_soundboard (
+    investigation_id INTEGER NOT NULL REFERENCES investigations(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (investigation_id, asset_id)
+  );
+  CREATE INDEX investigation_soundboard_by_asset ON investigation_soundboard (asset_id);
+  CREATE TABLE investigation_voices (
+    investigation_id INTEGER NOT NULL REFERENCES investigations(id) ON DELETE CASCADE,
+    voice_preset_id INTEGER NOT NULL REFERENCES voice_presets(id) ON DELETE CASCADE,
+    PRIMARY KEY (investigation_id, voice_preset_id)
+  );
+  CREATE TABLE scene_ambience_layers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    volume REAL NOT NULL DEFAULT 0.8,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    position INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(scene_id, asset_id)
+  );
+  CREATE INDEX scene_ambience_layers_by_asset ON scene_ambience_layers (asset_id);
+  CREATE TABLE scene_stings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    volume REAL NOT NULL DEFAULT 0.85,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    position INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(scene_id, asset_id)
+  );
+  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

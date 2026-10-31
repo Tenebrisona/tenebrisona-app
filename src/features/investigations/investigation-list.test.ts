@@ -3,7 +3,8 @@ import type { Investigation } from '../../shared/types/investigation.types'
 import { filterInvestigations, type ListFilters } from './investigation-list'
 
 const make = (id: number, title: string, data: Partial<Investigation> = {}): Investigation => ({
-  id, title, type: 'campaign', created_at: '2026-12-23 00:54:05', archived: 0, notes: '', ...data
+  id, title, type: 'campaign', created_at: '2026-12-23 00:54:05', archived: 0, notes: '', era: null,
+  default_collection_id: null, soundboard_scope: 'all', live_voice_enabled: 1, last_opened_at: null, ...data
 })
 const LIST = [
   make(1, 'Máscaras de Nyarlathotep', { created_at: '2026-12-20 10:00:00' }),

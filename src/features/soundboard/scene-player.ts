@@ -7,7 +7,7 @@ import { useMythosStore } from '../../state/mythos.store'
 import { createSceneRunner } from '../../state/scene-runner'
 import type { RunningScene, StepTiming } from '../../state/scene-runner'
 import { stepAccepts } from '../../state/scene-rules'
-import type { Asset, Scene, SceneStep } from '../../shared/types/investigation.types'
+import type { Asset, SceneStep, SequentialScene } from '../../shared/types/investigation.types'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { t } from '../../shared/i18n'
@@ -30,7 +30,7 @@ export function useSceneError(): string | null {
   return useScenePlayer((s) => sceneError(s, investigationId))
 }
 
-function fail(scene: Scene, text: () => string, cause?: unknown): void {
+function fail(scene: SequentialScene, text: () => string, cause?: unknown): void {
   console.error('[ScenePlayer]', text(), cause)
   useScenePlayer.setState({ error: { investigationId: scene.investigation_id, text } })
 }
@@ -41,7 +41,7 @@ let isStoppingAll = false
 /** A canceled scene must not leave the table in the silence that it made. */
 let hasMadeVacuum = false
 
-function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: Scene): void {
+function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: SequentialScene): void {
   if (kind === 'loop_stop') return AssetPlayer.stopLoop(asset.id)
   const playing = kind === 'effect' ? AssetPlayer.fire(asset, timing) : AssetPlayer.startLoop(asset)
   playing.catch(async (cause: unknown) => {
@@ -51,7 +51,7 @@ function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTimin
   })
 }
 
-function perform(step: SceneStep, timing: StepTiming, scene: Scene): void {
+function perform(step: SceneStep, timing: StepTiming, scene: SequentialScene): void {
   const { dispatch } = useMythosStore.getState()
   switch (step.kind) {
     case 'effect':
@@ -106,7 +106,7 @@ const runner = createSceneRunner({
 export const cancelScene = runner.cancel
 
 /** Starts a scene, or cancels it if it is already running. */
-export function toggleScene(scene: Scene): void {
+export function toggleScene(scene: SequentialScene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id) return cancelScene()
   runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
 }

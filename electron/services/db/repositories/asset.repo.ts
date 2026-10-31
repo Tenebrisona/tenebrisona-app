@@ -26,6 +26,10 @@ const PLAIN_COLUMNS = [
 const USED_IDS = `
   SELECT asset_id FROM playlist_items
   UNION SELECT asset_id FROM scene_steps WHERE asset_id IS NOT NULL
+  UNION SELECT asset_id FROM scene_ambience_layers
+  UNION SELECT asset_id FROM scene_stings
+  UNION SELECT music_asset_id FROM scenes WHERE music_asset_id IS NOT NULL
+  UNION SELECT asset_id FROM investigation_soundboard
   UNION SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL AND mode = 'custom'
   UNION SELECT asset_id FROM psychological_stingers`
 
@@ -206,14 +210,25 @@ export const AssetRepo = {
       WHERE p.id IN (SELECT playlist_id FROM playlist_items WHERE asset_id = ?) ORDER BY i.title, p.name, p.id`).all(id) as AssetUsage['playlists']
     const scenes = db.prepare(`
       SELECT s.id, s.name, s.investigation_id, i.title AS investigation FROM scenes s JOIN investigations i ON i.id = s.investigation_id
-      WHERE s.id IN (SELECT scene_id FROM scene_steps WHERE asset_id = ?) ORDER BY i.title, s.name, s.id`).all(id) as AssetUsage['scenes']
+      WHERE s.music_asset_id = @id OR s.id IN (
+        SELECT scene_id FROM scene_steps WHERE asset_id = @id
+        UNION SELECT scene_id FROM scene_ambience_layers WHERE asset_id = @id
+        UNION SELECT scene_id FROM scene_stings WHERE asset_id = @id
+      ) ORDER BY i.title, s.name, s.id`).all({ id }) as AssetUsage['scenes']
+    const soundboards = db.prepare(`
+      SELECT i.id, i.title FROM investigations i JOIN investigation_soundboard b ON b.investigation_id = i.id
+      WHERE b.asset_id = ? ORDER BY i.title, i.id`).all(id) as AssetUsage['soundboards']
     const slots = db.prepare("SELECT slot_id FROM native_sound_configs WHERE custom_asset_id = ? AND mode = 'custom' ORDER BY slot_id").pluck().all(id)
     const pools = db.prepare('SELECT pool_id FROM psychological_stingers WHERE asset_id = ?').pluck().all(id)
-    const investigations = new Map([...playlists, ...scenes].map((place) => [place.investigation_id, place.investigation]))
+    const investigations = new Map([
+      ...[...playlists, ...scenes].map((place) => [place.investigation_id, place.investigation] as const),
+      ...soundboards.map((board) => [board.id, board.title] as const)
+    ])
     return {
       investigations: [...investigations].map(([investigationId, title]) => ({ id: investigationId, title })),
       playlists,
       scenes,
+      soundboards,
       nativeSlots: slots.filter(isNativeSoundId),
       psychologicalPools: STINGER_POOL_IDS.filter((pool) => pools.includes(pool))
     }

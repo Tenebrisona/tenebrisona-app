@@ -1,7 +1,7 @@
 import Database from 'better-sqlite3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
-import type { InvestigationSummary } from '../../../src/shared/types/investigation.types.js'
+import type { InvestigationLoadout, InvestigationSummary, Playlist, Scene } from '../../../src/shared/types/investigation.types.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const { handlers, connection } = vi.hoisted(() => ({
@@ -17,11 +17,13 @@ vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }
 const { registerInvestigationHandlers } = await import('./investigation.ipc.js')
 const { registerInvestigatorHandlers } = await import('./investigator.ipc.js')
 const { registerSessionLogHandlers } = await import('./session-log.ipc.js')
+const { registerSceneHandlers } = await import('./scene.ipc.js')
 const { registerLibraryHandlers } = await import('./library.ipc.js')
 registerInvestigationHandlers()
 registerInvestigatorHandlers()
 registerSessionLogHandlers()
 registerLibraryHandlers()
+registerSceneHandlers()
 
 const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)!({}, ...args)
 const getAll = () => invoke('investigation:getAll') as InvestigationSummary[]
@@ -55,7 +57,7 @@ describe('investigation channels', () => {
     const { id } = create()
     expect(() => invoke('investigation:create', { title: '   ', type: 'oneshot', notes: '' })).toThrow('title')
     expect(() => invoke('investigation:create', { title: 'x', type: 'saga', notes: '' })).toThrow('type')
-    expect(() => invoke('investigation:update', id, { notes: 'x'.repeat(501) })).toThrow('notes')
+    expect(() => invoke('investigation:update', id, { notes: 'x'.repeat(4001) })).toThrow('notes')
     expect(() => invoke('investigation:setArchived', id, 1)).toThrow('archived')
     expect(() => invoke('investigation:delete', '1 OR 1=1')).toThrow('id')
   })
@@ -116,4 +118,99 @@ describe('investigation channels', () => {
     expect(() => invoke('investigation:setArchived', 99, true)).toThrow('not found')
     expect(() => invoke('investigation:delete', 99)).toThrow('not found')
   })
+})
+
+describe('what goes to Ao Vivo', () => {
+  it('starts with everything, and saves the choices without losing the others', () => {
+    const { id } = create()
+    expect(getAll()).toMatchObject([{ era: null, default_collection_id: null, soundboard_scope: 'all', live_voice_enabled: 1, last_opened_at: null }])
+    invoke('investigation:update', id, { era: 'gaslight', soundboard_scope: 'curated', live_voice_enabled: 0 })
+    invoke('investigation:update', id, { title: 'B' })
+    expect(getAll()).toMatchObject([{ title: 'B', era: 'gaslight', soundboard_scope: 'curated', live_voice_enabled: 0 }])
+    invoke('investigation:update', id, { era: null })
+    expect(getAll()).toMatchObject([{ era: null }])
+    invoke('investigation:touch', id)
+    expect(getAll()[0].last_opened_at).toMatch(/^\d{4}-/)
+    expect(() => invoke('investigation:touch', 99)).toThrow('not found')
+    for (const [name, value] of [['era', '1980s'], ['soundboard_scope', 'x'], ['live_voice_enabled', true]] as const) {
+      expect(() => invoke('investigation:update', id, { [name]: value })).toThrow(name)
+    }
+    expect(() => invoke('investigation:update', id, { default_collection_id: 9 })).toThrow('collection 9 not found')
+  })
+
+  it('makes the collection of a new investigation with it, and goes on without a deleted one', () => {
+    const { id, default_collection_id } = invoke('investigation:create', {
+      title: 'Máscaras '.repeat(20), type: 'campaign', notes: '', create_collection: true
+    }) as InvestigationSummary
+    expect(getAll()).toMatchObject([{ soundboard_scope: 'collection' }])
+    expect(connection.db.prepare('SELECT id, investigation_id FROM collections').all()).toEqual([{ id: default_collection_id, investigation_id: id }])
+    connection.db.exec('DELETE FROM collections')
+    expect(getAll()).toMatchObject([{ default_collection_id: null }])
+  })
+
+  it('keeps the repertoire in order and the voices, all or nothing', () => {
+    const { id } = create()
+    connection.db.exec("INSERT INTO assets (id, title, type) VALUES (1, 'A', 'sfx'), (2, 'B', 'sfx'), (3, 'C', 'ambience')")
+    const loadout = () => invoke('investigation:getLoadout', id) as InvestigationLoadout
+    expect(loadout()).toEqual({ asset_ids: [], voice_preset_ids: [] })
+    invoke('investigation:setSoundboard', id, [3, 1, 2])
+    expect(() => invoke('investigation:setSoundboard', id, [1, 99])).toThrow('FOREIGN KEY')
+    expect(() => invoke('investigation:setVoices', id, [99])).toThrow('FOREIGN KEY')
+    expect(loadout().asset_ids).toEqual([3, 1, 2])
+    invoke('asset:delete', 1)
+    expect(loadout().asset_ids).toEqual([3, 2])
+    expect(() => invoke('investigation:setSoundboard', 99, [])).toThrow('not found')
+    expect(() => invoke('investigation:setSoundboard', id, ['1'])).toThrow('assetIds')
+  })
+
+  it('counts the sounds without a file once each, and tells when the last play started', () => {
+    const { id } = create()
+    connection.db.exec(`
+      INSERT INTO assets (id, title, type, missing_flag) VALUES (1, 'A', 'music', 1), (2, 'B', 'sfx', 1), (3, 'C', 'sfx', 0), (4, 'D', 'sfx', 1);
+      INSERT INTO scenes (id, investigation_id, name, kind, music_asset_id) VALUES (1, ${id}, 'X', 'continuous', 1);
+      INSERT INTO scene_stings (scene_id, asset_id) VALUES (1, 2), (1, 3);
+    `)
+    invoke('investigation:setSoundboard', id, [2, 3])
+    const start = (timestamp: string) => ({ investigation_id: id, event_type: 'session_start', payload_json: null, timestamp })
+    invoke('session:log', [start('2026-12-22T20:00:00.000Z'), start('2026-12-20T20:00:00.000Z')])
+    expect(getAll()).toMatchObject([{ missing_asset_count: 2, last_session_at: '2026-12-22 20:00:00.000' }])
+  })
+
+  it('takes who is away out of the session without touching the sheet', () => {
+    const { id } = create()
+    const { id: who, ...sheet } = addInvestigator(id, 40) as Record<string, unknown>
+    expect(sheet).toMatchObject({ in_session: 1 })
+    invoke('investigator:update', who, { ...sheet, in_session: 0 })
+    expect(invoke('investigator:getByInvestigation', id)).toEqual([{ id: who, ...sheet, in_session: 0 }])
+    invoke('investigator:update', who, { ...sheet, in_session: undefined })
+    expect(invoke('investigator:getByInvestigation', id)).toMatchObject([{ in_session: 0 }])
+    expect(() => invoke('investigator:update', who, { ...sheet, in_session: 2 })).toThrow('in_session')
+  })
+})
+
+it('duplicates the preparation, and neither the people nor the files', () => {
+  const { id } = create()
+  connection.db.exec("INSERT INTO assets (id, title, type) VALUES (1, 'A', 'music'), (2, 'B', 'sfx'), (3, 'C', 'ambience')")
+  addInvestigator(id, 50)
+  const playlist = invoke('playlist:create', { investigation_id: id, name: 'Noite', mode: 'loop', show_in_live: 0 }) as Playlist
+  invoke('playlist:addItem', { playlist_id: playlist.id, asset_id: 1, position: 0 })
+  invoke('scene:create', { investigation_id: id, name: 'Porta', steps: [{ delay_ms: 0, kind: 'effect', asset_id: 2 }] })
+  invoke('scene:create', {
+    investigation_id: id, name: 'Cais', kind: 'continuous', notes: 'neblina', show_in_live: 0, music_mode: 'playlist', playlist_id: playlist.id, music_asset_id: null,
+    music_volume: 0.5, mythos_level: 2, ambience_layers: [{ asset_id: 3, volume: 0.4, enabled: 1 }], stings: [{ asset_id: 2, volume: 1, enabled: 0 }],
+    sting_min_interval_s: 8, sting_max_interval_s: 20, crossfade_ms: 3000
+  })
+  invoke('investigation:setSoundboard', id, [2, 3])
+  invoke('investigation:update', id, { era: 'pulp', soundboard_scope: 'curated' })
+
+  const copy = invoke('investigation:duplicate', id) as InvestigationSummary
+  expect(copy).toMatchObject({ title: 'A Assombração (cópia)', era: 'pulp', soundboard_scope: 'curated', investigator_count: 0, playlist_count: 1, scene_count: 2 })
+  const [copied] = invoke('playlist:getByInvestigation', copy.id) as Playlist[]
+  expect(copied).toMatchObject({ name: 'Noite', show_in_live: 0, items: [{ asset_id: 1 }] })
+  const plain = (scene: Scene) => ({ ...scene, id: 0, investigation_id: 0 })
+  const [steps, atmosphere] = (invoke('scene:getByInvestigation', id) as Scene[]).map(plain)
+  expect((invoke('scene:getByInvestigation', copy.id) as Scene[]).map(plain)).toEqual([steps, { ...atmosphere, playlist_id: copied.id }])
+  expect(invoke('investigation:getLoadout', copy.id)).toEqual({ asset_ids: [2, 3], voice_preset_ids: [] })
+  expect(connection.db.prepare('SELECT COUNT(*) FROM assets').pluck().get()).toBe(3)
+  expect(() => invoke('investigation:duplicate', 99)).toThrow('not found')
 })

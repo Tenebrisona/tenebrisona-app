@@ -1,7 +1,7 @@
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
-import type { Asset, Scene, SceneStep, SceneStepKind } from '../../shared/types/investigation.types'
+import type { Asset, SceneStep, SceneStepKind, SequentialScene } from '../../shared/types/investigation.types'
 import type { MythosLevel } from '../../shared/types/audio.types'
 import { formatNumber, t } from '../../shared/i18n'
 
@@ -44,7 +44,7 @@ export function toDraft(step: SceneStep, key: number, assets: Asset[]): StepDraf
 }
 
 /** The library, and what the scene already plays: an old one may use a sound that is now only of the app. */
-export function offeredSounds(assets: readonly Asset[], scene?: Scene): Asset[] {
+export function offeredSounds(assets: readonly Asset[], scene?: SequentialScene): Asset[] {
   const used = new Set(scene?.steps.map((step) => ('asset_id' in step ? step.asset_id : null)))
   return assets.filter(({ id, is_native_only }) => is_native_only === 0 || used.has(id))
 }

@@ -7,7 +7,7 @@ import { stepAccepts } from '../../state/scene-rules'
 import { swapWithNeighbour } from '../../state/playlists.store'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SCENE_MAX_STEPS, SCENE_STEP_KINDS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
-import type { Asset, Scene, SceneStepKind } from '../../shared/types/investigation.types'
+import type { Asset, SequentialScene, SceneStepKind } from '../../shared/types/investigation.types'
 import type { SceneData } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import AssetOptions from './AssetOptions'
@@ -19,7 +19,7 @@ import { useLocale } from '../../shared/i18n/use-locale'
 
 type SceneFormModalProps = {
   /** Leave it out to create a new one. */
-  scene?: Scene
+  scene?: SequentialScene
   onSave: (data: SceneData) => Promise<void>
   onClose: () => void
 }

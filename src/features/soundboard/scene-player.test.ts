@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Asset, Investigation, Scene } from '../../shared/types/investigation.types'
+import type { Asset, Investigation, SequentialScene } from '../../shared/types/investigation.types'
 
 const { startLoop } = vi.hoisted(() => ({ startLoop: vi.fn<() => Promise<boolean>>() }))
 vi.mock('../../audio/AssetPlayer', () => ({ AssetPlayer: { startLoop, onStopAll: () => {} } }))
@@ -8,7 +8,10 @@ const { useAudioStore } = await import('../../state/audio.store')
 const { useInvestigationStore } = await import('../investigations/investigation.store')
 const { sceneError, toggleScene, useScenePlayer } = await import('./scene-player')
 
-const scene: Scene = { id: 1, investigation_id: 1, name: 'Porão', steps: [{ kind: 'loop_start', asset_id: 7, delay_ms: 0 }] }
+const scene: SequentialScene = {
+  id: 1, investigation_id: 1, name: 'Porão', notes: '', show_in_live: 1, position: 0, kind: 'sequential',
+  steps: [{ kind: 'loop_start', asset_id: 7, delay_ms: 0 }]
+}
 const open = (id: number) => useInvestigationStore.getState().setActive({ id } as Investigation)
 const shown = () => sceneError(useScenePlayer.getState(), useInvestigationStore.getState().activeInvestigation?.id)
 

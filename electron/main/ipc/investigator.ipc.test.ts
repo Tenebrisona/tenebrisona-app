@@ -40,7 +40,7 @@ afterEach(() => {
 describe('investigator channels', () => {
   it('keeps the changes after the app is opened again, until the investigator is deleted', () => {
     const { id } = create()
-    expect(list()).toEqual([{ id, investigation_id: 1, sanity: 80, ...data() }])
+    expect(list()).toEqual([{ id, investigation_id: 1, in_session: 1, sanity: 80, ...data() }])
 
     invoke('investigator:update', id, data({ mind: mind({ sanity: 70, dayLoss: 10 }) }))
     closeDb()

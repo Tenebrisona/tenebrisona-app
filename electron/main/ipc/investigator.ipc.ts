@@ -4,7 +4,7 @@ import type { InvestigatorData } from '../../../src/shared/types/ipc.js'
 import { INVESTIGATOR_STATUSES } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import type { Insanity, Mind, MindPhase } from '../../../src/shared/types/sanity.types.js'
-import { asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
+import { asFlag, asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
 
 const PHASES = ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent'] as const
 const MAX_SANITY = 99
@@ -59,7 +59,8 @@ export function parseInvestigatorData(value: unknown): InvestigatorData {
     player_name: asText(data.player_name, 'player_name'),
     character_name: asText(data.character_name, 'character_name'),
     status: asOneOf(data.status, 'status', INVESTIGATOR_STATUSES),
-    mind: asMind(data.mind)
+    mind: asMind(data.mind),
+    ...(data.in_session !== undefined && { in_session: asFlag(data.in_session, 'in_session') })
   }
 }
 
