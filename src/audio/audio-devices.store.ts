@@ -33,6 +33,15 @@ export const useAudioDevicesStore = create<AudioDevicesState>(() => ({
   isMicLost: false
 }))
 
+/** Never rejects: without the settings, the default devices stay. */
+export async function loadAudioDevices(): Promise<void> {
+  try {
+    useAudioDevicesStore.setState(pick(await window.api.getSettings()))
+  } catch (error) {
+    console.error('Could not load the audio devices', error)
+  }
+}
+
 /** It is heard at once, and stays in use even if it cannot be saved: then it rejects. */
 export async function saveAudioDevices(change: Partial<DeviceSettings>): Promise<void> {
   useAudioDevicesStore.setState(change)
