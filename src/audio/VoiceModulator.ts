@@ -1,4 +1,5 @@
 import { AudioEngine } from './AudioEngine'
+import { useAudioDevicesStore } from './audio-devices.store'
 import { VoiceDucking } from './VoiceDucking'
 import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import type { VoiceChain } from './voice-chain'
@@ -65,11 +66,13 @@ const NATIVE: readonly Voice[] = VOICE_PRESETS
  * state and never keep one of their own, so a hidden panel cannot leave the
  * microphone open or open it twice.
  *
- * Chain: microphone → voice chain → voiceBus. The chain lives as long as the
- * capture, so a closed microphone leaves nothing running.
+ * Chain: microphone → voice chain → liveVoiceInput. The chain lives as long as the
+ * capture, so a closed microphone leaves nothing running. Another microphone chosen
+ * while one is open is used the next time it opens: changing it in the middle of a
+ * line would cut the voice.
  *
  * The voice studio also records a few seconds and repeats them through the same
- * kind of chain. The microphone and the recording are never heard together.
+ * kind of chain, into the voiceBus. The microphone and the recording are never heard together.
  */
 class VoiceModulatorClass {
   private static instance: VoiceModulatorClass
@@ -109,11 +112,11 @@ class VoiceModulatorClass {
     const capture = await this.open()
     if (!capture?.source) return
     try {
-      const { ctx, bus } = AudioEngine
+      const { ctx, liveVoiceInput } = AudioEngine
       capture.chain = createVoiceChain(ctx, this.heardParams(), this.volume)
       VoiceDucking.listen(capture.source)
       capture.source.connect(capture.chain.input)
-      capture.chain.output.connect(bus.voiceBus)
+      capture.chain.output.connect(liveVoiceInput)
       this.update({ mic: 'on' })
     } catch (error) {
       this.fail(capture, error)
@@ -321,7 +324,7 @@ class VoiceModulatorClass {
     try {
       await AudioEngine.resume()
       if (this.capture !== capture) return null
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE, video: false })
+      const stream = await requestMicrophone(() => this.capture === capture)
       capture.stream = stream
       if (this.capture !== capture) {
         // Stopped while the system was opening it
@@ -376,6 +379,31 @@ class VoiceModulatorClass {
 
 /** Beyond the parameters: the name and the knobs of the panel, and the level. */
 const isSameSetup = (a: Voice, b: Voice): boolean => JSON.stringify(a.custom) === JSON.stringify(b.custom)
+
+const requestStream = (audio: MediaTrackConstraints) => navigator.mediaDevices.getUserMedia({ audio, video: false })
+
+/** The device is not there, unlike a refusal or a device in use. */
+const isDeviceGone = (error: unknown): boolean =>
+  ['OverconstrainedError', 'NotFoundError'].includes((error as { name?: string } | null)?.name ?? '')
+
+/** The chosen microphone or, when it is gone, the default of the system: a scene does not wait for a cable. */
+async function requestMicrophone(isWanted: () => boolean): Promise<MediaStream> {
+  const { micDeviceId } = useAudioDevicesStore.getState()
+  if (micDeviceId === '') return requestStream(MICROPHONE)
+  const setLost = (isMicLost: boolean) => {
+    // Another one may have been chosen while the system was opening this one
+    if (useAudioDevicesStore.getState().micDeviceId === micDeviceId) useAudioDevicesStore.setState({ isMicLost })
+  }
+  try {
+    const stream = await requestStream({ ...MICROPHONE, deviceId: { exact: micDeviceId } })
+    setLost(false)
+    return stream
+  } catch (error) {
+    if (!isDeviceGone(error) || !isWanted()) throw error
+    setLost(true)
+    return requestStream(MICROPHONE)
+  }
+}
 
 /** One render block of the system, which can delay the start of the fade. */
 const FADE_MARGIN_MS = 10
