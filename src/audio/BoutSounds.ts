@@ -3,9 +3,12 @@ import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
 import { between } from './sounds'
 import type { SoundHandle } from './sounds'
-import { CUT_SECONDS, playSting } from './sting'
-import { StingerPools } from './StingerPools'
+import { CUT_SECONDS, drawSting, playDrawnSting } from './sting'
+import type { DrawnSting } from './sting'
+import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
+import { connectedSeat, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
 import type { BoutKind } from '../shared/types/sanity.types'
+import type { WhisperCue } from '../shared/types/whisper.types'
 
 /** The blow that opens a bout, when it is the sound of the app. Most of those sounds have no end of their own. */
 const OPENING_SECONDS = 8
@@ -29,6 +32,26 @@ interface Playing {
   dueAt?: number
 }
 
+/** A sting in the phone of its investigator, from the request until its end. */
+interface Whisper {
+  investigatorId: number
+  sting: DrawnSting
+  seconds: number
+  /** The table does not hear it, so it takes over if the phone fails. */
+  isPrivate: boolean
+  /** Null until the phone confirms. */
+  cueId: string | null
+  /** Lost before its confirmation was read here. */
+  lostCueId?: string
+  timer?: ReturnType<typeof setTimeout>
+}
+
+/** The main process only sends short sounds: for any other file, the phone makes its own burst. */
+function cueOf({ file }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
+  const asset = file && StingerPools.assetOf(file.id)
+  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id } : { kind: 'bout', bout, seconds }
+}
+
 const waitKey = (kind: BoutKind) => {
   const { min_interval_s, max_interval_s } = StingerPools.effectOf(kind)
   return `${min_interval_s}-${max_interval_s}`
@@ -42,6 +65,10 @@ const waitKey = (kind: BoutKind) => {
  * "Parar tudo" silences the bouts of that moment for good: they give the soundtrack
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
  * deformation for when the sound returns. The pause of the session only stops its clock.
+ *
+ * With a phone connected, the stings of an investigator may go to it, alone or also to the
+ * table. A private one that the phone does not play, or stops playing, is heard at the table
+ * at once. The deformation of the soundtrack is always at the table.
  */
 class BoutSoundsClass {
   private static instance: BoutSoundsClass
@@ -49,6 +76,8 @@ class BoutSoundsClass {
   private readonly playing = new Map<number, Playing>()
   /** The stings heard now, oldest first. */
   private sounding: { investigatorId: number; sound: SoundHandle }[] = []
+  /** The stings in the phones, by investigator. One that leaves this map is over, even if its answer is still to come. */
+  private readonly whispers = new Map<number, Whisper>()
   /** Time of the context. */
   private lastStingAt = -Infinity
   private isHeld = false
@@ -57,6 +86,16 @@ class BoutSoundsClass {
     AssetPlayer.onStopAll(() => this.endAll(CUT_SECONDS, 0.5))
     StingerPools.onChange(() => {
       for (const [id, bout] of this.playing) if (bout.wait !== waitKey(bout.kind)) this.schedule(id, bout)
+    })
+    onWhisperLost(({ investigatorId, cueId }) => {
+      const whisper = this.whispers.get(investigatorId)
+      if (whisper?.cueId === null) whisper.lostCueId = cueId
+      else if (whisper?.cueId === cueId) this.takeOver(whisper)
+    })
+    useWhisperStore.subscribe((state) => {
+      for (const whisper of [...this.whispers.values()]) {
+        if (!connectedSeat(state, whisper.investigatorId)) this.takeOver(whisper)
+      }
     })
   }
 
@@ -77,8 +116,8 @@ class BoutSoundsClass {
     this.playing.set(investigatorId, bout)
     BoutMix.hold(investigatorId, kind, ATTACK_SECONDS)
     if (!isResumed && !this.isHeld) {
-      // Never late and never missing: an older sting makes room for it
-      for (const { sound } of this.sounding.splice(0, this.sounding.length - MAX_SOUNDING + 1)) sound.stop(0.3)
+      // Never late and never missing
+      if (routingOf(investigatorId) !== 'private') this.makeRoom()
       this.strike(investigatorId, kind, OPENING_SECONDS)
     }
     this.schedule(investigatorId, bout)
@@ -124,6 +163,11 @@ class BoutSoundsClass {
   private silence(investigatorId: number, fadeSeconds: number): void {
     for (const sting of this.sounding) if (sting.investigatorId === investigatorId) sting.sound.stop(fadeSeconds)
     this.sounding = this.sounding.filter((sting) => sting.investigatorId !== investigatorId)
+    const whisper = this.whispers.get(investigatorId)
+    if (!whisper) return
+    this.forget(whisper)
+    // Without an id yet, it is stopped when the confirmation comes
+    if (whisper.cueId !== null) stopWhisper(investigatorId, whisper.cueId)
   }
 
   private schedule(investigatorId: number, bout: Playing, seconds?: number): void {
@@ -140,26 +184,76 @@ class BoutSoundsClass {
     }, (seconds ?? between(StingerPools.random, min_interval_s, max_interval_s)) * 1000)
   }
 
-  /** Who has waited longer goes first, or two bouts could take every turn. */
+  /** Who has waited longer goes first, or two bouts could take every turn. A private sting takes no turn of the table. */
   private hasRoomFor(investigatorId: number, dueAt: number): boolean {
-    const isSounding = (id: number) => this.sounding.some((sting) => sting.investigatorId === id)
-    const isAhead = ([id, other]: [number, Playing]) => other.dueAt !== undefined && other.dueAt < dueAt && !isSounding(id)
+    const isSounding = (id: number) => this.whispers.has(id) || this.sounding.some((sting) => sting.investigatorId === id)
+    if (isSounding(investigatorId)) return false
+    if (routingOf(investigatorId) === 'private') return true
+    const isAhead = ([id, other]: [number, Playing]) =>
+      other.dueAt !== undefined && other.dueAt < dueAt && !isSounding(id) && routingOf(id) !== 'private'
     return this.sounding.length < MAX_SOUNDING
-      && !isSounding(investigatorId)
       && AudioEngine.currentTime - this.lastStingAt >= MIN_GAP_SECONDS
       && ![...this.playing].some(isAhead)
   }
 
+  /** An older sting at the table gives its place to one that cannot wait. */
+  private makeRoom(): void {
+    const extra = Math.max(0, this.sounding.length - MAX_SOUNDING + 1)
+    for (const { sound } of this.sounding.splice(0, extra)) sound.stop(0.3)
+  }
+
   private strike(investigatorId: number, kind: BoutKind, seconds: number): void {
-    const sound = playSting(kind, AudioEngine.bus.madnessBus, {
+    const sting = drawSting(kind)
+    if (!sting) return
+    const routing = routingOf(investigatorId)
+    if (routing !== 'private') this.playAtTable(investigatorId, sting, seconds)
+    if (routing !== 'table') void this.whisper(investigatorId, sting, cueOf(sting, kind, seconds), seconds, routing === 'private')
+  }
+
+  private playAtTable(investigatorId: number, sting: DrawnSting, seconds: number): void {
+    const sound = playDrawnSting(sting, AudioEngine.bus.madnessBus, {
       seconds,
       onEnded: () => {
         this.sounding = this.sounding.filter((sting) => sting.sound !== sound)
       }
     })
-    if (!sound) return
     this.lastStingAt = AudioEngine.currentTime
     this.sounding.push({ investigatorId, sound })
+  }
+
+  private async whisper(investigatorId: number, sting: DrawnSting, cue: WhisperCue, seconds: number, isPrivate: boolean): Promise<void> {
+    const whisper: Whisper = { investigatorId, sting, seconds, isPrivate, cueId: null }
+    this.whispers.set(investigatorId, whisper)
+    const cueId = await sendWhisper(investigatorId, cue)
+    if (this.whispers.get(investigatorId) !== whisper) {
+      // Stopped, or taken by the table, while the phone was answering
+      if (cueId !== null) stopWhisper(investigatorId, cueId)
+      return
+    }
+    if (cueId === null || cueId === whisper.lostCueId) {
+      this.takeOver(whisper)
+      return
+    }
+    whisper.cueId = cueId
+    const length = cue.kind === 'asset' ? sting.file!.clip.duration : seconds
+    whisper.timer = setTimeout(() => {
+      this.forget(whisper)
+      // The clip was cut to this length, and the phone has the whole file
+      if (length >= MAX_STING_SECONDS) stopWhisper(investigatorId, cueId)
+    }, length * 1000)
+  }
+
+  /** The phone does not play it. In the map, its bout is still going on and nothing holds it. */
+  private takeOver(whisper: Whisper): void {
+    this.forget(whisper)
+    if (!whisper.isPrivate) return
+    this.makeRoom()
+    this.playAtTable(whisper.investigatorId, whisper.sting, whisper.seconds)
+  }
+
+  private forget(whisper: Whisper): void {
+    clearTimeout(whisper.timer)
+    this.whispers.delete(whisper.investigatorId)
   }
 }
 
