@@ -288,13 +288,15 @@
   margin: 0;
 }
 
-.settings-devices {
+.settings-devices,
+.settings-vtt {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-2);
 }
 
-.settings-devices h3 {
+.settings-devices h3,
+.settings-vtt h3 {
   margin-bottom: 0;
 }
 
@@ -317,4 +319,35 @@
 
 .settings-devices .message svg {
   vertical-align: -0.125em;
+}
+
+.settings-indicator {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline: var(--space-3);
+  overflow-wrap: anywhere;
+}
+
+.settings-indicator svg {
+  flex: none;
+}
+
+.settings-indicator.is-connected {
+  color: var(--success);
+}
+
+.settings-indicator.is-failed {
+  color: var(--danger-text);
+}
+
+.settings-port input {
+  width: 8rem;
+}
+
+.settings-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
