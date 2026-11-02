@@ -805,6 +805,77 @@ async function captureLive() {
   }
 }
 
+/** The states of the devices, of the bridge and of the phones come from the other side: here they are put in the stores. */
+async function captureTabletop() {
+  const toHeading = (text) => app.evaluate((text) => [...document.querySelectorAll('h3')].find(({ textContent }) => textContent === text).scrollIntoView(), text)
+  await step('tabletop settings', async () => {
+    await app.click('Configurações')
+    await app.waitForText('Diagnóstico')
+    await sleep(500) // what the main process says arrives first
+    await app.evaluate(async () => {
+      const { useAudioDevicesStore } = await import('/src/audio/audio-devices.store.ts')
+      useAudioDevicesStore.setState({
+        outputs: [{ id: 'speakers', label: 'Alto-falantes (Realtek High Definition Audio)' }, { id: 'cable', label: 'CABLE Input (VB-Audio Virtual Cable)' }],
+        inputs: [{ id: 'mic', label: 'Microfone (USB Audio Device)' }],
+        tableSinkId: 'cable', monitorSinkId: 'headset', isMonitorLost: true
+      })
+      const { useVttStore } = await import('/src/state/vtt.store.ts')
+      useVttStore.setState({ status: { state: 'connected', port: 6768, failure: null, clients: ['Foundry VTT'] } })
+    })
+    await shot('settings', 'devices', { enter: () => toHeading('Dispositivos de áudio') })
+    await shot('settings', 'devices-end', { enter: () => find('Microfone do Guardião') })
+    await shot('settings', 'vtt', { enter: () => toHeading('Integração VTT') })
+    await type('Porta', '80')
+    await app.press('Enter', 'Enter', 13)
+    await shot('settings', 'vtt-port-error', { enter: () => toHeading('Integração VTT') })
+    await app.click('Gerar novo token')
+    await shot('settings', 'vtt-token')
+  })
+
+  const openRoom = () => app.evaluate(async () => {
+    const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+    const { useWhisperStore } = await import('/src/state/whisper.store.ts')
+    const { useAudioStore } = await import('/src/state/audio.store.ts')
+    const { encodeQr } = await import('/src/shared/qr/qr.ts')
+    const { investigators } = useInvestigatorsStore.getState()
+    const { assets, updateAsset } = useAudioStore.getState()
+    assets.filter(({ type }) => type === 'sfx' || type === 'voice').slice(0, 9).forEach(({ id }) => updateAsset(id, { favorite: 1 }))
+    const seats = investigators.map(({ id }, i) => {
+      const joinUrl = `http://192.168.0.104:51234/#s=${id}-Vq3xLm8TgRb2NcYp7KdHfA`
+      return { investigatorId: id, connectedCount: i % 2 === 0 ? 1 : 0, routingMode: 'private', joinUrl, qrSvgMatrix: encodeQr(joinUrl) }
+    })
+    useWhisperStore.setState({ status: {
+      state: 'on', failure: null, investigationId: investigators[0].investigation_id, address: '192.168.0.104', port: 51234,
+      addresses: [{ address: '192.168.0.104', name: 'Wi-Fi' }, { address: '10.8.0.2', name: 'VPN' }], seats
+    } })
+  })
+  const { character_name: listener } = INVESTIGATIONS[0].people[0]
+  await step('tabletop prep', async () => {
+    await openSession(MASKS, 'Investigadores')
+    await shot('prep', 'whisper-closed')
+    await openRoom()
+    await shot('prep', 'whisper-room', { isMain: true })
+    await shot('prep', 'whisper-sheets', { enter: () => find(`Sussurrar para ${listener}`) })
+    await app.click(`Fone de ${listener}`)
+    await shot('prep', 'whisper-qr')
+    await app.click('Fechar')
+    await app.click(`Sussurrar para ${listener}`)
+    await shot('prep', 'whisper-menu')
+  })
+  await step('tabletop live', async () => {
+    await openSession(FULL, 'Ao Vivo')
+    await app.waitForText('Vácuo')
+    await openRoom()
+    await shot('live', 'whisper', { isMain: true })
+    await app.click('Sussurrar para Walter Gilman')
+    await shot('live', 'whisper-menu')
+    // Nothing answers in this window: the menu says that nothing played
+    await app.click('Passos')
+    await app.waitForText('nada tocou')
+    await shot('live', 'whisper-silent')
+  })
+}
+
 async function captureTimeline() {
   await step('timeline empty', async () => {
     await openSession(EMPTY, 'Linha do tempo')
@@ -886,6 +957,7 @@ try {
   await capturePrep()
   await captureTimeline()
   await captureLive()
+  await captureTabletop()
   await captureDatabaseError()
 } catch (error) {
   failures.push({ step: 'script', error: error.stack })
