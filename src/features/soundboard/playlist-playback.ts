@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
-import type { PlayablePlaylist, PlaylistState } from '../../audio/PlaylistPlayer'
+import type { PlayablePlaylist, PlaylistSource, PlaylistState } from '../../audio/PlaylistPlayer'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import type { Asset, Playlist } from '../../shared/types/investigation.types'
@@ -20,13 +20,10 @@ export function usePlaylistState(): PlaylistState {
   return useSyncExternalStore(PlaylistPlayer.subscribe, PlaylistPlayer.getState)
 }
 
-export function togglePlaylist(id: number): void {
-  if (PlaylistPlayer.getState().playback?.playlistId === id) {
-    PlaylistPlayer.stop()
-    return
-  }
+/** The playlist as it is at each track, which also goes to the timeline. */
+export function playlistSource(id: number): PlaylistSource {
   const { investigationId } = usePlaylistsStore.getState()
-  PlaylistPlayer.play({
+  return {
     read: () => {
       const playlist = usePlaylistsStore.getState().playlists.find((item) => item.id === id)
       return playlist && toPlayable(playlist, useAudioStore.getState().assets)
@@ -37,5 +34,10 @@ export function togglePlaylist(id: number): void {
       const payload = { assetId: asset.id, title: asset.title, playlist: playlist.name }
       useSessionLogStore.getState().addEntry(investigationId, 'track_played', payload, askedAt)
     }
-  })
+  }
+}
+
+export function togglePlaylist(id: number): void {
+  if (PlaylistPlayer.getState().playback?.playlistId === id) PlaylistPlayer.stop()
+  else PlaylistPlayer.play(playlistSource(id))
 }
