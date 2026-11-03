@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest'
-import { setLocale } from '../../shared/i18n'
-import type { Asset } from '../../shared/types/investigation.types'
+import { setLocale } from './i18n'
+import type { Asset } from './types/investigation.types'
 import { NO_FILTERS, countPanelFilters, describeLosses, filterSounds, listNames, parseQuery, sortByTitle, sortSounds } from './sounds'
 import type { FilterContext, SoundFilters } from './sounds'
-import { NEW_ASSET } from '../../shared/testing/new-asset'
+import { NEW_ASSET } from './testing/new-asset'
 
 const sound = (id: number, title: string, change: Partial<Asset> = {}): Asset => ({
   ...NEW_ASSET, id, title, type: 'sfx', file_path: null, ...change

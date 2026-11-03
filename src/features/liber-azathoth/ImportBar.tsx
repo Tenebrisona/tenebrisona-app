@@ -6,7 +6,7 @@ import { useLocale } from '../../shared/i18n/use-locale'
 import ImportLink from './ImportLink'
 import { importTypeLabel, isShortOnly } from './import-type'
 import type { ImportType } from './import-type'
-import { ASSET_TYPES } from './sounds'
+import { ASSET_TYPES } from '../../shared/sounds'
 import './import.css'
 
 const ACCEPT = Object.keys(AUDIO_MIME_TYPES).join(',')

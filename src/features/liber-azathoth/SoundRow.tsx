@@ -12,8 +12,8 @@ import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import HarmonyCells from './HarmonyCells'
 import SoundCover from './SoundCover'
-import { formatTime } from './editor'
-import { cutLabel, hasSoundShaping, isEffect, typeLabel } from './sounds'
+import { formatTime } from '../../shared/format-time'
+import { cutLabel, hasSoundShaping, isEffect, typeLabel } from '../../shared/sounds'
 import './rows.css'
 
 type SoundRowProps = {

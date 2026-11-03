@@ -3,7 +3,7 @@ import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { Asset } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
-import { describeLosses, listNames } from './sounds'
+import { describeLosses, listNames } from '../../shared/sounds'
 import './batch.css'
 
 type BatchRemoveModalProps = {

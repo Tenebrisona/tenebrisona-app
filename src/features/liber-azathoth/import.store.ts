@@ -7,7 +7,7 @@ import { useAudioStore } from '../../state/audio.store'
 import { useAnalysisStore } from './analysis.store'
 import { isShortOnly } from './import-type'
 import type { ImportType } from './import-type'
-import { isEffect } from './sounds'
+import { isEffect } from '../../shared/sounds'
 
 export interface ImportReport {
   /** Also the files that were only for the sounds of the app until now. */
