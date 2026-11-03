@@ -27,6 +27,7 @@ export function writeVttModule(parent: string, source = sourceFolder()): string 
     if (idOf(folder) !== VTT_MODULE_ID) return null
     rmSync(folder, { recursive: true })
   }
-  cpSync(source, folder, { recursive: true })
+  // In the repository, the tests are next to the scripts
+  cpSync(source, folder, { recursive: true, filter: (path) => !path.endsWith('.test.mjs') })
   return folder
 }

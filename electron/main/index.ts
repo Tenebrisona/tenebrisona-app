@@ -6,6 +6,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
+import { isPermissionAllowed } from './permissions.js';
 import { registerIpcHandlers } from './ipc/register.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
 import { closeDb } from '../services/db/connection.js';
@@ -60,10 +61,8 @@ registerAssetScheme();
 let mainWindow: BrowserWindow | null = null;
 
 function configureSession(): void {
-  // Only the microphone is used; every other permission request is refused
   session.defaultSession.setPermissionRequestHandler((_contents, permission, callback, details) => {
-    const wantsCamera = 'mediaTypes' in details && details.mediaTypes?.includes('video');
-    callback(permission === 'media' && !wantsCamera);
+    callback(isPermissionAllowed(permission, 'mediaTypes' in details ? details.mediaTypes : undefined));
   });
 
   if (!isDev()) {

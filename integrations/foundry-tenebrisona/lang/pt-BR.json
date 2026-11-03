@@ -1,0 +1,17 @@
+{
+  "TENEBRISONA": {
+    "Status": {
+      "connected": "Tenebrisona conectado.",
+      "disconnected": "Tenebrisona fora do ar. Abra o app e ligue a ponte do VTT; a conexão volta sozinha.",
+      "unauthorized": "O Tenebrisona recusou o token. Copie o token atual nas configurações do app e cole-o nas do módulo."
+    },
+    "Settings": {
+      "enabled": { "name": "Ligar ao Tenebrisona", "hint": "Só neste navegador, que precisa estar no mesmo computador do Tenebrisona." },
+      "port": { "name": "Porta", "hint": "A mesma das configurações do Tenebrisona." },
+      "token": { "name": "Token", "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador." },
+      "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "Quando a Sanidade de um personagem de jogador muda na ficha." },
+      "autoCombat": { "name": "Enviar o começo e o fim do combate", "hint": "O Mythos Meter só muda se o Tenebrisona permitir." },
+      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7, a partir da versão 8, nas rolagens de uma pessoa só." }
+    }
+  }
+}
