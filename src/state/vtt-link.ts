@@ -8,6 +8,9 @@ import { findTarget, plainName, toSanityEvent, toSnapshot } from './vtt-rules'
 
 const COMBAT_LEVEL: MythosLevel = 2
 
+/** The level from before the combat, while the combat is what holds the Meter. The session screen may close and open meanwhile. */
+let calmLevel: MythosLevel | null = null
+
 export interface VttLinkOptions {
   /** What the button of the scene does when it is not running. */
   playScene: (scene: Scene) => void
@@ -23,9 +26,6 @@ export interface VttLinkOptions {
  * that the history of Ctrl+Z, the timeline and the sound see a click of the Keeper.
  */
 export function createVttLink({ playScene, stopAll, followsCombat, random }: VttLinkOptions): (event: VttIncomingEvent) => void {
-  /** The level from before the combat, while the combat is what holds the Meter. */
-  let calmLevel: MythosLevel | null = null
-
   /** Finds who it is, and remembers the actor for when the name changes. */
   const resolve = (target: VttTarget) => {
     const found = findTarget(useInvestigatorsStore.getState().investigators, target)
@@ -39,7 +39,14 @@ export function createVttLink({ playScene, stopAll, followsCombat, random }: Vtt
     const { dispatch, level } = useMythosStore.getState()
     switch (event.type) {
       case 'party.sync':
-        event.members.forEach(resolve)
+        for (const member of event.members) {
+          if (resolve(member)) continue
+          // The actor was made again in the tabletop, with another id: the old one is in no member
+          const orphans = useInvestigatorsStore.getState().investigators.map((investigator) =>
+            event.members.some(({ externalId }) => externalId === investigator.external_id) ? investigator : { ...investigator, external_id: null })
+          const found = findTarget(orphans, member)
+          if (found) useInvestigatorsStore.getState().linkExternal(found.id, member.externalId)
+        }
         return
       case 'investigator.upsert':
         resolve(event)
@@ -63,7 +70,9 @@ export function createVttLink({ playScene, stopAll, followsCombat, random }: Vtt
       case 'mythos.vacuum':
         return dispatch({ type: event.active ? 'vacuum_started' : 'vacuum_ended' })
       case 'combat.start':
-        if (!followsCombat() || level >= COMBAT_LEVEL) return
+        calmLevel = null
+        // A silence of the Keeper is worth more than an automatic event
+        if (!followsCombat() || level >= COMBAT_LEVEL || useMythosStore.getState().isVacuum) return
         calmLevel = level
         return dispatch({ type: 'level_set', level: COMBAT_LEVEL })
       case 'combat.end': {

@@ -51,6 +51,12 @@ describe('who an event is about', () => {
   })
 })
 
+it('pairs again who was made again in the tabletop, but never takes the actor of somebody else', () => {
+  group().setInvestigators([person(1, 'Ana', 'old'), person(2, 'Rui', 'a2')])
+  send({ type: 'party.sync', members: [{ externalId: 'new', characterName: 'Ana' }, { externalId: 'copy', characterName: 'Rui' }, { externalId: 'a2', characterName: 'Rui' }] })
+  expect(group().investigators.map((i) => i.external_id)).toEqual(['new', 'a2'])
+})
+
 describe('the rules of the game', () => {
   it('takes a loss through the same history as a click, so that Ctrl+Z gives it back with its insanity', () => {
     send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
@@ -111,6 +117,17 @@ describe('a combat', () => {
     send({ type: 'combat.end' })
     expect(level()).toBe(3)
   })
+})
+
+it('respects the silence of the Keeper, and gives the level back after the session screen closed and opened', () => {
+  followsCombat = true
+  send({ type: 'mythos.vacuum', active: true })
+  send({ type: 'combat.start' })
+  expect(useMythosStore.getState()).toMatchObject({ level: 1, isVacuum: true })
+  send({ type: 'mythos.vacuum', active: false })
+  send({ type: 'combat.start' })
+  createVttLink({ playScene, stopAll, followsCombat: () => true })({ type: 'combat.end' })
+  expect(useMythosStore.getState().level).toBe(1)
 })
 
 it('plays a scene by its id or by its name, and stops everything', () => {

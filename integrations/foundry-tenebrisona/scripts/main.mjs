@@ -34,7 +34,11 @@ function start() {
     onState: (next) => {
       const hadSession = state !== null
       state = next
-      if (!hadSession && next !== null) report(partyOf(game.actors))
+      if (!hadSession && next !== null) {
+        report(partyOf(game.actors))
+        // It may have ended while Tenebrisona was not listening. Without a combat before it, this changes nothing
+        if (setting('autoCombat') && ![...game.combats].some(({ started }) => started)) report({ type: 'combat.end' })
+      }
       Hooks.callAll('tenebrisona.state', next)
     },
     onStatus: (status) => {
