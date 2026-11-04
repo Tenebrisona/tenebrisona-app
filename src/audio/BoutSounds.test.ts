@@ -346,7 +346,7 @@ describe('with a phone', () => {
   })
 
   it('sends the file that was drawn, if the phone may have it, and nothing when all is off', async () => {
-    pools.add('faint', 1, 2)
+    pools.add('faint', 1, 2, { volume: 0.5, asset: { volume: 0.8 } })
     pools.add('mania', 2, 2, { asset: { type: 'music' } })
     await pools.send()
     seat({ 1: { routingMode: 'private' }, 2: { routingMode: 'private' }, 3: { routingMode: 'private' } })
@@ -357,7 +357,7 @@ describe('with a phone', () => {
     bouts.start(2, 'mania')
     bouts.start(3, 'phobia')
     await settle()
-    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1 }, { kind: 'bout', bout: 'mania', seconds: 8 }])
+    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4 }, { kind: 'bout', bout: 'mania', seconds: 8 }])
     expect(heard()).toBe(0)
   })
 
@@ -394,6 +394,13 @@ describe('with a phone', () => {
       answer = async () => ({ cueId: null, wasStopped: true })
       bouts.start(1, 'faint')
       await settle()
+      expect(durations()).toEqual([])
+    })
+
+    it('but not when the investigator is deleted', async () => {
+      bouts.start(1, 'faint')
+      await settle()
+      seat({ 2: { routingMode: 'private' } })
       expect(durations()).toEqual([])
     })
 

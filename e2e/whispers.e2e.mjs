@@ -161,7 +161,8 @@ test('a file of the Liber goes by a ticket that works once', async () => {
   for (const secret of ['Grito', '.wav', dir]) assert.ok(!decodeURIComponent(media[0]).includes(secret))
   const token = new URL(link).pathname.split('/')[2]
   assert.equal((await fetch(media[0], { headers: { Authorization: `Bearer ${token}` } })).status, 404)
-  await app.click('Parar no fone')
+  // What "Parar tudo" does also reaches the phones
+  await app.evaluate(async () => (await import('/src/features/session/stop-everything.ts')).stopEverything())
   await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
   await app.press('Escape', 'Escape', 27)
   await waitFor(() => app.evaluate(() => document.querySelector('dialog[open]') === null), 'the menu to close')
@@ -213,8 +214,9 @@ test('a new link ends the old one, and closing the room ends them all', async ()
   assert.notEqual(joinUrl, link)
   assert.equal((await fetch(joinUrl)).status, 200)
 
+  // Leaving the investigation is enough: from the list, there is no button for its room
   await app.click('Preparo', '.session-modes')
-  await app.click('Fechar sala')
+  await app.click('Investigações', '.session-header')
   await waitFor(async () => (await room()).state === 'off', 'the room to close')
   await assert.rejects(fetch(joinUrl))
   assert.deepEqual(phone.problems, [])

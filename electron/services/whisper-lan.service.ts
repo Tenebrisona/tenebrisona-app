@@ -519,7 +519,7 @@ export function createWhisperLan({
             tell(phone, { type: 'cue', id: sent.id, code: codeOf(cue), ...(cue.kind === 'bout' && { seconds: cue.seconds }) })
           } else if (sound) {
             const { startMs, endMs, volume } = sound
-            tell(phone, { type: 'cue', id: sent.id, file: { ticket: createTicket(target, seat, sent), startMs, endMs, volume } })
+            tell(phone, { type: 'cue', id: sent.id, file: { ticket: createTicket(target, seat, sent), startMs, endMs, volume: cue.volume ?? volume } })
           }
         }
       })

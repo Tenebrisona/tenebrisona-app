@@ -5,6 +5,7 @@ import { InvestigatorRepo } from '../../services/db/repositories/investigator.re
 import { listLanAddresses } from '../../services/lan-addresses.js'
 import { createWhisperLan } from '../../services/whisper-lan.service.js'
 import type { WhisperSound } from '../../services/whisper-lan.service.js'
+import { MAX_NATIVE_VOLUME } from '../../../src/shared/native-sounds.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { MAX_WHISPER_SECONDS, WHISPER_ROUTINGS, WHISPER_SYNTHS } from '../../../src/shared/types/whisper.types.js'
 import type { LanAddress, WhisperCue } from '../../../src/shared/types/whisper.types.js'
@@ -21,7 +22,10 @@ export function parseWhisperCue(value: unknown): WhisperCue {
     case 'bout':
       return { kind, bout: asOneOf(data.bout, 'bout', BOUT_KINDS), seconds: asNumber(data.seconds, 'seconds', 1, MAX_WHISPER_SECONDS) }
     case 'asset':
-      return { kind, assetId: asId(data.assetId, 'assetId') }
+      return {
+        kind, assetId: asId(data.assetId, 'assetId'),
+        ...(data.volume !== undefined && { volume: asNumber(data.volume, 'volume', 0, MAX_NATIVE_VOLUME) })
+      }
     case 'test':
       return { kind }
   }
