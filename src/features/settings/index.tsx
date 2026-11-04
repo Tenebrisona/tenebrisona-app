@@ -3,6 +3,7 @@ import { useLocale } from '../../shared/i18n/use-locale'
 import type { DatabaseFailure } from '../../shared/types/ipc'
 import CoverKeySettings from './CoverKeySettings'
 import CreditsSettings from './CreditsSettings'
+import DeviceSettings from './DeviceSettings'
 import Diagnostics from './Diagnostics'
 import LanguageSettings from './LanguageSettings'
 import LibrarySettings from './LibrarySettings'
@@ -10,6 +11,7 @@ import MotionSettings from './MotionSettings'
 import ShortcutSettings from './ShortcutSettings'
 import SoundSettings from './SoundSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
+import VttSettings from './VttSettings'
 import './settings.css'
 
 type SettingsProps = {
@@ -27,6 +29,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
       <div className="settings-columns">
         <div className="settings-choices">
           <SoundSettings hasMenuMusic={hasMenuMusic} />
+          <DeviceSettings />
           <VoiceDuckingSettings />
           <LibrarySettings />
           <CoverKeySettings />
@@ -36,6 +39,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
         </div>
         <div className="settings-choices">
           <ShortcutSettings />
+          <VttSettings />
           <CreditsSettings />
         </div>
       </div>
