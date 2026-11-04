@@ -339,7 +339,7 @@ describe('files', () => {
   it('end with the cue, with the seat and with the room', async () => {
     const { ticket, receipt } = await sendFile()
     room.stop(1)
-    expect(await receipt).toEqual({ cueId: null })
+    expect(await receipt).toEqual({ cueId: null, wasStopped: true })
     expect((await media(ticket, 1)).status).toBe(404)
     const next = await sendFile()
     room.renewSeat(1)

@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { WHISPER_OFF } from '../shared/types/whisper.types'
-import type { WhisperCue, WhisperLoss, WhisperRouting, WhisperSeatState, WhisperServerStatus } from '../shared/types/whisper.types'
+import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperSeatState, WhisperServerStatus } from '../shared/types/whisper.types'
 
 interface WhisperState {
   status: WhisperServerStatus
@@ -34,13 +34,13 @@ export function connectedSeat({ status }: Pick<WhisperState, 'status'>, investig
 export const routingOf = (investigatorId: number): WhisperRouting =>
   connectedSeat(useWhisperStore.getState(), investigatorId)?.routingMode ?? 'table'
 
-/** Resolves to the id of the cue once the phone confirms, or to null: then the table is who must play it. Never rejects. */
-export async function sendWhisper(investigatorId: number, cue: WhisperCue): Promise<string | null> {
+/** Resolves once the phone confirms. Without a cue, the table is who must play it, unless it was stopped. Never rejects. */
+export async function sendWhisper(investigatorId: number, cue: WhisperCue): Promise<WhisperReceipt> {
   try {
-    return (await window.api.sendWhisper(investigatorId, cue)).cueId
+    return await window.api.sendWhisper(investigatorId, cue)
   } catch (error) {
     console.error('[Whisper]', error)
-    return null
+    return { cueId: null }
   }
 }
 

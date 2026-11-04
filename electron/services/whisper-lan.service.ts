@@ -119,6 +119,8 @@ interface Room {
   seats: Map<number, Seat>
 }
 
+const STOPPED: WhisperReceipt = { cueId: null, wasStopped: true }
+
 const newToken = () => randomBytes(24).toString('base64url')
 
 function listen(server: Server, address: string, port: number): Promise<number> {
@@ -170,16 +172,16 @@ export function createWhisperLan({
 
   // --- Cues
 
-  function endCue(seat: Seat, cue: Cue): void {
+  function endCue(seat: Seat, cue: Cue, receipt: WhisperReceipt = { cueId: null }): void {
     clearTimeout(cue.timer)
     seat.cues.delete(cue.id)
-    cue.answer?.({ cueId: null })
+    cue.answer?.(receipt)
     cue.answer = null
   }
 
-  function stopCue(seat: Seat, cue: Cue): void {
+  function stopCue(seat: Seat, cue: Cue, receipt?: WhisperReceipt): void {
     for (const phone of seat.phones) tell(phone, { type: 'stop', id: cue.id })
-    endCue(seat, cue)
+    endCue(seat, cue, receipt)
   }
 
   /** The phone will not play this one. When nobody else will, the table has to know. */
@@ -477,7 +479,7 @@ export function createWhisperLan({
       for (const [id, seat] of seats) {
         if (people.some((person) => person.id === id)) continue
         // Nobody is left to hear it, at the table either
-        for (const cue of [...seat.cues.values()]) stopCue(seat, cue)
+        for (const cue of [...seat.cues.values()]) stopCue(seat, cue, STOPPED)
         seats.delete(id)
         dropPhones(seat, CLOSE_REVOKED)
       }
@@ -524,7 +526,7 @@ export function createWhisperLan({
     },
     stop: (investigatorId, cueId) => {
       const seat = room?.seats.get(investigatorId)
-      for (const cue of [...(seat?.cues.values() ?? [])]) if (cueId === undefined || cue.id === cueId) stopCue(seat!, cue)
+      for (const cue of [...(seat?.cues.values() ?? [])]) if (cueId === undefined || cue.id === cueId) stopCue(seat!, cue, STOPPED)
     }
   }
 }

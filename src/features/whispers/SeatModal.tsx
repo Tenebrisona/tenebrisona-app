@@ -38,7 +38,7 @@ export default function SeatModal({ investigator: { id, character_name: name }, 
 
   const test = async () => {
     setNote(null)
-    setNote((await sendWhisper(id, { kind: 'test' })) ? 'whispers.testSent' : 'whispers.noAnswer')
+    setNote((await sendWhisper(id, { kind: 'test' })).cueId !== null ? 'whispers.testSent' : 'whispers.noAnswer')
   }
 
   return (
