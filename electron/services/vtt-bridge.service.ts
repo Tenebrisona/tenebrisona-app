@@ -43,6 +43,8 @@ const MAX_FAILURES = 5
 const FAILURE_WINDOW_MS = 60_000
 const EVENTS_PER_SECOND = 30
 const MAX_CONNECTIONS = 16
+/** Of one origin, still without the token: a site that opens many leaves room for the tabletop. */
+const MAX_UNKNOWN_PER_ORIGIN = 3
 const MAX_NAME_LENGTH = 60
 const STOP_GRACE_MS = 200
 
@@ -51,6 +53,7 @@ type ErrorName =
 
 interface Client {
   connection: WebSocketConnection
+  origin: string | undefined
   /** Null until the token is accepted. */
   name: string | null
 }
@@ -182,6 +185,9 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
   function connect(request: IncomingMessage, socket: Duplex, head: Buffer, { clients, token }: Door): void {
     if (!isAllowedHost(request) || !isAllowedOrigin(request.headers.origin)) return refuseUpgrade(socket, '403 Forbidden')
     if (request.url !== '/api/v1/ws') return refuseUpgrade(socket, '404 Not Found')
+    const { origin } = request.headers
+    const unknown = [...clients].filter((client) => client.name === null && client.origin === origin)
+    if (unknown.length >= MAX_UNKNOWN_PER_ORIGIN) return refuseUpgrade(socket, '429 Too Many Requests')
     if (clients.size >= MAX_CONNECTIONS) return refuseUpgrade(socket, '503 Service Unavailable')
 
     const takeMessage = createRateLimiter(EVENTS_PER_SECOND, now)
@@ -203,7 +209,7 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
       else if (id !== undefined) connection?.send(JSON.stringify({ type: 'ack', id }))
     }
     const authenticate = (message: Record<string, unknown> | null) => {
-      const refusal = checkToken(message?.type === 'auth' && typeof message.token === 'string' ? message.token : null, token, request.headers.origin)
+      const refusal = checkToken(message?.type === 'auth' && typeof message.token === 'string' ? message.token : null, token, origin)
       if (refusal) {
         connection?.send(JSON.stringify({ type: 'error', error: refusal }))
         return connection?.close(CloseCode.policy, refusal)
@@ -224,7 +230,7 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
       }
     })
     if (!connection) return
-    const client: Client = { connection, name: null }
+    const client: Client = { connection, origin, name: null }
     clients.add(client)
     const authTimer = setTimeout(() => connection.close(CloseCode.policy, 'auth_timeout'), AUTH_TIMEOUT_MS)
   }

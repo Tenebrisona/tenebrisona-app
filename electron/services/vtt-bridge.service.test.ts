@@ -290,3 +290,22 @@ it('ends in the last choice when it is turned on and off quickly', async () => {
   await bridge.stop()
   expect(bridge.status().state).toBe('off')
 })
+
+it('leaves room for the tabletop when somebody opens many connections without the token', async () => {
+  const idle = await Promise.all([1, 2, 3].map(() => connectTabletop(null)))
+  const fourth = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`)
+  await new Promise((resolve) => { fourth.onerror = resolve })
+  // Another origin is not affected
+  const status = await new Promise((resolve, reject) => {
+    const request = httpRequest({
+      host: '127.0.0.1', port, path: '/api/v1/ws',
+      headers: { Connection: 'Upgrade', Upgrade: 'websocket', Origin: 'http://localhost:30000', 'Sec-WebSocket-Version': '13', 'Sec-WebSocket-Key': Buffer.alloc(16).toString('base64') }
+    })
+    request.on('upgrade', (response, socket) => { socket.destroy(); resolve(response.statusCode) })
+    request.on('response', (response) => resolve(response.statusCode))
+    request.on('error', reject)
+    request.end()
+  })
+  expect(status).toBe(101)
+  idle.forEach(({ socket }) => socket.close())
+})
