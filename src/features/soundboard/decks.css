@@ -81,17 +81,22 @@
 }
 
 .deck-add {
+  justify-self: start;
+}
+
+.deck-track-facts {
   display: flex;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
 }
 
-.deck-add select {
-  flex: 1;
-  min-width: 0;
-}
-
-.deck-add button {
-  flex: none;
+.deck-warning {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-lamp);
 }
 
 .deck-buttons {
@@ -124,6 +129,183 @@
   width: min(52rem, calc(100vw - 2rem));
 }
 
+/* O nome quebra a linha; as setas ficam no canto */
+.deck-heading {
+  display: flex;
+  align-items: start;
+  gap: var(--space-1);
+}
+
+.deck-heading h3 {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.deck-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.deck-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.deck-facts .deck-check {
+  min-height: 1.75rem;
+}
+
+/* Fora do Ao Vivo: tracejado, como tudo o que "ainda não" */
+.deck.is-hidden-live {
+  border-style: dashed;
+  background: transparent;
+}
+
+.deck-notes {
+  color: var(--color-bone-dim);
+  font-style: italic;
+  overflow-wrap: anywhere;
+}
+
+.deck-summary {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.deck-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deck-chips .badge {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.deck-sting {
+  min-height: 2rem;
+  padding: 0 var(--space-2);
+  font-size: var(--text-s);
+  text-align: left;
+}
+
+/* Formulário de cena */
+.scene-kinds > button {
+  flex: 1 1 0;
+  min-height: 3rem;
+}
+
+.scene-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.scene-part legend {
+  padding: 0 var(--space-1);
+  color: var(--color-bone-bright);
+}
+
+.scene-music {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.scene-music > * {
+  min-width: 0;
+}
+
+.scene-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  gap: var(--space-2) var(--space-4);
+}
+
+.scene-pair label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.scene-range {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+}
+
+.scene-range input {
+  flex: 1;
+  min-width: 0;
+}
+
+.scene-range output {
+  min-width: 5ch;
+  text-align: right;
+}
+
+.scene-pace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.scene-wait-range input {
+  width: 4rem;
+}
+
+.layer-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.layer-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(8rem, 14rem) auto auto;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+.layer-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.layer-name > span:first-of-type {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.layer-list .is-off .layer-name > span:first-of-type {
+  color: var(--color-bone-dim);
+  text-decoration: line-through;
+}
+
 .scene-delay,
 .scene-wait {
   flex: none;
@@ -145,7 +327,7 @@
   min-width: 0;
 }
 
-.scene-target select {
+.scene-target > * {
   width: 100%;
   min-width: 0;
 }

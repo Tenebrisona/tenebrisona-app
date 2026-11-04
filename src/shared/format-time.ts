@@ -12,3 +12,12 @@ export function formatTime(ms: number, { compact = false } = {}): string {
   // The decimal mark of the language
   return `${clock}:${seconds}${formatNumber(0.5).charAt(1)}${fraction}`
 }
+
+/** "m:ss", or "h:mm:ss" from one hour: what a list needs of a length. */
+export function formatDuration(ms: number): string {
+  // A knock on the door lasts something
+  const total = Math.max(1, Math.round(ms / 1000))
+  const [hours, minutes, seconds] = [Math.floor(total / 3600), Math.floor(total / 60) % 60, total % 60]
+  const two = (value: number) => String(value).padStart(2, '0')
+  return hours > 0 ? `${hours}:${two(minutes)}:${two(seconds)}` : `${minutes}:${two(seconds)}`
+}

@@ -54,9 +54,6 @@ export const sounds = {
   removeNamed: 'Tirar {name}',
   importToBuild: 'Importe sons no Liber Azathoth para montar a playlist.',
   soundFor: 'Som para {name}',
-  chooseSound: 'Escolha um som',
-  addTo: 'Adicionar a {name}',
-  add: 'Adicionar',
   play: 'Tocar',
   playNamed: 'Tocar {name}',
   stopNamed: 'Parar {name}',
@@ -107,8 +104,7 @@ export const sounds = {
   levelLabel: 'Nível do {step}',
   levelOption: '{numeral}, {name}',
   scenesFailed: 'Não foi possível ler as cenas. Isso não quer dizer que foram apagadas.',
-  sceneHint: 'Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.',
-  noScenesPrep: 'Nenhuma cena ainda. Uma cena é um botão que toca vários passos em ordem. Exemplo: silêncio, 2 s, porta rangendo, passos, batida na madeira.',
+  noScenesPrep: 'Nenhuma cena ainda. Uma cena contínua segura a atmosfera de um lugar: trilha, ambientes e sustos de vez em quando. Uma sequencial toca passos em ordem: silêncio, 2 s, porta rangendo, batida na madeira.',
   sceneWithoutSteps: 'Sem passos: os sons que ela usava saíram da biblioteca.',
   after: 'após {seconds} s',
   cancel: 'Cancelar',
@@ -121,5 +117,11 @@ export const sounds = {
   sceneProgress: '{name}, {progress}',
   sceneSteps_one: '{name}, {count} passo',
   sceneSteps_other: '{name}, {count} passos',
-  cancelRunning: 'Cancelar {name}, {progress}'
+  cancelRunning: 'Cancelar {name}, {progress}',
+  addSounds: 'Adicionar sons',
+  toNamed: 'a {name}',
+  totalTime: 'Duração total',
+  atLeast: '{time} ou mais',
+  shortTrack: 'efeito curto',
+  shortTrackHint: 'Toca uma vez e a playlist segue. Efeitos curtos rendem mais na grade ou em uma cena.'
 } as const

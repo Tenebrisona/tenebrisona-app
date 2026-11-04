@@ -19,9 +19,11 @@ import { nativeSounds } from './nativeSounds.js'
 import { psychological } from './psychological.js'
 import { voiceStudio } from './voiceStudio.js'
 import { grimoire } from './grimoire.js'
+import { scenes } from './scenes.js'
+import { picker } from './picker.js'
 import type { Messages } from '../types.js'
 
 export const enUS: Messages = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
-  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire
+  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire, picker, scenes
 }
