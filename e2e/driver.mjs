@@ -263,7 +263,8 @@ async function connect(child, { width = 1280, height = 720, isInstalled } = {}) 
   /** Finds a visible control by its accessible name, inside an optional container. */
   const locate = (name, within = 'body') =>
     evaluate((name, within) => {
-      const open = document.querySelector('dialog[open]')
+      // The last one is on top, when a window opens another
+      const open = [...document.querySelectorAll('dialog[open]')].at(-1)
       const scope = open ?? document.querySelector(within)
       const label = (node) => (node.getAttribute('aria-label') ?? node.textContent).replace(/\s+/g, ' ').trim()
       const all = [...(scope?.querySelectorAll('button, a, [role=slider], input, select') ?? [])]
@@ -322,6 +323,21 @@ async function connect(child, { width = 1280, height = 720, isInstalled } = {}) 
       await clickAt(point)
       return evaluate(() => window.isClickOnTarget)
     }, `control "${name}"`),
+    /** Chooses a sound in the window of the picker, by its whole title. */
+    /** The option of a select, by a part of its text. */
+    choose: (selector, option) => waitFor(() => evaluate((selector, option) => {
+      const select = document.querySelector(selector)
+      const chosen = [...(select?.options ?? [])].find(({ text }) => text.includes(option))
+      if (!chosen) return false
+      select.value = chosen.value
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+      return true
+    }, selector, option), `option "${option}"`),
+    pickSound: (title) => waitFor(() => evaluate((title) => {
+      const row = [...document.querySelectorAll('dialog[open] .sound-row-pick')].find((node) => node.querySelector('.sound-facts-title').textContent === title)
+      row?.click()
+      return Boolean(row)
+    }, title), `sound "${title}" in the picker`),
     press: async (key, code = key, keyCode = 0) => {
       // Without its text, Enter does not click the focused button
       const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined

@@ -70,6 +70,8 @@ const SCENE_STEPS = [
   { delay_ms: 2500, kind: 'effect', asset: 11 },
   { delay_ms: 4000, kind: 'vacuum_on' }
 ]
+/** A continuous scene: layers, a track and stings, by the position of their sounds. */
+const CONTINUOUS = ['Porto de Innsmouth ao amanhecer', { music: 0, layers: [[3, 0.6], [4, 0.4], [5, 0.8]], stings: [[9, 0.7], [10, 1]], pace: [45, 90] }]
 const SCENES = [['A porta do porão', SCENE_STEPS], ['O ritual começa quando a última vela se apaga no altar', SCENE_STEPS.slice(0, 3)]]
 
 const MASKS = 'As Máscaras de Nyarlathotep'
@@ -86,7 +88,7 @@ const INVESTIGATIONS = [
       person('Padre Inácio', 'Davi', 52, { isDead: true }),
       person('Lavínia Whateley', 'Elisa', 0, { dayStart: 9, mythos: 31, phase: { name: 'permanent' } })
     ],
-    playlists: PLAYLISTS, scenes: SCENES
+    playlists: PLAYLISTS, scenes: SCENES, continuous: CONTINUOUS
   },
   {
     title: LONG, type: 'campaign', created_at: '2026-10-11 18:05:00',
@@ -113,7 +115,7 @@ const BOUT = 'O Assombro das Trevas'
 const SCAR = 'Os Ratos nas Paredes'
 const FULL = 'Os Sonhos na Casa da Bruxa'
 const DIARY = 'O Caso de Charles Dexter Ward'
-const live = (title, people) => ({ title, type: 'campaign', created_at: '2026-12-01 20:00:00', notes: '', people, playlists: PLAYLISTS, scenes: SCENES })
+const live = (title, people) => ({ curated: true, title, type: 'campaign', created_at: '2026-12-01 20:00:00', notes: '', people, playlists: PLAYLISTS, scenes: SCENES, continuous: CONTINUOUS })
 /** Created after the pictures of the list, which they would fill. */
 const LIVE_INVESTIGATIONS = [
   live(CALM, [person('Henry Armitage', 'Ana', 72), person('Francis Morgan', 'Caio', 65), person('Warren Rice', 'Elisa', 58)]),
@@ -134,7 +136,7 @@ const LIVE_INVESTIGATIONS = [
       person('Joe Mazurewicz', 'Elisa', 66),
       person('Prof. Upham', 'Fábio', 49)
     ]),
-    playlists: [...PLAYLISTS, ...['Universidade Miskatonic', 'Perseguição', 'Sonhos', 'Epílogo'].map((name) => [name, 'loop', [0, 2, 4]])],
+    curated: false, playlists: [...PLAYLISTS, ...['Universidade Miskatonic', 'Perseguição', 'Sonhos', 'Epílogo'].map((name) => [name, 'loop', [0, 2, 4]])],
     scenes: [...SCENES, ...['Queda no abismo', 'Brown Jenkin', 'Sinos', 'Emboscada', 'O pacto', 'Amanhecer'].map((name) => [name, SCENE_STEPS])]
   },
   { title: DIARY, type: 'campaign', created_at: '2026-11-10 20:00:00', notes: '', events: diaryEvents() }
@@ -246,14 +248,6 @@ const type = async (name, value) => {
   await find(name, true)
   await app.send('Input.insertText', { text: value })
 }
-const choose = (label, option) => waitFor(() => app.evaluate((label, option) => {
-  const select = [...document.querySelectorAll('select')].find((node) => node.getAttribute('aria-label') === label)
-  const chosen = [...(select?.options ?? [])].find(({ text }) => text.includes(option))
-  if (!chosen) return false
-  Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, chosen.value)
-  select.dispatchEvent(new Event('change', { bubbles: true }))
-  return true
-}, label, option), `option "${option}" of "${label}"`)
 
 /** Runs in the page. With a dialog open, only the dialog counts. */
 function auditPage() {
@@ -422,7 +416,7 @@ async function importSounds(list) {
 async function createInvestigations(list) {
   const ids = await app.evaluate(async (list, sounds) => {
     const ids = []
-    for (const { title, type, notes, archived, people = [], playlists = [], scenes = [], events = [] } of list) {
+    for (const { title, type, notes, archived, curated, people = [], playlists = [], scenes = [], continuous, events = [] } of list) {
       const { id } = await window.api.createInvestigation({ title, type, notes })
       const investigation_id = id
       for (const data of people) await window.api.createInvestigator({ investigation_id, ...data })
@@ -435,6 +429,18 @@ async function createInvestigations(list) {
       for (const [name, steps] of scenes) {
         const saved = steps.map(({ asset, ...step }) => (asset === undefined ? step : { ...step, asset_id: sounds[asset] }))
         await window.api.createScene({ investigation_id, name, steps: saved })
+      }
+      if (continuous) {
+        const [name, { music, layers, stings, pace }] = continuous
+        const layer = ([sound, volume]) => ({ asset_id: sounds[sound], volume, enabled: 1 })
+        await window.api.createScene({
+          investigation_id, kind: 'continuous', name, music_mode: 'track', playlist_id: null, music_asset_id: sounds[music], music_volume: 0.7, mythos_level: null,
+          ambience_layers: layers.map(layer), stings: stings.map(layer), sting_min_interval_s: pace[0], sting_max_interval_s: pace[1], crossfade_ms: 2500
+        })
+      }
+      if (curated) {
+        await window.api.setInvestigationSoundboard(id, sounds.slice(3))
+        await window.api.updateInvestigation(id, { soundboard_scope: 'curated' })
       }
       if (events.length > 0) await window.api.logEvent(events.map((event) => ({ investigation_id, ...event })))
       if (archived) await window.api.setInvestigationArchived(id, true)
@@ -664,10 +670,12 @@ async function capturePrep() {
     ['playlists-empty', EMPTY, 'Playlists'],
     ['scenes-empty', EMPTY, 'Cenas'],
     ['investigators', MASKS, 'Investigadores', { isMain: true }],
-    ['sounds', MASKS, 'Sons'],
-    ['playlists', MASKS, 'Playlists'],
-    ['scenes', MASKS, 'Cenas'],
-    ['tension', MASKS, 'Tensão']
+    ['sounds', MASKS, 'Sons', { isMain: true }],
+    ['sounds-curated', CALM, 'Sons', { isMain: true }],
+    ['playlists', MASKS, 'Playlists', { isMain: true }],
+    ['scenes', MASKS, 'Cenas', { isMain: true }],
+    ['tension', MASKS, 'Tensão', { isMain: true }],
+    ['dossier', MASKS, 'Dossiê', { isMain: true }]
   ]) {
     await step(`prep ${state}`, async () => {
       await openSession(title, tab)
@@ -732,7 +740,11 @@ async function capturePrep() {
     await app.click('Nova cena')
     await type('Nome', 'O telefone toca')
     await shot('prep', 'modal-scene')
-    await choose('Som do passo 1', 'Telefonista')
+    await app.click('Cena Sequencial Passos no tempo')
+    await app.click('Som do passo 1')
+    await app.waitForText('Todos os tipos')
+    await shot('prep', 'modal-picker', { isMain: true })
+    await app.pickSound('Telefonista de Arkham')
     await app.click('Adicionar passo')
     await app.click('Criar')
     await app.waitForText('Passo 2: escolha o som')
@@ -741,6 +753,16 @@ async function capturePrep() {
     await app.click(`Editar ${SCENES[0][0]}`)
     await app.waitForText('Editar cena')
     await shot('prep', 'modal-scene-edit')
+    await app.click('Cancelar')
+    await app.click(`Editar ${CONTINUOUS[0]}`)
+    await app.waitForText('Camadas de ambiente')
+    await shot('prep', 'modal-scene-continuous', { isMain: true })
+  })
+  await step('prep repertoire', async () => {
+    await openSession(CALM, 'Sons')
+    await app.click('Montar repertório')
+    await app.waitForText('Repertório do Ao Vivo')
+    await shot('prep', 'modal-repertoire', { isMain: true })
   })
 }
 
@@ -772,7 +794,7 @@ async function captureLive() {
   })
   await liveStep('group-under-20', BROKEN)
   await liveStep('group-under-10', ABYSS)
-  await liveStep('bout', BOUT)
+  await liveStep('bout', BOUT, undefined, { isMain: true })
   await liveStep('scar', SCAR)
   await liveStep('paused', CALM, async () => {
     await app.click('Pausar')
@@ -788,12 +810,16 @@ async function captureLive() {
     await app.click(SCENES[0][0])
     await app.waitForText('2 de 4:')
   }
-  await liveStep('playing', CALM, play)
+  await liveStep('playing', CALM, play, { isMain: true })
+  await liveStep('continuous', CALM, async () => {
+    await app.click(CONTINUOUS[0])
+    await app.waitForText('Ativa, 3 camadas')
+  }, { isMain: true })
 
   // The extra sounds are in every investigation, so they come last
   await seed(() => importSounds(EXTRA_SOUNDS))
-  await liveStep('full', FULL)
-  await liveStep('full-playing', FULL, play)
+  await liveStep('full', FULL, undefined, { isMain: true })
+  await liveStep('full-playing', FULL, play, { isMain: true })
   // Only a small window has one deck in sight at a time; the scenes are the one that opens
   for (const deck of ['Playlists', 'Loops']) {
     await step(`live deck ${deck.toLowerCase()}`, async () => {
