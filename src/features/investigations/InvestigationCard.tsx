@@ -1,4 +1,4 @@
-import { PiBookmarkSimpleFill, PiBooksFill, PiBrainFill, PiCaretRightBold, PiSkullFill } from 'react-icons/pi'
+import { PiBookmarkSimpleFill, PiBooksFill, PiBrainFill, PiCaretRightBold, PiCopyFill, PiSkullFill, PiWarningFill } from 'react-icons/pi'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import { parseSqliteDate } from '../../shared/sqlite-date'
 import { typeLabel } from './investigation-list'
@@ -11,6 +11,7 @@ type InvestigationCardProps = {
   error: string | null
   onOpen: () => void
   onEdit: () => void
+  onDuplicate: () => void
   onToggleArchived: () => void
   onDelete: () => void
 }
@@ -20,15 +21,16 @@ const reveal = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'near
 
 /** One row of the list. The columns are the same in every row. */
 export default function InvestigationCard({
-  investigation, error, onOpen, onEdit, onToggleArchived, onDelete
+  investigation, error, onOpen, onEdit, onDuplicate, onToggleArchived, onDelete
 }: InvestigationCardProps) {
   useLocale()
   const {
-    id, title, type, notes, archived, created_at,
+    id, title, type, notes, era, archived, created_at, last_session_at, scene_count, playlist_count, missing_asset_count: missing,
     investigator_count: count, insane_count: insane, dead_count: dead,
     lowest_sanity: lowest, average_sanity: average
   } = investigation
-  const createdAt = parseSqliteDate(created_at)
+  // The last play says more than the day it was created, once there is one
+  const shownAt = parseSqliteDate(last_session_at ?? created_at)
 
   return (
     <li className="inv-row" data-investigation={id}>
@@ -36,9 +38,13 @@ export default function InvestigationCard({
         <h3>{title}</h3>
         <p className="inv-meta">
           <span className={`badge inv-type is-${type}`}>{type === 'campaign' ? <PiBooksFill aria-hidden /> : <PiBookmarkSimpleFill aria-hidden />}{typeLabel(type)}</span>
+          {era && <span className="badge">{t(`grimoire.era.${era}`)}</span>}
+          {missing > 0 && (
+            <span className="badge inv-missing" title={t('investigations.missingHint')}><PiWarningFill aria-hidden />{tn('investigations.missing', missing)}</span>
+          )}
           <span>
-            {t('investigations.createdOn')}{' '}
-            <time className="numeric" dateTime={createdAt.toISOString()}>{formatDate(createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+            {t(last_session_at ? 'investigations.lastSession' : 'investigations.createdOn')}{' '}
+            <time className="numeric" dateTime={shownAt.toISOString()}>{formatDate(shownAt, { dateStyle: 'medium', timeStyle: 'short' })}</time>
           </span>
         </p>
         {notes && <p className="inv-notes">{notes}</p>}
@@ -46,6 +52,7 @@ export default function InvestigationCard({
 
       <div className="inv-people numeric">
         <p>{count === 0 ? t('investigations.noInvestigators') : tn('investigations.investigators', count)}</p>
+        <p className="inv-decks">{tn('investigations.scenes', scene_count)}, {tn('investigations.playlists', playlist_count)}</p>
         {(insane > 0 || dead > 0) && (
           <p className="inv-conditions">
             {insane > 0 && <span className="badge"><PiBrainFill aria-hidden />{tn('investigations.insane', insane)}</span>}
@@ -74,6 +81,9 @@ export default function InvestigationCard({
 
       <div className="inv-support">
         <button type="button" className="is-quiet" onClick={onEdit} aria-label={t('investigations.editNamed', { name: title })}>{t('investigations.edit')}</button>
+        <button type="button" className="is-quiet" onClick={onDuplicate} aria-label={t('investigations.duplicateNamed', { name: title })} title={t('investigations.duplicateHint')}>
+          <PiCopyFill aria-hidden />
+        </button>
         <button
           type="button"
           className="is-quiet"

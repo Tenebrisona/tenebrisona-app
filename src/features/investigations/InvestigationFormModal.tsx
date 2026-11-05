@@ -1,8 +1,11 @@
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
 import type { Investigation } from '../../shared/types/investigation.types'
-import type { InvestigationInput } from '../../shared/types/ipc'
+import type { NewInvestigation } from '../../shared/types/ipc'
+import { ERAS } from '../../shared/asset-metadata'
+import type { Era } from '../../shared/asset-metadata'
+import { useCollectionsStore } from '../../state/collections.store'
 import Modal from '../../shared/ui/modal/modal'
 import { typeLabel } from './investigation-list'
 import { t } from '../../shared/i18n'
@@ -11,15 +14,25 @@ import { useLocale } from '../../shared/i18n/use-locale'
 type InvestigationFormModalProps = {
   /** Leave it out to create a new one. */
   investigation?: Investigation
-  onSave: (data: InvestigationInput) => Promise<void>
+  onSave: (data: NewInvestigation) => Promise<void>
   onClose: () => void
 }
+
+/** Makes a collection with the title of the investigation. */
+const NEW_COLLECTION = 'new'
 
 export default function InvestigationFormModal({ investigation, onSave, onClose }: InvestigationFormModalProps) {
   useLocale()
   const [title, setTitle] = useState(investigation?.title ?? '')
   const [type, setType] = useState<Investigation['type']>(investigation?.type ?? 'campaign')
   const [notes, setNotes] = useState(investigation?.notes ?? '')
+  const [era, setEra] = useState<Era | ''>(investigation?.era ?? '')
+  const [collection, setCollection] = useState(String(investigation?.default_collection_id ?? ''))
+  const collections = useCollectionsStore((s) => s.collections)
+  const loadCollections = useCollectionsStore((s) => s.load)
+  useEffect(() => {
+    loadCollections().catch((cause: unknown) => console.error('[Investigations]', cause))
+  }, [loadCollections])
   const [titleMissing, setTitleMissing] = useState(false)
   const [failed, setFailed] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -36,7 +49,18 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
     setFailed(false)
     setSaving(true)
     try {
-      await onSave({ title: title.trim(), type, notes: notes.trim() })
+      const linked = collection === '' || collection === NEW_COLLECTION ? null : Number(collection)
+      const isNewLink = linked !== null && linked !== (investigation?.default_collection_id ?? null)
+      await onSave({
+        title: title.trim(),
+        type,
+        notes: notes.trim(),
+        era: era === '' ? null : era,
+        // `create_collection` links its own
+        ...(collection === NEW_COLLECTION ? { create_collection: true } : { default_collection_id: linked }),
+        // Linking a collection is choosing what goes to the table. A repertoire already chosen stays
+        ...(isNewLink && investigation?.soundboard_scope !== 'curated' && { soundboard_scope: 'collection' as const })
+      })
       onClose()
     } catch (cause) {
       console.error('[Investigations]', cause)
@@ -87,6 +111,25 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
             ))}
           </div>
         </fieldset>
+
+        <div className="inv-pair">
+          <div className="field">
+            <label htmlFor={`${id}-era`}>{t('investigations.era')}</label>
+            <select id={`${id}-era`} value={era} onChange={(e) => setEra(e.target.value as Era | '')}>
+              <option value="">{t('investigations.noEra')}</option>
+              {ERAS.map((value) => <option key={value} value={value}>{t(`grimoire.era.${value}`)}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor={`${id}-collection`}>{t('investigations.collection')}</label>
+            <select id={`${id}-collection`} value={collection} aria-describedby={`${id}-collection-hint`} onChange={(e) => setCollection(e.target.value)}>
+              <option value="">{t('investigations.noCollection')}</option>
+              {!investigation && <option value={NEW_COLLECTION}>{t('investigations.newCollection')}</option>}
+              {collections.map(({ id: value, name }) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </div>
+          <p id={`${id}-collection-hint`} className="hint">{t('investigations.collectionHint')}</p>
+        </div>
 
         <div className="field">
           <label htmlFor={`${id}-notes`}>{t('investigations.notes')}</label>
