@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/liber-azathoth-grimoire-v2`, com a `main` até `da011e6` (dívida técnica incluída). Commits: `git log origin/main..`.
+**Branch:** `feat/dual-audio-vtt-and-lan-whispers`, a partir da `main` em `10a5e93`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -116,7 +116,21 @@
 - [x] Nivelamento por LUFS, introdução que não se repete no loop e cinco acústicas prontas
 - [x] Efeitos Psicológicos com uma música de fundo de teste e a trilha em cada limiar; Pacote v2 com áudios, surtos e vozes; ficha e exportação de vozes
 
+## Fase 13 (Mesa Conectada)
+
+- [x] Saída da mesa e fone do Guardião em aparelhos diferentes, com um só `AudioContext`: volumes separados, a própria voz fora do fone, teste das saídas e volta ao padrão quando um aparelho some (`src/audio/audio-devices.ts`)
+- [x] Escolha do microfone
+- [x] Migração 17: o ator do VTT ligado a cada investigador (`external_id`). Se outra branch com uma migração 17 entrar antes na `main`, esta passa para o fim da lista
+- [x] Ponte para VTT em `127.0.0.1`, por WebSocket e HTTP, e módulo para o Foundry (CoC7) gravado pelo app. Sanidade, INT, surto, rolagem forçada, nível, Vácuo, combate e cenas entram pelos stores de sempre, com Ctrl+Z (`e2e/vtt.e2e.mjs`)
+- [x] Fones da Mesa: QR Code, link por investigador, surtos privados com volta imediata para a mesa e sussurros à mão (`e2e/whispers.e2e.mjs`, com o celular em outro processo)
+- [x] Nada se move no Ao Vivo quando um VTT ou um celular entra ou sai, em 800x600 e 1280x720
+
 ## Decisões
+
+- Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
+- O VTT só liga atores a investigadores que já existem, e nunca cria um.
+- O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
+- Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 
 - As chaves do Pexels e do Pixabay ficam no processo principal, cifradas pelo sistema (`safeStorage`), e nunca voltam à tela. Num Linux sem chaveiro, ficam em texto simples no banco local.
 - O nivelamento só baixa o volume: um som mais baixo que o alvo fica como está.
@@ -173,6 +187,10 @@
 - Uma música com introdução usada em um efeito do app repete o corte inteiro.
 - O `yt-dlp` real não foi testado, só um simulado.
 
+- Mesa Conectada: o botão "Parar tudo" cala os celulares, mas não aparece quando só um sussurro toca; use "Parar no fone".
+- Mesa Conectada: rolagens forçadas em grupo, combinadas ou opostas, e o CoC7 antes da versão 8, não são detectados pelo módulo.
+- Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`; use `http://localhost:30000`.
+
 ## Bloqueado (precisa de você)
 
 - Proteger a `main`: no GitHub, Settings > Rules > Rulesets > New branch ruleset; alvo `main`; marque *Require a pull request*, *Require status checks* (`check (ubuntu-latest)` e `check (windows-latest)`) e *Block force pushes*. Em repositório privado, exige plano pago.
@@ -192,3 +210,6 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 9. Percorrer Preparo e Ao Vivo com o Narrador.
 10. Grimório v2: buscar capas de verdade para uma música, um ambiente e um efeito; colar uma imagem com `Ctrl+V`; importar de um link com o `yt-dlp` instalado; exportar um pacote e importá-lo em outro computador.
 11. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
+12. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
+13. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado, bloquear a tela e desligar o Wi-Fi no meio de um surto.
+14. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
