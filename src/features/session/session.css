@@ -249,12 +249,43 @@
   display: grid;
   flex: 1;
   grid-template-columns: 18rem minmax(0, 1fr) 16rem;
-  gap: var(--space-4);
+  gap: var(--space-2);
   min-height: 0;
 }
 
 .session-live * {
   scrollbar-width: thin;
+}
+
+/* Uma estação: moldura inteira, título enxuto com o filete e o resto para os controles */
+.station {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-1) var(--space-2) var(--space-2);
+  border: 1px solid var(--frame-line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.station.is-stage {
+  background: var(--color-leather);
+}
+
+.station > .station-title {
+  flex: none;
+  margin: 0 0 var(--space-2);
+  padding-bottom: var(--space-1);
+  border-bottom: 1px solid var(--line-soft);
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  font-weight: 600;
+  line-height: 1.125rem;
+}
+
+.station > :not(.station-title) {
+  flex: 1;
 }
 
 .session-tension {
@@ -278,8 +309,8 @@
   }
 
   .session-live {
-    grid-template-columns: 13.25rem minmax(0, 1fr) 10.75rem;
-    gap: var(--space-2);
+    grid-template-columns: 16.25rem minmax(0, 1fr) 11rem;
+    gap: var(--space-1);
   }
 }
 
@@ -299,6 +330,8 @@
 }
 
 .session-tabpanel {
+  /* Um texto só para leitores de tela rola com ela, em vez de esticar o painel */
+  position: relative;
   flex: 1;
   min-height: 0;
   padding: 1.25rem;
@@ -373,13 +406,75 @@
   overflow: hidden;
 }
 
-.session-library {
+/* O que o Ao Vivo vai ter, no pé de todas as abas */
+.readiness ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.readiness button {
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+}
+
+.readiness button.is-warning {
+  color: var(--color-lamp);
+}
+
+.readiness button.is-off {
+  color: var(--color-bone-dim);
+}
+
+.readiness.is-line {
   display: flex;
   flex: none;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2) var(--space-4);
+  gap: var(--space-2);
+  padding-top: var(--space-1);
+  font-size: var(--text-s);
+}
+
+.readiness.is-line button {
+  min-height: 2rem;
+  font-size: var(--text-s);
+}
+
+.readiness-title {
+  color: var(--color-bone-dim);
+}
+
+.dossier {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.dossier h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.dossier-notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+}
+
+.dossier-notes textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 6rem;
+  resize: none;
+  line-height: 1.5;
+}
+
+.dossier-notes p {
+  margin: 0;
 }
 
 @media (max-width: 60rem) {
@@ -443,5 +538,25 @@
   /* As abas do Preparo continuam em uma linha */
   .session-tabs button {
     padding-inline: 0.6rem;
+  }
+}
+
+/* Janela pequena: a altura é das fichas, e o resumo fica no Dossiê */
+@media (max-width: 60rem), (max-height: 43rem) {
+  .readiness.is-line {
+    display: none;
+  }
+}
+
+@media (max-width: 75rem), (max-height: 43rem) {
+  .station {
+    padding: 2px var(--space-1) var(--space-1);
+  }
+
+  .station > .station-title {
+    margin-bottom: var(--space-1);
+    padding: 0 var(--space-1) 1px;
+    font-size: var(--text-xs, var(--text-s));
+    line-height: 1rem;
   }
 }

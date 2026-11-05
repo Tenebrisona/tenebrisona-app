@@ -1,5 +1,5 @@
 import { DEFAULT_ASSET_METADATA } from './asset-metadata'
-import type { Era, MythosAffinity, SfxCategory } from './asset-metadata'
+import type { Era, MythosAffinity, SfxCategory, SpaceKind } from './asset-metadata'
 import { DEFAULT_ASSET_SOUND } from './asset-sound'
 import { getLocale, t } from './i18n'
 import type { Locale } from './i18n'
@@ -32,12 +32,13 @@ export interface SoundFilters {
   era: Era | null
   category: SfxCategory | null
   affinity: MythosAffinity | null
+  space: SpaceKind | null
   collection: number | null
 }
 
 export const NO_FILTERS: SoundFilters = {
   query: '', type: 'all', tags: [], favorites: false, missing: false, untagged: false, uncovered: false, tuned: false,
-  usage: 'all', era: null, category: null, affinity: null, collection: null
+  usage: 'all', era: null, category: null, affinity: null, space: null, collection: null
 }
 
 /** What the filters need that the sound itself does not say. */
@@ -234,7 +235,7 @@ function searchScorer(query: string): ((asset: Asset) => number) | null {
 }
 
 export function filterSounds(assets: readonly Asset[], filters: SoundFilters, { used, members }: FilterContext = {}): Asset[] {
-  const { query, type, tags, usage, era, category, affinity, collection } = filters
+  const { query, type, tags, usage, era, category, affinity, space, collection } = filters
   const score = searchScorer(query)
   return assets.filter((asset) =>
     (type === 'all' || asset.type === type) &&
@@ -248,6 +249,7 @@ export function filterSounds(assets: readonly Asset[], filters: SoundFilters, { 
     (era === null || asset.era === era) &&
     (category === null || asset.sfx_category === category) &&
     (affinity === null || asset.mythos_affinity === affinity) &&
+    (space === null || asset.space_kind === space) &&
     (collection === null || members === undefined || members.has(asset.id)) &&
     tags.every((tag) => hasTag(asset, tag)) &&
     (score === null || score(asset) > 0))

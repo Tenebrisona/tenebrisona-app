@@ -71,7 +71,6 @@ export const scenes = {
   strikeNamed: 'Golpear {title} agora',
   strikeTitle: 'Golpeia este sting enquanto a cena toca',
   emptyContinuous: 'Sem nada para tocar: os sons que ela usava saíram da biblioteca.',
-  active: 'Ativa',
   stopNamed: 'Encerrar {name}',
   stop: 'Encerrar',
   changeFailed: 'Não foi possível salvar a mudança na cena. Tente de novo.'

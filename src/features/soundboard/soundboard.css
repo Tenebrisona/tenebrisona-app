@@ -12,9 +12,120 @@
   gap: 0 var(--space-5);
 }
 
-.is-prep > .session-notices {
+/* O que vai para o Ao Vivo, e a busca do Preparo */
+.soundboard-prep {
+  display: grid;
   grid-column: 1 / -1;
-  margin-bottom: var(--space-2);
+  gap: var(--space-2);
+  min-width: 0;
+  margin-bottom: var(--space-3);
+}
+
+.loadout-bar,
+.prep-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.loadout-bar > select {
+  max-width: 16rem;
+}
+
+.loadout-hint {
+  display: flex;
+  flex: 1 1 24rem;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.loadout-hint .hint {
+  flex: 1;
+  margin: 0;
+}
+
+.loadout-library {
+  flex: none;
+}
+
+.prep-filters input {
+  flex: 2 1 12rem;
+  min-width: 0;
+}
+
+.prep-filters select {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+
+/* A deixa ou a anotação do som, em uma linha */
+.sound-note {
+  display: block;
+  overflow: hidden;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O repertório: a ordem é a das teclas */
+.modal:has(.repertoire) {
+  width: min(52rem, calc(100vw - 2rem));
+}
+
+.repertoire {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.repertoire :is(p, h3) {
+  margin: 0;
+}
+
+.repertoire-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.repertoire-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+
+.repertoire-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repertoire-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.repertoire-list .is-icon {
+  flex: none;
+}
+
+.repertoire-key {
+  flex: none;
+  width: 1.75rem;
+}
+
+.repertoire-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .is-prep > :is(.soundboard-loops, .soundboard-effects) {
@@ -71,19 +182,6 @@
 .soundboard-bar {
   display: flex;
   flex: none;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.loops-on {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--space-1);
-  width: 9rem;
-  margin: 0;
-  color: var(--color-lamp);
-  font-size: var(--text-s);
 }
 
 .soundboard-filter {
@@ -128,9 +226,16 @@
   -webkit-line-clamp: 3;
 }
 
-.sfx-button kbd {
-  align-self: start;
-  margin-top: var(--space-1);
+/* A tecla em cima, e embaixo se é efeito ou fala */
+.sfx-mark {
+  display: grid;
+  gap: 2px;
+  justify-items: center;
+  color: var(--color-bone-dim);
+}
+
+.sfx-button.is-playing .sfx-mark {
+  color: inherit;
 }
 
 /* "Alt+1" ao lado partiria o nome no meio em um botão estreito: vai para a linha de baixo */
@@ -145,9 +250,14 @@
   -webkit-line-clamp: 2;
 }
 
+.sfx-button[aria-keyshortcuts^='Alt+'] .sfx-mark {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
 .sfx-button[aria-keyshortcuts^='Alt+'] kbd {
-  justify-self: end;
-  margin: 0;
+  order: 1;
   /* A fonte passa um pouco da linha justa, e a sobra contaria como texto fora do botão */
   overflow: hidden;
   line-height: 1;
@@ -179,15 +289,46 @@
   color: inherit;
 }
 
-/* Ao Vivo: cenas, playlists e loops em cima, efeitos no resto */
+/* Ao Vivo: o que toca e o filtro em cima, cenas, playlists e loops no meio, efeitos no resto */
 .feature-soundboard.is-live {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template:
+    'now filter' auto
+    'tabs tabs' auto
+    'decks decks' auto
+    'effects effects' minmax(0, 1fr) / minmax(0, 1fr) auto;
+  gap: 0 var(--space-1);
 }
 
-.is-live .soundboard-effects {
-  flex: 1;
+.is-live > .now-playing {
+  grid-area: now;
+}
+
+.is-live > .deck-tabs {
+  grid-area: tabs;
+}
+
+.is-live > .live-decks {
+  grid-area: decks;
+}
+
+/* O filtro sobe para a linha do que toca */
+.is-live > .soundboard-effects {
+  display: contents;
+}
+
+.is-live .soundboard-bar {
+  grid-area: filter;
+  width: 11rem;
+}
+
+.is-live .soundboard-grid {
+  grid-area: effects;
+}
+
+.is-live > :is(.deck-tabs, .live-decks:not([data-count='0'])),
+.is-live .soundboard-grid {
+  margin-top: var(--space-2);
 }
 
 .is-live .soundboard-loops {
@@ -216,7 +357,7 @@
 
 @media (min-width: 75.01rem) and (min-height: 43.01rem) {
   .is-live .soundboard-grid {
-    grid-auto-rows: 3.375rem;
+    grid-auto-rows: 3.5rem;
   }
 
   .is-live .sfx-title {
@@ -226,6 +367,7 @@
 
 @media (min-width: 75.01rem) and (min-height: 50rem) {
   .is-live .soundboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
     grid-auto-rows: 5.5rem;
   }
 
@@ -241,6 +383,41 @@
 @media (max-width: 75rem), (max-height: 43rem) {
   .is-live .soundboard-loops {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .feature-soundboard.is-live {
+    grid-template:
+      'now now' auto
+      'tabs filter' auto
+      'decks decks' auto
+      'effects effects' minmax(0, 1fr) / minmax(0, 1fr) auto;
+  }
+
+  .is-live .soundboard-bar {
+    width: 6.5rem;
+  }
+
+  .is-live:not(:has(.deck-tabs)) .soundboard-bar {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .is-live > :is(.deck-tabs, .live-decks:not([data-count='0'])),
+  .is-live :is(.soundboard-bar, .soundboard-grid) {
+    margin-top: var(--space-1);
+  }
+}
+
+/* Três fileiras de três inteiras em 800x600: são as teclas de 1 a 9 */
+@media (max-height: 43rem) {
+  .is-live .soundboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    grid-auto-rows: 3.375rem;
+  }
+
+  .is-live .sfx-button {
+    padding: 0 var(--space-1);
+    font-size: var(--text-s);
   }
 }
 

@@ -81,23 +81,7 @@
   overflow-wrap: anywhere;
 }
 
-/* Cinco vozes em duas linhas: uma terceira não cabe na coluna em 1280x720 */
-.is-live .voice-presets {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-}
-
-.is-live .voice-presets button {
-  grid-column: span 2;
-  padding: 0 var(--space-1);
-  line-height: 1.2;
-}
-
-.is-live .voice-presets button:nth-child(-n + 2) {
-  grid-column: span 3;
-}
-
 .voice-select {
-  display: none;
   width: 100%;
   min-width: 0;
   min-height: 2.75rem;
@@ -129,25 +113,63 @@
   margin: 0;
 }
 
-/* Com vozes próprias, a lista ocupa uma linha só, quantas forem: nada muda de lugar no Ao Vivo */
-.is-live.has-own .voice-presets {
-  display: none;
-}
-
-.is-live.has-own .voice-select {
-  display: block;
-}
-
 @media (max-width: 75rem), (max-height: 43rem) {
   .is-live .voice-mic {
     min-height: 2.75rem;
   }
 
-  .is-live :is(.voice-mic-help, .voice-presets) {
+  .is-live .voice-mic-help {
     display: none;
   }
+}
 
-  .is-live .voice-select {
-    display: block;
-  }
+/* Preparo: o elenco de vozes, com o papel e as notas de cada uma */
+.voice-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.voice-cast {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.voice-cast :is(p, ul) {
+  margin: 0;
+}
+
+.voice-cast ul {
+  display: grid;
+  gap: var(--space-2);
+  padding: 0;
+  list-style: none;
+}
+
+.voice-cast li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+}
+
+.voice-cast li button {
+  min-height: 2.75rem;
+  overflow-wrap: anywhere;
+}
+
+.voice-notes {
+  grid-column: 1 / -1;
+  max-height: 6rem;
+  overflow-y: auto;
+  color: var(--color-bone-dim);
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.voice-notes strong {
+  color: var(--color-brass);
+  font-weight: 600;
 }

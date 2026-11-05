@@ -15,6 +15,8 @@ interface ScenesState {
   update: (id: number, data: SceneData) => Promise<Scene>
   duplicate: (id: number) => Promise<void>
   remove: (id: number) => Promise<void>
+  /** The database already took it out of the scenes. */
+  forgetPlaylist: (playlistId: number) => void
   /** These two change at once, and go back if they could not be saved. */
   setInLive: (id: number, isShown: boolean) => Promise<void>
   /** Trades the places of two scenes, which may have others between them. */
@@ -63,6 +65,11 @@ export const useScenesStore = create<ScenesState>((set, get) => ({
     await window.api.deleteScene(id)
     set((state) => ({ scenes: state.scenes.filter((scene) => scene.id !== id) }))
   },
+
+  forgetPlaylist: (playlistId) =>
+    set((state) => ({
+      scenes: state.scenes.map((scene) => (scene.kind === 'continuous' && scene.playlist_id === playlistId ? { ...scene, playlist_id: null } : scene))
+    })),
 
   setInLive: async (id, isShown) => {
     const show = (value: boolean) =>
