@@ -42,14 +42,20 @@ class ContinuousScenePlayerClass {
   private listeners = new Set<() => void>()
   private library: SceneLibrary | null = null
   private music: OwnMusic = null
+  /** Tracks of the scenes: the one before stays until the new one is heard. */
+  private readonly tracks = new Set<number>()
   /** Aborted when the scene leaves, for the stings still loading. */
   private abort = new AbortController()
-  private lastSting: number | null = null
+  /** The stings that fired since the session opened. A long one may still be heard. */
+  private readonly struck = new Set<number>()
   private readonly stings = createStingScheduler({ random: () => this.random(), strike: (id) => this.strike(id) })
 
   private constructor() {
     // Every sound is already gone: only what would start others is left
-    AssetPlayer.onStopAll(() => this.clear())
+    AssetPlayer.onStopAll(() => {
+      this.struck.clear()
+      this.clear()
+    })
   }
 
   static getInstance(): ContinuousScenePlayerClass {
@@ -98,7 +104,8 @@ class ContinuousScenePlayerClass {
 
   /** The session closed. */
   leave(): void {
-    if (this.lastSting !== null) AssetPlayer.stopEffect(this.lastSting)
+    this.struck.forEach((id) => AssetPlayer.stopEffect(id))
+    this.struck.clear()
     this.stop(LEAVE_FADE)
     this.hold(false)
   }
@@ -113,8 +120,8 @@ class ContinuousScenePlayerClass {
     this.stings.hold(isVacuum)
   }
 
-  private loop(asset: Asset, gain: number, fade: number): void {
-    AssetPlayer.startLoop(asset, { gain, fade }).catch((cause: unknown) => this.library?.onError(asset, cause))
+  private loop(asset: Asset, gain: number, fade: number, onHeard = () => {}): void {
+    AssetPlayer.startLoop(asset, { gain, fade }).then(onHeard, (cause: unknown) => this.library?.onError(asset, cause))
   }
 
   private playMusic({ music_mode, playlist_id, music_asset_id, music_volume }: ContinuousScene, library: SceneLibrary, seconds: number): void {
@@ -122,6 +129,7 @@ class ContinuousScenePlayerClass {
     if (music_mode === 'silence') {
       PlaylistPlayer.stop(seconds)
       AssetPlayer.stopMusic(seconds)
+      this.tracks.clear()
       this.music = null
       return
     }
@@ -129,8 +137,16 @@ class ContinuousScenePlayerClass {
       const asset = music_asset_id === null ? undefined : library.find(music_asset_id)
       if (asset?.type !== 'music') return
       PlaylistPlayer.stop(seconds)
-      this.loop(asset, music_volume, seconds)
-      this.music = { kind: 'track', id: asset.id }
+      const own: OwnMusic = { kind: 'track', id: asset.id }
+      this.music = own
+      this.tracks.add(asset.id)
+      this.loop(asset, music_volume, seconds, () => {
+        if (this.music !== own) return
+        // Also one still loading, which would come in over this one
+        for (const id of this.tracks) if (id !== asset.id) AssetPlayer.stopLoop(id, seconds)
+        this.tracks.clear()
+        this.tracks.add(asset.id)
+      })
       return
     }
     const source = playlist_id === null ? undefined : library.playlist(playlist_id)
@@ -139,6 +155,7 @@ class ContinuousScenePlayerClass {
       PlaylistPlayer.setGain(music_volume, seconds)
     } else {
       AssetPlayer.stopMusic(seconds)
+      this.tracks.clear()
       PlaylistPlayer.play(source, { gain: music_volume, fade: seconds })
     }
     this.music = { kind: 'playlist', id: playlist_id }
@@ -146,7 +163,7 @@ class ContinuousScenePlayerClass {
 
   /** Unless the Keeper has chosen another music since. */
   private stopMusic(seconds: number): void {
-    if (this.music?.kind === 'track') AssetPlayer.stopLoop(this.music.id, seconds)
+    this.tracks.forEach((id) => AssetPlayer.stopLoop(id, seconds))
     if (this.music?.kind === 'playlist' && PlaylistPlayer.getState().playback?.playlistId === this.music.id) PlaylistPlayer.stop(seconds)
   }
 
@@ -155,7 +172,7 @@ class ContinuousScenePlayerClass {
     const asset = this.library?.find(assetId)
     const sting = scene?.stings.find(({ asset_id }) => asset_id === assetId)
     if (!asset || !sting) return
-    this.lastSting = assetId
+    this.struck.add(assetId)
     // The time makes it a shot of a scene, which always fires
     AssetPlayer.fire(asset, { at: 0, signal: this.abort.signal, random: this.random, gain: sting.volume })
       .catch((cause: unknown) => this.library?.onError(asset, cause))
@@ -174,7 +191,7 @@ class ContinuousScenePlayerClass {
     this.stings.stop()
     this.abort.abort()
     this.music = null
-    this.lastSting = null
+    this.tracks.clear()
     if (this.state.scene) this.update(SILENT)
   }
 

@@ -49,6 +49,13 @@ describe('a new shock', () => {
     expect(newShock([], [])).toBeNull()
   })
 
+  it('does not come from who is away', () => {
+    const [none, one] = play(createMind(80), lose(1))
+    const { investigatorId } = one[0]
+    expect(newShock(none, one, new Set([investigatorId]))).toBeNull()
+    expect(newShock(none, one, new Set([investigatorId + 1]))?.amount).toBe(1)
+  })
+
   it('does not come from what happens after the loss, from an undo or from a correction', () => {
     const [, one, two, gained] = play(createMind(80), lose(1), lose(2), { type: 'sanity_gained', amount: 1 })
     expect(newShock(two, gained)).toBeNull()

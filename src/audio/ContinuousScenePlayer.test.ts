@@ -130,6 +130,28 @@ describe('the music', () => {
     expect(playing()).toEqual([])
   })
 
+  it('takes away the track of the scene before when the new one never came in', async () => {
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(3)
+    files.files.get(11)!.ready = new Promise(() => {})
+    await play(scene(2, { music_mode: 'track', music_asset_id: 11 }))
+    player.stop()
+    audio.advance(3)
+    expect(playing()).toEqual([])
+  })
+
+  it('goes back to the track before, and the one still loading does not come in later', async () => {
+    let read = () => {}
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10 }))
+    files.files.get(11)!.ready = new Promise((resolve) => { read = resolve })
+    await play(scene(2, { music_mode: 'track', music_asset_id: 11 }))
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10 }))
+    read()
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([10])
+  })
+
   it('plays a playlist with the volume of the scene in every track, and does not start it again', async () => {
     await play(scene(1, { music_mode: 'playlist', playlist_id: 5, music_volume: 0.5 }))
     audio.advance(3)

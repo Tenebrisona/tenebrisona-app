@@ -22,6 +22,8 @@ export interface SessionSoundState extends GroupBouts {
   lastPush: 'success' | 'fail' | null
   /** The history of losses. Each new one is a shock. */
   losses?: readonly SanityLoss[]
+  /** Who is not at the table, by id: their losses are not heard. */
+  away?: ReadonlySet<number>
   /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
   undecided?: ReadonlySet<number>
 }
@@ -61,7 +63,7 @@ class SessionAudioClass {
     PushSuspense.apply(state)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
-    const shock = newShock(this.last.losses ?? [], state.losses ?? [])
+    const shock = newShock(this.last.losses ?? [], state.losses ?? [], state.away)
     if (shock && !isUndo && !state.isVacuum) ShockSounds.strike(shock)
     ShockSounds.wait(state.undecided ?? new Set(), isUndo)
 
