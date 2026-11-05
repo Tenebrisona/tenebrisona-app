@@ -170,9 +170,10 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 
 - Espaços `--space-1` a `--space-6`: apertado dentro do grupo, folgado entre grupos.
 - O módulo ocupa a janela, menos o console de baixo. Nada passa da largura; só listas rolam.
-- **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda. As saídas da investigação só existem no Preparo, longe dos botões de modo: um clique perdido não encerra a sessão.
+- **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três estações, "Mesa e Sanidade", "Palco sonoro" e "Tensão e voz", cada uma com moldura inteira e título enxuto (`.station`), sem rolagem da página, de 800×600 para cima. Um conjunto sem nada para hoje (cenas, playlists, loops, voz) não ocupa lugar. Nada muda de lugar quando o estado muda. As saídas da investigação só existem no Preparo, longe dos botões de modo: um clique perdido não encerra a sessão.
 - Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
-- Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel.
+- Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel. O tamanho das estações não depende do estado do jogo.
+- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba. Em janela pequena, só no Dossiê.
 
 ## Elevation & Depth
 
@@ -206,6 +207,10 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Filtros**: a busca e os tipos sempre à vista; o resto num painel que o botão "Filtros (n)" abre. Cada tag escolhida vira uma peça que se tira com um clique.
 - **Ficha do Grimório**: uma gaveta (`<details>`) fechada no editor, só com os campos do tipo do som. A cor do marcador (`data-accent`) sempre vem com o nome dela, e no Preparo aparece como um quadrado pequeno, nunca como faixa.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
+- **Agora no palco** (`NowPlaying`): caixa de altura fixa no topo do Palco sonoro, com o que toca e três botões que nunca somem: golpear um sting, encerrar a cena e próxima faixa.
+- **Cena**: Contínua com `PiWavesBold`, Sequencial com `PiListNumbersBold`; o ícone sempre acompanha o nome. Ativa, a Contínua diz quantas camadas tocam, e a Sequencial mostra o passo.
+- **Escolher um som** (`SoundPickerModal`): busca, favoritos, tipo, coleção e época, com prévia na linha. Vale para cenas, playlists e repertório, no lugar de um `<select>` com a biblioteca inteira.
+- **Fora do Ao Vivo**: cartão tracejado, para o que está guardado no Preparo e para o investigador ausente.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 ### Sons da interface
