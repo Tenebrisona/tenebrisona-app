@@ -42,7 +42,11 @@ export interface Investigator {
   sanity: number
   status: (typeof INVESTIGATOR_STATUSES)[number]
   mind: Mind
+  /** Its actor in the virtual tabletop. Null until they are paired. */
+  external_id: string | null
 }
+
+export const EXTERNAL_ID_MAX_LENGTH = 100
 
 export const ASSET_TYPES = ['music', 'ambience', 'sfx', 'voice'] as const
 export type AssetType = (typeof ASSET_TYPES)[number]
@@ -168,7 +172,8 @@ export const SESSION_EVENT_TYPES = [
   'session_end',
   'session_pause',
   'session_resume',
-  'sanity_undone'
+  'sanity_undone',
+  'whisper_sent'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]

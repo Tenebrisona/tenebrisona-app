@@ -27,7 +27,10 @@ it('follows the system until the user chooses', () => {
     motion: 'auto', masterVolume: 1, voiceVolume: 1, singleKeyShortcuts: 'on',
     voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
     groupSanityMode: 'average', locale: 'pt-BR', menuMusicEnabled: true, menuMusicVolume: 0.6, uiSoundsEnabled: true,
-    analogGrainEnabled: true, lastInvestigationId: null
+    analogGrainEnabled: true, lastInvestigationId: null,
+    tableSinkId: '', monitorSinkId: null, monitorVolume: 1, monitorLiveVoice: false, micDeviceId: '',
+    vttBridgeEnabled: false, vttBridgePort: 6768, vttAutoCombatMythos: false,
+    whisperLanPort: 0, whisperDefaultRouting: 'private'
   })
 })
 
@@ -115,4 +118,30 @@ it('keeps the menu settings, and refuses what they cannot be', () => {
   for (const wrong of [{ locale: 'xx' }, { menuMusicVolume: 1.1 }, { lastInvestigationId: 0 }, { lastInvestigationId: '7' }, { uiSoundsEnabled: 1 }]) {
     expect(() => invoke('settings:update', wrong), JSON.stringify(wrong)).toThrow(TypeError)
   }
+})
+
+it('keeps the devices of the sound, with a monitor that can be off or be the default of the system', () => {
+  const chosen = { tableSinkId: 'cable', monitorSinkId: '', monitorVolume: 0.4, monitorLiveVoice: true, micDeviceId: 'usb' }
+  invoke('settings:update', chosen)
+  expect(invoke('settings:get')).toMatchObject(chosen)
+  invoke('settings:update', { monitorSinkId: null })
+  expect(invoke('settings:get')).toMatchObject({ monitorSinkId: null })
+  for (const wrong of [{ tableSinkId: null }, { micDeviceId: 'x'.repeat(501) }, { monitorSinkId: 1 }, { monitorVolume: 1.1 }, { monitorLiveVoice: 1 }]) {
+    expect(() => invoke('settings:update', wrong), JSON.stringify(wrong)).toThrow(TypeError)
+  }
+})
+
+it('keeps the ports, and only the one of the whispers can be any', () => {
+  invoke('settings:update', { vttBridgePort: 7000, whisperLanPort: 7001, whisperDefaultRouting: 'both' })
+  expect(invoke('settings:get')).toMatchObject({ vttBridgePort: 7000, whisperLanPort: 7001, whisperDefaultRouting: 'both' })
+  invoke('settings:update', { whisperLanPort: 0 })
+  expect(invoke('settings:get')).toMatchObject({ whisperLanPort: 0 })
+  for (const wrong of [{ vttBridgePort: 0 }, { vttBridgePort: 80 }, { vttBridgePort: 65_536 }, { whisperLanPort: 1023 }, { whisperLanPort: 1024.5 }, { whisperDefaultRouting: 'all' }]) {
+    expect(() => invoke('settings:update', wrong), JSON.stringify(wrong)).toThrow(TypeError)
+  }
+})
+
+it('never gives the secret of the bridge to the page', () => {
+  connection.db.prepare("INSERT INTO settings (key, value) VALUES ('vtt_token', 'secret')").run()
+  expect(JSON.stringify(invoke('settings:get'))).not.toContain('secret')
 })

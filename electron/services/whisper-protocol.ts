@@ -1,0 +1,59 @@
+/**
+ * What the app and the phone say to each other. A curious player can read it all, so the
+ * sounds have neutral codes: the table of codes stays here, and never goes to the phone.
+ */
+import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
+import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
+import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
+
+/** `a1` to `a5` follow WHISPER_SYNTHS, `b1` to `b10` follow BOUT_KINDS, and `c1` is the test. */
+export function codeOf(cue: Exclude<WhisperCue, { kind: 'asset' }>): string {
+  switch (cue.kind) {
+    case 'synth': return `a${WHISPER_SYNTHS.indexOf(cue.synth) + 1}`
+    case 'bout': return `b${BOUT_KINDS.indexOf(cue.bout) + 1}`
+    case 'test': return 'c1'
+  }
+}
+
+export interface PhoneFile {
+  ticket: string
+  startMs: number
+  endMs: number | null
+  volume: number
+}
+
+export type ToPhone =
+  | { type: 'name'; name: string }
+  | { type: 'pong' }
+  | { type: 'cue'; id: string; code: string; seconds?: number }
+  | { type: 'cue'; id: string; file: PhoneFile }
+  | { type: 'stop'; id: string }
+
+export type FromPhone =
+  /** The player touched the button, and the sound is on. */
+  | { type: 'ready' }
+  /** The phone turned the sound off, such as in a call. */
+  | { type: 'suspended' }
+  | { type: 'ping' }
+  /** The sound started. */
+  | { type: 'ack'; id: string }
+  | { type: 'failed'; id: string }
+  | { type: 'ended'; id: string }
+
+/** The seat was renewed or removed: the phone does not try again. */
+export const CLOSE_REVOKED = 4001
+
+/** Null when it is not from the page. */
+export function parseFromPhone(text: string): FromPhone | null {
+  let value: unknown
+  try {
+    value = JSON.parse(text)
+  } catch {
+    return null
+  }
+  if (typeof value !== 'object' || value === null) return null
+  const { type, id } = value as Record<string, unknown>
+  if (type === 'ready' || type === 'suspended' || type === 'ping') return { type }
+  if ((type === 'ack' || type === 'failed' || type === 'ended') && typeof id === 'string' && id.length <= 64) return { type, id }
+  return null
+}

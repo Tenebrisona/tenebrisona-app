@@ -4,6 +4,35 @@ import type { AudioBus } from '../shared/types/audio.types'
 
 export type BusName = Exclude<keyof AudioBus, 'masterOutput'>
 
+export interface MonitorOptions {
+  /** Null, or the same as the table, for no monitor. */
+  sinkId: string | null
+  /** From 0 to 1. The general volume is only for the table. */
+  volume: number
+  hearsLiveVoice: boolean
+}
+
+/** The nodes that exist only while the Keeper has headphones of their own. */
+interface Monitor {
+  sinkId: string
+  master: GainNode
+  liveVoice: GainNode
+  limiter: { input: AudioNode; output: AudioNode }
+  stream: MediaStreamAudioDestinationNode
+  element: HTMLAudioElement
+  /** The element is in its device. Before that, it would play in the default one. */
+  isReady: boolean
+}
+
+/** Not in the types of the DOM yet. */
+type SinkContext = AudioContext & { setSinkId?: (sinkId: string) => Promise<void> }
+
+/** How long `playTone` takes. */
+export const TONE_SECONDS = 0.5
+const TONE_LEVEL = 0.2
+/** Time constant of a change of volume. */
+const VOLUME_SECONDS = 0.02
+
 /**
  * AudioEngine — singleton that owns the single Web Audio API AudioContext
  * and the master bus hierarchy. All other core modules connect to this bus.
@@ -13,17 +42,33 @@ export type BusName = Exclude<keyof AudioBus, 'masterOutput'>
  *                                        ↓
  *                                inserted effects, in series
  *                                        ↓
- *                                   masterOutput (general volume)
- *                                        ↓
- *                                limiter → destination
+ *                                     busTail ─────────────────────┐
+ *                                        ↓                         │
+ *   live microphone → liveVoiceInput → masterOutput (general volume)
+ *                           │            ↓                         │
+ *                           │    limiter → destination: the table  │
+ *                           ↓                                      ↓
+ *                     liveVoice (0 or 1) ──────────→ monitor master (its own volume)
+ *                                                                  ↓
+ *                       limiter → MediaStream → <audio>: the headphones of the Keeper
+ *
+ * The right side exists only with a monitor in another device. The live voice has an input
+ * of its own because the Keeper, hearing themselves late in the headphones, could not speak.
+ * What is inserted in the voiceBus does not reach it: today, nothing is.
  */
 class AudioEngineClass {
   private static instance: AudioEngineClass
   ctx: AudioContext
   bus: AudioBus
+  /** Only for the microphone while it is live. Recorded voices go to the voiceBus. */
+  readonly liveVoiceInput: GainNode
   /** What reaches the speakers, for measurements. */
   readonly output: AudioNode
   private busTail: Record<BusName, AudioNode>
+  /** The last one asked for. */
+  private tableSinkId = ''
+  private tableChange: Promise<void> = Promise.resolve()
+  private monitor: Monitor | null = null
 
   private constructor() {
     this.ctx = new AudioContext()
@@ -40,6 +85,8 @@ class AudioEngineClass {
     sfxBus.connect(masterOutput)
     voiceBus.connect(masterOutput)
     madnessBus.connect(masterOutput)
+    this.liveVoiceInput = make()
+    this.liveVoiceInput.connect(masterOutput)
     const limiter = createLimiter(this.ctx)
     masterOutput.connect(limiter.input)
     limiter.output.connect(this.ctx.destination)
@@ -51,7 +98,7 @@ class AudioEngineClass {
     // Chromium puts a filter without input to sleep and loses the ramps of that time:
     // Sanity lost in silence would leave the next loop clean. This silent source keeps every effect awake.
     const awake = new ConstantSourceNode(this.ctx, { offset: 0 })
-    for (const bus of Object.values(this.busTail)) awake.connect(bus)
+    for (const bus of [...Object.values(this.busTail), this.liveVoiceInput]) awake.connect(bus)
     awake.start()
   }
 
@@ -63,27 +110,98 @@ class AudioEngineClass {
   }
 
   async resume(): Promise<void> {
+    if (this.monitor?.isReady) void this.playMonitor(this.monitor)
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume()
     }
   }
 
-  /** From 0 to 1, for everything the app plays. */
+  /** From 0 to 1, for everything the table hears. */
   setMasterVolume(volume: number): void {
-    const { gain } = this.bus.masterOutput
-    gain.cancelScheduledValues(this.currentTime)
-    gain.setTargetAtTime(volume, this.currentTime, 0.02)
+    this.glide(this.bus.masterOutput.gain, volume)
   }
 
   /**
-   * Adds an effect at the end of a bus, replacing its direct path to the master.
+   * The device of the table, or '' for the default of the system. One change at a time,
+   * and only the last one asked for matters. It rejects if the device cannot be used:
+   * the sound stays where it was.
+   */
+  setTableSink(sinkId: string): Promise<void> {
+    if (sinkId === this.tableSinkId) return this.tableChange
+    this.tableSinkId = sinkId
+    if (this.monitor?.sinkId === sinkId) this.unmountMonitor()
+    const change = async () => {
+      if (sinkId !== this.tableSinkId) return
+      await (this.ctx as SinkContext).setSinkId?.(sinkId)
+      // Losing its device may have stopped the clock
+      if (this.ctx.state === 'suspended') void this.resume()
+    }
+    this.tableChange = this.tableChange.then(change, change)
+    return this.tableChange
+  }
+
+  /**
+   * The headphones of the Keeper. Without a device of its own, nothing of it exists.
+   * The last call wins. It rejects if the device cannot be used, and then there is no monitor.
+   */
+  async setMonitor({ sinkId, volume, hearsLiveVoice }: MonitorOptions): Promise<void> {
+    const wanted = sinkId === this.tableSinkId ? null : sinkId
+    const liveLevel = hearsLiveVoice ? 1 : 0
+    if (this.monitor && this.monitor.sinkId === wanted) {
+      this.glide(this.monitor.master.gain, volume)
+      this.glide(this.monitor.liveVoice.gain, liveLevel)
+      if (this.monitor.isReady) await this.playMonitor(this.monitor)
+      return
+    }
+    this.unmountMonitor()
+    if (wanted === null) return
+    const monitor = this.mountMonitor(wanted, volume, liveLevel)
+    try {
+      await monitor.element.setSinkId(wanted)
+    } catch (error) {
+      // Another one was asked for meanwhile, and this one no longer matters
+      if (this.monitor !== monitor) return
+      this.unmountMonitor()
+      throw error
+    }
+    if (this.monitor !== monitor) return
+    monitor.isReady = true
+    await this.playMonitor(monitor)
+  }
+
+  get hasMonitor(): boolean {
+    return this.monitor !== null
+  }
+
+  /** A soft tone in only one of the two outputs, to tell them apart. `at` is a time of the context. */
+  playTone(output: 'table' | 'monitor', frequency: number, at = this.currentTime): void {
+    const to = output === 'table' ? this.bus.masterOutput : this.monitor?.master
+    if (!to) return
+    const tone = new OscillatorNode(this.ctx, { frequency })
+    const envelope = new GainNode(this.ctx, { gain: 0 })
+    envelope.gain.setValueAtTime(0, at)
+    envelope.gain.linearRampToValueAtTime(TONE_LEVEL, at + 0.05)
+    envelope.gain.linearRampToValueAtTime(0, at + TONE_SECONDS)
+    tone.connect(envelope).connect(to)
+    tone.onended = () => {
+      tone.disconnect()
+      envelope.disconnect()
+    }
+    tone.start(at)
+    tone.stop(at + TONE_SECONDS)
+  }
+
+  /**
+   * Adds an effect at the end of a bus, replacing its direct path to the outputs.
    * An effect with several nodes gives the first and the last one.
    */
   insertEffect(busName: BusName, input: AudioNode, output = input): void {
     const tail = this.busTail[busName]
-    tail.disconnect(this.bus.masterOutput)
+    for (const to of this.outputsOfBuses) {
+      tail.disconnect(to)
+      output.connect(to)
+    }
     tail.connect(input)
-    output.connect(this.bus.masterOutput)
     this.busTail[busName] = output
   }
 
@@ -107,6 +225,56 @@ class AudioEngineClass {
 
   get currentTime(): number {
     return this.ctx.currentTime
+  }
+
+  /** Where the end of each bus is connected now. */
+  private get outputsOfBuses(): AudioNode[] {
+    return this.monitor ? [this.bus.masterOutput, this.monitor.master] : [this.bus.masterOutput]
+  }
+
+  private glide(gain: AudioParam, value: number): void {
+    gain.cancelScheduledValues(this.currentTime)
+    gain.setTargetAtTime(value, this.currentTime, VOLUME_SECONDS)
+  }
+
+  private mountMonitor(sinkId: string, volume: number, liveLevel: number): Monitor {
+    const { ctx } = this
+    const master = new GainNode(ctx, { gain: volume })
+    const liveVoice = new GainNode(ctx, { gain: liveLevel })
+    const limiter = createLimiter(ctx)
+    const stream = new MediaStreamAudioDestinationNode(ctx)
+    const element = new Audio()
+    element.srcObject = stream.stream
+    for (const tail of Object.values(this.busTail)) tail.connect(master)
+    this.liveVoiceInput.connect(liveVoice).connect(master)
+    master.connect(limiter.input)
+    limiter.output.connect(stream)
+    this.monitor = { sinkId, master, liveVoice, limiter, stream, element, isReady: false }
+    return this.monitor
+  }
+
+  private unmountMonitor(): void {
+    if (!this.monitor) return
+    const { master, liveVoice, limiter, stream, element } = this.monitor
+    this.monitor = null
+    for (const tail of Object.values(this.busTail)) tail.disconnect(master)
+    this.liveVoiceInput.disconnect(liveVoice)
+    liveVoice.disconnect()
+    master.disconnect()
+    limiter.output.disconnect()
+    element.pause()
+    element.srcObject = null
+    stream.stream.getTracks().forEach((track) => track.stop())
+  }
+
+  /** Refused before the first gesture, or cut by the end of the monitor: the next `resume` tries again. */
+  private async playMonitor({ element }: Monitor): Promise<void> {
+    if (!element.paused) return
+    try {
+      await element.play()
+    } catch (error) {
+      console.warn('[AudioEngine] the monitor is waiting to play', error)
+    }
   }
 }
 

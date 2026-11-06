@@ -1,0 +1,17 @@
+{
+  "TENEBRISONA": {
+    "Status": {
+      "connected": "Tenebrisona connected.",
+      "disconnected": "Tenebrisona is not there. Open the app and turn on the VTT bridge; the connection comes back by itself.",
+      "unauthorized": "Tenebrisona refused the token. Copy the current one in the settings of the app and paste it in the ones of the module."
+    },
+    "Settings": {
+      "enabled": { "name": "Connect to Tenebrisona", "hint": "Only in this browser, which must be on the same computer as Tenebrisona." },
+      "port": { "name": "Port", "hint": "The same as in the settings of Tenebrisona." },
+      "token": { "name": "Token", "hint": "Copy it in the settings of Tenebrisona. It is kept only in this browser." },
+      "autoSanity": { "name": "Send Sanity losses and gains", "hint": "When the Sanity of a player character changes on the sheet." },
+      "autoCombat": { "name": "Send the start and the end of combat", "hint": "The Mythos Meter only changes if Tenebrisona allows it." },
+      "autoPush": { "name": "Send pushed rolls", "hint": "From the CoC7 system, version 8 or later, in rolls of a single person." }
+    }
+  }
+}

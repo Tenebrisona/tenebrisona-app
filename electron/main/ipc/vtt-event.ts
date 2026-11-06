@@ -1,0 +1,70 @@
+import { EXTERNAL_ID_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
+import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
+import type { VttIncomingEvent, VttTarget } from '../../../src/shared/types/vtt.types.js'
+import { asBoolean, asInteger, asList, asOneOf, asRecord, asText } from './validate.js'
+
+const MAX_PARTY = 50
+const MAX_POINTS = 99
+const EVENT_TYPES = [
+  'party.sync', 'investigator.upsert', 'sanity.loss', 'sanity.gain', 'sanity.int_check', 'sanity.bout', 'sanity.bout_end',
+  'roll.push_start', 'roll.push_end', 'mythos.level', 'mythos.vacuum', 'combat.start', 'combat.end', 'scene.play', 'audio.stop_all'
+] as const satisfies readonly VttIncomingEvent['type'][]
+
+const isAbsent = (value: unknown): value is undefined | null => value === undefined || value === null
+
+function asMember(value: unknown): Required<VttTarget> {
+  const { externalId, characterName } = asRecord(value, 'member')
+  return {
+    externalId: asText(externalId, 'externalId', EXTERNAL_ID_MAX_LENGTH),
+    characterName: asText(characterName, 'characterName', TITLE_MAX_LENGTH)
+  }
+}
+
+function asTarget({ externalId, characterName }: Record<string, unknown>): VttTarget {
+  if (isAbsent(externalId) && isAbsent(characterName)) throw new TypeError('externalId or characterName is required')
+  return {
+    ...(!isAbsent(externalId) && { externalId: asText(externalId, 'externalId', EXTERNAL_ID_MAX_LENGTH) }),
+    ...(!isAbsent(characterName) && { characterName: asText(characterName, 'characterName', TITLE_MAX_LENGTH) })
+  }
+}
+
+/** What a tabletop sent, which is not trusted. Returns only the fields of the contract. */
+export function parseVttEvent(value: unknown): VttIncomingEvent {
+  const data = asRecord(value, 'event')
+  const type = asOneOf(data.type, 'type', EVENT_TYPES)
+  switch (type) {
+    case 'party.sync':
+      return { type, members: asList(data.members, 'members', MAX_PARTY).map(asMember) }
+    case 'investigator.upsert':
+      return { type, ...asMember(data) }
+    case 'sanity.loss':
+    case 'sanity.gain':
+      return { type, ...asTarget(data), points: asInteger(data.points, 'points', 1, MAX_POINTS) }
+    case 'sanity.int_check':
+      return { type, ...asTarget(data), passed: asBoolean(data.passed, 'passed') }
+    case 'sanity.bout':
+      return {
+        type,
+        ...asTarget(data),
+        ...(!isAbsent(data.kind) && { kind: asOneOf(data.kind, 'kind', BOUT_KINDS) }),
+        ...(!isAbsent(data.rounds) && { rounds: asInteger(data.rounds, 'rounds', 1, 10) })
+      }
+    case 'sanity.bout_end':
+      return { type, ...asTarget(data) }
+    case 'roll.push_end':
+      return { type, result: isAbsent(data.result) ? null : asOneOf(data.result, 'result', ['success', 'fail']) }
+    case 'mythos.level':
+      return { type, level: asInteger(data.level, 'level', 1, 3) as 1 | 2 | 3 }
+    case 'mythos.vacuum':
+      return { type, active: asBoolean(data.active, 'active') }
+    case 'scene.play':
+      return {
+        type,
+        nameOrId: typeof data.nameOrId === 'number'
+          ? asInteger(data.nameOrId, 'nameOrId', 1, Number.MAX_SAFE_INTEGER)
+          : asText(data.nameOrId, 'nameOrId', TITLE_MAX_LENGTH)
+      }
+    default:
+      return { type }
+  }
+}
