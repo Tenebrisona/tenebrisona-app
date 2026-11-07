@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { PiCheckCircleFill, PiEarFill, PiMinusCircleBold, PiQrCodeBold } from 'react-icons/pi'
+import { PiCheckCircleFill, PiEarFill, PiMinusCircleBold, PiQrCodeBold, PiWarningFill } from 'react-icons/pi'
 import { useWhisperStore } from '../../state/whisper.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -20,10 +20,10 @@ export default function SeatRow({ investigator }: { investigator: Investigator }
 
   return (
     <div className="seat-row">
-      <p className={isConnected ? 'is-connected' : ''}>
-        {isConnected ? <PiCheckCircleFill aria-hidden="true" /> : <PiMinusCircleBold aria-hidden="true" />}
+      <p className={!isConnected ? '' : seat.isWeak ? 'is-weak' : 'is-connected'}>
+        {!isConnected ? <PiMinusCircleBold aria-hidden="true" /> : seat.isWeak ? <PiWarningFill aria-hidden="true" /> : <PiCheckCircleFill aria-hidden="true" />}
         <span>
-          {t(isConnected ? 'whispers.connected' : 'whispers.disconnected')}
+          {t(!isConnected ? 'whispers.disconnected' : seat.isWeak ? 'whispers.weak' : 'whispers.connected')}
           {isConnected && <small>{t(`whispers.routing_${seat.routingMode}`)}</small>}
         </span>
       </p>
