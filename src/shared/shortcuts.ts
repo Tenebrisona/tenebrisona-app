@@ -23,14 +23,14 @@ export const SESSION_SHORTCUTS = {
   pushSuccess: { keys: ['S'], actionKey: 'shortcuts.pushSuccess' },
   pushFail: { keys: ['F'], actionKey: 'shortcuts.pushFail' },
   effects: { keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], actionKey: 'shortcuts.effects' },
-  /** F9 and up belong to the window and to the system. */
-  scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'], actionKey: 'shortcuts.scenes' },
+  /** F10 and up belong to the window and to the system. */
+  scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], actionKey: 'shortcuts.scenes' },
   cancelScene: { keys: ['Esc'], actionKey: 'shortcuts.cancelScene' },
   undoLoss: { keys: ['Ctrl+Z'], actionKey: 'shortcuts.undoLoss' },
   nextTrack: { keys: ['N'], actionKey: 'shortcuts.nextTrack' }
 } as const satisfies Record<string, SessionShortcut>
 
-/** WCAG 2.1.4 is about keys that type something. F1 to F8 and Esc stay as they are in every mode, and Alt+F4 closes the window. */
+/** WCAG 2.1.4 is about keys that type something. F1 to F9 and Esc stay as they are in every mode, and Alt+F4 closes the window. */
 const isCharacterKey = (key: string): boolean => key.length === 1
 
 /** What the hints, `aria-keyshortcuts` and the list of shortcuts say of a key. Undefined when it is off. */

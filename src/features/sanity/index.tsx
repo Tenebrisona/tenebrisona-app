@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PiSkullFill, PiTrendDownBold, PiWarningFill } from 'react-icons/pi'
+import { PiBrainFill, PiSkullFill, PiSpiralFill, PiTrendDownBold, PiUserFill, PiWarningFill } from 'react-icons/pi'
 import { chosenInvestigator, useInvestigatorsStore } from '../../state/investigators.store'
-import { isInPlay, worstOff } from '../../state/group-sanity'
+import { isInPlay, presentOnes, worstOff } from '../../state/group-sanity'
 import { canLoseSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
+import type { MindPhase } from '../../shared/types/sanity.types'
 import BoutControls from '../madness'
 import LiveWhisper from '../whispers/LiveWhisper'
 import UndoLoss from './UndoLoss'
@@ -13,7 +14,9 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './sanity.css'
 
-const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
+const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+/** The whole of the bar. */
+const TOP_SANITY = 99
 
 /**
  * SanityRail — Controle de Sanidade no modo Ao Vivo. Everyone is in sight; the
@@ -22,21 +25,22 @@ const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
  */
 export default function SanityRail() {
   useLocale()
-  const investigators = useInvestigatorsStore((s) => s.investigators)
+  const everyone = useInvestigatorsStore((s) => s.investigators)
+  const investigators = presentOnes(everyone)
   const chosen = useInvestigatorsStore(chosenInvestigator)
   const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
   const worst = worstOff(investigators)
 
   if (investigators.length === 0) {
     return (
-      <section className="sanity-rail" aria-label={t('sanity.rail')}>
-        <p className="hint">{t('sanity.noInvestigator')}</p>
-      </section>
+      <div className="sanity-rail">
+        <p className="hint">{t(everyone.length === 0 ? 'sanity.noInvestigator' : 'live.allAway')}</p>
+      </div>
     )
   }
 
   return (
-    <section className="sanity-rail" aria-label={t('sanity.rail')}>
+    <div className="sanity-rail">
       <ul className="sanity-list">
         {investigators.map((investigator) => {
           const { id, character_name: name, sanity, status, mind } = investigator
@@ -59,18 +63,29 @@ export default function SanityRail() {
                 <span className="sanity-value numeric">{sanity}</span>
                 {isWorst && <span className="sanity-worst"><PiTrendDownBold aria-hidden="true" />{t('sanity.worst')}</span>}
                 <span className="sanity-phase">
-                  {isUrgent && <PiWarningFill aria-hidden="true" />}
-                  {isDead && <PiSkullFill aria-hidden="true" />}
+                  <PhaseIcon isDead={isDead} phase={mind.phase} />
                   {isDead ? t('game.dead') : describePhaseBriefly(mind.phase)}
                 </span>
+                <span className="sanity-bar" style={{ width: `${(sanity / TOP_SANITY) * 100}%` }} aria-hidden="true" />
               </button>
             </li>
           )
         })}
       </ul>
       {chosen && <LossPad key={chosen.id} investigator={chosen} />}
-    </section>
+    </div>
   )
+}
+
+function PhaseIcon({ isDead, phase }: { isDead: boolean; phase: MindPhase }) {
+  if (isDead) return <PiSkullFill aria-hidden="true" />
+  switch (phase.name) {
+    case 'sane': return <PiUserFill aria-hidden="true" />
+    case 'int_check':
+    case 'bout_due': return <PiWarningFill aria-hidden="true" />
+    case 'bout': return <PiSpiralFill aria-hidden="true" />
+    default: return <PiBrainFill aria-hidden="true" />
+  }
 }
 
 function LossPad({ investigator }: { investigator: Investigator }) {

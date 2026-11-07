@@ -1,4 +1,5 @@
 import { BoutSounds } from './BoutSounds'
+import { ContinuousScenePlayer } from './ContinuousScenePlayer'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
 import { SanityDistortion } from './SanityDistortion'
@@ -21,6 +22,8 @@ export interface SessionSoundState extends GroupBouts {
   lastPush: 'success' | 'fail' | null
   /** The history of losses. Each new one is a shock. */
   losses?: readonly SanityLoss[]
+  /** Who is not at the table, by id: their losses are not heard. */
+  away?: ReadonlySet<number>
   /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
   undecided?: ReadonlySet<number>
 }
@@ -60,11 +63,12 @@ class SessionAudioClass {
     PushSuspense.apply(state)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
-    const shock = newShock(this.last.losses ?? [], state.losses ?? [])
+    const shock = newShock(this.last.losses ?? [], state.losses ?? [], state.away)
     if (shock && !isUndo && !state.isVacuum) ShockSounds.strike(shock)
     ShockSounds.wait(state.undecided ?? new Set(), isUndo)
 
     BoutSounds.hold(state.isVacuum)
+    ContinuousScenePlayer.hold(state.isVacuum)
     for (const id of this.last.bouts.keys()) {
       if (!state.bouts.has(id)) BoutSounds.end(id, { isCut: isUndo })
     }
@@ -84,6 +88,7 @@ class SessionAudioClass {
     BoutSounds.suspend()
     ShockSounds.suspend()
     VoiceModulator.stop()
+    ContinuousScenePlayer.leave()
   }
 }
 

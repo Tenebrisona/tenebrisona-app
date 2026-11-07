@@ -79,7 +79,7 @@ export const settings = {
   shortcutsAlt: 'Com Alt',
   shortcutsAltHint: 'Letras e números só com Alt. Bom para quem dita ou esbarra no teclado.',
   shortcutsOff: 'Desligados',
-  shortcutsOffHint: 'Letras e números não fazem nada. F1 a F8 e Esc continuam.',
+  shortcutsOffHint: 'Letras e números não fazem nada. F1 a F9 e Esc continuam.',
   shortcutsRest: 'As teclas descansam enquanto você digita ou com uma janela aberta.',
   homeShortcuts: 'Na tela inicial',
   homeMusic: 'Ligar ou desligar a música do menu',

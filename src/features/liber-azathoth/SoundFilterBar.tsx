@@ -7,8 +7,8 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { hasTag } from '../../shared/tags'
 import type { AssetType } from '../../shared/types/investigation.types'
-import { ASSET_TYPES, NO_FILTERS, SORTS, countPanelFilters, typeLabel } from './sounds'
-import type { SoundFilters, SoundSort } from './sounds'
+import { ASSET_TYPES, NO_FILTERS, SORTS, countPanelFilters, typeLabel } from '../../shared/sounds'
+import type { SoundFilters, SoundSort } from '../../shared/sounds'
 import './filters.css'
 
 const TYPES: readonly (AssetType | 'all')[] = ['all', ...ASSET_TYPES]

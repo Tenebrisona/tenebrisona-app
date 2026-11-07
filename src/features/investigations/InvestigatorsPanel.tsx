@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
-import { PiPlusBold, PiWarningFill } from 'react-icons/pi'
+import { PiPlusBold, PiUserMinusFill, PiWarningFill } from 'react-icons/pi'
 import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
+import { countsTonight } from '../../state/group-sanity'
 import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
@@ -105,7 +106,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
               data-ui-sound="small"
               className="is-primary"
               onClick={() => {
-                investigators.forEach(({ id }) => dispatchSanity(id, { type: 'day_ended' }))
+                investigators.filter(countsTonight).forEach(({ id }) => dispatchSanity(id, { type: 'day_ended' }))
                 close()
               }}
             >
@@ -142,10 +143,12 @@ type InvestigatorSheetProps = {
 function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheetProps) {
   useLocale()
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
+  const setInSession = useInvestigatorsStore((s) => s.setInSession)
   const { id, character_name: name, player_name: player, sanity, status, mind } = investigator
   const sheet = useRef<HTMLLIElement>(null)
   const isDead = status === 'dead'
-  const isUrgent = !isDead && needsDecision(mind)
+  const isAway = investigator.in_session === 0
+  const isUrgent = !isDead && !isAway && needsDecision(mind)
   const max = maxSanity(mind.mythos)
 
   const change = (event: SanityEvent) => {
@@ -157,11 +160,17 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
   }
 
   return (
-    <li ref={sheet} className={`sheet ${isDead ? 'is-dead' : ''}`}>
+    <li ref={sheet} className={`sheet ${isDead ? 'is-dead' : ''} ${isAway ? 'is-away' : ''}`}>
       <div className="sheet-heading">
         <div>
           <h3>{name}</h3>
-          <p className="sheet-player">{t('investigations.playerOf', { name: player })}</p>
+          <div className="sheet-player">
+            <p title={player}>{t('investigations.playerOf', { name: player })}</p>
+            <label className="sheet-present">
+              <input type="checkbox" checked={!isAway} aria-label={t('investigations.presentNamed', { name })} onChange={(e) => setInSession(id, e.target.checked)} />
+              {t('investigations.present')}
+            </label>
+          </div>
         </div>
         <p className="sheet-sanity numeric">
           <strong>{sanity}</strong> {t('investigations.sanityMax', { max })}
@@ -181,7 +190,11 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <button type="button" className="is-quiet is-danger" aria-label={t('investigations.deleteNamed', { name })} onClick={onDelete}>{t('investigations.delete')}</button>
       </div>
       <div className={`sheet-mind ${isUrgent ? 'is-urgent' : ''}`}>
-        <p>{isUrgent && <PiWarningFill aria-hidden="true" />}{isDead ? t('game.dead') : describePhase(mind.phase)}</p>
+        <p>
+          {isUrgent && <PiWarningFill aria-hidden="true" />}
+          {isAway && <span className="badge"><PiUserMinusFill aria-hidden="true" />{t('investigations.awayToday')}</span>}
+          {isDead ? t('game.dead') : describePhase(mind.phase)}
+        </p>
         <BoutControls investigator={investigator} mode="prep" />
       </div>
       <SeatRow investigator={investigator} />

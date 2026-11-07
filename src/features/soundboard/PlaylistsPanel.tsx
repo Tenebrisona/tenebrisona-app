@@ -1,15 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiXBold } from 'react-icons/pi'
+import { PiCopyFill, PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiWarningFill, PiXBold } from 'react-icons/pi'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
-import type { Playlist } from '../../shared/types/investigation.types'
+import { useScenesStore } from '../../state/scenes.store'
+import type { Asset, Playlist } from '../../shared/types/investigation.types'
+import { harmonyLabel } from '../../shared/harmony'
+import { formatDuration } from '../../shared/format-time'
 import { missingFileMessage } from '../../shared/missing-file'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
-import AssetOptions from './AssetOptions'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import PlaylistFormModal from './PlaylistFormModal'
+import SoundPickerModal from './SoundPickerModal'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -20,7 +23,7 @@ type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; playlist: Playl
 /** PlaylistsPanel — as playlists da investigação, no modo Preparo. */
 export default function PlaylistsPanel() {
   useLocale()
-  const { investigationId, status, playlists, load, add, update, remove } = usePlaylistsStore()
+  const { investigationId, status, playlists, load, add, update, duplicate, remove, setInLive, swap } = usePlaylistsStore()
   const { skipped } = usePlaylistState()
   const checkFiles = useAudioStore((s) => s.checkFiles)
   const isSkippedMissing = useAudioStore((s) => s.assets.some(({ title, missing_flag }) => title === skipped && missing_flag === 1))
@@ -78,11 +81,16 @@ export default function PlaylistsPanel() {
         </div>
       )}
       <ul className="deck-list">
-        {playlists.map((playlist) => (
+        {playlists.map((playlist, index) => (
           <PlaylistCard
             key={playlist.id}
             playlist={playlist}
+            index={index}
+            count={playlists.length}
             onChange={attempt}
+            onMove={(step) => void attempt(swap(playlist.id, playlists[index + step].id))}
+            onShow={(isShown) => void attempt(setInLive(playlist.id, isShown))}
+            onDuplicate={() => void attempt(duplicate(playlist.id))}
             onEdit={() => setModal({ kind: 'edit', playlist })}
             onDelete={() => setModal({ kind: 'delete', playlist })}
           />
@@ -99,6 +107,7 @@ export default function PlaylistsPanel() {
           onConfirm={async () => {
             const { id } = modal.playlist
             await remove(id)
+            useScenesStore.getState().forgetPlaylist(id)
             if (PlaylistPlayer.getState().playback?.playlistId === id) PlaylistPlayer.stop()
           }}
           onDeleted={() => addButton.current?.focus()}
@@ -113,21 +122,28 @@ export default function PlaylistsPanel() {
 
 type PlaylistCardProps = {
   playlist: Playlist
+  index: number
+  count: number
   onChange: (change: Promise<void>) => Promise<void>
+  onMove: (step: -1 | 1) => void
+  onShow: (isShown: boolean) => void
+  onDuplicate: () => void
   onEdit: () => void
   onDelete: () => void
 }
 
-function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProps) {
+function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow, onDuplicate, onEdit, onDelete }: PlaylistCardProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
   const library = useMemo(() => selectLibrary(assets), [assets])
   const { addItem, removeItem, moveItem } = usePlaylistsStore()
   const { playback } = usePlaylistState()
-  const [chosen, setChosen] = useState('')
+  const [isPicking, setIsPicking] = useState(false)
   const { id, name, mode } = playlist
   const { tracks } = toPlayable(playlist, assets)
   const current = playback?.playlistId === id ? playback : null
+  const measured = tracks.filter(({ asset }) => asset.duration_ms !== null)
+  const total = measured.reduce((sum, { asset }) => sum + playedMs(asset), 0)
   const card = useRef<HTMLLIElement>(null)
 
   const removeTrack = async (itemId: number, index: number) => {
@@ -136,17 +152,29 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
     setTimeout(() => {
       if (document.activeElement !== document.body) return
       const buttons = card.current?.querySelectorAll<HTMLButtonElement>('.deck-remove') ?? []
-      const next = buttons[Math.min(index, buttons.length - 1)] ?? card.current?.querySelector('select')
+      const next = buttons[Math.min(index, buttons.length - 1)] ?? card.current?.querySelector<HTMLButtonElement>('.deck-add')
       next?.focus()
     })
   }
 
   return (
-    <li ref={card} className="deck">
+    <li ref={card} className={`deck ${playlist.show_in_live === 0 ? 'is-hidden-live' : ''}`}>
       <div className="deck-heading">
         <h3>{name}</h3>
-        <p className="hint">{t(mode === 'loop' ? 'sounds.restartsAtEnd' : 'sounds.playsOnce')}</p>
+        <MoveButtons name={name} index={place} count={count} onMove={onMove} />
       </div>
+      <p className="deck-facts">
+        <span className="hint">{t(mode === 'loop' ? 'sounds.restartsAtEnd' : 'sounds.playsOnce')}</span>
+        {total > 0 && (
+          <span className="hint numeric" title={t('sounds.totalTime')}>
+            {measured.length < tracks.length ? t('sounds.atLeast', { time: formatDuration(total) }) : formatDuration(total)}
+          </span>
+        )}
+        <label className="deck-check">
+          <input type="checkbox" aria-label={t('scenes.showInLiveNamed', { name })} checked={playlist.show_in_live === 1} onChange={(e) => onShow(e.target.checked)} />
+          {t('scenes.inLive')}
+        </label>
+      </p>
       {tracks.length === 0 ? (
         <p className="hint">{t('sounds.noTracks')}</p>
       ) : (
@@ -157,6 +185,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
               <li key={itemId} aria-current={current?.itemId === itemId || undefined}>
                 <span className="deck-item-name">
                   {asset.title} {asset.missing_flag === 1 && <MissingBadge />}
+                  <TrackFacts asset={asset} />
                 </span>
                 <MoveButtons
                   name={label}
@@ -175,19 +204,9 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
       {library.length === 0 ? (
         <p className="hint">{t('sounds.importToBuild')}</p>
       ) : (
-        <form
-          className="deck-add"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (chosen !== '') void onChange(addItem(id, Number(chosen)))
-          }}
-        >
-          <select aria-label={t('sounds.soundFor', { name })} value={chosen} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">{t('sounds.chooseSound')}</option>
-            <AssetOptions assets={library} />
-          </select>
-          <button type="submit" aria-label={t('sounds.addTo', { name })} disabled={chosen === ''}>{t('sounds.add')}</button>
-        </form>
+        <button type="button" className="deck-add" onClick={() => setIsPicking(true)}>
+          <PiPlusBold aria-hidden="true" />{t('sounds.addSounds')}<span className="visually-hidden"> {t('sounds.toNamed', { name })}</span>
+        </button>
       )}
       <div className="deck-buttons">
         <button
@@ -208,8 +227,36 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           <PiSkipForwardFill aria-hidden="true" />{t('sounds.next')}
         </button>
         <button type="button" aria-label={t('sounds.editNamed', { name })} onClick={onEdit}>{t('sounds.edit')}</button>
+        <button type="button" className="is-icon" aria-label={t('scenes.duplicateNamed', { name })} title={t('scenes.duplicate')} onClick={onDuplicate}><PiCopyFill aria-hidden="true" /></button>
         <button type="button" className="is-quiet is-danger" aria-label={t('sounds.deleteNamed', { name })} onClick={onDelete}>{t('sounds.delete')}</button>
       </div>
+      {isPicking && (
+        <SoundPickerModal
+          title={t('sounds.soundFor', { name })}
+          sounds={library}
+          chosen={new Set(tracks.map(({ asset }) => asset.id))}
+          isMany
+          onPick={(asset) => void onChange(addItem(id, asset.id))}
+          onClose={() => setIsPicking(false)}
+        />
+      )}
     </li>
+  )
+}
+
+/** An effect this short, between musics, is over before anyone notices. */
+const SHORT_MS = 15_000
+
+/** Without what the cut leaves out. */
+const playedMs = ({ duration_ms, start_ms, end_ms }: Asset) => Math.max(0, Math.min(end_ms ?? Infinity, duration_ms ?? 0) - start_ms)
+
+function TrackFacts({ asset }: { asset: Asset }) {
+  const harmony = harmonyLabel(asset)
+  const isShort = (asset.type === 'sfx' || asset.type === 'voice') && asset.duration_ms !== null && playedMs(asset) < SHORT_MS
+  return (
+    <span className="deck-track-facts numeric">
+      {[asset.duration_ms !== null && formatDuration(playedMs(asset)), harmony].filter(Boolean).join(', ')}
+      {isShort && <span className="deck-warning" title={t('sounds.shortTrackHint')}><PiWarningFill aria-hidden="true" />{t('sounds.shortTrack')}</span>}
+    </span>
   )
 }

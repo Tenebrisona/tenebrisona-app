@@ -4,7 +4,7 @@ import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import AssetUsageList from './AssetUsageList'
-import { describeLosses } from './sounds'
+import { describeLosses } from '../../shared/sounds'
 
 type RemoveAssetModalProps = {
   asset: Asset

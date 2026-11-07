@@ -1,0 +1,20 @@
+export const live = {
+  table: 'Mesa e Sanidade',
+  stage: 'Palco sonoro',
+  tension: 'Tensão e voz',
+  tensionOnly: 'Tensão',
+  now: 'Em cena agora',
+  nothingOn: 'Nada em cena',
+  sequence: '{name}, passo {step} de {total}',
+  atmosphere_one: '{name}, {count} camada',
+  atmosphere_other: '{name}, {count} camadas',
+  track: '{name}: {title}',
+  strike: 'Golpear um sting da cena agora',
+  strikeVacuum: 'No Vácuo, os stings esperam',
+  stopScene: 'Encerrar a cena contínua',
+  active_one: 'Ativa, {count} camada',
+  active_other: 'Ativa, {count} camadas',
+  stopRunning: 'Encerrar {name}, {detail}',
+  noEffects: 'Nenhum efeito no Ao Vivo. Escolha na aba Sons do Preparo.',
+  allAway: 'Ninguém presente hoje. Marque quem veio no Preparo.'
+} as const

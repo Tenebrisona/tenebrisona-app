@@ -146,13 +146,14 @@ for (const size of SIZES) {
         height: undo.height, left: rail.bottom - undo.bottom, right: rail.right - undo.right, scrolls: list.scrollHeight - list.clientHeight,
         panel: panel.scrollHeight - panel.clientHeight,
         wide: [...document.querySelectorAll('.loss-pad button')].filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.innerText),
-        gaps: [...document.querySelectorAll('.sanity-pick')].map((pick) => box(pick.querySelector('.sanity-value')).top - box(pick.querySelector('.sanity-name')).bottom)
+        // The points are beside the name, so what counts is the room between them
+        gaps: [...document.querySelectorAll('.sanity-pick')].map((pick) => box(pick.querySelector('.sanity-value')).left - box(pick.querySelector('.sanity-name')).right)
       }
     })
     console.log(`  ${JSON.stringify(layout)}`)
     assert.ok(layout.height >= 44 && layout.left >= -0.5 && layout.right >= 0, JSON.stringify(layout))
     assert.deepEqual([layout.panel, layout.scrolls, layout.wide], [0, 0, []])
-    if (size[0] === 800) assert.ok(layout.gaps.every((gap) => gap >= 3), `the points touch the name: ${layout.gaps}`)
+    assert.ok(layout.gaps.every((gap) => gap >= 3), `the points touch the name: ${layout.gaps}`)
   })
 }
 

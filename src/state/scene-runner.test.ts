@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import type { Scene, SceneStep } from '../shared/types/investigation.types'
+import type { SceneStep, SequentialScene } from '../shared/types/investigation.types'
 import { createSceneRunner } from './scene-runner'
 import type { StepTiming } from './scene-runner'
 
-const scene = (id: number, ...delays: number[]): Scene => ({
-  id, investigation_id: 1, name: `Cena ${id}`,
+const scene = (id: number, ...delays: number[]): SequentialScene => ({
+  id, investigation_id: 1, name: `Cena ${id}`, notes: '', show_in_live: 1, position: 0, kind: 'sequential',
   steps: delays.map((delay_ms, i) => ({ kind: 'effect', asset_id: id * 10 + i, delay_ms }))
 })
 

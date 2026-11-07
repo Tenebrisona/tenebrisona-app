@@ -1,4 +1,5 @@
 import { AssetPlayer } from './AssetPlayer'
+import type { LoopMix } from './AssetPlayer'
 import { nextIndex } from './playlist-order'
 import type { Asset, PlaylistMode } from '../shared/types/investigation.types'
 
@@ -46,6 +47,8 @@ class PlaylistPlayerClass {
   /** Each track has its own number: whatever an older one reports is ignored. */
   private run = 0
   private failuresInARow = 0
+  /** From the scene that plays it, over the volume of each track. */
+  private gain = 1
 
   private constructor() {}
 
@@ -64,19 +67,27 @@ class PlaylistPlayerClass {
   getState = (): PlaylistState => this.state
 
   /** Starts a playlist from its first track, in place of the one that is playing. */
-  play(source: PlaylistSource): void {
-    this.stop()
+  play(source: PlaylistSource, { gain = 1, fade }: LoopMix = {}): void {
+    this.stop(fade)
+    this.gain = gain
     this.source = source
     this.playlist = null
     this.failuresInARow = 0
-    this.start(0)
+    this.start(0, fade)
   }
 
-  stop(): void {
+  /** For the track that plays and the next ones. */
+  setGain(gain: number, seconds?: number): void {
+    this.gain = gain
+    const { playback } = this.state
+    if (playback) AssetPlayer.setLoopGain(playback.asset.id, gain, seconds)
+  }
+
+  stop(seconds?: number): void {
     const playing = this.state.playback
     this.run++
     this.update({ playback: null, skipped: null })
-    if (playing) AssetPlayer.stopLoop(playing.asset.id)
+    if (playing) AssetPlayer.stopLoop(playing.asset.id, seconds)
   }
 
   next(): void {
@@ -88,7 +99,7 @@ class PlaylistPlayerClass {
     this.advance(playing)
   }
 
-  private start(index: number): void {
+  private start(index: number, fade?: number): void {
     this.playlist = this.source?.read() ?? this.playlist
     const track = this.playlist?.tracks[index]
     if (!this.playlist || !track) return this.update({ ...this.state, playback: null })
@@ -114,7 +125,7 @@ class PlaylistPlayerClass {
       if (end === 'stopped') return this.update({ ...this.state, playback: null })
       this.failuresInARow = 0
       this.advance(playback)
-    }).then(
+    }, { gain: this.gain, fade }).then(
       (hasStarted) => {
         if (hasStarted && run === this.run && this.playlist) this.source?.onTrack(asset, this.playlist, askedAt)
       },

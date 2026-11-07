@@ -279,7 +279,7 @@ test('the microphone goes through the panel, the knobs and its own input', async
 
   await app.click('Microfone aberto', '.voice-panel')
   for (const { name } of presets) {
-    await app.click(name, '.voice-presets')
+    await app.choose('.voice-select', name)
     const { peak } = await listen()
     assert.ok(peak < 0.001, `${name} with the microphone closed: ${peak}`)
   }

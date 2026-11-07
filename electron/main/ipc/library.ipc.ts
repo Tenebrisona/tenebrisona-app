@@ -4,7 +4,7 @@ import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.rep
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { ASSET_TYPES, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
-import type { AssetBatchPatch, AssetUpdate } from '../../../src/shared/types/ipc.js'
+import type { AssetBatchPatch, AssetUpdate, PlaylistUpdate } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
 import { MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../../src/shared/harmony.js'
@@ -15,7 +15,7 @@ import {
 import type { AssetMeasures, AssetMetadata, Intensity } from '../../../src/shared/asset-metadata.js'
 import { ASSET_SOUND_RANGES, FILTER_TYPES, RETRIGGER_MODES } from '../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../src/shared/asset-sound.js'
-import { asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
+import { asBoolean, asFlag, asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 function asTrim(data: Record<string, unknown>): Trim {
   const trim = {
@@ -101,6 +101,14 @@ export function parseBatchPatch(value: unknown): AssetBatchPatch {
   return patch
 }
 
+function parsePlaylist(data: Record<string, unknown>): PlaylistUpdate {
+  return {
+    name: asText(data.name, 'name'),
+    mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES),
+    ...(data.show_in_live !== undefined && { show_in_live: asFlag(data.show_in_live, 'show_in_live') })
+  }
+}
+
 export function registerLibraryHandlers(): void {
   ipcMain.handle('asset:getAll', () => {
     return AssetRepo.getAll()
@@ -141,8 +149,7 @@ export function registerLibraryHandlers(): void {
     const data = asRecord(value, 'playlist')
     return PlaylistRepo.create({
       investigation_id: asId(data.investigation_id, 'investigation_id'),
-      name: asText(data.name, 'name'),
-      mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES)
+      ...parsePlaylist(data)
     })
   })
 
@@ -151,11 +158,7 @@ export function registerLibraryHandlers(): void {
   })
 
   ipcMain.handle('playlist:update', (_event, id: unknown, value: unknown) => {
-    const data = asRecord(value, 'playlist')
-    return PlaylistRepo.update(asId(id), {
-      name: asText(data.name, 'name'),
-      mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES)
-    })
+    return PlaylistRepo.update(asId(id), parsePlaylist(asRecord(value, 'playlist')))
   })
 
   ipcMain.handle('playlist:delete', (_event, id: unknown) => {
@@ -166,6 +169,14 @@ export function registerLibraryHandlers(): void {
     if (!Array.isArray(itemIds)) throw new TypeError('itemIds must be a list')
     return PlaylistRepo.reorder(asId(id), itemIds.map((itemId) => asId(itemId, 'itemId')))
   })
+
+  ipcMain.handle('playlist:reorderAll', (_event, investigationId: unknown, playlistIds: unknown) =>
+    PlaylistRepo.reorderAll(asId(investigationId), asIds(playlistIds, 'playlistIds', MAX_BATCH)))
+
+  ipcMain.handle('playlist:setShowInLive', (_event, id: unknown, isShown: unknown) =>
+    PlaylistRepo.setShowInLive(asId(id), asBoolean(isShown, 'isShown')))
+
+  ipcMain.handle('playlist:duplicate', (_event, id: unknown) => PlaylistRepo.duplicate(asId(id)))
 
   ipcMain.handle('playlist:addItem', (_event, value: unknown) => {
     const data = asRecord(value, 'item')

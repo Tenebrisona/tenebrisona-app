@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { sanityReducer, statusOf } from './sanity-rules'
-import { groupSanity, isInPlay } from './group-sanity'
+import { countsTonight, groupSanity, isInPlay } from './group-sanity'
 import { createInvestigatorSaver } from './investigator-saver'
 import { forgetLosses, mindWithoutLoss, trackEvent } from './loss-history'
 import type { SanityLoss } from './loss-history'
@@ -48,6 +48,8 @@ interface InvestigatorsState {
   chooseInvestigator: (id: number) => void
   /** These save the investigator right away. */
   editInvestigator: (id: number, edit: InvestigatorEdit) => void
+  /** Whoever is away leaves Ao Vivo and the Sanity of the group, and comes back as they were. */
+  setInSession: (id: number, isPresent: boolean) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
   /** Pairs with an actor of the virtual tabletop. Whoever had it before loses it. */
   linkExternal: (id: number, externalId: string) => void
@@ -56,8 +58,8 @@ interface InvestigatorsState {
 }
 
 const saver = createInvestigatorSaver({
-  save: ({ id, player_name, character_name, status, mind, external_id }) =>
-    window.api.updateInvestigator(id, { player_name, character_name, status, mind, external_id }),
+  save: ({ id, player_name, character_name, status, mind, in_session, external_id }) =>
+    window.api.updateInvestigator(id, { player_name, character_name, status, mind, in_session, external_id }),
   onError: (saveError) => {
     if (useInvestigatorsStore.getState().saveError !== saveError) useInvestigatorsStore.setState({ saveError })
   }
@@ -95,16 +97,16 @@ export async function saveGroupMode(mode: GroupSanityMode): Promise<void> {
 
 /**
  * Whoever was chosen stays, even out of play: the next click must not take Sanity
- * from somebody else. Before any choice, it is the first one in play.
+ * from somebody else. Before any choice, or if they are away today, it is the first one in play.
  */
 export function chosenInvestigator(
   { investigators, chosenIds }: Pick<InvestigatorsState, 'investigators' | 'chosenIds'>
 ): Investigator | undefined {
-  return investigators.find((i) => i.id === chosenIds[i.investigation_id]) ?? investigators.find(isInPlay)
+  return investigators.find((i) => i.id === chosenIds[i.investigation_id] && i.in_session !== 0) ?? investigators.find(isInPlay)
 }
 
 function withGroup(investigators: Investigator[], mode: GroupSanityMode) {
-  const minds = investigators.filter((i) => i.status !== 'dead').map((i) => i.mind)
+  const minds = investigators.filter(countsTonight).map((i) => i.mind)
   const group = groupSanity(minds, mode)
   return { investigators, groupMode: mode, groupSanity: group.sanity, groupThreshold: group.threshold }
 }
@@ -168,6 +170,11 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
       if (!current) return
       const { mind, losses } = applyEvents(current, events)
       replace(withMind({ ...current, player_name, character_name }, mind, isDead), { losses })
+    },
+
+    setInSession: (id, isPresent) => {
+      const current = get().investigators.find((i) => i.id === id)
+      if (current) replace({ ...current, in_session: isPresent ? 1 : 0 }, {})
     },
 
     dispatchSanity: (id, event) => {

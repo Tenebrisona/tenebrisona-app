@@ -92,6 +92,10 @@ function createLegacyData(): void {
       (1, 'Coro', 0, -5, 0, 0, 0, 0.2, 120, 0.3, 0.5, 0.4, 0, 0, 0, -18, 1, '["pitch_semitones","reverb_mix"]', '2026-12-23', '2026-12-23', 'padre', 'Arkham', 'devagar');
     INSERT INTO collections (id, name) VALUES (1, 'Porto');
     INSERT INTO collection_assets VALUES (1, 2);
+    INSERT INTO investigation_soundboard (investigation_id, asset_id) VALUES (1, 2);
+    INSERT INTO investigation_voices VALUES (1, 1);
+    INSERT INTO scene_ambience_layers (scene_id, asset_id) VALUES (1, 2);
+    INSERT INTO scene_stings (scene_id, asset_id) VALUES (1, 3);
   `)
   for (const suffix of ['', '-wal', '-shm']) copyFileSync(live + suffix, inLegacy(`tenebrisona.db${suffix}`))
   db.close()

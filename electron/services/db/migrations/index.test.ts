@@ -31,7 +31,7 @@ it('adds notes without changing the existing investigations', () => {
   const db = createOldDatabase()
   runMigrations(db)
   runMigrations(db)
-  expect(db.prepare('SELECT * FROM investigations ORDER BY id').all()).toEqual([
+  expect(db.prepare('SELECT * FROM investigations ORDER BY id').all()).toMatchObject([
     { id: 1, title: 'Nova Campanha', type: 'campaign', created_at: '2026-12-23 00:54:05', archived: 0, notes: '' },
     { id: 2, title: 'One-shot', type: 'oneshot', created_at: '2026-12-23 00:54:06', archived: 1, notes: '' }
   ])
@@ -332,9 +332,68 @@ it('gives investigators a place for their actor, and leaves the ones from versio
   db.exec(`INSERT INTO investigations (id, title, type) VALUES (1, 'A', 'campaign');
     INSERT INTO investigators (investigation_id, player_name, character_name, sanity) VALUES (1, 'Ana', 'Harvey', 47)`)
   const before = db.prepare('SELECT * FROM investigators').get() as object
-  runMigrations(db)
+  runMigrations(db, 17)
   expect(appliedVersion(db)).toBe(17)
   expect(db.prepare('SELECT * FROM investigators').get()).toEqual({ ...before, external_id: null })
+})
+
+describe('version 18, over a full database of version 17', () => {
+  let db: Database.Database
+  beforeEach(() => {
+    db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 17)
+    db.exec(`
+      INSERT INTO investigations (id, title, type, notes) VALUES (1, 'Arkham', 'campaign', 'n'), (2, 'Dunwich', 'oneshot', '');
+      INSERT INTO investigators (id, investigation_id, player_name, character_name) VALUES (1, 1, 'Ana', 'Walter');
+      INSERT INTO assets (id, title, type) VALUES (1, 'Valsa', 'music'), (2, 'Porta', 'sfx');
+      INSERT INTO playlists (id, investigation_id, name) VALUES (1, 1, 'A'), (2, 2, 'B'), (3, 1, 'C');
+      INSERT INTO playlist_items (playlist_id, asset_id) VALUES (1, 1);
+      INSERT INTO scenes (id, investigation_id, name) VALUES (1, 2, 'X'), (2, 1, 'Y'), (3, 1, 'Z');
+      INSERT INTO scene_steps (scene_id, position, kind, asset_id) VALUES (2, 0, 'effect', 2);
+      INSERT INTO session_logs (investigation_id, event_type) VALUES (1, 'session_start');
+    `)
+  })
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
+
+  it('keeps every row, in the same order, and Ao Vivo as it was', () => {
+    const tables = ['investigations', 'investigators', 'assets', 'playlists', 'playlist_items', 'scenes', 'scene_steps', 'session_logs']
+    const before = tables.map(rows)
+    runMigrations(db)
+    expect(tables.map(rows)).toMatchObject(before)
+    expect(rows('investigations')[0]).toMatchObject({ era: null, default_collection_id: null, soundboard_scope: 'all', live_voice_enabled: 1, last_opened_at: null })
+    expect(rows('investigators')[0]).toMatchObject({ in_session: 1 })
+    expect(rows('playlists').map(({ position, show_in_live }) => [position, show_in_live])).toEqual([[0, 1], [0, 1], [1, 1]])
+    expect(rows('scenes').map(({ position, show_in_live, kind }) => [position, show_in_live, kind]))
+      .toEqual([[0, 1, 'sequential'], [0, 1, 'sequential'], [1, 1, 'sequential']])
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  it('refuses what the app would not know how to use', () => {
+    runMigrations(db)
+    for (const change of ["investigations SET soundboard_scope = 'x'", 'investigations SET live_voice_enabled = 2', 'investigators SET in_session = 2',
+      'playlists SET show_in_live = 2', "scenes SET kind = 'x'", "scenes SET music_mode = 'x'", 'scenes SET mythos_level = 4']) {
+      expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
+    }
+  })
+
+  it('lets go of a sound, a playlist and a scene without losing the rest', () => {
+    runMigrations(db)
+    db.exec(`
+      UPDATE scenes SET kind = 'continuous', playlist_id = 1, music_asset_id = 1 WHERE id = 3;
+      INSERT INTO scene_ambience_layers (scene_id, asset_id) VALUES (3, 1);
+      INSERT INTO scene_stings (scene_id, asset_id) VALUES (3, 2);
+      INSERT INTO investigation_soundboard (investigation_id, asset_id) VALUES (1, 1), (1, 2);
+      DELETE FROM assets WHERE id = 1;
+      DELETE FROM playlists WHERE id = 1;
+    `)
+    expect(rows('scenes')[2]).toMatchObject({ playlist_id: null, music_asset_id: null })
+    expect(rows('scene_ambience_layers')).toEqual([])
+    expect(rows('scene_stings')).toMatchObject([{ asset_id: 2, volume: 0.85, enabled: 1 }])
+    expect(rows('investigation_soundboard')).toMatchObject([{ asset_id: 2 }])
+    db.exec('DELETE FROM investigations WHERE id = 1')
+    for (const table of ['scene_stings', 'investigation_soundboard']) expect(rows(table), table).toEqual([])
+  })
 })
 
 it('gives a slot back when its sound is removed, and drops the credit with it', () => {

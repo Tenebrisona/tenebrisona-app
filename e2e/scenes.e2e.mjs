@@ -77,10 +77,11 @@ after(async () => {
   await removeDir(dir)
 })
 
-test('Ao Vivo says where to create a playlist or a scene', async () => {
+test('Ao Vivo leaves out the decks without anything, and gives their room to the effects', async () => {
   await app.click('Ao Vivo', '.session-modes')
-  await app.waitForText('Nenhuma cena. Crie no Preparo.')
-  await app.waitForText('Nenhuma playlist. Crie no Preparo.')
+  await app.waitForText('Nada em cena')
+  assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('.live-deck')].map(({ className }) => className)), ['live-deck is-loops'])
+  assert.equal(await app.evaluate(() => document.querySelector('.deck-tabs')), null)
   await app.click('Preparo', '.session-modes')
 })
 
@@ -91,10 +92,11 @@ test('a playlist is created, ordered by keyboard and renamed', async () => {
   await app.click('Criar')
   await isClosed()
   for (const [i, title] of LOOPS.entries()) {
-    await choose('Som para Noite', title)
-    await app.click('Adicionar a Noite')
+    if (i === 0) await app.click('Adicionar sons a Noite')
+    await app.pickSound(title)
     await waitFor(async () => (await playlists())[0].items.length === i + 1, 'the track to be saved')
   }
+  await app.click('Pronto')
   const first = (await playlists())[0].items.map(({ id }) => id)
   await app.evaluate(() => document.querySelector('[aria-label="Subir faixa 3, Violoncelo"]').focus())
   await app.press('Enter', 'Enter', 13)
@@ -137,10 +139,12 @@ test('a scene is written in Preparo', async () => {
   await app.click('Preparo', '.session-modes')
   await app.click('Cenas', '.session-tabs')
   await app.click('Nova cena')
+  await app.click('Cena Sequencial')
   await app.fill('dialog input', 'A porta')
   await app.click('Criar')
   await app.waitForText('Passo 1: escolha o som')
-  await choose('Som do passo 1', 'Porta rangendo')
+  await app.click('Som do passo 1')
+  await app.pickSound('Porta rangendo')
   await app.click('Adicionar passo')
   await choose('Ação do passo 2', 'Nível do Mythos Meter')
   await choose('Nível do passo 2', 'III, Encontro')

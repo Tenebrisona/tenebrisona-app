@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { AssetPlayer } from './AssetPlayer'
+import { ContinuousScenePlayer } from './ContinuousScenePlayer'
 import { NativeSoundPreview } from './NativeSoundPreview'
 import { PushSuspense } from './PushSuspense'
 import type { PlayingIds } from './AssetPlayer'
@@ -14,5 +15,7 @@ export function useIsPlaying(): boolean {
   const isAssetPlaying = useSyncExternalStore(AssetPlayer.subscribe, () => AssetPlayer.getPlayingIds().size > 0)
   const isPreviewing = useSyncExternalStore(NativeSoundPreview.subscribe, () => NativeSoundPreview.getPlaying() !== null)
   const isEnding = useSyncExternalStore(PushSuspense.subscribe, PushSuspense.isEnding)
-  return isAssetPlaying || isPreviewing || isEnding
+  // Between two stings, a scene without ambiences has nothing playing
+  const isSceneOn = useSyncExternalStore(ContinuousScenePlayer.subscribe, () => ContinuousScenePlayer.getState().scene !== null)
+  return isAssetPlaying || isPreviewing || isEnding || isSceneOn
 }

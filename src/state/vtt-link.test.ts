@@ -8,7 +8,7 @@ import type { Investigator, Scene } from '../shared/types/investigation.types'
 
 const person = (id: number, character_name: string, external_id: string | null = null): Investigator => {
   const mind = createMind(60)
-  return { id, investigation_id: 1, player_name: 'J', character_name, sanity: 60, status: statusOf(mind, false), mind, external_id }
+  return { id, investigation_id: 1, player_name: 'J', character_name, sanity: 60, status: statusOf(mind, false), mind, external_id, in_session: 1 }
 }
 const group = () => useInvestigatorsStore.getState()
 const mindOf = (id: number) => group().investigators.find((i) => i.id === id)!.mind
@@ -131,7 +131,7 @@ it('respects the silence of the Keeper, and gives the level back after the sessi
 })
 
 it('plays a scene by its id or by its name, and stops everything', () => {
-  const scene = { id: 4, investigation_id: 1, name: 'O Porão', steps: [] }
+  const scene = { id: 4, investigation_id: 1, name: 'O Porão', notes: '', show_in_live: 1 as const, position: 0, kind: 'sequential' as const, steps: [] }
   useScenesStore.setState({ scenes: [scene] })
   send({ type: 'scene.play', nameOrId: 4 })
   send({ type: 'scene.play', nameOrId: 'o porao' })

@@ -10,7 +10,7 @@ import type { AssetBatchPatch } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import { useCollectionsStore } from '../../state/collections.store'
 import { countOverTagLimit, splitTags } from './batch'
-import { ASSET_TYPES, typeLabel } from './sounds'
+import { ASSET_TYPES, typeLabel } from '../../shared/sounds'
 import './batch.css'
 
 type BatchEditModalProps = {

@@ -2,7 +2,6 @@ import type { MessagesLike } from '../types.js'
 import type { sanity as base } from '../pt-BR/sanity.js'
 
 export const sanity = {
-  rail: 'Sanity',
   noInvestigator: 'No investigator. Add the group in Prep.',
   pick: '{name}, Sanity {sanity}. {phase}',
   pickWorst: '{name}, Sanity {sanity}, worst in the group. {phase}',

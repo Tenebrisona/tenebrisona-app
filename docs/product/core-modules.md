@@ -89,6 +89,9 @@ O Liber Azathoth atua como grimório auditivo e repositório central da aplicaç
 * **Modo "Preparo" vs. "Ao Vivo":** Um sistema anti-distração. No *Modo Preparo*, você tem controles complexos para montar e testar playlists. No *Modo Ao Vivo* (durante o jogo), a interface é limpa radicalmente, deixando apenas botões de disparo enormes para evitar cliques errados na hora da tensão.
 * **Fila de Efeitos (Sequenciador de Cenas):** Crie macros narrativas. Em vez de clicar freneticamente, prepare um bloco como: *\[Silêncio 2s\] → \[Porta Rangendo\] → \[Passos\] → \[Batida na Madeira\]*. Durante a cena, aperte apenas um botão e deixe o app fazer a coreografia sonora enquanto você narra o momento.
 
+* **Cenas Contínuas:** A atmosfera de um lugar em um botão: camadas de ambiente, música, nível do Mythos e golpes sorteados de vez em quando. Fica até o Guardião encerrar ou ir para outra cena, com transição suave. O volume de cada camada vale só na cena.
+* **Repertório da Sessão:** No Preparo, o Guardião escolhe os sons, as cenas, as playlists, as vozes e os investigadores da noite; o Ao Vivo mostra só isso.
+
 ### Detalhamento
 
 #### **1. Visão Geral**

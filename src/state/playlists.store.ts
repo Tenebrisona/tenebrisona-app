@@ -12,7 +12,11 @@ interface PlaylistsState {
   /** The changes below reject if they could not be saved. */
   add: (data: PlaylistUpdate) => Promise<void>
   update: (id: number, data: PlaylistUpdate) => Promise<void>
+  duplicate: (id: number) => Promise<void>
   remove: (id: number) => Promise<void>
+  /** These two change at once, and go back if they could not be saved. */
+  setInLive: (id: number, isShown: boolean) => Promise<void>
+  swap: (id: number, otherId: number) => Promise<void>
   addItem: (playlistId: number, assetId: number) => Promise<void>
   removeItem: (playlistId: number, itemId: number) => Promise<void>
   /** Changes the order at once, and takes it back if it could not be saved. */
@@ -26,6 +30,15 @@ export function swapWithNeighbour<T>(items: readonly T[], index: number, step: -
   const moved = [...items]
   ;[moved[index], moved[other]] = [moved[other], moved[index]]
   return moved
+}
+
+/** The list with two items in each other's place, and the positions that follow. Null when one is not there. */
+export function swapById<T extends { id: number; position: number }>(items: readonly T[], id: number, otherId: number): T[] | null {
+  const [from, to] = [id, otherId].map((wanted) => items.findIndex((item) => item.id === wanted))
+  if (from < 0 || to < 0) return null
+  const moved = [...items]
+  ;[moved[from], moved[to]] = [moved[to], moved[from]]
+  return moved.map((item, position) => ({ ...item, position }))
 }
 
 export const usePlaylistsStore = create<PlaylistsState>((set, get) => {
@@ -62,6 +75,35 @@ export const usePlaylistsStore = create<PlaylistsState>((set, get) => {
     update: async (id, data) => {
       await window.api.updatePlaylist(id, data)
       change(id, (playlist) => ({ ...playlist, ...data }))
+    },
+
+    duplicate: async (id) => {
+      const copy = await window.api.duplicatePlaylist(id)
+      if (get().investigationId === copy.investigation_id) set((state) => ({ playlists: [...state.playlists, copy] }))
+    },
+
+    setInLive: async (id, isShown) => {
+      const show = (value: boolean) => change(id, (playlist) => ({ ...playlist, show_in_live: value ? 1 : 0 }))
+      show(isShown)
+      try {
+        await window.api.setPlaylistInLive(id, isShown)
+      } catch (error) {
+        show(!isShown)
+        throw error
+      }
+    },
+
+    swap: async (id, otherId) => {
+      const { investigationId, playlists: previous } = get()
+      const playlists = swapById(previous, id, otherId)
+      if (investigationId === null || !playlists) return
+      set({ playlists })
+      try {
+        await window.api.reorderPlaylists(investigationId, playlists.map((playlist) => playlist.id))
+      } catch (error) {
+        if (get().investigationId === investigationId) set({ playlists: previous })
+        throw error
+      }
     },
 
     remove: async (id) => {
