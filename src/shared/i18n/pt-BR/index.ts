@@ -25,9 +25,14 @@ import { live } from './live.js'
 import { loadout } from './loadout.js'
 import { scenes } from './scenes.js'
 import { picker } from './picker.js'
+import { devices } from './devices.js'
+import { vtt } from './vtt.js'
+import { whispers } from './whispers.js'
+import { seat } from './seat.js'
 
 /** One namespace for each area. A key is `namespace.name`. */
 export const ptBR = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
-  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire, picker, scenes, loadout, live, ready, dossier
+  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire,
+  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat
 } as const

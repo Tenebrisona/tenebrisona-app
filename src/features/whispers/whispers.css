@@ -1,0 +1,246 @@
+.whisper-room {
+  display: grid;
+  flex-basis: 100%;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+}
+
+.whisper-room-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.whisper-room h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-bone-bright);
+  font-size: var(--text-l);
+}
+
+.whisper-room p {
+  margin: 0;
+}
+
+.whisper-room-row > button {
+  margin-left: auto;
+}
+
+.whisper-room-hint {
+  font-size: var(--text-s);
+}
+
+.investigators-bar > .message {
+  flex-basis: 100%;
+}
+
+:is(.whisper-room, .investigators-bar > .message) svg {
+  vertical-align: -0.125em;
+}
+
+.seat-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.seat-row > p {
+  display: flex;
+  flex: 1 1 7rem;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  line-height: 1.2;
+}
+
+.seat-row > p.is-connected {
+  color: var(--success);
+}
+
+.seat-row svg {
+  flex: none;
+}
+
+.seat-row small {
+  display: block;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.seat-row > button {
+  padding-inline: var(--space-2);
+}
+
+.modal.seat-modal {
+  width: min(44rem, calc(100vw - 2rem));
+}
+
+.seat-modal-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  gap: var(--space-5);
+}
+
+.seat-modal figure {
+  margin: 0;
+  text-align: center;
+}
+
+/* Escuro sobre claro, com a margem do padrão: é o que os leitores esperam */
+.seat-qr {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: var(--space-2);
+}
+
+.seat-qr rect {
+  fill: var(--color-bone-bright);
+}
+
+.seat-qr path {
+  fill: var(--surface-sunken);
+}
+
+.seat-modal-columns p {
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.seat-modal-columns .seat-link {
+  margin-top: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+  color: var(--color-bone-bright);
+  font-size: var(--text-s);
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.seat-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.seat-modal .segments > button {
+  padding-inline: var(--space-3);
+}
+
+.seat-modal .segments > button[aria-pressed='true'] {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+  box-shadow: inset 0 0 0 1px var(--color-brass);
+}
+
+.seat-note {
+  min-height: 1.5rem;
+  margin: var(--space-2) 0;
+}
+
+.modal.whisper-menu {
+  width: min(36rem, calc(100vw - 2rem));
+}
+
+.whisper-menu h4 {
+  margin: var(--space-2) 0 var(--space-1);
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  font-weight: normal;
+}
+
+.whisper-synths,
+.whisper-favorites {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.whisper-favorites {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  max-height: 10.5rem;
+  overflow-y: auto;
+  /* A folga do anel de foco, que a rolagem cortaria */
+  margin: -4px;
+  padding: 4px;
+}
+
+.whisper-menu :is(.whisper-synths, .whisper-favorites) button {
+  min-width: 0;
+  min-height: 3rem;
+}
+
+.whisper-menu button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* O lugar do recado existe desde o começo: nada anda quando ele chega */
+.whisper-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 3rem;
+  margin: var(--space-2) 0;
+}
+
+.whisper-status.is-problem {
+  color: var(--danger-text);
+}
+
+.whisper-status svg {
+  flex: none;
+}
+
+.live-whisper {
+  display: grid;
+}
+
+.loss-pad .live-whisper button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+@media (max-width: 60rem) {
+  .whisper-room {
+    margin-bottom: var(--space-2);
+    padding-block: var(--space-1);
+  }
+
+  /* A sala aberta cabe em uma linha; o nome do campo fica para quem lê a tela */
+  .whisper-address-label {
+    display: none;
+  }
+
+  .whisper-room-row {
+    column-gap: var(--space-2);
+  }
+
+  .whisper-room h3 {
+    font-size: var(--text-m);
+  }
+
+  .whisper-room-row > button {
+    padding-inline: var(--space-3);
+  }
+
+  .seat-modal-columns {
+    grid-template-columns: minmax(0, 13.5rem) minmax(0, 1fr);
+    gap: var(--space-4);
+  }
+}

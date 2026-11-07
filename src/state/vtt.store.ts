@@ -1,0 +1,41 @@
+import { create } from 'zustand'
+import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
+import type { VttBridgeChange, VttBridgeStatus } from '../shared/types/vtt.types'
+
+interface VttState {
+  status: VttBridgeStatus
+  autoCombatMythos: boolean
+  load: () => Promise<void>
+  /** Rejects when it could not be saved. A port in use is in the status, and does not reject. */
+  configure: (change: VttBridgeChange) => Promise<void>
+  /** Disconnects the tabletops, and leaves the new token in the clipboard. */
+  rotateToken: () => Promise<void>
+}
+
+/** The bridge with the virtual tabletop, as the main process tells it. */
+export const useVttStore = create<VttState>((set) => ({
+  status: { state: 'off', port: DEFAULT_SETTINGS.vttBridgePort, failure: null, clients: [] },
+  autoCombatMythos: DEFAULT_SETTINGS.vttAutoCombatMythos,
+
+  load: async () => {
+    try {
+      const [status, { vttAutoCombatMythos }] = await Promise.all([window.api.getVttStatus(), window.api.getSettings()])
+      set({ status, autoCombatMythos: vttAutoCombatMythos })
+    } catch (error) {
+      console.error('Could not read the bridge', error)
+    }
+  },
+
+  configure: async (change) => {
+    set({ status: await window.api.configureVtt(change) })
+    if (change.autoCombatMythos !== undefined) set({ autoCombatMythos: change.autoCombatMythos })
+  },
+
+  rotateToken: async () => set({ status: await window.api.rotateVttToken() })
+}))
+
+/** Call it once, with the app. */
+export function followVtt(): () => void {
+  void useVttStore.getState().load()
+  return window.api.onVttStatus((status) => useVttStore.setState({ status }))
+}

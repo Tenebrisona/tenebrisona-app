@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/investigations-continuous-scenes-and-live-v2`, com a `main` até `10a5e93`. Commits: `git log origin/main..`.
+**Branch:** `feat/investigations-continuous-scenes-and-live-v2`, com a `main` até `711e7fc`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -116,9 +116,18 @@
 - [x] Nivelamento por LUFS, introdução que não se repete no loop e cinco acústicas prontas
 - [x] Efeitos Psicológicos com uma música de fundo de teste e a trilha em cada limiar; Pacote v2 com áudios, surtos e vozes; ficha e exportação de vozes
 
-## Fase 13 (investigações, cenas e Ao Vivo v2)
+## Fase 13 (Mesa Conectada)
 
-- [x] Migração 17: época, coleção, repertório, vozes e última abertura de cada investigação; presença do investigador; cenas de dois tipos e o que aparece no Ao Vivo. Testada a partir da versão 16
+- [x] Saída da mesa e fone do Guardião em aparelhos diferentes, com um só `AudioContext`: volumes separados, a própria voz fora do fone, teste das saídas e volta ao padrão quando um aparelho some (`src/audio/audio-devices.ts`)
+- [x] Escolha do microfone
+- [x] Migração 17: o ator do VTT ligado a cada investigador (`external_id`)
+- [x] Ponte para VTT em `127.0.0.1`, por WebSocket e HTTP, e módulo para o Foundry (CoC7) gravado pelo app. Sanidade, INT, surto, rolagem forçada, nível, Vácuo, combate e cenas entram pelos stores de sempre, com Ctrl+Z (`e2e/vtt.e2e.mjs`)
+- [x] Fones da Mesa: QR Code, link por investigador, surtos privados com volta imediata para a mesa e sussurros à mão (`e2e/whispers.e2e.mjs`, com o celular em outro processo)
+- [x] Nada se move no Ao Vivo quando um VTT ou um celular entra ou sai, em 800x600 e 1280x720
+
+## Fase 14 (investigações, cenas e Ao Vivo v2)
+
+- [x] Migração 18: época, coleção, repertório, vozes e última abertura de cada investigação; presença do investigador; cenas de dois tipos e o que aparece no Ao Vivo. Testada a partir da versão 17
 - [x] Cena Contínua: até 12 camadas, faixa ou playlist e stings sorteados, com transição de 0,5 a 8 s. Trocar de cena só muda o que é diferente, e o volume de cada camada multiplica o do som, que fica como está no Liber
 - [x] Repertório: o Ao Vivo mostra os sons escolhidos, os da coleção ou a biblioteca inteira; cenas, playlists e vozes também se escolhem. `F1` a `F9` e `1` a `9` seguem essa ordem (`e2e/loadout.e2e.mjs`)
 - [x] Investigador ausente fica fora do Ao Vivo, da média, dos surtos, do choque e do fim do dia
@@ -127,6 +136,10 @@
 
 ## Decisões
 
+- Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
+- O VTT só liga atores a investigadores que já existem, e nunca cria um.
+- O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
+- Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 - Encerrar o dia não conta para quem está ausente: a perda do dia dele continua até a próxima sessão em que ele joga.
 - Uma investigação nova sem coleção mostra a biblioteca inteira no Ao Vivo. Ligar uma coleção passa a mostrar só ela, a não ser que já haja um repertório escolhido.
 - Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
@@ -174,7 +187,7 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
@@ -185,6 +198,10 @@
 - As acústicas prontas são aproximações com filtro, tom e fades: "Cripta" não tem reverberação, e "Gramofone 1925" não tem chiado nem flutuação.
 - Uma música com introdução usada em um efeito do app repete o corte inteiro.
 - O `yt-dlp` real não foi testado, só um simulado.
+
+- Mesa Conectada: o botão "Parar tudo" cala os celulares, mas não aparece quando só um sussurro toca; use "Parar no fone".
+- Mesa Conectada: rolagens forçadas em grupo, combinadas ou opostas, e o CoC7 antes da versão 8, não são detectados pelo módulo.
+- Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`; use `http://localhost:30000`.
 
 ## Bloqueado (precisa de você)
 
@@ -206,3 +223,6 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 10. Grimório v2: buscar capas de verdade para uma música, um ambiente e um efeito; colar uma imagem com `Ctrl+V`; importar de um link com o `yt-dlp` instalado; exportar um pacote e importá-lo em outro computador.
 11. Montar uma Cena Contínua com chuva, música e stings: ouvir a transição para outra cena, o ritmo dos stings e o Vácuo no meio dela.
 12. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
+13. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
+14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado, bloquear a tela e desligar o Wi-Fi no meio de um surto.
+15. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.

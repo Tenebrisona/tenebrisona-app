@@ -205,7 +205,7 @@ test('the parameters changed in silence are there when the voice comes back', as
   assert.ok(Math.abs(peak(voice) - 0.25) < 0.05, `the level is ${peak(voice)}`)
 })
 
-test('the microphone goes through the panel, the knobs and the voiceBus', async () => {
+test('the microphone goes through the panel, the knobs and its own input', async () => {
   await app.evaluate(async () => {
     await window.api.createInvestigation({ title: 'Innsmouth', type: 'oneshot', notes: '' })
   })
@@ -213,9 +213,9 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
   // A tone in the place of the microphone
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
-    const { ctx, bus } = AudioEngine
+    const { ctx } = AudioEngine
     window.voiceTap = new AnalyserNode(ctx, { fftSize: 32_768, smoothingTimeConstant: 0 })
-    bus.voiceBus.connect(window.voiceTap)
+    AudioEngine.liveVoiceInput.connect(window.voiceTap)
     navigator.mediaDevices.getUserMedia = async (constraints) => {
       window.constraints = constraints
       const microphone = ctx.createMediaStreamDestination()

@@ -217,6 +217,64 @@ for (const [width, height] of SIZES) {
   })
 }
 
+/** The room as the main process would tell it, with a phone for the chosen investigator or without one. */
+const whisperRoom = (connectedCount) => app.evaluate(async (connectedCount) => {
+  const { useWhisperStore } = await import('/src/state/whisper.store.ts')
+  const { useInvestigatorsStore, chosenInvestigator } = await import('/src/state/investigators.store.ts')
+  const state = useInvestigatorsStore.getState()
+  const chosen = chosenInvestigator(state).id
+  const seats = state.investigators.map(({ id }) => ({
+    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, routingMode: 'private',
+    joinUrl: `http://192.168.0.10:4000/s/${id}`, qrSvgMatrix: ['1']
+  }))
+  useWhisperStore.setState({ status: connectedCount === null
+    ? { state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: [] }
+    : { state: 'on', failure: null, investigationId: state.investigators[0].investigation_id, address: '192.168.0.10', port: 4000, addresses: [], seats } })
+}, connectedCount)
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: a phone that joins or leaves moves nothing`, async () => {
+    await setSize(width, height)
+    if (width === 800) await app.click('Cenas', '.deck-tabs')
+    const ear = () => app.evaluate(() => document.querySelectorAll('.live-whisper button').length)
+    const check = async (state) => {
+      await sleep(150)
+      await shot(`${width}-whisper-${state}`)
+      assert.deepEqual(await moved(), [], state)
+      assert.deepEqual((await audit()).problems, [], state)
+    }
+    const states = {
+      calm: [],
+      int: [[0, { type: 'sanity_lost', amount: 5 }]],
+      'bout-due': [[0, { type: 'int_check_passed', hours: 10 }]],
+      bout: [[0, { type: 'bout_started', kind: 'psychosomatic_disability', rounds: 10 }]]
+    }
+    await whisperRoom(0)
+    for (const [state, events] of Object.entries(states)) {
+      await investigators(events)
+      await sleep(150)
+      await mark()
+      await whisperRoom(1)
+      assert.equal(await ear(), 1)
+      await check(`${state}-connected`)
+      await whisperRoom(0)
+      assert.equal(await ear(), 0)
+      await check(`${state}-left`)
+    }
+
+    // Two clicks to the menu, and Esc closes it
+    await whisperRoom(1)
+    await app.click('Sussurrar para Walter Gilman')
+    await app.waitForText('Parar no fone')
+    await shot(`${width}-whisper-menu`)
+    await app.press('Escape', 'Escape', 27)
+    assert.equal(await app.evaluate(() => document.querySelector('dialog')), null)
+
+    await whisperRoom(null)
+    await investigators([[0, { type: 'bout_ended' }], [0, { type: 'temporary_insanity_ended' }], [0, { type: 'sanity_corrected', sanity: PEOPLE[0][1] }]])
+  })
+}
+
 test('Ao Vivo has no way out, and a double click on Preparo does not leave', async () => {
   const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].map((button) => button.innerText.trim()))
   assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Pausar'])

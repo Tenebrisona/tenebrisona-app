@@ -11,6 +11,8 @@ import type { SanityEvent } from '../../shared/types/sanity.types'
 import Modal from '../../shared/ui/modal/modal'
 import BoutControls from '../madness'
 import UndoLoss from '../sanity/UndoLoss'
+import SeatRow from '../whispers/SeatRow'
+import WhisperRoom from '../whispers/WhisperRoom'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
 import { t } from '../../shared/i18n'
@@ -65,7 +67,8 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
             </select>
           </label>
           <UndoLoss mode="prep" />
-          <button type="button" onClick={() => setModal({ kind: 'end-day' })}>{t('investigations.endDay')}</button>
+          <button type="button" className="end-day" onClick={() => setModal({ kind: 'end-day' })}>{t('investigations.endDay')}</button>
+          <WhisperRoom investigationId={investigationId} />
         </div>
       )}
 
@@ -194,6 +197,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         </p>
         <BoutControls investigator={investigator} mode="prep" />
       </div>
+      <SeatRow investigator={investigator} />
     </li>
   )
 }

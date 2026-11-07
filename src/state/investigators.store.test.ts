@@ -14,7 +14,8 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
     sanity: mind.sanity,
     status: statusOf(mind, isDead),
     in_session: 1,
-    mind
+    mind,
+    external_id: null
   }
 }
 const updateInvestigator = vi.fn<(id: number, data: object) => Promise<void>>(async () => {})
@@ -35,6 +36,17 @@ describe('investigators store', () => {
     useInvestigatorsStore.setState(useInvestigatorsStore.getInitialState(), true)
   })
   afterEach(() => vi.unstubAllGlobals())
+
+  it('pairs an investigator with its actor, takes the actor from who had it, and saves both', () => {
+    store().setInvestigators([{ ...row(1), external_id: 'a1' }, row(2)])
+    store().linkExternal(2, 'a1')
+    expect([investigator(1).external_id, investigator(2).external_id]).toEqual([null, 'a1'])
+    updateInvestigator.mockClear()
+    store().linkExternal(2, 'a1')
+    store().linkExternal(9, 'a1')
+    expect(updateInvestigator).not.toHaveBeenCalled()
+    expect(investigator(2).external_id).toBe('a1')
+  })
 
   it('has no group value when nobody counts', () => {
     expect(store().groupSanity).toBeNull()
@@ -57,7 +69,8 @@ describe('investigators store', () => {
       character_name: 'Character 1',
       status: 'alive',
       mind: { sanity: 70, mythos: 0, dayStart: 80, dayLoss: 10, phase: { name: 'int_check' } },
-      in_session: 1
+      in_session: 1,
+      external_id: null
     })
     expect(await flushInvestigators()).toBe(true)
   })

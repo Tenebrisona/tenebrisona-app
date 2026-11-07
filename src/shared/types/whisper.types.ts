@@ -1,0 +1,66 @@
+import type { BoutKind } from './sanity.types.js'
+
+/** Where the hallucinations of one investigator are heard, while a phone of theirs is connected. */
+export const WHISPER_ROUTINGS = ['private', 'both', 'table'] as const
+export type WhisperRouting = (typeof WHISPER_ROUTINGS)[number]
+
+/** Made by the phone itself, without a file. */
+export const WHISPER_SYNTHS = ['steps', 'whisper', 'breath', 'heartbeat', 'abyss'] as const
+export type WhisperSynth = (typeof WHISPER_SYNTHS)[number]
+
+export const MAX_WHISPER_SECONDS = 60
+
+export type WhisperCue =
+  | { kind: 'synth'; synth: WhisperSynth }
+  /** A burst of a bout. */
+  | { kind: 'bout'; bout: BoutKind; seconds: number }
+  /** A sound of the library, with its own cut. A bout has a volume for it that takes the place of its own. */
+  | { kind: 'asset'; assetId: number; volume?: number }
+  /** A short and gentle sound, to check the headphones. */
+  | { kind: 'test' }
+
+export interface WhisperReceipt {
+  /** To stop it, and to know when it is lost. Null when nobody confirmed. */
+  cueId: string | null
+  /** The Keeper stopped it before anybody confirmed. Nobody else plays it then. */
+  wasStopped?: true
+}
+
+export interface WhisperLoss {
+  investigatorId: number
+  cueId: string
+}
+
+/** The place of one investigator. */
+export interface WhisperSeatState {
+  investigatorId: number
+  /** Phones with the sound on. */
+  connectedCount: number
+  routingMode: WhisperRouting
+  joinUrl: string
+  /** Rows of the QR code of `joinUrl`, from encodeQr. */
+  qrSvgMatrix: readonly string[]
+}
+
+export interface LanAddress {
+  address: string
+  /** Of the network interface, as the system calls it. */
+  name: string
+}
+
+export interface WhisperServerStatus {
+  state: 'off' | 'on' | 'failed'
+  /** Null unless it failed. */
+  failure: 'port_in_use' | 'no_network' | 'other' | null
+  investigationId: number | null
+  /** The one in the links. */
+  address: string | null
+  port: number | null
+  /** The ones that a phone most likely reaches come first. */
+  addresses: LanAddress[]
+  seats: WhisperSeatState[]
+}
+
+export const WHISPER_OFF: WhisperServerStatus = {
+  state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: []
+}

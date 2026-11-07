@@ -1,7 +1,10 @@
 import { vi } from 'vitest'
-import { FakeAudioContext, WEB_AUDIO_GLOBALS, cutoffBetween, levelBetween, pathsBetween } from './fake-audio-context'
+import { FakeAudioContext, FakeSinkElement, FakeSinks, WEB_AUDIO_GLOBALS, cutoffBetween, levelBetween, pathsBetween } from './fake-audio-context'
 import type { FakeNode, FakeSource } from './fake-audio-context'
 import type { BusName } from '../AudioEngine'
+
+/** The buses, and the way of the live microphone. */
+export type InputName = BusName | 'liveVoiceInput'
 
 const STEP_SECONDS = 0.025
 
@@ -15,10 +18,13 @@ export async function loadAudio() {
   vi.resetModules()
   FakeAudioContext.created = 0
   for (const [name, value] of Object.entries(WEB_AUDIO_GLOBALS)) vi.stubGlobal(name, value)
+  FakeSinkElement.sinks = new FakeSinks()
+  FakeSinkElement.created = []
+  vi.stubGlobal('Audio', FakeSinkElement)
 
   const { AudioEngine } = await import('../AudioEngine')
   const ctx = AudioEngine.ctx as unknown as FakeAudioContext
-  const bus = AudioEngine.bus as unknown as Record<BusName | 'masterOutput', FakeNode>
+  const bus = { ...AudioEngine.bus, liveVoiceInput: AudioEngine.liveVoiceInput } as unknown as Record<InputName | 'masterOutput', FakeNode>
   await import('../RecordedVoice')
   // The silent sources that keep the effects awake
   const engineSources = new Set(ctx.sources)
@@ -40,7 +46,7 @@ export async function loadAudio() {
     level: (name: BusName) => Number(levelBetween(bus[name], bus.masterOutput).toFixed(6)),
     cutoff: (name: BusName) => cutoffBetween(bus[name], bus.masterOutput),
     /** Sources not ended yet that are connected, by any way, to this bus. */
-    playingOn: (name: BusName): FakeSource[] =>
+    playingOn: (name: InputName): FakeSource[] =>
       [...ctx.sources].filter((source) => !engineSources.has(source) && pathsBetween(source, bus[name]).length > 0)
   }
 }

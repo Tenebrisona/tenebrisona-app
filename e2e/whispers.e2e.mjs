@@ -1,0 +1,224 @@
+/** Private whispers, with the phone of a player in another process: the link, the bout only in the headphones, and the table as a net. */
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+import { openPhone } from './phone.mjs'
+
+const SECRETS = ['O morto no porão', 'Carta do Guardião', 'Grito do porão', 'Irene Castro', 'A Casa Corbitt']
+const TENSION_FADE_MS = 1700
+let dir, vite, app, phone, link
+
+const shot = (name, of = app) => process.env.E2E_SHOTS && of.screenshot(join(process.env.E2E_SHOTS, `whispers-${name}.png`))
+const room = () => app.evaluate(async () => (await import('/src/state/whisper.store.ts')).useWhisperStore.getState().status)
+const phones = async () => (await room()).seats[0]?.connectedCount
+const sanity = (id, ...events) => app.evaluate(async (id, events) => {
+  const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+  for (const event of events) useInvestigatorsStore.getState().dispatchSanity(id, event)
+}, id, events)
+/** The loudest that the stings of the table were since the last call. The deformation of the music is not in it. */
+const tablePeak = () => app.evaluate(() => {
+  const { tablePeak } = window
+  window.tablePeak = 0
+  return tablePeak
+})
+/** What the table hears for 0.8 s, from now on. */
+const listenAtTable = async () => {
+  await sleep(800)
+  await tablePeak()
+  await sleep(800)
+  return tablePeak()
+}
+/**
+ * The loss and the wait for the bout are heard by the whole table, and only the bout itself is private.
+ * So the shock is cut first, and the measure waits until the tension, which ends with the bout, is gone.
+ */
+const startBout = async (id) => {
+  await sanity(id, { type: 'sanity_lost', amount: 5 }, { type: 'int_check_passed', hours: 5 })
+  await app.evaluate(async () => (await import('/src/audio/ShockSounds.ts')).ShockSounds.cut())
+  await sanity(id, { type: 'bout_started', kind: 'phobia', rounds: 5 })
+  await sleep(TENSION_FADE_MS)
+}
+const endBout = (id) => sanity(id, { type: 'bout_ended' }, { type: 'temporary_insanity_ended' }, { type: 'sanity_corrected', sanity: 60 })
+const phoneIsHeard = () => waitFor(async () => (await phone.peak()) > 0.01, 'the sound in the phone', 5000)
+const places = () => app.evaluate(() => {
+  const panel = document.querySelector('.module-panel')
+  return {
+    scrolls: panel.scrollHeight > panel.clientHeight || document.documentElement.scrollHeight > innerHeight,
+    boxes: [...document.querySelectorAll('.feature-session :is(button, input, select)')].filter((node) => !node.closest('.live-whisper')).map((node) => {
+      const { x, y, width, height } = node.getBoundingClientRect()
+      return `${node.textContent} ${x} ${y} ${width} ${height}`
+    })
+  }
+})
+
+before(async () => {
+  // Whatever networks this computer has, the test stays inside it
+  process.env.TENEBRISONA_WHISPER_ADDRESS = '127.0.0.1'
+  dir = createDataDir()
+  vite = await startVite()
+  const file = join(dir, 'Grito do porão.wav')
+  writeTone(file, { seconds: 3, frequency: 500 })
+  app = await launchApp(join(dir, 'data'))
+  await app.evaluate(async (file) => {
+    const { asset } = await window.api.importAsset({ file_path: file, title: 'Grito do porão', type: 'sfx' })
+    await window.api.updateAsset(asset.id, { favorite: 1 })
+    const { id: investigation_id } = await window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: 'O morto no porão. Carta do Guardião.' })
+    const mind = { sanity: 60, mythos: 0, dayStart: 60, dayLoss: 0, phase: { name: 'sane' } }
+    for (const character_name of ['Harvey Walters', 'Irene Castro']) {
+      await window.api.createInvestigator({ investigation_id, character_name, player_name: 'Ana', status: 'alive', mind })
+    }
+  }, file.replaceAll('\\', '/'))
+  await app.reload()
+  await app.evaluate(async () => {
+    const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+    const ear = new AnalyserNode(AudioEngine.ctx, { fftSize: 32_768 })
+    AudioEngine.bus.madnessBus.connect(ear)
+    const samples = new Float32Array(ear.fftSize)
+    window.tablePeak = 0
+    setInterval(() => {
+      ear.getFloatTimeDomainData(samples)
+      window.tablePeak = samples.reduce((max, x) => Math.max(max, Math.abs(x)), window.tablePeak)
+    }, 200)
+  })
+  await app.click('Investigações')
+  await app.click('Abrir A Casa Corbitt')
+})
+after(async () => {
+  await phone?.kill()
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+test('the room opens only when asked, and the phone joins with one touch', async () => {
+  assert.equal((await room()).state, 'off')
+  await app.click('Investigadores', '.session-tabs')
+  await app.click('Abrir Fones da Mesa')
+  await app.waitForText('Sem fone')
+  await app.click('Fone de Harvey Walters')
+  link = await app.evaluate(() => document.querySelector('.seat-link').textContent)
+  assert.match(link, /^http:\/\/127\.0\.0\.1:\d+\/s\/[\w-]{32}$/)
+  await shot('qr')
+
+  phone = await openPhone(link)
+  await phone.waitForState('idle')
+  assert.equal(await phones(), 0)
+  await shot('phone-idle', phone)
+  await phone.tapConnect()
+  await phone.waitForState('connected')
+  await waitFor(async () => (await phones()) === 1, 'the seat to be taken')
+  await shot('phone-connected', phone)
+
+  await app.click('Testar fone')
+  await app.waitForText('O fone tocou o teste')
+  await phoneIsHeard()
+  await app.click('Fechar', '.seat-modal')
+})
+
+test('the phone knows the name of its investigator, and nothing else', async () => {
+  const page = await (await fetch(link)).text()
+  assert.ok(page.includes('Harvey Walters'))
+  for (const secret of SECRETS) assert.ok(!page.includes(secret), secret)
+  const { origin } = new URL(link)
+  for (const path of ['/', '/s/', '/whisper-media/', '/whisper-media/1', '/s/../../etc/passwd', '/api/v1/status']) {
+    const answer = await fetch(origin + path)
+    assert.equal(answer.status, 404, path)
+    for (const secret of SECRETS) assert.ok(!(await answer.clone().text()).includes(secret))
+  }
+})
+
+test('a private bout is heard only in the headphones', async () => {
+  await app.click('Ao Vivo', '.session-modes')
+  await app.waitForText('Harvey Walters')
+  await startBout(1)
+  assert.equal(await listenAtTable(), 0)
+  // At the same time, and not after it
+  await phoneIsHeard()
+  await endBout(1)
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
+})
+
+test('without a phone of their own, another investigator is heard at the table', async () => {
+  await startBout(2)
+  assert.ok((await listenAtTable()) > 0.01)
+  assert.ok((await phone.peak()) < 0.001)
+  await endBout(2)
+})
+
+test('a file of the Liber goes by a ticket that works once', async () => {
+  await sleep(2500)
+  const before = phone.requests.length
+  await app.click('Sussurrar para Harvey Walters')
+  await shot('menu')
+  await app.click('Grito do porão')
+  await app.waitForText('No fone: Grito do porão')
+  await phoneIsHeard()
+  assert.equal(await listenAtTable(), 0)
+  const media = phone.requests.slice(before).filter((url) => url.includes('/whisper-media/'))
+  assert.equal(media.length, 1)
+  for (const secret of ['Grito', '.wav', dir]) assert.ok(!decodeURIComponent(media[0]).includes(secret))
+  const token = new URL(link).pathname.split('/')[2]
+  assert.equal((await fetch(media[0], { headers: { Authorization: `Bearer ${token}` } })).status, 404)
+  // What "Parar tudo" does also reaches the phones
+  await app.evaluate(async () => (await import('/src/features/session/stop-everything.ts')).stopEverything())
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
+  await app.press('Escape', 'Escape', 27)
+  await waitFor(() => app.evaluate(() => document.querySelector('dialog[open]') === null), 'the menu to close')
+})
+
+test('a phone that dies in the middle gives the sting back to the table, and moves nothing', async () => {
+  await startBout(1)
+  assert.equal(await listenAtTable(), 0)
+  await phoneIsHeard()
+  const before = await places()
+  assert.equal(before.scrolls, false)
+  await phone.kill()
+  phone = null
+  await waitFor(async () => (await tablePeak()) > 0.01, 'the table to take over', 7000)
+  await waitFor(async () => (await phones()) === 0, 'the seat to be empty')
+  assert.deepEqual(await places(), before)
+  await endBout(1)
+  await sleep(300)
+})
+
+for (const [width, height] of [[800, 600], [1280, 720]]) {
+  test(`${width}x${height}: a real phone comes and goes without a shift`, async () => {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await sleep(500)
+    const alone = await places()
+    assert.equal(alone.scrolls, false)
+    phone = await openPhone(link)
+    await phone.tapConnect()
+    await waitFor(async () => (await phones()) === 1, 'the phone')
+    await sleep(200)
+    assert.deepEqual(await places(), alone)
+    await shot(`live-${width}`)
+    await phone.kill()
+    phone = null
+    await waitFor(async () => (await phones()) === 0, 'the phone to leave')
+    await sleep(200)
+    assert.deepEqual(await places(), alone)
+  })
+}
+
+test('a new link ends the old one, and closing the room ends them all', async () => {
+  phone = await openPhone(link)
+  await phone.tapConnect()
+  await phone.waitForState('connected')
+  await app.evaluate(async () => (await import('/src/state/whisper.store.ts')).useWhisperStore.getState().renewSeat(1))
+  await phone.waitForState('revoked')
+  assert.equal((await fetch(link)).status, 404)
+  const { joinUrl } = (await room()).seats[0]
+  assert.notEqual(joinUrl, link)
+  assert.equal((await fetch(joinUrl)).status, 200)
+
+  // Leaving the investigation is enough: from the list, there is no button for its room
+  await app.click('Preparo', '.session-modes')
+  await app.click('Investigações', '.session-header')
+  await waitFor(async () => (await room()).state === 'off', 'the room to close')
+  await assert.rejects(fetch(joinUrl))
+  assert.deepEqual(phone.problems, [])
+  assert.deepEqual(app.problems, [])
+})

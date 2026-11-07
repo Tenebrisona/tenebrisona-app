@@ -254,6 +254,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE voice_presets ADD COLUMN campaign_hint TEXT NOT NULL DEFAULT '';
   ALTER TABLE voice_presets ADD COLUMN acting_notes TEXT NOT NULL DEFAULT ''`,
 
+  // Who the investigator is in the virtual tabletop: its name there can change
+  `ALTER TABLE investigators ADD COLUMN external_id TEXT;
+  CREATE INDEX investigators_by_external_id ON investigators (investigation_id, external_id)`,
+
   // What Preparo sends to Ao Vivo, and the scenes that hold an atmosphere. The defaults keep an old investigation as it was.
   `ALTER TABLE investigations ADD COLUMN era TEXT;
   ALTER TABLE investigations ADD COLUMN default_collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL;

@@ -1,0 +1,532 @@
+/**
+ * The room of private whispers: a page and a WebSocket for each investigator, on the local network.
+ * It listens only on the chosen address, and not on 0.0.0.0, so that the room does not also open
+ * on a VPN or on another network of the computer. Changing the address opens it again there, on the same port.
+ *
+ * It is plain http, because no authority signs a certificate for an address of a home. Who listens to
+ * the Wi-Fi of the table can read the whispers; the links are long, random, and only live while the room is open.
+ */
+import { createHmac, randomBytes } from 'node:crypto'
+import { open as openFile } from 'node:fs/promises'
+import { statSync } from 'node:fs'
+import { createServer } from 'node:http'
+import type { IncomingMessage, Server, ServerResponse } from 'node:http'
+import type { Duplex } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { getLocale, t } from '../../src/shared/i18n/index.js'
+import { encodeQr } from '../../src/shared/qr/qr.js'
+import type {
+  LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus
+} from '../../src/shared/types/whisper.types.js'
+import { WHISPER_OFF } from '../../src/shared/types/whisper.types.js'
+import { listLanAddresses } from './lan-addresses.js'
+import { createAttemptLimiter, createRateLimiter, isSameSecret } from './network-guards.js'
+import { CloseCode, acceptWebSocket, refuseUpgrade } from './websocket.js'
+import type { WebSocketConnection } from './websocket.js'
+import { renderWhisperPage } from './whisper-page.js'
+import { CLOSE_REVOKED, codeOf, parseFromPhone } from './whisper-protocol.js'
+import type { ToPhone } from './whisper-protocol.js'
+
+/** What a phone needs to play a file as the app does. */
+export interface WhisperSound {
+  filePath: string
+  startMs: number
+  /** Null for the end of the file. */
+  endMs: number | null
+  volume: number
+}
+
+export interface WhisperLanOptions {
+  /** Read again at each change, so that a new name or a new investigator is there. */
+  readInvestigators: (investigationId: number) => { id: number; character_name: string }[]
+  /** Null when the sound is not in the library, or is not one that may be whispered. */
+  findSound: (assetId: number) => WhisperSound | null
+  defaultRouting: () => WhisperRouting
+  onStatus: (status: WhisperServerStatus) => void
+  onLost: (loss: WhisperLoss) => void
+  /** The most likely first. */
+  listAddresses?: () => LanAddress[]
+  /** Only the tests change it. */
+  now?: () => number
+}
+
+/** The room of private whispers, on the local network. It opens when `open` is called, and never by itself. */
+export interface WhisperLan {
+  status: () => WhisperServerStatus
+  /** With port 0, any free one. Resolves when it is open or refused, and never rejects. */
+  open: (investigationId: number, port: number) => Promise<WhisperServerStatus>
+  close: () => Promise<WhisperServerStatus>
+  /** Opens there first, and only then closes the old one. The new links come in `onStatus`, not in the answer. */
+  chooseAddress: (address: string) => WhisperServerStatus
+  setRouting: (investigatorId: number, mode: WhisperRouting) => WhisperServerStatus
+  renewSeat: (investigatorId: number) => WhisperServerStatus
+  /** After an investigator is created, renamed or deleted. Who left loses the link. */
+  syncSeats: () => void
+  send: (investigatorId: number, cue: WhisperCue) => Promise<WhisperReceipt>
+  stop: (investigatorId: number, cueId?: string) => void
+}
+
+const HEARTBEAT_MS = 2000
+/** A sound that the phone makes starts at once; a file is downloaded and decoded before. */
+const SYNTH_ACK_MS = 700
+const FILE_ACK_MS = 4000
+const TICKET_MS = 30_000
+const MAX_FILE_BYTES = 30 * 1024 * 1024
+const MAX_MESSAGE_BYTES = 1024
+const MESSAGES_PER_SECOND = 20
+const MAX_PHONES_PER_SEAT = 6
+const MAX_CUES_PER_SEAT = 16
+/** Enough for somebody with an old link that insists, and far too few to guess one. */
+const MAX_FAILURES = 20
+const FAILURE_WINDOW_MS = 60_000
+const STOP_GRACE_MS = 200
+
+interface Phone {
+  connection: WebSocketConnection
+  isReady: boolean
+}
+
+interface Cue {
+  id: string
+  assetId: number | null
+  /** Who received it and did not answer yet. */
+  waiting: Set<Phone>
+  playing: Set<Phone>
+  /** The ones that nobody used yet. */
+  tickets: Set<string>
+  /** Null once somebody confirmed. */
+  answer: ((receipt: WhisperReceipt) => void) | null
+  timer: NodeJS.Timeout
+}
+
+interface Seat {
+  investigatorId: number
+  name: string
+  token: string
+  routing: WhisperRouting
+  phones: Set<Phone>
+  cues: Map<string, Cue>
+}
+
+interface Room {
+  investigationId: number
+  /** Signs the tickets, and dies with the room. */
+  secret: Buffer
+  server: Server
+  address: string
+  port: number
+  addresses: LanAddress[]
+  seats: Map<number, Seat>
+}
+
+const STOPPED: WhisperReceipt = { cueId: null, wasStopped: true }
+
+const newToken = () => randomBytes(24).toString('base64url')
+
+function listen(server: Server, address: string, port: number): Promise<number> {
+  return new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen({ host: address, port, exclusive: true }, () => {
+      server.off('error', reject)
+      server.on('error', (error) => console.error('[Whispers] the server failed', error))
+      const bound = server.address()
+      resolve(typeof bound === 'object' && bound ? bound.port : port)
+    })
+  })
+}
+
+export function createWhisperLan({
+  readInvestigators, findSound, defaultRouting, onStatus, onLost, listAddresses = listLanAddresses, now = Date.now
+}: WhisperLanOptions): WhisperLan {
+  let status = WHISPER_OFF
+  let room: Room | null = null
+  let limiter = createAttemptLimiter(MAX_FAILURES, FAILURE_WINDOW_MS, now)
+  let queue: Promise<unknown> = Promise.resolve()
+
+  const become = (next: WhisperServerStatus) => {
+    status = next
+    onStatus(status)
+    return status
+  }
+
+  /** The status of the open room, as it is now. */
+  function refresh(): WhisperServerStatus {
+    if (!room) return status
+    const { investigationId, address, port, addresses, seats } = room
+    return become({
+      state: 'on', failure: null, investigationId, address, port, addresses,
+      seats: [...seats.values()].map(({ investigatorId, phones, routing, token }) => {
+        const joinUrl = `http://${address}:${port}/s/${token}`
+        return {
+          investigatorId,
+          connectedCount: [...phones].filter(({ isReady }) => isReady).length,
+          routingMode: routing,
+          joinUrl,
+          qrSvgMatrix: encodeQr(joinUrl)
+        }
+      })
+    })
+  }
+
+  const tell = ({ connection }: Phone, message: ToPhone) => connection.send(JSON.stringify(message))
+
+  // --- Cues
+
+  function endCue(seat: Seat, cue: Cue, receipt: WhisperReceipt = { cueId: null }): void {
+    clearTimeout(cue.timer)
+    seat.cues.delete(cue.id)
+    cue.answer?.(receipt)
+    cue.answer = null
+  }
+
+  function stopCue(seat: Seat, cue: Cue, receipt?: WhisperReceipt): void {
+    for (const phone of seat.phones) tell(phone, { type: 'stop', id: cue.id })
+    endCue(seat, cue, receipt)
+  }
+
+  /** The phone will not play this one. When nobody else will, the table has to know. */
+  function dropFromCue(seat: Seat, cue: Cue, phone: Phone): void {
+    const hadIt = cue.waiting.delete(phone) || cue.playing.delete(phone)
+    if (!hadIt || cue.waiting.size + cue.playing.size > 0) return
+    const wasConfirmed = cue.answer === null
+    endCue(seat, cue)
+    if (wasConfirmed) onLost({ investigatorId: seat.investigatorId, cueId: cue.id })
+  }
+
+  const dropFromCues = (seat: Seat, phone: Phone) => [...seat.cues.values()].forEach((cue) => dropFromCue(seat, cue, phone))
+
+  // --- Tickets of files
+
+  const sign = (content: string, secret: Buffer) => createHmac('sha256', secret).update(content).digest('base64url')
+
+  function createTicket({ secret }: Room, seat: Seat, cue: Cue): string {
+    const nonce = randomBytes(9).toString('base64url')
+    cue.tickets.add(nonce)
+    const content = Buffer.from(JSON.stringify([cue.id, seat.investigatorId, cue.assetId, now() + TICKET_MS, nonce])).toString('base64url')
+    return `${content}.${sign(content, secret)}`
+  }
+
+  /** The sound of a ticket, which works once, only for its seat, and while the cue lasts. */
+  function redeemTicket({ secret }: Room, seat: Seat, ticket: string): WhisperSound | null {
+    const [content, signature, ...rest] = ticket.split('.')
+    if (!signature || rest.length > 0 || !isSameSecret(signature, sign(content, secret))) return null
+    const [cueId, investigatorId, assetId, expiresAt, nonce] =
+      JSON.parse(Buffer.from(content, 'base64url').toString('utf8')) as [string, number, number, number, string]
+    const cue = seat.cues.get(cueId)
+    if (investigatorId !== seat.investigatorId || now() >= expiresAt || cue?.assetId !== assetId || !cue.tickets.delete(nonce)) return null
+    return findSound(assetId)
+  }
+
+  // --- The server
+
+  const findSeat = (token: string): Seat | null => {
+    let found: Seat | null = null
+    // Looks at all of them, so that the time does not tell which one was close
+    for (const seat of room?.seats.values() ?? []) if (isSameSecret(seat.token, token)) found = seat
+    return found
+  }
+  const sourceOf = (request: IncomingMessage) => request.socket.remoteAddress ?? ''
+  const hostOf = ({ address, port }: Room) => `${address}:${port}`
+  /** The same for everything that is not here, so that it never tells that a link was almost right. */
+  const notFoundBody = () => t('seat.revoked')
+
+  async function answer(request: IncomingMessage, response: ServerResponse): Promise<void> {
+    const reply = (code: number, body: string, headers: Record<string, string>) => {
+      response.writeHead(code, {
+        'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff', 'X-Frame-Options': 'DENY',
+        'Content-Length': String(Buffer.byteLength(body)), ...headers
+      })
+      response.end(body)
+    }
+    const plain = { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Security-Policy': "default-src 'none'" }
+    const refuse = () => reply(404, notFoundBody(), plain)
+
+    if (!room || request.headers.host !== hostOf(room)) return refuse()
+    const path = request.url ?? ''
+    if (request.method !== 'GET' || !/^\/(s|whisper-media)\//.test(path)) return refuse()
+    const source = sourceOf(request)
+    if (limiter.isBlocked(source)) return reply(429, '', { ...plain, 'Retry-After': String(FAILURE_WINDOW_MS / 1000) })
+
+    if (path.startsWith('/s/')) {
+      const seat = findSeat(path.slice(3))
+      if (!seat) {
+        limiter.fail(source)
+        return refuse()
+      }
+      const nonce = randomBytes(16).toString('base64')
+      const host = hostOf(room)
+      return reply(200, renderWhisperPage({ name: seat.name, locale: getLocale(), nonce }), {
+        'Content-Type': 'text/html; charset=utf-8',
+        // The icon of the page and the silence that keeps the sound awake are data: URLs
+        'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
+          `connect-src http://${host} ws://${host}; media-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+      })
+    }
+
+    const seat = findSeat(/^Bearer (\S+)$/.exec(request.headers.authorization ?? '')?.[1] ?? '')
+    const sound = seat && redeemTicket(room, seat, path.slice('/whisper-media/'.length))
+    if (!sound) {
+      limiter.fail(source)
+      return refuse()
+    }
+    const file = await openFile(sound.filePath).catch(() => null)
+    if (!file) return refuse()
+    try {
+      const { size } = await file.stat()
+      if (size > MAX_FILE_BYTES) return refuse()
+      response.writeHead(200, {
+        'Content-Type': 'application/octet-stream', 'Content-Length': String(size),
+        'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff'
+      })
+      // The end is fixed: a file that grows meanwhile would pass the length that was told
+      if (size === 0) response.end()
+      else await pipeline(file.createReadStream({ end: size - 1, autoClose: false }), response)
+    } finally {
+      await file.close()
+    }
+  }
+
+  function connect(request: IncomingMessage, socket: Duplex, head: Buffer): void {
+    const refuse = () => {
+      const body = notFoundBody()
+      refuseUpgrade(socket, '404 Not Found', { 'Content-Type': 'text/plain; charset=utf-8' }, body)
+    }
+    if (!room || request.headers.host !== hostOf(room) || request.headers.origin !== `http://${hostOf(room)}`) return refuse()
+    const token = /^\/s\/([^/]+)\/ws$/.exec(request.url ?? '')?.[1]
+    if (!token) return refuse()
+    const source = sourceOf(request)
+    if (limiter.isBlocked(source)) return refuseUpgrade(socket, '429 Too Many Requests')
+    const seat = findSeat(token)
+    if (!seat) {
+      limiter.fail(source)
+      return refuse()
+    }
+    if (seat.phones.size >= MAX_PHONES_PER_SEAT) return refuseUpgrade(socket, '503 Service Unavailable')
+
+    const takeMessage = createRateLimiter(MESSAGES_PER_SECOND, now)
+    const connection = acceptWebSocket(request, socket, head, {
+      maxMessageBytes: MAX_MESSAGE_BYTES,
+      heartbeatMs: HEARTBEAT_MS,
+      onMessage: (text) => {
+        const message = parseFromPhone(text)
+        if (!message || !takeMessage()) return connection?.close(CloseCode.policy)
+        if (message.type === 'ping') return tell(phone, { type: 'pong' })
+        if (message.type === 'ready' || message.type === 'suspended') {
+          const isReady = message.type === 'ready'
+          if (isReady === phone.isReady) return
+          phone.isReady = isReady
+          if (!isReady) dropFromCues(seat, phone)
+          return void refresh()
+        }
+        const cue = seat.cues.get(message.id)
+        if (!cue) return
+        if (message.type === 'failed') return dropFromCue(seat, cue, phone)
+        if (message.type === 'ended') {
+          if (cue.playing.has(phone)) endCue(seat, cue)
+          return
+        }
+        if (!cue.waiting.delete(phone)) return
+        cue.playing.add(phone)
+        clearTimeout(cue.timer)
+        cue.answer?.({ cueId: cue.id })
+        cue.answer = null
+      },
+      onClose: () => {
+        if (!seat.phones.delete(phone)) return
+        dropFromCues(seat, phone)
+        if (phone.isReady) refresh()
+      }
+    })
+    if (!connection) return
+    const phone: Phone = { connection, isReady: false }
+    seat.phones.add(phone)
+    tell(phone, { type: 'name', name: seat.name })
+  }
+
+  function createRoomServer(): Server {
+    const server = createServer({ headersTimeout: 5000, requestTimeout: 10_000, connectionsCheckingInterval: 2000, maxHeaderSize: 8 * 1024 }, (request, response) => {
+      answer(request, response).catch(() => response.destroy())
+    })
+    server.maxConnections = 128
+    server.on('upgrade', connect)
+    return server
+  }
+
+  /** The phones leave the seat now, and hear why right after. */
+  function dropPhones(seat: Seat, code: number): void {
+    const phones = [...seat.phones]
+    seat.phones.clear()
+    for (const phone of phones) {
+      dropFromCues(seat, phone)
+      phone.connection.close(code)
+    }
+    setTimeout(() => phones.forEach(({ connection }) => connection.terminate()), STOP_GRACE_MS)
+  }
+
+  async function closeServer(server: Server): Promise<void> {
+    const closed = new Promise<void>((resolve) => server.close(() => resolve()))
+    server.closeAllConnections()
+    await closed
+  }
+
+  async function closeRoom(): Promise<void> {
+    if (!room) return
+    const { server, seats } = room
+    room = null
+    for (const seat of seats.values()) dropPhones(seat, CloseCode.goingAway)
+    await closeServer(server)
+  }
+
+  const newSeat = (investigatorId: number, name: string): Seat =>
+    ({ investigatorId, name, token: newToken(), routing: defaultRouting(), phones: new Set(), cues: new Map() })
+
+  const failWith = (failure: WhisperServerStatus['failure'], addresses: LanAddress[]) =>
+    become({ ...WHISPER_OFF, state: 'failed', failure, addresses })
+
+  async function openRoom(investigationId: number, port: number): Promise<WhisperServerStatus> {
+    const addresses = listAddresses()
+    if (room?.investigationId === investigationId) {
+      room.addresses = addresses
+      if (addresses.length === 0 || addresses.some(({ address }) => address === room?.address)) return refresh()
+      // The computer changed networks: the same seats go to the new address
+      await moveRoom(room, addresses[0].address)
+      return status
+    }
+    await closeRoom()
+    if (addresses.length === 0) return failWith('no_network', addresses)
+    limiter = createAttemptLimiter(MAX_FAILURES, FAILURE_WINDOW_MS, now)
+    const server = createRoomServer()
+    const [{ address }] = addresses
+    let boundPort: number
+    try {
+      boundPort = await listen(server, address, port)
+    } catch (error) {
+      return failWith((error as NodeJS.ErrnoException).code === 'EADDRINUSE' ? 'port_in_use' : 'other', addresses)
+    }
+    const seats = readInvestigators(investigationId).map(({ id, character_name }) => [id, newSeat(id, character_name)] as const)
+    room = { investigationId, secret: randomBytes(32), server, address, port: boundPort, addresses, seats: new Map(seats) }
+    return refresh()
+  }
+
+  /** The old address only closes once the new one is open. */
+  async function moveRoom(target: Room, address: string): Promise<void> {
+    if (room !== target || target.address === address) return
+    const server = createRoomServer()
+    try {
+      await listen(server, address, target.port)
+    } catch (error) {
+      console.error('[Whispers] the address did not open', error)
+      refresh()
+      return
+    }
+    const old = target.server
+    Object.assign(target, { server, address })
+    for (const seat of target.seats.values()) dropPhones(seat, CloseCode.goingAway)
+    refresh()
+    await closeServer(old)
+  }
+
+  /** One at a time, in the order that they were asked. */
+  const inOrder = <T>(task: () => Promise<T>): Promise<T> => {
+    const result = queue.then(task)
+    queue = result.catch(() => {})
+    return result
+  }
+
+  const isReadableFile = ({ filePath }: WhisperSound) => {
+    const info = statSync(filePath, { throwIfNoEntry: false })
+    return info !== undefined && info.isFile() && info.size <= MAX_FILE_BYTES
+  }
+
+  return {
+    status: () => status,
+    open: (investigationId, port) => inOrder(async () => {
+      try {
+        return await openRoom(investigationId, port)
+      } catch (error) {
+        console.error('[Whispers] the room did not open', error)
+        await closeRoom()
+        return failWith('other', [])
+      }
+    }),
+    close: () => inOrder(async () => {
+      await closeRoom()
+      return become(WHISPER_OFF)
+    }),
+    chooseAddress: (address) => {
+      const target = room
+      if (!target || !target.addresses.some((known) => known.address === address)) return status
+      void inOrder(() => moveRoom(target, address))
+      return status
+    },
+    setRouting: (investigatorId, mode) => {
+      const seat = room?.seats.get(investigatorId)
+      if (!seat) return status
+      seat.routing = mode
+      return refresh()
+    },
+    renewSeat: (investigatorId) => {
+      const seat = room?.seats.get(investigatorId)
+      if (!seat) return status
+      seat.token = newToken()
+      dropPhones(seat, CLOSE_REVOKED)
+      return refresh()
+    },
+    syncSeats: () => {
+      if (!room) return
+      const { seats, investigationId } = room
+      const people = readInvestigators(investigationId)
+      for (const [id, seat] of seats) {
+        if (people.some((person) => person.id === id)) continue
+        // Nobody is left to hear it, at the table either
+        for (const cue of [...seat.cues.values()]) stopCue(seat, cue, STOPPED)
+        seats.delete(id)
+        dropPhones(seat, CLOSE_REVOKED)
+      }
+      room.seats = new Map(people.map(({ id, character_name: name }) => {
+        const seat = seats.get(id) ?? newSeat(id, name)
+        if (seat.name !== name) {
+          seat.name = name
+          for (const phone of seat.phones) tell(phone, { type: 'name', name })
+        }
+        return [id, seat]
+      }))
+      refresh()
+    },
+    send: async (investigatorId, cue) => {
+      const target = room
+      const seat = target?.seats.get(investigatorId)
+      const phones = seat ? [...seat.phones].filter(({ isReady }) => isReady) : []
+      if (!target || !seat || phones.length === 0) return { cueId: null }
+      const sound = cue.kind === 'asset' ? findSound(cue.assetId) : null
+      if (cue.kind === 'asset' && (!sound || !isReadableFile(sound))) return { cueId: null }
+
+      return new Promise((resolve) => {
+        const sent: Cue = {
+          id: randomBytes(9).toString('base64url'),
+          assetId: cue.kind === 'asset' ? cue.assetId : null,
+          waiting: new Set(phones),
+          playing: new Set(),
+          tickets: new Set(),
+          answer: resolve,
+          timer: setTimeout(() => stopCue(seat, sent), cue.kind === 'asset' ? FILE_ACK_MS : SYNTH_ACK_MS)
+        }
+        // A page that never says that they ended does not pile them up
+        if (seat.cues.size >= MAX_CUES_PER_SEAT) stopCue(seat, seat.cues.values().next().value!)
+        seat.cues.set(sent.id, sent)
+        for (const phone of phones) {
+          if (cue.kind !== 'asset') {
+            tell(phone, { type: 'cue', id: sent.id, code: codeOf(cue), ...(cue.kind === 'bout' && { seconds: cue.seconds }) })
+          } else if (sound) {
+            const { startMs, endMs, volume } = sound
+            tell(phone, { type: 'cue', id: sent.id, file: { ticket: createTicket(target, seat, sent), startMs, endMs, volume: cue.volume ?? volume } })
+          }
+        }
+      })
+    },
+    stop: (investigatorId, cueId) => {
+      const seat = room?.seats.get(investigatorId)
+      for (const cue of [...(seat?.cues.values() ?? [])]) if (cueId === undefined || cue.id === cueId) stopCue(seat!, cue, STOPPED)
+    }
+  }
+}

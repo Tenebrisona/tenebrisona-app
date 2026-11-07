@@ -11,6 +11,8 @@ import type { AssetSound } from '../asset-sound.js'
 import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../psychological.js'
 import type { BoutKind } from './sanity.types.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
+import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
+import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
 
 /** What is left out takes the default, or keeps its value in an update. */
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'> &
@@ -19,7 +21,9 @@ export type NewInvestigation = InvestigationInput & {
   /** Makes a collection with its title, and links it: Ao Vivo starts with the sounds of that collection only. */
   create_collection?: boolean
 }
-export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'> & Partial<Pick<Investigator, 'in_session'>>
+export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'> &
+  /** Omitted, it stays as it is. */
+  Partial<Pick<Investigator, 'external_id' | 'in_session'>>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
 export type AssetImport = Pick<Asset, 'title'> & {
   /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */
@@ -321,6 +325,42 @@ export interface TenebrisonaAPI {
   exportVoicePreset: (id: number) => Promise<string | null>
   /** Asks for the file of a voice, and always creates a new one. */
   importVoicePreset: () => Promise<VoiceImportResult>
+
+  // Virtual tabletop. The token never comes to the page
+  getVttStatus: () => Promise<VttBridgeStatus>
+  /** Saves the choice, and opens or closes the socket. A port in use comes in the status. */
+  configureVtt: (change: VttBridgeChange) => Promise<VttBridgeStatus>
+  /** Puts it in the clipboard, creating it the first time. */
+  copyVttToken: () => Promise<void>
+  /** Creates another one, puts it in the clipboard, and disconnects whoever used the old one. */
+  rotateVttToken: () => Promise<VttBridgeStatus>
+  /** Asks for a folder, and writes the module of Foundry VTT inside it. */
+  exportVttModule: () => Promise<VttModuleExport>
+  /** What the tabletops see. Null while no session is on the screen: their events are refused. */
+  publishVttState: (snapshot: VttStateSnapshot | null) => Promise<void>
+  onVttEvent: (listener: (event: VttIncomingEvent) => void) => () => void
+  onVttStatus: (listener: (status: VttBridgeStatus) => void) => () => void
+
+  // Private whispers, over the local network
+  getWhisperStatus: () => Promise<WhisperServerStatus>
+  /** Opens the room, with a new link for each investigator. Opening the one that is open changes nothing. */
+  openWhisperRoom: (investigationId: number) => Promise<WhisperServerStatus>
+  /** Every link stops working. */
+  closeWhisperRoom: () => Promise<WhisperServerStatus>
+  /** One of the addresses of the status, for the links. */
+  chooseWhisperAddress: (address: string) => Promise<WhisperServerStatus>
+  setWhisperRouting: (investigatorId: number, mode: WhisperRouting) => Promise<WhisperServerStatus>
+  /** The old link stops working, and its phones are disconnected. */
+  renewWhisperSeat: (investigatorId: number) => Promise<WhisperServerStatus>
+  /** Puts it in the clipboard. */
+  copyWhisperLink: (investigatorId: number) => Promise<void>
+  /** Resolves once a phone confirms, or right after nobody did. Then nothing is heard there. */
+  sendWhisper: (investigatorId: number, cue: WhisperCue) => Promise<WhisperReceipt>
+  /** Without a cue, everything that this investigator hears. */
+  stopWhisper: (investigatorId: number, cueId?: string) => Promise<void>
+  onWhisperStatus: (listener: (status: WhisperServerStatus) => void) => () => void
+  /** A confirmed cue that the phone stopped playing before its end. */
+  onWhisperLost: (listener: (loss: WhisperLoss) => void) => () => void
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>

@@ -63,3 +63,14 @@ export function asOneOf<const T extends string>(value: unknown, name: string, op
   if (!options.includes(value as T)) throw new TypeError(`${name} must be one of: ${options.join(', ')}`)
   return value as T
 }
+
+/** Below it, systems ask for special permission. */
+export const MIN_PORT = 1024
+
+export const asPort = (value: unknown, name: string): number => asInteger(value, name, MIN_PORT, 65_535)
+
+/** A list with up to `max` items, each one still to be checked. */
+export function asList(value: unknown, name: string, max: number): unknown[] {
+  if (!Array.isArray(value) || value.length > max) throw new TypeError(`${name} must be a list with up to ${max} items`)
+  return value
+}
