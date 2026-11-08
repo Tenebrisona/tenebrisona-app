@@ -23,7 +23,7 @@ beforeEach(async () => {
   saved = NATIVE_SOUND_IDS.map(defaultNativeSound)
   api = {
     getNativeSounds: vi.fn(async () => saved),
-    getNativeRecordings: vi.fn(async () => []),
+    getNativeRecordings: vi.fn(async () => ({ slots: [], stingers: [] })),
     updateNativeSound: vi.fn(async (id: NativeSoundId, { dsp_params, ...change }: NativeSoundUpdate) => {
       saved = saved.map((config) => (config.slot_id === id ? { ...config, ...change, dsp_params: { ...config.dsp_params, ...dsp_params } } : config))
       return saved.find(({ slot_id }) => slot_id === id)

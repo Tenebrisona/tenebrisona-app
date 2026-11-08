@@ -24,9 +24,10 @@ export const SHOCK_SLOTS = {
   loss_major: 'psych.loss_major'
 } as const satisfies Record<ShockKind, NativeSoundId>
 
-/** Each one has a list of files, drawn without repeating the last. Empty, it uses its native slot. */
+/** Each one has a list of files, drawn without repeating the last. Empty, it uses the sounds of the app. */
 export const STINGER_POOL_IDS = [...BOUT_KINDS, ...SHOCK_KINDS] as const
 export type StingerPoolId = (typeof STINGER_POOL_IDS)[number]
+export const POOL_SLOTS = { ...BOUT_SLOTS, ...SHOCK_SLOTS } as const satisfies Record<StingerPoolId, NativeSoundId>
 
 /** One file of a pool. */
 export interface Stinger {

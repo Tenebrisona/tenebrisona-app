@@ -18,7 +18,7 @@ export const psychological = {
   fileProblem: 'Arquivo com problema',
   yourStings: 'Seus stings',
   stingsOf: 'Stings de {name}',
-  emptyPool: 'Nenhum ainda: toca o som do app.',
+  emptyPool: 'Nenhum ainda: tocam os sons do app.',
   allOff: 'Todos desligados: toca o som do app.',
   full: 'A lista está cheia: são até {max} stings.',
   addSting: 'Adicionar sting',

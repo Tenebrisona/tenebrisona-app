@@ -8,6 +8,7 @@ export const credits = {
   effects: 'Efeitos nativos',
   effectsSynthetic: 'Sintetizados pelo próprio app, sem gravações de terceiros.',
   effectsRecorded: 'Sons do app',
+  effectsChanged: 'Estes sons foram cortados, filtrados e misturados para o app.',
   effectsMixed: 'Os outros efeitos nativos são sintetizados pelo próprio app.',
   effectsOwn: 'Alguns efeitos usam arquivos que você escolheu, sem crédito registrado.',
   effectsBy: '{author} ({license})',
@@ -21,6 +22,7 @@ export const credits = {
   technologyList: 'Electron, React, Web Audio API e SQLite',
   site: 'Abrir Game-icons.net',
   license: 'Ler a CC BY 3.0',
+  licenseBy4: 'Ler a CC BY 4.0',
   phosphorSite: 'Abrir Phosphor Icons',
   fontsLicense: 'Ler a SIL Open Font License',
   openFailed: 'Não foi possível abrir o navegador. Tente de novo.'

@@ -8,8 +8,6 @@ export interface ShapedClipOptions {
   clip: AudioBuffer
   sound: AssetSound
   loop: boolean
-  /** Where a loop goes back to, in seconds. What comes before it plays once. */
-  loopStart?: number
   /** Time of the context. In the past, or left out, it plays now. */
   at?: number
   /** From 0 to 1, for what changes at each shot. */
@@ -22,7 +20,7 @@ export interface ShapedClipOptions {
  * pan, the fades and the speed that it has in the editor. `seconds` is how long it takes.
  */
 export function playShapedClip(
-  to: AudioNode, { clip, sound, loop, loopStart, at = 0, random = Math.random, onEnded }: ShapedClipOptions
+  to: AudioNode, { clip, sound, loop, at = 0, random = Math.random, onEnded }: ShapedClipOptions
 ): SoundHandle & { seconds: number } {
   const { ctx } = AudioEngine
   const draw = loop ? NO_DRAW : drawShot(random)
@@ -33,7 +31,7 @@ export function playShapedClip(
   const chain = new AssetChain(input, to, placed(sound, draw))
   chain.setFades({ start, end: loop ? Infinity : start + seconds, fadeIn: sound.fade_in_ms / 1000, fadeOut: sound.fade_out_ms / 1000 })
   const playing = playClip(ctx, input, {
-    clip, loop, loopStart, at, speed,
+    clip, loop, at, speed,
     onEnded: () => {
       chain.disconnect()
       onEnded?.()

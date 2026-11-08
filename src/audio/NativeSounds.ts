@@ -1,3 +1,4 @@
+import { appFile } from './app-file'
 import { AudioEngine } from './AudioEngine'
 import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
@@ -10,8 +11,6 @@ import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
-import { DEFAULT_ASSET_METADATA } from '../shared/asset-metadata'
-import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
@@ -67,25 +66,14 @@ const soundKey = (asset: Asset) =>
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
 
-/** A recording of the app is treated as a file of the library, with an id that no file has. */
-const recordingOf = (id: NativeSoundId): Asset => ({
-  ...DEFAULT_ASSET_SOUND, ...DEFAULT_ASSET_METADATA,
-  original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null,
-  id: -1 - NATIVE_SOUND_IDS.indexOf(id), title: id, file_path: null, spotify_uri: null, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx',
-  volume: 1, start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, is_native_only: 1,
-  cover_file: null, cover_source: null, cover_credit: null
+const recordingOf = (id: NativeSoundId): Asset => appFile(-1 - NATIVE_SOUND_IDS.indexOf(id), {
+  title: id, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx', volume: NATIVE_RECORDINGS[id].volume
 })
 const isRecording = ({ id }: Asset) => id < 0
 /** Null for a file of the Keeper. */
 const slotRecordedIn = (asset: Asset): NativeSoundId | null => (isRecording(asset) ? NATIVE_SOUND_IDS[-1 - asset.id] : null)
-const loopStartOf = (asset: Asset): number | undefined => {
-  const slot = slotRecordedIn(asset)
-  return slot === null ? undefined : NATIVE_RECORDINGS[slot]?.loop_start
-}
 
 function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
-  // Its end already leads into the part that repeats
-  if (loopStartOf(asset) !== undefined) return file
   if (!isLoop && !isTrimmed(asset)) return file
   const { start, end } = resolveTrim(asset, file.duration)
   // A loop needs something before its start to lead into it, or any file would click when it repeats
@@ -390,7 +378,7 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, loopStart: loopStartOf(asset), onEnded }))
+      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
       return
     }
     const { turn } = this

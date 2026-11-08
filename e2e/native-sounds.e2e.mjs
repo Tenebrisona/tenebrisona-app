@@ -251,7 +251,7 @@ test('many stings enter a bout at once, and each one is changed and removed with
   const files = ['Grito', 'Riso', 'Unhas'].map((name) => join(dir, `${name}.wav`))
   files.forEach((file, i) => writeTone(file, { seconds: 1 + i / 2, frequency: 300 + i * 50 }))
   await app.click('Ajustes de Fobia', bout('phobia'))
-  await waitForIn(bout('phobia'), 'Nenhum ainda: toca o som do app.')
+  await waitForIn(bout('phobia'), 'Nenhum ainda: tocam os sons do app.')
   await app.chooseFiles(`${bout('phobia')} input[type=file]`, files)
   await waitForIn(`${bout('phobia')} .stinger-status`, '3 stings adicionados.')
   await waitForIn(`${bout('phobia')} .bout-row`, '3 stings')
