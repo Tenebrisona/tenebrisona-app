@@ -14,6 +14,7 @@ export const whispers = {
   failed: 'The room did not open. Try again.',
   actionFailed: 'That did not work. Try again.',
   connected: 'Phone connected',
+  weak: 'Weak signal',
   disconnected: 'No phone',
   routing_private: 'Private',
   routing_both: 'Phone and table',

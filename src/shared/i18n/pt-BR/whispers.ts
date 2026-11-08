@@ -11,6 +11,7 @@ export const whispers = {
   failed: 'A sala não abriu. Tente de novo.',
   actionFailed: 'Não deu certo. Tente de novo.',
   connected: 'Fone conectado',
+  weak: 'Sinal fraco',
   disconnected: 'Sem fone',
   routing_private: 'Privado',
   routing_both: 'Fone e mesa',
