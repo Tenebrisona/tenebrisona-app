@@ -172,6 +172,8 @@
   z-index: -1;
   width: calc(var(--row) + 8rem);
   height: var(--sag);
+  /* Na abertura, chega com o primeiro selo */
+  opacity: var(--console-item-0, 1);
   pointer-events: none;
 }
 
@@ -180,7 +182,6 @@
   left: 50%;
   width: 1px;
   height: 1px;
-  /* O anel da abertura fica muito acima daqui */
   overflow: visible;
   fill: none;
 }
@@ -199,9 +200,8 @@
   stroke-width: 1.25;
 }
 
-/* As contas correm pelo trilho. Na abertura, chegam com o primeiro selo */
+/* As contas correm pelo trilho */
 .rail-bead {
-  opacity: var(--console-item-0, 1);
   stroke: var(--color-brass);
   transition: transform 620ms var(--spring);
 }
@@ -217,7 +217,7 @@
 }
 
 .rail-bead:is(:nth-of-type(2), :nth-of-type(6)) {
-  opacity: calc(var(--console-item-0, 1) * 0.45);
+  opacity: 0.45;
 }
 
 /* A luz do selo apontado: o mesmo trilho, aceso só em volta dele */
