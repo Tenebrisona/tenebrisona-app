@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useLocale } from '../../i18n/use-locale';
 import type { Mood } from '../abyss/scene';
 import Seal from '../seal/seal';
 import ConsoleMorph from './console-morph';
+import ConsoleRail from './console-rail';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -44,26 +46,29 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
 export default function KeeperConsole({ items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
   const locale = useLocale();
   const isMain = activeId === null;
+  // Só vale na tela em que foi apontado: na volta ao menu, um cursor parado não acende o trilho
+  const [pointed, setPointed] = useState<{ id: string | null; screen: string | null }>({ id: null, screen: null });
+  const at = isMain && pointed.screen === activeId ? items.findIndex(({ id }) => id === pointed.id) : -1;
+
+  const highlight = (id: string | null) => {
+    if (id !== pointed.id || activeId !== pointed.screen) setPointed({ id, screen: activeId });
+    onHighlight(id);
+  };
 
   const handleFocus = (e: FocusEvent<HTMLButtonElement>, id: string) => {
-    if (e.currentTarget.matches(':focus-visible')) onHighlight(id);
+    if (e.currentTarget.matches(':focus-visible')) highlight(id);
   };
 
   /** O cursor e o foco podem estar em selos diferentes: quando um sai, vale o outro. */
   const release = (button: HTMLButtonElement, other: ':hover:not([data-still] *)' | ':focus-visible') => {
     const left = button.parentElement?.querySelector(`.console-item${other}`);
-    onHighlight(left ? left.id.replace('console-', '') : null);
+    highlight(left ? left.id.replace('console-', '') : null);
   };
 
   return (
     <ConsoleMorph isMain={isMain} isReduced={isReduced} label={t('home.console')} onKeyDown={moveFocus}>
       <span className="console-floor" data-morph="floor" aria-hidden="true" />
-      {/* O arco graduado em que os selos estão presos, como num planetário de latão */}
-      <svg className="console-arc" data-morph="arc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 2Q50 22 100 2" />
-        <path className="is-degrees" d="M0 5Q50 25 100 5" />
-        <path className="is-thin" d="M0 8Q50 28 100 8" />
-      </svg>
+      <ConsoleRail isMain={isMain} pointed={at === -1 ? null : at} aura={items[at]?.aura ?? null} />
       {items.map((item, index) => {
         const isAway = !isMain && item.isHomeOnly === true;
         // Selo e nome num corpo só: os dois encolhem e crescem juntos, e o botão nunca tem transform
@@ -94,7 +99,7 @@ export default function KeeperConsole({ items, activeId, isReduced, onHighlight 
             data-ui-sound="key"
             onClick={item.onClick}
             // E não ao entrar: uma tela nova debaixo do cursor parado também dispara a entrada
-            onPointerMove={() => onHighlight(item.id)}
+            onPointerMove={() => highlight(item.id)}
             onPointerLeave={(e) => release(e.currentTarget, ':focus-visible')}
             onFocus={(e) => handleFocus(e, item.id)}
             onBlur={(e) => release(e.currentTarget, ':hover:not([data-still] *)')}

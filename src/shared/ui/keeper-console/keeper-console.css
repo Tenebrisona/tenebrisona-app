@@ -1,15 +1,16 @@
-/* Os selos ficam presos num arco de latão sobre a cena, sem bandeja: um é a porta de cada módulo.
+/* Os selos ficam presos num trilho de latão sobre a cena, sem bandeja: um é a porta de cada módulo.
    No menu e na dock as partes são as mesmas, em outra escala (--k): é o que deixa console-morph.tsx
    levar cada uma de um lugar ao outro sem salto */
 .console-panel {
   --main-seal: 7.5rem;
   --main-label: 1.5rem;
-  --arc-top: 2.5rem;
-  --arc-height: 3.25rem;
   --item-width: 11.5rem;
   --item-gap: clamp(0.25rem, 1.5vw, 2rem);
-  /* A fila dos quatro selos no menu. O arco e o chão têm sempre esta medida, também apagados na dock */
+  /* A fila dos quatro selos no menu. O trilho e o chão têm sempre esta medida, também apagados na dock */
   --row: calc(4 * var(--item-width) + 3 * var(--item-gap));
+  --pitch: calc(var(--item-width) + var(--item-gap));
+  /* Quanto o trilho desce dos selos de fora até o meio: RAIL_SAG, em rail-geometry.ts */
+  --sag: calc(var(--pitch) * 0.12);
   --k: 1;
   --console-seal: calc(var(--main-seal) * var(--k));
 
@@ -35,7 +36,7 @@
 }
 
 .console-floor,
-.console-arc,
+.console-rail,
 .console-body {
   transform-origin: 0 0;
 }
@@ -49,7 +50,7 @@
 }
 
 /* Um cursor parado sobre a tela que acabou de chegar ([data-still]) não aponta nada: vale em todo :hover daqui.
-   Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o arco. O texto continua inteiro */
+   Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o trilho. O texto continua inteiro */
 .is-main:has(.console-item:is(:hover:not(:where([data-still] *)), :focus-visible)) .console-item:not(:hover:not(:where([data-still] *)), :focus-visible) .seal {
   scale: 0.95;
   filter: brightness(0.68) saturate(0.8);
@@ -139,7 +140,13 @@
 
 /* Menu principal */
 .is-main {
+  align-items: flex-end;
   gap: var(--item-gap);
+}
+
+/* Os de fora ficam mais altos, na curva do trilho: 8/9 da descida dele */
+.is-main .console-item:is(:nth-of-type(1), :nth-of-type(4)) {
+  margin-bottom: calc(var(--sag) * 8 / 9);
 }
 
 /* Um chão de sombra, sem borda: o texto se lê sobre qualquer nuvem */
@@ -149,42 +156,105 @@
   left: calc(50% - var(--row) / 2 - 5rem);
   z-index: -1;
   width: calc(var(--row) + 10rem);
-  height: calc(1.75rem + var(--main-seal) + var(--main-label) * 1.5);
+  height: calc(1.75rem + var(--sag) + var(--main-seal) + var(--main-label) * 1.5);
   background: radial-gradient(ellipse closest-side at 50% 58%, rgba(2, 5, 6, 0.72) 30%, rgba(2, 5, 6, 0.42) 66%, transparent);
   opacity: var(--console-item-0, 1);
   pointer-events: none;
 }
 
-/* O arco passa por trás dos selos e some nas pontas. Não encolhe com eles: em escala, os graus
-   finos viram uma escada. Ele se apaga enquanto os selos se soltam, e volta quando chegam */
-.console-arc {
+/* O trilho passa por trás dos selos e some nas pontas. Não encolhe com eles: em escala, os graus
+   finos viram uma escada. Ele se apaga enquanto os selos se soltam, e volta quando chegam.
+   A caixa vai do centro dos selos de fora ao ponto mais baixo: console-rail.tsx mede tudo por ela */
+.console-rail {
   position: absolute;
-  top: calc(var(--k) * var(--arc-top));
+  top: calc(var(--k) * (0.25rem + var(--main-seal) / 2));
   left: calc(50% - var(--row) / 2 - 4rem);
   z-index: -1;
   width: calc(var(--row) + 8rem);
-  height: var(--arc-height);
-  fill: none;
-  stroke: var(--color-brass);
+  height: var(--sag);
+  /* Na abertura, chega com o primeiro selo */
   opacity: var(--console-item-0, 1);
-  mask-image: linear-gradient(to right, transparent, #000 16% 84%, transparent);
   pointer-events: none;
 }
 
-.console-arc path {
-  stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
+.console-rail svg {
+  position: absolute;
+  left: 50%;
+  width: 1px;
+  height: 1px;
+  overflow: visible;
+  fill: none;
 }
 
-.console-arc .is-degrees {
-  stroke: var(--color-brass-dim);
-  stroke-width: 5;
-  stroke-dasharray: 1 7;
+.rail-line {
+  stroke-width: 2.25;
+  filter: drop-shadow(0 1.5px 1px var(--color-ink));
 }
 
-.console-arc .is-thin {
-  stroke: var(--color-brass-dim);
-  stroke-width: 1;
+.rail-fine {
+  stroke-width: 1.1;
+  opacity: 0.85;
+}
+
+.rail-long {
+  stroke-width: 1.25;
+}
+
+/* As contas correm pelo trilho */
+.rail-bead {
+  stroke: var(--color-brass);
+  transition: transform 620ms var(--spring);
+}
+
+.rail-bead circle {
+  fill: var(--color-brass);
+  stroke: var(--color-ink);
+}
+
+.rail-bead .is-shine {
+  fill: var(--color-bone-bright);
+  stroke: none;
+}
+
+.rail-bead:is(:nth-of-type(2), :nth-of-type(6)) {
+  opacity: 0.45;
+}
+
+/* A luz do selo apontado: o mesmo trilho, aceso só em volta dele */
+@property --light-at {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0;
+}
+
+.console-rail {
+  --aura: var(--aura-lantern);
+  --spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+
+  transition: --light-at 520ms var(--ease-out);
+}
+
+.console-rail.is-depths { --aura: var(--aura-depths); }
+.console-rail.is-astral { --aura: var(--aura-astral); }
+.console-rail.is-dusk { --aura: var(--aura-dusk); }
+
+/* A origem é o meio do trilho, como no outro desenho */
+.rail-light path {
+  transform: translate(50%, 2rem);
+}
+
+.console-rail .rail-light {
+  inset: -2rem 0;
+  width: 100%;
+  height: calc(100% + 4rem);
+  stroke: color-mix(in srgb, var(--aura) 75%, var(--color-bone-bright));
+  opacity: 0;
+  mask-image: radial-gradient(circle calc(1.15 * var(--pitch)) at calc(50% + var(--light-at) * var(--pitch)) 50%, #000 30%, transparent);
+  transition: opacity 320ms ease-out;
+}
+
+.console-rail.is-lit .rail-light {
+  opacity: 1;
 }
 
 .is-main .console-item {
@@ -218,7 +288,7 @@
   color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
-/* Barra dos módulos: os mesmos selos, sem as runas. O arco, o nome e o Sair estão ali, apagados */
+/* Barra dos módulos: os mesmos selos, sem as runas. O trilho, o nome e o Sair estão ali, apagados */
 .is-dock {
   /* 2.75rem, o tamanho dos selos pequenos */
   --k: calc(2.75 / 7.5);
@@ -226,7 +296,7 @@
   gap: 0.5rem;
 }
 
-.is-dock :is(.console-arc, .console-floor, .console-text, .is-away .console-body) {
+.is-dock :is(.console-rail, .console-floor, .console-text, .is-away .console-body) {
   opacity: 0;
   visibility: hidden;
 }
@@ -303,8 +373,6 @@
   .console-panel {
     --main-seal: 9.5rem;
     --main-label: 1.875rem;
-    --arc-top: 3.25rem;
-    --arc-height: 4rem;
     --item-width: 15rem;
   }
 
@@ -316,7 +384,6 @@
 @media (max-height: 43rem) {
   .console-panel {
     --main-seal: 6.25rem;
-    --arc-top: 1.875rem;
   }
 
   .is-dock {
@@ -324,7 +391,7 @@
   }
 }
 
-:root[data-motion='reduced'] .console-item :is(.console-text, .console-label, .console-tooltip, .console-icon, .console-icon *) {
+:root[data-motion='reduced'] .console-panel :is(.console-rail, .rail-light, .rail-bead, .console-text, .console-label, .console-tooltip, .console-icon, .console-icon *) {
   animation: none;
   transition: none;
 }

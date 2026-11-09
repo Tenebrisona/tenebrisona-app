@@ -79,18 +79,15 @@ export function createFallbackRenderer(): BackgroundRenderer {
       if (iris > 0.01 && lid > 0) {
         const x = gaze.x * radius * 0.24
         const y = gaze.y * radius * 0.24
-        const top = -radius * lid * 1.33
-        const bottom = radius * lid * (0.96 + 0.37 * lid * lid)
-        const lids = (shift: number) => {
-          context.beginPath()
-          context.moveTo(-radius, shift)
-          context.bezierCurveTo(-radius * lid, top + shift, radius * lid, top + shift, radius, shift)
-        }
+        const lift = radius * lid * 1.33
         context.save()
-        lids(0)
-        context.bezierCurveTo(radius * lid, bottom, -radius * lid, bottom, -radius, 0)
+        context.beginPath()
+        context.moveTo(-radius, 0)
+        context.bezierCurveTo(-radius * lid, -lift, radius * lid, -lift, radius, 0)
+        context.bezierCurveTo(radius * lid, lift, -radius * lid, lift, -radius, 0)
         context.clip()
-        context.globalAlpha = iris
+        // The light comes as it opens, or it would start as a bright stripe
+        context.globalAlpha = iris * Math.min(1, lid * 2.5)
         light(x, y, 0, radius, [[0, rgba(palette.rim, 0.9)], [0.45, rgba(palette.glow, 0.5)], [0.85, rgba(palette.deep, 0.5)], [1, rgba(palette.deep, 0)]])
 
         // The collarette, embers around the slit, and then the slit: two curves that meet in sharp points
@@ -111,13 +108,7 @@ export function createFallbackRenderer(): BackgroundRenderer {
         context.fillStyle = '#020405'
         context.fill()
 
-        // Shadow of the upper lid, and the lamp on the wet cornea
-        context.strokeStyle = `rgba(2, 4, 5, ${0.3 - 0.24 * lid * lid})`
-        for (const width of [0.5, 0.3, 0.14]) {
-          lids(0)
-          context.lineWidth = radius * width
-          context.stroke()
-        }
+        // The lamp on the wet cornea
         light(gaze.x * radius * 0.07 - radius * 0.27, gaze.y * radius * 0.07 - radius * 0.3, 0, radius * 0.1, [[0, 'rgba(255, 255, 255, 0.75)'], [0.5, 'rgba(255, 255, 255, 0.4)'], [1, 'rgba(255, 255, 255, 0)']])
         context.restore()
 

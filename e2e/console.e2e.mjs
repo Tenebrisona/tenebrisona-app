@@ -154,6 +154,35 @@ test('"Sair" and the title are kept through the change, and the panel leaves wit
   await isInMenu(true)
 })
 
+test('the rail lights up at the seal that is pointed, its beads come close, and nothing of it is left on the way back', async () => {
+  const rail = () => app.evaluate(async () => {
+    const node = document.querySelector('.console-rail')
+    const animations = () => node.getAnimations({ subtree: true }).map(({ finished }) => finished)
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await Promise.allSettled(animations())
+    const middle = (element) => { const { x, width } = element.getBoundingClientRect(); return x + width / 2 }
+    return {
+      light: Number(getComputedStyle(node.querySelector('.rail-light')).opacity),
+      beads: [...node.querySelectorAll('.rail-bead')].map(middle),
+      seals: [...document.querySelectorAll('.console-item')].map(middle)
+    }
+  })
+  await moveTo(CENTER)
+  const calm = await rail()
+  assert.equal(calm.light, 0)
+  // One bead in the middle between each two seals
+  for (const i of [0, 1, 2]) assert.ok(Math.abs(calm.beads[i + 1] - (calm.seals[i] + calm.seals[i + 1]) / 2) < 1.5, JSON.stringify(calm))
+  await moveTo(await app.evaluate(() => { const { x, y, width } = document.getElementById('console-library').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } }))
+  const lit = await rail()
+  assert.equal(lit.light, 1)
+  assert.ok(lit.beads[1] > calm.beads[1] + 5 && lit.beads[2] < calm.beads[2] - 5, JSON.stringify([calm, lit]))
+  await clickOn('#console-library')
+  await isInMenu(false)
+  await clickOn('.back-to-menu')
+  await isInMenu(true)
+  assert.deepEqual(await rail(), calm)
+})
+
 test('a change in the middle of the way goes on from where it is', async () => {
   const { middle, after } = await app.evaluate(async () => {
     const read = () => [...document.querySelectorAll('.console-body')].map((node) => node.getBoundingClientRect().toJSON())

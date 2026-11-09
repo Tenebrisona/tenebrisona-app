@@ -1,6 +1,6 @@
 /**
  * The opening, as a pure function of time: a dive between the stars towards something that
- * hides them and comes closer, a line of light in it that opens into an eye, and the pupil
+ * hides them and comes closer, all black until an eye opens in it, and the pupil
  * that grows until it is an eclipse. Each part starts before the last one ends.
  * Every value goes from 0 to 1 unless noted.
  */
@@ -50,9 +50,9 @@ export function introPose(t: number): IntroPose {
     fall: 1 - ramp(t, 1.9, ECLIPSE_AT),
     haze: easeOut(span(t, 0.1, 4)),
     loom: 0.34 + 0.66 * easeInOut(span(t, 0, ECLIPSE_AT)) ** 0.8,
-    // It wakes as a line of light, holds, and only then opens
-    lid: 0.07 * ramp(t, 1.7, 2.3) + 0.93 * ramp(t, 2.5, 3.6),
-    iris: ramp(t, 1.6, 2.4) * (1 - ramp(t, 4.85, ECLIPSE_AT)),
+    // The body stays all black until it is close, and then opens in one movement
+    lid: ramp(t, 2.4, 3.6),
+    iris: ramp(t, 2.2, 2.6) * (1 - ramp(t, 4.85, ECLIPSE_AT)),
     pupil: ramp(t, 4.35, ECLIPSE_AT - 0.05),
     gaze: -0.85 * ramp(t, 3.1, 3.28) + 1.5 * ramp(t, 3.62, 3.82) - 0.65 * ramp(t, 4.08, 4.24),
     corona: easeOut(span(t, ECLIPSE_AT - 0.2, 6.4)),
