@@ -102,14 +102,14 @@ test('a lost WebGL context gives way to the 2D background, under a module and in
   const lose = async () => {
     const before = app.problems.length
     await app.evaluate(() => {
-      const context = document.querySelector('.abyss canvas').getContext('webgl2')
-      window.lostContext = context.getExtension('WEBGL_lose_context')
-      window.lostContext.loseContext()
+      // As when the driver restarts: the tentacle of the console loses its own too
+      window.lostContexts = [...document.querySelectorAll('.abyss canvas, .console-tentacle canvas')].flatMap((canvas) => canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context') ?? [])
+      for (const context of window.lostContexts) context.loseContext()
     })
     await waitFor(() => app.problems.length > before, 'the warning about the lost context')
     assert.deepEqual(app.problems.splice(before), ['WebGL context lost, using the 2D background'])
   }
-  const restore = () => app.evaluate(() => window.lostContext.restoreContext())
+  const restore = () => app.evaluate(() => { for (const context of window.lostContexts) context.restoreContext() })
 
   await pause(1500) // the panel comes in
   await lose()
