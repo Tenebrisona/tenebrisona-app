@@ -2,7 +2,7 @@
  * Captures every screen and state of the real app, with sample data:
  *
  *   npm run transpile:electron
- *   node e2e/screens.mjs <output folder> [only the steps with this text]
+ *   node e2e/screens.mjs <output folder> [only the steps with one of these texts, between commas]
  *
  * The images are `<view>-<state>-<width>.png`, and report.json lists what is
  * wider than its box, truncated or too small to click in each of them. Controls
@@ -14,10 +14,12 @@ import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import Database from 'better-sqlite3'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+import { giveCovers } from './sample-covers.mjs'
 
-const [outArgument, only = ''] = process.argv.slice(2)
+const [outArgument, texts = ''] = process.argv.slice(2)
+const isWanted = (name) => texts.split(',').some((text) => name.includes(text))
 if (!outArgument) {
-  console.error('Usage: node e2e/screens.mjs <output folder> [text of the steps]')
+  console.error('Usage: node e2e/screens.mjs <output folder> [texts of the steps, between commas]')
   process.exit(1)
 }
 const out = resolve(outArgument)
@@ -46,6 +48,8 @@ const SOUNDS = [
   ['Sussurros em língua desconhecida', 'voice', { tags: ['Horror', 'Culto'] }],
   ['Telefonista de Arkham', 'voice', {}]
 ]
+/** By the position of the sound. The ones left out show how a button looks without an image. */
+const COVERS = [[0, 'amber'], [1, 'house'], [2, 'sea'], [3, 'storm'], [5, 'fog'], [6, 'house'], [7, 'white'], [8, 'blood'], [10, 'amber'], [11, 'stripes'], [12, 'sea']]
 const EXTRA_SOUNDS = [
   ['Piano desafinado', 'music'], ['Marcha fúnebre', 'music'], ['Jazz no speakeasy', 'music'],
   ['Floresta à noite', 'ambience'], ['Trem para Arkham', 'ambience'], ['Biblioteca Orne', 'ambience'],
@@ -300,7 +304,7 @@ function auditPage() {
 }
 
 /** `enter` runs in each size, after everything is in place: a hover or a focus depends on where things are. */
-async function shot(view, state, { isMain = false, sizes = isMain ? [SMALL, MEDIUM, WIDE] : [SMALL, MEDIUM], enter, leave } = {}) {
+async function shot(view, state, { sizes = [SMALL, MEDIUM, WIDE], enter, leave } = {}) {
   for (const size of sizes) {
     const file = `${view}-${state}-${size[0]}.png`
     try {
@@ -327,7 +331,7 @@ async function shot(view, state, { isMain = false, sizes = isMain ? [SMALL, MEDI
 
 /** One state. It starts from a clean page, and a failure does not reach the next one. */
 async function step(name, run) {
-  if (!name.includes(only)) return
+  if (!isWanted(name)) return
   const count = captures.length
   try {
     await withTimeout((async () => {
@@ -468,14 +472,14 @@ async function seed(run) {
 
 async function captureEmpty() {
   await step('home', async () => {
-    await shot('home', 'normal', { isMain: true })
+    await shot('home', 'normal')
     await shot('home', 'hover', { enter: () => hover('Liber Azathoth') })
     await shot('home', 'focus', { enter: () => focusByKeyboard('Investigações') })
   })
   await step('settings', async () => {
     await app.click('Configurações')
     await app.waitForText('Diagnóstico')
-    await shot('settings', 'normal', { isMain: true })
+    await shot('settings', 'normal')
   })
   await step('settings keys', async () => {
     await app.click('Configurações')
@@ -505,7 +509,7 @@ async function captureInvestigations() {
   await step('investigations list', async () => {
     await openInvestigations()
     await app.waitForText(MASKS)
-    await shot('investigations', 'list', { isMain: true })
+    await shot('investigations', 'list')
     await shot('investigations', 'card-focus', { enter: () => focusByKeyboard(`Abrir ${LONG}`) })
     await shot('investigations', 'card-hover', { enter: () => hover(`Abrir ${LONG}`) })
     await app.click('Arquivadas')
@@ -539,7 +543,7 @@ async function captureLibrary() {
   await step('library list', async () => {
     await openLibrary()
     await app.waitForText(SOUNDS[1][0])
-    await shot('library', 'list', { isMain: true })
+    await shot('library', 'list')
     await type('Buscar por nome ou tag', 'porta')
     await shot('library', 'search')
   })
@@ -570,6 +574,22 @@ async function captureLibrary() {
     await app.waitForText('Nenhum som encontrado')
     await shot('library', 'search-empty')
   })
+  await step('library filters', async () => {
+    await openLibrary()
+    await app.click('Filtros')
+    await shot('library', 'filters')
+  })
+  await step('library link', async () => {
+    await openLibrary()
+    await app.evaluate(() => document.querySelector('.library-import summary, .import-link summary, summary').click())
+    await shot('library', 'link')
+  })
+  await step('library batch', async () => {
+    await openLibrary()
+    await app.waitForText(SOUNDS[1][0])
+    for (const at of [0, 3, 6]) await app.click(`Selecionar ${SOUNDS[at][0]}`)
+    await shot('library', 'batch')
+  })
   await step('library focus', async () => {
     await openLibrary()
     await shot('library', 'focus', { enter: () => focusByKeyboard(`Editar ${SOUNDS[1][0]}`) })
@@ -578,13 +598,13 @@ async function captureLibrary() {
     await openLibrary()
     await app.click('Efeitos Nativos')
     await app.waitForText('Importar pacote')
-    await shot('library', 'native-sounds', { isMain: true })
+    await shot('library', 'native-sounds')
   })
   await step('library psychological', async () => {
     await openLibrary()
     await app.click('Efeitos Psicológicos')
     await app.waitForText('Choques de perda')
-    await shot('library', 'psychological', { isMain: true })
+    await shot('library', 'psychological')
     await app.click('Ajustes de Abalo')
     await app.waitForText('Nenhum ainda')
     await shot('library', 'psychological-shock', { enter: () => find('Adicionar sting a Abalo') })
@@ -606,7 +626,7 @@ async function captureLibrary() {
     await openLibrary()
     await app.click('Criador de Vozes')
     await app.waitForText('Nativas')
-    await shot('library', 'voice-studio', { isMain: true })
+    await shot('library', 'voice-studio')
   })
   await step('library own voice', async () => {
     await openLibrary()
@@ -669,13 +689,13 @@ async function capturePrep() {
     ['investigators-empty', EMPTY, 'Investigadores'],
     ['playlists-empty', EMPTY, 'Playlists'],
     ['scenes-empty', EMPTY, 'Cenas'],
-    ['investigators', MASKS, 'Investigadores', { isMain: true }],
-    ['sounds', MASKS, 'Sons', { isMain: true }],
-    ['sounds-curated', CALM, 'Sons', { isMain: true }],
-    ['playlists', MASKS, 'Playlists', { isMain: true }],
-    ['scenes', MASKS, 'Cenas', { isMain: true }],
-    ['tension', MASKS, 'Tensão', { isMain: true }],
-    ['dossier', MASKS, 'Dossiê', { isMain: true }]
+    ['investigators', MASKS, 'Investigadores'],
+    ['sounds', MASKS, 'Sons'],
+    ['sounds-curated', CALM, 'Sons'],
+    ['playlists', MASKS, 'Playlists'],
+    ['scenes', MASKS, 'Cenas'],
+    ['tension', MASKS, 'Tensão'],
+    ['dossier', MASKS, 'Dossiê']
   ]) {
     await step(`prep ${state}`, async () => {
       await openSession(title, tab)
@@ -743,7 +763,7 @@ async function capturePrep() {
     await app.click('Cena Sequencial Passos no tempo')
     await app.click('Som do passo 1')
     await app.waitForText('Todos os tipos')
-    await shot('prep', 'modal-picker', { isMain: true })
+    await shot('prep', 'modal-picker')
     await app.pickSound('Telefonista de Arkham')
     await app.click('Adicionar passo')
     await app.click('Criar')
@@ -756,13 +776,13 @@ async function capturePrep() {
     await app.click('Cancelar')
     await app.click(`Editar ${CONTINUOUS[0]}`)
     await app.waitForText('Camadas de ambiente')
-    await shot('prep', 'modal-scene-continuous', { isMain: true })
+    await shot('prep', 'modal-scene-continuous')
   })
   await step('prep repertoire', async () => {
     await openSession(CALM, 'Sons')
     await app.click('Montar repertório')
     await app.waitForText('Repertório do Ao Vivo')
-    await shot('prep', 'modal-repertoire', { isMain: true })
+    await shot('prep', 'modal-repertoire')
   })
 }
 
@@ -774,7 +794,7 @@ async function captureLive() {
     await shot('live', state, options)
   })
 
-  await liveStep('calm', CALM, undefined, { isMain: true })
+  await liveStep('calm', CALM, undefined)
   await liveStep('level-3', CALM, () => app.click('Nível 3'))
   await liveStep('vacuum', CALM, async () => {
     await app.click('Vácuo')
@@ -794,7 +814,7 @@ async function captureLive() {
   })
   await liveStep('group-under-20', BROKEN)
   await liveStep('group-under-10', ABYSS)
-  await liveStep('bout', BOUT, undefined, { isMain: true })
+  await liveStep('bout', BOUT, undefined)
   await liveStep('scar', SCAR)
   await liveStep('paused', CALM, async () => {
     await app.click('Pausar')
@@ -810,16 +830,27 @@ async function captureLive() {
     await app.click(SCENES[0][0])
     await app.waitForText('2 de 4:')
   }
-  await liveStep('playing', CALM, play, { isMain: true })
+  await liveStep('playing', CALM, play)
   await liveStep('continuous', CALM, async () => {
     await app.click(CONTINUOUS[0])
     await app.waitForText('Ativa, 3 camadas')
-  }, { isMain: true })
+  })
+
+  await liveStep('scenes-together', CALM, async () => {
+    await app.click(CONTINUOUS[0])
+    await app.waitForText('Ativa, 3 camadas')
+    await app.click(SCENES[0][0])
+    await app.waitForText('2 de 4:')
+  })
+  await liveStep('loops-playing', CALM, async () => {
+    for (const at of [3, 5]) await app.evaluate((title) => document.querySelector(`.loop-button[title="${title}"]`).click(), SOUNDS[at][0])
+    await sleep(600)
+  }, { enter: async () => { if (await app.evaluate(() => innerWidth < 1200)) await app.click('Loops', '.deck-tabs') } })
 
   // The extra sounds are in every investigation, so they come last
   await seed(() => importSounds(EXTRA_SOUNDS))
-  await liveStep('full', FULL, undefined, { isMain: true })
-  await liveStep('full-playing', FULL, play, { isMain: true })
+  await liveStep('full', FULL, undefined)
+  await liveStep('full-playing', FULL, play)
   // Only a small window has one deck in sight at a time; the scenes are the one that opens
   for (const deck of ['Playlists', 'Loops']) {
     await step(`live deck ${deck.toLowerCase()}`, async () => {
@@ -880,7 +911,7 @@ async function captureTabletop() {
     await openSession(MASKS, 'Investigadores')
     await shot('prep', 'whisper-closed')
     await openRoom()
-    await shot('prep', 'whisper-room', { isMain: true })
+    await shot('prep', 'whisper-room')
     await shot('prep', 'whisper-sheets', { enter: () => find(`Sussurrar para ${listener}`) })
     await app.click(`Fone de ${listener}`)
     await shot('prep', 'whisper-qr')
@@ -892,7 +923,7 @@ async function captureTabletop() {
     await openSession(FULL, 'Ao Vivo')
     await app.waitForText('Vácuo')
     await openRoom()
-    await shot('live', 'whisper', { isMain: true })
+    await shot('live', 'whisper')
     await app.click('Sussurrar para Walter Gilman')
     await shot('live', 'whisper-menu')
     // Nothing answers in this window: the menu says that nothing played
@@ -911,7 +942,7 @@ async function captureTimeline() {
   await step('timeline full', async () => {
     await openSession(DIARY, 'Linha do tempo')
     await app.waitForText('Exportar tudo')
-    await shot('timeline', 'full', { isMain: true })
+    await shot('timeline', 'full')
     await shot('timeline', 'cursor', {
       enter: async () => {
         const box = await find('Ritmo da sessão')
@@ -945,7 +976,7 @@ async function captureTimeline() {
 }
 
 async function captureDatabaseError() {
-  if (!'database-error'.includes(only)) return
+  if (!isWanted('database-error')) return
   // A short and fixed folder: its path is in the message
   const folder = join(dir, 'broken')
   mkdirSync(folder)
@@ -975,6 +1006,7 @@ try {
   await captureEmpty()
   await seed(async () => {
     await importSounds(SOUNDS)
+    await giveCovers(app, COVERS.map(([sound, look]) => [soundIds[sound], look]))
     await createInvestigations(INVESTIGATIONS)
   })
   await captureInvestigations()
