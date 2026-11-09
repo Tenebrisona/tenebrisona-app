@@ -12,12 +12,16 @@ O original mede -13,2 LUFS com pico de +0,8 dBTP. O resultado fica perto de -18 
 
 # Sons do app
 
-A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. A lista, os autores e as licenças estão em `src/shared/native-recordings.ts`. Sem um arquivo, o app toca o sintetizador daquele slot.
+A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 36 stings do app, três para cada surto e para cada choque de Sanidade: `native/stingers/phobia_01.ogg`. Sem um arquivo, o app toca o sintetizador daquele slot.
 
-Elas também ficam fora do Git: a licença do Pixabay permite usar os sons dentro do app, mas não distribuir os arquivos soltos. `npm run dist:win` as inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
+- `src/shared/native-recordings.ts`: o volume e as fontes de cada slot.
+- `src/shared/app-stingers.ts`: os stings, com o volume de cada lista.
+- `src/shared/sound-sources.ts`: título, autor, licença e endereço de cada fonte. O que é CC BY aparece com link em Configurações → Créditos, e isso é exigência da licença.
 
-Os arquivos saem do pacote de áudio com `build.py`, guardado junto dele. Para trocar um:
+Os arquivos ficam fora do Git: as licenças do Pixabay e do Mixkit permitem usar os sons dentro do app, mas não distribuí-los soltos. `npm run dist:win` os inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
+
+Eles saem do pacote de áudio v4: `design_layers_v4.py` monta as camadas, `master_pack.py` masteriza e `contextual_validator.py --strict` confere. Para trocar um:
 
 - Ogg Vorbis a 48 kHz. O volume final é limitado por slot em `src/audio/native-sound-slots.ts`.
 - Um loop começa com uma cópia dos seus últimos 10 ms, que o app usa para emendar o fim no começo.
-- `push.tension_loop` e `madness.amnesia_void` têm uma entrada que toca uma vez. O ponto de volta é `loop_start`, em `native-recordings.ts`, e muda junto com o arquivo.
+- Se a fonte mudou, atualize as três tabelas acima.

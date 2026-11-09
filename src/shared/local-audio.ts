@@ -1,3 +1,5 @@
+import { isAppStingerId } from './app-stingers.js'
+import type { AppStingerId } from './app-stingers.js'
 import { isNativeSoundId } from './native-sounds.js'
 import type { NativeSoundId } from './native-sounds.js'
 
@@ -18,6 +20,7 @@ export const ASSET_SCHEME = 'tenebris-asset'
 const ASSET_HOST = 'asset'
 const COVER_HOST = 'cover'
 const NATIVE_HOST = 'native'
+const STINGER_HOST = 'stinger'
 /** Answers only if `hasMenuMusic` is true. */
 export const MENU_MUSIC_URL = `${ASSET_SCHEME}://theme/menu`
 
@@ -31,12 +34,19 @@ export function coverUrl(id: number, version: string): string {
   return `${ASSET_SCHEME}://${COVER_HOST}/${id}?v=${encodeURIComponent(version)}`
 }
 
-/** Answers only for the slots of `getNativeRecordings`. */
+/** This and the next one answer only for what is in the list of `getNativeRecordings`. */
 export const nativeRecordingUrl = (id: NativeSoundId): string => `${ASSET_SCHEME}://${NATIVE_HOST}/${id}`
 
 export function parseNativeRecordingUrl(url: string): NativeSoundId | null {
   const id = url.slice(`${ASSET_SCHEME}://${NATIVE_HOST}/`.length)
   return isNativeSoundId(id) && url === nativeRecordingUrl(id) ? id : null
+}
+
+export const appStingerUrl = (id: AppStingerId): string => `${ASSET_SCHEME}://${STINGER_HOST}/${id}`
+
+export function parseAppStingerUrl(url: string): AppStingerId | null {
+  const id = url.slice(`${ASSET_SCHEME}://${STINGER_HOST}/`.length)
+  return isAppStingerId(id) && url === appStingerUrl(id) ? id : null
 }
 
 export const parseAssetUrl = (url: string): number | null => parseId(url, ASSET_HOST)

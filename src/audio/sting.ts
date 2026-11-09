@@ -5,13 +5,12 @@ import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
 import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
-import { BOUT_SLOTS, SHOCK_SLOTS } from '../shared/psychological'
+import { POOL_SLOTS } from '../shared/psychological'
 import type { StingerPoolId } from '../shared/psychological'
 
 /** What the Keeper takes back or stops goes away at once. */
 export const CUT_SECONDS = 0.04
 
-const SLOTS = { ...BOUT_SLOTS, ...SHOCK_SLOTS }
 /** The end of a sound that is longer than its time. */
 const FADE_SECONDS = 1
 
@@ -31,10 +30,11 @@ export interface DrawnSting {
   file: DrawnStinger | null
 }
 
-/** The next file of a pool or, without one, a burst of its slot. Null when both are off. */
+/** The next file of a pool or, without one, a sting of the app or a burst of the slot. Null when they are off. */
 export function drawSting(poolId: StingerPoolId, { evenIfOff = false }: Pick<StingOptions, 'evenIfOff'> = {}): DrawnSting | null {
   const file = StingerPools.draw(poolId)
-  return file || evenIfOff || NativeSounds.config(SLOTS[poolId]).enabled ? { poolId, file } : null
+  if (file) return { poolId, file }
+  return evenIfOff || NativeSounds.config(POOL_SLOTS[poolId]).enabled ? { poolId, file: StingerPools.drawOfApp(poolId) } : null
 }
 
 export function playSting(poolId: StingerPoolId, to: AudioNode, options: StingOptions): SoundHandle | null {
@@ -44,7 +44,7 @@ export function playSting(poolId: StingerPoolId, to: AudioNode, options: StingOp
 
 export function playDrawnSting({ poolId, file }: DrawnSting, to: AudioNode, { seconds, onEnded, evenIfOff = false }: StingOptions): SoundHandle {
   if (file) return playStinger(file, to, onEnded)
-  const slot = SLOTS[poolId]
+  const slot = POOL_SLOTS[poolId]
   return limited(to, seconds, (input, onEnded) => NativeSounds.start(slot, input, { seconds, evenIfOff, onEnded }), onEnded)
 }
 
