@@ -1,0 +1,91 @@
+/*
+ * A capa de um som atrás do texto do botão dele, ou do título de uma ficha. A camada
+ * é absoluta e não recebe o cursor: com ou sem capa, o botão tem o mesmo tamanho.
+ * As medidas dos tokens deixam 4.5:1 até sobre uma imagem toda branca.
+ */
+:has(> .cover-backdrop) {
+  position: relative;
+  isolation: isolate;
+}
+
+.cover-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cover-backdrop > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: var(--cover-rest);
+  filter: var(--cover-tone);
+  transition: opacity var(--time-fast) var(--ease-out);
+}
+
+/* O véu. A sombra por dentro do botão, que é a borda dobrada de quem toca, fica por cima da imagem */
+.cover-backdrop,
+.cover-backdrop::after {
+  box-shadow: inherit;
+}
+
+.cover-backdrop::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--cover-veil);
+}
+
+:has(> .cover-backdrop) > :not(.cover-backdrop) {
+  position: relative;
+  z-index: 1;
+  text-shadow: var(--cover-text-shadow);
+}
+
+/* O andamento da cena fica entre a capa e o texto */
+:has(> .cover-backdrop) > .scene-progress {
+  position: absolute;
+}
+
+/* O texto de apoio sobe um tom: o osso apagado não tem contraste sobre uma imagem clara */
+button:has(> .cover-backdrop) :is(kbd, .sfx-mark, .sound-note, .strip-detail) {
+  color: var(--color-bone);
+}
+
+:is(button:is(:hover, :focus-visible), .deck:is(:hover, :focus-within) > .deck-heading) > .cover-backdrop > img {
+  opacity: 1;
+}
+
+/* Tocando: o véu esquenta, e o texto é do lampião ou do osso claro */
+button:is([aria-pressed='true'], .is-playing, .is-running) > .cover-backdrop > img {
+  opacity: var(--cover-on);
+}
+
+button:is([aria-pressed='true'], .is-playing, .is-running) > .cover-backdrop::after {
+  background: var(--cover-veil-on);
+}
+
+button:is([aria-pressed='true'], .is-playing):has(> .cover-backdrop) :is(kbd, .sfx-mark) {
+  color: inherit;
+}
+
+button:is([aria-pressed='true'], .is-playing, .is-running):has(> .cover-backdrop) .strip-detail,
+button.is-running:has(> .cover-backdrop) kbd {
+  color: var(--color-bone-bright);
+}
+
+/* No alto de uma ficha do Preparo, a capa vai até a moldura */
+.deck-heading > .cover-backdrop {
+  inset: calc(var(--space-3) * -1) calc(var(--space-4) * -1) calc(var(--space-2) * -1);
+  border-bottom: 1px solid var(--line);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+}
+
+:root[data-motion='reduced'] .cover-backdrop > img {
+  transition: none;
+}
