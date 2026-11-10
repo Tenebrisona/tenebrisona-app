@@ -169,7 +169,10 @@ test('the tentacle holds the seals without covering an icon, lights up at the on
     const box = canvas.getBoundingClientRect()
     const scale = canvas.width / box.width
     return [...document.querySelectorAll('.console-body')].map((seal) => {
-      const { x, y, width } = seal.getBoundingClientRect()
+      const { width } = seal.getBoundingClientRect()
+      // The seal moves with the arm inside of its place
+      const moved = seal.querySelector('.seal').getBoundingClientRect()
+      const [x, y] = [moved.x + (moved.width - width) / 2, moved.y + (moved.height - width) / 2]
       return points.map(([right, down]) => [...copy.getImageData((x + width / 2 * (1 + right) - box.x) * scale, (y + width / 2 * (1 + down) - box.y) * scale, 1, 1).data])
     })
   }, points)
@@ -178,6 +181,8 @@ test('the tentacle holds the seals without covering an icon, lights up at the on
   const alphas = (seals) => seals.map((points) => points.map((color) => color[3]))
 
   await moveTo(CENTER)
+  // It takes its time to come in, more so without a video card
+  await waitFor(async () => (await look([[0, -1.1]]))[3][0][3] > 200, 'the arm to reach the last seal', 60_000)
   await settle()
   const [first, second, third, last] = alphas(await look([...ICON, [0, 1], [0, -0.9], [0, -1.12]]))
   for (const seal of [first, second, third, last]) assert.deepEqual(seal.slice(0, ICON.length), [0, 0, 0, 0, 0])
