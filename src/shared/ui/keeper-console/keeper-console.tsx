@@ -2,10 +2,10 @@ import { useState } from 'react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useLocale } from '../../i18n/use-locale';
-import type { Mood, Scene } from '../abyss/scene';
+import type { Mood } from '../abyss/scene';
 import Seal from '../seal/seal';
+import ConsoleConstellation from './console-constellation';
 import ConsoleMorph from './console-morph';
-import ConsoleTentacle from './console-tentacle';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -24,8 +24,6 @@ export type ConsoleItemData = {
 };
 
 type KeeperConsoleProps = {
-  /** A cena do fundo: o tentáculo que segura os selos anda no relógio e na luz dela. */
-  scene: Scene;
   items: ConsoleItemData[];
   /** null no menu principal; nos módulos, o console vira uma barra de ícones. */
   activeId: string | null;
@@ -45,10 +43,10 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
   keys[(at + step + keys.length) % keys.length].focus();
 }
 
-export default function KeeperConsole({ scene, items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
+export default function KeeperConsole({ items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
   const locale = useLocale();
   const isMain = activeId === null;
-  // Só vale na tela em que foi apontado: na volta ao menu, um cursor parado não acende o tentáculo
+  // Só vale na tela em que foi apontado: na volta ao menu, um cursor parado não acende a constelação
   const [pointed, setPointed] = useState<{ id: string | null; screen: string | null }>({ id: null, screen: null });
   const at = isMain && pointed.screen === activeId ? items.findIndex(({ id }) => id === pointed.id) : -1;
 
@@ -70,6 +68,7 @@ export default function KeeperConsole({ scene, items, activeId, isReduced, onHig
   return (
     <ConsoleMorph isMain={isMain} isReduced={isReduced} label={t('home.console')} onKeyDown={moveFocus}>
       <span className="console-floor" data-morph="floor" aria-hidden="true" />
+      <ConsoleConstellation pointed={at === -1 ? null : at} aura={items[at]?.aura ?? null} />
       {items.map((item, index) => {
         const isAway = !isMain && item.isHomeOnly === true;
         // Selo e nome num corpo só: os dois encolhem e crescem juntos, e o botão nunca tem transform
@@ -113,7 +112,6 @@ export default function KeeperConsole({ scene, items, activeId, isReduced, onHig
           </button>
         );
       })}
-      <ConsoleTentacle scene={scene} isReduced={isReduced} pointed={at === -1 ? null : at} />
     </ConsoleMorph>
   );
 }

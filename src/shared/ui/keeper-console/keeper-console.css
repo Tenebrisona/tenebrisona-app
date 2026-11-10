@@ -1,4 +1,4 @@
-/* Um tentáculo da criatura do eclipse segura os selos sobre a cena: um é a porta de cada módulo.
+/* Os selos são as estrelas maiores de uma constelação sobre a cena, sem bandeja: um é a porta de cada módulo.
    No menu e na dock as partes são as mesmas, em outra escala (--k): é o que deixa console-morph.tsx
    levar cada uma de um lugar ao outro sem salto */
 .console-panel {
@@ -6,11 +6,11 @@
   --main-label: 1.5rem;
   --item-width: 11.5rem;
   --item-gap: clamp(0.25rem, 1.5vw, 2rem);
-  /* A fila dos quatro selos no menu. O tentáculo e o chão têm sempre esta medida, também apagados na dock */
+  /* A fila dos quatro selos no menu. A constelação e o chão têm sempre esta medida, também apagados na dock */
   --row: calc(4 * var(--item-width) + 3 * var(--item-gap));
   --pitch: calc(var(--item-width) + var(--item-gap));
-  /* Quanto o tentáculo ergue os selos que ele segura por baixo */
-  --lift: calc(var(--pitch) * 0.1);
+  /* Quanto os selos mais altos da constelação sobem */
+  --lift: calc(var(--pitch) * 0.14);
   --k: 1;
   --console-seal: calc(var(--main-seal) * var(--k));
 
@@ -36,7 +36,7 @@
 }
 
 .console-floor,
-.console-tentacle,
+.console-constellation,
 .console-body {
   transform-origin: 0 0;
 }
@@ -49,13 +49,8 @@
   transform: scale(calc(0.55 + 0.45 * var(--item-in))) rotate(calc((1 - var(--item-in)) * -70deg));
 }
 
-/* No menu, o selo se mexe com o braço a cada quadro (console-tentacle.tsx): numa camada dele, isso não o pinta de novo */
-.is-main .seal {
-  will-change: transform;
-}
-
 /* Um cursor parado sobre a tela que acabou de chegar ([data-still]) não aponta nada: vale em todo :hover daqui.
-   Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o que há atrás. O texto continua inteiro */
+   Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam as linhas. O texto continua inteiro */
 .is-main:has(.console-item:is(:hover:not(:where([data-still] *)), :focus-visible)) .console-item:not(:hover:not(:where([data-still] *)), :focus-visible) .seal {
   scale: 0.95;
   filter: brightness(0.68) saturate(0.8);
@@ -149,7 +144,7 @@
   gap: var(--item-gap);
 }
 
-/* O tentáculo passa por baixo do primeiro e do terceiro, que ele ergue, e por cima dos outros */
+/* Um sim, um não, mais alto: SEALS, em console-constellation.tsx */
 .is-main .console-item:is(:nth-of-type(1), :nth-of-type(3)) {
   margin-bottom: var(--lift);
 }
@@ -161,33 +156,127 @@
   left: calc(50% - var(--row) / 2 - 5rem);
   z-index: -1;
   width: calc(var(--row) + 10rem);
-  height: calc(1.75rem + var(--lift) + var(--main-seal) + var(--main-label) * 1.97);
+  height: calc(1.75rem + var(--lift) + var(--main-seal) + var(--main-label) * 1.5);
   background: radial-gradient(ellipse closest-side at 50% 58%, rgba(2, 5, 6, 0.72) 30%, rgba(2, 5, 6, 0.42) 66%, transparent);
   opacity: var(--console-item-0, 1);
   pointer-events: none;
 }
 
-/* O braço que segura os selos: uma tela só, na frente deles, da largura da janela para ele chegar da
-   borda. Onde ele passa por trás de um selo, o desenho é que tem um furo (console-tentacle.tsx).
-   Não encolhe com os selos: ele se apaga enquanto eles se soltam, e volta quando chegam */
-.console-tentacle {
+/* As linhas passam por trás dos selos. A constelação não encolhe com eles: ela se apaga enquanto eles
+   se soltam, e volta quando chegam. A caixa é um quadrado do tamanho da distância entre dois selos, e o
+   canto dela é o meio da fila, na altura do centro dos selos mais baixos */
+.console-constellation {
+  --aura: var(--aura-lantern);
+
   position: absolute;
-  top: calc(var(--main-seal) * -0.45);
-  left: calc(50% - 50vw);
-  z-index: 1;
-  width: 100vw;
-  height: calc(var(--main-seal) * 2.2 + var(--lift));
+  top: calc(var(--k) * (0.25rem + var(--main-seal) / 2 + var(--lift)));
+  left: 50%;
+  z-index: -1;
+  width: var(--pitch);
+  height: var(--pitch);
   pointer-events: none;
 }
 
-.console-tentacle canvas {
+.console-constellation.is-depths { --aura: var(--aura-depths); }
+.console-constellation.is-astral { --aura: var(--aura-astral); }
+.console-constellation.is-dusk { --aura: var(--aura-dusk); }
+
+.console-constellation svg {
   position: absolute;
   inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+}
+
+/* Na abertura, cada linha é traçada junto com o selo dela */
+.constellation-line {
+  stroke: color-mix(in srgb, var(--color-bone) 55%, var(--color-brass));
+  stroke-width: 0.6;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: calc(1 - var(--item-in));
+  opacity: calc(0.75 * min(1, var(--item-in) * 20));
+}
+
+.constellation-line.is-far {
+  opacity: calc(0.42 * min(1, var(--item-in) * 20));
+}
+
+/* A luz sai da estrela e corre até o selo. Ao sair, ela só se apaga */
+.constellation-light {
+  stroke: color-mix(in srgb, var(--aura) 80%, var(--color-bone-bright));
+  stroke-width: 0.95;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: 1.05;
+  opacity: 0;
+  transition: opacity 300ms ease-out, stroke-dashoffset 0s 300ms;
+}
+
+.constellation-light.is-lit {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition: opacity 120ms ease-out, stroke-dashoffset 480ms var(--ease-out);
+}
+
+/* Um ponto, quatro raios finos e um halo */
+.constellation-star,
+.constellation-star::before,
+.constellation-star::after {
+  position: absolute;
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.constellation-star {
+  --light: var(--color-bone-bright);
+
+  top: calc(var(--y) * var(--pitch) - 1.375rem);
+  left: calc(var(--x) * var(--pitch) - 1.375rem);
+  opacity: var(--item-in);
+  transform: scale(calc(var(--size) * var(--item-in)));
+  transition: scale 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.constellation-star::before,
+.constellation-star::after {
+  content: '';
+  inset: 0;
+  background:
+    radial-gradient(circle closest-side, var(--light) 7%, transparent 13%),
+    radial-gradient(ellipse 46% 3.5%, var(--light), transparent),
+    radial-gradient(ellipse 3.5% 46%, var(--light), transparent),
+    radial-gradient(circle closest-side, color-mix(in srgb, var(--light) 34%, transparent), transparent 62%);
+}
+
+.constellation-star::before {
+  animation: star-twinkle var(--beat) ease-in-out infinite alternate;
+}
+
+/* A mesma estrela, na cor do selo apontado */
+.constellation-star::after {
+  --light: color-mix(in srgb, var(--aura) 70%, var(--color-bone-bright));
+
+  opacity: 0;
+  transition: opacity 320ms ease-out;
+}
+
+.constellation-star.is-lit {
+  scale: 1.45;
+}
+
+.constellation-star.is-lit::after {
+  opacity: 1;
+}
+
+@keyframes star-twinkle {
+  from { opacity: 0.55; }
 }
 
 .is-main .console-item {
   width: var(--item-width);
-  height: calc(0.25rem + var(--console-seal) + var(--main-label) * 1.97);
+  height: calc(0.25rem + var(--console-seal) + var(--main-label) * 1.5);
   padding-top: 0.25rem;
 }
 
@@ -196,7 +285,7 @@
   top: 100%;
   left: 50%;
   translate: -50% 0;
-  margin-top: calc(var(--main-label) * var(--k) * 0.8);
+  margin-top: calc(var(--main-label) * var(--k) * 0.333);
   font-size: calc(var(--main-label) * var(--k));
   text-align: center;
   text-shadow: 0 1px 3px rgba(2, 5, 6, 0.95), 0 0 0.9em rgba(2, 5, 6, 0.9);
@@ -216,7 +305,7 @@
   color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
-/* Barra dos módulos: os mesmos selos, sem as runas. O tentáculo, o nome e o Sair estão ali, apagados */
+/* Barra dos módulos: os mesmos selos, sem as runas. A constelação, o nome e o Sair estão ali, apagados */
 .is-dock {
   /* 2.75rem, o tamanho dos selos pequenos */
   --k: calc(2.75 / 7.5);
@@ -224,9 +313,13 @@
   gap: 0.5rem;
 }
 
-.is-dock :is(.console-tentacle, .console-floor, .console-text, .is-away .console-body) {
+.is-dock :is(.console-constellation, .console-floor, .console-text, .is-away .console-body) {
   opacity: 0;
   visibility: hidden;
+}
+
+.is-dock .constellation-star::before {
+  animation-play-state: paused;
 }
 
 .is-dock .console-text {
@@ -319,12 +412,18 @@
   }
 }
 
-:root[data-motion='reduced'] .console-panel :is(.console-text, .console-label, .console-tooltip, .console-icon, .console-icon *) {
+:root[data-motion='reduced'] .console-panel :is(.constellation-light, .constellation-star, .console-text, .console-label, .console-tooltip, .console-icon, .console-icon *) {
   animation: none;
   transition: none;
 }
 
 /* Fora do :is(), que não aceita pseudoelementos */
+:root[data-motion='reduced'] .constellation-star::before,
+:root[data-motion='reduced'] .constellation-star::after {
+  animation: none;
+  transition: none;
+}
+
 :root[data-motion='reduced'] .console-item .console-icon::after {
   background-position: 130% 0;
   transition: none;
