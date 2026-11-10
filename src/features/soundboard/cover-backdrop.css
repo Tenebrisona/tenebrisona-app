@@ -57,7 +57,9 @@ button:has(> .cover-backdrop) :is(kbd, .sfx-mark, .sound-note, .strip-detail) {
   color: var(--color-bone);
 }
 
-:is(button:is(:hover, :focus-visible), .deck:is(:hover, :focus-within) > .deck-heading) > .cover-backdrop > img {
+/* Quem toca fica de fora: o véu quente só tem contraste com a imagem mais apagada */
+button:is(:hover, :focus-visible):not([aria-pressed='true'], .is-playing, .is-running) > .cover-backdrop > img,
+.deck:is(:hover, :focus-within) > .deck-heading > .cover-backdrop > img {
   opacity: 1;
 }
 

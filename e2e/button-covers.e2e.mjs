@@ -1,6 +1,6 @@
 /** The covers under the buttons of an investigation: which one, never in the way of the text, and never moving a button. */
 import assert from 'node:assert/strict'
-import { readdirSync, rmSync } from 'node:fs'
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -26,6 +26,14 @@ const setSize = async ([width, height]) => {
 const moveMouse = async (x, y) => {
   await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
   await sleep(300)
+}
+const DECK_BUTTONS = { Cenas: '.scene-button', Playlists: '.playlist-strip .strip-button', Loops: '.loop-button' }
+const hover = async (selector) => {
+  const { x, y } = await run((selector) => {
+    const { x, y, width, height } = document.querySelector(selector).getBoundingClientRect()
+    return { x: x + width / 2, y: y + height / 2 }
+  }, selector)
+  await moveMouse(x, y)
 }
 /** The id of the sound whose cover is under a button, or null. */
 const coverIn = (selector, text) => run((selector, text) => {
@@ -178,10 +186,11 @@ for (const size of SIZES) {
         const scrolls = [panel, ...document.querySelectorAll('.live-deck')]
           .filter((node) => node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight).map((node) => node.className)
         const withCovers = measure()
-        const layers = [...document.querySelectorAll('.cover-backdrop')]
-        layers.forEach((node) => { node.style.display = 'none' })
+        // Out of the page, not only hidden: the styles ask whether a button has one
+        const layers = [...document.querySelectorAll('.cover-backdrop')].map((node) => [node, node.parentElement])
+        layers.forEach(([node]) => node.remove())
         const without = measure()
-        layers.forEach((node) => { node.style.display = '' })
+        layers.forEach(([node, parent]) => parent.append(node))
         return { withCovers, without, scrolls }
       })
       assert.deepEqual(withCovers, without, deck)
@@ -197,13 +206,9 @@ for (const size of SIZES) {
       await openDeck(deck)
       await waitForImages()
       await assertReadable(`${deck} at rest`)
-      const selector = { Cenas: '.scene-button', Playlists: '.playlist-strip .strip-button', Loops: '.loop-button' }[deck]
+      const selector = DECK_BUTTONS[deck]
       for (const target of [selector, '.sfx-button']) {
-        const { x, y } = await run((target) => {
-          const { x, y, width, height } = document.querySelector(target).getBoundingClientRect()
-          return { x: x + width / 2, y: y + height / 2 }
-        }, target)
-        await moveMouse(x, y)
+        await hover(target)
         await assertReadable(`${target} under the cursor`)
       }
       await moveMouse(1, 1)
@@ -222,13 +227,23 @@ for (const size of SIZES) {
       await waitForImages()
       await sleep(300)
       await assertReadable(`${deck} playing`)
+      // The cursor stays on the button that was just clicked
+      for (const target of [`${DECK_BUTTONS[deck]}:is([aria-pressed='true'], .is-running):has(> .cover-backdrop)`, `.sfx-button.is-playing:has(> .cover-backdrop)`]) {
+        await hover(target)
+        await assertReadable(`${target} playing under the cursor`)
+      }
+      await moveMouse(1, 1)
       if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, `button-covers-${size[0]}-${deck}.png`))
     }
     await openDeck('Cenas')
-    // The progress is over the cover and under the name
+    // The progress is over the cover and under the name: with equal layers, the last in the page is on top
     assert.ok(await run(() => {
-      const [progress, cover, text] = ['.scene-progress', '.cover-backdrop', '.strip-name'].map((part) => Number(getComputedStyle(document.querySelector(`.scene-button.is-running:has(.scene-progress) ${part}`)).zIndex))
-      return progress > cover && text >= progress
+      const [progress, cover, text] = ['.scene-progress', '.cover-backdrop', '.strip-name'].map((part) => document.querySelector(`.scene-button.is-running:has(.scene-progress) ${part}`))
+      const over = (a, b) => {
+        const [above, below] = [a, b].map((node) => Number(getComputedStyle(node).zIndex))
+        return above > below || (above === below && Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING))
+      }
+      return over(progress, cover) && over(text, progress)
     }))
     await app.click('Parar tudo')
     await waitFor(() => run(() => !document.querySelector('.is-running, .playlist-strip [aria-pressed=true]')), 'the silence')
@@ -251,14 +266,29 @@ test('Preparo has the covers in the sounds, and at the top of the cards, as read
   }
 })
 
-test('an image that is gone leaves the plain button, without a broken picture', async () => {
+test('an image that is gone leaves the plain button in its place, and the next one is shown', async () => {
   await app.click('Ao Vivo', '.session-modes')
   await waitForImages()
-  const folder = join(dir, 'data', 'covers')
-  for (const file of readdirSync(folder)) rmSync(join(folder, file))
-  await run(async (id) => {
+  const setFile = (file) => run(async (id, file) => {
     const { useAudioStore } = await import('/src/state/audio.store.ts')
-    useAudioStore.setState(({ assets }) => ({ assets: assets.map((asset) => (asset.id === id ? { ...asset, cover_file: 'gone.png' } : asset)) }))
-  }, ids[DOOR])
+    const before = useAudioStore.getState().assets.find((asset) => asset.id === id).cover_file
+    useAudioStore.setState(({ assets }) => ({ assets: assets.map((asset) => (asset.id === id ? { ...asset, cover_file: file } : asset)) }))
+    return before
+  }, ids[DOOR], file)
+  const measure = () => run(() => [...document.querySelectorAll('.sfx-button')].map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return [node.title, x, y, width, height].join(' ')
+  }))
+  const places = await measure()
+  const folder = join(dir, 'data', 'covers')
+  const files = readdirSync(folder).map((file) => [file, readFileSync(join(folder, file))])
+  for (const [file] of files) rmSync(join(folder, file))
+  const good = await setFile('gone.png')
   await waitFor(async () => (await coverIn('.sfx-button', 'Porta')) === null, 'the image to leave')
+  assert.deepEqual(await measure(), places)
+  for (const [file, bytes] of files) writeFileSync(join(folder, file), bytes)
+  await setFile(good)
+  await waitFor(async () => (await coverIn('.sfx-button', 'Porta')) === ids[DOOR], 'the new image')
+  await waitForImages()
+  assert.deepEqual(await measure(), places)
 })
