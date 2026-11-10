@@ -14,6 +14,7 @@
 - Table output and Keeper's headphones on different devices, with separate volumes and without the Keeper's own voice coming back, plus a choice of microphone.
 - Table Headphones: each player reads a QR code with their phone and is the only one to hear the bouts and whispers of their investigator. It works with the screen off. If the phone drops, the sound goes back to the table.
 - Integration with Foundry VTT (CoC7) and other virtual tabletops on this computer: Sanity, pushed rolls, tension, combat and scenes reach the app like a click of the Keeper.
+- Sound covers behind the buttons of effects, loops, playlists and scenes, in Prep and Live.
 
 ### Liber Azathoth
 - Sound library with cut, volume, tags, BPM and key; the original files never change.
