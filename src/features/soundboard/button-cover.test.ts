@@ -87,6 +87,10 @@ describe('sceneCover, sequential', () => {
     expect(sceneCover(scene, ASSETS, [])).toEqual(rain)
   })
 
+  it('skips a sound that the scene only stops', () => {
+    expect(sceneCover(sequential([{ delay_ms: 0, kind: 'loop_stop', asset_id: RAIN }, { delay_ms: 0, kind: 'effect', asset_id: THUNDER }]), ASSETS, [])).toEqual(thunder)
+  })
+
   it('is nothing without a sound, or without an image', () => {
     expect(sceneCover(sequential([]), ASSETS, [])).toBeNull()
     expect(sceneCover(sequential([{ delay_ms: 0, kind: 'vacuum_on' }, { delay_ms: 0, kind: 'effect', asset_id: PLAIN }]), ASSETS, [])).toBeNull()
