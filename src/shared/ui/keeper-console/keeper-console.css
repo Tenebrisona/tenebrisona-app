@@ -144,7 +144,7 @@
   gap: var(--item-gap);
 }
 
-/* Um sim, um não, mais alto: SEALS, em console-constellation.tsx */
+/* Um sim, um não, mais alto: SEALS, em constellation.ts */
 .is-main .console-item:is(:nth-of-type(1), :nth-of-type(3)) {
   margin-bottom: var(--lift);
 }
@@ -164,7 +164,8 @@
 
 /* As linhas passam por trás dos selos. A constelação não encolhe com eles: ela se apaga enquanto eles
    se soltam, e volta quando chegam. A caixa é um quadrado do tamanho da distância entre dois selos, e o
-   canto dela é o meio da fila, na altura do centro dos selos mais baixos */
+   canto dela é o meio da fila, na altura do centro dos selos mais baixos. As linhas e as estrelas se
+   movem a cada quadro (console-constellation.tsx) */
 .console-constellation {
   --aura: var(--aura-lantern);
 
@@ -189,6 +190,7 @@
   overflow: visible;
   fill: none;
   stroke-linecap: round;
+  will-change: transform;
 }
 
 /* Na abertura, cada linha é traçada junto com o selo dela */
@@ -220,38 +222,52 @@
   transition: opacity 120ms ease-out, stroke-dashoffset 480ms var(--ease-out);
 }
 
-/* Um ponto, quatro raios finos e um halo */
+/* Um ponto, quatro raios finos e um halo. Os raios de uma estrela de tamanho 1 vão a 7 centésimos da
+   distância entre os selos, e a 8,5 com ela acesa: as linhas param em 9 (STAR_GAP, em constellation.ts) */
 .constellation-star,
 .constellation-star::before,
-.constellation-star::after {
+.constellation-star::after,
+.constellation-flare {
   position: absolute;
-  width: 2.75rem;
-  height: 2.75rem;
+  width: calc(var(--pitch) * 0.15);
+  height: calc(var(--pitch) * 0.15);
 }
 
 .constellation-star {
   --light: var(--color-bone-bright);
 
-  top: calc(var(--y) * var(--pitch) - 1.375rem);
-  left: calc(var(--x) * var(--pitch) - 1.375rem);
+  top: calc(var(--pitch) * -0.075);
+  left: calc(var(--pitch) * -0.075);
   opacity: var(--item-in);
   transform: scale(calc(var(--size) * var(--item-in)));
   transition: scale 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  will-change: translate;
 }
 
 .constellation-star::before,
 .constellation-star::after {
   content: '';
+}
+
+.constellation-star::before,
+.constellation-star::after,
+.constellation-flare {
   inset: 0;
   background:
-    radial-gradient(circle closest-side, var(--light) 7%, transparent 13%),
-    radial-gradient(ellipse 46% 3.5%, var(--light), transparent),
-    radial-gradient(ellipse 3.5% 46%, var(--light), transparent),
-    radial-gradient(circle closest-side, color-mix(in srgb, var(--light) 34%, transparent), transparent 62%);
+    radial-gradient(circle closest-side, var(--light) 11%, transparent 19%),
+    radial-gradient(ellipse 47% 5%, var(--light), transparent),
+    radial-gradient(ellipse 5% 47%, var(--light), transparent),
+    radial-gradient(circle closest-side, color-mix(in srgb, var(--light) 38%, transparent), transparent 80%);
 }
 
 .constellation-star::before {
   animation: star-twinkle var(--beat) ease-in-out infinite alternate;
+}
+
+/* A luz que passa: a mesma estrela por cima, mais forte */
+.constellation-flare {
+  scale: 1.2;
+  opacity: 0;
 }
 
 /* A mesma estrela, na cor do selo apontado */
@@ -263,11 +279,35 @@
 }
 
 .constellation-star.is-lit {
-  scale: 1.45;
+  scale: 1.2;
 }
 
 .constellation-star.is-lit::after {
   opacity: 1;
+}
+
+/* Um risco curto de luz que corre pela linha. Com um selo apontado, só a luz dele conta */
+.constellation-path {
+  position: absolute;
+  inset: 0;
+  transition: opacity 300ms ease-out;
+}
+
+.is-pointed .constellation-path {
+  opacity: 0;
+}
+
+.constellation-spark {
+  position: absolute;
+  top: -1.5px;
+  left: calc(var(--pitch) * -0.13);
+  width: calc(var(--pitch) * 0.14);
+  height: 3px;
+  border-radius: 50%;
+  background: linear-gradient(to right, transparent, var(--color-bone-bright) 92%);
+  opacity: 0;
+  transform-origin: 93% 50%;
+  will-change: translate, opacity;
 }
 
 @keyframes star-twinkle {
