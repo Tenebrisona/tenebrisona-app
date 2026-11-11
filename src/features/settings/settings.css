@@ -6,7 +6,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5) clamp(var(--space-6), 5vw, 4rem);
+  /* A última coluna é a mais alta, e o que sobra dela não abre um vão entre as duas primeiras partes */
+  grid-template-rows: auto 1fr;
   margin-top: var(--space-4);
+}
+
+.settings-choices:last-child {
+  grid-row: 1 / span 2;
+  grid-column: 2;
 }
 
 .settings-choices {
@@ -355,4 +362,20 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
+}
+
+/* Com largura, as três partes ficam lado a lado, e quase tudo se vê sem rolar */
+@media (min-width: 100rem) {
+  .feature-settings {
+    max-width: none;
+  }
+
+  .settings-columns {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .settings-choices:last-child {
+    grid-row: auto;
+    grid-column: auto;
+  }
 }

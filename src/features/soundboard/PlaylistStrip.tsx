@@ -1,6 +1,8 @@
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import type { Playlist } from '../../shared/types/investigation.types'
+import { playlistCover } from './button-cover'
+import CoverBackdrop from './CoverBackdrop'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -13,13 +15,15 @@ export default function PlaylistStrip({ playlists }: { playlists: readonly Playl
 
   return (
     <section className="playlist-strip" aria-label={t('sounds.playlists')}>
-      {playlists.map((playlist) => toPlayable(playlist, assets)).map(({ id, name, tracks }) => {
+      {playlists.map((playlist) => {
+        const { id, name, tracks } = toPlayable(playlist, assets)
         const current = playback?.playlistId === id ? playback : null
         return (
           <button key={id} type="button" className="strip-button" aria-pressed={current !== null} title={current ? t('sounds.playlistNow', { name, index: current.index + 1, total: tracks.length, title: current.asset.title }) : tn('sounds.playlistTracks', tracks.length, { name })} onClick={() => togglePlaylist(id)}>
             {current ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
             <span className="strip-name">{name}</span>
             {current && <span className="strip-detail">{t('sounds.trackNow', { index: current.index + 1, total: tracks.length, title: current.asset.title })}</span>}
+            <CoverBackdrop cover={playlistCover(playlist, assets, current?.asset.id ?? null)} />
           </button>
         )
       })}

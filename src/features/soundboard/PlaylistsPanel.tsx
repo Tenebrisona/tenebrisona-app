@@ -9,6 +9,8 @@ import { harmonyLabel } from '../../shared/harmony'
 import { formatDuration } from '../../shared/format-time'
 import { missingFileMessage } from '../../shared/missing-file'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
+import { playlistCover } from './button-cover'
+import CoverBackdrop from './CoverBackdrop'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import PlaylistFormModal from './PlaylistFormModal'
@@ -80,7 +82,7 @@ export default function PlaylistsPanel() {
           {addPlaylistButton}
         </div>
       )}
-      <ul className="deck-list">
+      <ul className="deck-list is-playlists">
         {playlists.map((playlist, index) => (
           <PlaylistCard
             key={playlist.id}
@@ -162,6 +164,7 @@ function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow,
       <div className="deck-heading">
         <h3>{name}</h3>
         <MoveButtons name={name} index={place} count={count} onMove={onMove} />
+        <CoverBackdrop cover={playlistCover(playlist, assets, current?.asset.id ?? null)} />
       </div>
       <p className="deck-facts">
         <span className="hint">{t(mode === 'loop' ? 'sounds.restartsAtEnd' : 'sounds.playsOnce')}</span>

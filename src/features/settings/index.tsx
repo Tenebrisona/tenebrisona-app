@@ -31,6 +31,8 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
           <SoundSettings hasMenuMusic={hasMenuMusic} />
           <DeviceSettings />
           <VoiceDuckingSettings />
+        </div>
+        <div className="settings-choices">
           <LibrarySettings />
           <CoverKeySettings />
           <LanguageSettings />
