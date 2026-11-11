@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+import { COVER_LOOKS, giveCovers } from './sample-covers.mjs'
 
 const LOOPS = ['Violoncelo no casarão', 'Valsa para um defunto, pela Orquestra do Hotel Gilman House', 'Cântico dos Profundos', 'Chuva sobre o telhado', 'Vento no sótão', 'Porto de Innsmouth ao amanhecer']
 const EFFECTS = ['Tiro', 'Porta rangendo', 'Grito', 'Passos', 'Trovão', 'Vidro quebrando', 'Relógio de pêndulo do corredor batendo a meia-noite', 'Telefone', 'Latido', 'Sino da igreja',
@@ -12,7 +13,7 @@ const EFFECTS = ['Tiro', 'Porta rangendo', 'Grito', 'Passos', 'Trovão', 'Vidro 
 const PEOPLE = [['Walter Gilman', 90], ['Frank Elwood', 80], ['Joana Prado de Albuquerque e Vasconcelos', 70], ['Padre Iwanicki', 60], ['Joe Mazurewicz', 66], ['Prof. Upham', 49]]
 const SCENES = ['A porta do porão', 'O ritual começa quando a última vela se apaga', 'Queda no abismo', 'Brown Jenkin', 'Sinos', 'Emboscada']
 const PLAYLISTS = ['Viagem a Innsmouth', 'Noite de tempestade na velha casa', 'Universidade Miskatonic', 'Epílogo']
-const SIZES = [[800, 600], [1280, 720]]
+const SIZES = [[800, 600], [1280, 720], [1920, 1080]]
 const MIN_TARGET = 44
 
 let dir, vite, app, refuseSettings
@@ -94,7 +95,7 @@ ipcMain.handle = (channel, listener) => handle(channel, channel !== 'settings:up
 })
 `)
   app = await launchApp(join(dir, 'data'), { preload })
-  await app.evaluate(async (dir, loops, effects, people, scenes, playlists) => {
+  const covered = await app.evaluate(async (dir, loops, effects, people, scenes, playlists) => {
     const ids = []
     for (const [i, title] of [...loops, ...effects].entries()) {
       const type = i < 3 ? 'music' : i < loops.length ? 'ambience' : 'sfx'
@@ -114,7 +115,10 @@ ipcMain.handle = (channel, listener) => handle(channel, channel !== 'settings:up
       await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[0], position: 0 })
       await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[3], position: 1 })
     }
+    return ids.filter((_, i) => i % 3 !== 2)
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS, PEOPLE, SCENES, PLAYLISTS)
+  // What is measured below holds with covers and without them
+  await giveCovers(app, covered.map((id, i) => [id, COVER_LOOKS[i % COVER_LOOKS.length]]))
   await app.reload()
   await app.click('Investigações')
   await app.click('Abrir Os Sonhos na Casa da Bruxa')
@@ -465,7 +469,7 @@ test('Preparo never gets wider than the window, even with long titles', async ()
     const { assets, updateAsset } = useAudioStore.getState()
     updateAsset(assets.find(({ type }) => type === 'music').id, { title: 'Gravação de campo '.repeat(6) + 'semespaços'.repeat(6) })
   })
-  for (const [width, height] of [...SIZES, [1920, 1080]]) {
+  for (const [width, height] of SIZES) {
     await setSize(width, height)
     for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê']) {
       await app.click(tab, '.session-tabs')

@@ -10,7 +10,7 @@ export const shortcuts = {
   pushSuccess: 'Successful roll, while R is held',
   pushFail: 'Failed roll, while R is held',
   effects: 'Play one of the first nine effects in sight',
-  scenes: 'Start or cancel one of the first eight scenes',
+  scenes: 'Start or cancel one of the first nine scenes',
   cancelScene: 'Cancel the running scene',
   undoLoss: 'Undo the last Sanity loss, in Live and on the Investigators tab',
   nextTrack: 'Next track of the playlist',

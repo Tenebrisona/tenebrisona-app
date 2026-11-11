@@ -22,6 +22,11 @@
   list-style: none;
 }
 
+/* Os títulos das faixas dividem a linha com três botões */
+.deck-list.is-playlists {
+  grid-template-columns: repeat(auto-fill, minmax(min(24rem, 100%), 1fr));
+}
+
 /* Sem a coluna explícita, o maior título da lista de sons alarga a ficha */
 .deck {
   display: grid;
@@ -257,6 +262,7 @@
 
 .scene-range input {
   flex: 1;
+  height: 2.5rem;
   min-width: 0;
 }
 
@@ -352,10 +358,13 @@
   gap: var(--space-2);
 }
 
+/* A barra de rolagem fica na folga da estação, e o fim de todas as fileiras coincide */
 .live-deck {
   min-width: 0;
   max-height: 5.75rem;
+  margin-right: calc(var(--space-2) * -1);
   overflow-y: auto;
+  scrollbar-gutter: stable;
 }
 
 /* Por cima dos painéis, sem ocupar lugar: nenhum botão sai de baixo do cursor */
@@ -382,10 +391,10 @@
   flex: 1 1 0;
   align-items: center;
   justify-content: center;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
   min-height: 2.75rem;
-  padding: 0 var(--space-1);
+  padding: 0 2px;
   font-size: var(--text-s);
   white-space: nowrap;
 }
@@ -446,11 +455,11 @@
   -webkit-line-clamp: 2;
 }
 
-.strip-name:nth-last-child(1 of span) {
+.strip-name:nth-last-child(1 of .strip-name, .strip-detail) {
   grid-row: 1 / 3;
 }
 
-.strip-name:not(:nth-last-child(1 of span)),
+.strip-name:not(:nth-last-child(1 of .strip-name, .strip-detail)),
 .strip-detail {
   display: block;
   overflow: hidden;
@@ -477,7 +486,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
-.scene-button > :not(.scene-progress) {
+.scene-button > :not(.scene-progress, .cover-backdrop) {
   position: relative;
 }
 
@@ -529,6 +538,11 @@
     height: 8.75rem;
   }
 
+  .scene-button {
+    column-gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+
   /* Um só painel não tem abas, e nenhum não toma lugar */
   .live-decks[data-count='0'] {
     height: 0;
@@ -536,6 +550,7 @@
 
   .live-deck {
     max-height: none;
+    margin-right: calc(var(--space-1) * -1);
   }
 
   .live-decks[data-open='scenes'] > .live-deck:not(.is-scenes),

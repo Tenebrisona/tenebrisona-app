@@ -30,7 +30,7 @@ export default function LoadoutBar({ onOpenLibrary }: { onOpenLibrary?: () => vo
       setHasFailed(true)
     }
   }
-  const hint = scope === 'collection' && !linked ? t('loadout.hint_noCollection') : t(`loadout.hint_${scope}`)
+  const isWithoutCollection = scope === 'collection' && !linked
 
   return (
     <div className="loadout-bar">
@@ -55,7 +55,7 @@ export default function LoadoutBar({ onOpenLibrary }: { onOpenLibrary?: () => vo
         <PiListChecksFill aria-hidden="true" />{t('loadout.build')} <span className="numeric">{assetIds.length}</span>
       </button>
       <div className="loadout-hint">
-        <p className="hint">{hint}</p>
+        <p className={`hint ${isWithoutCollection ? 'is-needed' : ''}`}>{t(isWithoutCollection ? 'loadout.hint_noCollection' : `loadout.hint_${scope}`)}</p>
         {onOpenLibrary && <button type="button" className="loadout-library" title={t('session.libraryHint')} onClick={onOpenLibrary}>{t('session.openLibrary')}</button>}
       </div>
       {hasFailed && <p className="message is-error" role="alert">{t('loadout.saveFailed')}</p>}

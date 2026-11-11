@@ -7,7 +7,7 @@ export const shortcuts = {
   pushSuccess: 'Sucesso na rolagem, enquanto R está segurado',
   pushFail: 'Falha na rolagem, enquanto R está segurado',
   effects: 'Tocar um dos nove primeiros efeitos à vista',
-  scenes: 'Iniciar ou cancelar uma das oito primeiras cenas',
+  scenes: 'Iniciar ou cancelar uma das nove primeiras cenas',
   cancelScene: 'Cancelar a cena em curso',
   undoLoss: 'Desfazer a última perda de Sanidade, no Ao Vivo e na aba Investigadores',
   nextTrack: 'Próxima faixa da playlist',
