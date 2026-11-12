@@ -1,4 +1,4 @@
-import { assetUrl } from '../../shared/local-audio'
+import { assetUrl, seekIndexUrl } from '../../shared/local-audio'
 import { drawStretches } from './draw-stretches'
 import type { OpenedFile, Stretch, WorkerReply, WorkerRequest } from './protocol'
 
@@ -22,6 +22,7 @@ export class FileScan {
   private drawing: (Waiting & { onPeaks: (peaks: Float32Array, progress: number) => void }) | null = null
   private playing: { id: number; onChunk: (chunk: Chunk) => void; onEnd: () => void; onError: () => void } | null = null
   private streams = 0
+  private id = 0
   /** Null until it is open. */
   private opened: OpenedFile | null = null
   private readonly stretches = new Map<number, Waiting>()
@@ -34,11 +35,12 @@ export class FileScan {
     this.worker.onerror = (event) => this.fail(new Error(event.message || 'The worker that reads files did not load'))
   }
 
-  /** Finds the duration by reading the file. Rejects when it has no audio this can read. */
+  /** Finds the duration by reading the file, which for an MP3 or an AAC is only done the first time. Rejects when it has no audio this can read. */
   open(id: number, onProgress: (progress: number) => void = () => {}): Promise<number> {
     return new Promise((resolve, reject) => {
+      this.id = id
       this.opening = { resolve, reject, onProgress }
-      this.send({ type: 'open', url: assetUrl(id) })
+      this.send({ type: 'open', url: assetUrl(id), seekIndexUrl: seekIndexUrl(id) })
     })
   }
 
@@ -102,6 +104,7 @@ export class FileScan {
     if (reply.type === 'reading') this.opening?.onProgress(reply.progress)
     else if (reply.type === 'opened') {
       this.opened = reply
+      if (reply.newIndex) window.api.saveSeekIndex(this.id, reply.newIndex).catch((error) => console.warn('[FileScan]', error))
       this.opening?.resolve(reply.duration as never)
       this.opening = null
     } else if (reply.type === 'peaks') {

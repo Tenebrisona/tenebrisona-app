@@ -13,7 +13,7 @@ export interface Stretch {
 
 /** Messages between the editor and the worker that reads its file. */
 export type WorkerRequest =
-  | { type: 'open'; url: string }
+  | { type: 'open'; url: string; seekIndexUrl: string }
   | { type: 'peaks'; count: number }
   | { type: 'stretch'; id: number; from: number; to: number }
   | { type: 'play'; id: number; from: number; end: number; ahead: number }
@@ -22,7 +22,8 @@ export type WorkerRequest =
 
 export type WorkerReply =
   | { type: 'reading'; progress: number }
-  | ({ type: 'opened' } & OpenedFile)
+  /** `newIndex` is only there after a file was read whole, to be kept. */
+  | ({ type: 'opened'; newIndex: ArrayBuffer | null } & OpenedFile)
   | { type: 'peaks'; peaks: Float32Array<ArrayBuffer>; progress: number }
   /** Null when it could not be read. */
   | { type: 'stretch'; id: number; stretch: Stretch | null }

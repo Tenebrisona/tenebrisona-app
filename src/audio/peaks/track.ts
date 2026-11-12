@@ -1,3 +1,4 @@
+import type { SeekIndex } from '../../shared/seek-index'
 import type { Reader } from './reader'
 
 export interface Packet {
@@ -13,6 +14,8 @@ export interface Track {
   channels: number
   /** What the decoder needs, or how to read the samples when they are not compressed. */
   codec: AudioDecoderConfig | { pcm: (data: Uint8Array) => Float32Array[] }
+  /** What opens the same file again without reading it, for the formats that need to be read whole the first time. */
+  seekIndex?: SeekIndex
   /** Packets in order, starting a little before `from`. */
   packets(from: number): AsyncGenerator<Packet>
   /**

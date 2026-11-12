@@ -49,6 +49,12 @@ export function asOptionalText(value: unknown, name: string, maxLength = 200): s
   return text
 }
 
+/** Raw bytes, up to `max` of them. */
+export function asBytes(value: unknown, name: string, max: number): ArrayBuffer {
+  if (!(value instanceof ArrayBuffer) || value.byteLength > max) throw new TypeError(`${name} must be up to ${max} bytes`)
+  return value
+}
+
 export function asBoolean(value: unknown, name: string): boolean {
   if (typeof value !== 'boolean') throw new TypeError(`${name} must be true or false`)
   return value
