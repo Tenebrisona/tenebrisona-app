@@ -396,6 +396,56 @@ describe('version 18, over a full database of version 17', () => {
   })
 })
 
+describe('version 19, over a full database of version 18', () => {
+  let db: Database.Database
+  beforeEach(() => {
+    db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 18)
+    db.exec(`
+      INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign');
+      INSERT INTO assets (id, title, type) VALUES (1, 'Valsa', 'music'), (2, 'Chuva', 'ambience'), (3, 'Porta', 'sfx'), (4, 'Coral', 'music');
+      INSERT INTO scenes (id, investigation_id, name, kind, music_mode, music_asset_id, music_volume, mythos_level, crossfade_ms, position) VALUES
+        (1, 1, 'Cais', 'continuous', 'track', 1, 0.6, 2, 4000, 0), (2, 1, 'Passos', 'sequential', 'keep', NULL, 1, NULL, 2500, 1);
+      INSERT INTO scene_steps (scene_id, position, kind, asset_id) VALUES (2, 0, 'effect', 3);
+      INSERT INTO scene_ambience_layers (scene_id, asset_id, volume, enabled, position) VALUES (1, 2, 0.4, 0, 0);
+      INSERT INTO scene_stings (scene_id, asset_id, volume, position) VALUES (1, 3, 0.7, 0);
+    `)
+  })
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
+
+  it('keeps every scene as it was, heard at every level and without stems', () => {
+    const tables = ['scenes', 'scene_steps', 'scene_ambience_layers', 'scene_stings']
+    const before = tables.map(rows)
+    runMigrations(db, 19)
+    expect(tables.map(rows)).toMatchObject(before)
+    for (const scene of rows('scenes')) expect(scene).toMatchObject({ use_music_stems: 0, replaces_mythos_layers: 0, sting_mythos_scale: 0 })
+    for (const table of ['scene_ambience_layers', 'scene_stings']) expect(rows(table), table).toMatchObject([{ levels_mask: 7 }])
+    expect(rows('scene_music_stems')).toEqual([])
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  it('refuses a sound without a level, and the same stem twice', () => {
+    runMigrations(db)
+    db.exec('INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (1, 1)')
+    expect(rows('scene_music_stems')).toMatchObject([{ volume: 1, enabled: 1, levels_mask: 7, position: 0 }])
+    for (const table of ['scene_ambience_layers', 'scene_stings', 'scene_music_stems']) {
+      for (const mask of [0, 8]) expect(() => db.exec(`UPDATE ${table} SET levels_mask = ${mask}`), `${table} ${mask}`).toThrow('CHECK')
+    }
+    for (const column of ['use_music_stems', 'replaces_mythos_layers', 'sting_mythos_scale']) expect(() => db.exec(`UPDATE scenes SET ${column} = 2`), column).toThrow('CHECK')
+    expect(() => db.exec('INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (1, 1)')).toThrow('UNIQUE')
+  })
+
+  it('lets go of a stem with its sound, and of all of them with the scene', () => {
+    runMigrations(db)
+    db.exec('INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (1, 1), (1, 4); DELETE FROM assets WHERE id = 1')
+    expect(rows('scene_music_stems')).toMatchObject([{ asset_id: 4 }])
+    db.exec('DELETE FROM scenes WHERE id = 1')
+    expect(rows('scene_music_stems')).toEqual([])
+    expect(rows('scenes')).toHaveLength(1)
+  })
+})
+
 it('gives a slot back when its sound is removed, and drops the credit with it', () => {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')

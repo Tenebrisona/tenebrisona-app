@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { SceneRepo } from '../../services/db/repositories/scene.repo.js'
 import {
-  SCENE_CROSSFADE_MS, SCENE_KINDS, SCENE_MAX_DELAY_MS, SCENE_MAX_LAYERS, SCENE_MAX_STEPS, SCENE_MAX_STINGS, SCENE_MUSIC_MODES, SCENE_NOTES_MAX_LENGTH,
+  ALL_MYTHOS_MASK, SCENE_CROSSFADE_MS, SCENE_KINDS, SCENE_MAX_DELAY_MS, SCENE_MAX_LAYERS, SCENE_MAX_STEMS, SCENE_MAX_STEPS, SCENE_MAX_STINGS, SCENE_MUSIC_MODES, SCENE_NOTES_MAX_LENGTH,
   SCENE_STEP_KINDS, STING_INTERVAL_S
 } from '../../../src/shared/types/investigation.types.js'
 import type { SceneLayer, SceneStep } from '../../../src/shared/types/investigation.types.js'
@@ -31,16 +31,25 @@ function asLayers(value: unknown, name: string, max: number): SceneLayer[] {
   if (!Array.isArray(value) || value.length > max) throw new TypeError(`${name} must be a list with up to ${max} sounds`)
   const layers = value.map((item): SceneLayer => {
     const data = asRecord(item, name)
-    return { asset_id: asId(data.asset_id, 'asset_id'), volume: asNumber(data.volume, 'volume', 0, 1), enabled: asFlag(data.enabled, 'enabled') }
+    return {
+      asset_id: asId(data.asset_id, 'asset_id'),
+      volume: asNumber(data.volume, 'volume', 0, 1),
+      enabled: asFlag(data.enabled, 'enabled'),
+      levels_mask: data.levels_mask === undefined ? ALL_MYTHOS_MASK : asInteger(data.levels_mask, 'levels_mask', 1, ALL_MYTHOS_MASK)
+    }
   })
   if (new Set(layers.map(({ asset_id }) => asset_id)).size !== layers.length) throw new TypeError(`${name} must not repeat a sound`)
   return layers
 }
 
+/** Left out, it is off: a scene made before it existed is the same as ever. */
+const asOption = (value: unknown, name: string) => (value === undefined ? 0 : asFlag(value, name))
+
 function parseContinuous(data: Record<string, unknown>, investigationId: number): Omit<Extract<SceneData, { kind: 'continuous' }>, 'name'> {
   const music_mode = asOneOf(data.music_mode, 'music_mode', SCENE_MUSIC_MODES)
   const { min, max } = STING_INTERVAL_S
   const sting_min_interval_s = asNumber(data.sting_min_interval_s, 'sting_min_interval_s', min, max)
+  const use_music_stems = asOption(data.use_music_stems, 'use_music_stems')
   // Null when what it played is gone: the rest of the scene can still be saved
   const playlist_id = music_mode === 'playlist' && data.playlist_id !== null ? asId(data.playlist_id, 'playlist_id') : null
   if (playlist_id !== null && PlaylistRepo.get(playlist_id).investigation_id !== investigationId) {
@@ -52,11 +61,16 @@ function parseContinuous(data: Record<string, unknown>, investigationId: number)
     playlist_id,
     music_asset_id: music_mode === 'track' && data.music_asset_id !== null ? asId(data.music_asset_id, 'music_asset_id') : null,
     music_volume: asNumber(data.music_volume, 'music_volume', 0, 1),
+    use_music_stems,
+    // What is not heard is not kept, as with the track and the playlist
+    music_stems: use_music_stems === 1 ? asLayers(data.music_stems, 'music_stems', SCENE_MAX_STEMS) : [],
+    replaces_mythos_layers: asOption(data.replaces_mythos_layers, 'replaces_mythos_layers'),
     mythos_level: data.mythos_level === null ? null : (asInteger(data.mythos_level, 'mythos_level', 1, 3) as MythosLevel),
     ambience_layers: asLayers(data.ambience_layers, 'ambience_layers', SCENE_MAX_LAYERS),
     stings: asLayers(data.stings, 'stings', SCENE_MAX_STINGS),
     sting_min_interval_s,
     sting_max_interval_s: asNumber(data.sting_max_interval_s, 'sting_max_interval_s', sting_min_interval_s, max),
+    sting_mythos_scale: asOption(data.sting_mythos_scale, 'sting_mythos_scale'),
     crossfade_ms: asInteger(data.crossfade_ms, 'crossfade_ms', SCENE_CROSSFADE_MS.min, SCENE_CROSSFADE_MS.max)
   }
 }

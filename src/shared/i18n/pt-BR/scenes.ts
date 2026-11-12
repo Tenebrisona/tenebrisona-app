@@ -20,6 +20,7 @@ export const scenes = {
   playlistMissing: 'Escolha a playlist da cena, ou outra opção para a trilha.',
   track: 'Faixa da cena',
   trackMissing: 'Escolha a faixa da cena, ou outra opção para a trilha.',
+  stemsMissing: 'Escolha pelo menos uma camada musical, ou outra opção para a trilha.',
   musicVolume: 'Volume da trilha na cena',
   level: 'Mythos Meter',
   keepLevel: 'Não mudar o nível',

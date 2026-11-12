@@ -46,10 +46,10 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const layers = (...list: [id: number, volume: number][]): SceneLayer[] => list.map(([asset_id, volume]) => ({ asset_id, volume, enabled: 1 }))
+const layers = (...list: [id: number, volume: number][]): SceneLayer[] => list.map(([asset_id, volume]) => ({ asset_id, volume, enabled: 1, levels_mask: 7 }))
 const scene = (id: number, change: Partial<ContinuousScene> = {}): ContinuousScene => ({
   id, investigation_id: 1, name: `Cena ${id}`, notes: '', show_in_live: 1, position: 0, kind: 'continuous', music_mode: 'keep', playlist_id: null,
-  music_asset_id: null, music_volume: 1, mythos_level: null, ambience_layers: [], stings: [], sting_min_interval_s: 10, sting_max_interval_s: 20,
+  music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: null, ambience_layers: [], stings: [], sting_min_interval_s: 10, sting_max_interval_s: 20,
   crossfade_ms: 2000, ...change
 })
 const play = async (next: ContinuousScene) => {

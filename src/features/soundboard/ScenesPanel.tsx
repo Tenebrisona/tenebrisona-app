@@ -3,6 +3,7 @@ import { PiCopyFill, PiLightningFill, PiListNumbersBold, PiPlayFill, PiPlusBold,
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { musicSourceOf } from '../../state/continuous-scene'
 import { isPlayableScene } from '../../state/session-loadout'
 import { MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
@@ -208,20 +209,22 @@ function AtmosphereSummary({ scene, isOn }: { scene: ContinuousScene; isOn: bool
   const assets = useAudioStore((s) => s.assets)
   const playlists = usePlaylistsStore((s) => s.playlists)
   if (!isPlayableScene(scene)) return <p className="hint">{t('scenes.emptyContinuous')}</p>
-  const { music_mode, playlist_id, music_asset_id, mythos_level, sting_min_interval_s: min, sting_max_interval_s: max } = scene
+  const { playlist_id, music_asset_id, mythos_level, sting_min_interval_s: min, sting_max_interval_s: max } = scene
   const nameOf = (id: number) => assets.find((asset) => asset.id === id)?.title ?? t('sounds.soundRemoved')
+  const source = musicSourceOf(scene)
   const music = {
+    stems: () => null,
     playlist: () => playlists.find(({ id }) => id === playlist_id)?.name,
     track: () => assets.find(({ id }) => id === music_asset_id)?.title,
     keep: () => null,
     silence: () => null
-  }[music_mode]()
+  }[source]()
   const layers = scene.ambience_layers.filter(({ enabled }) => enabled === 1)
   const stings = scene.stings.filter(({ enabled }) => enabled === 1)
   return (
     <div className="deck-summary">
       <p>
-        {music === null ? t(music_mode === 'silence' ? 'scenes.summarySilence' : 'scenes.summaryKeep') : t('scenes.summaryMusic', { name: music ?? t('scenes.summaryGone') })}
+        {music === null ? t(source === 'silence' ? 'scenes.summarySilence' : 'scenes.summaryKeep') : t('scenes.summaryMusic', { name: music ?? t('scenes.summaryGone') })}
         {music_asset_id !== null && isMissing(assets, music_asset_id) && <> <MissingBadge /></>}
         {mythos_level !== null && <>. {t('scenes.summaryLevel', { numeral: MYTHOS_NUMERALS[mythos_level] })}</>}
       </p>

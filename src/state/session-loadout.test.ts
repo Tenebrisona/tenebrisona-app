@@ -15,7 +15,7 @@ const base = { investigation_id: 1, notes: '', show_in_live: 1 as const }
 const sequence = (id: number, position: number, change: Partial<SequentialScene> = {}): Scene =>
   ({ ...base, id, name: `S${id}`, position, kind: 'sequential', steps: [{ delay_ms: 0, kind: 'stop_all' }], ...change })
 const atmosphere = (id: number, position: number, change: Partial<ContinuousScene> = {}): ContinuousScene => ({
-  ...base, id, name: `C${id}`, position, kind: 'continuous', music_mode: 'silence', playlist_id: null, music_asset_id: null, music_volume: 1, mythos_level: null,
+  ...base, id, name: `C${id}`, position, kind: 'continuous', music_mode: 'silence', playlist_id: null, music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: null,
   ambience_layers: [], stings: [], sting_min_interval_s: 1, sting_max_interval_s: 2, crossfade_ms: 500, ...change
 })
 const from = (change: Partial<LoadoutSources> = {}): LoadoutSources =>
@@ -53,12 +53,14 @@ it('has only the scenes and playlists marked for Ao Vivo that can play, by posit
 })
 
 it('tells an atmosphere that lost everything it had', () => {
-  const layer = { asset_id: 2, volume: 1, enabled: 1 as const }
+  const layer = { asset_id: 2, volume: 1, enabled: 1 as const, levels_mask: 7 }
   expect(isPlayableScene(atmosphere(1, 0, { music_mode: 'keep' }))).toBe(false)
   expect(isPlayableScene(atmosphere(1, 0, { music_mode: 'playlist' }))).toBe(false)
   expect(isPlayableScene(atmosphere(1, 0, { music_mode: 'keep', mythos_level: 3 }))).toBe(true)
   expect(isPlayableScene(atmosphere(1, 0, { music_mode: 'track', music_asset_id: 1 }))).toBe(true)
   expect(isPlayableScene(atmosphere(1, 0, { music_mode: 'keep', stings: [layer] }))).toBe(true)
+  expect(isPlayableScene(atmosphere(1, 0, { use_music_stems: 1, music_stems: [layer] }))).toBe(true)
+  expect(isPlayableScene(atmosphere(1, 0, { use_music_stems: 1 }))).toBe(false)
 })
 
 it('shows every voice until the Keeper chooses, also when the chosen ones are gone', () => {

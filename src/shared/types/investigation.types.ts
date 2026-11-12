@@ -195,15 +195,21 @@ export interface SequentialScene extends SceneBase {
 export const SCENE_MUSIC_MODES = ['playlist', 'track', 'keep', 'silence'] as const
 export type SceneMusicMode = (typeof SCENE_MUSIC_MODES)[number]
 
+/** The levels of the Mythos Meter as bits: 1 is level I, 2 is level II and 4 is level III. */
+export const ALL_MYTHOS_MASK = 7
+
 /** A sound inside a continuous scene. */
 export interface SceneLayer {
   asset_id: number
   /** From 0 to 1, over the volume that the sound has in the library, which never changes. */
   volume: number
   enabled: 0 | 1
+  /** The levels where it is heard, from 1 to `ALL_MYTHOS_MASK`: never none. */
+  levels_mask: number
 }
 
 export const SCENE_MAX_LAYERS = 12
+export const SCENE_MAX_STEMS = 8
 export const SCENE_MAX_STINGS = 40
 export const SCENE_CROSSFADE_MS = { min: 500, max: 8000, default: 2500 } as const
 export const STING_INTERVAL_S = { min: 1, max: 600 } as const
@@ -216,6 +222,12 @@ export interface ContinuousScene extends SceneBase {
   playlist_id: number | null
   music_asset_id: number | null
   music_volume: number
+  /** 1 plays `music_stems` in the place of what `music_mode` says. */
+  use_music_stems: 0 | 1
+  /** Layers of one music, which play in step. The level of the Mythos Meter opens and closes each one. */
+  music_stems: SceneLayer[]
+  /** 1 silences what the app itself plays at levels II and III, but never the vacuum. */
+  replaces_mythos_layers: 0 | 1
   /** Null keeps the level. */
   mythos_level: MythosLevel | null
   ambience_layers: SceneLayer[]
@@ -224,6 +236,8 @@ export interface ContinuousScene extends SceneBase {
   /** The wait between two stings is drawn from here. */
   sting_min_interval_s: number
   sting_max_interval_s: number
+  /** 1 makes the stings come sooner at levels II and III. */
+  sting_mythos_scale: 0 | 1
   crossfade_ms: number
 }
 

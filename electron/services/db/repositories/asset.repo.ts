@@ -28,6 +28,7 @@ const USED_IDS = `
   UNION SELECT asset_id FROM scene_steps WHERE asset_id IS NOT NULL
   UNION SELECT asset_id FROM scene_ambience_layers
   UNION SELECT asset_id FROM scene_stings
+  UNION SELECT asset_id FROM scene_music_stems
   UNION SELECT music_asset_id FROM scenes WHERE music_asset_id IS NOT NULL
   UNION SELECT asset_id FROM investigation_soundboard
   UNION SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL AND mode = 'custom'
@@ -214,6 +215,7 @@ export const AssetRepo = {
         SELECT scene_id FROM scene_steps WHERE asset_id = @id
         UNION SELECT scene_id FROM scene_ambience_layers WHERE asset_id = @id
         UNION SELECT scene_id FROM scene_stings WHERE asset_id = @id
+        UNION SELECT scene_id FROM scene_music_stems WHERE asset_id = @id
       ) ORDER BY i.title, s.name, s.id`).all({ id }) as AssetUsage['scenes']
     const soundboards = db.prepare(`
       SELECT i.id, i.title FROM investigations i JOIN investigation_soundboard b ON b.investigation_id = i.id

@@ -5,16 +5,15 @@ import type { Asset, ContinuousScene } from '../../shared/types/investigation.ty
 const assets = [{ id: 1, type: 'music' }, { id: 2, type: 'ambience' }, { id: 3, type: 'sfx' }, { id: 4, type: 'voice' }] as Asset[]
 const scene: ContinuousScene = {
   id: 9, investigation_id: 1, name: 'Cais', notes: '', show_in_live: 1, position: 0, kind: 'continuous', music_mode: 'track', playlist_id: null,
-  music_asset_id: 1, music_volume: 0.6, mythos_level: 2, ambience_layers: [{ asset_id: 2, volume: 0.4, enabled: 0 }],
-  stings: [{ asset_id: 3, volume: 1, enabled: 1 }, { asset_id: 4, volume: 0.5, enabled: 1 }], sting_min_interval_s: 7.5, sting_max_interval_s: 30, crossfade_ms: 4000
+  music_asset_id: 1, music_volume: 0.6, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: 2, ambience_layers: [{ asset_id: 2, volume: 0.4, enabled: 0, levels_mask: 7 }],
+  stings: [{ asset_id: 3, volume: 1, enabled: 1, levels_mask: 7 }, { asset_id: 4, volume: 0.5, enabled: 1, levels_mask: 7 }], sting_min_interval_s: 7.5, sting_max_interval_s: 30, crossfade_ms: 4000
 }
 const draft = toContinuousDraft(scene, assets)
 
 it('gives back the scene it received, with the layers that are off', () => {
-  const { kind, music_mode, playlist_id, music_asset_id, music_volume, mythos_level, ambience_layers, stings, sting_min_interval_s, sting_max_interval_s, crossfade_ms } = scene
-  expect(readContinuousDraft(draft)).toEqual({
-    fields: { kind, music_mode, playlist_id, music_asset_id, music_volume, mythos_level, ambience_layers, stings, sting_min_interval_s, sting_max_interval_s, crossfade_ms }
-  })
+  const { id, investigation_id, name, notes, show_in_live, position } = scene
+  const result = readContinuousDraft(draft)
+  expect('fields' in result && { ...result.fields, id, investigation_id, name, notes, show_in_live, position }).toEqual(scene)
 })
 
 it('asks again for a sound that changed type', () => {
@@ -36,8 +35,19 @@ it('saves only the music of the chosen mode', () => {
   expect(readContinuousDraft({ ...draft, musicMode: 'silence' })).toMatchObject({ fields: { music_mode: 'silence', music_asset_id: null, playlist_id: null } })
 })
 
+it('keeps the layers of the music, and only while they are the music', () => {
+  const stems = [{ asset_id: 1, volume: 0.5, enabled: 1, levels_mask: 6 }, { asset_id: 3, volume: 1, enabled: 1, levels_mask: 7 }] as const
+  const layered = toContinuousDraft({ ...scene, music_mode: 'keep', use_music_stems: 1, music_stems: [...stems], replaces_mythos_layers: 1, sting_mythos_scale: 1 }, assets)
+  // The second one is not a music anymore
+  expect(layered).toMatchObject({ musicMode: 'stems', stems: [stems[0]], replacesMythos: true, scalesStings: true })
+  const saved = { use_music_stems: 1, music_mode: 'keep', music_stems: [stems[0]], music_asset_id: null, replaces_mythos_layers: 1, sting_mythos_scale: 1 }
+  expect(readContinuousDraft(layered)).toMatchObject({ fields: saved })
+  expect(readContinuousDraft({ ...layered, musicMode: 'silence' })).toMatchObject({ fields: { use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0 } })
+  expect(readContinuousDraft({ ...layered, stems: [] })).toMatchObject({ field: 'stems' })
+})
+
 it('puts a layer at the end, and takes it out', () => {
   const added = toggleLayer(draft.stings, 7)
-  expect(added.at(-1)).toEqual({ asset_id: 7, volume: 1, enabled: 1 })
+  expect(added.at(-1)).toEqual({ asset_id: 7, volume: 1, enabled: 1, levels_mask: 7 })
   expect(toggleLayer(added, 3).map(({ asset_id }) => asset_id)).toEqual([4, 7])
 })
