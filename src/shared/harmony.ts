@@ -12,7 +12,7 @@ export const MIN_BPM = 20
 export const MAX_BPM = 300
 
 /** About one semitone of speed: a crossfade hides a difference up to this. */
-const TEMPO_TOLERANCE = 0.06
+export const TEMPO_TOLERANCE = 0.06
 
 const NOTE_SEMITONES: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
 
@@ -64,6 +64,18 @@ export function tempoDistance(a: number, b: number): number {
 
 type Harmony = Pick<Asset, 'bpm' | 'key'>
 
+/** The tempo and the key that are heard, once the pitch of the sound changed those of the file. */
+export function heardHarmony({ bpm, key, pitch_semitones }: Harmony & Pick<Asset, 'pitch_semitones'>): Harmony {
+  if (pitch_semitones === 0) return { bpm, key }
+  return { bpm: bpm === null ? null : bpm * 2 ** (pitch_semitones / 12), key: key && transpose(key, Math.round(pitch_semitones)) }
+}
+
+function transpose(key: MusicalKey, semitones: number): MusicalKey {
+  const index = MUSICAL_KEYS.indexOf(key)
+  const first = index >= 12 ? 12 : 0
+  return MUSICAL_KEYS[first + ((((index - first + semitones) % 12) + 12) % 12)]
+}
+
 /**
  * Whether two sounds can overlap without clashing. Both need a key. The tempo
  * only counts when both have one: a sound without pulse fits any speed.
@@ -83,4 +95,64 @@ export function findCompatibleMusic(asset: Asset, library: readonly Asset[]): As
   return library
     .filter((other) => other.id !== asset.id && other.type === 'music' && areCompatible(asset, other))
     .sort((a, b) => rank(a) - rank(b) || distance(a) - distance(b))
+}
+
+type Sortable = Harmony & Pick<Asset, 'type' | 'pitch_semitones' | 'mythos_affinity'>
+
+const RELATION_COST: Readonly<Record<KeyRelation, number>> = { same: 0, relative: 1, fifth: 2 }
+const UNKNOWN_KEY_COST = 4
+const CLASH_COST = 8
+/** A tempo never weighs as much as a clash of keys. */
+const MAX_TEMPO_COST = 3
+/** The refuge and the first level open the night. A music without a level fits anywhere. */
+const STAGES = { refuge: 0, level1: 0, level2: 1, level3: 2 } as const
+
+function changeCost(a: Harmony, b: Harmony): number {
+  const relation = a.key && b.key ? relateKeys(a.key, b.key) : undefined
+  const key = relation === undefined ? UNKNOWN_KEY_COST : relation === null ? CLASH_COST : RELATION_COST[relation]
+  return key + (a.bpm === null || b.bpm === null ? 0 : Math.min(MAX_TEMPO_COST, tempoDistance(a.bpm, b.bpm) * 10))
+}
+
+/**
+ * The tracks in the order with the fewest clashes: each music is followed by the closest one that is left, and
+ * the levels of the Mythos only go up. What is not a music keeps its place. The same list always gives the
+ * same order, and a tie keeps the one that the Keeper chose.
+ */
+export function sortPlaylistHarmonically<T extends { asset: Sortable }>(tracks: readonly T[]): T[] {
+  const music = tracks.filter(({ asset }) => asset.type === 'music')
+  const heard = music.map(({ asset }) => heardHarmony(asset))
+  const stages = music.map(({ asset }) => asset.mythos_affinity && STAGES[asset.mythos_affinity])
+  const costs = heard.map((a) => heard.map((b) => changeCost(a, b)))
+
+  const follow = (first: number) => {
+    const left = new Set(music.keys())
+    left.delete(first)
+    const order = [first]
+    let total = 0
+    while (left.size > 0) {
+      const stage = lowestStage(left, stages)
+      let next = -1
+      for (const index of left) {
+        if ((stages[index] ?? stage) > stage) continue
+        if (next < 0 || costs[order.at(-1)!][index] < costs[order.at(-1)!][next]) next = index
+      }
+      total += costs[order.at(-1)!][next]
+      left.delete(next)
+      order.push(next)
+    }
+    return { order, total }
+  }
+
+  const start = lowestStage(music.keys(), stages)
+  const ways = [...music.keys()].filter((index) => (stages[index] ?? start) === start).map(follow)
+  const best = ways.reduce<{ order: number[]; total: number } | null>((a, b) => (a && a.total <= b.total ? a : b), null)
+  const sorted = (best?.order ?? []).values()
+  return tracks.map((track) => (track.asset.type === 'music' ? music[sorted.next().value!] : track))
+}
+
+/** Of those that have one. With none, 0. */
+function lowestStage(indexes: Iterable<number>, stages: readonly (number | null)[]): number {
+  let lowest = Infinity
+  for (const index of indexes) lowest = Math.min(lowest, stages[index] ?? Infinity)
+  return lowest === Infinity ? 0 : lowest
 }
