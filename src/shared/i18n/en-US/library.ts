@@ -140,6 +140,7 @@ export const library = {
   'row.usageFailed': 'Could not check where this sound is used.',
   'row.usageNone': 'No playlist, scene, repertoire or effect uses this sound.',
   'row.usageSoundboard': 'Live repertoire of {investigation}',
+  'row.usageChase': 'Chase of {investigation}',
   'row.usagePlaylist': 'Playlist “{name}”, in {investigation}',
   'row.usageScene': 'Scene “{name}”, in {investigation}',
   'row.usageSlot': 'Native effect: {name}',

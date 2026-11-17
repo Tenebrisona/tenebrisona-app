@@ -17,7 +17,8 @@ import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperSe
 
 /** What is left out takes the default, or keeps its value in an update. */
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'> &
-  Partial<Pick<Investigation, 'era' | 'default_collection_id' | 'soundboard_scope' | 'live_voice_enabled'>>
+  Partial<Pick<Investigation, 'era' | 'default_collection_id' | 'soundboard_scope' | 'live_voice_enabled' |
+    'chase_style' | 'chase_music_mode' | 'chase_playlist_id' | 'chase_music_asset_id'>>
 export type NewInvestigation = InvestigationInput & {
   /** Makes a collection with its title, and links it: Ao Vivo starts with the sounds of that collection only. */
   create_collection?: boolean
@@ -151,12 +152,14 @@ export type CoverKeys = Record<CoverKeyProvider, boolean>
 
 /** Every place that uses a sound, and would lose it. */
 export interface AssetUsage {
-  /** The ones of the playlists, of the scenes and of the repertoires, once each. */
+  /** The ones of the playlists, of the scenes, of the repertoires and of the chases, once each. */
   investigations: { id: number; title: string }[]
   playlists: AssetPlace[]
   scenes: AssetPlace[]
   /** The investigations that chose it for Ao Vivo. */
   soundboards: { id: number; title: string }[]
+  /** The investigations that chose it for their chases. */
+  chases: { id: number; title: string }[]
   nativeSlots: NativeSoundId[]
   psychologicalPools: StingerPoolId[]
 }
