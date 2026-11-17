@@ -9,7 +9,7 @@ const library = [
   sound(1, 'music'), sound(2, 'ambience'), sound(3, 'sfx'), sound(4, 'sfx'), sound(5, 'voice'), sound(6, 'sfx', { is_native_only: 1 })
 ]
 const playlist = (id: number, position: number, change: Partial<Playlist> = {}): Playlist => ({
-  id, investigation_id: 1, name: `P${id}`, mode: 'loop', show_in_live: 1, position, items: [{ id, playlist_id: id, asset_id: 1, position: 0 }], ...change
+  id, investigation_id: 1, name: `P${id}`, mode: 'loop', show_in_live: 1, crossfade_ms: 3000, position, items: [{ id, playlist_id: id, asset_id: 1, position: 0 }], ...change
 })
 const base = { investigation_id: 1, notes: '', show_in_live: 1 as const }
 const sequence = (id: number, position: number, change: Partial<SequentialScene> = {}): Scene =>

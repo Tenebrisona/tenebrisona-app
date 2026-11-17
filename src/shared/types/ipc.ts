@@ -181,7 +181,7 @@ export type AssetBatchPatch = Partial<
   add_to_collection?: number
   remove_from_collection?: number
 }
-export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'> & Partial<Pick<Playlist, 'show_in_live'>>
+export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'> & Partial<Pick<Playlist, 'show_in_live' | 'crossfade_ms'>>
 export type PlaylistInput = PlaylistUpdate & Pick<Playlist, 'investigation_id'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 type SceneFields<T extends Scene> = Pick<T, 'name'> & Partial<Pick<T, 'notes' | 'show_in_live'>>
