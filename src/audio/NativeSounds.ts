@@ -10,11 +10,12 @@ import type { SoundSlotId } from './native-synths'
 import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
-import type { SoundHandle } from './sounds'
+import type { PacedHandle, SoundHandle } from './sounds'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId } from '../shared/native-sounds'
+import type { ChaseStyle } from '../shared/types/chase.types'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
@@ -30,6 +31,11 @@ const SETTLE_MS = 150
 const SEAM_SECONDS = 0.01
 /** They are only read when a sound goes away or is about to start. */
 const NEVER_RESTART = ['echo_seconds', 'silence_seconds']
+
+/** How fast a file of a chase plays when they are far apart, and when they are within reach. */
+const FAR_SPEED = 0.94
+const NEAR_SPEED = 1.1
+const speedAt = (pace: number) => FAR_SPEED + (NEAR_SPEED - FAR_SPEED) * Math.min(1, Math.max(0, pace))
 
 /** Why a slot plays its synthesizer although it has a file. */
 export type FileProblem = 'missing' | 'too_long' | 'unreadable'
@@ -49,6 +55,8 @@ export interface NativeSoundOptions {
   onEnded?: () => void
   /** For the Keeper to hear a slot that is turned off. */
   evenIfOff?: boolean
+  /** For the sounds of a chase: where it is, and how close they are, from 0 to 1. */
+  chase?: { style: ChaseStyle; pace: number }
 }
 
 interface Slot {
@@ -67,7 +75,7 @@ const soundKey = (asset: Asset) =>
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
 
 const recordingOf = (id: NativeSoundId): Asset => appFile(-1 - NATIVE_SOUND_IDS.indexOf(id), {
-  title: id, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx', volume: NATIVE_RECORDINGS[id].volume
+  title: id, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx', volume: NATIVE_RECORDINGS[id]?.volume ?? 1
 })
 const isRecording = ({ id }: Asset) => id < 0
 /** Null for a file of the Keeper. */
@@ -179,7 +187,7 @@ class NativeSoundsClass {
   }
 
   /** Starts the sound of a slot. It follows the configuration until it is stopped or ends. */
-  start(id: SoundSlotId, destination: AudioNode, options: NativeSoundOptions = {}): SoundHandle {
+  start(id: SoundSlotId, destination: AudioNode, options: NativeSoundOptions = {}): PacedHandle {
     const sound = new NativeSound(id, destination, options, () => this.playing.delete(sound))
     this.playing.add(sound)
     sound.refresh()
@@ -304,14 +312,14 @@ class NativeSoundsClass {
 
 /** One synthesizer or one file, with its volume. */
 interface Run {
-  handle: SoundHandle
+  handle: SoundHandle & Partial<PacedHandle>
   level: GainNode
   /** What the volume of the slot is multiplied by. */
   gain: number
 }
 
 /** A sound that is on, whatever it is made of now. */
-class NativeSound implements SoundHandle {
+class NativeSound implements PacedHandle {
   readonly id: SoundSlotId
   private readonly destination: AudioNode
   private readonly options: NativeSoundOptions
@@ -320,6 +328,8 @@ class NativeSound implements SoundHandle {
   private run: Run | null = null
   /** What `run` is, or is about to be. */
   private key = 'off'
+  /** Null in a sound that has no chase. */
+  private pace: number | null
   private settling: ReturnType<typeof setTimeout> | undefined
   /** Changes when a file that is being read is no longer wanted. */
   private turn = 0
@@ -329,6 +339,7 @@ class NativeSound implements SoundHandle {
     this.destination = destination
     this.options = options
     this.onOver = onOver
+    this.pace = options.chase?.pace ?? null
   }
 
   /** Follows the configuration: only the volume, or another sound in the place of this one. */
@@ -365,11 +376,19 @@ class NativeSound implements SoundHandle {
     this.onOver()
   }
 
+  /** Without a chase, it changes nothing. */
+  setPace(pace: number, seconds = 0): void {
+    if (this.pace === null) return
+    this.pace = pace
+    this.run?.handle.setPace?.(pace, seconds)
+  }
+
   private playSynth(): void {
     this.replace(1, (to, onEnded) => NATIVE_SYNTHS[this.id](AudioEngine.ctx, to, {
       param: (name) => NativeSounds.param(this.id, name),
       seconds: this.options.seconds ?? 10,
       elapsed: AudioEngine.currentTime - this.startedAt,
+      ...(this.options.chase && { chase: { style: this.options.chase.style, pace: this.pace! } }),
       onEnded
     }))
   }
@@ -378,7 +397,14 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
+      this.replace(ready.gain, (to, onEnded) => {
+        const clip = playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded })
+        const setPace = (pace: number, seconds = 0) => clip.setSpeed(speedAt(pace), seconds)
+        // Only what repeats follows the chase
+        if (!isLoop || this.pace === null) return clip
+        setPace(this.pace)
+        return { stop: clip.stop, setPace }
+      })
       return
     }
     const { turn } = this
@@ -387,7 +413,7 @@ class NativeSound implements SoundHandle {
     })
   }
 
-  private replace(gain: number, start: (to: AudioNode, onEnded: () => void) => SoundHandle): void {
+  private replace(gain: number, start: (to: AudioNode, onEnded: () => void) => Run['handle']): void {
     this.retire(SWITCH_SECONDS)
     const level = new GainNode(AudioEngine.ctx, { gain: this.volumeAt(AudioEngine.currentTime) * gain })
     level.connect(this.destination)

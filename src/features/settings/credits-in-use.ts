@@ -28,7 +28,7 @@ export function creditsInUse(
   for (const { slot_id, mode, custom_asset_id } of configs) {
     const asset = mode === 'custom' && custom_asset_id !== null ? byId.get(custom_asset_id) : undefined
     if (!asset && recordings.includes(slot_id)) {
-      for (const source of NATIVE_RECORDINGS[slot_id].sources) recorded.add(source)
+      for (const source of NATIVE_RECORDINGS[slot_id]?.sources ?? []) recorded.add(source)
     } else if (!asset) {
       hasSynthetic = true
     } else if (!asset.credit) {

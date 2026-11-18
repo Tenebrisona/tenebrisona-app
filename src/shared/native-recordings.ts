@@ -9,11 +9,12 @@ export interface NativeRecording {
 }
 
 /**
- * The sound of the app in each slot is a recording, `<slot>.ogg` in resources/audio/native.
- * A copy of the app without the file plays the synthesizer. What the files must be is in
+ * The sound of the app in each of these slots is a recording, `<slot>.ogg` in resources/audio/native.
+ * A copy of the app without the file plays the synthesizer,
+ * and so do the slots that are not here. What the files must be is in
  * the README of that folder.
  */
-export const NATIVE_RECORDINGS: Readonly<Record<NativeSoundId, NativeRecording>> = {
+export const NATIVE_RECORDINGS: Readonly<Partial<Record<NativeSoundId, NativeRecording>>> = {
   'mythos.level1_bed': { volume: 1, sources: ['px-66708'] },
   'mythos.level2_drone': { volume: 1, sources: ['fs-871189'] },
   'mythos.level3_ambience': { volume: 1, sources: ['fs-553177', 'fs-807221', 'fs-378249'] },
