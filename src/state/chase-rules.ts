@@ -24,6 +24,8 @@ export interface ChaseState {
   /** Grows with each `lastEvent`, so that two stumbles in a row are two. */
   happenings: number
   memory: ChaseMemory | null
+  /** What happens to the distance at a barrier or a hazard, unless the event says it. */
+  obstaclesMove: boolean
 }
 
 export type ChaseEvent =
@@ -37,6 +39,7 @@ export type ChaseEvent =
   | { type: 'obstacle_failed'; movesDistance?: boolean }
   /** `movesDistance`: the investigators also gain a location, as by a shortcut. */
   | { type: 'obstacle_cleared'; movesDistance?: boolean }
+  | { type: 'obstacles_move_set'; obstaclesMove: boolean }
   | { type: 'chase_ended'; outcome: ChaseOutcome }
   /** The session screen closed. */
   | { type: 'screen_left' }
@@ -51,7 +54,8 @@ const MAX_ROUND = 99
 const CAUGHT_LEVEL: MythosLevel = 3
 
 export const NO_CHASE: ChaseState = {
-  isActive: false, role: 'flee', style: 'foot', distance: START_DISTANCE, round: 0, lastEvent: null, happenings: 0, memory: null
+  isActive: false, role: 'flee', style: 'foot', distance: START_DISTANCE, round: 0, lastEvent: null, happenings: 0, memory: null,
+  obstaclesMove: false
 }
 
 export const moveBy = (distance: ChaseDistance, delta: number): ChaseDistance =>
@@ -77,7 +81,7 @@ export function levelAfter({ isActive, memory }: ChaseState, event: ChaseEvent):
 const over = (state: ChaseState): ChaseState => ({ ...state, isActive: false, distance: START_DISTANCE, round: 0, lastEvent: null, memory: null })
 
 export function chaseReducer(state: ChaseState, event: ChaseEvent): ChaseState {
-  const happen = (lastEvent: ChaseHappening, steps: number, movesDistance = false): ChaseState => ({
+  const happen = (lastEvent: ChaseHappening, steps: number, movesDistance = state.obstaclesMove): ChaseState => ({
     ...state, lastEvent, happenings: state.happenings + 1, distance: movesDistance ? moveBy(state.distance, steps) : state.distance
   })
   switch (event.type) {
@@ -101,6 +105,8 @@ export function chaseReducer(state: ChaseState, event: ChaseEvent): ChaseState {
       return state.isActive ? happen('obstacle_failed', loss(state.role), event.movesDistance) : state
     case 'obstacle_cleared':
       return state.isActive ? happen('obstacle_cleared', -loss(state.role), event.movesDistance) : state
+    case 'obstacles_move_set':
+      return event.obstaclesMove === state.obstaclesMove ? state : { ...state, obstaclesMove: event.obstaclesMove }
     case 'chase_ended':
       if (!state.isActive) return state
       return event.outcome === 'aborted' ? over(state) : { ...over(state), lastEvent: event.outcome, happenings: state.happenings + 1 }
