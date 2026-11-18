@@ -35,6 +35,7 @@ export const VOICE_CONTROLS: Record<VoiceParamId, VoiceControl> = {
   echo_feedback: control('voiceStudio.param.echoRepeat', percent),
   stereo_spread: control('voiceStudio.param.echoSpread', percent),
   reverb_mix: control('voiceStudio.param.reverb', percent),
+  radio_mix: control('voiceStudio.param.radio', percent),
   eq_low_db: control('voiceStudio.param.low', decibels),
   eq_mid_db: control('voiceStudio.param.mid', decibels),
   eq_high_db: control('voiceStudio.param.high', decibels),

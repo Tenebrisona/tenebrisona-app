@@ -86,14 +86,13 @@ test('the native voices are as loud as before this studio, and a copy of one sou
   // Measured with the chain that had no studio, whose samples were the same as those of this one. The radio came later
   const before = { 'deep-one': -17.4, nyarlathotep: -16.9, cultist: -17, shoggoth: -16.8, 'radio-1920': -15.1 }
   const voices = await app.evaluate(async () => {
-    const { VOICE_PRESETS, copyVoice, isCopyExact, toVoice } = await import('/src/audio/voice-presets.ts')
+    const { VOICE_PRESETS, copyVoice, toVoice } = await import('/src/audio/voice-presets.ts')
     const { levelOf, measureVoice } = await import('/src/audio/voice-loudness.ts')
     return Promise.all(VOICE_PRESETS.map(async (voice) => {
       const copy = copyVoice(voice, [])
       const own = toVoice('custom-1', copy)
       await measureVoice(own)
-      // One that only comes close has a level of its own
-      return { level: isCopyExact(voice) ? voice.params.level : levelOf(own), id: voice.id, native: voice.params, copy: toVoice('custom-1', copy).params, target: copy.target_lufs }
+      return { level: levelOf(own), id: voice.id, native: voice.params, copy: toVoice('custom-1', copy).params, target: copy.target_lufs }
     }))
   })
   for (const { id, native, copy, target, level } of voices) {
@@ -110,7 +109,7 @@ test('any voice comes out near its target, also from another kind of speech, and
     {}, { target_lufs: -30 }, { target_lufs: -10 }, { reverb_mix: 1 }, { eq_low_db: 12, eq_mid_db: 12, eq_high_db: 12 },
     { eq_low_db: -12, eq_mid_db: -12, eq_high_db: -12 }, { formant_shift: 12 }, { formant_shift: -12 },
     { pitch_semitones: 12 }, { pitch_semitones: -12 },
-    { bubble_rate: 5, bubble_depth: 1 }, { distortion_drive: 1 }, { echo_delay_ms: 300, echo_feedback: 0.9 }
+    { bubble_rate: 5, bubble_depth: 1 }, { distortion_drive: 1 }, { echo_delay_ms: 300, echo_feedback: 0.9 }, { radio_mix: 1 }
   ]
   // Two people unlike the reference of the app, and a bare buzz, 7 dB brighter at 4 kHz than any speech
   const speakers = {
@@ -360,7 +359,7 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
   await shootStudio('empty')
   // Its copy only comes close, and the studio says so
   await app.click('Rádio 1920', '.studio-voices')
-  await app.waitForText('uma cópia parecida')
+  await app.waitForText('uma cópia com o mesmo som')
   await shootStudio('radio')
 
   await app.click('Nova voz')

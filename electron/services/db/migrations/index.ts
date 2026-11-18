@@ -315,7 +315,14 @@ const MIGRATIONS: string[] = [
     position INTEGER NOT NULL DEFAULT 0,
     UNIQUE(scene_id, asset_id)
   );
-  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`
+  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`,
+
+  // Version 19: the room and the old machine of each sound, and the radio of the voices of the Keeper
+  `
+  ALTER TABLE assets ADD COLUMN room_mix REAL NOT NULL DEFAULT 0 CHECK (room_mix BETWEEN 0 AND 1);
+  ALTER TABLE assets ADD COLUMN vintage REAL NOT NULL DEFAULT 0 CHECK (vintage BETWEEN 0 AND 1);
+  ALTER TABLE voice_presets ADD COLUMN radio_mix REAL NOT NULL DEFAULT 0 CHECK (radio_mix BETWEEN 0 AND 1);
+  `
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

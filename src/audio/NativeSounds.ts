@@ -7,6 +7,7 @@ import { assertEffectLength, EffectTooLongError } from './effect-limit'
 import { slotOf } from './native-sound-slots'
 import { NATIVE_SYNTHS } from './native-synths'
 import type { SoundSlotId } from './native-synths'
+import { resolveLoop } from './loop-range'
 import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
@@ -15,7 +16,7 @@ import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId } from '../shared/native-sounds'
-import { isTrimmed, resolveTrim } from '../shared/trim'
+import { isTrimmed } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
 /** About 2.5 minutes of stereo for the sounds that play once. The loops may be long, and have the usual limit of the cache. */
@@ -38,6 +39,8 @@ export type ProblemKey = NativeSoundId | `stinger:${number}`
 
 export interface SlotClip {
   clip: AudioBuffer
+  /** Seconds of the clip where a loop goes back to, after its introduction. */
+  loopStart: number
   /** What the volume of the slot becomes for this file. */
   gain: number
 }
@@ -57,11 +60,11 @@ interface Slot {
 }
 
 /** Changes when the slot must read another file, or another part of it. */
-export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
+export const fileKey = ({ id, file_path, start_ms, end_ms, intro_end_ms }: Asset) => `${id}|${start_ms}-${intro_end_ms}-${end_ms}|${file_path}`
 
 /** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
 const soundKey = (asset: Asset) =>
-  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter].join()
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.room_mix, asset.vintage, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
@@ -73,9 +76,18 @@ const isRecording = ({ id }: Asset) => id < 0
 /** Null for a file of the Keeper. */
 const slotRecordedIn = (asset: Asset): NativeSoundId | null => (isRecording(asset) ? NATIVE_SOUND_IDS[-1 - asset.id] : null)
 
+/** Of the clips that have an introduction. */
+const loopStarts = new WeakMap<AudioBuffer, number>()
+
 function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
   if (!isLoop && !isTrimmed(asset)) return file
-  const { start, end } = resolveTrim(asset, file.duration)
+  const { start, end, repeat } = resolveLoop(asset, file.duration, isLoop)
+  if (repeat > start) {
+    const clip = clipBuffer(AudioEngine.ctx, file, { start, end, repeat }, 'loop')
+    // In whole samples, as the clip was cut
+    loopStarts.set(clip, (Math.round(repeat * file.sampleRate) - Math.round(start * file.sampleRate)) / file.sampleRate)
+    return clip
+  }
   // A loop needs something before its start to lead into it, or any file would click when it repeats
   const first = isLoop && end - start > SEAM_SECONDS * 4 ? Math.max(start, SEAM_SECONDS) : start
   return clipBuffer(AudioEngine.ctx, file, { start: first, end }, isLoop ? 'loop' : 'oneshot')
@@ -175,7 +187,7 @@ class NativeSoundsClass {
       void this.load(id, asset).catch(() => {})
       return null
     }
-    return { clip, gain: this.gainOf(id, asset, clip) }
+    return this.ready(id, asset, clip)
   }
 
   /** Starts the sound of a slot. It follows the configuration until it is stopped or ends. */
@@ -219,6 +231,10 @@ class NativeSoundsClass {
     const { peak, rms } = levelsOf(clip)
     const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
     return Math.min(1, asset.volume) * Math.min(1, room / highestLift(NATIVE_SOUND_RULES[id].isLoop ? { ...asset, pan_jitter: 0 } : asset))
+  }
+
+  private ready(id: NativeSoundId, asset: Asset, clip: AudioBuffer): SlotClip {
+    return { clip, loopStart: loopStarts.get(clip) ?? 0, gain: this.gainOf(id, asset, clip) }
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {
@@ -297,7 +313,7 @@ class NativeSoundsClass {
     this.load(id, asset).then((clip) => {
       // Its volume may have changed while it was being read
       const current = this.fileOf(id)
-      action({ clip, gain: this.gainOf(id, current?.id === asset.id ? current : asset, clip) })
+      action(this.ready(id, current?.id === asset.id ? current : asset, clip))
     }, () => {})
   }
 }
@@ -378,7 +394,7 @@ class NativeSound implements SoundHandle {
   private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
-      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, sound: asset, loop: isLoop, onEnded }))
+      this.replace(ready.gain, (to, onEnded) => playShapedClip(to, { clip: ready.clip, loopStart: ready.loopStart, sound: asset, loop: isLoop, onEnded }))
       return
     }
     const { turn } = this

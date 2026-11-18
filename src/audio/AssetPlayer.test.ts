@@ -472,6 +472,30 @@ describe('the sound of each asset', () => {
     expect(volumes('ambientBus')).toEqual([isAbout(1)])
   })
 
+  it('draws an effect of a playlist once, and keeps it when its sound or its volume changes', async () => {
+    const side = () => audio.ctx.nodes.flatMap((node) => ('pan' in node ? [(node.pan as FakeParam).value] : []))
+    const item = asset(1, 'sfx', 20, { ...cut, volume: 0.5, pitch_jitter_cents: 100, volume_jitter_db: 6, pan_jitter: 0.4 })
+    await player.playTrack(item, () => {}, { random: () => 1 })
+    audio.advance(0.6)
+    expect(speeds()).toEqual([isAbout(2 ** (1 / 12))])
+    // A panner on a side also takes a little from the level
+    expect(volumes('sfxBus')).toEqual([isAbout(0.998 * (1 + Math.sin(0.2 * Math.PI)) ** -0.25)])
+    expect(side()).toEqual([isAbout(0.4)])
+    player.setVolume(1, 0.25)
+    player.applySound({ ...item, volume: 0.25, pitch_semitones: 12, pan: 0.2 })
+    audio.advance(0.6)
+    expect(speeds()).toEqual([isAbout(2 ** (13 / 12))])
+    expect(volumes('sfxBus')).toEqual([isAbout(0.499 * (1 + Math.sin(0.3 * Math.PI)) ** -0.25)])
+    expect(side()).toEqual([isAbout(0.6)])
+  })
+
+  it('leaves the jitter out of a music in a playlist', async () => {
+    await player.playTrack(asset(1, 'music', 60, { ...cut, pitch_jitter_cents: 300, volume_jitter_db: 12 }), () => {}, { random: () => 0 })
+    wait()
+    expect(speeds()).toEqual([1])
+    expect(volumes('ambientBus')).toEqual([isAbout(1)])
+  })
+
   it('leaves the music alone when told to, and other effects still lower it', async () => {
     await player.fire(shot({ duck_ambient: 0 }))
     audio.advance(0.5)

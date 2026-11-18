@@ -224,6 +224,50 @@ test('a panned sound goes to its side and keeps its level, and the center is unt
   for (const side of [left, right, half]) isNear(powerOf(side), 0.75, 0.9, 'power next to the center, in dB')
 })
 
+test('the stone answers after the sound and dies out, and the old machine is only heard with it', async (t) => {
+  const { room, machine, plain } = await app.evaluate(async () => {
+    const { shoot, rms, span, ctx } = window.lab
+    const levels = ({ left, right }) => {
+      const { first } = span(left)
+      const db = (from, to) => 20 * Math.log10(rms(left, first + from, first + to) + 1e-9)
+      const part = (side, from, to) => side.subarray(Math.round((first + from) * ctx.sampleRate), Math.round((first + to) * ctx.sampleRate))
+      const [a, b] = [part(left, 2.1, 2.3), part(right, 2.1, 2.3)]
+      return {
+        during: db(0.5, 1.5), echo: db(2.05, 2.15), late: db(3, 3.2), after: db(4.2, 4.5),
+        // 1 when both sides are the same
+        likeness: a.reduce((sum, x, i) => sum + x * b[i], 0) / Math.sqrt(a.reduce((sum, x) => sum + x * x, 0) * b.reduce((sum, x) => sum + x * x, 0) + 1e-12),
+        // An even harmonic, which only a lopsided valve makes, and the part between the harmonics, which is the record
+        ...Object.fromEntries([['tone', 440], ['even', 880], ['noise', 3000]].map(([name, hz]) => {
+          let [re, im] = [0, 0]
+          const samples = part(left, 0.5, 1.5)
+          samples.forEach((x, i) => {
+            const window = Math.sin((Math.PI * i) / samples.length) ** 2
+            re += x * window * Math.cos((2 * Math.PI * hz * i) / ctx.sampleRate)
+            im += x * window * Math.sin((2 * Math.PI * hz * i) / ctx.sampleRate)
+          })
+          return [name, 20 * Math.log10(Math.hypot(re, im) * 4 / samples.length + 1e-9)]
+        }))
+      }
+    }
+    return {
+      plain: levels(await shoot('shot.wav', {}, 4.7)),
+      room: levels(await shoot('shot.wav', { room_mix: 0.6 }, 4.7)),
+      machine: levels(await shoot('shot.wav', { vintage: 0.8 }, 4.7))
+    }
+  })
+  for (const [name, levels] of Object.entries({ plain, room, machine })) {
+    t.diagnostic(`${name}: ${Object.entries(levels).map(([key, value]) => `${key} ${value.toFixed(1)}`).join(', ')}`)
+  }
+  assert.ok(plain.echo < -90 && plain.even < -70)
+  assert.ok(room.echo > -50 && room.late < room.echo - 15 && room.after < -90, 'the echo of the stone')
+  assert.ok(room.likeness < 0.95, 'the echo is not wide')
+  // One tone may meet its own echo upside down: acoustic-dsp.test.ts measures the level of many
+  isNear(machine.during, plain.during, 2, 'the level of the machine')
+  assert.ok(machine.even > machine.tone - 40, 'the valve')
+  assert.ok(machine.noise > plain.noise + 20 && machine.noise < machine.tone - 25, 'the record')
+  assert.ok(machine.late < -90, `the record goes on alone: ${machine.late} dB`)
+})
+
 test('shots vary by the draw, inside the limits', async () => {
   const shots = await app.evaluate(async () => {
     const { shoot, rms, span, pitch } = window.lab
