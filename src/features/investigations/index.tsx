@@ -3,6 +3,7 @@ import { PiPlusBold } from 'react-icons/pi'
 import { saveInvestigation, useInvestigationStore } from './investigation.store'
 import { useNotesStore } from './notes.store'
 import { openInvestigators } from '../../state/investigators.store'
+import { useChaseStore } from '../../state/chase.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
@@ -151,6 +152,7 @@ export default function Investigations() {
         return
       }
       useMythosStore.getState().dispatch({ type: 'reset' })
+      useChaseStore.getState().dispatch({ type: 'reset' })
       setActive(investigation)
     })
 
