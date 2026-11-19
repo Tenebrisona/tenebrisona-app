@@ -618,3 +618,131 @@ describe('the sound of each asset', () => {
     })
   })
 })
+
+describe('the layers of one music', () => {
+  let clock: InstanceType<typeof import('./StemClock').StemClock>
+  beforeEach(async () => {
+    clock = new (await import('./StemClock')).StemClock()
+  })
+  const start = (item: Asset, gain = 1) => player.startLoop(item, { gain, fade: 1, stems: clock })
+  /** Where each decoded layer is in its file now, in seconds, by order of start. */
+  const positions = () => buffers().filter((source) => levelBetween(source, audio.bus.ambientBus) >= 0).map((source) => {
+    const { startedAt, offset, buffer, loopStart, loopEnd } = source as FakeBufferSource
+    const position = offset + audio.ctx.currentTime - startedAt!
+    const end = loopEnd || buffer!.duration
+    return position < end ? position : loopStart + ((position - end) % (end - loopStart))
+  })
+  const isSame = (values: number[]) => expect(Math.max(...values) - Math.min(...values)).toBeLessThan(1e-6)
+
+  it('play together from the same sample, heard or not', async () => {
+    await Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0.5), start(asset(3, 'music'), 0)])
+    wait()
+    expect(new Set(buffers().map(({ startedAt }) => startedAt)).size).toBe(1)
+    expect(volumes('ambientBus')).toEqual([isAbout(1), isAbout(0.5)])
+    // The silent one is ready, and does not count as playing
+    expect(player.stemsOf(clock)).toEqual([1, 2, 3])
+    expect(playing()).toEqual([1, 2])
+    audio.advance(100)
+    expect(positions()).toHaveLength(3)
+    isSame(positions())
+  })
+
+  it('wait for the slowest file, and one that breaks holds nobody', async () => {
+    const warn = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const release = library.hold(asset(1, 'music').id)
+    const broken = { ...asset(3, 'music') }
+    library.files.delete(3)
+    const starts = [start({ ...asset(2, 'music') }), start({ ...NEW_ASSET, id: 1, type: 'music', title: 'x', file_path: 'x' }), start(broken).catch(() => 'broken')]
+    await settle()
+    expect(buffers()).toHaveLength(0)
+    release()
+    expect(await Promise.all(starts)).toEqual([true, true, 'broken'])
+    expect(buffers()).toHaveLength(2)
+    isSame(positions())
+    warn.mockRestore()
+  })
+
+  it('come in step when they are late, at whatever pass the others are', async () => {
+    await start(asset(1, 'music', 10))
+    audio.advance(33.3)
+    await start(asset(2, 'music', 10), 0)
+    expect(positions()).toHaveLength(2)
+    // It is scheduled a moment ahead
+    audio.advance(0.1)
+    isSame(positions())
+  })
+
+  it('open and close without starting again', async () => {
+    await Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+    wait()
+    const before = buffers()
+    player.setLoopGain(1, 0, 2)
+    player.setLoopGain(2, 1, 2)
+    audio.advance(1)
+    expect(volumes('ambientBus')).toEqual([isAbout(0.5), isAbout(0.5)])
+    audio.advance(1.1)
+    expect(volumes('ambientBus')).toEqual([isAbout(1)])
+    expect(playing()).toEqual([2])
+    expect(buffers()).toEqual(before)
+  })
+
+  it('are cut to the shortest when only the padding of the file differs', async () => {
+    await Promise.all([start(asset(1, 'music', 10)), start(asset(2, 'music', 10.05)), start(asset(3, 'music', 14))])
+    expect(buffers().map((source) => (source as FakeBufferSource).buffer!.duration)).toEqual([10, 10, 14])
+  })
+
+  it('give their place to another music, and take the place of one', async () => {
+    await player.startLoop(asset(9, 'music'))
+    await Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+    wait()
+    expect(playing()).toEqual([1])
+    await player.startLoop(asset(9, 'music'))
+    wait()
+    expect(playing()).toEqual([9])
+    expect(player.stemsOf(clock)).toEqual([])
+    expect(buffers()).toEqual([])
+  })
+
+  it('become a music of its own when the Keeper starts one of them', async () => {
+    const own = asset(2, 'music')
+    await Promise.all([start(asset(1, 'music')), start(own, 0)])
+    wait()
+    expect(await player.startLoop(own)).toBe(true)
+    wait()
+    expect(playing()).toEqual([2])
+    expect(player.stemsOf(clock)).toEqual([])
+    player.stopStems()
+    expect(playing()).toEqual([2])
+  })
+
+  it('stay in step after a new cut or another speed', async () => {
+    const [one, two] = [asset(1, 'music', 20), asset(2, 'music', 20)]
+    await Promise.all([start(one), start(two)])
+    audio.advance(27)
+    player.applyTrim({ ...two, volume: 0.5, intro_end_ms: 0, end_ms: 20_000, start_ms: 0 })
+    await settle()
+    wait()
+    isSame(positions())
+    player.applySound({ ...one, pitch_semitones: 12 })
+    await settle()
+    wait()
+    const [, fast] = buffers() as FakeBufferSource[]
+    // 0.3 s of lead: at twice the speed, twice as far from the same start
+    const elapsed = (fast.startedAt! - 0.3) * 2
+    expect(fast.offset).toBeCloseTo(elapsed % 20, 5)
+  })
+
+  it('leave nothing behind when everything stops, also while they load', async () => {
+    await Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+    const release = library.hold(asset(3, 'music').id)
+    void start({ ...NEW_ASSET, id: 3, type: 'music', title: 'x', file_path: 'x' })
+    player.stopAll()
+    wait()
+    release()
+    await settle()
+    expect(buffers()).toEqual([])
+    expect(audio.playingOn('ambientBus')).toEqual([])
+    expect(library.open.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+})

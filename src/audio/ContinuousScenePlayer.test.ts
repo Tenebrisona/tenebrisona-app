@@ -32,6 +32,8 @@ beforeEach(async () => {
   add('ambience', 0.5, 1, 2, 3)
   add('music', 0.8, 10, 11, 12)
   add('sfx', 0.6, 20, 21)
+  add('music', 0.8, 30, 31, 32)
+  for (const id of [30, 31, 32]) files.files.set(id, { duration: 40 })
   library = {
     find: (id) => sounds.get(id),
     playlist: (id) => ({
@@ -187,6 +189,162 @@ describe('the music', () => {
     player.stop()
     audio.advance(3)
     expect(playing()).toEqual([10])
+  })
+})
+
+describe('the levels of the Mythos Meter', () => {
+  const at = (asset_id: number, volume: number, levels_mask: number): SceneLayer => ({ asset_id, volume, enabled: 1, levels_mask })
+  /** One stem at level I, one at II and III, and one at III. */
+  const reactive = (change: Partial<ContinuousScene> = {}) => scene(1, {
+    use_music_stems: 1, music_volume: 0.5, music_stems: [at(30, 1, 1), at(31, 0.5, 6), at(32, 1, 4)],
+    ambience_layers: [at(1, 1, 1), at(2, 1, 7), at(3, 1, 6)], ...change
+  })
+  const music = () => audio.ctx.nodes.filter((node) => node instanceof FakeBufferSource && !node.hasEnded && node.loop) as FakeBufferSource[]
+  const gains = () => music().map((source) => levelBetween(source, audio.bus.ambientBus))
+
+  it('open and close the stems in a ramp, and never start them again', async () => {
+    await play(reactive())
+    audio.advance(3)
+    const sources = music()
+    expect(sources).toHaveLength(3)
+    expect(new Set(sources.map(({ startedAt, offset }) => `${startedAt} ${offset}`)).size).toBe(1)
+    expect(gains()).toEqual([about(0.4), 0, 0])
+    player.setMythosLevel(2)
+    audio.advance(1)
+    // Half of the 2 s of the scene
+    expect(gains()).toEqual([about(0.2), about(0.1), 0])
+    for (const [level, wanted] of [[2, [0, 0.2, 0]], [3, [0, 0.2, 0.4]], [1, [0.4, 0, 0]]] as const) {
+      player.setMythosLevel(level)
+      audio.advance(2.1)
+      expect(gains()).toEqual(wanted.map(about))
+      expect(music()).toEqual(sources)
+    }
+  })
+
+  it('bring and take only the ambiences that change', async () => {
+    await play(reactive())
+    audio.advance(3)
+    expect(playing()).toEqual([1, 2, 30])
+    const [kept] = [...files.open].slice(1, 2)
+    player.setMythosLevel(2)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([2, 3, 31])
+    expect(files.open.has(kept)).toBe(true)
+    expect(player.getState()).toMatchObject({ layerIds: [2, 3], stemIds: [31] })
+    player.setMythosLevel(1)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([1, 2, 30])
+  })
+
+  it('start at the level that is asked for, without passing by another', async () => {
+    player.play(reactive(), library, 3)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([2, 3, 31, 32])
+    expect(files.decoded).toEqual(expect.arrayContaining([30, 31, 32]))
+    expect(files.open.size).toBe(2)
+  })
+
+  it('go on under the vacuum, and come back in step at any level', async () => {
+    await play(reactive())
+    audio.advance(3)
+    const sources = music()
+    player.applySession({ level: 1, isVacuum: true })
+    audio.advance(5)
+    player.applySession({ level: 3, isVacuum: false })
+    audio.advance(3)
+    expect(music()).toEqual(sources)
+    expect(gains()).toEqual([0, about(0.2), about(0.4)])
+  })
+
+  it('add a stem to the music that plays, in step, and take one out', async () => {
+    await play(reactive({ music_stems: [at(30, 1, 7), at(31, 1, 7)] }))
+    audio.advance(55.5)
+    const [kept] = music()
+    await play(reactive({ music_stems: [at(30, 0.5, 7), at(32, 1, 7)] }))
+    audio.advance(3)
+    const [first, second] = music()
+    expect(first).toBe(kept)
+    expect(gains()).toEqual([about(0.2), about(0.4)])
+    const phase = ({ startedAt, offset }: FakeBufferSource) => (offset + audio.ctx.currentTime - startedAt!) % 40
+    expect(phase(second)).toBeCloseTo(phase(first), 6)
+  })
+
+  it('change place with the track of another scene, and leave nothing at the end', async () => {
+    await play(scene(2, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(3)
+    await play(reactive())
+    audio.advance(3)
+    expect(playing()).toEqual([1, 2, 30])
+    await play(scene(2, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(3)
+    expect(playing()).toEqual([10])
+    expect(music()).toEqual([])
+    await play(reactive())
+    player.stop()
+    audio.advance(3)
+    expect(playing()).toEqual([])
+    expect(music()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stop a playlist, and do not come back over a music that the Keeper chose', async () => {
+    await play(scene(2, { music_mode: 'playlist', playlist_id: 5 }))
+    audio.advance(3)
+    await play(reactive())
+    audio.advance(3)
+    expect(playlists.getState().playback).toBeNull()
+    await assets.startLoop(sounds.get(10)!)
+    audio.advance(1)
+    player.setMythosLevel(3)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([2, 3, 10])
+    player.stop()
+    audio.advance(3)
+    expect(playing()).toEqual([10])
+  })
+
+  it('choose the stings and their pace, and say when there is none', async () => {
+    const stings = [at(20, 1, 6), at(21, 1, 4)]
+    await play(scene(1, { stings, sting_mythos_scale: 1 }))
+    expect(player.getState().hasStings).toBe(false)
+    audio.advance(60)
+    expect(player.strikeNow()).toBeNull()
+    player.setMythosLevel(2)
+    expect(player.getState().hasStings).toBe(true)
+    // 15 s in the middle of 10 and 20, at 0.65
+    audio.advance(9.6)
+    await settle()
+    expect(playing()).toEqual([])
+    audio.advance(0.3)
+    await settle()
+    expect(playing()).toEqual([20])
+    player.setMythosLevel(3)
+    audio.advance(5.7)
+    await settle()
+    expect(playing()).toEqual([])
+    audio.advance(0.4)
+    await settle()
+    expect(playing()).toEqual([21])
+  })
+
+  it.each([
+    ['everything is stopped', () => assets.stopAll()],
+    ['the scene is stopped', () => player.stop()],
+    ['the session closes', () => player.leave()]
+  ])('leave nothing once %s', async (_name, end) => {
+    await play(reactive())
+    player.setMythosLevel(3)
+    end()
+    await settle()
+    audio.advance(4)
+    expect(player.getState()).toMatchObject({ scene: null, layerIds: [], stemIds: [] })
+    expect(audio.playingOn('ambientBus')).toEqual([])
+    expect(files.open.size).toBe(0)
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

@@ -1,5 +1,8 @@
 export type ClipMode = 'oneshot' | 'loop'
 
+/** Longer files are streamed: decoded, they would take too much memory. */
+export const MAX_DECODED_SECONDS = 600
+
 const EDGE_FADE = 0.005
 const SEAM_BLEND = 0.01
 
