@@ -30,6 +30,9 @@ export function connectedSeat({ status }: Pick<WhisperState, 'status'>, investig
   return status.seats.find((seat) => seat.investigatorId === investigatorId && seat.connectedCount > 0)
 }
 
+/** Whether any phone plays something, whoever sent it. */
+export const isWhisperPlaying = ({ status }: Pick<WhisperState, 'status'>): boolean => status.seats.some(({ isPlaying }) => isPlaying)
+
 /** Where a hallucination of this investigator goes now. Without a phone, always to the table. */
 export const routingOf = (investigatorId: number): WhisperRouting =>
   connectedSeat(useWhisperStore.getState(), investigatorId)?.routingMode ?? 'table'

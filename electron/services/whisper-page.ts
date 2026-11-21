@@ -1,3 +1,4 @@
+import { createAcoustics } from '../../src/shared/acoustics.js'
 import { MESSAGES } from '../../src/shared/i18n/index.js'
 import type { Locale } from '../../src/shared/i18n/index.js'
 import { runWhisperClient } from './whisper-client.js'
@@ -90,7 +91,7 @@ export function renderWhisperPage({ name, locale, nonce }: WhisperPageOptions): 
 <div class="volume"><label for="volume">${escapeHtml(volume)}</label><output id="volume-value" for="volume"></output></div>
 <input id="volume" type="range" min="0" max="100" step="1" value="60">
 </footer>
-<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createSynth})</script>
+<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createSynth},${createAcoustics})</script>
 </body>
 </html>`
 }

@@ -1,5 +1,6 @@
 import { AudioEngine } from './AudioEngine'
 import { AssetChain, drawShot, fadeOutOf, NO_DRAW, placed, roomTail, speedOf, volumeOf } from './asset-chain'
+import type { Draw } from './asset-chain'
 import { playClip } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { AssetSound } from '../shared/asset-sound'
@@ -12,8 +13,8 @@ export interface ShapedClipOptions {
   loopStart?: number
   /** Time of the context. In the past, or left out, it plays now. */
   at?: number
-  /** From 0 to 1, for what changes at each shot. */
-  random?: () => number
+  /** What the jitter drew for this shot. Left out, it draws. A loop has none. */
+  draw?: Draw
   onEnded?: () => void
 }
 
@@ -22,10 +23,9 @@ export interface ShapedClipOptions {
  * pan, the fades and the speed that it has in the editor. `seconds` is how long it takes.
  */
 export function playShapedClip(
-  to: AudioNode, { clip, sound, loop, loopStart, at = 0, random = Math.random, onEnded }: ShapedClipOptions
+  to: AudioNode, { clip, sound, loop, loopStart, at = 0, draw = loop ? NO_DRAW : drawShot(Math.random), onEnded }: ShapedClipOptions
 ): SoundHandle & { seconds: number } {
   const { ctx } = AudioEngine
-  const draw = loop ? NO_DRAW : drawShot(random)
   const speed = speedOf(sound, draw)
   const seconds = clip.duration / speed
   const start = Math.max(at, AudioEngine.currentTime)

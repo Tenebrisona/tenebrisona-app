@@ -4,6 +4,8 @@
  *
  * Order of the sound: cues, compressor, a curve that never passes the ceiling, the volume of the phone.
  */
+import type { createAcoustics as CreateAcoustics } from '../../src/shared/acoustics.js'
+import type { PhoneFile } from './whisper-protocol.js'
 import type { Synth } from './whisper-synth.js'
 
 export interface WhisperClientTexts {
@@ -25,10 +27,13 @@ export interface WhisperClientConfig {
   revokedCode: number
 }
 
-export function runWhisperClient(config: WhisperClientConfig, createSynth: (context: BaseAudioContext) => Synth): void {
+export function runWhisperClient(
+  config: WhisperClientConfig, createSynth: (context: BaseAudioContext) => Synth, createAcoustics: typeof CreateAcoustics
+): void {
   const VOLUME_KEY = 'tenebrisona.volume'
   const FADE_S = 0.04
   const FILE_TIMEOUT_MS = 3800
+  const EDGE_S = 0.005
   const CHECK_MS = 3000
   const SILENCE_MS = 8000
   const MAX_WAIT_MS = 5000
@@ -37,13 +42,13 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   const AHEAD_S = 2.5
 
   type State = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'blocked' | 'unsupported' | 'revoked'
-  interface File { ticket: string; startMs: number; endMs: number | null; volume: number }
   type Message =
     | { type: 'name'; name: string }
     | { type: 'ping' }
-    | { type: 'cue'; id: string; code?: string; seconds?: number; file?: File }
+    | { type: 'cue'; id: string; code?: string; seconds?: number; file?: PhoneFile }
     | { type: 'stop'; id: string }
 
+  const acoustics = createAcoustics()
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const root = document.documentElement
   const button = byId<HTMLButtonElement>('connect')
@@ -200,7 +205,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     show('revoked')
   }
 
-  const track = (id: string, gain: GainNode, seconds: number, halt: (at: number) => void) => {
+  const track = (id: string, gain: GainNode, seconds: number, halt: (at: number) => void, close?: () => void) => {
     const active = context!
     const release = () => {
       playing.delete(id)
@@ -209,6 +214,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     const timer = setTimeout(() => {
       release()
       gain.disconnect()
+      close?.()
       say({ type: 'ended', id })
     }, seconds * 1000 + 60)
     playing.set(id, () => {
@@ -218,7 +224,10 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
       gain.gain.setValueAtTime(gain.gain.value, now)
       gain.gain.linearRampToValueAtTime(0, now + FADE_S)
       halt(now + FADE_S)
-      setTimeout(() => gain.disconnect(), FADE_S * 1000 + 100)
+      setTimeout(() => {
+        gain.disconnect()
+        close?.()
+      }, FADE_S * 1000 + 100)
     })
     say({ type: 'ack', id })
   }
@@ -247,7 +256,62 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     })
   }
 
-  const playFile = async (id: string, { ticket, startMs, endMs, volume }: File) => {
+  /** From the file to the output, with only the parts that it uses. */
+  const shape = (active: AudioContext, file: PhoneFile, to: AudioNode) => {
+    const input = active.createGain()
+    input.gain.value = file.volume
+    const set = (param: AudioParam, value: number) => { param.value = value }
+    const machine = file.vintage > 0 ? acoustics.createMachine(active) : null
+    const room = file.room > 0 ? acoustics.createRoom(active) : null
+    machine?.set(file.vintage, set)
+    room?.set(file.room, set)
+    const single = (node: AudioNode) => ({ input: node, output: node })
+    const filters = file.filterType === 'off' ? [] : file.filterQs.map((q) => {
+      const filter = active.createBiquadFilter()
+      filter.type = file.filterType as BiquadFilterType
+      filter.frequency.value = file.filterHz
+      filter.Q.value = q
+      return single(filter)
+    })
+    const parts = [single(input), ...(machine ? [machine] : []), ...filters, ...(room ? [room] : [])]
+    if (file.pan !== 0) {
+      const panner = active.createStereoPanner()
+      panner.channelCount = 2
+      panner.channelCountMode = 'explicit'
+      panner.pan.value = file.pan
+      parts.push(single(panner))
+    }
+    parts.reduce((last, part) => {
+      last.output.connect(part.input)
+      return part
+    }).output.connect(to)
+    return {
+      input,
+      tail: room ? acoustics.ROOM_SECONDS : 0,
+      close: () => {
+        machine?.close()
+        room?.close()
+      }
+    }
+  }
+
+  /** Up from silence and down to it. Fades longer than the sound meet in the middle. */
+  const fade = ({ gain }: GainNode, at: number, seconds: number, file: PhoneFile, tail: number) => {
+    const rise = Math.max(file.fadeInMs / 1000, file.startMs > 0 ? EDGE_S : 0)
+    const fall = Math.max(file.fadeOutMs / 1000, Math.min(1, tail / 2), file.endMs === null ? 0 : EDGE_S)
+    const scale = Math.min(1, seconds / (rise + fall || 1))
+    if (rise > 0) {
+      gain.setValueAtTime(0, at)
+      gain.linearRampToValueAtTime(1, at + rise * scale)
+    }
+    if (fall > 0) {
+      gain.setValueAtTime(1, at + seconds - fall * scale)
+      gain.linearRampToValueAtTime(0, at + seconds)
+    }
+  }
+
+  const playFile = async (id: string, file: PhoneFile, code?: string, codeSeconds?: number) => {
+    const { ticket, startMs, endMs, playbackRate } = file
     const active = context!
     const request = new AbortController()
     const timer = setTimeout(() => request.abort(), FILE_TIMEOUT_MS)
@@ -267,14 +331,22 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
       if (seconds <= 0) throw new Error('empty')
       const source = active.createBufferSource()
       source.buffer = audio
+      source.playbackRate.value = playbackRate
       const gain = active.createGain()
-      gain.gain.value = volume
-      source.connect(gain).connect(output)
-      source.start(0, from, seconds)
-      track(id, gain, seconds, (at) => source.stop(at))
+      const envelope = active.createGain()
+      const { input, tail, close } = shape(active, file, envelope)
+      source.connect(input)
+      envelope.connect(gain).connect(output)
+      const heard = seconds / playbackRate + tail
+      const at = active.currentTime + 0.02
+      fade(envelope, at, heard, file, tail)
+      source.start(at, from, seconds)
+      track(id, gain, heard + 0.02, (at) => source.stop(at), close)
     } catch {
-      playing.delete(id)
-      say({ type: 'failed', id })
+      // Stopped meanwhile: nothing takes its place
+      const isWanted = playing.delete(id)
+      if (isWanted && code) playCode(id, code, codeSeconds)
+      else say({ type: 'failed', id })
     } finally {
       clearTimeout(timer)
     }
@@ -289,7 +361,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     else if (message.type === 'stop') playing.get(message.id)?.()
     else if (message.type === 'cue') {
       if (!isReady) say({ type: 'failed', id: message.id })
-      else if (message.file) void playFile(message.id, message.file)
+      else if (message.file) void playFile(message.id, message.file, message.code, message.seconds)
       else playCode(message.id, message.code ?? '', message.seconds)
     }
   }

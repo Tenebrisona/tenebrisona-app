@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ROOM_DELAY_SECONDS, ROOM_SECONDS, stoneRoom, swingOf, TURNTABLE, TURNTABLE_DELAY_SECONDS, valveCurve } from './acoustic-dsp'
+import { createAcoustics } from './acoustics'
+
+const { ROOM_DELAY_SECONDS, ROOM_SECONDS, stoneRoom, swingOf, TURNTABLE, TURNTABLE_DELAY_SECONDS, valveCurve } = createAcoustics()
 
 const RATE = 48_000
 const power = (samples: Float32Array) => samples.reduce((sum, x) => sum + x * x, 0) / samples.length
