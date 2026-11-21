@@ -1,11 +1,13 @@
 import { useRef, useState } from 'react'
-import { PiCopyFill, PiLightningFill, PiListNumbersBold, PiPlayFill, PiPlusBold, PiStopFill, PiWavesBold } from 'react-icons/pi'
+import type { ReactNode } from 'react'
+import { PiCopyFill, PiLightningFill, PiListNumbersBold, PiMusicNotesFill, PiPlayFill, PiPlusBold, PiStopFill, PiWavesBold } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
+import { useMythosStore } from '../../state/mythos.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
-import { musicSourceOf } from '../../state/continuous-scene'
+import { hasMythosLevel, musicSourceOf, MYTHOS_LEVELS } from '../../state/continuous-scene'
 import { isPlayableScene } from '../../state/session-loadout'
-import { MYTHOS_NUMERALS } from '../../shared/game-labels'
+import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import type { Asset, ContinuousScene, Scene, SequentialScene } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
@@ -14,7 +16,7 @@ import CoverBackdrop from './CoverBackdrop'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import SceneFormModal from './SceneFormModal'
-import { describeStep, formatSeconds } from './scene-form'
+import { describeStep, formatSeconds, levelsLabel } from './scene-form'
 import { cancelScene, refreshAtmosphere, strikeSting, toggleScene, useAtmosphere, useSceneError, useScenePlayer } from './scene-player'
 import { useLoadout } from './useLoadout'
 import { t, tn } from '../../shared/i18n'
@@ -178,7 +180,26 @@ function SceneCard({ scene, hotkey, index, count, onMove, onShow, onDuplicate, o
         <button type="button" className="is-icon" aria-label={t('scenes.duplicateNamed', { name })} title={t('scenes.duplicate')} onClick={onDuplicate}><PiCopyFill aria-hidden="true" /></button>
         <button type="button" className="is-quiet is-danger" aria-label={t('sounds.deleteNamed', { name })} onClick={onDelete}>{t('sounds.delete')}</button>
       </div>
+      {isContinuous && isOn && <LevelTest name={name} />}
     </li>
+  )
+}
+
+/** Changes the Mythos Meter from the card, to hear what the scene does at each level. Last, so that no button moves. */
+function LevelTest({ name }: { name: string }) {
+  const current = useMythosStore((s) => s.level)
+  const dispatch = useMythosStore((s) => s.dispatch)
+  return (
+    <div className="deck-test">
+      <span aria-hidden="true">{t('scenes.testLevel')}</span>
+      <div className="segments" role="group" aria-label={t('scenes.testLevelOf', { name })}>
+        {MYTHOS_LEVELS.map((level) => (
+          <button key={level} type="button" aria-pressed={current === level} aria-label={t('scenes.testLevelNamed', { numeral: MYTHOS_NUMERALS[level], name: mythosName(level) })} onClick={() => dispatch({ type: 'level_set', level })}>
+            {MYTHOS_NUMERALS[level]}
+          </button>
+        ))}
+      </div>
+    </div>
   )
 }
 
@@ -204,10 +225,17 @@ function StepList({ scene: { id, steps } }: { scene: SequentialScene }) {
 
 const isMissing = (assets: readonly Asset[], id: number) => assets.some((asset) => asset.id === id && asset.missing_flag === 1)
 
+/** The name, and the levels when it is not heard at all of them. */
+function withLevels(title: string, mask: number): string {
+  const levels = levelsLabel(mask)
+  return levels ? `${title} (${levels})` : title
+}
+
 /** What an atmosphere puts on. While it plays, each of its stings can be struck. */
 function AtmosphereSummary({ scene, isOn }: { scene: ContinuousScene; isOn: boolean }) {
   const assets = useAudioStore((s) => s.assets)
   const playlists = usePlaylistsStore((s) => s.playlists)
+  const level = useMythosStore((s) => s.level)
   if (!isPlayableScene(scene)) return <p className="hint">{t('scenes.emptyContinuous')}</p>
   const { playlist_id, music_asset_id, mythos_level, sting_min_interval_s: min, sting_max_interval_s: max } = scene
   const nameOf = (id: number) => assets.find((asset) => asset.id === id)?.title ?? t('sounds.soundRemoved')
@@ -221,31 +249,44 @@ function AtmosphereSummary({ scene, isOn }: { scene: ContinuousScene; isOn: bool
   }[source]()
   const layers = scene.ambience_layers.filter(({ enabled }) => enabled === 1)
   const stings = scene.stings.filter(({ enabled }) => enabled === 1)
+  const stems = source === 'stems' ? scene.music_stems.filter(({ enabled }) => enabled === 1) : []
+  const chips = (label: string, list: typeof layers, icon: ReactNode) => list.length > 0 && (
+    <ul className="deck-chips" aria-label={label}>
+      {list.map(({ asset_id, levels_mask }) => (
+        <li key={asset_id} className="badge">{icon}{withLevels(nameOf(asset_id), levels_mask)}{isMissing(assets, asset_id) && <MissingBadge />}</li>
+      ))}
+    </ul>
+  )
   return (
     <div className="deck-summary">
       <p>
-        {music === null ? t(source === 'silence' ? 'scenes.summarySilence' : 'scenes.summaryKeep') : t('scenes.summaryMusic', { name: music ?? t('scenes.summaryGone') })}
+        {source === 'stems'
+          ? t('scenes.summaryStems')
+          : music === null ? t(source === 'silence' ? 'scenes.summarySilence' : 'scenes.summaryKeep') : t('scenes.summaryMusic', { name: music ?? t('scenes.summaryGone') })}
         {music_asset_id !== null && isMissing(assets, music_asset_id) && <> <MissingBadge /></>}
         {mythos_level !== null && <>. {t('scenes.summaryLevel', { numeral: MYTHOS_NUMERALS[mythos_level] })}</>}
+        {source === 'stems' && scene.replaces_mythos_layers === 1 && <>. {t('scenes.summaryReplaces')}</>}
       </p>
-      {layers.length > 0 && (
-        <ul className="deck-chips" aria-label={t('scenes.layers')}>
-          {layers.map(({ asset_id }) => (
-            <li key={asset_id} className="badge"><PiWavesBold aria-hidden="true" />{nameOf(asset_id)}{isMissing(assets, asset_id) && <MissingBadge />}</li>
-          ))}
-        </ul>
-      )}
+      {chips(t('scenes.summaryStems'), stems, <PiMusicNotesFill aria-hidden="true" />)}
+      {chips(t('scenes.layers'), layers, <PiWavesBold aria-hidden="true" />)}
       {stings.length > 0 && (
         <>
-          <p>{t('scenes.summaryStings', { stings: tn('scenes.stingCount', stings.length), min, max })}</p>
+          <p>
+            {t('scenes.summaryStings', { stings: tn('scenes.stingCount', stings.length), min, max })}
+            {scene.sting_mythos_scale === 1 && <>. {t('scenes.summaryScales')}</>}
+          </p>
           <ul className="deck-chips" aria-label={t('scenes.stings')}>
-            {stings.map(({ asset_id }) => (
-              <li key={asset_id}>
-                <button type="button" className="deck-sting" disabled={!isOn} title={t('scenes.strikeTitle')} aria-label={t('scenes.strikeNamed', { title: nameOf(asset_id) })} onClick={() => strikeSting(asset_id)}>
-                  <PiLightningFill aria-hidden="true" />{nameOf(asset_id)}{isMissing(assets, asset_id) && <MissingBadge />}
-                </button>
-              </li>
-            ))}
+            {stings.map(({ asset_id, levels_mask }) => {
+              const title = nameOf(asset_id)
+              const levels = levelsLabel(levels_mask)
+              return (
+                <li key={asset_id}>
+                  <button type="button" className="deck-sting" disabled={!isOn || !hasMythosLevel(levels_mask, level)} title={t('scenes.strikeTitle')} aria-label={levels ? tn('scenes.strikeAtLevels', levels_mask & (levels_mask - 1) ? 2 : 1, { title, levels }) : t('scenes.strikeNamed', { title })} onClick={() => strikeSting(asset_id)}>
+                    <PiLightningFill aria-hidden="true" />{withLevels(title, levels_mask)}{isMissing(assets, asset_id) && <MissingBadge />}
+                  </button>
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

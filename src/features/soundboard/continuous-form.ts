@@ -63,6 +63,24 @@ export function toContinuousDraft(scene: ContinuousScene | undefined, assets: re
   }
 }
 
+/**
+ * What keeps the layers of the music that are on from staying in step: the length of their cuts, or the BPM.
+ * What is unknown does not count, and half or double the BPM still meets bar by bar.
+ */
+export function stemsMismatch(stems: readonly SceneLayer[], assets: readonly Asset[]): 'length' | 'bpm' | null {
+  const on = stems.flatMap(({ asset_id, enabled }) => (enabled === 1 ? assets.find(({ id }) => id === asset_id) ?? [] : []))
+  const lengths = on.flatMap(({ start_ms, end_ms, duration_ms }) => {
+    const end = end_ms ?? duration_ms
+    return end === null ? [] : [end - start_ms]
+  })
+  const longest = Math.max(...lengths)
+  const gap = longest - Math.min(...lengths)
+  if (lengths.length > 1 && gap > 100 && gap > longest * 0.01) return 'length'
+  const tempos = on.flatMap(({ bpm }) => bpm ?? [])
+  const meet = (a: number, b: number) => Math.abs(a - b) <= 1 || Math.abs(Math.min(a, b) - Math.max(a, b) / 2) <= 1
+  return tempos.some((a, i) => tempos.slice(i + 1).some((b) => !meet(a, b))) ? 'bpm' : null
+}
+
 /** Takes the sound out if it is there, or puts it in at the end. */
 export function toggleLayer(layers: SceneLayer[], assetId: number): SceneLayer[] {
   const others = layers.filter(({ asset_id }) => asset_id !== assetId)

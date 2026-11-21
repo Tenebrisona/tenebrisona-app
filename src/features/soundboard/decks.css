@@ -209,6 +209,17 @@
   text-align: left;
 }
 
+.deck-test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.deck-test button {
+  min-width: 2.75rem;
+}
+
 /* Formulário de cena */
 .scene-kinds > button {
   flex: 1 1 0;
@@ -283,6 +294,7 @@
 }
 
 .layer-list {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-1);
   margin: 0;
@@ -292,9 +304,26 @@
 
 .layer-list li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(8rem, 14rem) auto auto;
+  grid-template-columns: minmax(0, 1fr) auto minmax(8rem, 14rem) auto auto;
   align-items: center;
   gap: var(--space-1) var(--space-2);
+}
+
+.layer-levels > button {
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0 var(--space-1);
+}
+
+/* Numa janela estreita, o nome fica em cima e os controles embaixo */
+@container (max-width: 44rem) {
+  .layer-list li {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .layer-name {
+    grid-column: 1 / -1;
+  }
 }
 
 .layer-name {
