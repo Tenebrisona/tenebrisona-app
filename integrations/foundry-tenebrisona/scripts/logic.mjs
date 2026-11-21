@@ -90,35 +90,97 @@ export function createCombatTracker() {
   }
 }
 
-const POOL_PATH = 'flags.CoC7.load.dicePool'
+/** The dice of a pool that were already rolled. The second one is the pushed roll. */
+const rolledOf = (pool) => (Array.isArray(pool?.rolledDice) ? pool.rolledDice.filter((roll) => roll?.rolled === true) : [])
 
 /** The same count as `CoC7DicePool` of the system: the tens that count, the unit, the flat modifier and the Luck spent. */
 function totalOf(pool, roll) {
   const extra = Number(pool.currentPoolModifier ?? 0)
-  const tens = [roll.baseDie, ...(extra < 0 ? roll.penaltyDice : roll.bonusDice).slice(0, Math.abs(extra))]
+  const tens = [roll.baseDie, ...((extra < 0 ? roll.penaltyDice : roll.bonusDice) ?? []).slice(0, Math.abs(extra))]
   const unit = roll.unitDie % 10
   const values = tens.map((die) => (die % 10) * 10 + unit || 100)
   const total = extra < 0 ? Math.max(...values) : Math.min(...values)
   return Math.min(100, Math.max(1, total + Number(pool.flatDiceModifier ?? 0) - Number(pool.luckSpent ?? 0)))
 }
 
+/** Whether the last roll of the pool passed, or null when the card does not tell. */
+function hasPassed(pool) {
+  if (typeof pool.setSuccess === 'boolean') return pool.setSuccess
+  const threshold = Number(pool.threshold ?? NaN) + Number(pool.flatThresholdModifier ?? 0)
+  const total = totalOf(pool, rolledOf(pool).at(-1))
+  if (!Number.isFinite(threshold) || !Number.isFinite(total) || !(pool.difficulty >= 1)) return null
+  const limit = { 1: threshold, 2: Math.floor(threshold / 2), 3: Math.floor(threshold / 5), 4: 1 }[pool.difficulty]
+  return limit !== undefined && (total === 1 || (total <= limit && total < 100))
+}
+
+const answerOf = (passed) => ({ result: passed === null || passed === undefined ? null : passed ? 'success' : 'fail' })
+
+/** Several checks with the same dice. Without a rule that joins them, only equal results have an answer. */
+function joined(passes, rule) {
+  const [first] = passes
+  if (rule === 'any' && passes.includes(true)) return true
+  if (rule === 'all' && passes.includes(false)) return false
+  return passes.length > 0 && passes.every((passed) => passed === first) ? first : null
+}
+
+/** Version 8 on, one person: the second roll joins the first one in the same message. */
+function pushOfCheck(load, changed) {
+  if (valueAt(changed, 'flags.CoC7.load.dicePool.rolledDice') === undefined || rolledOf(load.dicePool).length < 2) return null
+  return answerOf(hasPassed(load.dicePool))
+}
+
+/** Version 8 on, opposed and combined cards: one pool for each actor, and in the combined ones several checks for it. */
+function pushOfGroup(load, changed) {
+  const changes = valueAt(changed, 'flags.CoC7.load.actorRolls') ?? {}
+  const roll = Object.entries(load.actorRolls ?? {})
+    .find(([key, { dicePool }]) => changes[key]?.dicePool?.rolledDice !== undefined && rolledOf(dicePool).length >= 2)?.[1]
+  if (!roll) return null
+  if (load.as === 'CoC7ChatOpposedMessage') return answerOf(hasPassed(roll.dicePool))
+  const checks = (roll.rolls ?? []).map(({ difficulty, flatDiceModifier, flatThresholdModifier, poolModifier, threshold }) =>
+    hasPassed({ ...roll.dicePool, difficulty, flatDiceModifier, flatThresholdModifier, currentPoolModifier: poolModifier, threshold }))
+  return answerOf(joined(checks, load.combinedType))
+}
+
+/** Before version 8, opposed and combined cards: each roll says that it was pushed, and how it ended. */
+function pushOfOldGroup(group, changed) {
+  const changes = valueAt(changed, 'flags.CoC7.group-message.rollStatuses') ?? {}
+  // Luck spent later changes the same roll, and is not another push
+  const which = Object.keys(changes).find((key) => changes[key]?.completed?.pushing === true)
+  if (which === undefined) return null
+  const passOf = ({ isSuccess, isFailure } = {}) => (isSuccess === true ? true : isFailure === true ? false : null)
+  // The result of a combined card is of all its checks together
+  return answerOf(passOf(group.type === 'combined' ? group : group.rollStatuses?.[which]?.completed))
+}
+
 /**
- * When this update of a chat message is a pushed roll of CoC7 (from version 8 on, where the second roll joins
- * the first one in the same message), `{ result }`: 'success', 'fail', or null when the card does not tell. Otherwise, null.
+ * When this update of a chat message is a pushed roll of CoC7, `{ result }`: 'success', 'fail', or null when
+ * the card does not tell. Otherwise, null.
  */
 export function pushedRollOf(message, changed) {
-  if (message?.flags?.CoC7?.load?.as !== 'CoC7Check' || valueAt(changed, `${POOL_PATH}.rolledDice`) === undefined) return null
-  const pool = valueAt(message, POOL_PATH)
-  const rolls = Array.isArray(pool?.rolledDice) ? pool.rolledDice.filter((roll) => roll?.rolled === true) : []
-  if (rolls.length < 2) return null
-  if (typeof pool.setSuccess === 'boolean') return { result: pool.setSuccess ? 'success' : 'fail' }
+  const flags = message?.flags?.CoC7
+  switch (flags?.load?.as) {
+    case 'CoC7Check':
+      return pushOfCheck(flags.load, changed)
+    case 'CoC7ChatOpposedMessage':
+    case 'CoC7ChatCombinedMessage':
+      return pushOfGroup(flags.load, changed)
+  }
+  return flags?.['group-message'] ? pushOfOldGroup(flags['group-message'], changed) : null
+}
 
-  const threshold = Number(pool.threshold ?? NaN) + Number(pool.flatThresholdModifier ?? 0)
-  const total = totalOf(pool, rolls.at(-1))
-  if (!Number.isFinite(threshold) || !Number.isFinite(total) || !(pool.difficulty >= 1)) return { result: null }
-  const limit = { 1: threshold, 2: Math.floor(threshold / 2), 3: Math.floor(threshold / 5), 4: 1 }[pool.difficulty]
-  if (limit === undefined) return { result: 'fail' }
-  return { result: total === 1 || (total <= limit && total < 100) ? 'success' : 'fail' }
+/** What the attributes of an old card say, without building its page. */
+const dataOf = (content, name) => new RegExp(`\\bdata-${name}="([^"]*)"`).exec(content)?.[1]
+
+/** Before version 8, one person: a pushed roll is a message of its own. The same answer as `pushedRollOf`. */
+export function newPushedRollOf(message) {
+  const flags = message?.flags?.CoC7
+  if (!flags || flags.load) return null
+  const result = message.rolls?.[0]?.options?.coc7Result
+  if (result?.pushed === true) return answerOf(result.difficultySet === false ? null : result.passed)
+  const content = String(message.content ?? '')
+  if (dataOf(content, 'pushing') !== 'true') return null
+  const [level, difficulty] = [dataOf(content, 'success-level'), dataOf(content, 'difficulty')].map((value) => (value ? Number(value) : NaN))
+  return answerOf(Number.isFinite(level) && difficulty >= 1 ? level >= difficulty : null)
 }
 
 /** Only one Keeper speaks, even with several connected. */

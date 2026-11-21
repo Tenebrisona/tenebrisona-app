@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  createCombatTracker, createSanityTracker, isInvestigator, isSpeaker, partyOf, pushedRollOf, readSanity, resolveTarget
+  createCombatTracker, createSanityTracker, isInvestigator, isSpeaker, newPushedRollOf, partyOf, pushedRollOf, readSanity, resolveTarget
 } from './logic.mjs'
 
 const actorWith = (san, extra = {}) => ({
@@ -97,6 +97,79 @@ describe('pushed roll', () => {
     const flags = { CoC7: { load: { as: 'CoC7Check', dicePool: { rolledDice: [roll(1, 1), roll(1, 1)] } } } }
     expect(pushedRollOf({ flags }, { flags: { CoC7: { load: { dicePool: { luckSpent: 3 } } } } })).toBeNull()
     expect(pushedRollOf({ flags: {} }, { content: 'x' })).toBeNull()
+  })
+})
+
+/** One test for each card that the versions of the system write, with the fields that its source writes. */
+describe('pushed roll on the other cards', () => {
+  const roll = (baseDie, unitDie, rolled = true) => ({ rolled, baseDie, unitDie, bonusDice: [], penaltyDice: [] })
+  const check = (threshold, extra = {}) => ({ threshold, difficulty: 1, flatDiceModifier: 0, flatThresholdModifier: 0, poolModifier: 0, ...extra })
+  const key = 'Actor/abc'
+
+  it('counts each check of a combined card with the same dice (version 8 on)', () => {
+    const push = (combinedType, rolls, last = roll(4, 5)) => {
+      const dicePool = { luckSpent: 0, rolledDice: [roll(9, 1), last] }
+      const flags = { CoC7: { load: { as: 'CoC7ChatCombinedMessage', combinedType, actorRolls: { [key]: { dicePool, rolls } } } } }
+      return pushedRollOf({ flags }, { flags: { CoC7: { load: { actorRolls: { [key]: { dicePool: { rolledDice: dicePool.rolledDice } } } } } } })
+    }
+    expect(push('all', [check(50), check(60)])).toEqual({ result: 'success' })
+    expect(push('all', [check(50), check(40)])).toEqual({ result: 'fail' })
+    expect(push('any', [check(50), check(40)])).toEqual({ result: 'success' })
+    expect(push('any', [check(20), check(40)])).toEqual({ result: 'fail' })
+    // Each check has its own difficulty and modifiers
+    expect(push('all', [check(50), check(60, { difficulty: 2 })])).toEqual({ result: 'fail' })
+    expect(push('all', [check(50), check(40, { flatThresholdModifier: 10 })])).toEqual({ result: 'success' })
+    // Without a rule the Keeper is who joins them
+    expect(push('', [check(50), check(40)])).toEqual({ result: null })
+    expect(push('', [check(50), check(60)])).toEqual({ result: 'success' })
+    expect(push('all', [check(50), check(60, { difficulty: -1 })])).toEqual({ result: null })
+    expect(push('all', [check(50)], roll(1, 1, false))).toBeNull()
+  })
+
+  it('counts who pushed in an opposed card (version 8 on)', () => {
+    const poolOf = (last) => ({ threshold: 50, difficulty: 1, currentPoolModifier: 0, flatDiceModifier: 0, flatThresholdModifier: 0, luckSpent: 0, rolledDice: [roll(9, 1), last] })
+    const actorRolls = { 'Actor/a': { dicePool: poolOf(roll(8, 8)) }, 'Actor/b': { dicePool: poolOf(roll(2, 2)) } }
+    const message = { flags: { CoC7: { load: { as: 'CoC7ChatOpposedMessage', actorRolls } } } }
+    const changeOf = (which, dicePool) => ({ flags: { CoC7: { load: { actorRolls: { [which]: { dicePool } } } } } })
+    expect(pushedRollOf(message, changeOf('Actor/a', { rolledDice: [] }))).toEqual({ result: 'fail' })
+    expect(pushedRollOf(message, changeOf('Actor/b', { rolledDice: [] }))).toEqual({ result: 'success' })
+    expect(pushedRollOf(message, changeOf('Actor/b', { luckSpent: 4 }))).toBeNull()
+  })
+
+  it('reads the combined and opposed cards of version 7', () => {
+    const pushed = (group, statuses) => pushedRollOf(
+      { flags: { CoC7: { 'group-message': group } } }, { flags: { CoC7: { 'group-message': { rollStatuses: statuses } } } })
+    const completed = { pushing: true, isSuccess: true, isFailure: false }
+    const statuses = { 0: { completed }, 1: { completed: { pushing: true, isSuccess: false, isFailure: true } } }
+    expect(pushed({ type: 'combined', wasPushed: true, isSuccess: false, isFailure: true, rollStatuses: statuses }, statuses)).toEqual({ result: 'fail' })
+    expect(pushed({ type: 'opposed', rollStatuses: statuses }, { 0: { completed } })).toEqual({ result: 'success' })
+    expect(pushed({ type: 'opposed', rollStatuses: statuses }, { 1: { completed: { pushing: true } } })).toEqual({ result: 'fail' })
+    expect(pushed({ type: 'opposed', rollStatuses: { 0: { completed: { pushing: true } } } }, { 0: { completed: { pushing: true } } })).toEqual({ result: null })
+    // The first roll, and Luck spent on a roll that was already pushed
+    expect(pushed({ type: 'opposed', rollStatuses: statuses }, { 0: { completed: { pushing: false } } })).toBeNull()
+    expect(pushed({ type: 'opposed', rollStatuses: statuses }, { 0: { completed: { totalLuckSpent: 3 } } })).toBeNull()
+  })
+
+  it('knows the message that version 7 creates for one person', () => {
+    const created = (coc7Result) => newPushedRollOf({ flags: { CoC7: { type: 'rollCard' } }, rolls: [{ options: { coc7Result } }] })
+    expect(created({ pushed: true, passed: true, difficultySet: true })).toEqual({ result: 'success' })
+    expect(created({ pushed: true, passed: false, difficultySet: true })).toEqual({ result: 'fail' })
+    expect(created({ pushed: true, passed: true, difficultySet: false })).toEqual({ result: null })
+    expect(created({ pushed: false, passed: true, difficultySet: true })).toBeNull()
+  })
+
+  it('reads the page of the older cards, that have only it', () => {
+    const created = (pushing, level, difficulty) => newPushedRollOf({
+      flags: { CoC7: { type: 'rollCard' } }, content: `<div class="roll" data-pushing="${pushing}" data-success-level="${level}" data-difficulty="${difficulty}"></div>`
+    })
+    expect(created('true', 2, 1)).toEqual({ result: 'success' })
+    expect(created('true', 1, 2)).toEqual({ result: 'fail' })
+    expect(created('true', -99, 1)).toEqual({ result: 'fail' })
+    expect(created('true', 1, -1)).toEqual({ result: null })
+    expect(created('true', '', 1)).toEqual({ result: null })
+    expect(created('false', 2, 1)).toBeNull()
+    expect(newPushedRollOf({ content: '<b data-pushing="true">of another system</b>' })).toBeNull()
+    expect(newPushedRollOf({ flags: { CoC7: { load: { as: 'CoC7Check' } } }, content: '<b data-pushing="true"></b>' })).toBeNull()
   })
 })
 

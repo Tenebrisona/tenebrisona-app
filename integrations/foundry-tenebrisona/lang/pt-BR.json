@@ -11,7 +11,7 @@
       "token": { "name": "Token", "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador." },
       "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "Quando a Sanidade de um personagem de jogador muda na ficha." },
       "autoCombat": { "name": "Enviar o começo e o fim do combate", "hint": "O Mythos Meter só muda se o Tenebrisona permitir." },
-      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7, a partir da versão 8, nas rolagens de uma pessoa só." }
+      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas." }
     }
   }
 }
