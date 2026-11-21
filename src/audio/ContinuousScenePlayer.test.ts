@@ -290,6 +290,68 @@ describe('the levels of the Mythos Meter', () => {
     expect(vi.getTimerCount()).toBe(0)
   })
 
+  it('give their place to a track that was one of them', async () => {
+    await play(reactive({ music_stems: [at(30, 1, 6), at(31, 1, 7), at(32, 1, 7)] }))
+    audio.advance(3)
+    await play(scene(2, { music_mode: 'track', music_asset_id: 30 }))
+    audio.advance(3)
+    expect(playing()).toEqual([30])
+    expect(music()).toHaveLength(0)
+    await play(reactive({ music_stems: [at(30, 1, 7), at(31, 1, 7)], ambience_layers: [] }))
+    audio.advance(3)
+    expect(playing()).toEqual([30, 31])
+    expect(streams()).toEqual([])
+    expect(new Set(music().map(({ startedAt }) => startedAt)).size).toBe(1)
+    // The Keeper starts one of them by hand
+    await assets.startLoop(sounds.get(31)!)
+    audio.advance(3)
+    expect(playing()).toEqual([31])
+  })
+
+  it('do not come in after another music was chosen while they loaded', async () => {
+    const track = scene(1, { music_mode: 'track', music_asset_id: 10 })
+    const layered = reactive({ music_stems: [at(30, 1, 7)], ambience_layers: [] })
+    for (const [first, id] of [[track, 10], [layered, 30]] as const) {
+      await play(first)
+      audio.advance(3)
+      const before = music()
+      let read = () => {}
+      files.files.get(31)!.ready = new Promise((resolve) => { read = resolve })
+      await play(reactive({ music_stems: [at(31, 1, 7), at(32, 1, 7)], ambience_layers: [] }))
+      await play(first)
+      read()
+      await settle()
+      audio.advance(6)
+      expect(playing()).toEqual([id])
+      expect(music()).toEqual(before)
+      player.stop()
+      audio.advance(3)
+    }
+  })
+
+  it('go on with the level under a scene that keeps the music, and leave one that has none', async () => {
+    await play(reactive())
+    audio.advance(3)
+    await play(scene(2))
+    player.setMythosLevel(3)
+    audio.advance(3)
+    expect(gains()).toEqual([0, about(0.2), about(0.4)])
+    await play(reactive({ id: 3, music_stems: [], ambience_layers: [], replaces_mythos_layers: 1 }))
+    audio.advance(3)
+    expect(playing()).toEqual([])
+    expect(player.replacesMythosLayers()).toBe(false)
+  })
+
+  it('take the place of the drone only when some file is there', async () => {
+    const replacing = reactive({ replaces_mythos_layers: 1, music_stems: [at(30, 1, 7), at(31, 1, 7)] })
+    sounds.set(30, { ...sounds.get(30)!, missing_flag: 1 })
+    await play(replacing)
+    expect(player.replacesMythosLayers()).toBe(true)
+    sounds.set(31, { ...sounds.get(31)!, missing_flag: 1 })
+    await play(replacing)
+    expect(player.replacesMythosLayers()).toBe(false)
+  })
+
   it('stop a playlist, and do not come back over a music that the Keeper chose', async () => {
     await play(scene(2, { music_mode: 'playlist', playlist_id: 5 }))
     audio.advance(3)

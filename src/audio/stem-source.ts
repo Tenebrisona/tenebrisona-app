@@ -65,12 +65,13 @@ function placeOf({ at }: GroupStart, range: LoopRange, speed: number, ahead: num
 /** Null when the file cannot be read this way. */
 async function readStem(asset: Asset, destination: AudioNode, options: StemOptions): Promise<StemPosition | null> {
   const { signal, seat, speed } = options
-  let scan: FileScan
+  let scan: FileScan | undefined
   try {
-    scan = new FileScan()
-    signal.addEventListener('abort', () => scan.close(), { once: true })
+    const opened = (scan = new FileScan())
+    signal.addEventListener('abort', () => opened.close(), { once: true })
     await scan.open(asset.id)
   } catch (error) {
+    scan?.close()
     signal.throwIfAborted()
     console.warn('[stem-source]', error)
     return null
@@ -87,6 +88,9 @@ async function readStem(asset: Asset, destination: AudioNode, options: StemOptio
 /** As near as a media element gets: some milliseconds from the others. */
 async function streamStem(asset: Asset, destination: AudioNode, options: StemOptions, range: LoopRange): Promise<StemPosition> {
   const start = await options.seat.begin(range.end - range.start)
+  options.signal.throwIfAborted()
+  // It starts as soon as it is asked to
+  await new Promise((resolve) => setTimeout(resolve, Math.max(0, start.at - AudioEngine.currentTime) * 1000))
   options.signal.throwIfAborted()
   const { from } = placeOf(start, range, options.speed, 0)
   const read = await streamAsset(asset, destination, { ...options, loops: true, from: Number.isFinite(from) ? from : undefined })

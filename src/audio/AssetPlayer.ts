@@ -185,9 +185,19 @@ class AssetPlayerClass {
     return [...this.loops.values()].filter(({ stems }) => stems === clock).map(({ asset }) => asset.id)
   }
 
-  /** Every layer of a music, or of all of them. What the Keeper made a music of its own by now is not one. */
-  stopStems(seconds?: number, clock?: StemClock): void {
-    for (const { asset, stems } of [...this.loops.values()]) if (stems && (!clock || stems === clock)) this.stopLoop(asset.id, seconds)
+  /** The music that a sound is a layer of now. */
+  clockOf(id: number): StemClock | null {
+    return this.loops.get(id)?.stems ?? null
+  }
+
+  /** Every layer. What the Keeper made a music of its own by now is not one. */
+  stopStems(seconds?: number): void {
+    for (const { asset, stems } of [...this.loops.values()]) if (stems) this.stopLoop(asset.id, seconds)
+  }
+
+  /** The layers still loading, which would come in over the music that was chosen after them. */
+  dropLoadingStems(keep: ReadonlySet<number>, seconds?: number): void {
+    for (const { asset, stems, read } of [...this.loops.values()]) if (stems && !read && !keep.has(asset.id)) this.stopLoop(asset.id, seconds)
   }
 
   /** The gain of a scene. The volume of the sound does not change. */
@@ -550,7 +560,8 @@ class AssetPlayerClass {
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
     }
     const seat = stems?.join(loop.abort.signal)
-    // Replacing a loop keeps its place in the map.
+    // Replacing a loop keeps its place in the map. A layer that leaves its music, or goes into one, is a new start.
+    if (replaces && replaces.stems !== loop.stems) this.loops.delete(asset.id)
     this.loops.set(asset.id, loop)
     this.notify()
 
