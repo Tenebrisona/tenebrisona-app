@@ -125,5 +125,21 @@ export const sounds = {
   totalTime: 'Total length',
   atLeast: '{time} or more',
   shortTrack: 'short effect',
-  shortTrackHint: 'It plays once and the playlist goes on. Short effects do more in the grid or in a scene.'
+  shortTrackHint: 'It plays once and the playlist goes on. Short effects do more in the grid or in a scene.',
+  trackCrossfade: 'Transition between tracks',
+  dryCut: 'Hard cut',
+  crossfadeHint: 'The app lines the change up with the bar and softens different keys on its own.',
+  toNextTrack: 'Into the next one:',
+  link_same: 'Same key',
+  link_relative: 'Relative key',
+  link_fifth: 'Perfect fifth',
+  shadowBridge: 'Shadow bridge',
+  harmonicHint: 'The keys fit: both tracks cross in the open.',
+  veilKeyHint: 'The outgoing track turns into a low shadow before the new one opens, so the keys do not clash.',
+  veilTempoHint: 'The keys fit, but the tempos are far apart: the outgoing track turns into a low shadow before the new one opens.',
+  linkKeys: 'Out: {from}. In: {to}.',
+  sortByHarmony: 'Sort by harmony',
+  inNamed: 'in {name}',
+  alreadySorted: 'Already in the best order',
+  sorted: 'Tracks sorted by harmony.'
 } as const satisfies MessagesLike<typeof base>
