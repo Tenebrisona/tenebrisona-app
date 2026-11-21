@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writePulses, writeTone } from './driver.mjs'
 
 const LOOPS = ['Chuva', 'Vento no sótão', 'Violoncelo']
 const EFFECTS = ['Tiro', 'Porta rangendo', 'Grito', 'Passos', 'Trovão', 'Vidro', 'Relógio', 'Telefone', 'Latido', 'Sino']
@@ -280,6 +280,265 @@ test('both are deleted only after the confirmation', async () => {
     await isClosed()
     assert.equal((await read()).length, count - 1)
   }
+})
+
+// ------------------------------------------------ a scene that follows the Mythos Meter
+
+/** Each file has a frequency of its own, which tells it apart in what the speakers get. */
+const STEMS = { Base: 700, Cordas: 1100, Metais: 1700 }
+const AMBIENCES = { Maré: 2500, Abismo: 3400 }
+const PULSE_LOOP = 4
+const PULSES = [0.3, 1.1, 2.6]
+
+/** Records the main output and the layers of the Mythos Meter in the audio thread, by the frame of the clock. */
+const startRecorder = () => app.evaluate(async () => {
+  const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+  const { mythosLayers } = await import('/src/audio/MythosLayers.ts')
+  const { ctx } = AudioEngine
+  const code = `registerProcessor('recorder', class extends AudioWorkletProcessor {
+    process(inputs) {
+      const [main, layers] = inputs.map(([channel]) => channel?.slice() ?? new Float32Array(128))
+      this.port.postMessage({ frame: currentFrame, main, layers })
+      return true
+    }
+  })`
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+  const recorder = new AudioWorkletNode(ctx, 'recorder', { numberOfInputs: 2, numberOfOutputs: 1 })
+  AudioEngine.bus.masterOutput.connect(recorder, 0, 0)
+  mythosLayers.connect(recorder, 0, 1)
+  recorder.connect(ctx.destination)
+  let blocks = null
+  recorder.port.onmessage = ({ data }) => blocks?.push(data)
+
+  /**
+   * What sounds over some seconds: the loudness of each frequency, and for the ones with
+   * pulses, where the loop is, in seconds of the clock. The same music that never restarts keeps the same place.
+   */
+  window.hear = async (seconds, frequencies, pulses, loop) => {
+    blocks = []
+    while (blocks.length * 128 < seconds * ctx.sampleRate) await new Promise((resolve) => setTimeout(resolve, 50))
+    const heard = blocks
+    blocks = null
+    const RATE = ctx.sampleRate
+    const HOP = Math.round(RATE / 500)
+    const WINDOW = HOP * 10
+    const main = new Float32Array(heard.length * 128)
+    heard.forEach((block, i) => main.set(block.main, i * 128))
+    if (heard.at(-1).frame - heard[0].frame !== (heard.length - 1) * 128) throw new Error('The recording has a hole')
+    const start = heard[0].frame / RATE
+    const sounds = Object.fromEntries(Object.entries(frequencies).map(([name, frequency]) => {
+      const envelope = []
+      for (let from = 0; from + WINDOW <= main.length; from += HOP) {
+        let [re, im] = [0, 0]
+        for (let i = 0; i < WINDOW; i++) {
+          const sample = main[from + i] * (1 - Math.cos((2 * Math.PI * i) / WINDOW))
+          const angle = (2 * Math.PI * frequency * i) / RATE
+          re += sample * Math.cos(angle)
+          im += sample * Math.sin(angle)
+        }
+        envelope.push((2 * Math.hypot(re, im)) / WINDOW)
+      }
+      const level = Math.max(...envelope)
+      // The place of the loop where the pulses fall on the loudest moments
+      let best = { score: -1, place: null }
+      for (let place = 0; place < loop; place += 0.002) {
+        let score = 0
+        envelope.forEach((value, i) => {
+          const at = (((start + (i * HOP + WINDOW / 2) / RATE - place) % loop) + loop) % loop
+          if (pulses.some((pulse) => at >= pulse && at < pulse + 0.15)) score += value
+        })
+        if (score > best.score) best = { score, place }
+      }
+      return [name, { level, place: best.place }]
+    }))
+    const layers = Math.sqrt(heard.reduce((sum, block) => sum + block.layers.reduce((power, x) => power + x * x, 0), 0) / (heard.length * 128))
+    return { sounds, layers }
+  }
+})
+const hear = () => app.evaluate((...args) => window.hear(...args), PULSE_LOOP + 0.5, { ...STEMS, ...AMBIENCES }, PULSES, PULSE_LOOP)
+/** Each one sounds at about 0.1, and an abrupt pulse of another spreads up to 0.005 over its frequency. */
+const audible = ({ sounds }) => Object.keys(sounds).filter((name) => sounds[name].level > 0.02)
+const checkbox = (label) => waitFor(() => app.evaluate((label) => {
+  const box = [...document.querySelectorAll('dialog[open] label')].find(({ textContent }) => textContent.trim() === label)
+  box?.click()
+  return Boolean(box)
+}, label), `checkbox "${label}"`)
+const titlesPlaying = () => app.evaluate(async () => {
+  const { AssetPlayer } = await import('/src/audio/AssetPlayer.ts')
+  const { useAudioStore } = await import('/src/state/audio.store.ts')
+  return useAudioStore.getState().assets.filter(({ id }) => AssetPlayer.getPlayingIds().has(id)).map(({ title }) => title)
+})
+
+test('a continuous scene is written with the levels of each sound', async () => {
+  for (const [title, frequency] of Object.entries(STEMS)) writePulses(join(dir, `${title}.wav`), { seconds: PULSE_LOOP, period: PULSE_LOOP, frequency, pulses: PULSES })
+  for (const [title, frequency] of Object.entries(AMBIENCES)) writeTone(join(dir, `${title}.wav`), { seconds: 2, frequency, amplitude: 0.1 })
+  await app.evaluate(async (dir, stems, ambiences) => {
+    const { useAudioStore } = await import('/src/state/audio.store.ts')
+    for (const title of [...stems, ...ambiences]) {
+      const { asset } = await window.api.importAsset({ title, type: stems.includes(title) ? 'music' : 'ambience', file_path: `${dir}/${title}.wav` })
+      useAudioStore.getState().addAsset(asset)
+    }
+  }, dir.replaceAll('\\', '/'), Object.keys(STEMS), Object.keys(AMBIENCES))
+
+  await app.click('Cenas', '.session-tabs')
+  await app.click('Nova cena')
+  await app.click('Cena Contínua')
+  await app.fill('dialog input', 'O ritual do cais')
+  await choose('O que fazer com a trilha', 'Camadas musicais (stems por nível)')
+  const pick = async (button, titles) => {
+    await app.click(button)
+    for (const title of titles) await app.pickSound(title)
+    await app.click('Pronto')
+  }
+  await pick('Escolher camadas musicais', Object.keys(STEMS))
+  await pick('Escolher ambientes', Object.keys(AMBIENCES))
+  await pick('Escolher stings', ['Grito', 'Trovão'])
+  const NAMES = { I: 'Investigação', II: 'Presságio', III: 'Encontro' }
+  const turnOff = async (title, ...levels) => {
+    for (const level of levels) await app.click(`Tocar ${title} no Nível ${level}, ${NAMES[level]}`)
+  }
+  await turnOff('Base', 'II', 'III')
+  await turnOff('Cordas', 'I')
+  await turnOff('Metais', 'I', 'II')
+  await turnOff('Maré', 'III')
+  await turnOff('Abismo', 'I', 'II')
+  await turnOff('Grito', 'II', 'III')
+  await turnOff('Trovão', 'I')
+  // The last level stays: a sound without any would never play
+  await turnOff('Base', 'I')
+  await checkbox('Substituir o drone e o coração do Mythos por esta cena')
+  await checkbox('Intensificar a frequência nos Níveis II e III')
+  await shot('stems-form')
+  await assertFits('dialog')
+  await setSize(800, 600)
+  await shot('stems-form-800')
+  await assertFits('dialog')
+  await setSize(1280, 720)
+  await app.click('Criar')
+  await isClosed()
+
+  const scene = (await scenes()).find(({ kind }) => kind === 'continuous')
+  assert.deepEqual([scene.music_stems, scene.ambience_layers, scene.stings].map((list) => list.map(({ levels_mask }) => levels_mask)), [[1, 6, 4], [3, 4], [1, 6]])
+  assert.deepEqual([scene.use_music_stems, scene.replaces_mythos_layers, scene.sting_mythos_scale], [1, 1, 1])
+})
+
+test('the keys of the Mythos Meter change what the scene plays, and its music stays in step', async () => {
+  const buttons = () => app.evaluate(() => [...document.querySelectorAll('.session-live button')].map((node) => node.getAttribute('aria-label') ?? node.textContent).length)
+  await app.click('Ao Vivo', '.session-modes')
+  await startRecorder()
+  await app.press('w', 'KeyW', 87)
+  await sleep(3000)
+  assert.ok((await hear()).layers > 0.0005, 'the drone of Level II does not sound without the scene')
+  await app.press('q', 'KeyQ', 81)
+  const before = await buttons()
+  await app.click('O ritual do cais', '.scene-strip')
+  // The fade of the scene, and the one of the layers of the Mythos Meter
+  await sleep(4500)
+  await shot('live-stems')
+
+  const places = {}
+  const strike = async (title) => {
+    await app.click('Golpear um sting da cena agora')
+    await waitFor(async () => (await titlesPlaying()).includes(title), `the sting ${title}`)
+    const others = ['Grito', 'Trovão'].filter((other) => other !== title)
+    await sleep(2300)
+    assert.ok(!(await titlesPlaying()).some((playing) => others.includes(playing)))
+  }
+  const check = async (level, expected) => {
+    const heard = await hear()
+    const report = `at ${level}: ${JSON.stringify(heard)}`
+    assert.deepEqual(audible(heard).sort(), [...expected].sort(), report)
+    for (const name of expected.filter((name) => name in STEMS)) (places[name] ??= []).push(heard.sounds[name].place)
+    return heard
+  }
+  await check('Level I', ['Base', 'Maré'])
+  await app.waitForText('Ativa, 2 camadas')
+  await strike('Grito')
+
+  await app.press('w', 'KeyW', 87)
+  await sleep(4500)
+  assert.ok((await check('Level II', ['Cordas', 'Maré'])).layers < 0.0003, 'the drone of Level II sounds over the scene')
+  await strike('Trovão')
+
+  await app.press('e', 'KeyE', 69)
+  await sleep(4500)
+  assert.ok((await check('Level III', ['Cordas', 'Metais', 'Abismo'])).layers < 0.0003, 'the ambience of Level III sounds over the scene')
+  await app.waitForText('Ativa, 3 camadas')
+  assert.equal(await buttons(), before, 'the scene adds a button to Ao Vivo')
+
+  await app.press('v', 'KeyV', 86)
+  await sleep(1500)
+  assert.deepEqual(audible(await hear()), [], 'something sounds in the vacuum')
+
+  await app.press('q', 'KeyQ', 81)
+  await sleep(4500)
+  await check('Level I again', ['Base', 'Maré'])
+
+  // The three files, and Base before and after four changes, are at the same place of the same loop
+  const all = Object.values(places).flat()
+  assert.deepEqual(Object.entries(places).map(([name, list]) => [name, list.length]), [['Base', 2], ['Cordas', 2], ['Metais', 1]])
+  const spread = Math.max(...all.map((place) => Math.abs(((place - all[0] + PULSE_LOOP * 1.5) % PULSE_LOOP) - PULSE_LOOP / 2)))
+  assert.ok(spread <= 0.004, `the stems are ${spread * 1000} ms apart: ${JSON.stringify(places)}`)
+})
+
+test('the levels are heard from the card, and the end of the scene leaves nothing on', async () => {
+  await app.click('Preparo', '.session-modes')
+  await app.click('Cenas', '.session-tabs')
+  await app.click('Testar no Nível III, Encontro')
+  await waitFor(async () => (await tension()).level === 3, 'the level of the card')
+  await waitFor(async () => String((await titlesPlaying()).sort()) === 'Abismo,Cordas,Metais', 'the sounds of Level III')
+  await shot('prep-stems')
+  await setSize(800, 600)
+  await shot('prep-stems-800')
+  await assertFits('.session-prep')
+  await setSize(1280, 720)
+  await app.click('Testar no Nível I, Investigação')
+  await app.click('Encerrar O ritual do cais')
+  await sleep(4500)
+  assert.deepEqual(audible(await hear()), [])
+  assert.deepEqual(await titlesPlaying(), [])
+  await app.click('Excluir O ritual do cais')
+  await app.click('Excluir de vez')
+  await isClosed()
+})
+
+test('stems too long for the memory stay in step too', async () => {
+  const LONG = { 'Órgão sem fim': 700, 'Coro sem fim': 1700 }
+  for (const [title, frequency] of Object.entries(LONG)) {
+    writePulses(join(dir, `${title}.wav`), { seconds: 640, period: PULSE_LOOP, frequency, pulses: PULSES, sampleRate: 8000 })
+  }
+  await app.evaluate(async (dir, titles) => {
+    const { useAudioStore } = await import('/src/state/audio.store.ts')
+    const { useScenesStore } = await import('/src/state/scenes.store.ts')
+    const music_stems = []
+    for (const title of titles) {
+      const { asset } = await window.api.importAsset({ title, type: 'music', file_path: `${dir}/${title}.wav` })
+      useAudioStore.getState().addAsset(asset)
+      music_stems.push({ asset_id: asset.id, volume: 1, enabled: 1, levels_mask: music_stems.length === 0 ? 7 : 6 })
+    }
+    await window.api.createScene({
+      investigation_id: 1, kind: 'continuous', name: 'Missa sem fim', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, mythos_level: null,
+      use_music_stems: 1, music_stems, replaces_mythos_layers: 1, sting_mythos_scale: 0, ambience_layers: [], stings: [], sting_min_interval_s: 20, sting_max_interval_s: 45, crossfade_ms: 500
+    })
+    await useScenesStore.getState().load(1)
+  }, dir.replaceAll('\\', '/'), Object.keys(LONG))
+  await app.click('Testar Missa sem fim')
+  await waitFor(async () => (await titlesPlaying()).length === 1, 'the first stem')
+  await sleep(4000)
+  const alone = await hear()
+  assert.deepEqual(audible(alone), ['Base'], JSON.stringify(alone))
+  await app.click('Testar no Nível II, Presságio')
+  await sleep(4000)
+  const together = await hear()
+  assert.deepEqual(audible(together), ['Base', 'Metais'], JSON.stringify(together))
+  for (const place of [together.sounds.Base.place, together.sounds.Metais.place]) {
+    assert.ok(Math.abs(place - alone.sounds.Base.place) <= 0.004, JSON.stringify([alone, together]))
+  }
+  await app.click('Testar no Nível I, Investigação')
+  await app.click('Encerrar Missa sem fim')
+  await app.click('Excluir Missa sem fim')
+  await app.click('Excluir de vez')
+  await isClosed()
 })
 
 test('the timeline remembers the scenes, even after the app is opened again', async () => {
