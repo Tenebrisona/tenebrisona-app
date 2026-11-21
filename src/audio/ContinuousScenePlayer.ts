@@ -4,8 +4,8 @@ import type { PlaylistSource } from './PlaylistPlayer'
 import { activeLayers, activeStings, changeLayers, createStingScheduler } from '../state/continuous-scene'
 import type { Asset, ContinuousScene } from '../shared/types/investigation.types'
 
-/** When the session closes, whatever the time of the scene. */
-const LEAVE_FADE = 0.3
+/** When the session closes, whatever the time of the scene: at once, without a click. */
+const LEAVE_FADE = 0.05
 
 /** What the player needs to know that is not in the scene. */
 export interface SceneLibrary {
@@ -136,7 +136,9 @@ class ContinuousScenePlayerClass {
     if (music_mode === 'track') {
       const asset = music_asset_id === null ? undefined : library.find(music_asset_id)
       if (asset?.type !== 'music') return
-      PlaylistPlayer.stop(seconds)
+      // What plays stays until this one is heard, for the two to overlap
+      const left = PlaylistPlayer.release()
+      if (left !== null) this.tracks.add(left)
       const own: OwnMusic = { kind: 'track', id: asset.id }
       this.music = own
       this.tracks.add(asset.id)
@@ -154,9 +156,11 @@ class ContinuousScenePlayerClass {
     if (PlaylistPlayer.getState().playback?.playlistId === playlist_id) {
       PlaylistPlayer.setGain(music_volume, seconds)
     } else {
-      AssetPlayer.stopMusic(seconds)
-      this.tracks.clear()
-      PlaylistPlayer.play(source, { gain: music_volume, fade: seconds })
+      const onStart = () => {
+        AssetPlayer.stopMusic(seconds)
+        this.tracks.clear()
+      }
+      PlaylistPlayer.play(source, { gain: music_volume, fade: seconds, onStart })
     }
     this.music = { kind: 'playlist', id: playlist_id }
   }
