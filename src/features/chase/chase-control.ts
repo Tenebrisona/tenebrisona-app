@@ -25,6 +25,7 @@ const CUT_FADE = 0.04
 let own: { kind: 'playlist' | 'track'; id: number } | null = null
 
 const findAsset = (id: number) => useAudioStore.getState().assets.find((asset) => asset.id === id)
+const isMusic = (id: number | undefined) => id !== undefined && findAsset(id)?.type === 'music'
 const playingPlaylist = () => PlaylistPlayer.getState().playback?.playlistId ?? null
 
 /** What is heard now. The effects end by themselves, and are left out. */
@@ -45,17 +46,20 @@ function loop(id: number, fade: number): void {
   if (asset) AssetPlayer.startLoop(asset, { fade }).catch((cause: unknown) => console.error(`[Chase] could not play asset ${id}`, cause))
 }
 
-/** The new music takes the place of the old one by itself. Without a choice that can be played, the music goes on. */
+/** Music takes the place of music by itself, but not of the ambience in a playlist, nor the other way around. Without a choice that can be played, the music goes on. */
 function playChaseMusic(): void {
   const { activeInvestigation } = useInvestigationStore.getState()
   if (!activeInvestigation) return
   const { chase_music_mode: mode, chase_playlist_id: playlistId, chase_music_asset_id: trackId } = activeInvestigation
   if (mode === 'playlist' && playlistId !== null && playlistId !== playingPlaylist()) {
-    if (!usePlaylistsStore.getState().playlists.some(({ id, items }) => id === playlistId && items.length > 0)) return
+    const first = usePlaylistsStore.getState().playlists.find(({ id }) => id === playlistId)?.items[0]
+    if (!first) return
+    if (!isMusic(first.asset_id)) AssetPlayer.stopMusic(ENTER_FADE)
     own = { kind: 'playlist', id: playlistId }
     PlaylistPlayer.play(playlistSource(playlistId), { fade: ENTER_FADE })
-  } else if (mode === 'track' && trackId !== null && findAsset(trackId)?.type === 'music' && !AssetPlayer.getPlayingIds().has(trackId)) {
+  } else if (mode === 'track' && trackId !== null && isMusic(trackId) && !AssetPlayer.getPlayingIds().has(trackId)) {
     own = { kind: 'track', id: trackId }
+    if (!isMusic(PlaylistPlayer.getState().playback?.asset.id)) PlaylistPlayer.stop(ENTER_FADE)
     loop(trackId, ENTER_FADE)
   }
 }
