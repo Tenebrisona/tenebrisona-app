@@ -38,9 +38,38 @@ export function resolveTarget(target) {
   throw new TypeError('Tenebrisona: tell who, with an actor, its uuid or the name of the character')
 }
 
-export function partyOf(actors) {
+const asPoints = (value) => {
+  const points = value === null || value === undefined || value === '' ? NaN : Math.trunc(Number(value))
+  return Number.isFinite(points) ? Math.min(MAX_POINTS, Math.max(0, points)) : null
+}
+
+/** The Cthulhu Mythos skill of an actor of the CoC7 system, or null when it does not tell. */
+export function readMythos(actor) {
+  const items = [...(actor?.items ?? [])]
+  const skill = actor?.cthulhuMythosSkill ?? items.find((item) => item?.flags?.CoC7?.cocidFlag?.id === 'i.skill.cthulhu-mythos')
+  // A sheet without the skill has none of it
+  if (!skill) return items.length > 0 ? 0 : null
+  return asPoints(skill.value ?? skill.system?.value)
+}
+
+/** Whose character it is, or else the first player that may use it. */
+function playerOf(actor, users) {
+  const players = [...users].filter((user) => !user.isGM)
+  const player = players.find((user) => user.character?.id !== undefined && user.character.id === actor.id) ??
+    players.find((user) => actor.testUserPermission?.(user, 'OWNER'))
+  return String(player?.name ?? '').trim().slice(0, MAX_NAME)
+}
+
+function memberOf(actor, users) {
+  const sanity = asPoints(readSanity(actor))
+  const mythos = readMythos(actor)
+  const playerName = playerOf(actor, users)
+  return { ...targetOf(actor), ...(sanity !== null && { sanity }), ...(mythos !== null && { mythos }), ...(playerName && { playerName }) }
+}
+
+export function partyOf(actors, users = []) {
   const members = [...actors].filter((actor) => isInvestigator(actor) && nameOf(actor) !== '').slice(0, MAX_PARTY)
-  return { type: 'party.sync', members: members.map(targetOf) }
+  return { type: 'party.sync', members: members.map((actor) => memberOf(actor, users)) }
 }
 
 /**

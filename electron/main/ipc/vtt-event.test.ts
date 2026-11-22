@@ -6,6 +6,7 @@ const who = { externalId: 'a1', characterName: 'Harvey' }
 describe('parseVttEvent', () => {
   it.each([
     { type: 'party.sync', members: [who] },
+    { type: 'party.sync', members: [{ ...who, sanity: 0, mythos: 99, playerName: 'Ana' }] },
     { type: 'investigator.upsert', ...who },
     { type: 'sanity.loss', externalId: 'a1', points: 5 },
     { type: 'sanity.gain', characterName: 'Harvey', points: 1 },
@@ -39,6 +40,8 @@ describe('parseVttEvent', () => {
     { type: 'party.sync', members: 'all' },
     { type: 'party.sync', members: Array.from({ length: 51 }, () => who) },
     { type: 'party.sync', members: [{ externalId: 'a1' }] },
+    ...[{ sanity: 100 }, { sanity: '50' }, { mythos: -1 }, { mythos: 1.5 }, { playerName: '' }, { playerName: 'x'.repeat(201) }]
+      .map((extra) => ({ type: 'party.sync', members: [{ ...who, ...extra }] })),
     { type: 'roll.push_end', result: 'maybe' },
     ...[0, 4, '2'].map((level) => ({ type: 'mythos.level', level })),
     { type: 'mythos.vacuum' },

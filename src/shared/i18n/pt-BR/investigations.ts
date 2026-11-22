@@ -135,5 +135,17 @@ export const investigations = {
   duplicateFailed: 'Não foi possível duplicar "{title}".',
   present: 'Presente na sessão',
   presentNamed: '{name} presente na sessão',
-  awayToday: 'Ausente hoje'
+  awayToday: 'Ausente hoje',
+  importParty: 'Importar elenco do VTT ({count})',
+  importTitle: 'Importar elenco do VTT',
+  importText: 'Estes personagens estão na mesa virtual e ainda não estão aqui. Escolha o que fazer com cada um.',
+  importFacts: 'Sanidade {sanity}, Mythos {mythos}',
+  importNoSanity: 'O VTT não informou a Sanidade. Atualize o módulo ou cadastre à mão.',
+  importChoice: 'O que fazer com {name}',
+  importCreate: 'Criar investigador',
+  importLink: 'Ligar a {name}',
+  importSkip: 'Não importar',
+  importConfirm: 'Importar',
+  importedPlayer: 'Jogador do VTT',
+  importFailed: 'Nem todos foram salvos. Os que faltam continuam na lista: tente de novo.'
 } as const

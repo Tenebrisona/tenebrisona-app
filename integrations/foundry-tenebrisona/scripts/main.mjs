@@ -1,6 +1,6 @@
 import { createConnection } from './connection.mjs'
 import {
-  MODULE_ID, createCombatTracker, createSanityTracker, isSpeaker, newPushedRollOf, partyOf, pushedRollOf, resolveTarget
+  MODULE_ID, createCombatTracker, createSanityTracker, isInvestigator, isSpeaker, newPushedRollOf, partyOf, pushedRollOf, resolveTarget
 } from './logic.mjs'
 
 /** Between the pushed roll and its result, so that the tension is heard. */
@@ -35,7 +35,7 @@ function start() {
       const hadSession = state !== null
       state = next
       if (!hadSession && next !== null) {
-        report(partyOf(game.actors))
+        report(partyOf(game.actors, game.users))
         // It may have ended while Tenebrisona was not listening. Without a combat before it, this changes nothing
         if (setting('autoCombat') && ![...game.combats].some(({ started }) => started)) report({ type: 'combat.end' })
       }
@@ -102,11 +102,14 @@ function listen() {
     if (isSpeaker(game.user, game.users) !== (connection !== null)) start()
   }, 500))
 
-  Hooks.on('createActor', (actor) => sanity.observe(actor, {}))
+  Hooks.on('createActor', (actor) => {
+    sanity.observe(actor, {})
+    if (isInvestigator(actor)) report(partyOf(game.actors, game.users))
+  })
   Hooks.on('updateActor', (actor, changed) => {
     const event = sanity.observe(actor, changed)
     if (setting('autoSanity')) report(event)
-    if (changed.name !== undefined || changed.ownership !== undefined) report(partyOf(game.actors))
+    if (changed.name !== undefined || changed.ownership !== undefined) report(partyOf(game.actors, game.users))
   })
 
   // `combatStart` only runs in the browser of who pressed the button; this one runs in all of them
