@@ -2,9 +2,10 @@
   "id": "tenebrisona-vtt",
   "title": "Tenebrisona",
   "description": "Liga a mesa do Foundry VTT ao Tenebrisona, a sonoplastia para Call of Cthulhu, no computador do Guardião. / Connects the Foundry VTT table to Tenebrisona, sound for Call of Cthulhu, on the Keeper's computer.",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "authors": [{ "name": "Tenebrisona" }],
   "compatibility": { "minimum": "11", "verified": "13" },
+  "socket": true,
   "esmodules": ["scripts/main.mjs"],
   "languages": [
     { "lang": "pt-BR", "name": "Português (Brasil)", "path": "lang/pt-BR.json" },

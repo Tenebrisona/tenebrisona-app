@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { WHISPER_OFF } from '../shared/types/whisper.types'
-import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperSeatState, WhisperServerStatus } from '../shared/types/whisper.types'
+import type {
+  WhisperCue, WhisperLoss, WhisperOnlineState, WhisperReceipt, WhisperRouting, WhisperSeatState, WhisperServerStatus
+} from '../shared/types/whisper.types'
 
 interface WhisperState {
   status: WhisperServerStatus
@@ -12,7 +14,7 @@ interface WhisperState {
   renewSeat: (investigatorId: number) => Promise<void>
 }
 
-/** The room of private whispers, as the main process tells it. */
+/** The room of private whispers and the players that listen by the virtual tabletop, as the main process tells them. */
 export const useWhisperStore = create<WhisperState>((set) => {
   const follow = async (answer: Promise<WhisperServerStatus>) => set({ status: await answer })
   return {
@@ -30,14 +32,19 @@ export function connectedSeat({ status }: Pick<WhisperState, 'status'>, investig
   return status.seats.find((seat) => seat.investigatorId === investigatorId && seat.connectedCount > 0)
 }
 
-/** Whether any phone plays something, whoever sent it. */
-export const isWhisperPlaying = ({ status }: Pick<WhisperState, 'status'>): boolean => status.seats.some(({ isPlaying }) => isPlaying)
+/** Who can whisper to this investigator now: their phone or, without one, the browser of their virtual tabletop. */
+export const listenerOf = (state: Pick<WhisperState, 'status'>, investigatorId: number): WhisperSeatState | WhisperOnlineState | undefined =>
+  connectedSeat(state, investigatorId) ?? state.status.online.find((listener) => listener.investigatorId === investigatorId)
 
-/** Where a hallucination of this investigator goes now. Without a phone, always to the table. */
+/** Whether any phone or browser plays something, whoever sent it. */
+export const isWhisperPlaying = ({ status }: Pick<WhisperState, 'status'>): boolean =>
+  [...status.seats, ...status.online].some(({ isPlaying }) => isPlaying)
+
+/** Where a hallucination of this investigator goes now. Without anybody listening, always to the table. */
 export const routingOf = (investigatorId: number): WhisperRouting =>
-  connectedSeat(useWhisperStore.getState(), investigatorId)?.routingMode ?? 'table'
+  listenerOf(useWhisperStore.getState(), investigatorId)?.routingMode ?? 'table'
 
-/** Resolves once the phone confirms. Without a cue, the table is who must play it, unless it was stopped. Never rejects. */
+/** Resolves once the phone, or the browser of the player, confirms. Without a cue, the table is who must play it, unless it was stopped. Never rejects. */
 export async function sendWhisper(investigatorId: number, cue: WhisperCue): Promise<WhisperReceipt> {
   try {
     return await window.api.sendWhisper(investigatorId, cue)
@@ -51,9 +58,11 @@ export function stopWhisper(investigatorId: number, cueId?: string): void {
   window.api.stopWhisper(investigatorId, cueId).catch((error: unknown) => console.error('[Whisper]', error))
 }
 
-/** In every phone, whoever sent it. */
+/** In every phone and browser, whoever sent it. */
 export function stopEveryWhisper(): void {
-  for (const { investigatorId, connectedCount } of useWhisperStore.getState().status.seats) if (connectedCount > 0) stopWhisper(investigatorId)
+  const { seats, online } = useWhisperStore.getState().status
+  const listening = [...seats.filter(({ connectedCount }) => connectedCount > 0), ...online]
+  for (const id of new Set(listening.map(({ investigatorId }) => investigatorId))) stopWhisper(id)
 }
 
 /** The links die with the session: without its investigation open, there is no button to close the room. */

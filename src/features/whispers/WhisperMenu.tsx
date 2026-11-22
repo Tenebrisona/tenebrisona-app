@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { PiStopFill, PiWarningFill } from 'react-icons/pi'
-import { connectedSeat, onWhisperLost, sendWhisper, stopWhisper, useWhisperStore } from '../../state/whisper.store'
+import { listenerOf, onWhisperLost, sendWhisper, stopWhisper, useWhisperStore } from '../../state/whisper.store'
 import { useAudioStore } from '../../state/audio.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -25,7 +25,7 @@ type Sent = { state: 'sending' | 'sent' | 'silent' | 'lost'; title: string; cueI
 export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps) {
   useLocale()
   const { id, character_name: name, investigation_id: investigationId } = investigator
-  const isConnected = useWhisperStore((state) => connectedSeat(state, id) !== undefined)
+  const isConnected = useWhisperStore((state) => listenerOf(state, id) !== undefined)
   const assets = useAudioStore((s) => s.assets)
   const favorites = assets.filter((asset) => asset.favorite === 1 && !asset.missing_flag && (asset.type === 'sfx' || asset.type === 'voice'))
   const [sent, setSent] = useState<Sent | null>(null)

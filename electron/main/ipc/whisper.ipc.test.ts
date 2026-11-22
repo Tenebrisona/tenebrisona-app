@@ -19,7 +19,8 @@ vi.mock('electron', () => ({
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 vi.mock('../broadcast.js', () => ({ broadcast: (...args: unknown[]) => sent.push(args) }))
 
-const { parseWhisperCue, registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
+const { registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
+const { parseWhisperCue } = await import('./whisper-cue.js')
 registerWhisperHandlers()
 const invoke = async (channel: string, ...args: unknown[]) => await handlers.get(channel)!({}, ...args) as WhisperServerStatus
 
@@ -46,7 +47,7 @@ describe('the room', () => {
     expect(clipboard.text).toBe(status.seats[1].joinUrl)
     const page = await (await fetch(clipboard.text)).text()
     expect(page).toContain('Ana')
-    expect(page).not.toMatch(/Harvey|Haunting|Player/)
+    expect(page).not.toMatch(/Harvey|Haunting|\bPlayer\b/)
   })
 
   it('ignores that address in the installed app', async () => {

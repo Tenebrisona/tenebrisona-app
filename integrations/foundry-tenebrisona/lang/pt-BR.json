@@ -3,6 +3,7 @@
     "Status": {
       "connected": "Tenebrisona conectado.",
       "disconnected": "Tenebrisona fora do ar. Abra o app e ligue a ponte do VTT; a conexão volta sozinha.",
+      "insecure": "Tenebrisona fora do alcance: o navegador só deixa uma página http chegar a ele em http://localhost:30000. Abra o Foundry por esse endereço, por https ou no app do Foundry.",
       "unauthorized": "O Tenebrisona recusou o token. Copie o token atual nas configurações do app e cole-o nas do módulo."
     },
     "Settings": {
@@ -11,7 +12,8 @@
       "token": { "name": "Token", "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador." },
       "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "Quando a Sanidade de um personagem de jogador muda na ficha." },
       "autoCombat": { "name": "Enviar o começo e o fim do combate", "hint": "O Mythos Meter só muda se o Tenebrisona permitir." },
-      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas." }
+      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas." },
+      "whisperVolume": { "name": "Volume dos sussurros", "hint": "O que só você ouve: use fones de ouvido." }
     }
   }
 }

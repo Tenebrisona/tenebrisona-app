@@ -8,27 +8,24 @@
  */
 import { createHmac, randomBytes } from 'node:crypto'
 import { open as openFile } from 'node:fs/promises'
-import { statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import { APP_STINGERS } from '../../src/shared/app-stingers.js'
 import { getLocale, t } from '../../src/shared/i18n/index.js'
 import { encodeQr } from '../../src/shared/qr/qr.js'
-import type { BoutKind } from '../../src/shared/types/sanity.types.js'
 import type {
-  LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus
+  LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperRoomStatus
 } from '../../src/shared/types/whisper.types.js'
-import { WHISPER_OFF } from '../../src/shared/types/whisper.types.js'
+import { WHISPER_ROOM_OFF } from '../../src/shared/types/whisper.types.js'
 import { listLanAddresses } from './lan-addresses.js'
 import { createAttemptLimiter, createRateLimiter, isSameSecret } from './network-guards.js'
 import { CloseCode, acceptWebSocket, refuseUpgrade } from './websocket.js'
 import type { WebSocketConnection } from './websocket.js'
 import { renderWhisperPage } from './whisper-page.js'
-import { CLOSE_REVOKED, codeOf, parseFromPhone } from './whisper-protocol.js'
+import { CLOSE_REVOKED, parseFromPhone } from './whisper-protocol.js'
 import type { ToPhone } from './whisper-protocol.js'
-import { isFileCue, shapeOf } from './whisper-sound.js'
+import { prepareCue } from './whisper-sound.js'
 import type { FileCue, WhisperSound } from './whisper-sound.js'
 
 export interface WhisperLanOptions {
@@ -37,7 +34,7 @@ export interface WhisperLanOptions {
   /** Null when the sound is not in the library nor in this copy of the app, or is not one that may be whispered. */
   findSound: (cue: FileCue) => WhisperSound | null
   defaultRouting: () => WhisperRouting
-  onStatus: (status: WhisperServerStatus) => void
+  onStatus: (status: WhisperRoomStatus) => void
   onLost: (loss: WhisperLoss) => void
   /** The most likely first. */
   listAddresses?: () => LanAddress[]
@@ -48,14 +45,14 @@ export interface WhisperLanOptions {
 
 /** The room of private whispers, on the local network. It opens when `open` is called, and never by itself. */
 export interface WhisperLan {
-  status: () => WhisperServerStatus
+  status: () => WhisperRoomStatus
   /** With port 0, any free one. Resolves when it is open or refused, and never rejects. */
-  open: (investigationId: number, port: number) => Promise<WhisperServerStatus>
-  close: () => Promise<WhisperServerStatus>
+  open: (investigationId: number, port: number) => Promise<WhisperRoomStatus>
+  close: () => Promise<WhisperRoomStatus>
   /** Opens there first, and only then closes the old one. The new links come in `onStatus`, not in the answer. */
-  chooseAddress: (address: string) => WhisperServerStatus
-  setRouting: (investigatorId: number, mode: WhisperRouting) => WhisperServerStatus
-  renewSeat: (investigatorId: number) => WhisperServerStatus
+  chooseAddress: (address: string) => WhisperRoomStatus
+  setRouting: (investigatorId: number, mode: WhisperRouting) => WhisperRoomStatus
+  renewSeat: (investigatorId: number) => WhisperRoomStatus
   /** After an investigator is created, renamed or deleted. Who left loses the link. */
   syncSeats: () => void
   send: (investigatorId: number, cue: WhisperCue) => Promise<WhisperReceipt>
@@ -139,12 +136,6 @@ interface Room {
 
 const STOPPED: WhisperReceipt = { cueId: null, wasStopped: true }
 
-/** The sound that a phone makes in the place of a sting of the app. */
-function burstOf({ stingerId, seconds }: Extract<WhisperCue, { kind: 'app_stinger' }>): Extract<WhisperCue, { kind: 'bout' }> {
-  const { pool_id } = APP_STINGERS[stingerId]
-  return { kind: 'bout', bout: pool_id as BoutKind, seconds }
-}
-
 const newToken = () => randomBytes(24).toString('base64url')
 
 function listen(server: Server, address: string, port: number): Promise<number> {
@@ -162,19 +153,19 @@ function listen(server: Server, address: string, port: number): Promise<number> 
 export function createWhisperLan({
   readInvestigators, findSound, defaultRouting, onStatus, onLost, listAddresses = listLanAddresses, now = Date.now, beatMs = BEAT_MS
 }: WhisperLanOptions): WhisperLan {
-  let status = WHISPER_OFF
+  let status = WHISPER_ROOM_OFF
   let room: Room | null = null
   let limiter = createAttemptLimiter(MAX_FAILURES, FAILURE_WINDOW_MS, now)
   let queue: Promise<unknown> = Promise.resolve()
 
-  const become = (next: WhisperServerStatus) => {
+  const become = (next: WhisperRoomStatus) => {
     status = next
     onStatus(status)
     return status
   }
 
   /** The status of the open room, as it is now. */
-  function refresh(): WhisperServerStatus {
+  function refresh(): WhisperRoomStatus {
     if (!room) return status
     const { investigationId, address, port, addresses, seats } = room
     return become({
@@ -452,10 +443,10 @@ export function createWhisperLan({
   const newSeat = (investigatorId: number, name: string): Seat =>
     ({ investigatorId, name, token: newToken(), routing: defaultRouting(), phones: new Set(), cues: new Map(), wasPlaying: false, qr: null })
 
-  const failWith = (failure: WhisperServerStatus['failure'], addresses: LanAddress[]) =>
-    become({ ...WHISPER_OFF, state: 'failed', failure, addresses })
+  const failWith = (failure: WhisperRoomStatus['failure'], addresses: LanAddress[]) =>
+    become({ ...WHISPER_ROOM_OFF, state: 'failed', failure, addresses })
 
-  async function openRoom(investigationId: number, port: number): Promise<WhisperServerStatus> {
+  async function openRoom(investigationId: number, port: number): Promise<WhisperRoomStatus> {
     const addresses = listAddresses()
     if (room?.investigationId === investigationId) {
       room.addresses = addresses
@@ -505,11 +496,6 @@ export function createWhisperLan({
     return result
   }
 
-  const isReadableFile = ({ filePath }: WhisperSound) => {
-    const info = statSync(filePath, { throwIfNoEntry: false })
-    return info !== undefined && info.isFile() && info.size <= MAX_FILE_BYTES
-  }
-
   return {
     status: () => status,
     open: (investigationId, port) => inOrder(async () => {
@@ -523,7 +509,7 @@ export function createWhisperLan({
     }),
     close: () => inOrder(async () => {
       await closeRoom()
-      return become(WHISPER_OFF)
+      return become(WHISPER_ROOM_OFF)
     }),
     chooseAddress: (address) => {
       const target = room
@@ -570,18 +556,14 @@ export function createWhisperLan({
       const seat = target?.seats.get(investigatorId)
       const phones = seat ? [...seat.phones].filter(isListening) : []
       if (!target || !seat || phones.length === 0) return { cueId: null }
-      const found = isFileCue(cue) ? findSound(cue) : null
-      const sound = found && isReadableFile(found) ? found : null
-      if (cue.kind === 'asset' && !sound) return { cueId: null }
-      const file = sound && isFileCue(cue) ? { startMs: sound.startMs, endMs: sound.endMs, ...shapeOf(sound, cue) } : null
-      // Also what a phone plays in the place of a sting that it cannot read
-      const spoken = cue.kind === 'asset' ? null : cue.kind === 'app_stinger' ? burstOf(cue) : cue
-      const code = spoken && { code: codeOf(spoken), ...(spoken.kind === 'bout' && { seconds: spoken.seconds }) }
+      const prepared = prepareCue(cue, findSound, MAX_FILE_BYTES)
+      if (!prepared) return { cueId: null }
+      const { file, code } = prepared
 
       return new Promise((resolve) => {
         const sent: Cue = {
           id: randomBytes(9).toString('base64url'),
-          file: file && isFileCue(cue) ? cue : null,
+          file: file?.cue ?? null,
           waiting: new Set(phones),
           playing: new Set(),
           tickets: new Set(),
@@ -592,7 +574,7 @@ export function createWhisperLan({
         if (seat.cues.size >= MAX_CUES_PER_SEAT) stopCue(seat, seat.cues.values().next().value!)
         seat.cues.set(sent.id, sent)
         for (const phone of phones) {
-          if (file) tell(phone, { type: 'cue', id: sent.id, file: { ticket: createTicket(target, seat, sent), ...file }, ...code })
+          if (file) tell(phone, { type: 'cue', id: sent.id, file: { ticket: createTicket(target, seat, sent), ...file.playback }, ...code })
           else if (code) tell(phone, { type: 'cue', id: sent.id, ...code })
         }
       })

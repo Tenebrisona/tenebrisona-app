@@ -8,7 +8,7 @@ import { CUT_SECONDS, drawSting, playDrawnSting } from './sting'
 import type { DrawnSting } from './sting'
 import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
-import { connectedSeat, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
+import { listenerOf, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { WhisperCue } from '../shared/types/whisper.types'
 
@@ -78,8 +78,8 @@ const waitKey = (kind: BoutKind) => {
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
  * deformation for when the sound returns. The pause of the session only stops its clock.
  *
- * With a phone connected, the stings of an investigator may go to it, alone or also to the
- * table. A private one that the phone does not play, or stops playing, is heard at the table
+ * With a phone connected, or a player at the virtual tabletop, the stings of an investigator may go
+ * to it, alone or also to the table. A private one that the phone does not play, or stops playing, is heard at the table
  * at once. The deformation of the soundtrack is always at the table.
  */
 class BoutSoundsClass {
@@ -108,7 +108,7 @@ class BoutSoundsClass {
       for (const whisper of [...this.whispers.values()]) {
         // Who has no seat any more was deleted: nobody hears it, at the table either
         if (state.status.state === 'on' && !state.status.seats.some((seat) => seat.investigatorId === whisper.investigatorId)) this.forget(whisper)
-        else if (!connectedSeat(state, whisper.investigatorId)) this.takeOver(whisper)
+        else if (!listenerOf(state, whisper.investigatorId)) this.takeOver(whisper)
       }
     })
   }

@@ -7,6 +7,7 @@ const hooks = new Map()
 const events = []
 const settings = new Map()
 const notices = []
+const packets = []
 let bridge
 let harvey
 
@@ -20,8 +21,10 @@ beforeEach(async () => {
   const add = (name, listener) => hooks.set(name, listener)
   vi.stubGlobal('Hooks', { on: add, once: add, callAll: () => {} })
   vi.stubGlobal('ui', { notifications: { info: (text) => notices.push(text), warn: (text) => notices.push(text), error: (text) => notices.push(text) } })
+  vi.stubGlobal('CONFIG', { queries: {} })
   vi.stubGlobal('game', {
-    user, users: Object.assign([user, { id: 'ana', name: 'Ana', isGM: false, active: true }], { activeGM: user }), system: { id: 'CoC7' }, version: '13', actors: [harvey], combats: [], modules: new Map(),
+    socket: { on: () => {}, emit: () => {} },
+    user, users: Object.assign([user, { id: 'ana', name: 'Ana', isGM: false, active: true, query: async (name, packet) => void packets.push([name, packet]) }], { activeGM: user, get: (id) => ({ gm: user, ana: { id: 'ana', isGM: false } })[id] }), system: { id: 'CoC7' }, version: '13', actors: [harvey], combats: [], modules: new Map(),
     i18n: { localize: (key) => key },
     settings: {
       register: (_module, key, { default: value }) => settings.set(key, { enabled: true, token: 'token', port }[key] ?? value),
@@ -38,7 +41,7 @@ afterEach(async () => {
   vi.unstubAllGlobals()
 })
 
-it('talks to the real bridge: the party, the automatic events and the macros', async () => {
+it('talks to the real bridge: the party, the automatic events, the whispers and the macros', async () => {
   expect(events).toEqual([{ type: 'party.sync', members: [{ externalId: 'Actor.h', characterName: 'Harvey', sanity: 60, playerName: 'Ana' }] }, { type: 'combat.end' }])
   expect(notices).toEqual(['TENEBRISONA.Status.connected'])
   expect(bridge.status().clients).toEqual(['Foundry VTT 13 (CoC7)'])
@@ -54,6 +57,21 @@ it('talks to the real bridge: the party, the automatic events and the macros', a
     { type: 'sanity.loss', externalId: 'Actor.h', characterName: 'Harvey', points: 6 }, { type: 'combat.start' }, { type: 'combat.end' }
   ])
 
+  // A sound for one player, and the answers back
+  const investigator = { id: 1, externalId: 'Actor.h', characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' }
+  bridge.publish({ ...SNAPSHOT, investigators: [investigator] })
+  const answer = (message, extra) => CONFIG.queries['tenebrisona-vtt.whisper']({ from: 'ana', to: 'gm', ...message, ...extra })
+  expect(packets.at(-1)).toEqual(['tenebrisona-vtt.whisper', { type: 'hello', from: 'gm', to: 'ana' }])
+  answer({ type: 'ready' }, { from: 'nobody' })
+  answer({ type: 'ready' }, { to: 'other' })
+  answer({ type: 'ready' })
+  await vi.waitFor(() => expect(bridge.whispers.listeners()).toEqual([{ investigatorId: 1, isPlaying: false }]))
+  const receipt = bridge.whispers.send(1, { kind: 'bout', bout: 'mania', seconds: 6 })
+  await vi.waitFor(() => expect(packets.at(-1)[1]).toMatchObject({ type: 'cue', to: 'ana', externalId: 'Actor.h', code: 'b10', seconds: 6 }))
+  answer({ type: 'ack', id: packets.at(-1)[1].id })
+  expect((await receipt).cueId).toBe(packets.at(-1)[1].id)
+
+  bridge.publish(SNAPSHOT)
   events.length = 0
   const t = game.tenebrisona
   await t.loseSanity(harvey, 2)
