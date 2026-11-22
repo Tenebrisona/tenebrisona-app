@@ -6,6 +6,8 @@ import type { BusName } from './AudioEngine'
 import { FakeSource } from './testing/fake-audio-context'
 import type { FakeGain, FakeParam } from './testing/fake-audio-context'
 import type { SanityLoss } from '../state/loss-history'
+import { NO_CHASE } from '../state/chase-rules'
+import type { ChaseState } from '../state/chase-rules'
 import { createMind } from '../state/sanity-rules'
 import type { Mind } from '../shared/types/sanity.types'
 
@@ -13,6 +15,7 @@ const BUSES: BusName[] = ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus']
 const CALM: SessionSoundState = {
   threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
+const CHASE: ChaseState = { ...NO_CHASE, isActive: true, distance: 1, round: 1 }
 const bouts = (...ids: number[]): SessionSoundState['bouts'] =>
   new Map(ids.map((id) => [id, { kind: 'paranoia', rounds: 5 }]))
 
@@ -44,7 +47,9 @@ describe('leaving the session', () => {
     ['a pushed roll', { isPushing: true }],
     ['two bouts', { bouts: bouts(1, 2) }],
     ['a decision to make', { undecided: new Set([1]) }],
-    ['everything at once', { threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1), undecided: new Set([2]) }]
+    ['a chase within reach', { chase: CHASE }],
+    ['a stumble in a chase', { chase: { ...CHASE, lastEvent: 'obstacle_failed', happenings: 1 } }],
+    ['everything at once', { chase: CHASE, threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1), undecided: new Set([2]) }]
   ])('leaves no effect and no source from %s', (_name, state) => {
     session.enter(CALM)
     session.apply({ ...CALM, ...state })
@@ -282,6 +287,16 @@ describe('a loss of Sanity', () => {
     expect(tremor()).toBe(0)
     expect(vi.getTimerCount()).toBe(timers)
   })
+})
+
+it('plays a chase from the state of the game, and stops it when the state has none', () => {
+  session.enter(CALM)
+  session.apply({ ...CALM, chase: CHASE })
+  audio.advance(1)
+  expect(heard('madnessBus')).toBeGreaterThan(0)
+  session.apply(CALM)
+  audio.advance(1.5)
+  expectClean()
 })
 
 it('keeps the effects apart: ending one does not undo the others', () => {
