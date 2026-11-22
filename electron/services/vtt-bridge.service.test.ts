@@ -12,7 +12,8 @@ import type { VttBridge } from './vtt-bridge.service.js'
 const TOKEN = 'the-right-token-of-this-test'
 const EVENT = { type: 'sanity.loss', characterName: 'Harvey', points: 3 }
 const SNAPSHOT: VttStateSnapshot = {
-  investigators: [], groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false
+  investigators: [], groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
+  chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }
 }
 
 let bridge: VttBridge
@@ -239,6 +240,25 @@ describe('WebSocket', () => {
     bridge.publish(null)
     socket.send(JSON.stringify({ ...EVENT, id: 'c' }))
     await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'error', error: 'no_session', id: 'c' }))
+  })
+
+  it('takes a chase from its start to its end, and tells how it goes', async () => {
+    const { socket, messages } = await connected()
+    const chase: VttIncomingEvent[] = [
+      { type: 'chase.start', role: 'flee', style: 'vehicle', distance: 2 }, { type: 'chase.distance', delta: 1 }, { type: 'chase.distance', distance: 4 },
+      { type: 'chase.obstacle', result: 'failed', movesDistance: true }, { type: 'chase.end', outcome: 'escaped' }
+    ]
+    chase.forEach((event, id) => socket.send(JSON.stringify({ ...event, id, extra: 1 })))
+    socket.send(JSON.stringify({ type: 'chase.distance', delta: 1, distance: 4, id: 'both' }))
+    await vi.waitFor(() => expect(messages).toHaveLength(7))
+    expect(messages.slice(1)).toEqual([
+      ...chase.map((_event, id) => ({ type: 'ack', id })),
+      { type: 'error', error: 'invalid_event', message: 'either delta or distance is required', id: 'both' }
+    ])
+    expect(events).toEqual(chase)
+    const running = { ...SNAPSHOT, chase: { ...SNAPSHOT.chase, isActive: true, round: 1 } }
+    bridge.publish(running)
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'state', state: running }))
   })
 
   it('closes on a wrong token, on another first message, and on silence', async () => {

@@ -7,7 +7,7 @@ import { useMythosStore } from '../../state/mythos.store'
 import { activeBouts, awayIds, hasGroupScar, silentBouts, undecidedMinds } from '../../state/group-sanity'
 import { createVttLink, publishSession } from '../../state/vtt-link'
 import { useVttStore } from '../../state/vtt.store'
-import { leaveChase } from '../chase/chase-control'
+import { endChase, leaveChase, startChase } from '../chase/chase-control'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { chaseEvents, groupEvents, tensionEvents } from './recorder'
@@ -61,7 +61,9 @@ export function useSession(investigationId: number): void {
       window.api.onVttEvent(createVttLink({
         playScene,
         stopAll: stopEverything,
-        followsCombat: () => useVttStore.getState().autoCombatMythos
+        followsCombat: () => useVttStore.getState().autoCombatMythos,
+        startChase,
+        endChase
       })),
       publishSession(window.api.publishVttState)
     ]

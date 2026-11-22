@@ -43,10 +43,30 @@ await t.setMythosLevel(2)                   // de 1 a 3
 await t.setVacuum(true)
 await t.playScene('Porão')                  // nome ou número da cena
 await t.stopAll()
+await t.chase.start()                      // perseguição: veja abaixo
 t.state                                     // a sessão, ou null
 ```
 
 Cada chamada devolve uma promessa, que falha com o motivo se o Tenebrisona não aceitar. `t.send({ type: … })` envia qualquer evento. A cada mudança, roda o hook `tenebrisona.state`.
+
+### Perseguição
+
+O Foundry não avisa quando uma perseguição começa, então ela só vai por macro. Este exemplo começa uma fuga de carro, com quem caça a três locais de distância:
+
+```js
+const { chase } = game.tenebrisona
+await chase.start({ role: 'flee', style: 'vehicle', distance: 3 })
+```
+
+| Chamada | O que faz |
+|---|---|
+| `chase.start({ role, style, distance })` | Começa. `role`: `'flee'` (os investigadores fogem) ou `'pursue'` (perseguem). `style`: `'foot'`, `'vehicle'`, `'underground'` ou `'cosmic'`. `distance`: de 1 (ao alcance) a 5. O que faltar fica como está no Tenebrisona. |
+| `chase.setDistance(2)` | Põe a distância em um valor de 1 a 5. |
+| `chase.moveDistance(-1)` | Aproxima (`-1`) ou afasta (`1`) um local. |
+| `chase.obstacle('failed', { movesDistance: true })` | Obstáculo: `'failed'` ou `'cleared'`. Com `movesDistance`, os investigadores também perdem ou ganham um local; sem ele, vale o ajuste do Tenebrisona. |
+| `chase.end('escaped')` | Termina: `'escaped'` (a presa escapou), `'caught'` (foi alcançada) ou `'aborted'` (cancelada). |
+
+O andamento fica em `game.tenebrisona.state.chase`: `isActive`, `role`, `style`, `distance` e `round`. Para outros programas, os eventos são `chase.start`, `chase.distance` (com `delta` ou `distance`, nunca os dois), `chase.obstacle` e `chase.end`, com os mesmos campos.
 
 ## Outros programas
 
