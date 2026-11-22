@@ -4,6 +4,7 @@ import type { Locale } from '../../src/shared/i18n/index.js'
 import { runWhisperClient } from './whisper-client.js'
 import type { WhisperClientConfig } from './whisper-client.js'
 import { CLOSE_REVOKED } from './whisper-protocol.js'
+import { createWhisperPlayer } from './whisper-player.js'
 import { createSynth } from './whisper-synth.js'
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
@@ -91,7 +92,7 @@ export function renderWhisperPage({ name, locale, nonce }: WhisperPageOptions): 
 <div class="volume"><label for="volume">${escapeHtml(volume)}</label><output id="volume-value" for="volume"></output></div>
 <input id="volume" type="range" min="0" max="100" step="1" value="60">
 </footer>
-<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createSynth},${createAcoustics})</script>
+<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createWhisperPlayer},${createSynth},${createAcoustics})</script>
 </body>
 </html>`
 }
