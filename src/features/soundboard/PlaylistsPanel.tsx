@@ -16,6 +16,7 @@ import MoveButtons from './MoveButtons'
 import PlaylistFormModal from './PlaylistFormModal'
 import SoundPickerModal from './SoundPickerModal'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
+import { useInvestigationStore } from '../investigations/investigation.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './decks.css'
@@ -110,6 +111,9 @@ export default function PlaylistsPanel() {
             const { id } = modal.playlist
             await remove(id)
             useScenesStore.getState().forgetPlaylist(id)
+            // The database forgets it too: the chases go back to the music of the scene
+            const { activeInvestigation, updateInvestigation } = useInvestigationStore.getState()
+            if (activeInvestigation?.chase_playlist_id === id) updateInvestigation(activeInvestigation.id, { chase_playlist_id: null })
             if (PlaylistPlayer.getState().playback?.playlistId === id) PlaylistPlayer.stop()
           }}
           onDeleted={() => addButton.current?.focus()}
