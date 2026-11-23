@@ -625,6 +625,8 @@ describe('from one music to another', () => {
   const levels = () => buffers().map((source) => levelBetween(source, audio.bus.ambientBus))
   const cutoffs = () => buffers().map((source) => cutoffBetween(source, audio.bus.ambientBus))
   const HALF = Math.SQRT1_2
+  /** Half the sample rate, where the filter lets everything through. */
+  const OPEN = 4000
 
   it('opens the new one at the click, and lets it in on the next bar', async () => {
     await player.startLoop(music(1, { bpm: 120, time_signature: '4/4' }))
@@ -656,7 +658,7 @@ describe('from one music to another', () => {
     audio.advance(3)
     expect(playing()).toEqual([1])
     expect(levels()).toEqual([isAbout(1)])
-    expect(cutoffs()).toEqual([Infinity])
+    expect(cutoffs()).toEqual([OPEN])
   })
 
   it('lets the last of three win, and none is left behind', async () => {
@@ -704,7 +706,7 @@ describe('from one music to another', () => {
     audio.advance(1)
     expect(cutoffs()[1]).toBeGreaterThan(1400)
     audio.advance(2)
-    expect(cutoffs()).toEqual([Infinity])
+    expect(cutoffs()).toEqual([OPEN])
     expect(levels()).toEqual([isAbout(1)])
   })
 
@@ -713,7 +715,7 @@ describe('from one music to another', () => {
     audio.advance(5)
     await player.startLoop(music(2, { key: 'C' }))
     audio.advance(1)
-    expect(cutoffs()).toEqual([Infinity, Infinity])
+    expect(cutoffs()).toEqual([OPEN, OPEN])
   })
 
   it('plays the new one at the tempo of the old one while both are heard, and then at its own', async () => {

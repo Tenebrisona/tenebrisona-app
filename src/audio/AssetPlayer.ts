@@ -28,7 +28,7 @@ const STOP_FADE = 0.03 // short enough to feel immediate, long enough not to cli
 const OPEN_AHEAD = 3
 /** What a music takes to come back when the one that would replace it was given up. */
 const COME_BACK = 0.1
-/** For the last filter to be surely open before it is taken away. */
+/** For the sweep of the filter to be surely over before it is set to let everything through. */
 const SETTLED = 0.1
 /** The slope of a filter without a peak at the cut, in the dB that Web Audio asks for. */
 const FLAT_Q = -3
@@ -62,9 +62,13 @@ interface Loop {
   /** The same asset with its old cut, heard until this loop is ready. */
   replaces?: Loop
   onDone?: (end: TrackEnd) => void
-  /** Between the fade and the mix, only during a change of music. */
-  veil: BiquadFilterNode | null
-  /** Takes the veil away, and gives the music its own speed back. */
+  /**
+   * Between the fade and the mix. At half the sample rate it lets everything through, and only a change of music
+   * closes it. It is there from the start: the audio thread may run between a connect and a disconnect, and the
+   * sound would be heard twice in that block, as a click.
+   */
+  veil: BiquadFilterNode
+  /** Gives the music its own speed back. */
   settling?: ReturnType<typeof setTimeout>
   /** Another music comes over it, and its fade is already on the way. */
   isLeaving: boolean
@@ -602,13 +606,15 @@ class AssetPlayerClass {
     fade.gain.value = 0
     mix.gain.value = gain
     const chain = new AssetChain(volume, fade, asset)
-    fade.connect(mix)
+    const veil = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: ctx.sampleRate / 2, Q: FLAT_Q })
+    fade.connect(veil)
+    veil.connect(mix)
     mix.connect(busFor(asset.type))
 
     const loop: Loop = {
       asset, abort: new AbortController(), volume, chain, fade, mix, gain, voice: null, speed: speedOf(asset), read: null,
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone,
-      veil: null, isLeaving: false, waiting: null,
+      veil, isLeaving: false, waiting: null,
       approach: options.approach ?? (onApproachingEnd && crossfadeMs > 0 ? { crossfadeMs, tell: onApproachingEnd } : null)
     }
     let plan: TransitionPlan | null = null
@@ -728,8 +734,8 @@ class AssetPlayerClass {
     const veil = (one: Loop, sweep: Sweep | null) => {
       if (!sweep) return
       // One that was still opening closes from where it is
-      const from = Math.min(sweep.from, one.veil?.frequency.value ?? Infinity)
-      sweepTo(this.veilOf(one).frequency, reachable(from), reachable(sweep.to), startedAt + sweep.start * seconds, (sweep.end - sweep.start) * seconds)
+      const from = Math.min(sweep.from, one.veil.frequency.value)
+      sweepTo(one.veil.frequency, reachable(from), reachable(sweep.to), startedAt + sweep.start * seconds, (sweep.end - sweep.start) * seconds)
     }
 
     for (const other of outgoing) {
@@ -748,7 +754,7 @@ class AssetPlayerClass {
     this.scheduleFades(loop)
     rampEqualPowerIn(loop.fade.gain, 1, startedAt + rise * seconds, (1 - rise) * seconds)
     // Nothing of it is heard yet
-    if (sweeps.incoming) this.veilOf(loop).frequency.value = reachable(sweeps.incoming.from)
+    if (sweeps.incoming) loop.veil.frequency.value = reachable(sweeps.incoming.from)
     veil(loop, sweeps.incoming)
     // Only a sound in memory can change its speed while it plays
     if (plan.speedRatio !== 1 && loop.read?.setSpeed) {
@@ -792,33 +798,14 @@ class AssetPlayerClass {
     loop.isLeaving = false
     rampTo(loop.fade.gain, 1, COME_BACK)
     this.scheduleFades(loop)
-    if (loop.veil) glideTo(loop.veil.frequency, reachable(OPEN_HZ), COME_BACK)
+    glideTo(loop.veil.frequency, AudioEngine.ctx.sampleRate / 2, COME_BACK)
     this.settle(loop, COME_BACK, 0)
   }
 
-  private veilOf(loop: Loop): BiquadFilterNode {
-    if (loop.veil) return loop.veil
-    // At half the sample rate a lowpass lets everything through, so it comes and goes without a click
-    const veil = new BiquadFilterNode(AudioEngine.ctx, { type: 'lowpass', frequency: AudioEngine.ctx.sampleRate / 2, Q: FLAT_Q })
-    loop.fade.connect(veil)
-    veil.connect(loop.mix)
-    loop.fade.disconnect(loop.mix)
-    loop.veil = veil
-    return veil
-  }
-
-  /** After a change: no filter is left, and the music has its own speed. */
+  /** After a change: the filter is transparent, and the music has its own speed. */
   private settle(loop: Loop, seconds: number, glideSeconds: number): void {
     clearTimeout(loop.settling)
-    const { veil } = loop
-    veil?.frequency.setValueAtTime(AudioEngine.ctx.sampleRate / 2, AudioEngine.currentTime + seconds + SETTLED / 2)
     loop.settling = setTimeout(() => {
-      if (veil && loop.veil === veil) {
-        loop.fade.connect(loop.mix)
-        loop.fade.disconnect(veil)
-        veil.disconnect()
-        loop.veil = null
-      }
       const speed = speedOf(loop.asset)
       if (loop.speed === speed || !loop.read?.setSpeed) return
       loop.speed = speed
@@ -892,7 +879,7 @@ class AssetPlayerClass {
     const disconnect = () => {
       loop.chain.disconnect()
       loop.fade.disconnect()
-      loop.veil?.disconnect()
+      loop.veil.disconnect()
       loop.mix.disconnect()
     }
     if (loop.voice) loop.voice.close(disconnect)
@@ -910,7 +897,7 @@ class AssetPlayerClass {
 const leadOf = ({ asset, speed, startedAt, endsAt }: Loop, crossfadeMs: number) =>
   Math.min(leadSeconds(asset, crossfadeMs, speed), (endsAt - startedAt) / 2)
 /** A filter cannot go over half the sample rate. */
-const reachable = (hz: number) => Math.min(hz, AudioEngine.ctx.sampleRate / 2)
+const reachable = (hz: number) => (hz >= OPEN_HZ ? AudioEngine.ctx.sampleRate / 2 : Math.min(hz, AudioEngine.ctx.sampleRate / 2))
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
 const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)
 /** When nothing of it is heard anymore. */
