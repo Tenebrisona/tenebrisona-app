@@ -154,33 +154,45 @@ test('"Sair" and the title are kept through the change, and the panel leaves wit
   await isInMenu(true)
 })
 
-test('the rail lights up at the seal that is pointed, its beads come close, and nothing of it is left on the way back', async () => {
-  const rail = () => app.evaluate(async () => {
-    const node = document.querySelector('.console-rail')
-    const animations = () => node.getAnimations({ subtree: true }).map(({ finished }) => finished)
+test('the constellation joins the seals, lights up at the one that is pointed, and nothing of it is left on the way back', async () => {
+  const sky = () => app.evaluate(async () => {
+    const node = document.querySelector('.console-constellation')
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    await Promise.allSettled(animations())
-    const middle = (element) => { const { x, width } = element.getBoundingClientRect(); return x + width / 2 }
+    // The stars never stop twinkling
+    await Promise.allSettled(node.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSTransition).map(({ finished }) => finished))
+    const middle = (element) => { const { x, y, width, height } = element.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 } }
     return {
-      light: Number(getComputedStyle(node.querySelector('.rail-light')).opacity),
-      beads: [...node.querySelectorAll('.rail-bead')].map(middle),
-      seals: [...document.querySelectorAll('.console-item')].map(middle)
+      lights: [...node.querySelectorAll('.constellation-light')].map((light) => Number(getComputedStyle(light).opacity)),
+      stars: [...node.querySelectorAll('.constellation-star')].map((star) => Number(getComputedStyle(star, '::after').opacity)),
+      // Each light has a line on each side, and both end in the center of the seal
+      misses: [...node.querySelectorAll('.constellation-light')].flatMap((light, i) => {
+        const seal = middle(document.querySelectorAll('.console-body')[i])
+        return [...light.children].map((path) => {
+          const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM())
+          return Math.hypot(end.x - seal.x, end.y - seal.y)
+        })
+      })
     }
   })
+  const { x, y } = await app.evaluate(() => { const { x, y, width } = document.getElementById('console-library').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } })
   await moveTo(CENTER)
-  const calm = await rail()
-  assert.equal(calm.light, 0)
-  // One bead in the middle between each two seals
-  for (const i of [0, 1, 2]) assert.ok(Math.abs(calm.beads[i + 1] - (calm.seals[i] + calm.seals[i + 1]) / 2) < 1.5, JSON.stringify(calm))
-  await moveTo(await app.evaluate(() => { const { x, y, width } = document.getElementById('console-library').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } }))
-  const lit = await rail()
-  assert.equal(lit.light, 1)
-  assert.ok(lit.beads[1] > calm.beads[1] + 5 && lit.beads[2] < calm.beads[2] - 5, JSON.stringify([calm, lit]))
+  const calm = await sky()
+  assert.deepEqual([calm.lights, calm.stars], [[0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]])
+  assert.equal(calm.misses.length, 8)
+  assert.ok(Math.max(...calm.misses) < 1.5, JSON.stringify(calm.misses))
+  // The stars float, and the lines go with them
+  const shape = () => app.evaluate(() => [document.querySelector('.constellation-star').style.translate, document.querySelector('.constellation-line').getAttribute('d')])
+  const [star, line] = await shape()
+  await waitFor(async () => { const [nextStar, nextLine] = await shape(); return nextStar !== star && nextLine !== line }, 'the constellation to move')
+  await moveTo({ x, y })
+  const lit = await sky()
+  assert.deepEqual([lit.lights, lit.stars], [[0, 1, 0, 0], [0, 0, 1, 1, 0, 0, 0]])
   await clickOn('#console-library')
   await isInMenu(false)
   await clickOn('.back-to-menu')
   await isInMenu(true)
-  assert.deepEqual(await rail(), calm)
+  const back = await sky()
+  assert.deepEqual([back.lights, back.stars], [calm.lights, calm.stars])
 })
 
 test('a change in the middle of the way goes on from where it is', async () => {
