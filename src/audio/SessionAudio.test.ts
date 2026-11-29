@@ -341,3 +341,16 @@ it('recovers from the abyss slowly, with a relapse on the way', () => {
   expect(relapse).toBeLessThan(better)
   expect(at(20)).toBeCloseTo(20000)
 })
+
+it.each(['caught', 'escaped'] as const)('breaks the vacuum at once when they are %s, so that the end is heard', (lastEvent) => {
+  session.enter({ ...CALM, chase: CHASE })
+  session.apply({ ...CALM, chase: CHASE, isVacuum: true })
+  audio.advance(1)
+  expect(audio.level('madnessBus')).toBeCloseTo(0)
+  const chase: ChaseState = { ...NO_CHASE, lastEvent, happenings: 1 }
+  // The end of the chase comes first, and then the level that ends the vacuum
+  session.apply({ ...CALM, chase, isVacuum: true })
+  session.apply({ ...CALM, chase, level: 3 })
+  audio.advance(0.05)
+  expect(audio.level('madnessBus')).toBeCloseTo(1)
+})

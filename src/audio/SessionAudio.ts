@@ -64,9 +64,10 @@ class SessionAudioClass {
     if (!this.isActive) return
     SanityDistortion.applyThreshold(state.threshold, isUndo)
     SanityDistortion.setScar(state.isScarred)
-    MythosScheduler.apply(state)
-    PushSuspense.apply(state)
     ChaseAudio.apply(state.chase ?? NO_CHASE, state)
+    // The end of a chase also ends the vacuum, and its blow must not come in with the slow return
+    MythosScheduler.apply(state, ChaseAudio.isEnding())
+    PushSuspense.apply(state)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
     const shock = newShock(this.last.losses ?? [], state.losses ?? [], state.away)
