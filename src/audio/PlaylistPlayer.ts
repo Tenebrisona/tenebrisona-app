@@ -66,14 +66,16 @@ class PlaylistPlayerClass {
 
   getState = (): PlaylistState => this.state
 
-  /** Starts a playlist from its first track, in place of the one that is playing. */
-  play(source: PlaylistSource, { gain = 1, fade }: LoopMix = {}): void {
+  getGain = (): number => this.gain
+
+  /** Starts a playlist in place of the one that is playing. Without `itemId`, or if it is gone, from the first track. */
+  play(source: PlaylistSource, { gain = 1, fade, itemId }: LoopMix & { itemId?: number } = {}): void {
     this.stop(fade)
     this.gain = gain
     this.source = source
     this.playlist = null
     this.failuresInARow = 0
-    this.start(0, fade)
+    this.start(Math.max(0, source.read()?.tracks.findIndex((track) => track.itemId === itemId) ?? 0), fade)
   }
 
   /** For the track that plays and the next ones. */

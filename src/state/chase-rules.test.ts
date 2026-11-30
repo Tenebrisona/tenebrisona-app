@@ -9,7 +9,7 @@ const after = (...events: ChaseEvent[]): ChaseState => events.reduce(chaseReduce
 const start: ChaseEvent = { type: 'chase_started' }
 const closer: ChaseEvent = { type: 'distance_changed', delta: -1 }
 const farther: ChaseEvent = { type: 'distance_changed', delta: 1 }
-const memory: ChaseMemory = { level: 2, sceneId: 7, playlistId: null, loopIds: [4] }
+const memory: ChaseMemory = { level: 2, sceneId: 7, playlist: null, music: [{ id: 4, gain: 1 }] }
 
 describe('the distance', () => {
   it('starts at 3 and never leaves the route', () => {
