@@ -210,6 +210,9 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
 - **Agora no palco** (`NowPlaying`): caixa de altura fixa no topo do Palco sonoro, com o que toca e três botões que nunca somem: golpear um sting, encerrar a cena e próxima faixa. Sem espaço para tudo, a cena fica com a primeira linha e os loops viram uma contagem; o leitor de tela recebe os nomes.
 - **Cena**: Contínua com `PiWavesBold`, Sequencial com `PiListNumbersBold`; o ícone sempre acompanha o nome. Ativa, a Contínua diz quantas camadas tocam, e a Sequencial mostra o passo.
+- **Encontro de faixas** (`HarmonyLink`, só no Preparo): entre duas músicas seguidas de uma playlist, uma linha com ícone e palavra diz como elas se encontram. Nunca é só cor, nem alerta: tons que não combinam também tocam, com o véu.
+- **Ordenar por harmonia**: ação comum da ficha da playlist, a partir de três músicas com BPM ou tom. Fica desligada quando elas já estão em ordem.
+- **Transição entre faixas**: um controle deslizante com o valor escrito ao lado; em zero, diz "Corte seco".
 - **Escolher um som** (`SoundPickerModal`): busca, favoritos, tipo, coleção e época, com prévia na linha. Vale para cenas, playlists e repertório, no lugar de um `<select>` com a biblioteca inteira.
 - **Fora do Ao Vivo**: cartão tracejado, para o que está guardado no Preparo e para o investigador ausente.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.

@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `style/end-to-end-polish-and-button-covers`, com a `main` até `5fc5c86`. Commits: `git log origin/main..`.
+**Branch:** `feat/beat-and-key-harmonic-transitions`, com a `main` até `ec4dbc6`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -145,7 +145,23 @@
 - [x] Investigações, Liber e Configurações: badges e nomes de jogadores inteiros, barra de importação mais baixa e Configurações em três colunas a partir de 1600 px
 - [x] `e2e/screens.mjs` captura todos os estados nos três tamanhos, com capas de exemplo
 
+## Fase 16 (transições musicais no compasso e no tom)
+
+- [x] Migração 19: `playlists.crossfade_ms` (3 s por padrão, de 0 a 10 s), também na cópia da investigação
+- [x] A música nova entra no compasso da que toca, ou no tempo quando o compasso está longe, em no máximo 1,25 s, e as duas se cruzam com a mesma potência. O plano é puro, em `src/audio/music-transition-plan.ts`
+- [x] Tons que não combinam: um filtro fecha a música que sai antes de a outra se abrir. Andamentos a menos de 4% se igualam durante a troca
+- [x] Playlists: a próxima faixa entra antes do fim da atual, nos compassos inteiros mais próximos do tempo escolhido
+- [x] Cortes de emergência em 30 a 50 ms, também enquanto a música nova espera o compasso e no meio da troca: "Parar tudo", o botão de parar o som e sair da sessão
+- [x] Preparo > Playlists: selo de como cada par de faixas se encontra, "Ordenar por harmonia" e "Transição entre faixas". Nenhum botão novo no Ao Vivo
+- [x] Som medido no app (`e2e/music-transitions.e2e.mjs`): entrada a menos de 1 ms do tempo, volume que varia menos de 0,2 dB e agudos dos dois tons nunca juntos (-41 dB)
+
 ## Decisões
+
+- A troca no fim da faixa dura os compassos inteiros mais próximos do tempo pedido: com 3 s, um ou dois; com 10 s a 120 BPM, cinco. Uma faixa curta cede no máximo a metade dela.
+- Só músicas e ambientes se sobrepõem numa playlist. Falas e efeitos são ouvidos até o fim.
+- Só a música tocada da memória (com corte curto) acerta o andamento durante a troca. Num arquivo tocado inteiro, a emenda do loop conta amostras e não admite outra velocidade.
+- O botão de parar um som corta em 30 ms, a não ser que o som tenha o seu próprio fade de saída. O passo "Parar loop" de uma cena continua com 0,8 s.
+- O filtro da troca fica sempre no caminho do loop, aberto: ligá-lo na hora dava um estalo raro.
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
 - O VTT só liga atores a investigadores que já existem, e nunca cria um.
@@ -202,6 +218,7 @@
 - E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
+- O compasso é contado a partir do início do corte, com o BPM fixo. Uma música com silêncio antes do primeiro tempo, ou com o BPM errado, troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 - A cópia da voz "Rádio 1920" no estúdio é aproximada: não leva a faixa estreita nem o chiado.
@@ -238,3 +255,4 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 13. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
 14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
 15. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
+16. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.

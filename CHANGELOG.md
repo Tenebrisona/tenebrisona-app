@@ -14,6 +14,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Saída da mesa e fone do Guardião em aparelhos diferentes, com volumes separados e sem a própria voz de volta, além da escolha do microfone.
 - Fones da Mesa: cada jogador lê um QR Code com o celular e ouve só ele os surtos e sussurros do seu investigador. Funciona com a tela apagada. Se o celular cair, o som volta para a mesa.
 - Integração com o Foundry VTT (CoC7) e outros VTTs neste computador: Sanidade, rolagens forçadas, tensão, combate e cenas chegam ao app como um clique do Guardião.
+- Troca de música no compasso, com volume constante e um véu entre os tons que não combinam, nas cenas, nos loops e nas playlists.
 - Capas dos sons no fundo dos botões de efeitos, loops, playlists e cenas, no Preparo e no Ao Vivo.
 
 ### Liber Azathoth
@@ -24,7 +25,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Importação que detecta o tipo, lê artista, álbum, andamento e tom do arquivo, e baixa de um link com o yt-dlp do computador.
 - Nivelamento de volume por LUFS, introdução que não se repete no loop e cinco acústicas prontas, como "Atrás da Porta" e "Gramofone 1925".
 - Pacote de Sistema: leva para outro computador os efeitos, os surtos, os áudios e as vozes.
-- Playlists e cenas, para tocar vários passos com um só botão.
+- Playlists e cenas, para tocar vários passos com um só botão. As playlists mostram como as faixas combinam, ordenam-se por harmonia e guardam o tempo da transição.
 - Efeitos Nativos: os sons do app aceitam ajustes, arquivos próprios ou um pacote inteiro, e ficam fora da biblioteca da campanha.
 - Efeitos Psicológicos: choques de Sanidade e os 10 surtos, cada um com vários sons, intervalo sorteado e deformação da trilha, com prévia.
 - Capas para os sons: do próprio arquivo, da pasta, da internet (acervos livres e museus), arrastadas ou coladas no editor.
