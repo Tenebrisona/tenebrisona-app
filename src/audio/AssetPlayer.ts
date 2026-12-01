@@ -74,6 +74,12 @@ interface Loop {
   isLeaving: boolean
   /** It waits for the beat of the music that it replaces, which nothing has stopped yet. */
   waiting: { outgoing: Loop[]; stop: () => void } | null
+  /** Still in the fade that this one brought. Whoever stops this one stops them too. */
+  leftovers: Loop[]
+  /** As it was asked for, to be asked again when it changes before it is heard. */
+  options: LaunchOptions
+  /** Saved while it was leaving. It only matters if it comes back. */
+  changed?: { asset: Asset; keepsPlace: boolean }
   /** For a track: when to ask for the next one. */
   approach: { crossfadeMs: number; tell: () => void } | null
   approachTimer?: ReturnType<typeof setTimeout>
@@ -314,6 +320,12 @@ class AssetPlayerClass {
     if (loop) this.endLoop(loop, fadeOr(loop.asset.fade_out_ms, STOP_FADE))
   }
 
+  /** Shortens the last fade of what was already stopped. What leaves for a music that goes on keeps its crossfade. */
+  hurryStopped(seconds: number): void {
+    const kept = new Set([...this.loops.values()].flatMap(({ leftovers }) => leftovers))
+    for (const loop of this.retiring) if (!kept.has(loop)) this.retireLoop(loop, seconds)
+  }
+
   /** Every music that loops by itself. A track belongs to its playlist. */
   stopMusic(seconds?: number): void {
     for (const loop of [...this.loops.values()]) if (loop.asset.type === 'music' && !loop.onDone) this.stopLoop(loop.asset.id, seconds)
@@ -442,7 +454,10 @@ class AssetPlayerClass {
   /** Fast, however long the sounds take to fade out. */
   stopAll(): void {
     for (const request of this.pending) request.cancelled = true
-    for (const loop of [...this.loops.values()]) this.endLoop(loop, STOP_FADE)
+    for (const loop of [...this.loops.values()]) {
+      // Stopping one may already have stopped another
+      if (this.loops.get(loop.asset.id) === loop) this.endLoop(loop, STOP_FADE)
+    }
     this.hurryRetiring(undefined, STOP_FADE)
     this.stopOneShots(() => true)
     AssetPreview.stop()
@@ -580,10 +595,21 @@ class AssetPlayerClass {
 
   /** Crossfades a loop into the same asset with other settings. `from` is in seconds of the file. */
   private relaunch(current: Loop, asset: Asset, from?: number): void {
+    // Another music is about to take its place, and holds on to it
+    if (current.isLeaving) {
+      current.changed = { asset, keepsPlace: from !== undefined }
+      return
+    }
+    const { onDone, gain } = current
+    const isHeard = current.read !== null && !current.waiting
     // A replacement that is still loading is dropped; the audible loop stays.
     if (current.replaces) this.retireLoop(current)
-    const { onDone } = current
-    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, from, isRelaunch: true, approach: current.approach }).catch((error: unknown) => {
+    const replaces = current.replaces ?? current
+    // Whoever asked for one that was not heard yet still waits for it
+    const options: LaunchOptions = isHeard
+      ? { replaces, onDone, from, isRelaunch: true, approach: current.approach }
+      : { ...current.options, replaces, onDone, gain, from: from ?? current.options.from }
+    this.launchLoop(asset, options).catch((error: unknown) => {
       console.error('[AssetPlayer]', error)
       if (!this.loops.has(asset.id)) onDone?.('failed')
     })
@@ -614,7 +640,7 @@ class AssetPlayerClass {
     const loop: Loop = {
       asset, abort: new AbortController(), volume, chain, fade, mix, gain, voice: null, speed: speedOf(asset), read: null,
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone,
-      veil, isLeaving: false, waiting: null,
+      veil, isLeaving: false, waiting: null, leftovers: replaces?.leftovers ?? [], options,
       approach: options.approach ?? (onApproachingEnd && crossfadeMs > 0 ? { crossfadeMs, tell: onApproachingEnd } : null)
     }
     let plan: TransitionPlan | null = null
@@ -665,8 +691,8 @@ class AssetPlayerClass {
     }
 
     if (this.loops.get(asset.id) !== loop) return false
-    this.watchEnd(loop)
     if (plan) return this.changeMusic(loop, plan, options)
+    this.watchEnd(loop)
     this.scheduleFades(loop)
     if (seconds !== undefined && isLooped(asset.type)) rampEqualPowerIn(loop.fade.gain, 1, loop.startedAt, seconds)
     else rampTo(loop.fade.gain, 1, seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN))
@@ -726,6 +752,8 @@ class AssetPlayerClass {
     const replaced = this.replacedBy(loop, after)
     const outgoing = replaced.filter((other) => other.read && !other.waiting)
     for (const other of replaced) if (!outgoing.includes(other)) this.endLoop(other)
+    // Whoever heard that may have stopped this one
+    if (this.loops.get(loop.asset.id) !== loop) return false
     if (loop.replaces && !outgoing.includes(loop.replaces)) {
       this.retireLoop(loop.replaces)
       loop.replaces = undefined
@@ -777,17 +805,19 @@ class AssetPlayerClass {
       if (!isOn || this.loops.get(loop.asset.id) !== loop) return false
       loop.waiting = null
     }
+    loop.leftovers = outgoing.flatMap((other) => [other, ...other.leftovers.filter((one) => this.retiring.has(one))])
     onHeard?.()
     for (const other of outgoing) {
       if (this.loops.get(other.asset.id) === other) this.loops.delete(other.asset.id)
       else if (loop.replaces !== other) continue // It is already over
       this.retireAt(other, startedAt + seconds)
-      other.onDone?.('stopped')
+      tellStopped(other)
     }
     // Whoever heard that may have stopped this one
     if (this.loops.get(loop.asset.id) !== loop) return false
     loop.replaces = undefined
     this.settle(loop, startedAt + seconds - AudioEngine.currentTime, plan.glideSeconds)
+    this.watchEnd(loop)
     this.notify()
     return true
   }
@@ -800,6 +830,10 @@ class AssetPlayerClass {
     this.scheduleFades(loop)
     glideTo(loop.veil.frequency, AudioEngine.ctx.sampleRate / 2, COME_BACK)
     this.settle(loop, COME_BACK, 0)
+    this.watchEnd(loop)
+    const { changed } = loop
+    loop.changed = undefined
+    if (changed) this.relaunch(loop, changed.asset, changed.keepsPlace ? loop.read?.() : undefined)
   }
 
   /** After a change: the filter is transparent, and the music has its own speed. */
@@ -817,7 +851,8 @@ class AssetPlayerClass {
   private watchEnd(loop: Loop): void {
     clearTimeout(loop.approachTimer)
     const { approach, endsAt } = loop
-    if (!approach || endsAt === Infinity) return
+    // One that waits for its beat has nothing to hand over yet
+    if (!approach || endsAt === Infinity || loop.waiting) return
     const seconds = endsAt - AudioEngine.currentTime - leadOf(loop, approach.crossfadeMs) - OPEN_AHEAD
     loop.approachTimer = setTimeout(() => {
       if (this.loops.get(loop.asset.id) !== loop || loop.isLeaving) return
@@ -835,8 +870,8 @@ class AssetPlayerClass {
   private endLoop(loop: Loop, seconds = quickFadeOf(loop), isEqualPower = false): void {
     this.loops.delete(loop.asset.id)
     this.retireLoop(loop, seconds, isEqualPower)
-    if (loop.replaces) this.retireLoop(loop.replaces, seconds, isEqualPower)
-    loop.onDone?.('stopped')
+    for (const other of [loop.replaces, ...loop.leftovers]) if (other) this.retireLoop(other, seconds, isEqualPower)
+    tellStopped(loop)
     this.notify()
   }
 
@@ -891,6 +926,13 @@ class AssetPlayerClass {
     this.playingIds = new Set([...this.loops.keys(), ...sounding.map((oneShot) => oneShot.asset.id)])
     this.listeners.forEach((listener) => listener())
   }
+}
+
+/** Once, however many times it is stopped. */
+function tellStopped(loop: Loop): void {
+  const { onDone } = loop
+  loop.onDone = undefined
+  onDone?.('stopped')
 }
 
 /** Never more than half of the track, for a short one to be heard. */

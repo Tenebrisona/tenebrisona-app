@@ -167,18 +167,23 @@ class PlaylistPlayerClass {
     const hear = () => {
       if (turn !== this.current || turn.isHeard) return
       turn.isHeard = true
+      // The one before made it to its end
+      if (isAhead && this.leaving) this.failuresInARow = 0
       this.leaving = null
       if (isAhead) this.update({ ...this.state, playback })
+      // After its player has let go of the one before
+      queueMicrotask(() => {
+        if (turn !== this.current) return
+        this.tellStart()
+        if (this.playlist) this.source?.onTrack(asset, this.playlist, askedAt)
+      })
     }
     AssetPlayer.playTrack(asset, (end) => this.onEnd(turn, end), {
       gain: this.gain, fade, sync, after, crossfadeMs, isAtEnd: isAhead, isEndless: turn.isEndless,
       onHeard: hear, onApproachingEnd: () => this.overlap(turn)
     }).then(
       (hasStarted) => {
-        if (!hasStarted || turn !== this.current) return
-        hear()
-        this.tellStart()
-        if (this.playlist) this.source?.onTrack(asset, this.playlist, askedAt)
+        if (hasStarted) hear()
       },
       (cause: unknown) => {
         if (turn === this.current) this.fail(turn, cause)
@@ -232,9 +237,10 @@ class PlaylistPlayerClass {
 
   private advance(from: PlaylistPlayback, isAhead = false): void {
     const index = this.indexAfter(from)
-    if (index !== null) return this.start(index, { isAhead })
+    const next = index === null ? undefined : this.playlist?.tracks[index]
+    if (index !== null && !(isAhead && next && !isBed(next.asset))) return this.start(index, { isAhead })
     if (!isAhead) return this.finish()
-    // Nothing can follow the one that is heard, which goes on to its end
+    // Nothing can come over the one that is heard, which goes on to its end
     this.current = this.leaving
     this.leaving = null
   }

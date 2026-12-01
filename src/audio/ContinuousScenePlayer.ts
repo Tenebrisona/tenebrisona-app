@@ -107,6 +107,8 @@ class ContinuousScenePlayerClass {
     this.struck.forEach((id) => AssetPlayer.stopEffect(id))
     this.struck.clear()
     this.stop(LEAVE_FADE)
+    // Also what a scene before had stopped, in its long fade
+    AssetPlayer.hurryStopped(LEAVE_FADE)
     this.hold(false)
   }
 
@@ -143,7 +145,8 @@ class ContinuousScenePlayerClass {
       this.music = own
       this.tracks.add(asset.id)
       this.loop(asset, music_volume, seconds, () => {
-        if (this.music !== own) return
+        // Given up before it was heard, it took nothing away
+        if (this.music !== own || !AssetPlayer.getPlayingIds().has(asset.id)) return
         // Also one still loading, which would come in over this one
         for (const id of this.tracks) if (id !== asset.id) AssetPlayer.stopLoop(id, seconds)
         this.tracks.clear()
