@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `style/end-to-end-polish-and-button-covers`, com a `main` até `5fc5c86`. Commits: `git log origin/main..`.
+**Branch:** `feat/chase-maestro-coc7`, com a `main` até `ec4dbc6`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -145,7 +145,21 @@
 - [x] Investigações, Liber e Configurações: badges e nomes de jogadores inteiros, barra de importação mais baixa e Configurações em três colunas a partir de 1600 px
 - [x] `e2e/screens.mjs` captura todos os estados nos três tamanhos, com capas de exemplo
 
+## Fase 16 (Maestro de Perseguição)
+
+- [x] Regras em `src/state/chase-rules.ts`: papel, distância de 1 a 5, terreno, rodada, obstáculos e desfechos, sem tela nem som
+- [x] Migração 19: terreno e música da perseguição de cada investigação, testada a partir da versão 18
+- [x] `ChaseAudio`: pulso, perseguidor e quatro golpes sintetizados, por terreno. Medido no app: o som cresce de longe para perto, e nada sobra depois de "Parar tudo" (`e2e/chase.e2e.mjs`)
+- [x] Seis efeitos novos em Efeitos Nativos, que aceitam arquivo próprio; o pulso e o perseguidor aceleram o arquivo de 0,94 a 1,10
+- [x] Abas "Tensão" e "Perseguição" no Ao Vivo, com atalhos `P` `A` `D` `T` `G`; nada se move em 800x600, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+- [x] Linha do tempo, exportação e VTT (`chase.*`, com exemplos de macro para o Foundry)
+
 ## Decisões
+
+- No fim de uma perseguição, só volta a música que ela tirou. Se o Guardião trocou de cena ou de música no meio, a escolha dele fica; um ambiente que ele parou continua parado.
+- Uma playlist volta na faixa em que estava, do começo dela.
+- "Capturados" e "Escaparam" encerram o Vácuo, também quando vêm do VTT: sem isso, o golpe não seria ouvido.
+- Em 800x600, os quatro botões de ação da perseguição ficam empilhados ao lado dos degraus, porque lado a lado o texto não caberia.
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
 - O VTT só liga atores a investigadores que já existem, e nunca cria um.
@@ -178,6 +192,7 @@
 
 ## Sons base
 
+- Os seis sons da perseguição ainda não têm gravação: são sintetizados.
 - Os 25 sons do app são gravações, em `resources/audio/native/`, fora do Git (`resources/audio/README.md`). Sem os arquivos, cada um volta ao sintetizador.
 - Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
@@ -211,6 +226,7 @@
 - Uma música com introdução usada em um efeito do app repete o corte inteiro.
 - O `yt-dlp` real não foi testado, só um simulado.
 
+- Perseguição: ao mudar a distância, o filtro, o volume e o giro reagem em 1 s, mas o andamento do pulso pode levar até cerca de 1,5 s, porque as batidas são agendadas antes.
 - Mesa Conectada: o botão "Parar tudo" cala os celulares, mas não aparece quando só um sussurro toca; use "Parar no fone".
 - Mesa Conectada: rolagens forçadas em grupo, combinadas ou opostas, e o CoC7 antes da versão 8, não são detectados pelo módulo.
 - Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`; use `http://localhost:30000`.
@@ -237,4 +253,5 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 12. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 13. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
 14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
-15. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
+15. Perseguição: ouvir os quatro terrenos da distância 5 à 1, nas caixas e no fone, com e sem música; os golpes de tropeço, captura e alívio; a volta da música em 3 s. O peso de cada som só foi medido, não ouvido.
+16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
