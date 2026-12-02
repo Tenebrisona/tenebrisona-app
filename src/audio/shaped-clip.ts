@@ -1,5 +1,5 @@
 import { AudioEngine } from './AudioEngine'
-import { AssetChain, drawShot, fadeOutOf, NO_DRAW, placed, roomTail, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, drawShot, NO_DRAW, placed, roomTail, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { playClip } from './sounds'
 import type { SoundHandle } from './sounds'
@@ -41,7 +41,7 @@ export function playShapedClip(
       onClosed?.()
     }, seconds * 1000)
   }
-  chain.setFades({ start, end: loop ? Infinity : start + seconds + echo, fadeIn: sound.fade_in_ms / 1000, fadeOut: fadeOutOf(sound, echo) })
+  chain.setFades({ start, end: loop ? Infinity : start + seconds, fadeIn: sound.fade_in_ms / 1000, fadeOut: sound.fade_out_ms / 1000 })
   const playing = playClip(ctx, input, {
     clip, loop, loopStart, at, speed,
     onEnded: () => {

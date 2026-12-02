@@ -42,7 +42,7 @@ export function placed<T extends Pick<AssetSound, 'pan' | 'pan_jitter'>>(sound: 
   return { ...sound, pan: Math.max(-1, Math.min(1, sound.pan + draw.pan * sound.pan_jitter)) }
 }
 
-/** The fade out of a sound with an echo after it, in seconds. The echo never ends at once. */
+/** The fade out of a sound whose voice has an echo after it, in seconds. The echo never ends at once; the one of a room ends by itself. */
 export const fadeOutOf = ({ fade_out_ms }: Pick<AssetSound, 'fade_out_ms'>, echo: number): number =>
   Math.max(fade_out_ms / 1000, Math.min(1, echo / 2))
 

@@ -49,8 +49,8 @@ export function highestLift(sound: Shape & Pick<AssetSound, 'pan_jitter'>): numb
 }
 
 /**
- * What one playback goes through between two nodes: the old machine, filter, room, pan, and the fades that belong
- * to the sound itself. While these are the default ones, it is only a cable, and each part only exists when it is used.
+ * What one playback goes through between two nodes: the fades that belong to the sound itself, the old machine,
+ * filter, room and pan. A fade comes first, so that the room still answers after it. While these are the default ones, it is only a cable, and each part only exists when it is used.
  */
 export class AssetChain {
   private readonly from: AudioNode
@@ -118,7 +118,7 @@ export class AssetChain {
   /** Silences what is still in the room, which the end of the sound does not. */
   hush(seconds: number): void {
     if (this.isClosed) return
-    for (const { room, gain } of this.branches) if (room) rampTo(gain.gain, 0, seconds)
+    for (const { room } of this.branches) if (room?.echo) rampTo(room.echo, 0, seconds)
   }
 
   disconnect(): void {
@@ -127,6 +127,11 @@ export class AssetChain {
     this.from.disconnect()
     for (const branch of this.branches) disconnectBranch(branch)
     this.envelope?.disconnect()
+  }
+
+  /** What the branches come from. */
+  private get source(): AudioNode {
+    return this.envelope ?? this.from
   }
 
   private open({ filter_type, filter_hz, pan, room_mix, vintage }: Shape, level: number): Branch {
@@ -147,9 +152,9 @@ export class AssetChain {
       last.output.connect(part.input)
       return part
     })
-    gain.connect(this.envelope ?? this.to)
+    gain.connect(this.to)
     const [{ input }] = parts
-    this.from.connect(input)
+    this.source.connect(input)
     const branch: Branch = { type, filters, machine, room, panner, gain, input }
     this.branches.add(branch)
     return branch
@@ -158,24 +163,24 @@ export class AssetChain {
   /** The same sound through a gain, which can fade out. */
   private replaceCable(): Branch {
     const branch = this.open({ filter_type: 'off', filter_hz: 0, pan: 0, room_mix: 0, vintage: 0 }, 1)
-    this.from.disconnect(this.envelope ?? this.to)
+    this.source.disconnect(this.to)
     return branch
   }
 
   private insertEnvelope(): GainNode {
     const envelope = AudioEngine.ctx.createGain()
-    envelope.connect(this.to)
-    const ends = this.branches.size > 0 ? [...this.branches].map(({ gain }) => gain) : [this.from]
-    for (const node of ends) {
-      node.connect(envelope)
-      node.disconnect(this.to)
+    const next = this.branches.size > 0 ? [...this.branches].map(({ input }) => input) : [this.to]
+    for (const node of next) {
+      envelope.connect(node)
+      this.from.disconnect(node)
     }
+    this.from.connect(envelope)
     return envelope
   }
 
   private close(branch: Branch): void {
     if (this.isClosed) return
-    this.from.disconnect(branch.input)
+    this.source.disconnect(branch.input)
     disconnectBranch(branch)
     this.branches.delete(branch)
   }

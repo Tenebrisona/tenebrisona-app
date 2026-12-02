@@ -1,12 +1,12 @@
 import { AudioEngine } from './AudioEngine'
-import { AssetChain, NO_DRAW, drawShot, fadeOutOf, placed, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, NO_DRAW, drawShot, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
-import { echoOf, openLinkedVoice, readLinkedVoice } from './linked-voice'
+import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
 import type { Asset } from '../shared/types/investigation.types'
@@ -302,7 +302,7 @@ const needsRestart = (started: Asset, asset: Asset) => isLooped(asset.type)
   : started.linked_voice_preset_id !== asset.linked_voice_preset_id
 
 function scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Playback): void {
-  chain.setFades({ start: startedAt, end: endsAt + echoOf(asset, voice), fadeIn, fadeOut: fadeOutOf(asset, echoOf(asset, voice)) })
+  chain.setFades({ start: startedAt, fadeIn, ...fadeOutAt(asset, voice, endsAt) })
 }
 
 function peaksOf(buffer: AudioBuffer): Float32Array {
