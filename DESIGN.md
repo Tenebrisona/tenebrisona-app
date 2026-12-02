@@ -217,8 +217,9 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Grupos de Configurações**: três colunas a partir de `100rem` (som; biblioteca, idioma e movimento; atalhos, VTT e créditos), duas abaixo disso, uma em janela estreita.
 - **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
 - **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (conectado, sinal fraco ou sem fone, "QR e link", "Sussurrar").
+- **Importar elenco do VTT** (Investigadores): botão secundário, só quando a mesa tem atores sem investigador. Abre uma lista com uma caixa por ator; nada é criado antes de confirmar.
 - **QR Code**: escuro sobre `--bone-bright`, a única área clara do app, porque a câmera precisa do contraste. Tem margem de 4 módulos e o link escrito ao lado.
-- **Sussurro no Ao Vivo**: um botão de ouvido, de 44x44, ao lado das ações do surto. O lugar dele existe enquanto a sala está aberta, com ou sem celular: quem entra ou sai não move nada.
+- **Sussurro no Ao Vivo**: um botão de ouvido, de 44x44, ao lado das ações do surto. O lugar dele existe enquanto a sala ou a ponte VTT está aberta, com ou sem ouvinte: quem entra ou sai não move nada.
 - **Página do celular** (`whisper-page.ts`): repete as cores de `tokens.css`, com um teste que compara as duas. Uma coluna, um botão grande, o estado em ícone e texto e o volume no pé, ao alcance do polegar. Nunca diz que som toca.
 
 ### Fundo de capa em botões de disparo
