@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { warmSeekIndexes } from '../../audio/peaks/seek-warmup'
+import { stopSeekWarmup, warmSeekIndexes } from '../../audio/peaks/seek-warmup'
 import { useAudioStore } from '../../state/audio.store'
 import { useLoadoutStore } from '../../state/loadout.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
@@ -19,6 +19,9 @@ export function useSeekWarmup(): void {
     }
     warm()
     const unsubscribe = [useScenesStore, usePlaylistsStore, useLoadoutStore].map((store) => store.subscribe(warm))
-    return () => unsubscribe.forEach((stop) => stop())
+    return () => {
+      unsubscribe.forEach((stop) => stop())
+      stopSeekWarmup()
+    }
   }, [])
 }
