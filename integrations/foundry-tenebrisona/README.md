@@ -38,7 +38,8 @@ Um surto com áudio privado e o botão **Sussurrar** do Tenebrisona tocam no nav
 - Cada jogador precisa clicar uma vez na página do Foundry depois de abri-la: antes disso, o navegador não toca nada, e o Tenebrisona não o conta como ouvinte.
 - O volume fica em *Configurar ajustes*, em **Volume dos sussurros**. Peça fones de ouvido.
 - Se ninguém ouvir um surto privado, ele toca na mesa. Um sussurro manual não toca na mesa.
-- Arquivos de até 8 MB.
+- Arquivos de até 8 MB. O app espera pelo som conforme o tamanho dele: de 6 s até 38 s para o maior.
+- Os navegadores da mesa confiam uns nos outros: um jogador que escreva código no console pode se passar por outra pessoa, e fazer um colega ouvir um som ou deixar de ouvir. Ele não consegue ouvir o que é de outro.
 
 ## Macros
 

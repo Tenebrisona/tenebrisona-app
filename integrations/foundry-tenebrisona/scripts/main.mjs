@@ -8,7 +8,8 @@ import { createWhisperListener, createWhisperRelay } from './whispers.mjs'
 const PUSH_SUSPENSE_MS = 2500
 const CHANNEL = `module.${MODULE_ID}`
 const QUERY = `${MODULE_ID}.whisper`
-const QUERY_MS = 10_000
+/** A piece of a file on a slow connection. */
+const QUERY_MS = 30_000
 
 const sanity = createSanityTracker()
 const combats = createCombatTracker()
@@ -36,8 +37,9 @@ function report(event) {
 function deliver(user, message) {
   const packet = { ...message, to: user.id, from: game.user.id }
   if (typeof user.query === 'function' && game.user.hasPermission?.('QUERY_USER') !== false) {
-    user.query(QUERY, packet, { timeout: QUERY_MS }).catch((error) => console.warn(error.message))
-  } else game.socket.emit(CHANNEL, packet, { recipients: [user.id] })
+    return user.query(QUERY, packet, { timeout: QUERY_MS }).catch((error) => console.warn(error.message))
+  }
+  game.socket.emit(CHANNEL, packet, { recipients: [user.id] })
 }
 
 function takePacket(packet, senderId) {
@@ -51,6 +53,8 @@ function takePacket(packet, senderId) {
 const others = (isKeeper) => [...game.users].filter((user) => user.active && user.isGM === isKeeper && user.id !== game.user.id)
 
 function start() {
+  // Closing on purpose tells nobody
+  relay?.stopAll()
   connection?.close()
   connection = null
   relay = null

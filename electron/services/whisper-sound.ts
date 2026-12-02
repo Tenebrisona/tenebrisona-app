@@ -41,7 +41,7 @@ function burstOf({ stingerId, seconds }: Extract<WhisperCue, { kind: 'app_stinge
 }
 
 export interface PreparedCue {
-  file: { cue: FileCue; playback: Omit<PhoneFile, 'ticket'> } | null
+  file: { cue: FileCue; bytes: number; playback: Omit<PhoneFile, 'ticket'> } | null
   /** Also what is played in the place of a sting that could not be read. */
   code: { code: string; seconds?: number } | null
 }
@@ -50,11 +50,12 @@ export interface PreparedCue {
 export function prepareCue(cue: WhisperCue, findSound: (cue: FileCue) => WhisperSound | null, maxBytes: number): PreparedCue | null {
   const found = isFileCue(cue) ? findSound(cue) : null
   const info = found && statSync(found.filePath, { throwIfNoEntry: false })
-  const sound = info?.isFile() && info.size <= maxBytes ? found : null
+  const bytes = info?.isFile() ? info.size : Infinity
+  const sound = bytes <= maxBytes ? found : null
   if (cue.kind === 'asset' && !sound) return null
   const spoken = cue.kind === 'asset' ? null : cue.kind === 'app_stinger' ? burstOf(cue) : cue
   return {
-    file: sound && isFileCue(cue) ? { cue, playback: { startMs: sound.startMs, endMs: sound.endMs, ...shapeOf(sound, cue) } } : null,
+    file: sound && isFileCue(cue) ? { cue, bytes, playback: { startMs: sound.startMs, endMs: sound.endMs, ...shapeOf(sound, cue) } } : null,
     code: spoken && { code: codeOf(spoken), ...(spoken.kind === 'bout' && { seconds: spoken.seconds }) }
   }
 }

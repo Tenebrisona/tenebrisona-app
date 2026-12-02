@@ -46,7 +46,7 @@ describe('the browser of the Keeper', () => {
     expect(told.at(-1)).toEqual({ type: 'whisper.presence', externalIds: [] })
   })
 
-  it('gives a sound to every owner and to nobody else, and is over with the first end', () => {
+  it('gives a sound to every owner and to nobody else, and is over with the last end', () => {
     relay.receive(cue)
     expect(sent).toEqual([['ana', 'cue', 'c1'], ['bia', 'cue', 'c1']])
     told.length = 0
@@ -54,8 +54,10 @@ describe('the browser of the Keeper', () => {
     expect(told).toEqual([])
     relay.hear('ana', { type: 'ack', id: 'c1' })
     relay.hear('ana', { type: 'ended', id: 'c1' })
-    relay.hear('bia', { type: 'ended', id: 'c1' })
-    expect(told).toEqual([{ type: 'whisper.ack', cueId: 'c1' }, { type: 'whisper.ended', cueId: 'c1' }])
+    expect(told).toEqual([{ type: 'whisper.ack', cueId: 'c1' }])
+    // Who still hears it can still be stopped, and leaving is not a failure after somebody heard it all
+    relay.hear('bia', { type: 'failed', id: 'c1' })
+    expect(told.slice(1)).toEqual([{ type: 'whisper.ended', cueId: 'c1' }])
   })
 
   it('fails only when nobody is left, whoever leaves, and stops who may no longer hear it', () => {
@@ -82,6 +84,22 @@ describe('the browser of the Keeper', () => {
     await load.mock.results.at(-1).value
     await Promise.resolve()
     expect(sent).toEqual([['rui', 'stop', 'c3']])
+  })
+
+  it('waits for each piece to arrive, and sends no more of them once stopped', async () => {
+    let arrive
+    const pieces = []
+    relay = createWhisperRelay({
+      readActors: () => actors, readUsers: () => users, tell: () => {}, load,
+      deliver: (_user, { type, index }) => type === 'piece' ? new Promise((resolve) => { pieces.push(index); arrive = resolve }) : undefined
+    })
+    relay.hear('rui', { type: 'ready' })
+    relay.receive({ ...cue, externalId: 'Actor.r', file: { ticket: 't' } })
+    await vi.waitFor(() => expect(pieces).toEqual([0]))
+    relay.receive({ type: 'whisper.stop', id: 'c1' })
+    arrive()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(pieces).toEqual([0])
   })
 
   it('leaves the code when the file does not come, or gives up without one', async () => {
@@ -140,6 +158,17 @@ describe('the browser of a player', () => {
     listener.receive({ type: 'piece', id: 'c1', index: 1, data: pieces[1] })
     listener.receive({ type: 'piece', id: 'c1', index: 0, data: pieces[0] })
     expect((await loaded()).byteLength).toBe(PIECE_BYTES + 9)
+  })
+
+  it('waits for a slow file while its pieces come', async () => {
+    listener.start()
+    listener.receive(cue)
+    const file = loaded()
+    for (const index of [0, 1]) {
+      vi.advanceTimersByTime(4000)
+      listener.receive({ type: 'piece', id: 'c1', index, data: pieces[index] })
+    }
+    expect((await file).byteLength).toBe(PIECE_BYTES + 9)
   })
 
   it('stops waiting when it is stopped, when the player gives up, and when a piece never comes', async () => {
