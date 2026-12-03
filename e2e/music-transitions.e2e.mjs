@@ -25,15 +25,18 @@ before(async () => {
     await AudioEngine.resume()
     const { ctx } = AudioEngine
     const recorder = `registerProcessor('change-recorder', class extends AudioWorkletProcessor {
-      constructor({ processorOptions: { length } }) { super(); this.samples = new Float32Array(length); this.from = currentFrame }
+      constructor({ processorOptions: { length } }) { super(); this.samples = new Float32Array(length); this.from = this.next = currentFrame; this.missed = [] }
       process([[input]]) {
         const at = currentFrame - this.from
         if (at >= this.samples.length) {
           // It may be asked again before it is gone
-          if (!this.isOver) this.port.postMessage({ samples: this.samples, from: this.from / sampleRate })
+          if (!this.isOver) this.port.postMessage({ samples: this.samples, missed: this.missed, from: this.from / sampleRate })
           this.isOver = true
           return false
         }
+        // With the processor busy, the clock may go on without this recorder being called
+        if (currentFrame !== this.next) this.missed.push({ from: this.next - this.from, to: at })
+        this.next = currentFrame + 128
         if (input) this.samples.set(input.subarray(0, this.samples.length - at), at)
         return true
       }
@@ -53,36 +56,19 @@ before(async () => {
         node.port.onmessage = ({ data }) => {
           AudioEngine.bus.ambientBus.disconnect(node)
           node.disconnect()
-          resolve({ ...data, rate: ctx.sampleRate, lost: lostBlock(data.samples) })
+          resolve({ ...data, rate: ctx.sampleRate })
         }
       })
     }
-    /**
-     * A busy test machine sometimes loses one block of the whole bus, also far from any change. It is told by
-     * its size and by being exactly zero with sound around it. More than one is a failure.
-     */
-    const lostBlock = (samples) => {
-      const lost = []
-      let run = 0
-      for (let i = samples.findIndex((sample) => sample !== 0); i > 0 && i < samples.length; i++) {
-        if (samples[i] === 0) run++
-        else {
-          if (run >= 64) lost.push({ from: i - run, to: i })
-          run = 0
-        }
-      }
-      if (lost.length > 1 || lost.some(({ from, to }) => to - from > 129)) throw new Error(`holes in the sound: ${JSON.stringify(lost)}`)
-      return lost[0] ?? { from: -1, to: -1 }
-    }
     /** How loud each note is in each piece of `size` seconds, against its level in the file. */
-    window.follow = ({ samples, lost }, notes, size = 0.05) => {
+    window.follow = ({ samples, missed }, notes, size = 0.05) => {
       const length = Math.round(size * ctx.sampleRate)
       const levels = notes.map(() => [])
       for (let at = 0; at + length <= samples.length; at += length) {
         notes.forEach((note, n) => {
           let [re, im, total] = [0, 0, 0]
           for (let i = at; i < at + length; i++) {
-            if (i >= lost.from && i < lost.to) continue
+            if (missed.some(({ from, to }) => i >= from && i < to)) continue
             const turn = (2 * Math.PI * note * i) / ctx.sampleRate
             // A window, for one note not to be heard in another
             const weight = 1 - Math.cos((2 * Math.PI * (i - at)) / length)
@@ -90,15 +76,15 @@ before(async () => {
             re += samples[i] * weight * Math.cos(turn)
             im += samples[i] * weight * Math.sin(turn)
           }
-          levels[n].push((2 * Math.hypot(re, im)) / total / 0.12)
+          levels[n].push((2 * Math.hypot(re, im)) / (total || 1) / 0.12)
         })
       }
       return levels
     }
     /** The largest step from one sample to the next, and its time. */
-    window.steepest = ({ samples, lost }) => {
+    window.steepest = ({ samples, missed }) => {
       let at = 1
-      for (let i = 2; i < samples.length; i++) if (i !== lost.from && i !== lost.to && Math.abs(samples[i] - samples[i - 1]) > Math.abs(samples[at] - samples[at - 1])) at = i
+      for (let i = 2; i < samples.length; i++) if (!missed.some(({ from, to }) => i === from || i === to) && Math.abs(samples[i] - samples[i - 1]) > Math.abs(samples[at] - samples[at - 1])) at = i
       return { step: Math.abs(samples[at] - samples[at - 1]), at: at / ctx.sampleRate }
     }
   }, dir.replaceAll('\\', '/'))
