@@ -69,7 +69,7 @@ test('a pack is copied to the library, linked to its slots, and still there afte
   const { mapped, refused, synthetic } = await call('importPack')
   assert.deepEqual(mapped.map(({ slot_id, isNew }) => [slot_id, isNew]), [['mythos.level2_drone', true]])
   assert.deepEqual(refused.map(({ index }) => index), [1])
-  assert.equal(synthetic.length, 24)
+  assert.equal(synthetic.length, 30)
 
   const library = join(dir, 'data', 'library')
   assert.equal(readdirSync(library).length, 1)
