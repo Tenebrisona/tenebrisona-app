@@ -531,3 +531,39 @@ it('deletes everything that belongs to an investigation, and nothing else', () =
     expect(db.prepare(`SELECT COUNT(*) FROM ${table}`).pluck().get(), table).toBe(1)
   }
 })
+
+describe('version 22, over a full database of version 21', () => {
+  const open = () => {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 21)
+    db.exec(`
+      INSERT INTO investigations (id, title, type, notes, soundboard_scope) VALUES (1, 'Arkham', 'campaign', 'n', 'curated'), (2, 'Dunwich', 'oneshot', '', 'all');
+      INSERT INTO assets (id, title, type) VALUES (1, 'Corrida', 'music');
+      INSERT INTO playlists (id, investigation_id, name) VALUES (1, 1, 'Noite');
+    `)
+    return db
+  }
+  const investigations = (db: Database.Database) => db.prepare('SELECT * FROM investigations ORDER BY id').all() as Record<string, unknown>[]
+
+  it('keeps every investigation, with a chase that changes no music', () => {
+    const db = open()
+    const before = investigations(db)
+    runMigrations(db)
+    expect(investigations(db)).toEqual(before.map((row) => ({
+      ...row, chase_style: 'foot', chase_music_mode: 'keep', chase_playlist_id: null, chase_music_asset_id: null
+    })))
+  })
+
+  it('refuses what the app would not know how to use, and lets go of what is deleted', () => {
+    const db = open()
+    runMigrations(db)
+    expect(() => db.exec("UPDATE investigations SET chase_style = 'x'")).toThrow('CHECK')
+    expect(() => db.exec("UPDATE investigations SET chase_music_mode = 'x'")).toThrow('CHECK')
+    expect(() => db.exec('UPDATE investigations SET chase_playlist_id = 9')).toThrow('FOREIGN KEY')
+    db.exec("UPDATE investigations SET chase_style = 'cosmic', chase_music_mode = 'track', chase_playlist_id = 1, chase_music_asset_id = 1 WHERE id = 1")
+    db.exec('DELETE FROM playlists; DELETE FROM assets')
+    expect(investigations(db)[0]).toMatchObject({ chase_style: 'cosmic', chase_music_mode: 'track', chase_playlist_id: null, chase_music_asset_id: null })
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+})

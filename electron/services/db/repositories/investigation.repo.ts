@@ -26,6 +26,7 @@ const SELECT_SUMMARY = `
       UNION SELECT x.asset_id FROM scene_stings x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
       UNION SELECT x.asset_id FROM scene_music_stems x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
       UNION SELECT c.music_asset_id FROM scenes c WHERE c.investigation_id = i.id
+      UNION SELECT i.chase_music_asset_id
       UNION SELECT b.asset_id FROM investigation_soundboard b WHERE b.investigation_id = i.id
     )) AS missing_asset_count
   FROM investigations i
@@ -50,9 +51,14 @@ export const InvestigationRepo = {
     const db = getDb()
     return db.transaction(() => {
       const { lastInsertRowid } = db
-        .prepare(`INSERT INTO investigations (title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled)
-          VALUES (@title, @type, @notes, @era, @default_collection_id, @soundboard_scope, @live_voice_enabled)`)
-        .run({ era: null, default_collection_id: null, soundboard_scope: 'all', live_voice_enabled: 1, ...data })
+        .prepare(`INSERT INTO investigations (title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled,
+            chase_style, chase_music_mode, chase_playlist_id, chase_music_asset_id)
+          VALUES (@title, @type, @notes, @era, @default_collection_id, @soundboard_scope, @live_voice_enabled,
+            @chase_style, @chase_music_mode, @chase_playlist_id, @chase_music_asset_id)`)
+        .run({
+          era: null, default_collection_id: null, soundboard_scope: 'all', live_voice_enabled: 1,
+          chase_style: 'foot', chase_music_mode: 'keep', chase_playlist_id: null, chase_music_asset_id: null, ...data
+        })
       const id = lastInsertRowid as number
       if (create_collection) {
         const collection = CollectionRepo.create({ name: data.title.slice(0, COLLECTION_NAME_MAX_LENGTH).trim(), investigation_id: id })
@@ -66,11 +72,19 @@ export const InvestigationRepo = {
   update(id: number, data: Partial<InvestigationInput>): void {
     const current = InvestigationRepo.getById(id)
     if (!current) throw new Error(`investigation ${id} not found`)
-    const { title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled } = { ...current, ...data }
+    const {
+      title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled,
+      chase_style, chase_music_mode, chase_playlist_id, chase_music_asset_id
+    } = { ...current, ...data }
     getDb()
       .prepare(`UPDATE investigations SET title = @title, type = @type, notes = @notes, era = @era,
-        default_collection_id = @default_collection_id, soundboard_scope = @soundboard_scope, live_voice_enabled = @live_voice_enabled WHERE id = @id`)
-      .run({ id, title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled })
+        default_collection_id = @default_collection_id, soundboard_scope = @soundboard_scope, live_voice_enabled = @live_voice_enabled,
+        chase_style = @chase_style, chase_music_mode = @chase_music_mode, chase_playlist_id = @chase_playlist_id,
+        chase_music_asset_id = @chase_music_asset_id WHERE id = @id`)
+      .run({
+        id, title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled,
+        chase_style, chase_music_mode, chase_playlist_id, chase_music_asset_id
+      })
   },
 
   touch(id: number): void {
@@ -110,9 +124,14 @@ export const InvestigationRepo = {
     return getDb().transaction(() => {
       const original = InvestigationRepo.getById(id)
       if (!original) throw new Error(`investigation ${id} not found`)
-      const { title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled } = original
-      const copy = InvestigationRepo.create({ title: copyName(title), type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled })
+      const { title, type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled, chase_style, chase_music_mode, chase_music_asset_id } = original
+      const copy = InvestigationRepo.create({
+        title: copyName(title), type, notes, era, default_collection_id, soundboard_scope, live_voice_enabled, chase_style, chase_music_mode, chase_music_asset_id
+      })
       const playlists = new Map(PlaylistRepo.getByInvestigation(id).map((playlist) => [playlist.id, PlaylistRepo.duplicate(playlist.id, copy.id).id]))
+      if (original.chase_playlist_id !== null) {
+        InvestigationRepo.update(copy.id, { chase_playlist_id: playlists.get(original.chase_playlist_id) ?? null })
+      }
       for (const scene of SceneRepo.getByInvestigation(id)) {
         const input = { ...scene, investigation_id: copy.id }
         // The scene plays the copy of its playlist, and not the original one

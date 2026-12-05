@@ -1,4 +1,5 @@
 import type { SanityThreshold, MythosLevel } from './audio.types.js'
+import type { ChaseDistance, ChaseOutcome, ChaseRole, ChaseStyle } from './chase.types.js'
 import type { BoutKind, MindPhase } from './sanity.types.js'
 
 export const VTT_DEFAULT_PORT = 6768
@@ -56,6 +57,12 @@ export type VttIncomingEvent =
   /** These two only change the Meter when the Keeper allows it in the settings. */
   | { type: 'combat.start' }
   | { type: 'combat.end' }
+  /** What is left out stays as the Keeper chose it. */
+  | { type: 'chase.start'; role?: ChaseRole; style?: ChaseStyle; distance?: ChaseDistance }
+  | ({ type: 'chase.distance' } & ({ delta: -1 | 1 } | { distance: ChaseDistance }))
+  /** Without `movesDistance`, the choice of the Keeper in the app counts. */
+  | { type: 'chase.obstacle'; result: 'failed' | 'cleared'; movesDistance?: boolean }
+  | { type: 'chase.end'; outcome: ChaseOutcome }
   | { type: 'scene.play'; nameOrId: string | number }
   | { type: 'audio.stop_all' }
 
@@ -75,4 +82,6 @@ export interface VttStateSnapshot {
   mythosLevel: MythosLevel
   isVacuum: boolean
   isPushing: boolean
+  /** `round` is 0 while there is no chase. */
+  chase: { isActive: boolean; role: ChaseRole; style: ChaseStyle; distance: ChaseDistance; round: number }
 }

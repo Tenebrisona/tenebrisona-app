@@ -2,7 +2,7 @@ import { AudioEngine } from './AudioEngine'
 import { AssetChain, drawShot, NO_DRAW, placed, roomTail, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { playClip } from './sounds'
-import type { SoundHandle } from './sounds'
+import type { ClipHandle } from './sounds'
 import type { AssetSound } from '../shared/asset-sound'
 
 export interface ShapedClipOptions {
@@ -24,7 +24,7 @@ export interface ShapedClipOptions {
  */
 export function playShapedClip(
   to: AudioNode, { clip, sound, loop, loopStart, at = 0, draw = loop ? NO_DRAW : drawShot(Math.random), onEnded }: ShapedClipOptions
-): SoundHandle & { seconds: number } {
+): ClipHandle & { seconds: number } {
   const { ctx } = AudioEngine
   const speed = speedOf(sound, draw)
   const seconds = clip.duration / speed
@@ -53,6 +53,7 @@ export function playShapedClip(
   })
   return {
     seconds,
+    setSpeed: playing.setSpeed,
     stop(fadeSeconds = 0.4) {
       playing.stop(fadeSeconds)
       chain.hush(fadeSeconds)

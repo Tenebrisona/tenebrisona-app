@@ -705,6 +705,18 @@ async function capturePrep() {
       await shot('prep', state, options)
     })
   }
+  await step('prep chase', async () => {
+    await openSession(MASKS, 'Tensão')
+    await app.press('p', 'KeyP', 80)
+    await app.waitForText('Perseguição ativa')
+    await shot('prep', 'chase-active')
+    await app.click('Tocar Playlist')
+    await app.waitForText('Nada escolhido')
+    await shot('prep', 'chase-no-playlist', { enter: () => find('Playlist da perseguição') })
+    await app.click('Tocar Faixa')
+    await shot('prep', 'chase-track', { enter: () => find('Faixa da perseguição') })
+    await app.click('Manter música da cena')
+  })
   await step('prep voice', async () => {
     await openSession(MASKS, 'Voz')
     await shot('prep', 'voice-closed')
@@ -834,6 +846,14 @@ async function captureLive() {
   await liveStep('paused', CALM, async () => {
     await app.click('Pausar')
     await app.waitForText('Retomar')
+  })
+  const station = () => app.evaluate(() => document.querySelector('[data-station="chase"]').click())
+  await liveStep('chase-idle', CALM, station)
+  await liveStep('chase-reach', CALM, async () => {
+    await station()
+    await app.press('p', 'KeyP', 80)
+    for (let i = 0; i < 4; i++) await app.press('a', 'KeyA', 65)
+    await app.waitForText('Dist. 1')
   })
   await liveStep('mic-open', CALM, async () => {
     await app.click('Abrir o microfone')

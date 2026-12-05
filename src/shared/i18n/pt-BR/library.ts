@@ -137,6 +137,7 @@ export const library = {
   'row.usageFailed': 'Não foi possível ver onde este som está em uso.',
   'row.usageNone': 'Nenhuma playlist, cena, repertório ou efeito usa este som.',
   'row.usageSoundboard': 'Repertório do Ao Vivo de {investigation}',
+  'row.usageChase': 'Perseguição de {investigation}',
   'row.usagePlaylist': 'Playlist “{name}”, em {investigation}',
   'row.usageScene': 'Cena “{name}”, em {investigation}',
   'row.usageSlot': 'Efeito nativo: {name}',

@@ -2,6 +2,7 @@ import type { Investigator } from '../shared/types/investigation.types'
 import type { VttIncomingEvent, VttPartyMember, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
 import type { SanityEvent } from '../shared/types/sanity.types'
 import { boutFromRoll, rollD10 } from './bout-table'
+import type { ChaseState } from './chase-rules'
 import type { GroupSanity } from './group-sanity'
 import type { Tension } from './mythos-rules'
 import { maxSanity } from './sanity-rules'
@@ -48,7 +49,11 @@ interface Group {
   groupThreshold: GroupSanity['threshold']
 }
 
-export function toSnapshot({ investigators, groupSanity, groupThreshold }: Group, { level, isVacuum, isPushing }: Tension): VttStateSnapshot {
+export function toSnapshot(
+  { investigators, groupSanity, groupThreshold }: Group,
+  { level, isVacuum, isPushing }: Tension,
+  { isActive, role, style, distance, round }: ChaseState
+): VttStateSnapshot {
   return {
     investigators: investigators.map(({ id, external_id, character_name, sanity, status, mind }) => ({
       id, externalId: external_id, characterName: character_name, sanity, maxSanity: maxSanity(mind.mythos), isDead: status === 'dead', phase: mind.phase.name
@@ -58,6 +63,7 @@ export function toSnapshot({ investigators, groupSanity, groupThreshold }: Group
     groupThreshold,
     mythosLevel: level,
     isVacuum,
-    isPushing
+    isPushing,
+    chase: { isActive, role, style, distance, round }
   }
 }

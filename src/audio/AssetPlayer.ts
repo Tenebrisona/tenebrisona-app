@@ -265,6 +265,10 @@ class AssetPlayerClass {
     for (const { asset, stems, read } of [...this.loops.values()]) if (stems && !read && !keep.has(asset.id)) this.stopLoop(asset.id, seconds)
   }
 
+  loopGain(id: number): number {
+    return this.loops.get(id)?.gain ?? 1
+  }
+
   /** The gain of a scene. The volume of the sound does not change. */
   setLoopGain(id: number, gain: number, seconds = STOP_FADE): void {
     const loop = this.loops.get(id)

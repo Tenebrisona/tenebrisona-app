@@ -344,7 +344,13 @@ const MIGRATIONS: string[] = [
   `,
 
   // Version 21: how long two tracks of a playlist overlap. 0 is a dry cut.
-  `ALTER TABLE playlists ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 3000 CHECK(crossfade_ms BETWEEN 0 AND 10000)`
+  `ALTER TABLE playlists ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 3000 CHECK(crossfade_ms BETWEEN 0 AND 10000)`,
+
+  // Version 22: the chase of each investigation: where it happens, and what its music does
+  `ALTER TABLE investigations ADD COLUMN chase_style TEXT NOT NULL DEFAULT 'foot' CHECK(chase_style IN ('foot', 'vehicle', 'underground', 'cosmic'));
+  ALTER TABLE investigations ADD COLUMN chase_music_mode TEXT NOT NULL DEFAULT 'keep' CHECK(chase_music_mode IN ('keep', 'playlist', 'track'));
+  ALTER TABLE investigations ADD COLUMN chase_playlist_id INTEGER REFERENCES playlists(id) ON DELETE SET NULL;
+  ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

@@ -40,6 +40,7 @@ import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.st
 import { VoiceModulator } from './audio/VoiceModulator.ts';
 import { useIsPlaying } from './audio/usePlayingIds.ts';
 import { useMenuAudio } from './audio/useMenuAudio.ts';
+import { useChaseStore } from './state/chase.store.ts';
 import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators, openInvestigators } from './state/investigators.store.ts';
@@ -100,9 +101,10 @@ function App() {
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
-  // O suspense de uma rolagem também é som, mas não vem da biblioteca
   const isWhispering = useWhisperStore(isWhisperPlaying);
-  const isAnythingPlaying = useIsPlaying() || isPushing || isWhispering;
+  const isChasing = useChaseStore((s) => s.isActive);
+  // O suspense de uma rolagem, a perseguição e um sussurro também são som, mas não vêm da biblioteca
+  const isAnythingPlaying = useIsPlaying() || isPushing || isWhispering || isChasing;
   const isMicOpen = useSyncExternalStore(VoiceModulator.subscribe, () => ['starting', 'on'].includes(VoiceModulator.getState().mic));
   const isLive = useAudioStore((s) => s.sessionMode === 'live') && isInInvestigation;
   // Nem com uma investigação em pausa atrás do menu, nem onde se testam sons e voz
@@ -151,6 +153,7 @@ function App() {
     if (useInvestigationStore.getState().activeInvestigation?.id !== resume.id) {
       if (!(await openInvestigators(resume.id))) return 'pending';
       useMythosStore.getState().dispatch({ type: 'reset' });
+      useChaseStore.getState().dispatch({ type: 'reset' });
       useInvestigationStore.getState().setActive(resume);
     }
     openModule('investigations', 'home-continue');

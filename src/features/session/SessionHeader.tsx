@@ -1,5 +1,7 @@
-import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
+import { useChaseStore } from '../../state/chase.store'
+import type { ChaseState } from '../../state/chase-rules'
 import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
@@ -32,6 +34,13 @@ function turnOff(action: () => void) {
   })
 }
 
+/** For who does not see the panel: the keys and the virtual tabletop change the chase from anywhere. */
+function chaseStatus({ isActive, distance, lastEvent }: ChaseState): string {
+  const happened = lastEvent && t(`session.chase_${lastEvent}`)
+  const place = isActive && t('session.chaseStatus', { distance, place: t(`chase.distance_${distance}`) })
+  return [happened, place].filter(Boolean).join(' ')
+}
+
 /**
  * SessionHeader — the mode and everything that changes the sound of the table.
  * Ao Vivo has one row, whose parts never move; Preparo has the ways out and
@@ -45,6 +54,8 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   const isPushing = useMythosStore((s) => s.isPushing)
   const isMicOpen = useVoice().mic === 'on'
   const isLive = mode === 'live'
+  const chase = useChaseStore()
+  const { isActive: isChasing, distance } = chase
   const isPaused = usePauseStore((s) => s.isPaused)
 
   return (
@@ -73,6 +84,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
           isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus')
         ].filter(Boolean).join(' ')}
       </p>
+      <p className="visually-hidden" role="status">{chaseStatus(chase)}</p>
       {/* Fixed width, so that nothing beside it moves. Away from the modes, where a stray click ends the session */}
       {isLive && (
         <button
@@ -103,6 +115,16 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
             {isTense({ level }) && (
               <button type="button" className={`signal-level is-${level}`} title={t('session.openTension')} aria-label={t('session.levelSignalLabel', { numeral: MYTHOS_NUMERALS[level] })} onClick={onOpenTension}>
                 <PiGaugeFill aria-hidden="true" />{t('session.levelSignal', { numeral: MYTHOS_NUMERALS[level] })}
+              </button>
+            )}
+            {isChasing && (
+              <button type="button" className="signal-chase" title={t('session.openTension')} aria-label={t('session.chaseSignalLabel', { distance })} onClick={onOpenTension}>
+                <PiPersonSimpleRunFill aria-hidden="true" />
+                <span className="numeric">
+                  <span className="signal-long">{t('session.chaseSignal')} (</span>
+                  {t('chase.dist', { distance })}
+                  <span className="signal-long">)</span>
+                </span>
               </button>
             )}
             {isMicOpen && (
