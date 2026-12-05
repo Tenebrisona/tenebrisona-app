@@ -63,9 +63,6 @@ export function gateCurve(): Float32Array<ArrayBuffer> {
   return curve
 }
 
-/** Full-wave rectifier. */
-export const rectifierCurve = (): Float32Array<ArrayBuffer> => Float32Array.of(1, 0, 1)
-
 /** An odd number of points puts one exactly at zero: silence in, silence out. */
 export function distortionCurve(): Float32Array<ArrayBuffer> {
   const curve = new Float32Array(CURVE_SAMPLES)
@@ -117,30 +114,6 @@ export const throatShape = (semitones: number): ThroatShape => ({
   ratio: pitchRatio(semitones),
   tiltDb: (SPEECH_SLOPE_DB * semitones) / 12
 })
-
-/** Three turns of a record at 78 rpm. */
-const RECORD_SECONDS = (3 * 60) / 78
-const CRACKLES_PER_SECOND = 9
-const CRACKLE_SECONDS = 0.0012
-
-/** The surface of an old record, for a voice at 1: a hiss 26 dB under it, and crackles of every size up to 0.6. */
-export function recordNoise(sampleRate: number): Float32Array<ArrayBuffer> {
-  // Always the same record: the loudness measured for a voice stays true
-  let seed = 1920
-  const random = () => {
-    seed = (seed * 48_271) % 2_147_483_647
-    return seed / 2_147_483_647
-  }
-  const noise = Float32Array.from({ length: Math.round(RECORD_SECONDS * sampleRate) }, () => (random() * 2 - 1) * 0.087)
-  const fall = CRACKLE_SECONDS * sampleRate
-  for (let n = 0; n < RECORD_SECONDS * CRACKLES_PER_SECOND; n++) {
-    const start = Math.floor(random() * (noise.length - 5 * fall))
-    // Most of them are small
-    const size = (0.1 + 0.5 * random() ** 3) * (random() < 0.5 ? -1 : 1)
-    for (let i = 0; i < 5 * fall; i++) noise[start + i] += size * (random() * 2 - 1) * Math.exp(-i / fall)
-  }
-  return noise
-}
 
 export const REVERB_SECONDS = 1.8
 const REVERB_DELAY_SECONDS = 0.012

@@ -6,6 +6,7 @@ const who = { externalId: 'a1', characterName: 'Harvey' }
 describe('parseVttEvent', () => {
   it.each([
     { type: 'party.sync', members: [who] },
+    { type: 'party.sync', members: [{ ...who, sanity: 0, mythos: 99, playerName: 'Ana' }] },
     { type: 'investigator.upsert', ...who },
     { type: 'sanity.loss', externalId: 'a1', points: 5 },
     { type: 'sanity.gain', characterName: 'Harvey', points: 1 },
@@ -20,11 +21,26 @@ describe('parseVttEvent', () => {
     { type: 'mythos.vacuum', active: true },
     { type: 'combat.start' },
     { type: 'combat.end' },
+    { type: 'chase.start' },
+    { type: 'chase.start', role: 'pursue', style: 'cosmic', distance: 5 },
+    { type: 'chase.distance', delta: -1 },
+    { type: 'chase.distance', delta: 1 },
+    { type: 'chase.distance', distance: 1 },
+    { type: 'chase.obstacle', result: 'failed' },
+    { type: 'chase.obstacle', result: 'cleared', movesDistance: false },
+    { type: 'chase.end', outcome: 'caught' },
     { type: 'scene.play', nameOrId: 'O porão' },
     { type: 'scene.play', nameOrId: 4 },
     { type: 'audio.stop_all' }
   ])('accepts $type, and drops what is not of the contract', (event) => {
     expect(parseVttEvent({ ...event, extra: 'x', __proto__: { polluted: true } })).toEqual(event)
+  })
+
+  it('leaves out the optional fields of a chase that came as null', () => {
+    expect(parseVttEvent({ type: 'chase.start', role: null, style: null, distance: null })).toStrictEqual({ type: 'chase.start' })
+    expect(parseVttEvent({ type: 'chase.distance', delta: null, distance: 2 })).toStrictEqual({ type: 'chase.distance', distance: 2 })
+    expect(parseVttEvent({ type: 'chase.distance', delta: 1, distance: null })).toStrictEqual({ type: 'chase.distance', delta: 1 })
+    expect(parseVttEvent({ type: 'chase.obstacle', result: 'failed', movesDistance: null })).toStrictEqual({ type: 'chase.obstacle', result: 'failed' })
   })
 
   it.each([
@@ -39,9 +55,23 @@ describe('parseVttEvent', () => {
     { type: 'party.sync', members: 'all' },
     { type: 'party.sync', members: Array.from({ length: 51 }, () => who) },
     { type: 'party.sync', members: [{ externalId: 'a1' }] },
+    ...[{ sanity: 100 }, { sanity: '50' }, { mythos: -1 }, { mythos: 1.5 }, { playerName: '' }, { playerName: 'x'.repeat(201) }]
+      .map((extra) => ({ type: 'party.sync', members: [{ ...who, ...extra }] })),
     { type: 'roll.push_end', result: 'maybe' },
     ...[0, 4, '2'].map((level) => ({ type: 'mythos.level', level })),
     { type: 'mythos.vacuum' },
+    { type: 'chase.start', role: 'hide' },
+    { type: 'chase.start', style: 'boat' },
+    ...[0, 6, 1.5, '3'].flatMap((distance) => [{ type: 'chase.start', distance }, { type: 'chase.distance', distance }]),
+    { type: 'chase.distance' },
+    { type: 'chase.distance', delta: 1, distance: 3 },
+    ...[0, 2, -2, 0.5, '1', true].map((delta) => ({ type: 'chase.distance', delta })),
+    { type: 'chase.obstacle' },
+    { type: 'chase.obstacle', result: 'escaped' },
+    { type: 'chase.obstacle', result: 'failed', movesDistance: 1 },
+    { type: 'chase.end' },
+    { type: 'chase.end', outcome: 'won' },
+    { type: 'chase.round' },
     ...['', 0, -1, 1.5, null].map((nameOrId) => ({ type: 'scene.play', nameOrId }))
   ])('refuses %j', (event) => {
     expect(() => parseVttEvent(event)).toThrow(TypeError)

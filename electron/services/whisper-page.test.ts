@@ -20,7 +20,7 @@ it('uses only the colors of the app', () => {
 it('has a script that stands alone, and knows every sound', () => {
   const script = /<script[^>]*>([^]*)<\/script>/.exec(page)![1]
   expect(() => new Function(script)).not.toThrow()
-  const cues: Exclude<WhisperCue, { kind: 'asset' }>[] = [
+  const cues: Exclude<WhisperCue, { kind: 'asset' | 'app_stinger' }>[] = [
     ...WHISPER_SYNTHS.map((synth) => ({ kind: 'synth' as const, synth })),
     ...BOUT_KINDS.map((bout) => ({ kind: 'bout' as const, bout, seconds: 3 })),
     { kind: 'test' }

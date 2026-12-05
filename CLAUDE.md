@@ -6,7 +6,7 @@ App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 1
 
 - `PRODUCT.md` e `DESIGN.md`: para quem é o app e o contrato visual. Leia antes de mexer em telas.
 - `docs/status.md`: o que funciona, o que está quebrado e a próxima tarefa. **Leia antes de começar.**
-- `docs/product/`: requisitos dos módulos 1.1 a 2.5 e regras do jogo.
+- `docs/product/`: requisitos dos módulos 1.1 a 2.6 e regras do jogo.
 - `docs/adr/`: decisões de arquitetura e seus motivos.
 - `docs/archive/`: originais. Não edite e não use como referência atual.
 

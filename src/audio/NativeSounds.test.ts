@@ -76,6 +76,25 @@ describe('the encounter with a file', () => {
     expect(audio.playingOn('sfxBus')).toEqual([])
   })
 
+  it('plays the introduction of the file once, and then repeats the rest', async () => {
+    session.apply({ ...CALM, level: 2 })
+    expect(files('sfxBus')[0]).toMatchObject({ loopStart: 0, loopEnd: 0 })
+    assets = assets.map((asset) => ({ ...asset, start_ms: 2000, intro_end_ms: 5000, end_ms: 18_000 }))
+    send()
+    await settle()
+    audio.advance(1)
+    const [file, ...others] = files('sfxBus')
+    expect(others).toEqual([])
+    expect(file.buffer!.duration).toBeCloseTo(16)
+    expect(file).toMatchObject({ loop: true, loopStart: expect.closeTo(3), loopEnd: expect.closeTo(16) })
+    // Outside of the cut it is as none
+    assets = assets.map((asset) => ({ ...asset, intro_end_ms: 1000 }))
+    send()
+    await settle()
+    audio.advance(1)
+    expect(files('sfxBus')).toMatchObject([{ loop: true, loopStart: 0 }])
+  })
+
   it('uses the echo that the Keeper chose', async () => {
     await change('mythos.level2_drone', { dsp_params: { echo_seconds: 10 } })
     session.apply({ ...CALM, level: 2 })

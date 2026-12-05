@@ -10,7 +10,7 @@ export interface ShortcutGroup {
   items: Shortcut[]
 }
 
-const { cancelScene, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, undoLoss, vacuum } = SESSION_SHORTCUTS
+const { cancelScene, chaseCleared, chaseCloser, chaseFailed, chaseFarther, chaseStart, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, undoLoss, vacuum } = SESSION_SHORTCUTS
 
 /** Without the keys that the mode turned off, and without the line that lost all of them. */
 function inMode({ keys, actionKey }: SessionShortcut, mode: ShortcutMode): Shortcut[] {
@@ -44,6 +44,7 @@ export function shortcutGroups(mode: ShortcutMode): ShortcutGroup[] {
       items: [
         ...[level1, level2, level3, vacuum, push].flatMap((item) => inMode(item, mode)),
         ...[pushSuccess, pushFail].flatMap((item) => inMode(item, answerMode)),
+        ...[chaseStart, chaseCloser, chaseFarther, chaseFailed, chaseCleared].flatMap((item) => inMode(item, mode)),
         ...asRange(effects, mode),
         ...inMode(undoLoss, 'on'),
         { keys: [t('shortcuts.arrowKeys')], action: t('shortcuts.arrows') }

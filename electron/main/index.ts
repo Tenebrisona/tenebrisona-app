@@ -8,6 +8,7 @@ import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
 import { registerIpcHandlers } from './ipc/register.js';
+import { retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
 import { closeDb } from '../services/db/connection.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
@@ -25,15 +26,32 @@ const usesOwnFolder = !app.commandLine.hasSwitch('user-data-dir');
 if (usesOwnFolder) app.setPath('userData', path.join(app.getPath('appData'), DATA_FOLDER));
 
 // Duas cópias abertas tocariam ao mesmo tempo e disputariam o banco
-const isFirstInstance = app.requestSingleInstanceLock();
+const isFirstInstance = takeLock();
 if (!isFirstInstance) app.quit();
+
+/** The copy that was just closed may still have the lock. One that is open receives `second-instance` in each attempt, which only shows its window. */
+function takeLock(): boolean {
+  const refused = new Error('another copy has the lock');
+  try {
+    return retryBriefly(() => {
+      if (!app.requestSingleInstanceLock()) throw refused;
+      return true;
+    }, (error) => error === refused);
+  } catch (error) {
+    if (error !== refused) throw error;
+    return false;
+  }
+}
 
 /** Brings the data of the old folder, or explains why not and closes: an empty app would look like lost data. */
 function bringLegacyData(): boolean {
   const legacyDir = path.join(app.getPath('appData'), LEGACY_DATA_FOLDER);
   const dataDir = app.getPath('userData');
   try {
-    migrateUserData(legacyDir, dataDir);
+    retryBriefly(
+      () => migrateUserData(legacyDir, dataDir),
+      (error) => error instanceof UserDataMigrationError && error.reason === 'in-use',
+    );
     return true;
   } catch (error) {
     if (!(error instanceof UserDataMigrationError)) throw error;

@@ -1,7 +1,8 @@
 import type { Investigator } from '../shared/types/investigation.types'
-import type { VttIncomingEvent, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
+import type { VttIncomingEvent, VttPartyMember, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
 import type { SanityEvent } from '../shared/types/sanity.types'
 import { boutFromRoll, rollD10 } from './bout-table'
+import type { ChaseState } from './chase-rules'
 import type { GroupSanity } from './group-sanity'
 import type { Tension } from './mythos-rules'
 import { maxSanity } from './sanity-rules'
@@ -19,6 +20,10 @@ export function findTarget(investigators: readonly Investigator[], { externalId,
     plainName(i.character_name) === name && (externalId === undefined || i.external_id === null))
   return namesakes.length === 1 ? namesakes[0] : undefined
 }
+
+/** Who of the tabletop is not in the investigation yet. */
+export const strangersOf = (party: readonly VttPartyMember[], investigators: readonly Investigator[]): VttPartyMember[] =>
+  party.filter((member) => findTarget(investigators, member) === undefined)
 
 /** What the event is for the rules of the game. The dice that it did not bring are rolled here. */
 export function toSanityEvent(event: VttIncomingEvent, random: () => number = Math.random): SanityEvent | null {
@@ -44,7 +49,11 @@ interface Group {
   groupThreshold: GroupSanity['threshold']
 }
 
-export function toSnapshot({ investigators, groupSanity, groupThreshold }: Group, { level, isVacuum, isPushing }: Tension): VttStateSnapshot {
+export function toSnapshot(
+  { investigators, groupSanity, groupThreshold }: Group,
+  { level, isVacuum, isPushing }: Tension,
+  { isActive, role, style, distance, round }: ChaseState
+): VttStateSnapshot {
   return {
     investigators: investigators.map(({ id, external_id, character_name, sanity, status, mind }) => ({
       id, externalId: external_id, characterName: character_name, sanity, maxSanity: maxSanity(mind.mythos), isDead: status === 'dead', phase: mind.phase.name
@@ -54,6 +63,7 @@ export function toSnapshot({ investigators, groupSanity, groupThreshold }: Group
     groupThreshold,
     mythosLevel: level,
     isVacuum,
-    isPushing
+    isPushing,
+    chase: { isActive, role, style, distance, round }
   }
 }

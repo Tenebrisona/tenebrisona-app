@@ -1,3 +1,5 @@
+import type { AppStingerId } from '../app-stingers.js'
+import type { Draw } from '../asset-shape.js'
 import type { BoutKind } from './sanity.types.js'
 
 /** Where the hallucinations of one investigator are heard, while a phone of theirs is connected. */
@@ -14,8 +16,13 @@ export type WhisperCue =
   | { kind: 'synth'; synth: WhisperSynth }
   /** A burst of a bout. */
   | { kind: 'bout'; bout: BoutKind; seconds: number }
-  /** A sound of the library, with its own cut. A bout has a volume for it that takes the place of its own. */
-  | { kind: 'asset'; assetId: number; volume?: number }
+  /**
+   * A sound of the library, with its own cut and everything that the app does to it. A bout has a volume for it that
+   * takes the place of its own. Without a draw, the phone gets one of its own.
+   */
+  | { kind: 'asset'; assetId: number; volume?: number; draw?: Draw }
+  /** A sting of the app. A phone that cannot read it plays the burst of its bout, for `seconds`. */
+  | { kind: 'app_stinger'; stingerId: AppStingerId; seconds: number; volume?: number; draw?: Draw }
   /** A short and gentle sound, to check the headphones. */
   | { kind: 'test' }
 
@@ -38,6 +45,8 @@ export interface WhisperSeatState {
   connectedCount: number
   /** All of them answer late, or not at all. */
   isWeak: boolean
+  /** One of them is playing something. */
+  isPlaying: boolean
   routingMode: WhisperRouting
   joinUrl: string
   /** Rows of the QR code of `joinUrl`, from encodeQr. */
@@ -50,7 +59,8 @@ export interface LanAddress {
   name: string
 }
 
-export interface WhisperServerStatus {
+/** The room on the local network. */
+export interface WhisperRoomStatus {
   state: 'off' | 'on' | 'failed'
   /** Null unless it failed. */
   failure: 'port_in_use' | 'no_network' | 'other' | null
@@ -63,6 +73,19 @@ export interface WhisperServerStatus {
   seats: WhisperSeatState[]
 }
 
-export const WHISPER_OFF: WhisperServerStatus = {
+/** An investigator whose player listens in the browser of the virtual tabletop. */
+export interface WhisperOnlineState {
+  investigatorId: number
+  isPlaying: boolean
+  routingMode: WhisperRouting
+}
+
+export interface WhisperServerStatus extends WhisperRoomStatus {
+  /** They do not need the room. A phone of the same investigator goes first. */
+  online: WhisperOnlineState[]
+}
+
+export const WHISPER_ROOM_OFF: WhisperRoomStatus = {
   state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: []
 }
+export const WHISPER_OFF: WhisperServerStatus = { ...WHISPER_ROOM_OFF, online: [] }

@@ -180,6 +180,47 @@ it.each([
   expect(isOut('openverse')).toBe(false)
 })
 
+describe('a provider that says when to come back', () => {
+  const pause = (value: string, status = 429) => () => new Response('', { status, headers: { 'retry-after': value } })
+  const HOUR = 60 * 60 * 1000
+
+  it.each([
+    ['seconds, in a 429', '120', 429, 120_000],
+    ['seconds, in a 503', '1800', 503, 1_800_000],
+    ['more than a day', '999999', 429, 24 * HOUR],
+    ['no wait at all', '0', 429, 1000],
+    ['a date', 'Fri, 01 Jan 2027 01:00:00 GMT', 503, HOUR],
+    ['a date in the past', 'Thu, 31 Dec 2026 23:00:00 GMT', 503, 1000],
+    ['nothing that can be read', 'soon', 429, COOLDOWN_MS],
+    ['a number that is not one', '-5', 429, COOLDOWN_MS]
+  ])('is left alone for as long as it asked: %s', async (_name, value, status, wait) => {
+    vi.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 0, 1))
+    answers.openverse = pause(value, status)
+    await findWebCover()
+    now = wait - 1
+    expect(isOut('openverse')).toBe(true)
+    now = wait
+    expect(isOut('openverse')).toBe(false)
+  })
+
+  it('is not asked for its other images', async () => {
+    answers.openverse = () => openverse(found(ID), found(OTHER))
+    answers.image = (url) => (url === thumb(ID) ? pause('60')() : new Response(PNG))
+    expect(await findWebCover()).toMatchObject({ credit: { title: 'Storm at sea' } })
+    expect(asked()).not.toContain(thumb(OTHER))
+    expect([isOut('openverse'), isOut('commons')]).toEqual([true, false])
+  })
+
+  it('may be the one that knows the records', async () => {
+    answers.musicbrainz = pause('30', 503)
+    expect(await search.findAlbumCover(web, { artist: 'Ana', album: 'Storm' })).toBeNull()
+    now = 29_999
+    expect(isOut('musicbrainz')).toBe(true)
+    now = 30_000
+    expect(isOut('musicbrainz')).toBe(false)
+  })
+})
+
 it('tells a busy provider from one that failed, and does not ask again who had nothing', async () => {
   answers.openverse = () => openverse()
   answers.commons = BUSY

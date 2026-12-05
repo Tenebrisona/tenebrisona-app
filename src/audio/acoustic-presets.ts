@@ -12,10 +12,10 @@ type Acoustics = Omit<AssetSound, Kept>
 const JITTERS = ['pitch_jitter_cents', 'volume_jitter_db', 'pan_jitter'] as const satisfies readonly (keyof Acoustics)[]
 
 const {
-  fade_in_ms, fade_out_ms, pitch_semitones, filter_type, filter_hz, pitch_jitter_cents, volume_jitter_db, pan_jitter
+  fade_in_ms, fade_out_ms, pitch_semitones, filter_type, filter_hz, room_mix, vintage, pitch_jitter_cents, volume_jitter_db, pan_jitter
 } = DEFAULT_ASSET_SOUND
 const ORIGINAL: Acoustics = {
-  fade_in_ms, fade_out_ms, pitch_semitones, filter_type, filter_hz, pitch_jitter_cents, volume_jitter_db, pan_jitter
+  fade_in_ms, fade_out_ms, pitch_semitones, filter_type, filter_hz, room_mix, vintage, pitch_jitter_cents, volume_jitter_db, pan_jitter
 }
 
 const PRESETS: Record<AcousticPresetId, Acoustics> = {
@@ -23,16 +23,16 @@ const PRESETS: Record<AcousticPresetId, Acoustics> = {
   // Wood lets the lows through
   door: { ...ORIGINAL, filter_type: 'lowpass', filter_hz: 450, volume_jitter_db: 1 },
   // The horn has some body, and no two turns of the crank are the same
-  gramophone: { ...ORIGINAL, filter_type: 'bandpass', filter_hz: 900, fade_in_ms: 300, pitch_jitter_cents: 30, volume_jitter_db: 1 },
+  gramophone: { ...ORIGINAL, filter_type: 'bandpass', filter_hz: 900, vintage: 0.8, fade_in_ms: 300, pitch_jitter_cents: 30, volume_jitter_db: 1 },
   // Thinner than the horn
   telephone: { ...ORIGINAL, filter_type: 'bandpass', filter_hz: 1900, volume_jitter_db: 1.5 },
   rlyeh: {
-    ...ORIGINAL, filter_type: 'lowpass', filter_hz: 280, pitch_semitones: -5, fade_in_ms: 800, fade_out_ms: 1500,
+    ...ORIGINAL, filter_type: 'lowpass', filter_hz: 280, room_mix: 0.5, pitch_semitones: -5, fade_in_ms: 800, fade_out_ms: 1500,
     pitch_jitter_cents: 100, volume_jitter_db: 2, pan_jitter: 0.4
   },
-  // Without an echo, the distance comes from the lost highs and the slow end
+  // The stone answers, and keeps the highs
   crypt: {
-    ...ORIGINAL, filter_type: 'lowpass', filter_hz: 900, pitch_semitones: -2, fade_in_ms: 100, fade_out_ms: 2000,
+    ...ORIGINAL, filter_type: 'lowpass', filter_hz: 900, room_mix: 0.6, pitch_semitones: -2, fade_in_ms: 100, fade_out_ms: 2000,
     pitch_jitter_cents: 20, volume_jitter_db: 2, pan_jitter: 0.2
   }
 }

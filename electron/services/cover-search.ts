@@ -44,7 +44,10 @@ export interface DownloadedImage {
 }
 
 /** The search did not answer, or asked for a pause. */
-export class SearchUnavailable extends Error {}
+export class SearchUnavailable extends Error {
+  /** How long the provider asked to wait, if it did. */
+  retryAfterMs?: number
+}
 /** The provider works, and asked to come back later. */
 export class SearchBusy extends SearchUnavailable {}
 /** The provider answered, and does not accept what was asked. */
@@ -56,6 +59,16 @@ class Refused extends Error {}
 export type WebRequest = (url: string, options: { headers: Record<string, string>; signal: AbortSignal }) => Promise<Response>
 
 export const COOLDOWN_MS = 10 * 60 * 1000
+/** A provider that asks for days is asked again the next time that the app opens, or after this. */
+const MAX_COOLDOWN_MS = 24 * 60 * 60 * 1000
+
+/** Of `Retry-After`: seconds, or a date. Undefined when it says neither. */
+function retryAfterOf(value: string | null): number | undefined {
+  const text = value?.trim() ?? ''
+  const wait = /^\d+$/.test(text) ? Number(text) * 1000 : /[a-z]/i.test(text) ? Date.parse(text) - Date.now() : NaN
+  return Number.isNaN(wait) ? undefined : Math.min(MAX_COOLDOWN_MS, Math.max(1000, wait))
+}
+
 /** Who failed, for a while: the internet comes back, and a limit ends. */
 export class Cooldown<T extends string = string> {
   readonly #until = new Map<T, number>()
@@ -63,8 +76,8 @@ export class Cooldown<T extends string = string> {
   constructor(now: () => number = Date.now) {
     this.#now = now
   }
-  add(name: T): void {
-    this.#until.set(name, this.#now() + COOLDOWN_MS)
+  add(name: T, ms = COOLDOWN_MS): void {
+    this.#until.set(name, this.#now() + ms)
   }
   delete(name: T): void {
     this.#until.delete(name)
@@ -141,7 +154,10 @@ async function download(request: WebRequest, { url, hosts, limit, headers = {} }
         target = assertAllowed(resolveRedirect(target, response.headers.get('location')), hosts)
         continue
       }
-      if (response.status === 429 || response.status >= 500) throw new SearchUnavailable(`status ${response.status}`)
+      if (response.status === 429 || response.status >= 500) {
+        void response.body?.cancel().catch(() => {})
+        throw Object.assign(new SearchUnavailable(`status ${response.status}`), { retryAfterMs: retryAfterOf(response.headers.get('retry-after')) })
+      }
       if (!response.ok) throw new Refused(`status ${response.status}`)
       return await readLimited(response, limit, signal)
     }
@@ -382,18 +398,20 @@ async function ask(web: Web, name: ImageProvider, question: Question): Promise<F
   } catch (error) {
     // Some refuse a page after the last one
     if (error instanceof SearchRefused && question.page > 1) return []
-    if (error instanceof SearchUnavailable && !(error instanceof SearchBusy)) web.out.add(name)
+    if (error instanceof SearchUnavailable && !(error instanceof SearchBusy)) web.out.add(name, error.retryAfterMs)
     throw error
   }
 }
 
 /** Null when this image cannot be used, whatever the reason: it says nothing about the search, or about the others. */
-async function fetchImage(request: WebRequest, { url, hosts, credit, size }: FoundImage): Promise<DownloadedImage | null> {
+async function fetchImage({ request, out }: Web, provider: Provider, { url, hosts, credit, size }: FoundImage): Promise<DownloadedImage | null> {
   try {
     const image = await download(request, { url, hosts, limit: MAX_THUMBNAIL_BYTES })
     const info = readImageInfo(image)
     return info && (size || isGoodSize(info)) ? { image, credit } : null
   } catch (error) {
+    // Only who asked for a pause: one image that does not open says nothing about the others
+    if (error instanceof SearchUnavailable && error.retryAfterMs !== undefined) out.add(provider, error.retryAfterMs)
     if (error instanceof Refused || error instanceof SearchUnavailable) return null
     throw error
   }
@@ -412,8 +430,9 @@ export async function findWebCover(web: Web, query: string, empty: Set<Provider>
     try {
       const found = await ask(web, name, { query, page: 1, style, isAuto: true })
       for (const image of found.slice(0, MAX_AUTO_DOWNLOADS)) {
-        const downloaded = await fetchImage(web.request, image)
+        const downloaded = await fetchImage(web, name, image)
         if (downloaded) return downloaded
+        if (web.out.has(name)) break
       }
       if (found.length === 0) empty.add(name)
     } catch (error) {
@@ -434,7 +453,7 @@ export async function searchWebCovers(web: Web, query: string, { style = 'all', 
   const names = all.every((name) => web.out.has(name)) ? all : all.filter((name) => !web.out.has(name))
   const answers = await Promise.allSettled(names.map(async (name) => {
     const found = await ask(web, name, { query, page, style, isAuto: false })
-    const images = (await Promise.all(found.map((image) => fetchImage(web.request, image)))).filter((image) => image !== null)
+    const images = (await Promise.all(found.map((image) => fetchImage(web, name, image)))).filter((image) => image !== null)
     if (found.length > 0 && images.length === 0) throw new SearchUnavailable('no image opened')
     return images
   }))
@@ -453,7 +472,8 @@ const quoted = (text: string): string => `"${text.replace(/[\\"]/g, '\\$&')}"`
  * The cover of the record that a music says that it is from. Null when nobody can tell. It asks MusicBrainz
  * once, which accepts one question a second: the queue is slower than that.
  */
-export async function findAlbumCover({ request, out }: Web, { artist, album }: { artist: string; album: string }): Promise<DownloadedImage | 'nothing' | null> {
+export async function findAlbumCover(web: Web, { artist, album }: { artist: string; album: string }): Promise<DownloadedImage | 'nothing' | null> {
+  const { request, out } = web
   if (out.has('musicbrainz')) return null
   let releases: Json[]
   try {
@@ -462,16 +482,17 @@ export async function findAlbumCover({ request, out }: Web, { artist, album }: {
     releases = asList(answer.releases)
   } catch (error) {
     if (!(error instanceof SearchUnavailable)) throw error
-    out.add('musicbrainz')
+    out.add('musicbrainz', error.retryAfterMs)
     return null
   }
   for (const { id, score } of releases) {
     if (typeof id !== 'string' || !/^[\da-f-]{36}$/i.test(id) || Number(score) < 90) continue
     const source_url = `https://musicbrainz.org/release/${id}`
-    const found = await fetchImage(request, {
+    const found = await fetchImage(web, 'musicbrainz', {
       url: `https://coverartarchive.org/release/${id}/front-500`, hosts: ALBUM_HOSTS, credit: { title: album, author: artist, license: '', source_url }
     })
     if (found) return found
+    if (out.has('musicbrainz')) return null
   }
   return 'nothing'
 }

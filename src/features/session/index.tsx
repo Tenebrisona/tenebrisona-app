@@ -17,6 +17,8 @@ import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import MythosMeter from '../mythos-meter'
 import { MYTHOS_HOTKEYS } from '../mythos-meter/levels'
+import ChasePanel from '../chase'
+import { CHASE_HOTKEYS } from '../chase/hotkeys'
 import PushRoll from '../push-roll'
 import SanityRail from '../sanity'
 import Timeline from '../timeline'
@@ -34,9 +36,12 @@ import DossierPanel from './DossierPanel'
 import Readiness from './Readiness'
 import SessionHeader from './SessionHeader'
 import Station from './Station'
+import TensionStation from './TensionStation'
+import type { TensionTab } from './TensionStation'
 import { TABS } from './tabs'
 import type { TabId } from './tabs'
 import { useFailedLoop } from './useFailedLoop'
+import { useSeekWarmup } from './useSeekWarmup'
 import { useSession } from './useSession'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -63,6 +68,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const logError = useSessionLogStore((s) => s.saveError)
   const [isVolumeSaved, setIsVolumeSaved] = useState(true)
   const [tab, setTab] = useState<TabId>('investigators')
+  const [stationTab, setStationTab] = useState<TensionTab>('tension')
   const { mic } = useVoice()
   const isDuckingUnsaved = useDuckingSaveStore((s) => s.hasFailed)
   const nativeProblems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
@@ -71,9 +77,11 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useEffect(() => cancelScene, [investigation.id])
   useEffect(() => () => useDuckingSaveStore.setState({ hasFailed: false }), [])
   useSession(investigation.id)
+  useSeekWarmup()
   const shortcuts = useShortcutsStore((s) => s.mode)
   useEffect(() => void useShortcutsStore.getState().load(), [])
   useHotkeys(MYTHOS_HOTKEYS, shortcuts)
+  useHotkeys(CHASE_HOTKEYS, shortcuts)
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
   useEffect(() => {
     void usePlaylistsStore.getState().load(investigation.id)
@@ -106,7 +114,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         onVolumeSaved={setIsVolumeSaved}
       />
       {mode === 'live' ? (
-        <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} />
+        <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} stationTab={stationTab} onStationTab={setStationTab} />
       ) : (
         <>
           <Notices notices={notices} />
@@ -125,20 +133,21 @@ function describeProblems(names: string[]): string | null {
     : t('session.nativeFilesFailed', { count: names.length })
 }
 
-function LiveView({ notices, hasVoice }: { notices: Notice[]; hasVoice: boolean }) {
+type LiveViewProps = {
+  notices: Notice[]
+  hasVoice: boolean
+  stationTab: TensionTab
+  onStationTab: (tab: TensionTab) => void
+}
+
+function LiveView({ notices, hasVoice, stationTab, onStationTab }: LiveViewProps) {
   return (
     <div className="session-live">
       <TruncationTip selector=".sanity-name, .strip-name, .strip-detail">
         <Station id="table" title={t('live.table')}><SanityRail /></Station>
         <Station id="stage" title={t('live.stage')}><Soundboard mode="live" notices={notices} /></Station>
       </TruncationTip>
-      <Station id="tension" title={t(hasVoice ? 'live.tension' : 'live.tensionOnly')}>
-        <div className="session-tension">
-          <MythosMeter mode="live" />
-          <PushRoll />
-          {hasVoice && <VoicePanel mode="live" />}
-        </div>
-      </Station>
+      <TensionStation tab={stationTab} onTab={onStationTab} hasVoice={hasVoice} />
     </div>
   )
 }
@@ -189,9 +198,12 @@ function PrepView({ tab, onTab, investigation, onOpenLibrary }: PrepViewProps) {
         {tab === 'playlists' && <PlaylistsPanel />}
         {tab === 'scenes' && <ScenesPanel />}
         {tab === 'tension' && (
-          <div className="session-columns">
-            <MythosMeter mode="prep" />
-            <PushRoll />
+          <div className="session-columns is-tension">
+            <div>
+              <MythosMeter mode="prep" />
+              <PushRoll />
+            </div>
+            <ChasePanel mode="prep" />
           </div>
         )}
         {tab === 'voice' && <VoicePanel mode="prep" />}

@@ -39,7 +39,8 @@ const audit = () => app.evaluate((min) => {
   const session = document.querySelector('.feature-session')
   const grid = document.querySelector('.soundboard-grid')
   const name = (node) => (node.getAttribute('aria-label') ?? node.textContent).trim().slice(0, 50)
-  const controls = [...session.querySelectorAll('button, input, select')].filter((node) => node.checkVisibility())
+  // The buttons that share a place with the ones in use are unseen
+  const controls = [...session.querySelectorAll('button, input, select')].filter((node) => node.checkVisibility({ visibilityProperty: true }))
   const problems = []
   for (const node of controls) {
     const box = node.getBoundingClientRect()
@@ -65,19 +66,38 @@ const audit = () => app.evaluate((min) => {
   return { problems, controls: controls.length, inSight }
 }, MIN_TARGET)
 
-/** Keeps where every control is, to compare later. */
-const mark = () => app.evaluate(() => {
-  window.marked = [...document.querySelectorAll('.feature-session :is(button, input, select)')].filter((node) => node.checkVisibility()).map((node) => {
+/** Keeps where every control is, to compare later. Each tab of the right station has its own marks. */
+const mark = (key = 'all') => app.evaluate((key) => {
+  window.marks ??= {}
+  window.marks[key] = [...document.querySelectorAll('.feature-session :is(button, input, select)')].filter((node) => node.checkVisibility()).map((node) => {
     const { x, y, width, height } = node.getBoundingClientRect()
     return { node, name: (node.getAttribute('aria-label') ?? node.textContent).trim(), box: [x, y, width, height].join(' ') }
   })
-  return window.marked.length
-})
-const moved = () => app.evaluate(() => window.marked.flatMap(({ node, name, box }) => {
+  return window.marks[key].length
+}, key)
+const moved = (key = 'all') => app.evaluate((key) => window.marks[key].flatMap(({ node, name, box }) => {
   const { x, y, width, height } = node.getBoundingClientRect()
   const now = [x, y, width, height].join(' ')
   return node.isConnected && now === box ? [] : [`${name}: ${box} -> ${node.isConnected ? now : 'gone'}`]
-}))
+}), key)
+
+/** The right station of Ao Vivo. */
+const STATION = { 'Tensão': 'tension', 'Perseguição': 'chase' }
+const openTab = async (name) => {
+  await app.evaluate((id) => document.querySelector(`[data-station="${id}"]`).click(), STATION[name])
+  await sleep(150)
+}
+const chase = (...events) => app.evaluate(async (events) => {
+  const control = await import('/src/features/chase/chase-control.ts')
+  const { useChaseStore } = await import('/src/state/chase.store.ts')
+  for (const event of events) {
+    if (event.type === 'start') control.startChase()
+    else if (event.type === 'end') control.endChase(event.outcome)
+    else useChaseStore.getState().dispatch(event)
+  }
+  const { isActive, distance, role, style, round } = useChaseStore.getState()
+  return { isActive, distance, role, style, round }
+}, events)
 
 before(async () => {
   dir = createDataDir()
@@ -221,6 +241,140 @@ for (const [width, height] of SIZES) {
   })
 }
 
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: both tabs of the right station fit, and a chase moves nothing`, async () => {
+    await setSize(width, height)
+    if (width === 800) await app.click('Cenas', '.deck-tabs')
+    for (const name of Object.keys(STATION)) {
+      await openTab(name)
+      assert.ok(await mark(name) > 50)
+    }
+    const check = async (state) => {
+      for (const name of Object.keys(STATION)) {
+        await openTab(name)
+        // The colors arrive with a transition
+        await sleep(100)
+        await shot(`${width}-${STATION[name]}-${state}`)
+        assert.deepEqual(await moved(name), [], `${name}, ${state}`)
+        assert.deepEqual((await audit()).problems, [], `${name}, ${state}`)
+      }
+    }
+    await check('idle')
+    await chase({ type: 'start' })
+    for (const distance of [5, 4, 3, 2, 1]) {
+      await chase({ type: 'distance_changed', distance })
+      await check(`distance-${distance}`)
+    }
+    await chase({ type: 'role_set', role: 'pursue' }, { type: 'distance_changed', distance: 5 })
+    await check('pursue')
+    await chase({ type: 'role_set', role: 'flee' })
+    for (const style of ['vehicle', 'underground', 'cosmic', 'foot']) {
+      await chase({ type: 'style_set', style })
+      await check(style)
+    }
+    await chase({ type: 'obstacle_failed', movesDistance: true })
+    await check('failed')
+    await chase({ type: 'obstacle_cleared', movesDistance: true })
+    await check('cleared')
+    for (let i = 0; i < 11; i++) await chase({ type: 'round_advanced' })
+    await check('round-12')
+    await tension({ type: 'push_started' })
+    await check('push')
+    await tension({ type: 'push_ended', result: null }, { type: 'vacuum_started' })
+    await check('vacuum')
+    await tension({ type: 'level_set', level: 3 })
+    await check('level-3')
+    await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
+    await app.waitForText('Microfone aberto')
+    await check('microphone')
+    await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.stop())
+    await app.click('Pausar', '.session-header')
+    await check('paused')
+    await app.click('Retomar', '.session-header')
+    await chase({ type: 'end', outcome: 'caught' })
+    await check('caught')
+    await chase({ type: 'start' })
+    await chase({ type: 'end', outcome: 'escaped' })
+    await check('escaped')
+    await tension({ type: 'reset' })
+    await chase({ type: 'reset' })
+    await openTab('Tensão')
+  })
+}
+
+test('800x600: the ladder and the buttons run a chase, and the focus is never lost', async () => {
+  await setSize(800, 600)
+  await openTab('Perseguição')
+  const click = (selector) => app.evaluate((selector) => {
+    const node = document.querySelector(selector)
+    node.focus()
+    node.click()
+    return new Promise((resolve) => setTimeout(() => resolve(document.activeElement.dataset.distance ?? document.activeElement.className), 50))
+  }, selector)
+  // Where the chase will begin, chosen before it
+  await click('[data-distance="4"]')
+  assert.equal(await click('.chase-start'), '4')
+  assert.deepEqual(await chase(), { isActive: true, distance: 4, role: 'flee', style: 'foot', round: 1 })
+  assert.equal(await click('.chase-farther'), '5', 'the button turns off at the top')
+  assert.equal(await app.evaluate(() => document.querySelector('.chase-farther').disabled), true)
+  await click('.chase-closer')
+  await click('.chase-round')
+  assert.deepEqual(await chase(), { isActive: true, distance: 4, role: 'flee', style: 'foot', round: 2 })
+  assert.equal(await click('.chase-escaped'), '3')
+  assert.equal((await chase()).isActive, false)
+
+  // A double click on the start must not reach what takes its place
+  const point = await app.evaluate(() => {
+    const { x, y, width, height } = document.querySelector('.chase-start').getBoundingClientRect()
+    return { x: x + width * 0.75, y: y + height / 2 }
+  })
+  for (const clickCount of [1, 2]) {
+    for (const type of ['mousePressed', 'mouseReleased']) await app.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount })
+    await sleep(60)
+  }
+  assert.equal((await chase()).isActive, true)
+  await click('.chase-cancel')
+  assert.equal((await chase()).isActive, false)
+  await chase({ type: 'reset' })
+  await tension({ type: 'reset' })
+  await openTab('Tensão')
+})
+
+test('the keys of the chase work from either tab, and none of them ends it', async () => {
+  const press = (key) => app.press(key, `Key${key.toUpperCase()}`, key.toUpperCase().charCodeAt(0))
+  await press('a')
+  assert.equal((await chase()).distance, 2)
+  await press('p')
+  await press('d')
+  await press('p')
+  assert.deepEqual(await chase(), { isActive: true, distance: 3, role: 'flee', style: 'foot', round: 1 })
+  await openTab('Perseguição')
+  for (const key of ['t', 'g']) await press(key)
+  await app.press('Escape', 'Escape', 27)
+  assert.equal((await chase()).isActive, true)
+  await chase({ type: 'end', outcome: 'aborted' }, { type: 'reset' })
+  await openTab('Tensão')
+})
+
+test('800x600 in English: both tabs still fit', async () => {
+  const language = (locale) => app.evaluate(async (locale) => (await import('/src/state/locale.store.ts')).saveLocale(locale), locale)
+  await setSize(800, 600)
+  await language('en-US')
+  await chase({ type: 'start' })
+  for (const name of Object.keys(STATION)) {
+    await openTab(name)
+    await shot(`800-en-${STATION[name]}`)
+    assert.deepEqual((await audit()).problems, [], name)
+  }
+  await chase({ type: 'end', outcome: 'aborted' })
+  await openTab('Perseguição')
+  await shot('800-en-chase-idle')
+  assert.deepEqual((await audit()).problems, [])
+  await language('pt-BR')
+  await chase({ type: 'reset' })
+  await openTab('Tensão')
+})
+
 /** The room as the main process would tell it, with a phone for the chosen investigator or without one. */
 const whisperRoom = (connectedCount) => app.evaluate(async (connectedCount) => {
   const { useWhisperStore } = await import('/src/state/whisper.store.ts')
@@ -228,15 +382,38 @@ const whisperRoom = (connectedCount) => app.evaluate(async (connectedCount) => {
   const state = useInvestigatorsStore.getState()
   const chosen = chosenInvestigator(state).id
   const seats = state.investigators.map(({ id }) => ({
-    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, isWeak: false, routingMode: 'private',
+    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, isWeak: false, isPlaying: false, routingMode: 'private',
     joinUrl: `http://192.168.0.10:4000/s/${id}`, qrSvgMatrix: ['1']
   }))
   useWhisperStore.setState({ status: connectedCount === null
-    ? { state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: [] }
-    : { state: 'on', failure: null, investigationId: state.investigators[0].investigation_id, address: '192.168.0.10', port: 4000, addresses: [], seats } })
+    ? { state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: [], online: [] }
+    : { state: 'on', failure: null, investigationId: state.investigators[0].investigation_id, address: '192.168.0.10', port: 4000, addresses: [], seats, online: [] } })
 }, connectedCount)
 
 for (const [width, height] of SIZES) {
+  test(`${width}x${height}: a player of the virtual tabletop that joins or leaves moves nothing`, async () => {
+    await setSize(width, height)
+    const bridge = (state, isListening) => app.evaluate(async (state, isListening) => {
+      const { useVttStore } = await import('/src/state/vtt.store.ts')
+      const { useWhisperStore } = await import('/src/state/whisper.store.ts')
+      const { useInvestigatorsStore, chosenInvestigator } = await import('/src/state/investigators.store.ts')
+      const { id: investigatorId } = chosenInvestigator(useInvestigatorsStore.getState())
+      useVttStore.setState(({ status }) => ({ status: { ...status, state } }))
+      useWhisperStore.setState(({ status }) => ({ status: { ...status, online: isListening ? [{ investigatorId, isPlaying: false, routingMode: 'private' }] : [] } }))
+    }, state, isListening)
+    await bridge('waiting', false)
+    await sleep(150)
+    await mark()
+    for (const isListening of [true, false]) {
+      await bridge('connected', isListening)
+      await sleep(150)
+      assert.equal(await app.evaluate(() => document.querySelectorAll('.live-whisper button').length), isListening ? 1 : 0)
+      assert.deepEqual(await moved(), [])
+      assert.deepEqual((await audit()).problems, [])
+    }
+    await bridge('off', false)
+  })
+
   test(`${width}x${height}: a phone that joins or leaves moves nothing`, async () => {
     await setSize(width, height)
     if (width === 800) await app.click('Cenas', '.deck-tabs')
@@ -269,7 +446,7 @@ for (const [width, height] of SIZES) {
     // Two clicks to the menu, and Esc closes it
     await whisperRoom(1)
     await app.click('Sussurrar para Walter Gilman')
-    await app.waitForText('Parar no fone')
+    await app.waitForText('Parar o sussurro')
     await shot(`${width}-whisper-menu`)
     await app.press('Escape', 'Escape', 27)
     assert.equal(await app.evaluate(() => document.querySelector('dialog')), null)
@@ -395,23 +572,30 @@ test('a double click ends or starts a bout once', async () => {
   }
 })
 
-test('Preparo shows the vacuum, the level and the microphone in every tab', async () => {
+test('Preparo shows the vacuum, the level, the chase and the microphone in every tab', async () => {
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
+  await chase({ type: 'start' })
   await app.click('Preparo', '.session-modes')
-  for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê', 'Linha do tempo']) {
-    await app.click(tab, '.session-tabs')
-    const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
-      const box = node.getBoundingClientRect()
-      const others = [...document.querySelectorAll('.session-header button, .session-tabs button, .session-group, .master-volume')]
-      const isCovered = others.some((other) => {
-        const { left, right, top, bottom } = other.getBoundingClientRect()
-        return other !== node && box.left < right && left < box.right && box.top < bottom && top < box.bottom
-      })
-      return !isCovered && box.left >= 0 && box.right <= innerWidth && node.textContent
-    }))
-    assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Microfone aberto'], tab)
+  for (const [width, height] of SIZES) {
+    await setSize(width, height)
+    for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê', 'Linha do tempo']) {
+      await app.click(tab, '.session-tabs')
+      const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
+        const box = node.getBoundingClientRect()
+        const others = [...document.querySelectorAll('.session-header button, .session-tabs button, .session-group, .master-volume')]
+        const isCovered = others.some((other) => {
+          const { left, right, top, bottom } = other.getBoundingClientRect()
+          return other !== node && box.left < right && left < box.right && box.top < bottom && top < box.bottom
+        })
+        return !isCovered && box.left >= 0 && box.right <= innerWidth && node.textContent
+      }))
+      assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Perseguição ativa (Dist. 3)', 'Microfone aberto'], `${tab} at ${width}`)
+      if (tab === 'Tensão') await shot(`prep-${width}-signals`)
+    }
   }
+  await chase({ type: 'end', outcome: 'aborted' })
+  await setSize(1280, 720)
   await app.click('Nível III', '.session-signals')
   assert.equal(await app.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').textContent), 'Tensão')
   await app.click('Vácuo ativo', '.session-signals')
@@ -476,7 +660,7 @@ test('Preparo never gets wider than the window, even with long titles', async ()
       const problems = await app.evaluate(() => {
         const panel = document.querySelector('.session-tabpanel')
         const { right } = panel.getBoundingClientRect()
-        const controls = [...panel.querySelectorAll('button, select, input')]
+        const controls = [...panel.querySelectorAll('button, select, input')].filter((node) => node.checkVisibility({ visibilityProperty: true }))
         const boxes = controls.map((node) => node.getBoundingClientRect())
         return [
           ...(panel.scrollWidth > panel.clientWidth ? [`scrolls ${panel.scrollWidth - panel.clientWidth}px`] : []),

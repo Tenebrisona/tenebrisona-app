@@ -1,4 +1,5 @@
 import type { SanityThreshold, MythosLevel } from './audio.types.js'
+import type { ChaseDistance, ChaseOutcome, ChaseRole, ChaseStyle } from './chase.types.js'
 import type { BoutKind, MindPhase } from './sanity.types.js'
 
 export const VTT_DEFAULT_PORT = 6768
@@ -31,9 +32,17 @@ export interface VttTarget {
   characterName?: string
 }
 
+/** A character of a player, as the sheet of the tabletop has it. What it does not tell is absent. */
+export interface VttPartyMember extends Required<VttTarget> {
+  sanity?: number
+  /** The Cthulhu Mythos skill. */
+  mythos?: number
+  playerName?: string
+}
+
 export type VttIncomingEvent =
-  /** Only pairs who is already in the investigation. */
-  | { type: 'party.sync'; members: Required<VttTarget>[] }
+  /** Only pairs who is already in the investigation. The Keeper may then import the others. */
+  | { type: 'party.sync'; members: VttPartyMember[] }
   | ({ type: 'investigator.upsert' } & Required<VttTarget>)
   | ({ type: 'sanity.loss'; points: number } & VttTarget)
   | ({ type: 'sanity.gain'; points: number } & VttTarget)
@@ -48,6 +57,12 @@ export type VttIncomingEvent =
   /** These two only change the Meter when the Keeper allows it in the settings. */
   | { type: 'combat.start' }
   | { type: 'combat.end' }
+  /** What is left out stays as the Keeper chose it. */
+  | { type: 'chase.start'; role?: ChaseRole; style?: ChaseStyle; distance?: ChaseDistance }
+  | ({ type: 'chase.distance' } & ({ delta: -1 | 1 } | { distance: ChaseDistance }))
+  /** Without `movesDistance`, the choice of the Keeper in the app counts. */
+  | { type: 'chase.obstacle'; result: 'failed' | 'cleared'; movesDistance?: boolean }
+  | { type: 'chase.end'; outcome: ChaseOutcome }
   | { type: 'scene.play'; nameOrId: string | number }
   | { type: 'audio.stop_all' }
 
@@ -67,4 +82,6 @@ export interface VttStateSnapshot {
   mythosLevel: MythosLevel
   isVacuum: boolean
   isPushing: boolean
+  /** `round` is 0 while there is no chase. */
+  chase: { isActive: boolean; role: ChaseRole; style: ChaseStyle; distance: ChaseDistance; round: number }
 }

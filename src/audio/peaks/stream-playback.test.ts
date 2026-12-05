@@ -1,4 +1,4 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FakeBufferSource } from '../testing/fake-audio-context'
 import { loadAudio, unloadAudio } from '../testing/load-audio'
 import type { FileScan } from './FileScan'
@@ -9,7 +9,7 @@ const RATE = 8000
 type Handlers = Parameters<FileScan['play']>[3]
 
 /** A file whose pieces of half a second come when they are asked for. `sampleAt` gives the sound. */
-async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, sampleAt = (time: number) => time / 100 } = {}) {
+async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, at = undefined as number | undefined, busy = 0, sampleAt = (time: number) => time / 100 } = {}) {
   const audio = await loadAudio()
   const { playStream } = await import('./stream-playback')
   const passes: number[] = []
@@ -38,7 +38,9 @@ async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, sa
     }
   } as unknown as FileScan
   const callbacks = { onStart: vi.fn(), onEndsAt: vi.fn<(time: number) => void>(), onEnded: vi.fn(), onError: vi.fn() }
-  const stream = playStream(scan, { from, repeat, end, loop, speed }, audio.ctx.destination as unknown as AudioNode, callbacks)
+  const stream = playStream(scan, { from, repeat, end, loop, speed, at }, audio.ctx.destination as unknown as AudioNode, callbacks)
+  // The page does something else before the first piece arrives
+  audio.ctx.advance(busy)
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds * 20; i++) {
       await Promise.resolve()
@@ -47,7 +49,7 @@ async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, sa
   }
   /** What is scheduled, in order: when it starts and its samples. */
   const pieces = () => audio.ctx.nodes.filter((node) => node instanceof FakeBufferSource)
-    .map((source) => ({ at: source.startedAt!, samples: source.buffer!.getChannelData(0) }))
+    .map((source) => ({ at: source.startedAt!, offset: source.offset, samples: source.buffer!.getChannelData(0) }))
   return { audio, stream, passes, state, callbacks, wait, pieces }
 }
 
@@ -146,4 +148,22 @@ it('tells when a sound that plays once ends, and again when it is late', async (
   expect(callbacks.onEndsAt).toHaveBeenCalledTimes(2)
   expect(callbacks.onEndsAt.mock.calls[1][0]).toBeCloseTo(pieces()[late].at + 20 - late * 0.5, 6)
   expect(state.isBroken).toBe(false)
+})
+
+describe('in step with others', () => {
+  it('starts on the sample that was asked for, and stays there pass after pass', async () => {
+    const { wait, pieces } = await start({ at: 0.8, from: 0.5 })
+    await wait(8)
+    // The first pass has the 1.5 s that are left, and the others have 2 s
+    expect(pieces().slice(0, 9).map(({ at, offset }) => [at, offset])).toEqual([0.8, 1.3, 1.8, 2.3, 2.8, 3.3, 3.8, 4.3, 4.8].map((at) => [expect.closeTo(at, 9), 0]))
+  })
+
+  it('leaves out what is read too late, and does not push the rest', async () => {
+    const { wait, pieces } = await start({ at: 0.2, end: 20, busy: 0.9 })
+    await wait(0.1)
+    const [missed, cut, next] = pieces()
+    expect(missed.offset).toBe(0.5)
+    expect(cut).toMatchObject({ at: expect.closeTo(0.95, 9), offset: expect.closeTo(0.25, 9) })
+    expect(next).toMatchObject({ at: expect.closeTo(1.2, 9), offset: 0 })
+  })
 })

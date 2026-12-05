@@ -5,6 +5,8 @@ import { clipBuffer } from './clip'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
 import { APP_STINGER_IDS, APP_STINGER_VOLUME, APP_STINGERS } from '../shared/app-stingers'
 import type { AppStingerId } from '../shared/app-stingers'
+import { drawShot } from '../shared/asset-shape'
+import type { Draw } from '../shared/asset-shape'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import type { AssetSound } from '../shared/asset-sound'
 import { fileKey, NativeSounds } from './NativeSounds'
@@ -34,6 +36,8 @@ const appStingerId = (id: AppStingerId) => -1 - APP_STINGER_IDS.indexOf(id)
 export interface DrawnStinger {
   id: number
   clip: AudioBuffer
+  /** What its jitter drew. The table and a phone hear the same. */
+  draw: Draw
 }
 
 /** StingerPools — the files that the Keeper gave to each bout and to each loss, the ones of the app, and what a bout does to the music. */
@@ -111,6 +115,11 @@ class StingerPoolsClass {
     return stinger && this.assets.get(stinger.asset_id)
   }
 
+  /** Which sting of the app it is. Undefined for a file of the library. */
+  appStingerOf(id: number): AppStingerId | undefined {
+    return APP_STINGER_IDS[-1 - id]
+  }
+
   /** What is done to the file of the stinger while it plays. */
   soundOf(id: number): AssetSound {
     return this.fileOf(id) ?? DEFAULT_ASSET_SOUND
@@ -159,13 +168,13 @@ class StingerPoolsClass {
     if (next !== undefined && !isReady(next)) void this.load(next).catch(() => {})
     if (drawn === undefined) return null
     this.lastDrawn.set(poolId, drawn)
-    return drawn === SLOT_TURN ? null : { id: drawn, clip: this.clipOf(drawn)! }
+    return drawn === SLOT_TURN ? null : { id: drawn, clip: this.clipOf(drawn)!, draw: drawShot(this.random) }
   }
 
   /** Reads one file, whether or not it is turned on. A file that failed has another chance. */
   async open(id: number): Promise<DrawnStinger> {
     this.retry(id)
-    return { id, clip: this.clipOf(id) ?? (await this.load(id)) }
+    return { id, clip: this.clipOf(id) ?? (await this.load(id)), draw: drawShot(this.random) }
   }
 
   /** Forgets that a file failed. It is read again when it is needed. */

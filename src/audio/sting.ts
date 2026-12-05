@@ -49,12 +49,12 @@ export function playDrawnSting({ poolId, file }: DrawnSting, to: AudioNode, { se
 }
 
 /** One file of a pool. It follows its volume while it plays. */
-export function playStinger({ id, clip }: DrawnStinger, to: AudioNode, onEnded: () => void): SoundHandle {
+export function playStinger({ id, clip, draw }: DrawnStinger, to: AudioNode, onEnded: () => void): SoundHandle {
   const level = new GainNode(AudioEngine.ctx, { gain: StingerPools.volumeOf(id) })
   const unfollow = StingerPools.onChange(() => rampTo(level.gain, StingerPools.volumeOf(id), 0.05))
   return limited(to, MAX_STING_SECONDS, (input, onEnded) => {
     level.connect(input)
-    return playShapedClip(level, { clip, sound: StingerPools.soundOf(id), loop: false, random: StingerPools.random, onEnded })
+    return playShapedClip(level, { clip, sound: StingerPools.soundOf(id), loop: false, draw, onEnded })
   }, onEnded, () => {
     unfollow()
     level.disconnect()

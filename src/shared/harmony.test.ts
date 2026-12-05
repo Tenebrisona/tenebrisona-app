@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { areCompatible, findCompatibleMusic, harmonyLabel, keyLabel, MUSICAL_KEYS, parseMusicalKey, relateKeys, tempoDistance } from './harmony'
+import { areCompatible, findCompatibleMusic, harmonyLabel, heardHarmony, keyLabel, MUSICAL_KEYS, parseMusicalKey, relateKeys, sortPlaylistHarmonically, tempoDistance } from './harmony'
 import type { MusicalKey } from './harmony'
 import type { Asset } from './types/investigation.types'
 import { NEW_ASSET } from './testing/new-asset'
@@ -84,5 +84,35 @@ describe('compatibility', () => {
     expect(harmonyLabel({ bpm: 92.5, key: 'Am' })).toBe('92,5 BPM, Lá menor')
     expect(harmonyLabel({ bpm: null, key: 'Am' })).toBe('Lá menor')
     expect(harmonyLabel({ bpm: null, key: null })).toBe('')
+  })
+})
+
+describe('the order of a playlist', () => {
+  const track = (name: string, key: MusicalKey | null, changes: Partial<Asset> = {}) => ({ name, asset: { ...NEW_ASSET, type: 'music' as const, key, ...changes } })
+  const sorted = (...tracks: ReturnType<typeof track>[]) => sortPlaylistHarmonically(tracks).map(({ name }) => name).join(' ')
+
+  it('puts the closest keys side by side', () => {
+    expect(sorted(track('a', 'Am'), track('clash', 'F#m'), track('fifth', 'Em'), track('same', 'Am'), track('relative', 'C'))).toBe('fifth a same relative clash')
+    expect(sorted(track('a', 'Am'), track('none', null), track('b', 'Am'))).toBe('a b none')
+  })
+
+  it('goes by the tempo between equal keys', () => {
+    expect(sorted(track('a', 'Am', { bpm: 80 }), track('far', 'Am', { bpm: 110 }), track('near', 'Am', { bpm: 82 }))).toBe('a near far')
+  })
+
+  it('only goes up in the levels of the Mythos', () => {
+    const at = (name: string, key: MusicalKey, mythos_affinity: Asset['mythos_affinity']) => track(name, key, { mythos_affinity })
+    expect(sorted(at('3', 'Am', 'level3'), at('2', 'Am', 'level2'), at('1', 'F#m', 'level1'), at('r', 'A', 'refuge'))).toBe('1 r 2 3')
+  })
+
+  it('keeps every track, what is not a music in its place, and the order of a tie', () => {
+    expect(sorted(track('voice', null, { type: 'voice' }), track('a', 'Am'), track('b', 'F#m'), track('rain', null, { type: 'ambience' }), track('c', 'Am'))).toBe('voice a c rain b')
+    expect(sorted(track('a', 'Am'), track('b', 'Am'), track('c', 'Am'))).toBe('a b c')
+    expect(sorted()).toBe('')
+  })
+
+  it('goes by the key that is heard', () => {
+    expect(heardHarmony({ key: 'Bm', bpm: 100, pitch_semitones: 1 })).toEqual({ key: 'Cm', bpm: expect.closeTo(105.95, 2) as number })
+    expect(heardHarmony({ key: 'C', bpm: null, pitch_semitones: -1 })).toEqual({ key: 'B', bpm: null })
   })
 })

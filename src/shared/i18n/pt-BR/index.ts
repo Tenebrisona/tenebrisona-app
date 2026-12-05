@@ -27,6 +27,7 @@ import { scenes } from './scenes.js'
 import { picker } from './picker.js'
 import { devices } from './devices.js'
 import { vtt } from './vtt.js'
+import { chase } from './chase.js'
 import { whispers } from './whispers.js'
 import { seat } from './seat.js'
 
@@ -34,5 +35,5 @@ import { seat } from './seat.js'
 export const ptBR = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
   sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire,
-  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat
+  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, chase
 } as const

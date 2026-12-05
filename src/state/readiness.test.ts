@@ -25,4 +25,6 @@ it('looks inside the playlist of a continuous scene, and leaves out the layers t
   expect(missing({ scenes: [scene] })).toEqual([3, 4, 5])
   expect(missing({ scenes: [{ ...scene, music_mode: 'track' }] })).toEqual([1, 3, 5])
   expect(missing({ scenes: [{ ...scene, music_mode: 'keep' }] })).toEqual([3, 5])
+  const music_stems = [{ asset_id: 2, enabled: 1 }, { asset_id: 4, enabled: 0 }]
+  expect(missing({ scenes: [{ ...scene, use_music_stems: 1, music_stems }] })).toEqual([2, 3, 5])
 })

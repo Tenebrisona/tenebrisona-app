@@ -59,11 +59,11 @@ function SequenceButton({ scene, hotkey }: { scene: SequentialScene; hotkey: str
 function AtmosphereButton({ scene, hotkey }: { scene: ContinuousScene; hotkey: string | undefined }) {
   const assets = useAudioStore((s) => s.assets)
   const playlists = usePlaylistsStore((s) => s.playlists)
-  const { scene: current, layerIds } = useAtmosphere()
+  const { scene: current, layerIds, stemIds } = useAtmosphere()
   const playingIds = usePlayingIds()
   const { id, name, notes } = scene
   const isOn = current?.id === id
-  const detail = isOn ? tn('live.active', layerIds.filter((layer) => playingIds.has(layer)).length) : null
+  const detail = isOn ? tn('live.active', [...layerIds, ...stemIds].filter((layer) => playingIds.has(layer)).length) : null
   return (
     <button
       type="button"

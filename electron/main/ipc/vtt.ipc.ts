@@ -3,20 +3,24 @@ import { createVttBridge } from '../../services/vtt-bridge.service.js'
 import { writeVttModule } from '../../services/vtt-module.service.js'
 import { readVttToken, rotateVttToken } from '../../services/vtt-token.js'
 import { t } from '../../../src/shared/i18n/index.js'
+import { CHASE_ROLES, CHASE_STYLES } from '../../../src/shared/types/chase.types.js'
 import type { VttBridgeStatus, VttModuleExport, VttStateSnapshot } from '../../../src/shared/types/vtt.types.js'
 import { broadcast } from '../broadcast.js'
+import { findWhisperSound } from './whisper-cue.js'
 import { choosePath } from './dialogs.js'
 import { readSettings, saveSettings } from './settings.ipc.js'
 import { asBoolean, asInteger, asList, asOneOf, asPort, asRecord, asText, asId } from './validate.js'
-import { parseVttEvent } from './vtt-event.js'
+import { asDistance, parseVttEvent } from './vtt-event.js'
 
 const PHASES = ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent'] as const
 const THRESHOLDS = ['normal', 'stressed', 'broken', 'abyss'] as const
 const MAX_INVESTIGATORS = 200
+const MAX_ROUND = 99
 
 export function parseVttState(value: unknown): VttStateSnapshot | null {
   if (value === null) return null
   const data = asRecord(value, 'snapshot')
+  const chase = asRecord(data.chase, 'chase')
   const points = (value: unknown, name: string) => asInteger(value, name, 0, 99)
   return {
     investigators: asList(data.investigators, 'investigators', MAX_INVESTIGATORS).map((item) => {
@@ -35,15 +39,33 @@ export function parseVttState(value: unknown): VttStateSnapshot | null {
     groupThreshold: asOneOf(data.groupThreshold, 'groupThreshold', THRESHOLDS),
     mythosLevel: asInteger(data.mythosLevel, 'mythosLevel', 1, 3) as 1 | 2 | 3,
     isVacuum: asBoolean(data.isVacuum, 'isVacuum'),
-    isPushing: asBoolean(data.isPushing, 'isPushing')
+    isPushing: asBoolean(data.isPushing, 'isPushing'),
+    chase: {
+      isActive: asBoolean(chase.isActive, 'isActive'),
+      role: asOneOf(chase.role, 'role', CHASE_ROLES),
+      style: asOneOf(chase.style, 'style', CHASE_STYLES),
+      distance: asDistance(chase.distance),
+      round: asInteger(chase.round, 'round', 0, MAX_ROUND)
+    }
   }
 }
+
+const whisperListeners = new Set<() => void>()
 
 const bridge = createVttBridge({
   parseEvent: parseVttEvent,
   onEvent: (event) => broadcast('vtt:event', event),
-  onStatus: (status) => broadcast('vtt:status', status)
+  onStatus: (status) => broadcast('vtt:status', status),
+  findSound: findWhisperSound,
+  onWhispers: () => whisperListeners.forEach((listener) => listener()),
+  onWhisperLost: (loss) => broadcast('whisper:lost', loss)
 })
+
+/** The players that listen by the tabletop. */
+export const onlineWhispers = {
+  ...bridge.whispers,
+  onChange: (listener: () => void): void => void whisperListeners.add(listener)
+}
 
 /** Off, it still tells the port that it would use. */
 function currentStatus(): VttBridgeStatus {

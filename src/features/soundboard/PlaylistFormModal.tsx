@@ -1,11 +1,13 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
 import type { Playlist, PlaylistMode } from '../../shared/types/investigation.types'
-import { TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
+import { PLAYLIST_CROSSFADE_MS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
 import type { PlaylistUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import { formatSeconds } from './scene-form'
+import './decks.css'
 
 type PlaylistFormModalProps = {
   /** Leave it out to create a new one. */
@@ -18,9 +20,11 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
   useLocale()
   const [name, setName] = useState(playlist?.name ?? '')
   const [mode, setMode] = useState<PlaylistMode>(playlist?.mode ?? 'loop')
+  const [crossfadeMs, setCrossfadeMs] = useState(playlist?.crossfade_ms ?? PLAYLIST_CROSSFADE_MS.default)
   const [problem, setProblem] = useState<{ text: string; isName?: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
   const id = useId()
+  const crossfadeText = crossfadeMs === 0 ? t('sounds.dryCut') : t('scenes.seconds', { seconds: formatSeconds(crossfadeMs) })
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -33,7 +37,7 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
     setProblem(null)
     setSaving(true)
     try {
-      await onSave({ name: name.trim(), mode })
+      await onSave({ name: name.trim(), mode, crossfade_ms: crossfadeMs })
       onClose()
     } catch (cause) {
       console.error('[Playlists]', cause)
@@ -64,6 +68,24 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
             <option value="loop">{t('sounds.restart')}</option>
             <option value="oneshot">{t('sounds.stop')}</option>
           </select>
+        </div>
+        <div className="field">
+          <label htmlFor={`${id}-crossfade`}>{t('sounds.trackCrossfade')}</label>
+          <span className="scene-range">
+            <input
+              id={`${id}-crossfade`}
+              type="range"
+              min={PLAYLIST_CROSSFADE_MS.min}
+              max={PLAYLIST_CROSSFADE_MS.max}
+              step={PLAYLIST_CROSSFADE_MS.step}
+              value={crossfadeMs}
+              aria-valuetext={crossfadeText}
+              aria-describedby={`${id}-crossfade-hint`}
+              onChange={(e) => setCrossfadeMs(Number(e.target.value))}
+            />
+            <output className="numeric" aria-hidden="true">{crossfadeText}</output>
+          </span>
+          <p id={`${id}-crossfade-hint`} className="hint">{t('sounds.crossfadeHint')}</p>
         </div>
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.text}</p>}
         <div className="actions">

@@ -315,7 +315,42 @@ const MIGRATIONS: string[] = [
     position INTEGER NOT NULL DEFAULT 0,
     UNIQUE(scene_id, asset_id)
   );
-  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`
+  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`,
+
+  // Continuous scenes that follow the Mythos Meter. A mask has a bit for each level, and 7 is all of them, as it was before.
+  `ALTER TABLE scene_ambience_layers ADD COLUMN levels_mask INTEGER NOT NULL DEFAULT 7 CHECK(levels_mask BETWEEN 1 AND 7);
+  ALTER TABLE scene_stings ADD COLUMN levels_mask INTEGER NOT NULL DEFAULT 7 CHECK(levels_mask BETWEEN 1 AND 7);
+  ALTER TABLE scenes ADD COLUMN use_music_stems INTEGER NOT NULL DEFAULT 0 CHECK(use_music_stems IN (0, 1));
+  ALTER TABLE scenes ADD COLUMN replaces_mythos_layers INTEGER NOT NULL DEFAULT 0 CHECK(replaces_mythos_layers IN (0, 1));
+  ALTER TABLE scenes ADD COLUMN sting_mythos_scale INTEGER NOT NULL DEFAULT 0 CHECK(sting_mythos_scale IN (0, 1));
+
+  CREATE TABLE scene_music_stems (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    volume REAL NOT NULL DEFAULT 1.0,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    levels_mask INTEGER NOT NULL DEFAULT 7 CHECK(levels_mask BETWEEN 1 AND 7),
+    position INTEGER NOT NULL DEFAULT 0,
+    UNIQUE(scene_id, asset_id)
+  );
+  CREATE INDEX scene_music_stems_by_asset ON scene_music_stems (asset_id)`,
+
+  // Version 20: the room and the old machine of each sound, and the radio of the voices of the Keeper
+  `
+  ALTER TABLE assets ADD COLUMN room_mix REAL NOT NULL DEFAULT 0 CHECK (room_mix BETWEEN 0 AND 1);
+  ALTER TABLE assets ADD COLUMN vintage REAL NOT NULL DEFAULT 0 CHECK (vintage BETWEEN 0 AND 1);
+  ALTER TABLE voice_presets ADD COLUMN radio_mix REAL NOT NULL DEFAULT 0 CHECK (radio_mix BETWEEN 0 AND 1);
+  `,
+
+  // Version 21: how long two tracks of a playlist overlap. 0 is a dry cut.
+  `ALTER TABLE playlists ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 3000 CHECK(crossfade_ms BETWEEN 0 AND 10000)`,
+
+  // Version 22: the chase of each investigation: where it happens, and what its music does
+  `ALTER TABLE investigations ADD COLUMN chase_style TEXT NOT NULL DEFAULT 'foot' CHECK(chase_style IN ('foot', 'vehicle', 'underground', 'cosmic'));
+  ALTER TABLE investigations ADD COLUMN chase_music_mode TEXT NOT NULL DEFAULT 'keep' CHECK(chase_music_mode IN ('keep', 'playlist', 'track'));
+  ALTER TABLE investigations ADD COLUMN chase_playlist_id INTEGER REFERENCES playlists(id) ON DELETE SET NULL;
+  ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

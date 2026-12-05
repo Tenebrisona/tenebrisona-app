@@ -222,3 +222,50 @@ it('gives everything back when it is suspended in a vacuum or in an echo', () =>
     expect(audio.playingOn(bus)).toEqual([])
   }
 })
+
+describe('under a scene that has its own music for the levels', () => {
+  const heard = () => audio.playingOn('sfxBus').length
+
+  it('fades the layers of levels II and III in 3 s, and brings them back', () => {
+    for (const level of [2, 3] as const) {
+      setLevel(level)
+      audio.advance(4)
+      const [source] = audio.playingOn('sfxBus')
+      const full = volumeOf(source)
+      scheduler.setReplaced(true)
+      audio.advance(1.5)
+      expect(volumeOf(source)).toBeCloseTo(full / 2, 2)
+      audio.advance(1.6)
+      expect(heard()).toBe(0)
+      scheduler.setReplaced(false)
+      audio.advance(0.5)
+      expect(heard()).toBeGreaterThan(0)
+    }
+  })
+
+  it('stays silent when the level changes, and keeps the vacuum with its hum', () => {
+    scheduler.setReplaced(true)
+    setLevel(3)
+    audio.advance(4)
+    expect(heard()).toBe(0)
+    scheduler.apply({ level: 3, isVacuum: true })
+    audio.advance(0.1)
+    expect(audio.level('ambientBus')).toBe(0)
+    expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
+    // The end of the scene in the middle of the vacuum brings nothing before its end
+    scheduler.setReplaced(false)
+    audio.advance(1)
+    expect(heard()).toBe(0)
+    setLevel(2)
+    audio.advance(3)
+    expect(audio.level('ambientBus')).toBe(1)
+    expect(heard()).toBeGreaterThan(0)
+  })
+
+  it('plays nothing outside the session', () => {
+    scheduler.setReplaced(true)
+    scheduler.setReplaced(false)
+    audio.advance(1)
+    expect(heard()).toBe(0)
+  })
+})

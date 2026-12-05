@@ -86,6 +86,14 @@ it('lets the microphone move the layers of the Mythos, before the bus of the eff
   expect(layers.gain.value).toBe(1)
 })
 
+it('lets the microphone move the loops of a chase, before the bus of the madness', async () => {
+  const { chaseLayers } = await import('./ChaseAudio')
+  const layers = chaseLayers as unknown as FakeGain
+  expect([...layers.outputs]).toEqual([audio.bus.madnessBus])
+  await voice.start()
+  expect(reaches(microphone(), layers.gain)).toBe(true)
+})
+
 it('leaves every bus as loud as before while nobody speaks', () => {
   audio.advance(1)
   for (const bus of ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus'] as const) expect(audio.level(bus)).toBe(1)

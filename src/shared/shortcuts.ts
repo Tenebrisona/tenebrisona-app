@@ -22,6 +22,12 @@ export const SESSION_SHORTCUTS = {
   push: { keys: ['R'], actionKey: 'shortcuts.push' },
   pushSuccess: { keys: ['S'], actionKey: 'shortcuts.pushSuccess' },
   pushFail: { keys: ['F'], actionKey: 'shortcuts.pushFail' },
+  /** No key ends a chase: that takes a click. */
+  chaseStart: { keys: ['P'], actionKey: 'shortcuts.chaseStart' },
+  chaseCloser: { keys: ['A'], actionKey: 'shortcuts.chaseCloser' },
+  chaseFarther: { keys: ['D'], actionKey: 'shortcuts.chaseFarther' },
+  chaseFailed: { keys: ['T'], actionKey: 'shortcuts.chaseFailed' },
+  chaseCleared: { keys: ['G'], actionKey: 'shortcuts.chaseCleared' },
   effects: { keys: ['1', '2', '3', '4', '5', '6', '7', '8', '9'], actionKey: 'shortcuts.effects' },
   /** F10 and up belong to the window and to the system. */
   scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], actionKey: 'shortcuts.scenes' },

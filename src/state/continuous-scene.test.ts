@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NEW_BAG, activeLayers, activeStings, changeLayers, createStingScheduler, drawSting } from './continuous-scene'
+import { NEW_BAG, activeLayers, activeStems, activeStings, changeLayers, createStingScheduler, drawSting, hasMythosLevel, levelFadeSeconds, musicSourceOf, stemGain, stingWait, toggleMythosLevel } from './continuous-scene'
+import { ALL_MYTHOS_MASK } from '../shared/types/investigation.types'
 import type { AssetType, SceneLayer } from '../shared/types/investigation.types'
 
-const layer = (asset_id: number, enabled: 0 | 1 = 1): SceneLayer => ({ asset_id, volume: 0.5, enabled })
+const layer = (asset_id: number, enabled: 0 | 1 = 1, levels_mask = 7): SceneLayer => ({ asset_id, volume: 0.5, enabled, levels_mask })
 const TYPES: Record<number, AssetType> = { 1: 'ambience', 2: 'music', 3: 'sfx', 4: 'voice', 5: 'ambience' }
 const typeOf = (id: number) => TYPES[id]
 
@@ -10,6 +11,48 @@ it('leaves out what is off, gone, or of another type by now', () => {
   const all = [layer(1), layer(2), layer(3), layer(4), layer(5, 0), layer(9)]
   expect(activeLayers(all, typeOf).map(({ asset_id }) => asset_id)).toEqual([1])
   expect(activeStings(all, typeOf).map(({ asset_id }) => asset_id)).toEqual([3, 4])
+  expect(activeStems(all, typeOf).map(({ asset_id }) => asset_id)).toEqual([2])
+})
+
+describe('the levels of the Mythos Meter', () => {
+  const levelsOf = (mask: number) => ([1, 2, 3] as const).filter((level) => hasMythosLevel(mask, level))
+
+  it('are one bit each', () => {
+    expect([1, 2, 3, 4, 5, 6, ALL_MYTHOS_MASK].map(levelsOf)).toEqual([[1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]])
+  })
+
+  it('go in and out, and the last one stays', () => {
+    expect(toggleMythosLevel(7, 1)).toBe(6)
+    expect(toggleMythosLevel(6, 1)).toBe(7)
+    expect(toggleMythosLevel(6, 3)).toBe(2)
+    for (const [mask, level] of [[1, 1], [2, 2], [4, 3]] as const) expect(toggleMythosLevel(mask, level)).toBe(mask)
+  })
+
+  it('choose the layers, the stings and the stems', () => {
+    const ids = (list: SceneLayer[]) => list.map(({ asset_id }) => asset_id)
+    const all = [layer(1, 1, 1), layer(5, 1, 6), layer(3, 1, 4), layer(4), layer(2, 1, 6)]
+    expect(([1, 2, 3] as const).map((level) => ids(activeLayers(all, typeOf, level)))).toEqual([[1], [5], [5]])
+    expect(([1, 2, 3] as const).map((level) => ids(activeStings(all, typeOf, level)))).toEqual([[4], [4], [3, 4]])
+    expect(([1, 2, 3] as const).map((level) => ids(activeStems(all, typeOf, level)))).toEqual([[], [2], [2]])
+    expect(([1, 2, 3] as const).map((level) => stemGain(layer(2, 1, 6), level, 0.8))).toEqual([0, 0.4, 0.4])
+  })
+
+  it('bring the stings sooner only when the scene asks, and never under the shortest wait', () => {
+    const scene = { sting_min_interval_s: 2, sting_max_interval_s: 20, sting_mythos_scale: 1 } as const
+    expect(stingWait(scene, 1)).toEqual({ minSeconds: 2, maxSeconds: 20 })
+    expect(stingWait(scene, 2)).toEqual({ minSeconds: 1.3, maxSeconds: 13 })
+    expect(stingWait(scene, 3)).toEqual({ minSeconds: 1, maxSeconds: 8 })
+    expect(stingWait({ ...scene, sting_mythos_scale: 0 }, 3)).toEqual({ minSeconds: 2, maxSeconds: 20 })
+  })
+
+  it('change in the time of the scene, up to the echo of the meter', () => {
+    expect([500, 2500, 8000].map((crossfade_ms) => levelFadeSeconds({ crossfade_ms }))).toEqual([0.5, 2.5, 3])
+  })
+})
+
+it('takes the music from the stems when the scene has them, whatever the mode says', () => {
+  expect(musicSourceOf({ use_music_stems: 1, music_mode: 'track' })).toBe('stems')
+  expect(musicSourceOf({ use_music_stems: 0, music_mode: 'track' })).toBe('track')
 })
 
 it('tells what leaves, what stays and what comes in', () => {
@@ -104,6 +147,34 @@ describe('the scheduler', () => {
     expect(strike.mock.calls).toEqual([[2]])
     expect(scheduler.strikeNow()).not.toBe(2)
     expect(strike).toHaveBeenCalledTimes(2)
+  })
+
+  it('goes on with the wait at another pace, and remembers the last one', () => {
+    const { scheduler, strike } = setUp()
+    vi.advanceTimersByTime(15_000)
+    const [[last]] = strike.mock.calls
+    vi.advanceTimersByTime(3000)
+    scheduler.change({ ids: [1, 2, 3], minSeconds: 4, maxSeconds: 8 })
+    // 15 s became 6, and 3 of them are gone
+    vi.advanceTimersByTime(2900)
+    expect(strike).toHaveBeenCalledTimes(1)
+    vi.advanceTimersByTime(100)
+    expect(strike).toHaveBeenCalledTimes(2)
+    expect(strike.mock.calls[1][0]).not.toBe(last)
+  })
+
+  it('does not strike on the change itself, and rests while the level has no stings', () => {
+    const { scheduler, strike } = setUp()
+    vi.advanceTimersByTime(14_000)
+    scheduler.change({ ids: [1, 2], minSeconds: 4, maxSeconds: 8 })
+    vi.advanceTimersByTime(900)
+    expect(strike).not.toHaveBeenCalled()
+    scheduler.change({ ids: [], minSeconds: 4, maxSeconds: 8 })
+    vi.advanceTimersByTime(60_000)
+    expect(strike).not.toHaveBeenCalled()
+    scheduler.change({ ids: [1, 2], minSeconds: 4, maxSeconds: 8 })
+    vi.advanceTimersByTime(6000)
+    expect(strike).toHaveBeenCalledTimes(1)
   })
 
   it('never strikes again after it stops', () => {

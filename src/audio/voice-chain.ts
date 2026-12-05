@@ -1,5 +1,6 @@
+import { recordNoise, rectifierCurve } from './acoustic-dsp'
 import {
-  distortionCurve, distortionGains, echoFeedback, FORMANTS, gateCurve, grainSweep, grainTables, recordNoise, rectifierCurve, reverbTail, throatShape
+  distortionCurve, distortionGains, echoFeedback, FORMANTS, gateCurve, grainSweep, grainTables, reverbTail, throatShape
 } from './voice-dsp'
 import { NATIVE_BUBBLE_DEPTH } from './voice-presets'
 import type { ChainParams } from './voice-presets'

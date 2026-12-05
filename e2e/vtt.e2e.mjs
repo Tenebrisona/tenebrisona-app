@@ -190,6 +190,44 @@ test('the script of the Foundry module pushes a roll and moves the Mythos Meter'
   foundry.close()
 })
 
+test('a character that is only in the tabletop is imported by the Keeper, and never alone', async () => {
+  const table = await connect(readToken())
+  await waitFor(async () => table.state(), 'the state')
+  const names = async () => (await session()).people.map(({ character_name }) => character_name)
+  const before = await names()
+  await table.send({
+    type: 'party.sync',
+    members: [
+      { externalId: 'Actor.irene', characterName: 'Irene Castro', sanity: 60 },
+      { externalId: 'Actor.lia', characterName: 'Lia Prado', sanity: 47, mythos: 6, playerName: 'Rui' },
+      { externalId: 'Actor.old', characterName: 'Harvey W.', sanity: 30 }
+    ]
+  })
+  assert.deepEqual(await names(), before)
+  await app.click('Preparo', '.session-modes')
+  await app.click('Investigadores')
+  const button = () => app.evaluate(() => [...document.querySelectorAll('.investigators-bar button')].find((node) => node.textContent.includes('Importar elenco'))?.textContent ?? null)
+  await waitFor(async () => (await button()) === 'Importar elenco do VTT (2)', 'the button')
+  await app.evaluate(() => [...document.querySelectorAll('.investigators-bar button')].find((node) => node.textContent.includes('Importar elenco')).click())
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.party-list li').length === 2), 'the list')
+  assert.deepEqual(await names(), before)
+  await app.evaluate(() => {
+    const select = document.querySelectorAll('.party-list select')[1]
+    const option = [...select.options].find(({ textContent }) => textContent.includes('Harvey Walters'))
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await app.evaluate(() => document.querySelector('dialog .is-primary').click())
+  await waitFor(async () => (await names()).length === before.length + 1, 'the new investigator')
+  const { people } = await session()
+  const lia = people.find(({ character_name }) => character_name === 'Lia Prado')
+  assert.deepEqual([lia.sanity, lia.mind.mythos, lia.player_name, lia.external_id], [47, 6, 'Rui', 'Actor.lia'])
+  assert.equal(people.find(({ character_name }) => character_name === 'Harvey Walters').external_id, 'Actor.old')
+  await waitFor(async () => (await button()) === null, 'the button to leave')
+  table.socket.close()
+  await app.click('Ao Vivo', '.session-modes')
+})
+
 test('HTTP takes the same events', async () => {
   const post = (body, token = readToken()) => fetch(`http://127.0.0.1:${port}/api/v1/event`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body)
@@ -227,6 +265,31 @@ test('a tabletop that comes or goes moves nothing in Ao Vivo', async () => {
     await sleep(200)
     assert.deepEqual(await places(), alone)
   }
+})
+
+test('a chase goes from its start to its end, and the tabletop follows it', async () => {
+  const table = await connect(readToken())
+  await waitFor(async () => table.state(), 'the state')
+  const { level } = await session()
+  const chaseIs = (expected, what) => waitFor(async () => {
+    const { chase } = table.state()
+    return Object.entries(expected).every(([key, value]) => chase[key] === value)
+  }, what)
+  const send = async (event) => assert.equal((await table.send(event)).type, 'ack')
+
+  await send({ type: 'chase.start', role: 'flee', style: 'vehicle', distance: 3 })
+  await chaseIs({ isActive: true, role: 'flee', style: 'vehicle', distance: 3, round: 1 }, 'the chase')
+  await send({ type: 'chase.distance', delta: 1 })
+  await chaseIs({ distance: 4 }, 'one step away')
+  await send({ type: 'chase.distance', distance: 2 })
+  await chaseIs({ distance: 2 }, 'the new distance')
+  assert.equal((await table.send({ type: 'chase.distance', delta: 1, distance: 2 })).error, 'invalid_event')
+  await send({ type: 'chase.obstacle', result: 'failed', movesDistance: true })
+  await chaseIs({ distance: 1 }, 'the obstacle')
+  await send({ type: 'chase.end', outcome: 'escaped' })
+  await chaseIs({ isActive: false, round: 0 }, 'the end')
+  assert.equal((await session()).level, level)
+  table.socket.close()
 })
 
 test('turning it off sends the tabletops away and closes the port', async () => {

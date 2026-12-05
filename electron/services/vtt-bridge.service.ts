@@ -8,19 +8,29 @@
  * - CORS answers only the origin that asked, and never with credentials;
  * - the token never goes in a URL, which ends up in logs: it is a header, or the first message of the WebSocket.
  */
+import { readFile, stat } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import type { IncomingMessage, Server, ServerResponse } from 'node:http'
 import type { Duplex } from 'node:stream'
 import type { VttBridgeStatus, VttIncomingEvent, VttStateSnapshot } from '../../src/shared/types/vtt.types.js'
+import type { WhisperLoss } from '../../src/shared/types/whisper.types.js'
 import { createAttemptLimiter, createRateLimiter, isSameSecret } from './network-guards.js'
+import { MAX_ONLINE_FILE_BYTES, createVttWhispers } from './vtt-whispers.js'
+import type { VttWhispers } from './vtt-whispers.js'
 import { CloseCode, acceptWebSocket, refuseUpgrade } from './websocket.js'
 import type { WebSocketConnection } from './websocket.js'
+import type { FileCue, WhisperSound } from './whisper-sound.js'
 
 export interface VttBridgeOptions {
   /** Checks what came from the network, and throws when it is not an event. */
   parseEvent: (value: unknown) => VttIncomingEvent
   onEvent: (event: VttIncomingEvent) => void
   onStatus: (status: VttBridgeStatus) => void
+  /** Null when the sound may not be whispered. */
+  findSound?: (cue: FileCue) => WhisperSound | null
+  /** Who can be whispered to by the tabletop changed, or what they hear. */
+  onWhispers?: () => void
+  onWhisperLost?: (loss: WhisperLoss) => void
   /** Only the tests change it. */
   now?: () => number
 }
@@ -33,6 +43,7 @@ export interface VttBridge {
   stop: () => Promise<VttBridgeStatus>
   /** Null refuses the events: there is no session on the screen. */
   publish: (snapshot: VttStateSnapshot | null) => void
+  whispers: Pick<VttWhispers<object>, 'listeners' | 'send' | 'stop'>
 }
 
 const HOST = '127.0.0.1'
@@ -47,6 +58,7 @@ const MAX_CONNECTIONS = 16
 const MAX_UNKNOWN_PER_ORIGIN = 3
 const MAX_NAME_LENGTH = 60
 const STOP_GRACE_MS = 200
+const WHISPER_PATH = '/api/v1/whisper/'
 
 type ErrorName =
   | 'unauthorized' | 'too_many_attempts' | 'rate_limited' | 'invalid_json' | 'invalid_event' | 'no_session'
@@ -92,13 +104,29 @@ async function readBody(request: IncomingMessage): Promise<string | null> {
   return Buffer.concat(chunks).toString('utf8')
 }
 
-export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridgeOptions): VttBridge {
+/** Null when there is none, or when it changed since it was offered. */
+async function readSound(sound: WhisperSound | null): Promise<Buffer | null> {
+  try {
+    return sound && (await stat(sound.filePath)).size <= MAX_ONLINE_FILE_BYTES ? await readFile(sound.filePath) : null
+  } catch {
+    return null
+  }
+}
+
+export function createVttBridge({
+  parseEvent, onEvent, onStatus, findSound = () => null, onWhispers = () => {}, onWhisperLost = () => {}, now
+}: VttBridgeOptions): VttBridge {
   let status: VttBridgeStatus = { state: 'off', port: 0, failure: null, clients: [] }
   let door: Door | null = null
   let snapshot: VttStateSnapshot | null = null
   let limiter = createAttemptLimiter(MAX_FAILURES, FAILURE_WINDOW_MS, now)
   let takeHttpEvent = createRateLimiter(EVENTS_PER_SECOND, now)
   let queue: Promise<unknown> = Promise.resolve()
+  const whispers = createVttWhispers<Client>({
+    tell: ({ connection }, message) => connection.send(JSON.stringify(message)),
+    readActors: () => snapshot?.investigators ?? [],
+    findSound, onChange: onWhispers, onLost: onWhisperLost, now: now ?? Date.now
+  })
 
   const become = (next: VttBridgeStatus) => {
     status = next
@@ -126,6 +154,9 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     return null
   }
 
+  const takeWhisper = (client: Client, message: Record<string, unknown>) =>
+    whispers.take(client, message) ? null : { error: 'invalid_event' as const, message: 'invalid whisper' }
+
   /** By origin, which a page cannot choose: a hostile site that insists only locks itself out, and not the tabletop. */
   function checkToken(given: string | null, token: string, origin = 'none'): 'unauthorized' | 'too_many_attempts' | null {
     if (limiter.isBlocked(origin)) return 'too_many_attempts'
@@ -150,7 +181,8 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     response.setHeader('Vary', 'Origin')
     if (origin !== undefined) response.setHeader('Access-Control-Allow-Origin', origin)
 
-    const methods = { '/api/v1/event': ['POST'], '/api/v1/status': ['GET', 'POST'] }[request.url ?? '']
+    const url = request.url ?? ''
+    const methods = url.startsWith(WHISPER_PATH) ? ['GET'] : { '/api/v1/event': ['POST'], '/api/v1/status': ['GET', 'POST'] }[url]
     if (!methods) return reply(404, { error: 'not_found' })
     if (request.method === 'OPTIONS') {
       return reply(204, undefined, {
@@ -166,6 +198,15 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     if (refusal === 'too_many_attempts') return reply(429, { error: refusal }, { 'Retry-After': String(FAILURE_WINDOW_MS / 1000) })
     if (refusal) return reply(401, { error: refusal }, { 'WWW-Authenticate': 'Bearer' })
     if (request.url === '/api/v1/status') return reply(200, { app: 'Tenebrisona', version: API_VERSION, state: snapshot })
+
+    if (url.startsWith(WHISPER_PATH)) {
+      const bytes = await readSound(whispers.redeem(url.slice(WHISPER_PATH.length)))
+      if (!bytes) return reply(404, { error: 'not_found' })
+      response.writeHead(200, {
+        'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length), 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'
+      })
+      return void response.end(bytes)
+    }
 
     if (!takeHttpEvent()) return reply(429, { error: 'rate_limited' }, { 'Retry-After': '1' })
     if (!/^application\/json\s*(;|$)/i.test(request.headers['content-type'] ?? '')) return reply(415, { error: 'json_required' })
@@ -204,7 +245,8 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
       const id = typeof message?.id === 'number' || (typeof message?.id === 'string' && message.id.length <= 64) ? message.id : undefined
       const failure = !takeMessage() ? { error: 'rate_limited' as const }
         : message === null ? { error: 'invalid_json' as const }
-          : takeEvent(message)
+          : typeof message.type === 'string' && message.type.startsWith('whisper.') ? takeWhisper(client, message)
+            : takeEvent(message)
       if (failure) connection?.send(JSON.stringify({ type: 'error', ...failure, id }))
       else if (id !== undefined) connection?.send(JSON.stringify({ type: 'ack', id }))
     }
@@ -226,6 +268,7 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
       onClose: () => {
         clearTimeout(authTimer)
         clients.delete(client)
+        whispers.leave(client)
         if (client.name !== null && door?.clients === clients) updateClients()
       }
     })
@@ -289,9 +332,11 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     publish: (next) => {
       const before = stateMessage()
       snapshot = next
+      whispers.sync()
       const message = stateMessage()
       if (message === before) return
       for (const { connection, name } of door?.clients ?? []) if (name !== null) connection.send(message)
-    }
+    },
+    whispers
   }
 }

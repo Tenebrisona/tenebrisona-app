@@ -29,7 +29,13 @@ export const NATIVE_SOUND_IDS = [
   'psych.loss_tension',
   'push.tension_loop',
   'push.success_chord',
-  'push.fail_impact'
+  'push.fail_impact',
+  'chase.pulse_loop',
+  'chase.pursuer_loop',
+  'chase.obstacle_crash',
+  'chase.maneuver_surge',
+  'chase.escape_relief',
+  'chase.caught_impact'
 ] as const
 export type NativeSoundId = (typeof NATIVE_SOUND_IDS)[number]
 
@@ -40,7 +46,7 @@ export type NativeSoundMode = (typeof NATIVE_SOUND_MODES)[number]
 
 type ParamLabelKey =
   | 'echo' | 'bpm' | 'drive' | 'droneHz' | 'humHz' | 'mouths' | 'maxSilence' | 'skipLength' | 'skipPause' | 'walk' | 'run'
-  | 'orbit' | 'startBpm' | 'topBpm' | 'rise' | 'startVolume' | 'transpose' | 'length' | 'silence' | 'wobble'
+  | 'orbit' | 'startBpm' | 'topBpm' | 'rise' | 'startVolume' | 'transpose' | 'length' | 'silence' | 'wobble' | 'farBpm' | 'nearBpm'
 
 /** A number that the synthesizer of the slot obeys. */
 export interface NativeSoundParam {
@@ -141,7 +147,21 @@ export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules
   ]), volume: 0.65 },
   'push.fail_impact': { ...once([
     { id: 'silence_seconds', labelKey: 'silence', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's', worksWithFile: true }
-  ]), volume: 0.65 }
+  ]), volume: 0.65 },
+  // The two ranges of speed do not meet, so the chase always speeds up as they get closer
+  'chase.pulse_loop': loop([
+    { id: 'far_bpm', labelKey: 'farBpm', min: 80, max: 125, step: 1, default: 108, unit: 'bpm' },
+    { id: 'near_bpm', labelKey: 'nearBpm', min: 135, max: 200, step: 1, default: 172, unit: 'bpm' }
+  ]),
+  'chase.pursuer_loop': loop([
+    { id: 'orbit_seconds', labelKey: 'orbit', min: 1.5, max: 12, step: 0.1, default: 3.2, unit: 's', worksWithFile: true }
+  ]),
+  'chase.obstacle_crash': once(),
+  'chase.maneuver_surge': once(),
+  'chase.escape_relief': once([
+    { id: 'length_seconds', labelKey: 'length', min: 3, max: 12, step: 0.5, default: 6, unit: 's' }
+  ]),
+  'chase.caught_impact': once()
 }
 
 /** The configuration in use, with the defaults already filled in. */

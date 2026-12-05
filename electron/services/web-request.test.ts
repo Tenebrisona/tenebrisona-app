@@ -25,8 +25,14 @@ it('says what the client is, and nothing about who uses it', async () => {
   call.emit('response', Object.assign(Readable.from([Buffer.from('ab'), Buffer.from('c')]), { statusCode: 200, headers: { 'content-length': '3', 'set-cookie': ['x'] } }))
   const response = await answer
   expect(request).toHaveBeenCalledWith({ url: 'https://a.example/x', redirect: 'manual', credentials: 'omit' })
-  expect(call.headers).toEqual({ 'User-Agent': 'Tenebrisona/1.2.3', Authorization: 'k' })
+  expect(call.headers).toEqual({ 'User-Agent': 'Tenebrisona/1.2.3 (Desktop Tabletop Audio Manager; https://github.com/Jeraross/Tenebrisona)', Authorization: 'k' })
   expect([response.status, response.headers.get('content-length'), await response.text()]).toEqual([200, '3', 'abc'])
+})
+
+it('passes on how long the provider asks to wait', async () => {
+  const answer = ask()
+  call.emit('response', Object.assign(Readable.from([]), { statusCode: 429, headers: { 'retry-after': '120', 'x-secret': 'y' } }))
+  expect([...(await answer).headers]).toEqual([['retry-after', '120']])
 })
 
 it('tells where a redirect goes, and never follows it', async () => {
