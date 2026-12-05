@@ -17,7 +17,7 @@ export const CONTROL_GROUPS: readonly ControlGroup[] = [
   },
   { id: 'bubble', params: ['bubble_rate', 'bubble_depth'], master: 'bubble_rate' },
   { id: 'echo', params: ['echo_delay_ms', 'echo_feedback', 'stereo_spread'], master: 'echo_delay_ms' },
-  { id: 'place', params: ['reverb_mix'] },
+  { id: 'place', params: ['reverb_mix', 'radio_mix'] },
   { id: 'eq', params: ['eq_low_db', 'eq_mid_db', 'eq_high_db'] },
   {
     id: 'output',

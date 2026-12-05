@@ -477,6 +477,23 @@ it('ends with the same tables as a new database, from any old version', () => {
   }
 })
 
+it('version 20 adds the room, the old machine and the radio, all off, and refuses a value out of range', () => {
+  const db = new Database(':memory:')
+  runMigrations(db, 19)
+  db.exec(`
+    INSERT INTO assets (id, title, type, filter_type) VALUES (1, 'Valsa', 'music', 'bandpass');
+    INSERT INTO voice_presets (id, name, pitch_semitones, formant_shift, distortion_drive, bubble_rate, bubble_depth, echo_delay_ms, echo_feedback,
+      stereo_spread, reverb_mix, eq_low_db, eq_mid_db, eq_high_db, target_lufs, output_gain, quick_knobs)
+      VALUES (1, 'Coisa', -7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -18, 1, '[]');
+  `)
+  runMigrations(db, 20)
+  expect(db.prepare('SELECT filter_type, room_mix, vintage FROM assets').get()).toEqual({ filter_type: 'bandpass', room_mix: 0, vintage: 0 })
+  expect(db.prepare('SELECT pitch_semitones, radio_mix FROM voice_presets').get()).toEqual({ pitch_semitones: -7, radio_mix: 0 })
+  for (const change of ['assets SET room_mix = 1.1', 'assets SET vintage = -0.1', 'voice_presets SET radio_mix = 2']) {
+    expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
+  }
+})
+
 it('leaves a database of a newer version of the app as it is', () => {
   const db = createOldDatabase()
   runMigrations(db)

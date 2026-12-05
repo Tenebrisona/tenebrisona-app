@@ -1,7 +1,7 @@
 import { AudioEngine } from './AudioEngine'
 import { DuckingController } from './DuckingController'
 import { AssetPreview } from './AssetPreview'
-import { busFor, startSource } from './AssetSource'
+import { busFor, isLooped, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
 import type { StemClock } from './StemClock'
@@ -11,7 +11,7 @@ import { AssetChain, NO_DRAW, drawShot, fadeOr, placed, speedOf, volumeOf } from
 import type { Draw } from './asset-chain'
 import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
-import { fadeOutOf, openLinkedVoice, readLinkedVoice } from './linked-voice'
+import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
 import { assetUrl } from '../shared/local-audio'
@@ -29,6 +29,8 @@ export type TrackEnd = 'ended' | 'stopped' | 'failed'
 /** Also a playlist track, which plays once and then calls `onDone`. */
 interface Loop {
   asset: Asset
+  /** Of an effect or a voice line in a playlist, kept until it ends. */
+  draw: Draw
   abort: AbortController
   volume: GainNode
   chain: AssetChain
@@ -74,7 +76,7 @@ interface OneShot {
   isStopping: boolean
   /** When that fade is over. */
   stopsAt: number
-  /** The file ended, and only the echo of its voice is heard. That does not count as playing either. */
+  /** The file ended, and only the echo of its voice or of its room is heard. That does not count as playing either. */
   isOver: boolean
   disposal?: ReturnType<typeof setTimeout>
 }
@@ -216,8 +218,11 @@ class AssetPlayerClass {
    * Plays a sound of any type once, as part of a playlist. It is stopped like a
    * loop. `onDone` is called once, unless this rejects because the file cannot be read.
    */
-  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade }: Omit<LoopMix, 'stems'> = {}): Promise<boolean> {
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone, gain, seconds: fade })
+  async playTrack(
+    asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade, random = Math.random }: Omit<LoopMix, 'stems'> & Pick<FireOptions, 'random'> = {}
+  ): Promise<boolean> {
+    const draw = isLooped(asset.type) ? NO_DRAW : drawShot(random)
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone, draw, gain, seconds: fade })
   }
 
   /**
@@ -243,7 +248,7 @@ class AssetPlayerClass {
     this.applyToShots(asset)
     const loop = this.loops.get(asset.id)
     if (!loop) return
-    const speed = speedOf(asset)
+    const speed = speedOf(asset, loop.draw)
     if (speed !== loop.speed) {
       const heard = loop.read ?? loop.replaces?.read
       // At another speed, a layer has another place in its music
@@ -252,8 +257,9 @@ class AssetPlayerClass {
       loop.read.setSpeed(speed)
     }
     loop.asset = asset
-    loop.chain.update(asset)
-    loop.replaces?.chain.update(asset)
+    loop.chain.update(placed(asset, loop.draw))
+    loop.replaces?.chain.update(placed(asset, loop.draw))
+    if (loop.draw !== NO_DRAW) this.setLoopVolume(loop, asset.volume)
     this.scheduleFades(loop)
   }
 
@@ -369,13 +375,17 @@ class AssetPlayerClass {
   setVolume(id: number, value: number): void {
     const now = AudioEngine.currentTime
     const loop = this.loops.get(id)
-    loop?.volume.gain.setTargetAtTime(value, now, 0.05)
-    loop?.replaces?.volume.gain.setTargetAtTime(value, now, 0.05)
+    if (loop) this.setLoopVolume(loop, value)
     for (const oneShot of this.oneShots) {
       if (oneShot.asset.id !== id || oneShot.isStopping) continue
       oneShot.asset = { ...oneShot.asset, volume: value }
       oneShot.gain.gain.setTargetAtTime(volumeOf(oneShot.asset, oneShot.draw) * oneShot.mix, now, 0.05)
     }
+  }
+
+  private setLoopVolume({ asset, draw, volume, replaces }: Loop, value: number): void {
+    const level = volumeOf({ ...asset, volume: value }, draw)
+    for (const { gain } of replaces ? [volume, replaces.volume] : [volume]) gain.setTargetAtTime(level, AudioEngine.currentTime, 0.05)
   }
 
   /** Stops an asset and drops its decoded audio, before it is edited or removed. */
@@ -398,11 +408,11 @@ class AssetPlayerClass {
     this.stopAllListeners.forEach((listener) => listener())
   }
 
-  /** The file ended or was stopped. The echo of its voice goes on. */
+  /** The file ended or was stopped. Its echo goes on. */
   private endShot(oneShot: OneShot): void {
     oneShot.source.disconnect()
     oneShot.isOver = true
-    const seconds = oneShot.voice ? goneAt(oneShot) - AudioEngine.currentTime : 0
+    const seconds = echoOf(oneShot.asset, oneShot.voice) > 0 ? goneAt(oneShot) - AudioEngine.currentTime : 0
     if (seconds > 0) this.disposeShotAfter(oneShot, seconds)
     else this.disposeShot(oneShot)
     this.notify()
@@ -427,6 +437,7 @@ class AssetPlayerClass {
     const wereDucking = stopped.some(isDucking)
     for (const oneShot of stopped) {
       rampTo(oneShot.gain.gain, 0, seconds)
+      oneShot.chain.hush(seconds)
       if (oneShot.isOver) this.disposeShotAfter(oneShot, seconds)
       else oneShot.source.stop(end)
       oneShot.endsAt = Math.min(oneShot.endsAt, end)
@@ -518,7 +529,7 @@ class AssetPlayerClass {
     }
     // What was already read is still heard for a moment
     if (end === 'failed') this.retireLoop(loop)
-    else if (loop.voice) this.ringOut(loop, loop.voice.tail)
+    else if (echoOf(loop.asset, loop.voice) > 0) this.ringOut(loop, echoOf(loop.asset, loop.voice))
     else this.disposeLoop(loop)
     this.loops.delete(id)
     if (loop.replaces) this.retireLoop(loop.replaces)
@@ -531,8 +542,8 @@ class AssetPlayerClass {
   private relaunch(current: Loop, asset: Asset, from?: number): void {
     // A replacement that is still loading is dropped; the audible loop stays.
     if (current.replaces) this.retireLoop(current)
-    const { onDone } = current
-    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, from, stems: current.stems ?? undefined }).catch((error: unknown) => {
+    const { onDone, draw } = current
+    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, draw, from, stems: current.stems ?? undefined }).catch((error: unknown) => {
       console.error('[AssetPlayer]', error)
       if (!this.loops.has(asset.id)) onDone?.('failed')
     })
@@ -540,7 +551,8 @@ class AssetPlayerClass {
 
   private async launchLoop(
     asset: Asset,
-    { replaces, onDone, from, gain = replaces?.gain ?? 1, seconds, stems }: Pick<Loop, 'replaces' | 'onDone'> & Pick<LoopMix, 'gain' | 'stems'> & { from?: number; seconds?: number }
+    { replaces, onDone, draw = NO_DRAW, from, gain = replaces?.gain ?? 1, seconds, stems }:
+      Pick<Loop, 'replaces' | 'onDone'> & Pick<LoopMix, 'gain' | 'stems'> & { draw?: Draw; from?: number; seconds?: number }
   ): Promise<boolean> {
     // The same sound in a long fade would be heard under this one
     this.hurryRetiring(asset.id)
@@ -548,15 +560,15 @@ class AssetPlayerClass {
     const volume = ctx.createGain()
     const fade = ctx.createGain()
     const mix = ctx.createGain()
-    volume.gain.value = asset.volume
+    volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
     mix.gain.value = gain
-    const chain = new AssetChain(volume, fade, asset)
+    const chain = new AssetChain(volume, fade, placed(asset, draw))
     fade.connect(mix)
     mix.connect(busFor(asset.type))
 
     const loop: Loop = {
-      asset, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset), read: null,
+      asset, draw, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset, draw), read: null,
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
     }
     const seat = stems?.join(loop.abort.signal)
@@ -632,7 +644,7 @@ class AssetPlayerClass {
 
   /** Only a track has an end to fade before. A loop fades out when it is stopped. */
   private scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Loop): void {
-    chain.setFades({ start: startedAt, end: endsAt + (voice?.tail ?? 0), fadeIn, fadeOut: fadeOutOf(asset, voice) })
+    chain.setFades({ start: startedAt, fadeIn, ...fadeOutAt(asset, voice, endsAt) })
   }
 
   private endLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
@@ -657,7 +669,7 @@ class AssetPlayerClass {
     loop.disposal = setTimeout(() => this.disposeLoop(loop), seconds * 1000 + 100)
   }
 
-  /** The file ended, and the echo of its voice did not. */
+  /** The file ended, and its echo did not. */
   private ringOut(loop: Loop, seconds: number): void {
     loop.goneAt = AudioEngine.currentTime + seconds
     this.retiring.add(loop)
@@ -688,11 +700,11 @@ const isHeard = ({ stems, gain }: Loop) => stems === null || gain > 0
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
 const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)
 /** When nothing of it is heard anymore. */
-const goneAt = ({ stopsAt, endsAt, voice }: OneShot) => Math.min(stopsAt, endsAt + (voice?.tail ?? 0))
+const goneAt = ({ stopsAt, endsAt, asset, voice }: OneShot) => Math.min(stopsAt, endsAt + echoOf(asset, voice))
 const quickFadeOf = ({ asset }: Loop) => Math.min(FADE_OUT, fadeOr(asset.fade_out_ms, FADE_OUT))
 
 function fadeShot({ chain, voice, asset, startsAt, endsAt }: OneShot): void {
-  chain.setFades({ start: startsAt, end: endsAt + (voice?.tail ?? 0), fadeIn: asset.fade_in_ms / 1000, fadeOut: fadeOutOf(asset, voice) })
+  chain.setFades({ start: startsAt, fadeIn: asset.fade_in_ms / 1000, ...fadeOutAt(asset, voice, endsAt) })
 }
 
 export const AssetPlayer = AssetPlayerClass.getInstance()

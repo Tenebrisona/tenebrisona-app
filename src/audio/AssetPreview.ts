@@ -6,7 +6,7 @@ import type { ReadPosition } from './AssetSource'
 import { computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
-import { fadeOutOf, openLinkedVoice, readLinkedVoice } from './linked-voice'
+import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
 import type { Asset } from '../shared/types/investigation.types'
@@ -187,14 +187,15 @@ class AssetPreviewClass {
       if (this.playback === playback) this.playback = null
       this.dispose(playback)
     }
-    /** The file ended, and the echo of its voice did not. */
+    /** The file ended, and its echo did not. */
     const ringOut = () => {
-      if (!playback.voice || this.playback !== playback) return finish()
+      const echo = echoOf(playback.asset, playback.voice)
+      if (echo === 0 || this.playback !== playback) return finish()
       this.playback = null
       this.ringing.set(playback, setTimeout(() => {
         this.ringing.delete(playback)
         this.dispose(playback)
-      }, playback.voice.tail * 1000 + 50))
+      }, echo * 1000 + 50))
     }
     try {
       await AudioEngine.resume()
@@ -301,7 +302,7 @@ const needsRestart = (started: Asset, asset: Asset) => isLooped(asset.type)
   : started.linked_voice_preset_id !== asset.linked_voice_preset_id
 
 function scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Playback): void {
-  chain.setFades({ start: startedAt, end: endsAt + (voice?.tail ?? 0), fadeIn, fadeOut: fadeOutOf(asset, voice) })
+  chain.setFades({ start: startedAt, fadeIn, ...fadeOutAt(asset, voice, endsAt) })
 }
 
 function peaksOf(buffer: AudioBuffer): Float32Array {

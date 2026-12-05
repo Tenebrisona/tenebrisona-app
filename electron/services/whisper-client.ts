@@ -2,9 +2,12 @@
  * What runs in the phone. The page receives the source of this function, so it uses nothing
  * from outside itself but the browser, and says nothing about the sounds: a comment here is read by a player.
  *
- * Order of the sound: cues, compressor, a curve that never passes the ceiling, the volume of the phone.
+ * Order of the sound: the player of the cues, the volume of the phone.
  */
-import type { Synth } from './whisper-synth.js'
+import type { createAcoustics as CreateAcoustics } from '../../src/shared/acoustics.js'
+import type { createWhisperPlayer as CreateWhisperPlayer, WhisperPlayer } from './whisper-player.js'
+import type { ToPhone } from './whisper-protocol.js'
+import type { createSynth as CreateSynth } from './whisper-synth.js'
 
 export interface WhisperClientTexts {
   title: string
@@ -25,24 +28,16 @@ export interface WhisperClientConfig {
   revokedCode: number
 }
 
-export function runWhisperClient(config: WhisperClientConfig, createSynth: (context: BaseAudioContext) => Synth): void {
+export function runWhisperClient(
+  config: WhisperClientConfig, createPlayer: typeof CreateWhisperPlayer, createSynth: typeof CreateSynth, createAcoustics: typeof CreateAcoustics
+): void {
   const VOLUME_KEY = 'tenebrisona.volume'
-  const FADE_S = 0.04
   const FILE_TIMEOUT_MS = 3800
   const CHECK_MS = 3000
   const SILENCE_MS = 8000
   const MAX_WAIT_MS = 5000
-  const SEGMENT_S = 12
-  /** Timers of a page that nobody sees may run a second late. */
-  const AHEAD_S = 2.5
 
   type State = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'blocked' | 'unsupported' | 'revoked'
-  interface File { ticket: string; startMs: number; endMs: number | null; volume: number }
-  type Message =
-    | { type: 'name'; name: string }
-    | { type: 'ping' }
-    | { type: 'cue'; id: string; code?: string; seconds?: number; file?: File }
-    | { type: 'stop'; id: string }
 
   const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
   const root = document.documentElement
@@ -53,9 +48,8 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   const token = location.pathname.split('/')[2]
 
   let context: AudioContext | null = null
-  let output: GainNode
   let volumeGain: GainNode
-  let synth: Synth
+  let player: WhisperPlayer | null = null
   let keeper: HTMLAudioElement | null = null
   let socket: WebSocket | null = null
   let isReady = false
@@ -65,7 +59,6 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   let attempts = 0
   let retryTimer = 0
   let lastHeard = 0
-  const playing = new Map<string, () => void>()
 
   const show = (state: State) => {
     if (root.dataset.state === state) return
@@ -136,22 +129,21 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     const { audioSession } = navigator as Navigator & { audioSession?: { type: string } }
     if (audioSession) audioSession.type = 'playback'
     const created = new AudioContext({ latencyHint: 'balanced' })
-    output = created.createGain()
-    const compressor = created.createDynamicsCompressor()
-    compressor.threshold.value = -14
-    compressor.ratio.value = 12
-    compressor.attack.value = 0.002
-    compressor.release.value = 0.15
-    const ceiling = created.createWaveShaper()
-    ceiling.curve = Float32Array.from({ length: 2049 }, (_, i) => 0.8 * Math.tanh((i / 1024 - 1) * 1.2))
     volumeGain = created.createGain()
     volumeGain.gain.value = (Number(slider.value) / 100) ** 2
-    output.connect(compressor).connect(ceiling).connect(volumeGain).connect(created.destination)
+    volumeGain.connect(created.destination)
     const awake = created.createConstantSource()
     awake.offset.value = 0.00001
     awake.connect(created.destination)
     awake.start()
-    synth = createSynth(created)
+    player = createPlayer(created, volumeGain, { createSynth, createAcoustics }, {
+      say, timeoutMs: FILE_TIMEOUT_MS,
+      load: async ({ ticket }, signal) => {
+        const response = await fetch('/whisper-media/' + ticket, { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal })
+        if (!response.ok) throw new Error(String(response.status))
+        return response.arrayBuffer()
+      }
+    })
     keeper = new Audio(hum())
     keeper.loop = true
     keeper.setAttribute('playsinline', '')
@@ -181,7 +173,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     const isLinked = socket?.readyState === WebSocket.OPEN
     if (isLinked && isLoud !== isReady) {
       isReady = isLoud
-      if (!isLoud) for (const stop of [...playing.values()]) stop()
+      if (!isLoud) player?.stopAll()
       say({ type: isLoud ? 'ready' : 'suspended' })
     }
     if (context && !isLoud) show('blocked')
@@ -192,7 +184,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   const finish = () => {
     isOver = true
     clearTimeout(retryTimer)
-    for (const stop of [...playing.values()]) stop()
+    player?.stopAll()
     keeper?.pause()
     if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
     // The phone may rest now. The fades end first
@@ -200,97 +192,16 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     show('revoked')
   }
 
-  const track = (id: string, gain: GainNode, seconds: number, halt: (at: number) => void) => {
-    const active = context!
-    const release = () => {
-      playing.delete(id)
-      clearTimeout(timer)
-    }
-    const timer = setTimeout(() => {
-      release()
-      gain.disconnect()
-      say({ type: 'ended', id })
-    }, seconds * 1000 + 60)
-    playing.set(id, () => {
-      release()
-      const now = active.currentTime
-      gain.gain.cancelScheduledValues(now)
-      gain.gain.setValueAtTime(gain.gain.value, now)
-      gain.gain.linearRampToValueAtTime(0, now + FADE_S)
-      halt(now + FADE_S)
-      setTimeout(() => gain.disconnect(), FADE_S * 1000 + 100)
-    })
-    say({ type: 'ack', id })
-  }
-
-  const playCode = (id: string, code: string, seconds?: number) => {
-    const active = context!
-    const gain = active.createGain()
-    const first = synth(code, gain, active.currentTime + 0.02, seconds && Math.min(seconds, SEGMENT_S))
-    if (!first) return say({ type: 'failed', id })
-    gain.connect(output)
-    let last = first
-    let next = 0
-    const start = active.currentTime + 0.02
-    const extend = (from: number) => {
-      const left = (seconds ?? 0) - from
-      if (left < 1) return
-      next = window.setTimeout(() => {
-        last = synth(code, gain, Math.max(active.currentTime, start + from), Math.min(left, SEGMENT_S)) ?? last
-        extend(from + SEGMENT_S)
-      }, (start + from - active.currentTime - AHEAD_S) * 1000)
-    }
-    extend(SEGMENT_S)
-    track(id, gain, Math.max(first.duration, seconds ?? 0), (at) => {
-      clearTimeout(next)
-      last.stop(at)
-    })
-  }
-
-  const playFile = async (id: string, { ticket, startMs, endMs, volume }: File) => {
-    const active = context!
-    const request = new AbortController()
-    const timer = setTimeout(() => request.abort(), FILE_TIMEOUT_MS)
-    playing.set(id, () => {
-      playing.delete(id)
-      request.abort()
-    })
-    try {
-      const response = await fetch('/whisper-media/' + ticket, {
-        headers: { Authorization: 'Bearer ' + token }, cache: 'no-store', signal: request.signal
-      })
-      if (!response.ok) throw new Error(String(response.status))
-      const audio = await active.decodeAudioData(await response.arrayBuffer())
-      if (request.signal.aborted) throw new Error('late')
-      const from = Math.min(startMs / 1000, audio.duration)
-      const seconds = Math.min(endMs === null ? audio.duration : endMs / 1000, audio.duration) - from
-      if (seconds <= 0) throw new Error('empty')
-      const source = active.createBufferSource()
-      source.buffer = audio
-      const gain = active.createGain()
-      gain.gain.value = volume
-      source.connect(gain).connect(output)
-      source.start(0, from, seconds)
-      track(id, gain, seconds, (at) => source.stop(at))
-    } catch {
-      playing.delete(id)
-      say({ type: 'failed', id })
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-
-  const receive = (message: Message) => {
+  const receive = (message: ToPhone) => {
     if (message.type === 'name') {
       byId('name').textContent = message.name
       document.title = message.name
       if (context) label()
     } else if (message.type === 'ping') say({ type: 'pong' })
-    else if (message.type === 'stop') playing.get(message.id)?.()
+    else if (message.type === 'stop') player?.stop(message.id)
     else if (message.type === 'cue') {
-      if (!isReady) say({ type: 'failed', id: message.id })
-      else if (message.file) void playFile(message.id, message.file)
-      else playCode(message.id, message.code ?? '', message.seconds)
+      if (isReady && player) player.play(message)
+      else say({ type: 'failed', id: message.id })
     }
   }
 
@@ -308,13 +219,13 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     }
     opened.onmessage = ({ data }) => {
       lastHeard = Date.now()
-      receive(JSON.parse(data as string) as Message)
+      receive(JSON.parse(data as string) as ToPhone)
     }
     opened.onclose = ({ code }) => {
       if (socket !== opened) return
       socket = null
       isReady = false
-      for (const stop of [...playing.values()]) stop()
+      player?.stopAll()
       if (code === config.revokedCode) finish()
       else void retry()
     }
@@ -356,7 +267,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     socket = null
     isReady = false
     dead.close()
-    for (const stop of [...playing.values()]) stop()
+    player?.stopAll()
     void retry()
   }, CHECK_MS)
 

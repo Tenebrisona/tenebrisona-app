@@ -1,4 +1,5 @@
 import { AssetPlayer } from './AssetPlayer'
+import { roomTail, speedOf } from './asset-chain'
 import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
 import { between } from './sounds'
@@ -6,7 +7,8 @@ import type { SoundHandle } from './sounds'
 import { CUT_SECONDS, drawSting, playDrawnSting } from './sting'
 import type { DrawnSting } from './sting'
 import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
-import { connectedSeat, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
+import type { DrawnStinger } from './StingerPools'
+import { listenerOf, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { WhisperCue } from '../shared/types/whisper.types'
 
@@ -48,8 +50,18 @@ interface Whisper {
 
 /** The main process only sends short sounds: for any other file, the phone makes its own burst. */
 function cueOf({ file }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
-  const asset = file && StingerPools.assetOf(file.id)
-  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, volume: StingerPools.volumeOf(file.id) } : { kind: 'bout', bout, seconds }
+  if (!file) return { kind: 'bout', bout, seconds }
+  const playback = { volume: StingerPools.volumeOf(file.id), draw: file.draw }
+  const stingerId = StingerPools.appStingerOf(file.id)
+  if (stingerId) return { kind: 'app_stinger', stingerId, seconds, ...playback }
+  const asset = StingerPools.assetOf(file.id)
+  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, ...playback } : { kind: 'bout', bout, seconds }
+}
+
+/** How long the file is heard, with its speed and its echo. */
+function lengthOf({ id, clip, draw }: DrawnStinger): number {
+  const sound = StingerPools.soundOf(id)
+  return Math.min(MAX_STING_SECONDS, clip.duration / speedOf(sound, draw) + roomTail(sound))
 }
 
 const waitKey = (kind: BoutKind) => {
@@ -66,8 +78,8 @@ const waitKey = (kind: BoutKind) => {
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
  * deformation for when the sound returns. The pause of the session only stops its clock.
  *
- * With a phone connected, the stings of an investigator may go to it, alone or also to the
- * table. A private one that the phone does not play, or stops playing, is heard at the table
+ * With a phone connected, or a player at the virtual tabletop, the stings of an investigator may go
+ * to it, alone or also to the table. A private one that the phone does not play, or stops playing, is heard at the table
  * at once. The deformation of the soundtrack is always at the table.
  */
 class BoutSoundsClass {
@@ -96,7 +108,7 @@ class BoutSoundsClass {
       for (const whisper of [...this.whispers.values()]) {
         // Who has no seat any more was deleted: nobody hears it, at the table either
         if (state.status.state === 'on' && !state.status.seats.some((seat) => seat.investigatorId === whisper.investigatorId)) this.forget(whisper)
-        else if (!connectedSeat(state, whisper.investigatorId)) this.takeOver(whisper)
+        else if (!listenerOf(state, whisper.investigatorId)) this.takeOver(whisper)
       }
     })
   }
@@ -241,7 +253,7 @@ class BoutSoundsClass {
       return
     }
     whisper.cueId = cueId
-    const length = cue.kind === 'asset' ? sting.file!.clip.duration : seconds
+    const length = cue.kind === 'bout' || !sting.file ? seconds : lengthOf(sting.file)
     whisper.timer = setTimeout(() => {
       this.forget(whisper)
       // The clip was cut to this length, and the phone has the whole file

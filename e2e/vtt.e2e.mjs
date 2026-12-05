@@ -190,6 +190,44 @@ test('the script of the Foundry module pushes a roll and moves the Mythos Meter'
   foundry.close()
 })
 
+test('a character that is only in the tabletop is imported by the Keeper, and never alone', async () => {
+  const table = await connect(readToken())
+  await waitFor(async () => table.state(), 'the state')
+  const names = async () => (await session()).people.map(({ character_name }) => character_name)
+  const before = await names()
+  await table.send({
+    type: 'party.sync',
+    members: [
+      { externalId: 'Actor.irene', characterName: 'Irene Castro', sanity: 60 },
+      { externalId: 'Actor.lia', characterName: 'Lia Prado', sanity: 47, mythos: 6, playerName: 'Rui' },
+      { externalId: 'Actor.old', characterName: 'Harvey W.', sanity: 30 }
+    ]
+  })
+  assert.deepEqual(await names(), before)
+  await app.click('Preparo', '.session-modes')
+  await app.click('Investigadores')
+  const button = () => app.evaluate(() => [...document.querySelectorAll('.investigators-bar button')].find((node) => node.textContent.includes('Importar elenco'))?.textContent ?? null)
+  await waitFor(async () => (await button()) === 'Importar elenco do VTT (2)', 'the button')
+  await app.evaluate(() => [...document.querySelectorAll('.investigators-bar button')].find((node) => node.textContent.includes('Importar elenco')).click())
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.party-list li').length === 2), 'the list')
+  assert.deepEqual(await names(), before)
+  await app.evaluate(() => {
+    const select = document.querySelectorAll('.party-list select')[1]
+    const option = [...select.options].find(({ textContent }) => textContent.includes('Harvey Walters'))
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, option.value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+  await app.evaluate(() => document.querySelector('dialog .is-primary').click())
+  await waitFor(async () => (await names()).length === before.length + 1, 'the new investigator')
+  const { people } = await session()
+  const lia = people.find(({ character_name }) => character_name === 'Lia Prado')
+  assert.deepEqual([lia.sanity, lia.mind.mythos, lia.player_name, lia.external_id], [47, 6, 'Rui', 'Actor.lia'])
+  assert.equal(people.find(({ character_name }) => character_name === 'Harvey Walters').external_id, 'Actor.old')
+  await waitFor(async () => (await button()) === null, 'the button to leave')
+  table.socket.close()
+  await app.click('Ao Vivo', '.session-modes')
+})
+
 test('HTTP takes the same events', async () => {
   const post = (body, token = readToken()) => fetch(`http://127.0.0.1:${port}/api/v1/event`, {
     method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body)

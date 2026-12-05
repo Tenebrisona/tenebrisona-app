@@ -18,7 +18,7 @@ it('writes a module that Foundry VTT can load', () => {
   const manifest = readJson(folder, 'module.json') as { id: string; esmodules: string[]; languages: { path: string }[] }
   expect(manifest.id).toBe(VTT_MODULE_ID)
   for (const path of [...manifest.esmodules, ...manifest.languages.map(({ path }) => path)]) expect(existsSync(join(folder, path)), path).toBe(true)
-  expect(readdirSync(join(folder, 'scripts')).sort()).toEqual(['connection.mjs', 'logic.mjs', 'main.mjs'])
+  expect(readdirSync(join(folder, 'scripts')).sort()).toEqual(['connection.mjs', 'logic.mjs', 'main.mjs', 'player.mjs', 'whispers.mjs'])
 })
 
 it('takes the place of an older copy, and of nothing else', () => {

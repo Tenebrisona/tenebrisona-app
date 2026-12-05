@@ -1,6 +1,6 @@
 import { EXTERNAL_ID_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
-import type { VttIncomingEvent, VttTarget } from '../../../src/shared/types/vtt.types.js'
+import type { VttIncomingEvent, VttPartyMember, VttTarget } from '../../../src/shared/types/vtt.types.js'
 import { asBoolean, asInteger, asList, asOneOf, asRecord, asText } from './validate.js'
 
 const MAX_PARTY = 50
@@ -20,6 +20,16 @@ function asMember(value: unknown): Required<VttTarget> {
   }
 }
 
+function asPartyMember(value: unknown): VttPartyMember {
+  const { sanity, mythos, playerName } = asRecord(value, 'member')
+  return {
+    ...asMember(value),
+    ...(!isAbsent(sanity) && { sanity: asInteger(sanity, 'sanity', 0, MAX_POINTS) }),
+    ...(!isAbsent(mythos) && { mythos: asInteger(mythos, 'mythos', 0, MAX_POINTS) }),
+    ...(!isAbsent(playerName) && { playerName: asText(playerName, 'playerName', TITLE_MAX_LENGTH) })
+  }
+}
+
 function asTarget({ externalId, characterName }: Record<string, unknown>): VttTarget {
   if (isAbsent(externalId) && isAbsent(characterName)) throw new TypeError('externalId or characterName is required')
   return {
@@ -34,7 +44,7 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
   const type = asOneOf(data.type, 'type', EVENT_TYPES)
   switch (type) {
     case 'party.sync':
-      return { type, members: asList(data.members, 'members', MAX_PARTY).map(asMember) }
+      return { type, members: asList(data.members, 'members', MAX_PARTY).map(asPartyMember) }
     case 'investigator.upsert':
       return { type, ...asMember(data) }
     case 'sanity.loss':

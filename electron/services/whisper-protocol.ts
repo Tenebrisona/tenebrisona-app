@@ -2,12 +2,13 @@
  * What the app and the phone say to each other. A curious player can read it all, so the
  * sounds have neutral codes: the table of codes stays here, and never goes to the phone.
  */
+import type { AssetFilterType } from '../../src/shared/asset-sound.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
 import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
 
 /** `a1` to `a5` follow WHISPER_SYNTHS, `b1` to `b10` follow BOUT_KINDS, and `c1` is the test. */
-export function codeOf(cue: Exclude<WhisperCue, { kind: 'asset' }>): string {
+export function codeOf(cue: Exclude<WhisperCue, { kind: 'asset' | 'app_stinger' }>): string {
   switch (cue.kind) {
     case 'synth': return `a${WHISPER_SYNTHS.indexOf(cue.synth) + 1}`
     case 'bout': return `b${BOUT_KINDS.indexOf(cue.bout) + 1}`
@@ -15,11 +16,27 @@ export function codeOf(cue: Exclude<WhisperCue, { kind: 'asset' }>): string {
   }
 }
 
-export interface PhoneFile {
+/** What the app does to a file in this playback, with its draw already in the numbers. */
+export interface PhoneShape {
+  /** Also with what the filter and the side take from it. */
+  volume: number
+  playbackRate: number
+  filterType: AssetFilterType
+  filterHz: number
+  /** Of each filter in a row. */
+  filterQs: readonly number[]
+  pan: number
+  fadeInMs: number
+  fadeOutMs: number
+  room: number
+  vintage: number
+}
+
+export interface PhoneFile extends PhoneShape {
   ticket: string
   startMs: number
+  /** Null for the end of the file. */
   endMs: number | null
-  volume: number
 }
 
 export type ToPhone =
@@ -27,7 +44,8 @@ export type ToPhone =
   /** The page itself answers it: a page that the phone froze still has a live connection. */
   | { type: 'ping' }
   | { type: 'cue'; id: string; code: string; seconds?: number }
-  | { type: 'cue'; id: string; file: PhoneFile }
+  /** The code is for a phone that cannot read the file. */
+  | { type: 'cue'; id: string; file: PhoneFile; code?: string; seconds?: number }
   | { type: 'stop'; id: string }
 
 export type FromPhone =

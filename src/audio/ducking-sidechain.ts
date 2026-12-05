@@ -1,4 +1,4 @@
-import { rectifierCurve } from './voice-dsp'
+import { rectifierCurve } from './acoustic-dsp'
 import { DUCKING_REDUCTION_DB } from '../shared/types/settings.types'
 
 /** Inside the graph, a level is a signal: 0 is this floor or less, and 0.01 is one dB. */

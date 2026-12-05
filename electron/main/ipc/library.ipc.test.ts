@@ -12,6 +12,7 @@ const { handlers, connection } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
+  app: { getPath: () => '/no-user-data' },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))

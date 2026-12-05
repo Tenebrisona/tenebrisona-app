@@ -94,6 +94,7 @@ export function toChainParams(data: CustomVoiceData): ChainParams {
     echoDelay: data.echo_delay_ms / 1000,
     echoSpread: data.stereo_spread,
     reverbMix: data.reverb_mix,
+    radio: data.radio_mix,
     eqLowDb: data.eq_low_db,
     eqMidDb: data.eq_mid_db,
     eqHighDb: data.eq_high_db
@@ -150,9 +151,6 @@ export const newVoice = (taken: readonly string[]): CustomVoiceData => ({
 /** How loud the native voices come out, so that a copy of one is as loud as it. */
 const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -17, cultist: -17, shoggoth: -17, 'radio-1920': -15 }
 
-/** Whether a copy sounds the same: the controls have neither the band nor the noise of the radio. */
-export const isCopyExact = ({ params }: Voice): boolean => !params.radio
-
 /** What the Keeper says without any effect, as loud as this voice, to compare them. */
 export const cleanVoice = ({ id, custom }: Voice): Voice =>
   toVoice('clean', {
@@ -164,7 +162,7 @@ export const cleanVoice = ({ id, custom }: Voice): Voice =>
     output_gain: custom?.output_gain ?? 1
   })
 
-/** The same sound, now with every control. See isCopyExact. */
+/** The same sound, now with every control. */
 export function copyVoice({ id, name, params, custom }: Voice, taken: readonly string[]): CustomVoiceData {
   const copyName = freeName(t('voiceStudio.copyName', { name }), taken)
   if (custom) {
@@ -184,10 +182,11 @@ export function copyVoice({ id, name, params, custom }: Voice, taken: readonly s
     echo_delay_ms: params.echoDelay * 1000,
     echo_feedback: echoFeedback(params.reverbAmount),
     stereo_spread: params.echoSpread ?? 0,
+    radio_mix: params.radio ?? 0,
     eq_low_db: params.eqLowDb ?? 0,
     eq_mid_db: params.eqMidDb ?? 0,
     eq_high_db: params.eqHighDb ?? 0,
     target_lufs: NATIVE_LUFS[id] ?? NEUTRAL.target_lufs,
-    quick_knobs: ['pitch_semitones', 'echo_feedback', ...(hasBubbles ? ['bubble_rate' as const] : [])]
+    quick_knobs: ['pitch_semitones', 'echo_feedback', ...(hasBubbles ? ['bubble_rate' as const] : []), ...(params.radio ? ['radio_mix' as const] : [])]
   }
 }

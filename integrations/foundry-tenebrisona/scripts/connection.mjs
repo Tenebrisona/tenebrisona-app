@@ -6,8 +6,8 @@ const MAX_WAIT_MS = 30_000
 const BLOCKED_WAIT_MS = 61_000
 const ANSWER_MS = 5000
 
-/** `onStatus` receives 'connected', 'disconnected' or 'unauthorized'; the last one does not try again. */
-export function createConnection({ port, token, client, onState, onStatus, WebSocket = globalThis.WebSocket }) {
+/** `onStatus` receives 'connected', 'disconnected' or 'unauthorized'; the last one does not try again. `onWhisper` receives a sound for one player, or its stop. */
+export function createConnection({ port, token, client, onState, onStatus, onWhisper, WebSocket = globalThis.WebSocket }) {
   let socket = null
   let isConnected = false
   let isOver = false
@@ -34,7 +34,8 @@ export function createConnection({ port, token, client, onState, onStatus, WebSo
         onStatus('connected')
       }
       onState(message.state)
-    } else if (message.type === 'ack') settle(message.id)
+    } else if (message.type === 'whisper' || message.type === 'whisper.stop') onWhisper?.(message)
+    else if (message.type === 'ack') settle(message.id)
     else if (message.type === 'error') {
       if (message.id !== undefined) settle(message.id, message.message ?? message.error)
       else if (message.error === 'too_many_attempts') wait = BLOCKED_WAIT_MS
@@ -81,6 +82,12 @@ export function createConnection({ port, token, client, onState, onStatus, WebSo
         waiting.set(id, { resolve, reject, timer: setTimeout(() => settle(id, 'timeout'), ANSWER_MS) })
         socket.send(JSON.stringify({ ...event, id }))
       })
+    },
+    /** The bytes of a sound. Its ticket works once. */
+    async load(ticket) {
+      const response = await fetch(`http://127.0.0.1:${port}/api/v1/whisper/${ticket}`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+      if (!response.ok) throw new Error(`Tenebrisona: ${response.status}`)
+      return response.arrayBuffer()
     },
     close() {
       isOver = true

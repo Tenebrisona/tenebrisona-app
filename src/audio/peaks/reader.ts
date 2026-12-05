@@ -5,13 +5,16 @@ export interface ByteSource {
   read(start: number, end: number): Promise<Uint8Array>
 }
 
-/** Read from the file at a time. */
+/** Read from the file at a time, once the reading goes on in order. */
 export const WINDOW = 4 * 1024 * 1024
+/** Read after a jump, which may only want a few bytes. It doubles from there. */
+const FIRST_WINDOW = 64 * 1024
 
 export class Reader {
   private readonly source: ByteSource
   private window: Uint8Array = new Uint8Array(0)
   private windowStart = 0
+  private ahead = FIRST_WINDOW
   /** Furthest byte read so far, for the progress. */
   reached = 0
 
@@ -28,7 +31,9 @@ export class Reader {
     const end = Math.min(offset + length, this.size)
     if (offset >= end) return new Uint8Array(0)
     if (offset < this.windowStart || end > this.windowStart + this.window.length) {
-      this.window = await this.source.read(offset, Math.min(this.size, offset + Math.max(length, WINDOW)))
+      const isNext = offset >= this.windowStart && offset <= this.windowStart + this.window.length
+      this.ahead = isNext ? Math.min(WINDOW, this.ahead * 2) : FIRST_WINDOW
+      this.window = await this.source.read(offset, Math.min(this.size, offset + Math.max(length, this.ahead)))
       this.windowStart = offset
     }
     this.reached = Math.max(this.reached, end)

@@ -113,6 +113,8 @@ export const editor = {
   'shaping.crypt': 'Cripta Abafada',
   'shaping.hintEffect': 'Muda tudo abaixo, menos o lado e o jeito de disparar.',
   'shaping.hintLoop': 'Muda tudo abaixo, menos o lado.',
+  'shaping.room': 'Eco de pedra',
+  'shaping.vintage': 'Aparelho antigo',
   'shaping.panJitter': 'Variar o lado',
   'shaping.panUpTo': 'até {percent}',
   'card.title': 'Título',

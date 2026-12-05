@@ -29,6 +29,8 @@ function pitchText(sound: AssetSound): string {
   return tn('editor.semitones', Math.abs(pitch_semitones), { value: signed(pitch_semitones), speed })
 }
 
+const amountText = (value: number) => (value === 0 ? t('editor.noFade') : `${Math.round(value * 100)}%`)
+
 const sideJitterText = (value: number) =>
   value === 0 ? t('editor.noJitter') : t('editor.shaping.panUpTo', { percent: `${Math.round(value * 100)}%` })
 
@@ -101,6 +103,16 @@ export default function SoundShaping({ sound, isEffect, isPlaying, onListen, onC
           name="pan" label={t('editor.pan')} text={panText(sound.pan)}
           {...ASSET_SOUND_RANGES.pan} step={0.1} value={sound.pan} hasCenter
           onChange={(pan) => change({ pan })}
+        />
+        <Slider
+          name="room_mix" label={t('editor.shaping.room')} text={amountText(sound.room_mix)}
+          {...ASSET_SOUND_RANGES.room_mix} step={0.05} value={sound.room_mix}
+          onChange={(room_mix) => change({ room_mix })}
+        />
+        <Slider
+          name="vintage" label={t('editor.shaping.vintage')} text={amountText(sound.vintage)}
+          {...ASSET_SOUND_RANGES.vintage} step={0.05} value={sound.vintage}
+          onChange={(vintage) => change({ vintage })}
         />
 
         <div className="sound-shaping-choice" role="group" aria-labelledby={`${id}-filter`}>

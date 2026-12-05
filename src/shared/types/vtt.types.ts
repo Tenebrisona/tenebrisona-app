@@ -31,9 +31,17 @@ export interface VttTarget {
   characterName?: string
 }
 
+/** A character of a player, as the sheet of the tabletop has it. What it does not tell is absent. */
+export interface VttPartyMember extends Required<VttTarget> {
+  sanity?: number
+  /** The Cthulhu Mythos skill. */
+  mythos?: number
+  playerName?: string
+}
+
 export type VttIncomingEvent =
-  /** Only pairs who is already in the investigation. */
-  | { type: 'party.sync'; members: Required<VttTarget>[] }
+  /** Only pairs who is already in the investigation. The Keeper may then import the others. */
+  | { type: 'party.sync'; members: VttPartyMember[] }
   | ({ type: 'investigator.upsert' } & Required<VttTarget>)
   | ({ type: 'sanity.loss'; points: number } & VttTarget)
   | ({ type: 'sanity.gain'; points: number } & VttTarget)

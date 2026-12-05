@@ -6,11 +6,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { setLocale } from '../../src/shared/i18n/index.js'
+import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
-import type { LanAddress, WhisperLoss, WhisperReceipt, WhisperServerStatus } from '../../src/shared/types/whisper.types.js'
+import type { LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRoomStatus } from '../../src/shared/types/whisper.types.js'
 import { createWhisperLan } from './whisper-lan.service.js'
-import type { WhisperLan, WhisperSound } from './whisper-lan.service.js'
+import type { WhisperLan } from './whisper-lan.service.js'
+import type { PhoneFile } from './whisper-protocol.js'
+import type { FileCue, WhisperSound } from './whisper-sound.js'
 
 const folder = mkdtempSync(join(tmpdir(), 'tenebrisona-whispers-'))
 const filePath = join(folder, 'The Secret Cellar.ogg')
@@ -20,11 +23,11 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }))
 let room: WhisperLan
 let people: { id: number; character_name: string }[]
 let addresses: LanAddress[]
-let sounds: Map<number, WhisperSound>
+let sounds: Map<number | string, WhisperSound>
 let time: number
 const BEAT_MS = 100
 const losses: WhisperLoss[] = []
-const statuses: WhisperServerStatus[] = []
+const statuses: WhisperRoomStatus[] = []
 
 beforeEach(async () => {
   losses.length = 0
@@ -32,9 +35,9 @@ beforeEach(async () => {
   time = 1_000_000
   people = [{ id: 1, character_name: 'Harvey <b>Walters</b>' }, { id: 2, character_name: 'Ærinne' }]
   addresses = [{ address: '127.0.0.1', name: 'Wi-Fi' }, { address: '127.0.0.2', name: 'Ethernet' }]
-  sounds = new Map([[7, { filePath, startMs: 100, endMs: 900, volume: 0.5 }]])
+  sounds = new Map([[7, { filePath, startMs: 100, endMs: 900, volume: 0.5, sound: DEFAULT_ASSET_SOUND }]])
   room = createWhisperLan({
-    readInvestigators: () => people, findSound: (id) => sounds.get(id) ?? null, defaultRouting: () => 'private',
+    readInvestigators: () => people, findSound: (cue: FileCue) => sounds.get(cue.kind === 'asset' ? cue.assetId : cue.stingerId) ?? null, defaultRouting: () => 'private',
     onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), listAddresses: () => addresses, now: () => time, beatMs: BEAT_MS
   })
   await room.open(5, 0)
@@ -64,7 +67,7 @@ function get(path: string, headers: Record<string, string> = {}, method = 'GET')
   })
 }
 
-type Received = { type: string; id: string; code?: string; seconds?: number; name?: string; file?: { ticket: string } }
+type Received = { type: string; id: string; code?: string; seconds?: number; name?: string; file?: PhoneFile }
 /** The client of Node takes no headers in its types, but accepts them. */
 function openSocket(url: string, origin = new URL(url).origin.replace('ws:', 'http:')): WebSocket {
   return new (WebSocket as unknown as new (url: string, options: object) => WebSocket)(url, { headers: { Origin: origin } })
@@ -312,6 +315,28 @@ describe('cues', () => {
     expect(losses).toHaveLength(1)
   })
 
+  it('are told as playing from the first answer until the last end', async () => {
+    const phone = await connectPhone(1)
+    const isPlaying = () => seatOf(1).isPlaying
+    const receipt = room.send(1, { kind: 'synth', synth: 'steps' })
+    const cue = await phone.cue()
+    expect(isPlaying()).toBe(false)
+    phone.say({ type: 'ack', id: cue.id })
+    await receipt
+    expect(isPlaying()).toBe(true)
+    expect(statuses.at(-1)!.seats.map((seat) => seat.isPlaying)).toEqual([true, false])
+    phone.say({ type: 'ended', id: cue.id })
+    await vi.waitFor(() => expect(isPlaying()).toBe(false))
+
+    phone.messages.length = 0
+    const second = room.send(1, { kind: 'synth', synth: 'steps' })
+    phone.say({ type: 'ack', id: (await phone.cue()).id })
+    await second
+    expect(isPlaying()).toBe(true)
+    room.stop(1)
+    expect(statuses.at(-1)!.seats[0].isPlaying).toBe(false)
+  })
+
   it('are not lost after they end, nor when the Keeper stops them', async () => {
     const { socket, messages, say } = await connectPhone(1, { answer: 'ack' })
     const ended = await room.send(1, { kind: 'test' })
@@ -339,7 +364,11 @@ describe('files', () => {
 
   it('go with a ticket that works once, and never tell the name nor the folder', async () => {
     const { phone, receipt, cue, ticket } = await sendFile()
-    expect(cue.file).toEqual({ ticket, startMs: 100, endMs: 900, volume: 0.5 })
+    expect(cue.file).toEqual({
+      ticket, startMs: 100, endMs: 900, volume: 0.5, playbackRate: 1, filterType: 'off', filterHz: 1000, filterQs: [], pan: 0, fadeInMs: 0, fadeOutMs: 0, room: 0, vintage: 0
+    })
+    // Only a sting of the app has something else to play in its place
+    expect(cue.code).toBeUndefined()
     expect(JSON.stringify(phone.messages) + Buffer.from(ticket.split('.')[0], 'base64url').toString()).not.toContain('Cellar')
     const { status, headers, body } = await media(ticket, 1)
     expect([status, body]).toEqual([200, 'sound of the file'])
@@ -353,8 +382,7 @@ describe('files', () => {
   it('refuse a ticket of another seat, changed or expired', async () => {
     const { ticket } = await sendFile()
     const [content, signature] = ticket.split('.')
-    const changed = Buffer.from(Buffer.from(content, 'base64url').toString().replace(',7,', ',8,')).toString('base64url')
-    sounds.set(8, sounds.get(7)!)
+    const changed = Buffer.from(Buffer.from(content, 'base64url').toString().replace(',1,', ',2,')).toString('base64url')
     expect((await media(ticket, 2)).status).toBe(404)
     expect((await get(`/whisper-media/${ticket}`)).status).toBe(404)
     for (const other of [`${changed}.${signature}`, `${content}.${signature.slice(1)}`, `${content}.`, content, `${ticket}.x`]) {
@@ -364,6 +392,50 @@ describe('files', () => {
     expect((await media(ticket, 1)).status).toBe(404)
     time -= 1
     expect((await media(ticket, 1)).status).toBe(200)
+  })
+
+  it('take everything that the app does to the sound, with the draw already in the numbers', async () => {
+    sounds.set(7, {
+      filePath, startMs: 0, endMs: null, volume: 0.5,
+      sound: {
+        ...DEFAULT_ASSET_SOUND, pitch_semitones: 12, pitch_jitter_cents: 100, volume_jitter_db: 6, pan: 0.5, pan_jitter: 0.5, filter_type: 'bandpass', filter_hz: 1200,
+        fade_in_ms: 50, fade_out_ms: 400, room_mix: 0.3, vintage: 0.6
+      }
+    })
+    const phone = await connectPhone(1, { answer: 'ack' })
+    const sent = async (draw: object, volume?: number) => {
+      phone.messages.length = 0
+      await room.send(1, { kind: 'asset', assetId: 7, draw: { pitch: 0, volume: 0, pan: 0, ...draw }, ...(volume !== undefined && { volume }) })
+      return (await phone.cue()).file!
+    }
+    const high = await sent({ pitch: 1, volume: -1, pan: 1 })
+    expect(high).toMatchObject({
+      playbackRate: expect.closeTo(2 ** (13 / 12)), pan: 1, filterType: 'bandpass', filterHz: 1200, filterQs: [0.9, 0.9],
+      fadeInMs: 50, fadeOutMs: 400, room: 0.3, vintage: 0.6, startMs: 0, endMs: null
+    })
+    // Twice for the filter, and a little less for the side
+    expect(high.volume).toBeCloseTo(0.5 * 10 ** (-6 / 20) * 2 * 2 ** -0.25)
+    expect((await sent({ pan: -1 })).pan).toBe(0)
+    // The volume of a pool takes the place of the one of the library
+    expect((await sent({ pan: -1 }, 0.2)).volume).toBeCloseTo(0.4)
+  })
+
+  it('of the app go with the burst that a phone plays when it cannot read them', async () => {
+    const sting: WhisperCue = { kind: 'app_stinger', stingerId: 'phobia_02', seconds: 8, volume: 0.7, draw: { pitch: 1, volume: 1, pan: 1 } }
+    const phone = await connectPhone(1, { answer: 'ack' })
+    // This copy of the app came without the recordings
+    await room.send(1, sting)
+    const { code, seconds, file } = await phone.cue()
+    expect([code, seconds, file]).toEqual(['b9', 8, undefined])
+
+    sounds.set('phobia_02', { filePath, startMs: 0, endMs: null, volume: 1, sound: DEFAULT_ASSET_SOUND })
+    phone.messages.length = 0
+    await room.send(1, sting)
+    const cue = await phone.cue()
+    expect(cue).toMatchObject({ code: 'b9', seconds: 8, file: { volume: 0.7, playbackRate: 1, pan: 0 } })
+    expect(JSON.stringify(phone.messages)).not.toContain('phobia')
+    expect((await media(cue.file!.ticket, 1)).body).toBe('sound of the file')
+    expect((await media(cue.file!.ticket, 1)).status).toBe(404)
   })
 
   it('end with the cue, with the seat and with the room', async () => {
@@ -383,11 +455,11 @@ describe('files', () => {
   it('stay at the table when they are not there, or are too big', async () => {
     const { messages } = await connectPhone(1)
     expect(await room.send(1, { kind: 'asset', assetId: 99 })).toEqual({ cueId: null })
-    sounds.set(99, { filePath: join(folder, 'gone.ogg'), startMs: 0, endMs: null, volume: 1 })
+    sounds.set(99, { filePath: join(folder, 'gone.ogg'), startMs: 0, endMs: null, volume: 1, sound: DEFAULT_ASSET_SOUND })
     expect(await room.send(1, { kind: 'asset', assetId: 99 })).toEqual({ cueId: null })
     const big = join(folder, 'big.wav')
     writeFileSync(big, Buffer.alloc(30 * 1024 * 1024 + 1))
-    sounds.set(99, { filePath: big, startMs: 0, endMs: null, volume: 1 })
+    sounds.set(99, { filePath: big, startMs: 0, endMs: null, volume: 1, sound: DEFAULT_ASSET_SOUND })
     expect(await room.send(1, { kind: 'asset', assetId: 99 })).toEqual({ cueId: null })
     expect(messages.map(({ type }) => type)).toEqual(['name'])
   })

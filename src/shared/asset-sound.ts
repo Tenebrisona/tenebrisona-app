@@ -17,6 +17,10 @@ export interface AssetSound {
   filter_hz: number
   /** From -1 (left) to 1 (right). */
   pan: number
+  /** How far it is inside a room of stone, from 0 to 1. */
+  room_mix: number
+  /** From 0 to 1: the valve, the uneven turntable and the noise of a machine of the 1920s. The noise is only there with the sound. */
+  vintage: number
   /** The four below are only for effects. Each shot is up to this far from the original, either way. */
   pitch_jitter_cents: number
   volume_jitter_db: number
@@ -28,7 +32,7 @@ export interface AssetSound {
 }
 
 export const DEFAULT_ASSET_SOUND: Readonly<AssetSound> = {
-  fade_in_ms: 0, fade_out_ms: 0, pitch_semitones: 0, filter_type: 'off', filter_hz: 1000, pan: 0,
+  fade_in_ms: 0, fade_out_ms: 0, pitch_semitones: 0, filter_type: 'off', filter_hz: 1000, pan: 0, room_mix: 0, vintage: 0,
   pitch_jitter_cents: 0, volume_jitter_db: 0, pan_jitter: 0, retrigger_mode: 'overlap', duck_ambient: 1
 }
 
@@ -39,6 +43,8 @@ export const ASSET_SOUND_RANGES = {
   pitch_semitones: { min: -12, max: 12 },
   filter_hz: { min: 80, max: 16_000 },
   pan: { min: -1, max: 1 },
+  room_mix: { min: 0, max: 1 },
+  vintage: { min: 0, max: 1 },
   pitch_jitter_cents: { min: 0, max: 300 },
   volume_jitter_db: { min: 0, max: 12 },
   pan_jitter: { min: 0, max: 1 }

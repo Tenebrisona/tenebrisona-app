@@ -1,9 +1,13 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request as httpRequest } from 'node:http'
 import type { IncomingHttpHeaders } from 'node:http'
 import { connect } from 'node:net'
 import type { AddressInfo } from 'node:net'
-import { networkInterfaces } from 'node:os'
+import { networkInterfaces, tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
+import type { WhisperLoss } from '../../src/shared/types/whisper.types.js'
 import type { VttBridgeStatus, VttIncomingEvent, VttStateSnapshot } from '../../src/shared/types/vtt.types.js'
 import { parseVttEvent } from '../main/ipc/vtt-event.js'
 import { createVttBridge, isAllowedOrigin } from './vtt-bridge.service.js'
@@ -308,4 +312,162 @@ it('leaves room for the tabletop when somebody opens many connections without th
   })
   expect(status).toBe(101)
   idle.forEach(({ socket }) => socket.close())
+})
+
+describe('whispers to who plays by the tabletop', () => {
+  let folder: string
+  let filePath: string
+  const lost: WhisperLoss[] = []
+  const onWhispers = vi.fn()
+  const investigator = (id: number, externalId: string | null) =>
+    ({ id, externalId, characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' as const })
+  const session = (...investigators: VttStateSnapshot['investigators']) => bridge.publish({ ...SNAPSHOT, investigators })
+
+  beforeEach(async () => {
+    await bridge.stop()
+    lost.length = 0
+    onWhispers.mockClear()
+    folder = mkdtempSync(join(tmpdir(), 'tenebrisona-whispers-'))
+    filePath = join(folder, 'Scream in the cellar.ogg')
+    writeFileSync(filePath, 'the sound')
+    bridge = createVttBridge({
+      parseEvent: parseVttEvent, onEvent: () => {}, onStatus: () => {}, onWhispers, onWhisperLost: (loss) => lost.push(loss), now: () => time,
+      findSound: () => ({ filePath, startMs: 100, endMs: null, volume: 0.5, sound: { ...DEFAULT_ASSET_SOUND, pan: 0.5 } })
+    })
+    port = (await bridge.start(0, TOKEN)).port
+    session(investigator(1, 'Actor.a'), investigator(2, 'Actor.b'), investigator(3, null))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  const say = async (tabletop: Tabletop, message: object) => {
+    const id = Math.random()
+    tabletop.socket.send(JSON.stringify({ ...message, id }))
+    return vi.waitFor(() => {
+      const answer = tabletop.messages.find((message) => message.id === id)
+      expect(answer).toBeDefined()
+      return answer!
+    })
+  }
+  const listening = async (...externalIds: string[]) => {
+    const tabletop = await connected()
+    await say(tabletop, { type: 'whisper.presence', externalIds })
+    return tabletop
+  }
+  const next = (tabletop: Tabletop, type: string) => vi.waitFor(() => {
+    const found = tabletop.messages.findLast((message) => message.type === type)
+    expect(found).toBeDefined()
+    return found as { id: string; file?: { ticket: string } }
+  })
+  const media = (ticket: string, headers: Record<string, string> = auth) => send(`/api/v1/whisper/${ticket}`, { method: 'GET', headers })
+
+  it('knows who listens, only among the actors of the session', async () => {
+    expect(bridge.whispers.listeners()).toEqual([])
+    const tabletop = await listening('Actor.a', 'Actor.stranger')
+    expect(bridge.whispers.listeners()).toEqual([{ investigatorId: 1, isPlaying: false }])
+    expect(onWhispers).toHaveBeenCalledTimes(1)
+    expect(await bridge.whispers.send(2, { kind: 'test' })).toEqual({ cueId: null })
+    expect(await bridge.whispers.send(3, { kind: 'test' })).toEqual({ cueId: null })
+    tabletop.socket.close()
+    await vi.waitFor(() => expect(bridge.whispers.listeners()).toEqual([]))
+  })
+
+  it('sends a neutral code, and follows it until the end', async () => {
+    const tabletop = await listening('Actor.a')
+    const receipt = bridge.whispers.send(1, { kind: 'synth', synth: 'heartbeat' })
+    const cue = await next(tabletop, 'whisper')
+    expect(cue).toEqual({ type: 'whisper', id: expect.any(String), externalId: 'Actor.a', code: 'a4' })
+    await say(tabletop, { type: 'whisper.ack', cueId: cue.id })
+    expect(await receipt).toEqual({ cueId: cue.id })
+    expect(bridge.whispers.listeners()).toEqual([{ investigatorId: 1, isPlaying: true }])
+    await say(tabletop, { type: 'whisper.ended', cueId: cue.id })
+    expect(bridge.whispers.listeners()).toEqual([{ investigatorId: 1, isPlaying: false }])
+    expect(lost).toEqual([])
+  })
+
+  it('gives the file by a ticket that works once, only with the token, and without its title', async () => {
+    const tabletop = await listening('Actor.a')
+    const receipt = bridge.whispers.send(1, { kind: 'asset', assetId: 9, draw: { pitch: 0, volume: 0, pan: 0 } })
+    const cue = await next(tabletop, 'whisper')
+    expect(cue.file).toMatchObject({ startMs: 100, endMs: null, pan: 0.5, playbackRate: 1 })
+    expect(JSON.stringify(tabletop.messages)).not.toContain('cellar')
+    const { ticket } = cue.file!
+    expect((await media(ticket, {})).status).toBe(401)
+    expect((await media(ticket, { ...auth, Host: 'evil.example' })).status).toBe(403)
+    expect((await send(`/api/v1/whisper/${ticket}`, { headers: auth })).status).toBe(405)
+    expect(await media(ticket, { ...auth, Origin: 'http://localhost:30000' })).toMatchObject({
+      status: 200, body: 'the sound', headers: { 'access-control-allow-origin': 'http://localhost:30000', 'cache-control': 'no-store' }
+    })
+    expect((await media(ticket)).status).toBe(404)
+    expect((await media('../event')).status).toBe(404)
+    bridge.whispers.stop(1)
+    expect(await receipt).toEqual({ cueId: null, wasStopped: true })
+    expect((await next(tabletop, 'whisper.stop')).id).toBe(cue.id)
+  })
+
+  it('closes the ticket with its sound, and after half a minute', async () => {
+    const tabletop = await listening('Actor.a')
+    void bridge.whispers.send(1, { kind: 'asset', assetId: 9 })
+    const { file } = await next(tabletop, 'whisper')
+    bridge.whispers.stop(1)
+    expect((await media(file!.ticket)).status).toBe(404)
+    tabletop.messages.length = 0
+    void bridge.whispers.send(1, { kind: 'asset', assetId: 9 })
+    const second = await next(tabletop, 'whisper')
+    time += 30_000
+    expect((await media(second.file!.ticket)).status).toBe(404)
+    bridge.whispers.stop(1)
+  })
+
+  it('tells when a sound that was heard is lost, and not when it never was', async () => {
+    const tabletop = await listening('Actor.a', 'Actor.b')
+    const refused = bridge.whispers.send(1, { kind: 'test' })
+    await say(tabletop, { type: 'whisper.failed', cueId: (await next(tabletop, 'whisper')).id })
+    expect(await refused).toEqual({ cueId: null })
+    expect(lost).toEqual([])
+
+    const play = async (id: number) => {
+      tabletop.messages.length = 0
+      const receipt = bridge.whispers.send(id, { kind: 'test' })
+      await say(tabletop, { type: 'whisper.ack', cueId: (await next(tabletop, 'whisper')).id })
+      return (await receipt).cueId!
+    }
+    // The player left; then the actor is of nobody; then the browser of the Keeper is gone
+    const first = await play(1)
+    await say(tabletop, { type: 'whisper.presence', externalIds: ['Actor.b'] })
+    expect(lost).toEqual([{ investigatorId: 1, cueId: first }])
+    const second = await play(2)
+    session(investigator(2, null))
+    expect(lost[1]).toEqual({ investigatorId: 2, cueId: second })
+    session(investigator(2, 'Actor.b'))
+    const third = await play(2)
+    tabletop.socket.close()
+    await vi.waitFor(() => expect(lost[2]).toEqual({ investigatorId: 2, cueId: third }))
+  })
+
+  it('gives up on who never answers', async () => {
+    await listening('Actor.a')
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] })
+    const receipt = bridge.whispers.send(1, { kind: 'test' })
+    vi.advanceTimersByTime(2500)
+    expect(await receipt).toEqual({ cueId: null })
+  })
+
+  it('refuses what the module does not say, and what is about the sound of another tabletop', async () => {
+    const tabletop = await listening('Actor.a')
+    for (const wrong of [
+      { type: 'whisper.presence' }, { type: 'whisper.presence', externalIds: [7] }, { type: 'whisper.presence', externalIds: [''] },
+      { type: 'whisper.presence', externalIds: Array.from({ length: 101 }, () => 'a') }, { type: 'whisper.ack' }, { type: 'whisper.other', cueId: 'a' }
+    ]) expect((await say(tabletop, wrong)).error).toBe('invalid_event')
+    const receipt = bridge.whispers.send(1, { kind: 'test' })
+    const { id } = await next(tabletop, 'whisper')
+    const other = await connected()
+    expect((await say(other, { type: 'whisper.ack', cueId: id })).type).toBe('ack')
+    expect(bridge.whispers.listeners()).toEqual([{ investigatorId: 1, isPlaying: false }])
+    expect((await post({ type: 'whisper.presence', externalIds: ['Actor.b'] })).status).toBe(400)
+    bridge.whispers.stop(1)
+    await receipt
+  })
 })

@@ -1,3 +1,4 @@
+import { decodeSeekIndex, encodeSeekIndex } from '../../shared/seek-index'
 import { decodeTrack } from './decode'
 import { openTrack } from './open-track'
 import { PeakBuckets } from './peak-buckets'
@@ -21,12 +22,7 @@ let resume = () => {}
 const post = (reply: WorkerReply, transfer: Transferable[] = []) => self.postMessage(reply, { transfer })
 
 /** The protocol of the app answers ranges, so the file is never whole in memory. */
-async function assetSource(url: string): Promise<ByteSource> {
-  const abort = new AbortController()
-  const response = await fetch(url, { signal: abort.signal })
-  if (!response.ok) throw new Error(`The file is not available (${response.status})`)
-  const size = Number(response.headers.get('Content-Length'))
-  abort.abort()
+function assetSource(url: string, size: number): ByteSource {
   return {
     size,
     async read(start, end) {
@@ -37,10 +33,15 @@ async function assetSource(url: string): Promise<ByteSource> {
   }
 }
 
-async function open(url: string): Promise<void> {
-  track = await openTrack(await assetSource(url), (progress) => post({ type: 'reading', progress }))
-  const { duration, sampleRate, stretch } = track
-  post({ type: 'opened', duration, sampleRate, hasStretches: stretch !== undefined })
+async function open({ url, seekIndexUrl }: Extract<WorkerRequest, { type: 'open' }>): Promise<void> {
+  const response = await fetch(seekIndexUrl)
+  const known = response.ok ? decodeSeekIndex(await response.arrayBuffer()) : null
+  if (!known) throw new Error(`The file is not available (${response.status})`)
+  const { stamp, index } = known
+  track = await openTrack(assetSource(url, stamp.fileSize), (progress) => post({ type: 'reading', progress }), index)
+  const { duration, sampleRate, stretch, seekIndex } = track
+  const newIndex = seekIndex && seekIndex !== index ? encodeSeekIndex(stamp, seekIndex) : null
+  post({ type: 'opened', duration, sampleRate, hasStretches: stretch !== undefined, newIndex }, newIndex ? [newIndex] : [])
 }
 
 async function peaks(count: number): Promise<void> {
@@ -131,7 +132,7 @@ async function play(id: number, from: number, end: number): Promise<void> {
 
 self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
   const fail = (error: unknown) => post({ type: 'failed', request: data.type, message: String(error) })
-  if (data.type === 'open') open(data.url).catch(fail)
+  if (data.type === 'open') open(data).catch(fail)
   else if (data.type === 'peaks') peaks(data.count).catch(fail)
   else if (data.type === 'stretch') stretch(data.id, data.from, data.to).catch(fail)
   else if (data.type === 'play') {
