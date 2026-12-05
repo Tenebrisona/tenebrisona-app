@@ -90,6 +90,7 @@ O Liber Azathoth atua como grimório auditivo e repositório central da aplicaç
 * **Fila de Efeitos (Sequenciador de Cenas):** Crie macros narrativas. Em vez de clicar freneticamente, prepare um bloco como: *\[Silêncio 2s\] → \[Porta Rangendo\] → \[Passos\] → \[Batida na Madeira\]*. Durante a cena, aperte apenas um botão e deixe o app fazer a coreografia sonora enquanto você narra o momento.
 
 * **Cenas Contínuas:** A atmosfera de um lugar em um botão: camadas de ambiente, música, nível do Mythos e golpes sorteados de vez em quando. Fica até o Guardião encerrar ou ir para outra cena, com transição suave. O volume de cada camada vale só na cena.
+* **Transições Musicais:** Uma música dá lugar a outra no compasso, sem buraco nem salto de volume, e um véu separa os tons que não combinam. No Preparo, a playlist mostra como as faixas se encontram, ordena-as por harmonia e guarda o tempo da transição. "Parar tudo" e o Vácuo nunca esperam o compasso.
 * **Repertório da Sessão:** No Preparo, o Guardião escolhe os sons, as cenas, as playlists, as vozes e os investigadores da noite; o Ao Vivo mostra só isso.
 
 ### Detalhamento

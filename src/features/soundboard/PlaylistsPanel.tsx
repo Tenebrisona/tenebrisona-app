@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { PiCopyFill, PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiWarningFill, PiXBold } from 'react-icons/pi'
+import { PiArrowsDownUpBold, PiCloudFill, PiCopyFill, PiLinkBold, PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiWarningFill, PiXBold } from 'react-icons/pi'
+import { classifyHarmonicBridge } from '../../audio/music-transition-plan'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import type { Asset, Playlist } from '../../shared/types/investigation.types'
-import { harmonyLabel } from '../../shared/harmony'
+import { harmonyLabel, heardHarmony, relateKeys, sortPlaylistHarmonically } from '../../shared/harmony'
 import { formatDuration } from '../../shared/format-time'
 import { missingFileMessage } from '../../shared/missing-file'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
@@ -138,7 +139,7 @@ function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow,
   useLocale()
   const assets = useAudioStore((s) => s.assets)
   const library = useMemo(() => selectLibrary(assets), [assets])
-  const { addItem, removeItem, moveItem } = usePlaylistsStore()
+  const { addItem, removeItem, moveItem, reorderItems } = usePlaylistsStore()
   const { playback } = usePlaylistState()
   const [isPicking, setIsPicking] = useState(false)
   const { id, name, mode } = playlist
@@ -147,6 +148,26 @@ function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow,
   const measured = tracks.filter(({ asset }) => asset.duration_ms !== null)
   const total = measured.reduce((sum, { asset }) => sum + playedMs(asset), 0)
   const card = useRef<HTMLLIElement>(null)
+  const [sortedOrder, setSortedOrder] = useState('')
+  const order = playlist.items.map((item) => item.id).join()
+  // Null when there is too little to sort by. What is not in the library keeps its place
+  const harmonicOrder = useMemo(() => {
+    const { tracks } = toPlayable(playlist, assets)
+    const known = tracks.filter(({ asset }) => asset.type === 'music' && (asset.key !== null || asset.bpm !== null))
+    if (known.length < 3) return null
+    const present = new Set(tracks.map(({ itemId }) => itemId))
+    const sorted = sortPlaylistHarmonically(tracks).values()
+    return playlist.items.map((item) => (present.has(item.id) ? sorted.next().value!.itemId : item.id))
+  }, [playlist, assets])
+  const isSorted = harmonicOrder?.join() === order
+
+  const sortTracks = (itemIds: number[]) => {
+    void onChange(reorderItems(id, itemIds).then(() => setSortedOrder(itemIds.join())))
+    // The button turns off under the focus, which goes to the next one
+    setTimeout(() => {
+      if (document.activeElement === document.body) card.current?.querySelector<HTMLButtonElement>('.deck-add')?.focus()
+    })
+  }
 
   const removeTrack = async (itemId: number, index: number) => {
     await onChange(removeItem(id, itemId))
@@ -199,10 +220,19 @@ function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow,
                 <button type="button" className="deck-remove is-icon" aria-label={t('sounds.removeNamed', { name: label })} onClick={() => void removeTrack(itemId, index)}>
                   <PiXBold aria-hidden="true" />
                 </button>
+                {playlist.crossfade_ms > 0 && index < tracks.length - 1 && <HarmonyLink from={asset} to={tracks[index + 1].asset} />}
               </li>
             )
           })}
         </ol>
+      )}
+      {harmonicOrder && (
+        <div className="deck-sort">
+          <button type="button" disabled={isSorted} title={isSorted ? t('sounds.alreadySorted') : undefined} onClick={() => sortTracks(harmonicOrder)}>
+            <PiArrowsDownUpBold aria-hidden="true" />{t('sounds.sortByHarmony')}<span className="visually-hidden"> {t('sounds.inNamed', { name })}</span>
+          </button>
+          <span className="hint" role="status">{sortedOrder === order ? t('sounds.sorted') : ''}</span>
+        </div>
       )}
       {library.length === 0 ? (
         <p className="hint">{t('sounds.importToBuild')}</p>
@@ -244,6 +274,25 @@ function PlaylistCard({ playlist, index: place, count, onChange, onMove, onShow,
         />
       )}
     </li>
+  )
+}
+
+/** How the engine will take one music into the next, when the keys of both are known. */
+function HarmonyLink({ from, to }: { from: Asset; to: Asset }) {
+  if (from.type !== 'music' || to.type !== 'music' || !from.key || !to.key) return null
+  const [out, into] = [heardHarmony(from), heardHarmony(to)]
+  const relation = relateKeys(out.key!, into.key!)
+  const isVeil = classifyHarmonicBridge(out, into) === 'shadow_veil'
+  const label = isVeil || !relation ? t('sounds.shadowBridge') : t(`sounds.link_${relation}`)
+  const why = isVeil ? t(relation ? 'sounds.veilTempoHint' : 'sounds.veilKeyHint') : t('sounds.harmonicHint')
+  // A pitched tempo has no round number
+  const heard = ({ bpm, key }: typeof out) => harmonyLabel({ key, bpm: bpm === null ? null : Math.round(bpm * 10) / 10 })
+  return (
+    <span className="deck-link" title={`${why} ${t('sounds.linkKeys', { from: heard(out), to: heard(into) })}`}>
+      {isVeil ? <PiCloudFill aria-hidden="true" /> : <PiLinkBold aria-hidden="true" />}
+      <span className="visually-hidden">{t('sounds.toNextTrack')} </span>
+      {label}
+    </span>
   )
 }
 

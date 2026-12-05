@@ -19,7 +19,8 @@ interface PlaylistsState {
   swap: (id: number, otherId: number) => Promise<void>
   addItem: (playlistId: number, assetId: number) => Promise<void>
   removeItem: (playlistId: number, itemId: number) => Promise<void>
-  /** Changes the order at once, and takes it back if it could not be saved. */
+  /** These two change the order at once, and take it back if it could not be saved. `itemIds` has every item. */
+  reorderItems: (playlistId: number, itemIds: number[]) => Promise<void>
   moveItem: (playlistId: number, itemId: number, step: -1 | 1) => Promise<void>
 }
 
@@ -126,17 +127,22 @@ export const usePlaylistsStore = create<PlaylistsState>((set, get) => {
       change(playlistId, (playlist) => ({ ...playlist, items: playlist.items.filter(({ id }) => id !== itemId) }))
     },
 
-    moveItem: async (playlistId, itemId, step) => {
+    reorderItems: async (playlistId, itemIds) => {
       const previous = get().playlists.find(({ id }) => id === playlistId)?.items ?? []
-      const items = swapWithNeighbour(previous, previous.findIndex(({ id }) => id === itemId), step)
-      if (!items) return
+      const items = itemIds.flatMap((itemId) => previous.filter(({ id }) => id === itemId))
       change(playlistId, (playlist) => ({ ...playlist, items: items.map((item, position) => ({ ...item, position })) }))
       try {
-        await window.api.reorderPlaylist(playlistId, items.map(({ id }) => id))
+        await window.api.reorderPlaylist(playlistId, itemIds)
       } catch (error) {
         change(playlistId, (playlist) => ({ ...playlist, items: previous }))
         throw error
       }
+    },
+
+    moveItem: async (playlistId, itemId, step) => {
+      const previous = get().playlists.find(({ id }) => id === playlistId)?.items ?? []
+      const items = swapWithNeighbour(previous, previous.findIndex(({ id }) => id === itemId), step)
+      if (items) await get().reorderItems(playlistId, items.map(({ id }) => id))
     }
   }
 })

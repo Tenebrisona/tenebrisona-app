@@ -8,17 +8,19 @@ import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 
 /** Joins the items with the library. Sounds that are no longer there are left out. */
-export function toPlayable({ id, name, mode, items }: Playlist, assets: Asset[]): PlayablePlaylist {
+export function toPlayable({ id, name, mode, crossfade_ms, items }: Playlist, assets: Asset[]): PlayablePlaylist {
   const tracks = items.flatMap((item) => {
     const asset = assets.find((asset) => asset.id === item.asset_id)
     return asset ? [{ itemId: item.id, asset }] : []
   })
-  return { id, name, mode, tracks }
+  return { id, name, mode, crossfadeMs: crossfade_ms, tracks }
 }
 
 export function usePlaylistState(): PlaylistState {
   return useSyncExternalStore(PlaylistPlayer.subscribe, PlaylistPlayer.getState)
 }
+
+usePlaylistsStore.subscribe(() => PlaylistPlayer.refresh())
 
 /** The playlist as it is at each track, which also goes to the timeline. */
 export function playlistSource(id: number): PlaylistSource {

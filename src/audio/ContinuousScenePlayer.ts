@@ -7,8 +7,8 @@ import type { StingPool } from '../state/continuous-scene'
 import type { MythosLevel } from '../shared/types/audio.types'
 import type { Asset, AssetType, ContinuousScene, SceneLayer } from '../shared/types/investigation.types'
 
-/** When the session closes, whatever the time of the scene. */
-const LEAVE_FADE = 0.3
+/** When the session closes, whatever the time of the scene: at once, without a click. */
+const LEAVE_FADE = 0.05
 
 /** What the player needs to know that is not in the scene. */
 export interface SceneLibrary {
@@ -150,6 +150,8 @@ class ContinuousScenePlayerClass {
     this.struck.forEach((id) => AssetPlayer.stopEffect(id))
     this.struck.clear()
     this.stop(LEAVE_FADE)
+    // Also what a scene before had stopped, in its long fade
+    AssetPlayer.hurryStopped(LEAVE_FADE)
     this.hold(false)
   }
 
@@ -198,16 +200,19 @@ class ContinuousScenePlayerClass {
     // With a layer in common it is the same music, which goes on
     const clock = stems.map(({ asset_id }) => AssetPlayer.clockOf(asset_id)).find((one) => one !== null) ?? new StemClock()
     for (const id of AssetPlayer.stemsOf(clock)) if (!wanted.has(id)) AssetPlayer.stopLoop(id, seconds)
-    PlaylistPlayer.stop(seconds)
+    // What plays stays until the layers are heard, for the two to overlap
+    const left = PlaylistPlayer.release()
+    if (left !== null) this.tracks.add(left)
     const own: OwnMusic = { kind: 'stems', clock, stems, volume: scene.music_volume }
     this.music = own
-    const onHeard = () => {
-      if (this.music !== own) return
+    const onHeard = (id: number) => {
+      // Given up before it was heard, it took nothing away
+      if (this.music !== own || AssetPlayer.clockOf(id) !== clock) return
       // Also a track still loading, which would come in over this music
       for (const id of this.tracks) if (!wanted.has(id)) AssetPlayer.stopLoop(id, seconds)
       this.tracks.clear()
     }
-    for (const stem of stems) this.loop(library.find(stem.asset_id)!, stemGain(stem, this.level, scene.music_volume), seconds, onHeard, clock)
+    for (const stem of stems) this.loop(library.find(stem.asset_id)!, stemGain(stem, this.level, scene.music_volume), seconds, () => onHeard(stem.asset_id), clock)
   }
 
   private playMusic(scene: ContinuousScene, library: SceneLibrary, seconds: number): void {
@@ -225,13 +230,16 @@ class ContinuousScenePlayerClass {
     if (music_mode === 'track') {
       const asset = music_asset_id === null ? undefined : library.find(music_asset_id)
       if (asset?.type !== 'music') return
-      PlaylistPlayer.stop(seconds)
+      // What plays stays until this one is heard, for the two to overlap
+      const left = PlaylistPlayer.release()
+      if (left !== null) this.tracks.add(left)
       const own: OwnMusic = { kind: 'track', id: asset.id }
       this.music = own
       this.tracks.add(asset.id)
       AssetPlayer.dropLoadingStems(new Set([asset.id]), seconds)
       this.loop(asset, music_volume, seconds, () => {
-        if (this.music !== own) return
+        // Given up before it was heard, it took nothing away
+        if (this.music !== own || !AssetPlayer.getPlayingIds().has(asset.id)) return
         // Also one still loading, which would come in over this one
         for (const id of this.tracks) if (id !== asset.id) AssetPlayer.stopLoop(id, seconds)
         this.tracks.clear()
@@ -244,9 +252,11 @@ class ContinuousScenePlayerClass {
     if (PlaylistPlayer.getState().playback?.playlistId === playlist_id) {
       PlaylistPlayer.setGain(music_volume, seconds)
     } else {
-      AssetPlayer.stopMusic(seconds)
-      this.tracks.clear()
-      PlaylistPlayer.play(source, { gain: music_volume, fade: seconds })
+      const onStart = () => {
+        AssetPlayer.stopMusic(seconds)
+        this.tracks.clear()
+      }
+      PlaylistPlayer.play(source, { gain: music_volume, fade: seconds, onStart })
     }
     this.music = { kind: 'playlist', id: playlist_id }
   }

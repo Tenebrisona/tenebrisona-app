@@ -14,6 +14,7 @@
 - Table output and Keeper's headphones on different devices, with separate volumes and without the Keeper's own voice coming back, plus a choice of microphone.
 - Table Headphones: each player reads a QR code with their phone and is the only one to hear the bouts and whispers of their investigator. It works with the screen off. The phone plays the same sounds as the table, with the same treatment. If it drops, the sound goes back to the table.
 - Integration with Foundry VTT (CoC7) and other virtual tabletops on this computer: Sanity, pushed rolls, tension, combat and scenes reach the app like a click of the Keeper. The party can be imported from there, and private bouts and whispers play only in the browser of the character's owner.
+- Music that changes on the bar, at a constant volume and with a veil between keys that clash, in scenes, loops and playlists.
 - Sound covers behind the buttons of effects, loops, playlists and scenes, in Prep and Live.
 
 ### Liber Azathoth
@@ -25,7 +26,7 @@
 - Volume leveling by LUFS, an introduction that does not repeat in the loop, and five ready acoustics, such as "Behind the Door" and "Gramophone 1925", with a stone echo and the hiss of an old machine to use in any sound.
 - Music and ambiences that last for hours start at once, also from the middle of the file.
 - System Pack: takes the effects, the bouts, the audio files and the voices to another computer.
-- Playlists and scenes, to play several steps with a single button.
+- Playlists and scenes, to play several steps with a single button. Playlists show how their tracks match, sort themselves by harmony and keep the length of the transition.
 - Native Effects: the sounds of the app take adjustments, your own files or a whole pack, and stay out of the campaign library.
 - Psychological Effects: Sanity shocks and the 10 bouts of madness, each with several sounds, a random interval and a deformation of the music, with a preview.
 - Covers for the sounds: from the file itself, its folder or the internet (free collections and museums), dropped or pasted in the editor.

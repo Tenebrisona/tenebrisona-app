@@ -122,5 +122,21 @@ export const sounds = {
   totalTime: 'Duração total',
   atLeast: '{time} ou mais',
   shortTrack: 'efeito curto',
-  shortTrackHint: 'Toca uma vez e a playlist segue. Efeitos curtos rendem mais na grade ou em uma cena.'
+  shortTrackHint: 'Toca uma vez e a playlist segue. Efeitos curtos rendem mais na grade ou em uma cena.',
+  trackCrossfade: 'Transição entre faixas',
+  dryCut: 'Corte seco',
+  crossfadeHint: 'O app alinha a troca ao compasso e suaviza tons diferentes sozinho.',
+  toNextTrack: 'Para a próxima:',
+  link_same: 'Mesmo tom',
+  link_relative: 'Tom relativo',
+  link_fifth: 'Quinta justa',
+  shadowBridge: 'Ponte de sombra',
+  harmonicHint: 'Os tons combinam: as duas faixas se cruzam abertas.',
+  veilKeyHint: 'A faixa que sai vira uma sombra grave antes de a nova abrir, para os tons não se chocarem.',
+  veilTempoHint: 'Os tons combinam, mas os andamentos estão distantes: a faixa que sai vira uma sombra grave antes de a nova abrir.',
+  linkKeys: 'Sai: {from}. Entra: {to}.',
+  sortByHarmony: 'Ordenar por harmonia',
+  inNamed: 'em {name}',
+  alreadySorted: 'Já está na melhor ordem',
+  sorted: 'Faixas ordenadas por harmonia.'
 } as const

@@ -66,7 +66,7 @@ const person = (character_name, player_name, sanity, { mythos = 0, dayStart = sa
   mind: { sanity, mythos, dayStart, dayLoss: dayStart - sanity, phase }
 })
 
-const PLAYLISTS = [['Viagem a Innsmouth', 'loop', [0, 3, 5]], ['Noite de tempestade na velha casa da família Corbitt', 'oneshot', [1, 4]]]
+const PLAYLISTS = [['Viagem a Innsmouth', 'loop', [2, 0, 1, 3]], ['Noite de tempestade na velha casa da família Corbitt', 'oneshot', [1, 4]]]
 /** The waits are long, so the scene is still running in every size. */
 const SCENE_STEPS = [
   { delay_ms: 0, kind: 'effect', asset: 6 },
