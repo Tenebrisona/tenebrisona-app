@@ -9,6 +9,7 @@
 - Group Sanity, bouts of madness that last until the Keeper ends them and sonic scars that change the sound, with undo for the last loss.
 - Recorded sounds in the place of the synthesized ones: 25 base sounds, 36 stings that take turns in the bouts and in the losses of Sanity, and a level III of the Mythos with only a heart and an ambience.
 - Mythos Meter in three levels, Vacuum, and suspense when a roll is pushed.
+- Chases: a score that speeds up and closes in with the distance, over four terrains, and gives back the music and the tension from before when the investigators escape.
 - The Keeper's voice transformed live into five voices, a 1920 radio among them, with the music going down while they speak.
 - Session timeline, exported to Markdown and JSON.
 - Table output and Keeper's headphones on different devices, with separate volumes and without the Keeper's own voice coming back, plus a choice of microphone.
