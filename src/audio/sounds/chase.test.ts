@@ -29,6 +29,27 @@ describe.each(CHASE_STYLES)('a chase in %s', (style) => {
     expect(heard()).toBe(0)
   })
 
+  it('changes the tempo on the next beat, and keeps the beats in order', () => {
+    const { ctx } = audio.AudioEngine
+    const loop = startChasePulse(ctx, bus(), { style, pace: 0, farBpm: 60, nearBpm: 120 })
+    audio.advance(4)
+    const starts = () => [...new Set(audio.playingOn('madnessBus').map((source) => source.startedAt!))].filter((time) => time > ctx.currentTime + 0.05).sort((a, b) => a - b)
+    const before = starts()
+    loop.setPace(1)
+    const after = starts()
+    // What follows the next beat comes twice as fast
+    expect(after[0]).toBeLessThanOrEqual(before[0])
+    expect(after.length).toBeGreaterThan(before.length)
+    audio.advance(0.3)
+    loop.setPace(1)
+    loop.setPace(0)
+    // Nothing of what was taken back is left over the new beats
+    expect(new Set(starts().map((time) => time.toFixed(3))).size).toBe(starts().length)
+    loop.stop(0.1)
+    audio.advance(0.3)
+    expect(heard()).toBe(0)
+  })
+
   it('has blows that end by themselves and tell it once', () => {
     const { ctx } = audio.AudioEngine
     let ends = 0

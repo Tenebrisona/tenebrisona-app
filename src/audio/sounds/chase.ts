@@ -11,10 +11,12 @@ import type { ChaseStyle } from '../../shared/types/chase.types'
 
 const LEAD = 0.005
 const CLICK_FREE = 0.003
+/** A beat closer than this may already be on its way out, and stays as it is. */
+const REACTION = 0.05
 
 /** `pace` goes from 0, when they are far apart, to 1, when they are within reach. */
 export interface PacedHandle extends SoundHandle {
-  /** From the next beat not scheduled yet, over `seconds`. */
+  /** From the next beat on, over `seconds`. */
   setPace(pace: number, seconds?: number): void
 }
 
@@ -189,8 +191,11 @@ export function startChasePulse(
   return {
     stop: (fadeSeconds) => graph.stop(fadeSeconds),
     setPace(next, seconds = 0) {
-      current = clampPace(next)
-      tempo.rampTo(mix(farBpm, nearBpm, current), schedule.nextTime(), seconds)
+      schedule.redo(ctx.currentTime + REACTION, (first, count) => {
+        step -= count
+        current = clampPace(next)
+        tempo.rampTo(mix(farBpm, nearBpm, current), first, seconds)
+      })
     }
   }
 }
@@ -323,11 +328,14 @@ export function startChasePursuer(ctx: BaseAudioContext, destination: AudioNode,
   let current = clampPace(pace)
   const hunter = HUNTERS[style](graph, pressed(graph, HUNTER_PRESS[style]), random, current)
   let count = 0
-  graph.schedule(graph.startTime + 0.05, (time) => time + hunter.step(time, current, count++))
+  const schedule = graph.schedule(graph.startTime + 0.05, (time) => time + hunter.step(time, current, count++))
   return {
     stop: (fadeSeconds) => graph.stop(fadeSeconds),
     setPace(next, seconds = 0) {
-      current = clampPace(next)
+      schedule.redo(ctx.currentTime + REACTION, (_, undone) => {
+        count -= undone
+        current = clampPace(next)
+      })
       hunter.setPace?.(current, seconds)
     }
   }
