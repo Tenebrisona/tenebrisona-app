@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { LOUD, QUIET, writeVbrMp3 } from './audio-files.mjs'
 import { createDataDir, launchApp, removeDir, startVite } from './driver.mjs'
-import { FREQUENCY, LONG, RATE, createNoise, describeJoint, hasFfmpeg, hasJoint, prepareRecorder, sine, writeFormats, writeWav } from './loop-recorder.mjs'
+import { FREQUENCY, LONG, RATE, createNoise, describeJoint, hasFfmpeg, hasJoint, prepareRecorder, sine, sineAt, writeFormats, writeWav } from './loop-recorder.mjs'
 
 const SIGNALS = { sine: { sampleAt: sine, frequency: FREQUENCY }, noise: { sampleAt: createNoise(), frequency: null } }
 /** The long cut lasts a whole number of periods, and the short one goes around many times. */
@@ -19,13 +19,13 @@ const files = {}
 before(async () => {
   dir = createDataDir()
   vite = await startVite()
+  app = await launchApp(join(dir, 'data'))
+  await prepareRecorder(app, dir)
   for (const [signal, { sampleAt }] of Object.entries(SIGNALS)) {
     files[signal] = writeFormats(dir, signal, LONG, sampleAt)
     if (!hasFfmpeg) continue
     execFileSync('ffmpeg', ['-v', 'error', '-i', join(dir, `${signal}.wav`), '-c:a', 'libopus', '-b:a', '160k', join(dir, `${signal}.opus`)])
   }
-  app = await launchApp(join(dir, 'data'))
-  await prepareRecorder(app, dir)
 })
 after(async () => {
   await app?.kill()
@@ -65,6 +65,27 @@ for (const [signal, { frequency }] of Object.entries(SIGNALS)) {
     assert.deepEqual(bad, [])
   })
 }
+
+/** The app joins the passes of a resampled file within a sample and a half of its own wave (NATURAL_STEP). */
+const resampledLimit = () => (1.5 * 2 * Math.PI * FREQUENCY) / RATE
+
+test('a long file of another sample rate has no click, in the session and in the editor', async (t) => {
+  const other = RATE === 48_000 ? 44_100 : 48_000
+  const bad = []
+  for (const name of writeFormats(dir, 'other-rate', LONG, sineAt(other), other)) {
+    const [session, ...editor] = await app.evaluate(async (name, from, cut, frequency) => {
+      const { samples } = await window.listen(name, { from, seconds: 7 })
+      const heard = await window.listenPreview(name, [{ from: from + 1, seconds: 4 }, { cut, from: 600, seconds: 8 }])
+      return [samples, ...heard].map((all) => window.measure(all, frequency))
+    }, name, LONG - 3, LONG_CUT, FREQUENCY)
+    for (const [where, found] of [['session', session], ['editor', editor[0]], ['editor, cut', editor[1]]]) {
+      const line = `${name} at ${other} Hz, ${where}: ${describeJoint(found)}`
+      t.diagnostic(line)
+      if (hasJoint(found, 'sine', resampledLimit())) bad.push(line)
+    }
+  }
+  assert.deepEqual(bad, [])
+})
 
 /** Loud or quiet by chance in each tenth of a second, so that a few seconds tell where in the file they are. */
 const CODE_SECONDS = (4 * 1152) / 44_100
