@@ -81,6 +81,8 @@ export const settings = {
   shortcutsOff: 'Desligados',
   shortcutsOffHint: 'Letras e números não fazem nada. F1 a F9 e Esc continuam.',
   shortcutsRest: 'As teclas descansam enquanto você digita ou com uma janela aberta.',
+  voiceShortcuts: 'No Criador de Vozes',
+  voiceCompare: 'Trocar entre voz limpa e modulada',
   homeShortcuts: 'Na tela inicial',
   homeMusic: 'Ligar ou desligar a música do menu',
   homeArrows: 'As setas para a esquerda e para a direita percorrem os selos do console.'

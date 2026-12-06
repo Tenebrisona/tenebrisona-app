@@ -274,6 +274,23 @@ kbd {
   font-variant-numeric: tabular-nums lining-nums;
 }
 
+/* Fora de um botão, a letra sozinha pareceria perdida: ganha o desenho de uma tecla */
+.settings-shortcuts kbd,
+.studio-compare-key kbd {
+  min-width: 1.5rem;
+  box-sizing: border-box;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-s);
+  background: var(--surface-raised);
+  /* A tecla tem luz em cima e corpo embaixo */
+  box-shadow: var(--key-light), 0 2px 0 var(--line);
+  color: var(--color-bone-bright);
+  line-height: 1.375rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
 /* Sanidade, BPM, horários, contadores: não dançam ao mudar */
 .numeric {
   font-family: var(--font-ui);

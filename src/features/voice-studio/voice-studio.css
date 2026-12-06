@@ -135,6 +135,12 @@
   white-space: nowrap;
 }
 
+.studio-compare-key {
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  white-space: nowrap;
+}
+
 .studio-meters {
   grid-area: meters;
   display: grid;
