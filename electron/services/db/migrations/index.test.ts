@@ -11,7 +11,7 @@ import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
 /** What the later versions add to an asset. */
 const NEW_COLUMNS = {
   missing_flag: 0, file_size: null, is_native_only: 0, cover_file: null, cover_source: null, cover_credit_json: null, ...DEFAULT_ASSET_SOUND,
-  ...DEFAULT_ASSET_METADATA, original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null
+  ...DEFAULT_ASSET_METADATA, original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null, first_sound_ms: null
 }
 
 /** A database as version 5 of the schema left it, before the notes column. */

@@ -4,7 +4,8 @@ import type { Rhythm, TransitionRequest } from './music-transition-plan'
 import { NEW_ASSET } from '../shared/testing/new-asset'
 import type { Asset } from '../shared/types/investigation.types'
 
-const rhythm = (bpm: number | null, time_signature: Rhythm['time_signature'] = '4/4', start_ms = 0): Rhythm => ({ bpm, time_signature, start_ms })
+const rhythm = (bpm: number | null, time_signature: Rhythm['time_signature'] = '4/4', start_ms = 0, first_sound_ms: number | null = null): Rhythm =>
+  ({ bpm, time_signature, start_ms, first_sound_ms })
 const music = (changes: Partial<Asset> = {}): Asset => ({ ...NEW_ASSET, id: 1, type: 'music', title: 'M', file_path: 'x', ...changes })
 
 describe('a change asked by hand', () => {
@@ -28,6 +29,15 @@ describe('a change asked by hand', () => {
   it('counts from the start of the cut, and as fast as it is heard', () => {
     expect(quantizeTransition(rhythm(120, '4/4', 700), 2).wait).toBeCloseTo(0.7)
     expect(quantizeTransition(rhythm(120), 1, 2)).toEqual({ wait: 0.5, on: 'bar' })
+  })
+
+  it('counts from the first sound when the cut starts in silence', () => {
+    expect(quantizeTransition(rhythm(120, '4/4', 0, 700), 2).wait).toBeCloseTo(0.7)
+    expect(quantizeTransition(rhythm(120, '4/4', 500, 700), 2).wait).toBeCloseTo(0.7)
+    // The Keeper cut it later than that
+    expect(quantizeTransition(rhythm(120, '4/4', 900, 700), 2).wait).toBeCloseTo(0.9)
+    // Before it, the first beat is still to come
+    expect(quantizeTransition(rhythm(120, '4/4', 0, 700), 0.2)).toEqual({ wait: expect.closeTo(0.5) as number, on: 'bar' })
   })
 
   it('leaves the source the time that it needs', () => {

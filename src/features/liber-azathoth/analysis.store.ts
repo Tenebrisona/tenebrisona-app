@@ -1,13 +1,13 @@
 import { create } from 'zustand'
 import { analyzeAsset } from '../../audio/analysis/analyzeAsset'
-import type { Analysis } from '../../audio/analysis/analyze'
+import type { AssetAnalysis } from '../../audio/analysis/analyzeAsset'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { useAudioStore } from '../../state/audio.store'
 
-export type AnalysisState = { status: 'queued' | 'analyzing' | 'too-long' | 'failed' } | { status: 'done'; result: Analysis }
+export type AnalysisState = { status: 'queued' | 'analyzing' | 'too-long' | 'failed' } | { status: 'done'; result: AssetAnalysis }
 
 interface AnalysisStore {
-  /** By asset id, for this run of the app. Only the tempo and the key are saved. */
+  /** By asset id, for this run of the app. The doubts are not saved. */
   states: Readonly<Record<number, AnalysisState>>
   /** Analyses one asset at a time, in the background; it goes on when the library closes. */
   enqueue: (id: number) => void
@@ -28,7 +28,7 @@ export const useAnalysisStore = create<AnalysisStore>((set) => {
     try {
       const result = await analyzeAsset(asset, signal)
       signal.throwIfAborted()
-      const change = { bpm: result.tempo?.bpm ?? null, key: result.key?.key ?? null }
+      const change = { bpm: result.tempo?.bpm ?? null, key: result.key?.key ?? null, first_sound_ms: result.first_sound_ms }
       await window.api.updateAsset(id, change)
       // What the Keeper wrote meanwhile was saved after this
       if (signal.aborted) return

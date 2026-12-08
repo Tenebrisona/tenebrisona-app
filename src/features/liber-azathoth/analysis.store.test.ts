@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Analysis } from '../../audio/analysis/analyze'
+import type { AssetAnalysis } from '../../audio/analysis/analyzeAsset'
 import type { Asset } from '../../shared/types/investigation.types'
 import { NEW_ASSET } from '../../shared/testing/new-asset'
 
@@ -17,13 +17,13 @@ const make = (id: number): Asset => ({
   id, title: `Som ${id}`, type: 'music', file_path: null, spotify_uri: null, volume: 1,
   start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 })
-const RESULT: Analysis = { tempo: { bpm: 90, confidence: 0.8 }, key: null }
+const RESULT: AssetAnalysis = { tempo: { bpm: 90, confidence: 0.8 }, key: null, first_sound_ms: 700 }
 const { enqueue, cancel } = useAnalysisStore.getState()
 const status = (id: number) => useAnalysisStore.getState().states[id]?.status
 const asset = (id: number) => useAudioStore.getState().assets.find((other) => other.id === id)
 
 /** Each analysis waits here until the test ends it. */
-let running: { id: number; signal: AbortSignal; finish: (result: Analysis) => void; fail: (cause: Error) => void }[]
+let running: { id: number; signal: AbortSignal; finish: (result: AssetAnalysis) => void; fail: (cause: Error) => void }[]
 
 beforeEach(() => {
   running = []
@@ -48,8 +48,8 @@ describe('analysis queue', () => {
     running[0].finish(RESULT)
     await vi.waitFor(() => expect(status(2)).toBe('analyzing'))
     expect(status(1)).toBe('done')
-    expect(updateAsset).toHaveBeenCalledExactlyOnceWith(1, { bpm: 90, key: null })
-    expect(asset(1)).toMatchObject({ bpm: 90, key: null })
+    expect(updateAsset).toHaveBeenCalledExactlyOnceWith(1, { bpm: 90, key: null, first_sound_ms: 700 })
+    expect(asset(1)).toMatchObject({ bpm: 90, key: null, first_sound_ms: 700 })
 
     running[1].finish(RESULT)
     await vi.waitFor(() => expect(status(2)).toBe('done'))
@@ -85,6 +85,6 @@ describe('analysis queue', () => {
     expect([status(1), status(2)]).toEqual([undefined, undefined])
     running[1].finish(RESULT)
     await vi.waitFor(() => expect(status(3)).toBe('done'))
-    expect(updateAsset).toHaveBeenCalledExactlyOnceWith(3, { bpm: 90, key: null })
+    expect(updateAsset).toHaveBeenCalledExactlyOnceWith(3, { bpm: 90, key: null, first_sound_ms: 700 })
   })
 })

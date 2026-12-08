@@ -18,8 +18,11 @@ const BEATS: Readonly<Record<TimeSignature, number>> = { '4/4': 4, '3/4': 3, '5/
 
 export type HarmonicBridge = 'harmonic' | 'shadow_veil' | 'neutral'
 
-/** The first beat is on the start of the cut. */
-export type Rhythm = Pick<Asset, 'bpm' | 'time_signature' | 'start_ms'>
+/** The first beat is on the start of the cut or, when that is silent, on the first sound. */
+export type Rhythm = Pick<Asset, 'bpm' | 'time_signature' | 'start_ms' | 'first_sound_ms'>
+
+/** In seconds of the file. */
+const firstBeatOf = ({ start_ms, first_sound_ms }: Rhythm) => Math.max(start_ms, first_sound_ms ?? 0) / 1000
 
 interface Grid {
   /** Seconds of the file. */
@@ -53,7 +56,7 @@ export interface Quantized {
 export function quantizeTransition(outgoing: Rhythm, position: number, speed = 1, earliest = 0): Quantized {
   const grid = gridOf(outgoing)
   if (grid) {
-    const elapsed = position - outgoing.start_ms / 1000
+    const elapsed = position - firstBeatOf(outgoing)
     for (const on of ['bar', 'beat'] as const) {
       const wait = waitFor(grid[on], elapsed, speed, earliest)
       if (wait <= MAX_WAIT_SECONDS) return { wait, on }
@@ -80,7 +83,7 @@ function waitForEnd(outgoing: Rhythm, position: number, speed: number, remaining
   const ideal = Math.min(Math.max(remaining - lead, earliest), latest)
   const grid = gridOf(outgoing)
   if (!grid) return ideal
-  const elapsed = position - outgoing.start_ms / 1000
+  const elapsed = position - firstBeatOf(outgoing)
   // The lead is in whole bars or beats already
   const unit = unitFor(grid, lead * speed)
   const at = (count: number) => (count * unit - elapsed) / speed
