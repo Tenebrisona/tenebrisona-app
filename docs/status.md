@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `claude/project-thread-eqocd2`, que junta os PRs 30 a 33 à `main` (`ec4dbc6`). Commits: `git log origin/main..`.
+**Branch:** `claude/project-thread-juhlcg`, com os defeitos que ainda estavam abertos na `main` (`c909e45`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -184,6 +184,16 @@
 - [x] Abas "Tensão" e "Perseguição" no Ao Vivo, com atalhos `P` `A` `D` `T` `G`; nada se move em 800x600, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
 - [x] Linha do tempo, exportação e VTT (`chase.*`, com exemplos de macro para o Foundry)
 
+## Fase 20 (defeitos que ainda estavam abertos)
+
+- [x] Ao mudar a distância da perseguição, o pulso muda de andamento na batida seguinte. Antes, as batidas já agendadas o atrasavam em até 1,5 s
+- [x] Som longo (mais de 10 min) tocado no editor sem estalo entre os pedaços quando o arquivo e a saída têm taxas diferentes, como 48 e 44,1 kHz. Eram buracos de uma amostra, que chegavam ao volume máximo
+- [x] Criador de Vozes: o "C" solto virou uma tecla com o que ela faz, aparece em Configurações > Atalhos e obedece ao modo escolhido ali, até "Desligados"
+- [x] Um MP3 ou AAC longo é preparado logo depois de importado, e não só ao abrir a investigação
+- [x] Migração 23: `assets.first_sound_ms`, onde acaba o silêncio do começo do arquivo. A análise o mede, e os compassos são contados dali. Um corte feito depois desse ponto vale mais
+- [x] Reabrir logo depois de fechar: a espera pela trava, pela pasta e pelo banco passou de 0,55 para 2,45 s
+- [x] `loops`, `long-loops` e `waveform` passam no Linux. As duas primeiras supunham uma saída de 48 kHz, e a do contêiner é de 44,1; a terceira precisava de um codificador AAC, que agora vem do `ffmpeg`
+
 ## Decisões
 
 - Os stems trocam de música juntos: entram no mesmo compasso da música anterior, e o tom da troca vem do primeiro que se ouve. A velocidade deles nunca muda, para não se desencontrarem.
@@ -243,7 +253,7 @@
 
 ## Para você decidir
 
-- Os instaladores feitos pelo GitHub saem sem as gravações, como já acontece com a música do menu. Só o `dist:win` desta máquina as inclui.
+- Os instaladores feitos pelo GitHub saem sem as gravações, como já acontece com a música do menu: as licenças não deixam pôr os arquivos no Git. Só o `dist:win` desta máquina as inclui. O rascunho da release agora avisa.
 
 - O instalador não tem assinatura digital; exige comprar um certificado.
 - A música do menu entra no instalador feito nesta máquina. Dar o crédito não é ter a licença: antes de distribuir, é preciso a autorização de quem detém os direitos.
@@ -252,15 +262,15 @@
 
 ## Ainda quebrado
 
-- Um MP3 ou AAC longo tocado pela primeira vez, antes de o app terminar de prepará-lo, ainda espera a leitura do arquivo inteiro.
+- Um MP3 ou AAC longo tocado nos primeiros instantes depois de importado ainda espera a leitura do arquivo inteiro: de 0,2 a 0,8 s num de 3 h.
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Com as cenas por nível, na mesma data, 35 de 38: `waveform`, `loops` e `long-loops`, que falham também na `main`; `horror` falhou com três suítes ao mesmo tempo e passou inteira na repetição. Com a Fase 17, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos erros da `main` no mesmo contêiner. Com as transições no compasso, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos testes falhando na `main` na mesma máquina; `sound-shaping` falhou com o processador ocupado e passou sozinha. Com o Maestro de Perseguição, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`. Com os quatro trabalhos juntos, em 26/12/2026, 38 de 41: as mesmas três, que falham nos mesmos testes na `main` anterior; `menu-music` falhou com três suítes ao mesmo tempo e passou sozinha. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
-- Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 0,55 s pela trava, pela pasta e pelo banco, mas o Chromium pode levar mais que isso para soltar a pasta. Falta conferir no Windows.
+- Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 2,45 s pela trava, pela pasta e pelo banco. Falta conferir no Windows se isso basta para o Chromium soltar a pasta.
 - O disparo repetido não vale para efeitos tocados dentro de uma playlist, que toca um item por vez.
-- O compasso é contado a partir do início do corte, com o BPM fixo. Uma música com silêncio antes do primeiro tempo, ou com o BPM errado, troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor.
+- O compasso é contado a partir do começo do corte ou, se ele for silencioso, do primeiro som, com o BPM fixo. Uma introdução sem batida, ou o BPM errado, ainda troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor. As músicas analisadas antes da migração 23 só ganham essa medida com uma nova análise: limpe o BPM e o tom no editor e use "Analisar".
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 
 - As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
@@ -269,8 +279,7 @@
 
 - Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
 - Mesa Conectada: os formatos de carta do CoC7 foram lidos no código do sistema, e nada foi testado num Foundry real. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
-- Mesa Conectada: os navegadores do Foundry confiam uns nos outros. Um jogador que escreva código no console pode se passar por outra pessoa e fazer um colega ouvir um som ou deixar de ouvir; não consegue ouvir o que é de outro.
-- Perseguição: ao mudar a distância, o filtro, o volume e o giro reagem em 1 s, mas o andamento do pulso pode levar até cerca de 1,5 s, porque as batidas são agendadas antes.
+- Mesa Conectada: os navegadores do Foundry confiam uns nos outros. Um jogador que escreva código no console pode se passar por outra pessoa e fazer um colega ouvir um som ou deixar de ouvir; não consegue ouvir o que é de outro. É um limite do Foundry 13: a consulta entre navegadores chega sem dizer quem a enviou.
 
 ## Bloqueado (precisa de você)
 
