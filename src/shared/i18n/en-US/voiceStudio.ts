@@ -81,6 +81,7 @@ export const voiceStudio = {
   compare: 'Compare the recording',
   clean: 'Clean voice',
   modulated: 'Modulated',
+  compareKey: 'switches',
   input: 'Input',
   output: 'Output',
   'group.acting': 'Acting',

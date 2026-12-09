@@ -106,6 +106,15 @@ describe('asset channels', () => {
     expect(AssetRepo.getById(id)).toMatchObject({ bpm: null, key: null })
   })
 
+  it('saves where a sound starts to be heard', () => {
+    const { id } = create()
+    invoke('asset:update', id, { first_sound_ms: 700 })
+    expect(AssetRepo.getById(id)).toMatchObject({ first_sound_ms: 700 })
+    for (const first_sound_ms of [-1, 0.5, NaN, '700']) expect(() => invoke('asset:update', id, { first_sound_ms })).toThrow('first_sound_ms')
+    invoke('asset:update', id, { first_sound_ms: null })
+    expect(AssetRepo.getById(id)).toMatchObject({ first_sound_ms: null })
+  })
+
   it('rejects an impossible tempo and a key outside the list', () => {
     const { id } = create()
     for (const bpm of [0, 19, 301, NaN, Infinity, '90']) expect(() => invoke('asset:update', id, { bpm })).toThrow('bpm')

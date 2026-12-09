@@ -7,6 +7,6 @@ export const appFile = (id: number, { title, type, volume }: Pick<Asset, 'title'
   ...DEFAULT_ASSET_SOUND, ...DEFAULT_ASSET_METADATA,
   original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null,
   id, title, type, volume, file_path: null, spotify_uri: null,
-  start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, is_native_only: 1,
+  start_ms: 0, end_ms: null, bpm: null, key: null, first_sound_ms: null, tags: [], missing_flag: 0, file_size: null, credit: null, is_native_only: 1,
   cover_file: null, cover_source: null, cover_credit: null
 })

@@ -433,6 +433,17 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
   await pressKey()
   await sleep(300)
   assert.equal(await pressed(), 'Modulada')
+  // Turned off in the settings, the letter does nothing and the screen does not show it
+  const setMode = (mode) => app.evaluate(async (mode) => (await import('/src/state/shortcuts.store.ts')).useShortcutsStore.getState().setMode(mode), mode)
+  const keyHint = () => app.evaluate(() => document.querySelector('.studio-compare-key')?.textContent ?? null)
+  assert.equal(await keyHint(), 'C alterna')
+  await setMode('off')
+  assert.equal(await keyHint(), null)
+  await app.evaluate(() => document.querySelector('.studio-compare [aria-pressed="true"]').focus())
+  await pressKey()
+  await sleep(300)
+  assert.equal(await pressed(), 'Modulada')
+  await setMode('on')
   assert.equal((await playing()).same, true, 'the recording began again')
 
   await slide('bubble_rate', 'ArrowRight', 39, 6)

@@ -55,6 +55,22 @@ describe('startLookAhead', () => {
     expect(times.slice(before)).toEqual([60, 60.5, 61])
   })
 
+  it('takes back what is still ahead and fills it again at once, without touching what is close', () => {
+    let gap = 0.5
+    const schedule = startLookAhead({ now: () => clock, first: 0, next: (time) => { times.push(time); return time + gap } })
+    advance(1)
+    const before = times.length
+    const told: number[][] = []
+    schedule.redo(1.05, (first, count) => {
+      told.push([first, count])
+      gap = 0.25
+    })
+    expect(told).toEqual([[1.5, 2]])
+    expect(times.slice(before)).toEqual([1.5, 1.75, 2, 2.25])
+    advance(1)
+    expect(times.slice(before)).toEqual(times.slice(before).map((_, i) => 1.5 + i * 0.25))
+  })
+
   it('schedules nothing and leaves no timer after stop', () => {
     const schedule = startLookAhead({ now: () => clock, first: 0, next: every(0.5) })
     expect(vi.getTimerCount()).toBe(1)

@@ -350,7 +350,10 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE investigations ADD COLUMN chase_style TEXT NOT NULL DEFAULT 'foot' CHECK(chase_style IN ('foot', 'vehicle', 'underground', 'cosmic'));
   ALTER TABLE investigations ADD COLUMN chase_music_mode TEXT NOT NULL DEFAULT 'keep' CHECK(chase_music_mode IN ('keep', 'playlist', 'track'));
   ALTER TABLE investigations ADD COLUMN chase_playlist_id INTEGER REFERENCES playlists(id) ON DELETE SET NULL;
-  ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`
+  ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`,
+
+  // Version 23: where the silence at the beginning of a sound ends, for its bars to be counted from there
+  'ALTER TABLE assets ADD COLUMN first_sound_ms INTEGER CHECK(first_sound_ms >= 0)'
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

@@ -134,6 +134,11 @@ export interface LookAhead {
   isDone(): boolean
   /** Start time of the first event not scheduled yet. */
   nextTime(): number
+  /**
+   * Takes back the events from `from` on and schedules them again after `change`, which receives when the first
+   * of them was and how many they were. Without it, a change would wait for all that is already scheduled.
+   */
+  redo(from: number, change: (first: number, count: number) => void): void
   stop(): void
 }
 
@@ -151,6 +156,8 @@ export function startLookAhead({ now, first, next, until }: LookAheadOptions): L
   let upcoming = first
   let done = false
   let timer: ReturnType<typeof setInterval> | undefined
+  /** Start times of the events that may still be ahead. */
+  let scheduled: number[] = []
 
   const stop = () => {
     done = true
@@ -160,9 +167,12 @@ export function startLookAhead({ now, first, next, until }: LookAheadOptions): L
 
   const fill = () => {
     const limit = until ?? now() + HORIZON
+    scheduled = scheduled.filter((time) => time >= now())
     while (!done && upcoming < limit) {
       // After a long timer stall, resume from now instead of firing the missed events together
-      const following = next(Math.max(upcoming, now()))
+      const time = Math.max(upcoming, now())
+      scheduled.push(time)
+      const following = next(time)
       if (following === null) stop()
       else upcoming = following
     }
@@ -172,7 +182,15 @@ export function startLookAhead({ now, first, next, until }: LookAheadOptions): L
   if (until !== undefined) done = true
   else if (!done) timer = setInterval(fill, FILL_INTERVAL * 1000)
 
-  return { isDone: () => done, nextTime: () => upcoming, stop }
+  const redo: LookAhead['redo'] = (from, change) => {
+    const undone = done ? [] : scheduled.filter((time) => time >= from)
+    if (undone.length > 0) upcoming = undone[0]
+    scheduled = scheduled.filter((time) => time < from)
+    change(upcoming, undone.length)
+    if (!done) fill()
+  }
+
+  return { isDone: () => done, nextTime: () => upcoming, redo, stop }
 }
 
 interface Voice {
@@ -180,6 +198,8 @@ interface Voice {
   nodes: AudioNode[]
   end: number
   running: number
+  /** The event that it belongs to. Null for what plays from the start of the sound. */
+  event: { time: number; schedule: symbol } | null
 }
 
 /**
@@ -195,6 +215,8 @@ export class SoundGraph implements SoundHandle {
   private kept: AudioNode[] = []
   private voices = new Set<Voice>()
   private schedules: LookAhead[] = []
+  /** The one being scheduled now. */
+  private event: Voice['event'] = null
   private finite = false
   private onEnded: (() => void) | undefined
   private stopped = false
@@ -214,7 +236,7 @@ export class SoundGraph implements SoundHandle {
   }
 
   play(sources: AudioScheduledSourceNode[], nodes: AudioNode[], start: number, end = Infinity): void {
-    const voice: Voice = { sources, nodes, end, running: sources.length }
+    const voice: Voice = { sources, nodes, end, running: sources.length, event: this.event }
     this.voices.add(voice)
     for (const source of sources) {
       source.onended = () => {
@@ -239,9 +261,30 @@ export class SoundGraph implements SoundHandle {
   schedule(first: number, next: (time: number) => number | null): LookAhead {
     const { ctx } = this
     const until = ctx instanceof OfflineAudioContext ? ctx.length / ctx.sampleRate : undefined
-    const schedule = startLookAhead({ now: () => ctx.currentTime, first, next, until })
+    const id = Symbol('schedule')
+    const schedule = startLookAhead({
+      now: () => ctx.currentTime,
+      first,
+      next: (time) => {
+        this.event = { time, schedule: id }
+        try {
+          return next(time)
+        } finally {
+          this.event = null
+        }
+      },
+      until
+    })
     this.schedules.push(schedule)
-    return schedule
+    return {
+      ...schedule,
+      redo: (from, change) => schedule.redo(from, (time, count) => {
+        for (const voice of this.voices) {
+          if (voice.event?.schedule === id && voice.event.time >= from) this.drop(voice)
+        }
+        change(time, count)
+      })
+    }
   }
 
   /** Marks the sound as finite: it cleans itself up after its last voice. */
@@ -283,15 +326,18 @@ export class SoundGraph implements SoundHandle {
     }
   }
 
-  private dispose(): void {
-    for (const voice of this.voices) {
-      for (const source of voice.sources) {
-        source.onended = null
-        source.stop()
-      }
-      disconnect(voice)
+  /** At once, without its end being told. */
+  private drop(voice: Voice): void {
+    this.voices.delete(voice)
+    for (const source of voice.sources) {
+      source.onended = null
+      source.stop()
     }
-    this.voices.clear()
+    disconnect(voice)
+  }
+
+  private dispose(): void {
+    this.voices.forEach((voice) => this.drop(voice))
     this.kept.forEach((node) => node.disconnect())
     this.kept = []
     this.output.disconnect()
