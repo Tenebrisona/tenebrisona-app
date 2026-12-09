@@ -8,7 +8,7 @@ import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
 import { registerIpcHandlers } from './ipc/register.js';
-import { retryBriefly } from '../services/brief-retry.js';
+import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
 import { closeDb } from '../services/db/connection.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
@@ -36,7 +36,7 @@ function takeLock(): boolean {
     return retryBriefly(() => {
       if (!app.requestSingleInstanceLock()) throw refused;
       return true;
-    }, (error) => error === refused);
+    }, (error) => error === refused, CLOSING_COPY_WAITS_MS);
   } catch (error) {
     if (error !== refused) throw error;
     return false;
@@ -51,6 +51,7 @@ function bringLegacyData(): boolean {
     retryBriefly(
       () => migrateUserData(legacyDir, dataDir),
       (error) => error instanceof UserDataMigrationError && error.reason === 'in-use',
+      CLOSING_COPY_WAITS_MS,
     );
     return true;
   } catch (error) {
