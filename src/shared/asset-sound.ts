@@ -1,3 +1,6 @@
+import { NO_MOTION, SPATIAL_RANGES } from './spatial.js'
+import type { SpatialMotion } from './spatial.js'
+
 /** What the app does to a sound while it plays. The file itself never changes. */
 
 export const FILTER_TYPES = ['off', 'lowpass', 'bandpass', 'highpass'] as const
@@ -7,7 +10,7 @@ export type AssetFilterType = (typeof FILTER_TYPES)[number]
 export const RETRIGGER_MODES = ['overlap', 'restart', 'toggle'] as const
 export type RetriggerMode = (typeof RETRIGGER_MODES)[number]
 
-export interface AssetSound {
+export interface AssetSound extends SpatialMotion {
   fade_in_ms: number
   fade_out_ms: number
   /** Changes the speed too, as a tape would. */
@@ -15,7 +18,7 @@ export interface AssetSound {
   filter_type: AssetFilterType
   /** Cut of `lowpass` and `highpass`, and center of `bandpass`. */
   filter_hz: number
-  /** From -1 (left) to 1 (right). */
+  /** From -1 (left) to 1 (right). A sound that moves around comes from that side. */
   pan: number
   /** How far it is inside a room of stone, from 0 to 1. */
   room_mix: number
@@ -33,7 +36,8 @@ export interface AssetSound {
 
 export const DEFAULT_ASSET_SOUND: Readonly<AssetSound> = {
   fade_in_ms: 0, fade_out_ms: 0, pitch_semitones: 0, filter_type: 'off', filter_hz: 1000, pan: 0, room_mix: 0, vintage: 0,
-  pitch_jitter_cents: 0, volume_jitter_db: 0, pan_jitter: 0, retrigger_mode: 'overlap', duck_ambient: 1
+  pitch_jitter_cents: 0, volume_jitter_db: 0, pan_jitter: 0, retrigger_mode: 'overlap', duck_ambient: 1,
+  ...NO_MOTION
 }
 
 /** The numbers, with the least and the most that each one can be. */
@@ -47,5 +51,17 @@ export const ASSET_SOUND_RANGES = {
   vintage: { min: 0, max: 1 },
   pitch_jitter_cents: { min: 0, max: 300 },
   volume_jitter_db: { min: 0, max: 12 },
-  pan_jitter: { min: 0, max: 1 }
+  pan_jitter: { min: 0, max: 1 },
+  ...SPATIAL_RANGES
 } as const satisfies Partial<Record<keyof AssetSound, { min: number; max: number }>>
+
+/** What only matters while something else is on. */
+const DEPENDS_ON: Partial<Record<keyof AssetSound, 'filter_type' | 'spatial_path'>> = {
+  filter_hz: 'filter_type', spatial_depth: 'spatial_path', spatial_speed: 'spatial_path'
+}
+
+/** The app plays it as the file is. */
+export const isPlainSound = (sound: AssetSound): boolean => (Object.keys(DEFAULT_ASSET_SOUND) as (keyof AssetSound)[]).every((key) => {
+  const owner = DEPENDS_ON[key]
+  return sound[key] === DEFAULT_ASSET_SOUND[key] || (owner !== undefined && sound[owner] === 'off')
+})

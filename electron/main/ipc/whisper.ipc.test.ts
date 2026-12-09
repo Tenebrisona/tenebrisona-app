@@ -85,7 +85,11 @@ describe('what comes from the page of the app', () => {
     const draw = { pitch: 1, volume: -1, pan: 0.5 }
     expect(parseWhisperCue({ kind: 'asset', assetId: 1, volume: 0.5, draw: { ...draw, speed: 9 } })).toEqual({ kind: 'asset', assetId: 1, volume: 0.5, draw })
     expect(parseWhisperCue({ kind: 'app_stinger', stingerId: 'mania_02', seconds: 6, path: '../x' })).toEqual({ kind: 'app_stinger', stingerId: 'mania_02', seconds: 6 })
+    const motion = { spatial_path: 'orbit', spatial_depth: 0.5, spatial_speed: 2 }
+    expect(parseWhisperCue({ kind: 'bout', bout: 'mania', seconds: 5, draw, motion: { ...motion, x: 1 } })).toEqual({ kind: 'bout', bout: 'mania', seconds: 5, draw, motion })
+    expect(parseWhisperCue({ kind: 'asset', assetId: 1, motion })).toEqual({ kind: 'asset', assetId: 1, motion })
     for (const cue of [
+      ...[{ ...motion, spatial_path: 'auto' }, { ...motion, spatial_speed: 4 }, { spatial_path: 'orbit' }, null].map((motion) => ({ kind: 'asset', assetId: 1, motion })),
       { kind: 'asset', assetId: 1, draw: { ...draw, pitch: 2 } }, { kind: 'asset', assetId: 1, draw: null },
       // A loss is for the whole table, and an id is never a path
       { kind: 'app_stinger', stingerId: 'loss_major_01', seconds: 6 }, { kind: 'app_stinger', stingerId: '../../secret', seconds: 6 }, { kind: 'app_stinger', stingerId: 'mania_02' }

@@ -51,7 +51,7 @@ afterEach(() => {
 const layers = (...list: [id: number, volume: number][]): SceneLayer[] => list.map(([asset_id, volume]) => ({ asset_id, volume, enabled: 1, levels_mask: 7 }))
 const scene = (id: number, change: Partial<ContinuousScene> = {}): ContinuousScene => ({
   id, investigation_id: 1, name: `Cena ${id}`, notes: '', show_in_live: 1, position: 0, kind: 'continuous', music_mode: 'keep', playlist_id: null,
-  music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: null, ambience_layers: [], stings: [], sting_min_interval_s: 10, sting_max_interval_s: 20,
+  music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, spatial_stings: 0, mythos_level: null, ambience_layers: [], stings: [], sting_min_interval_s: 10, sting_max_interval_s: 20,
   crossfade_ms: 2000, ...change
 })
 const play = async (next: ContinuousScene) => {
@@ -414,7 +414,7 @@ describe('the levels of the Mythos Meter', () => {
 
   it('choose the stings and their pace, and say when there is none', async () => {
     const stings = [at(20, 1, 6), at(21, 1, 4)]
-    await play(scene(1, { stings, sting_mythos_scale: 1 }))
+    await play(scene(1, { stings, sting_mythos_scale: 1, spatial_stings: 0 }))
     expect(player.getState().hasStings).toBe(false)
     audio.advance(60)
     expect(player.strikeNow()).toBeNull()

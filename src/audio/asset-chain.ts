@@ -14,7 +14,7 @@ const CROSSFADE = 0.05
 /** A fade of the sound in seconds, or `fallback` when it has none of its own. */
 export const fadeOr = (ms: number, fallback: number) => (ms > 0 ? ms / 1000 : fallback)
 
-type Shape = Pick<AssetSound, 'filter_type' | 'filter_hz' | 'pan' | 'room_mix' | 'vintage'>
+type Shape = Pick<AssetSound, 'filter_type' | 'filter_hz' | 'pan' | 'room_mix' | 'vintage' | 'spatial_path'>
 
 export interface Fades {
   /** Times of the AudioContext. The end is Infinity for a loop, or while it is not known. */
@@ -162,7 +162,7 @@ export class AssetChain {
 
   /** The same sound through a gain, which can fade out. */
   private replaceCable(): Branch {
-    const branch = this.open({ filter_type: 'off', filter_hz: 0, pan: 0, room_mix: 0, vintage: 0 }, 1)
+    const branch = this.open({ filter_type: 'off', filter_hz: 0, pan: 0, room_mix: 0, vintage: 0, spatial_path: 'off' }, 1)
     this.source.disconnect(this.to)
     return branch
   }

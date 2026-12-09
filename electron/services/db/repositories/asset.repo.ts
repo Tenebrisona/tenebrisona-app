@@ -14,7 +14,7 @@ type AssetRow = Omit<Asset, 'tags' | 'credit' | 'cover_credit'> & { tags: string
 
 /** Columns of the same name. */
 const SOUND_COLUMNS = [
-  ...(Object.keys(ASSET_SOUND_RANGES) as (keyof typeof ASSET_SOUND_RANGES)[]), 'filter_type', 'retrigger_mode', 'duck_ambient'
+  ...(Object.keys(ASSET_SOUND_RANGES) as (keyof typeof ASSET_SOUND_RANGES)[]), 'filter_type', 'retrigger_mode', 'duck_ambient', 'spatial_path'
 ] as const satisfies (keyof AssetSound)[]
 /** Every other column that is saved as it comes. */
 const PLAIN_COLUMNS = [

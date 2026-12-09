@@ -11,7 +11,8 @@ type LayerTable = 'scene_ambience_layers' | 'scene_stings' | 'scene_music_stems'
 
 const ATMOSPHERE_DEFAULTS: Atmosphere = {
   music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, mythos_level: null,
-  sting_min_interval_s: 20, sting_max_interval_s: 50, crossfade_ms: 2500, use_music_stems: 0, replaces_mythos_layers: 0, sting_mythos_scale: 0
+  sting_min_interval_s: 20, sting_max_interval_s: 50, crossfade_ms: 2500, use_music_stems: 0, replaces_mythos_layers: 0, sting_mythos_scale: 0,
+  spatial_stings: 0
 }
 
 interface StepRow {
@@ -78,7 +79,7 @@ function write(id: number, data: SceneData): Scene {
   const isContinuous = data.kind === 'continuous'
   const {
     music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms,
-    use_music_stems, replaces_mythos_layers, sting_mythos_scale
+    use_music_stems, replaces_mythos_layers, sting_mythos_scale, spatial_stings
   } = isContinuous ? data : ATMOSPHERE_DEFAULTS
   const { changes } = getDb()
     .prepare(`UPDATE scenes SET
@@ -86,12 +87,12 @@ function write(id: number, data: SceneData): Scene {
         music_mode = @music_mode, playlist_id = @playlist_id, music_asset_id = @music_asset_id, music_volume = @music_volume,
         mythos_level = @mythos_level, sting_min_interval_s = @sting_min_interval_s, sting_max_interval_s = @sting_max_interval_s,
         crossfade_ms = @crossfade_ms, use_music_stems = @use_music_stems, replaces_mythos_layers = @replaces_mythos_layers,
-        sting_mythos_scale = @sting_mythos_scale
+        sting_mythos_scale = @sting_mythos_scale, spatial_stings = @spatial_stings
       WHERE id = @id`)
     .run({
       id, name: data.name, kind: isContinuous ? 'continuous' : 'sequential', notes: data.notes ?? null, show_in_live: data.show_in_live ?? null,
       music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms,
-      use_music_stems, replaces_mythos_layers, sting_mythos_scale
+      use_music_stems, replaces_mythos_layers, sting_mythos_scale, spatial_stings
     })
   assertFound(changes, id)
   replaceSteps(id, isContinuous ? [] : data.steps)
