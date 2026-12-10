@@ -28,4 +28,5 @@ it('never crosses the two ends of the interval', () => {
 it('tells a bout that was changed', () => {
   expect(isDefaultBout(defaultBoutEffect('mania'))).toBe(true)
   expect(isDefaultBout({ ...defaultBoutEffect('mania'), max_interval_s: 31 })).toBe(false)
+  expect(isDefaultBout({ ...defaultBoutEffect('mania'), spatial_path: 'off' })).toBe(false)
 })

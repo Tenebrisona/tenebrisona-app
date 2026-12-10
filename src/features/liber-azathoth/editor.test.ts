@@ -101,3 +101,8 @@ describe('sound', () => {
     for (let step = 0; step <= 100; step++) expect(Math.round(hzToSlider(sliderToHz(step)))).toBe(step)
   })
 })
+
+it('counts a movement as a change, and not the settings of one that is off', () => {
+  expect(isOriginalSound({ ...DEFAULT_ASSET_SOUND, spatial_path: 'orbit' })).toBe(false)
+  expect(isOriginalSound({ ...DEFAULT_ASSET_SOUND, spatial_depth: 0.2, spatial_speed: 2 })).toBe(true)
+})

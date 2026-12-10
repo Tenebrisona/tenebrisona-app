@@ -68,3 +68,9 @@ it('tells the layers of the music that would drift apart', () => {
   const off = [sound(1, 1000, 90), sound(2, 9000, 120)]
   expect(stemsMismatch([{ asset_id: 1, volume: 1, enabled: 1, levels_mask: 7 }, { asset_id: 2, volume: 1, enabled: 0, levels_mask: 7 }], off)).toBeNull()
 })
+
+it('keeps whether the stings move around the room', () => {
+  const spread = toContinuousDraft({ ...scene, spatial_stings: 1 }, assets)
+  expect(spread.spreadsStings).toBe(true)
+  expect(readContinuousDraft(spread)).toMatchObject({ fields: { spatial_stings: 1 } })
+})
