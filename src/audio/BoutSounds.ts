@@ -49,13 +49,16 @@ interface Whisper {
 }
 
 /** The main process only sends short sounds: for any other file, the phone makes its own burst. */
-function cueOf({ file }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
-  if (!file) return { kind: 'bout', bout, seconds }
-  const playback = { volume: StingerPools.volumeOf(file.id), draw: file.draw }
+function cueOf({ file, draw }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
+  const motion = StingerPools.motionOf(bout)
+  const way = motion.spatial_path === 'off' ? {} : { motion }
+  const burst: WhisperCue = { kind: 'bout', bout, seconds, ...(way.motion && { ...way, draw }) }
+  if (!file) return burst
+  const playback = { volume: StingerPools.volumeOf(file.id), draw, ...way }
   const stingerId = StingerPools.appStingerOf(file.id)
   if (stingerId) return { kind: 'app_stinger', stingerId, seconds, ...playback }
   const asset = StingerPools.assetOf(file.id)
-  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, ...playback } : { kind: 'bout', bout, seconds }
+  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, ...playback } : burst
 }
 
 /** How long the file is heard, with its speed and its echo. */

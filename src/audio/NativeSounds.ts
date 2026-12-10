@@ -11,6 +11,7 @@ import { resolveLoop } from './loop-range'
 import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
+import { earsReady } from './spatial-dsp'
 import type { PacedHandle, SoundHandle } from './sounds'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
@@ -308,6 +309,7 @@ class NativeSoundsClass {
   private async preload(): Promise<void> {
     this.preloading?.abort()
     const { signal } = (this.preloading = new AbortController())
+    if (NATIVE_SOUND_IDS.some((id) => this.config(id).enabled && (this.fileOf(id)?.spatial_path ?? 'off') !== 'off')) void earsReady()
     for (const id of NATIVE_SOUND_IDS) {
       if (signal.aborted) return
       const asset = this.config(id).enabled ? this.fileOf(id) : null

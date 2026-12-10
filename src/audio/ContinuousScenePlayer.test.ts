@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { FakeLibrary } from './testing/fake-media'
-import { FakeBufferSource, FakeExternalSource, levelBetween } from './testing/fake-audio-context'
+import { FakeBufferSource, FakeEars, FakeExternalSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 import type { SceneLibrary } from './ContinuousScenePlayer'
 import type { Asset, AssetType, ContinuousScene, SceneLayer } from '../shared/types/investigation.types'
 import { NEW_ASSET } from '../shared/testing/new-asset'
@@ -524,6 +524,25 @@ describe('the stings', () => {
     audio.advance(0.3)
     await settle()
     expect(shots()).toEqual([about(0.3)])
+  })
+
+  it('spreads them around the room, except the ones that have a way of their own', async () => {
+    const ears = () => audio.ctx.nodes.filter((node) => node instanceof FakeEars && pathsBetween(node, audio.bus.sfxBus).length > 0)
+    const fire = vi.spyOn(assets, 'fire')
+    sounds.set(21, { ...sounds.get(21)!, spatial_path: 'overhead' })
+    await play({ ...withStings(), spatial_stings: 1 })
+    player.strikeNow(20)
+    player.strikeNow(21)
+    await settle()
+    expect(fire.mock.calls.map(([, options]) => options?.motion?.spatial_path)).toEqual([expect.not.stringMatching('off'), undefined])
+    expect(ears()).toHaveLength(2)
+
+    audio.advance(4)
+    await play(withStings(2))
+    player.strikeNow(20)
+    await settle()
+    expect(fire.mock.lastCall?.[1]?.motion).toBeUndefined()
+    expect(ears()).toEqual([])
   })
 
   it('strikes when the Keeper asks, and not in the vacuum', async () => {
