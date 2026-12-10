@@ -443,6 +443,8 @@ describe('files', () => {
     const left = await sent({ motion, draw: { pitch: 0, volume: 0, pan: -0.4 } })
     expect(left.trajectory![0].x).toBeLessThan(0)
     expect(left.trajectory!.every(({ y }) => y === 2)).toBe(true)
+    // Its way ends where the table cuts a long file
+    expect(left.endMs).toBe(30_000)
 
     phone.messages.length = 0
     await room.send(1, { kind: 'bout', bout: 'paranoia', seconds: 6, motion })

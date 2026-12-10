@@ -155,6 +155,8 @@ export function createSpatialStage(ctx: BaseAudioContext, motion: Moving, { isLo
       if (time?.start === start && time.end === end) return
       // The first time, or before it is heard, it may be anywhere
       const isHeard = time !== null && ctx.currentTime > time.start + GLIDE
+      // Its end is only not known any more: it goes on the way that it had
+      if (isHeard && end === Infinity && time?.end !== Infinity) return
       time = { start, end }
       schedule(isHeard)
     },

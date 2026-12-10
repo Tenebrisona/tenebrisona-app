@@ -10,6 +10,7 @@ import type { SoundSlotId } from './native-synths'
 import { resolveLoop } from './loop-range'
 import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
+import type { Draw } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
 import { earsReady } from './spatial-dsp'
 import type { PacedHandle, SoundHandle } from './sounds'
@@ -57,6 +58,8 @@ export interface NativeSoundOptions {
   seconds?: number
   /** Called once, when a sound that does not repeat reaches its end. */
   onEnded?: () => void
+  /** What the jitter of a file drew, for a phone to hear the same. Left out, it draws. */
+  draw?: Draw
   /** For the Keeper to hear a slot that is turned off. */
   evenIfOff?: boolean
   /** For the sounds of a chase: where it is, and how close they are, from 0 to 1. */
@@ -417,7 +420,7 @@ class NativeSound implements PacedHandle {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
       this.replace(ready.gain, (to, onEnded) => {
-        const clip = playShapedClip(to, { clip: ready.clip, loopStart: ready.loopStart, sound: asset, loop: isLoop, onEnded })
+        const clip = playShapedClip(to, { clip: ready.clip, loopStart: ready.loopStart, sound: asset, loop: isLoop, draw: this.options.draw, onEnded })
         const setPace = (pace: number, seconds = 0) => clip.setSpeed(speedAt(pace), seconds)
         // Only what repeats follows the chase
         if (!isLoop || this.pace === null) return clip
