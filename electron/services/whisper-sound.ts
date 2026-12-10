@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs'
 import { APP_STINGERS } from '../../src/shared/app-stingers.js'
-import { NO_DRAW, drawShot, filterStages, levelOf, placed, speedOf, volumeOf } from '../../src/shared/asset-shape.js'
+import { NO_DRAW, drawShot, filterStages, levelOf, moved, placed, speedOf, volumeOf } from '../../src/shared/asset-shape.js'
 import { shotTrajectory } from '../../src/shared/spatial.js'
 import type { TrajectoryPoint } from '../../src/shared/spatial.js'
 import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
@@ -36,7 +36,7 @@ function trajectoryOf({ spatial_path, spatial_depth, spatial_speed, way }: Retur
 /** The numbers of one playback. With the draw of the cue, they are the ones that the table hears. */
 export function shapeOf({ volume, sound: saved }: WhisperSound, cue: FileCue): PhoneShape {
   const draw = cue.draw ?? drawShot(Math.random)
-  const sound = saved.spatial_path === 'off' ? { ...saved, ...cue.motion } : saved
+  const sound = moved(saved, cue.motion)
   const shape = placed(sound, draw)
   const { filter_type, filter_hz, pan, fade_in_ms, fade_out_ms, room_mix, vintage, spatial_path } = shape
   const { volume_jitter_db } = sound
@@ -55,7 +55,7 @@ function burstOf({ stingerId, seconds, motion, draw }: Extract<WhisperCue, { kin
 }
 
 function burstTrajectory({ motion, draw = NO_DRAW }: Extract<WhisperCue, { kind: 'bout' }>): { trajectory?: TrajectoryPoint[] } {
-  const trajectory = motion && trajectoryOf(placed({ ...DEFAULT_ASSET_SOUND, ...motion }, draw))
+  const trajectory = motion && trajectoryOf(placed(moved(DEFAULT_ASSET_SOUND, motion), draw))
   return trajectory ? { trajectory } : {}
 }
 

@@ -1,6 +1,6 @@
 /** What a sound with `AssetSound` becomes in one playback, as numbers. The app and the phones of the players follow the same ones. */
 import { trajectorySide } from './spatial.js'
-import type { TrajectoryOptions } from './spatial.js'
+import type { SpatialMotion, TrajectoryOptions } from './spatial.js'
 import type { AssetFilterType, AssetSound } from './asset-sound.js'
 import type { Asset } from './types/investigation.types.js'
 
@@ -44,6 +44,10 @@ export function placed<T extends Pick<AssetSound, 'pan' | 'pan_jitter'>>(sound: 
   const pan = Math.max(-1, Math.min(1, sound.pan + draw.pan * sound.pan_jitter))
   return { ...sound, pan, way: trajectorySide(pan, draw.pan) }
 }
+
+/** A sound without a way of its own takes this one. */
+export const moved = <T extends SpatialMotion>(sound: T, motion: SpatialMotion | undefined): T =>
+  (motion && sound.spatial_path === 'off' ? { ...sound, ...motion } : sound)
 
 /** The fade out of a sound whose voice has an echo after it, in seconds. The echo never ends at once; the one of a room ends by itself. */
 export const fadeOutOf = ({ fade_out_ms }: Pick<AssetSound, 'fade_out_ms'>, echo: number): number =>

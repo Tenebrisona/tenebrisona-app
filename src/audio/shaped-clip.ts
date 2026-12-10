@@ -30,7 +30,7 @@ export function playShapedClip(
   const seconds = clip.duration / speed
   const start = Math.max(at, AudioEngine.currentTime)
   const input = new GainNode(ctx, { gain: volumeOf({ volume: 1, volume_jitter_db: sound.volume_jitter_db }, draw) })
-  const chain = new AssetChain(input, to, placed(sound, draw))
+  const chain = new AssetChain(input, to, placed(sound, draw), { isLoop: loop })
   const echo = roomTail(sound)
   let closing: ReturnType<typeof setTimeout> | undefined
   /** Late on purpose: the clock of the sound falls behind on a busy computer. */

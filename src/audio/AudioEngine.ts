@@ -34,6 +34,22 @@ const TONE_LEVEL = 0.2
 const VOLUME_SECONDS = 0.02
 
 /**
+ * Who listens is in the middle, looking ahead: x > 0 is the right, y > 0 is above and z > 0 is behind.
+ * It never moves. The sounds do.
+ */
+function faceForward(listener: AudioListener | undefined): void {
+  if (!listener) return
+  if (!('forwardX' in listener)) {
+    const old = listener as AudioListener
+    old.setPosition?.(0, 0, 0)
+    old.setOrientation?.(0, 0, -1, 0, 1, 0)
+    return
+  }
+  const place = { positionX: 0, positionY: 0, positionZ: 0, forwardX: 0, forwardY: 0, forwardZ: -1, upX: 0, upY: 1, upZ: 0 } as const
+  for (const [name, value] of Object.entries(place)) listener[name as keyof typeof place].value = value
+}
+
+/**
  * AudioEngine — singleton that owns the single Web Audio API AudioContext
  * and the master bus hierarchy. All other core modules connect to this bus.
  *
@@ -72,6 +88,8 @@ class AudioEngineClass {
 
   private constructor() {
     this.ctx = new AudioContext()
+
+    faceForward(this.ctx.listener)
 
     const make = () => this.ctx.createGain()
 

@@ -1,11 +1,14 @@
 import { AudioEngine } from './AudioEngine'
 import { createMachine, createRoom, ROOM_DISTANCE, ROOM_SECONDS } from './acoustic-dsp'
 import { glideTo, rampTo } from './ramp'
+import { createSpatialStage } from './spatial-dsp'
+import type { Moving, SpatialStage } from './spatial-dsp'
 import type { Stage } from '../shared/acoustics'
 import { filterStages, levelOf } from '../shared/asset-shape'
 import type { AssetFilterType, AssetSound } from '../shared/asset-sound'
+import { NO_MOTION, SPATIAL_LIFT } from '../shared/spatial'
 
-export { drawShot, fadeOutOf, NO_DRAW, placed, speedOf, volumeOf } from '../shared/asset-shape'
+export { drawShot, fadeOutOf, moved, NO_DRAW, placed, speedOf, volumeOf } from '../shared/asset-shape'
 export type { Draw } from '../shared/asset-shape'
 
 /** From one way of sounding to another, and for a level to follow a slider. */
@@ -14,7 +17,7 @@ const CROSSFADE = 0.05
 /** A fade of the sound in seconds, or `fallback` when it has none of its own. */
 export const fadeOr = (ms: number, fallback: number) => (ms > 0 ? ms / 1000 : fallback)
 
-type Shape = Pick<AssetSound, 'filter_type' | 'filter_hz' | 'pan' | 'room_mix' | 'vintage' | 'spatial_path'>
+type Shape = Pick<AssetSound, 'filter_type' | 'filter_hz' | 'pan' | 'room_mix' | 'vintage'> & Moving
 
 export interface Fades {
   /** Times of the AudioContext. The end is Infinity for a loop, or while it is not known. */
@@ -32,25 +35,30 @@ interface Branch {
   machine: Stage | null
   room: Stage | null
   panner: StereoPannerNode | null
+  spatial: SpatialStage | null
   gain: GainNode
   input: AudioNode
 }
 
-const isPlain = ({ filter_type, pan, room_mix, vintage }: Shape) => filter_type === 'off' && pan === 0 && room_mix === 0 && vintage === 0
+const isPlain = ({ filter_type, pan, room_mix, vintage, spatial_path }: Shape) =>
+  filter_type === 'off' && pan === 0 && room_mix === 0 && vintage === 0 && spatial_path === 'off'
+/** One that moves around has its side in the way that it goes. */
+const sideOf = ({ pan, spatial_path }: Shape) => (spatial_path === 'off' ? pan : 0)
 
 /** Seconds that the room is still heard after the sound. */
 export const roomTail = ({ room_mix }: Pick<AssetSound, 'room_mix'>) => (room_mix > 0 ? ROOM_SECONDS : 0)
 
-/** How much higher than in the file a peak can come out: a panner puts both channels on one side. */
+/** How much higher than in the file a peak can come out: a panner puts both channels on one side, and an ear lifts the highs. */
 export function highestLift(sound: Shape & Pick<AssetSound, 'pan_jitter'>): number {
   const pan = Math.min(1, Math.abs(sound.pan) + sound.pan_jitter)
   // The room adds to the sound more than it takes from it
-  return levelOf({ ...sound, pan }) * (1 + Math.sin((pan * Math.PI) / 2)) * (1 + (1 - ROOM_DISTANCE) * sound.room_mix)
+  const side = sound.spatial_path === 'off' ? 1 + Math.sin((pan * Math.PI) / 2) : SPATIAL_LIFT
+  return levelOf({ ...sound, pan }) * side * (1 + (1 - ROOM_DISTANCE) * sound.room_mix)
 }
 
 /**
  * What one playback goes through between two nodes: the fades that belong to the sound itself, the old machine,
- * filter, room and pan. A fade comes first, so that the room still answers after it. While these are the default ones, it is only a cable, and each part only exists when it is used.
+ * filter, room, and pan or a way around the head. A fade comes first, so that the room still answers after it. While these are the default ones, it is only a cable, and each part only exists when it is used.
  */
 export class AssetChain {
   private readonly from: AudioNode
@@ -60,10 +68,15 @@ export class AssetChain {
   private current: Branch | null = null
   private envelope: GainNode | null = null
   private isClosed = false
+  private readonly isLoop: boolean
+  /** Of the sound, for a way that starts in the middle of it. */
+  private time: Pick<Fades, 'start' | 'end'> | null = null
 
-  constructor(from: AudioNode, to: AudioNode, sound: Shape) {
+  /** A loop goes around for as long as it lasts. Any other sound goes its way once, from its start to its end. */
+  constructor(from: AudioNode, to: AudioNode, sound: Shape, { isLoop = false } = {}) {
     this.from = from
     this.to = to
+    this.isLoop = isLoop
     if (isPlain(sound)) from.connect(to)
     else this.current = this.open(sound, levelOf(sound))
   }
@@ -72,10 +85,11 @@ export class AssetChain {
   update(sound: Shape): void {
     if (this.isClosed || (!this.current && isPlain(sound))) return
     const { current } = this
-    if (current && current.type === sound.filter_type && (current.panner || sound.pan === 0) &&
-      (current.room || sound.room_mix === 0) && (current.machine || sound.vintage === 0)) {
+    if (current && current.type === sound.filter_type && (current.panner || sideOf(sound) === 0) &&
+      (current.room || sound.room_mix === 0) && (current.machine || sound.vintage === 0) &&
+      (current.spatial ? current.spatial.set(sound) : sound.spatial_path === 'off')) {
       for (const { frequency } of current.filters) glideTo(frequency, sound.filter_hz, CROSSFADE)
-      if (current.panner) rampTo(current.panner.pan, sound.pan, CROSSFADE)
+      if (current.panner) rampTo(current.panner.pan, sideOf(sound), CROSSFADE)
       const ramp = (param: AudioParam, value: number) => rampTo(param, value, CROSSFADE)
       current.machine?.set(sound.vintage, ramp)
       current.room?.set(sound.room_mix, ramp)
@@ -83,7 +97,7 @@ export class AssetChain {
       return
     }
     const old = current ?? this.replaceCable()
-    this.current = this.open(sound, 0)
+    this.current = this.open(sound, 0, current?.spatial?.phase())
     rampTo(this.current.gain.gain, levelOf(sound), CROSSFADE)
     rampTo(old.gain.gain, 0, CROSSFADE)
     setTimeout(() => this.close(old), CROSSFADE * 1000 + 50)
@@ -91,8 +105,11 @@ export class AssetChain {
 
   /** Call again when the end moves. Fades longer than the sound meet in the middle. */
   setFades({ start, end, fadeIn, fadeOut }: Fades): void {
+    if (this.isClosed) return
+    this.time = { start, end }
+    for (const { spatial } of this.branches) spatial?.follow(start, end)
     const hasFadeOut = fadeOut > 0 && end !== Infinity
-    if (this.isClosed || (!this.envelope && fadeIn === 0 && !hasFadeOut)) return
+    if (!this.envelope && fadeIn === 0 && !hasFadeOut) return
     const now = AudioEngine.currentTime
     const scale = Math.min(1, Math.max(0, end - start) / (fadeIn + fadeOut || 1))
     const rise = fadeIn * scale
@@ -134,12 +151,16 @@ export class AssetChain {
     return this.envelope ?? this.from
   }
 
-  private open({ filter_type, filter_hz, pan, room_mix, vintage }: Shape, level: number): Branch {
+  private open(sound: Shape, level: number, phase = 0): Branch {
     const { ctx } = AudioEngine
+    const { filter_type, filter_hz, room_mix, vintage } = sound
+    const pan = sideOf(sound)
     const type = filter_type
     const filters = filterStages(type).map((Q) => new BiquadFilterNode(ctx, { type: type as BiquadFilterType, frequency: filter_hz, Q }))
     // With one channel, a panner would take 3 dB from the center
     const panner = pan === 0 ? null : new StereoPannerNode(ctx, { pan, channelCount: 2, channelCountMode: 'explicit' })
+    const spatial = createSpatialStage(ctx, sound, { isLoop: this.isLoop, phase })
+    if (this.time) spatial?.follow(this.time.start, this.time.end)
     const gain = new GainNode(ctx, { gain: level })
     const machine = vintage > 0 ? createMachine(ctx) : null
     const room = room_mix > 0 ? createRoom(ctx) : null
@@ -147,7 +168,7 @@ export class AssetChain {
     machine?.set(vintage, now)
     room?.set(room_mix, now)
     const single = (node: AudioNode) => ({ input: node, output: node })
-    const parts = [...(machine ? [machine] : []), ...filters.map(single), ...(room ? [room] : []), ...(panner ? [single(panner)] : []), single(gain)]
+    const parts = [...(machine ? [machine] : []), ...filters.map(single), ...(room ? [room] : []), ...(panner ? [single(panner)] : []), ...(spatial ? [spatial] : []), single(gain)]
     parts.reduce((last, part) => {
       last.output.connect(part.input)
       return part
@@ -155,14 +176,14 @@ export class AssetChain {
     gain.connect(this.to)
     const [{ input }] = parts
     this.source.connect(input)
-    const branch: Branch = { type, filters, machine, room, panner, gain, input }
+    const branch: Branch = { type, filters, machine, room, panner, spatial, gain, input }
     this.branches.add(branch)
     return branch
   }
 
   /** The same sound through a gain, which can fade out. */
   private replaceCable(): Branch {
-    const branch = this.open({ filter_type: 'off', filter_hz: 0, pan: 0, room_mix: 0, vintage: 0, spatial_path: 'off' }, 1)
+    const branch = this.open({ filter_type: 'off', filter_hz: 0, pan: 0, room_mix: 0, vintage: 0, ...NO_MOTION }, 1)
     this.source.disconnect(this.to)
     return branch
   }
@@ -186,8 +207,9 @@ export class AssetChain {
   }
 }
 
-function disconnectBranch({ filters, machine, room, panner, gain }: Branch): void {
+function disconnectBranch({ filters, machine, room, panner, spatial, gain }: Branch): void {
   machine?.close()
   room?.close()
+  spatial?.close()
   for (const node of [...filters, ...(panner ? [panner] : []), gain]) node.disconnect()
 }
