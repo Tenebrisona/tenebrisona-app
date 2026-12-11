@@ -25,6 +25,10 @@ export interface AppSettings {
   masterVolume: number
   /** Volume of the transformed voice, from 0 to MAX_VOICE_VOLUME. 1 is the level of the music. */
   voiceVolume: number
+  /** The next three are from 0 to 1, before the general volume: the music, the ambiences and the effects of the session. */
+  musicVolume: number
+  ambienceVolume: number
+  sfxVolume: number
   singleKeyShortcuts: ShortcutMode
   /** Lowers the music while the Keeper speaks into the microphone. */
   voiceDuckingEnabled: boolean
@@ -71,6 +75,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   motion: 'auto',
   masterVolume: 1,
   voiceVolume: 1,
+  musicVolume: 1,
+  ambienceVolume: 1,
+  sfxVolume: 1,
   singleKeyShortcuts: 'on',
   voiceDuckingEnabled: true,
   voiceDuckingThresholdDb: -45,
