@@ -16,6 +16,7 @@
 - Table Headphones: each player reads a QR code with their phone and is the only one to hear the bouts and whispers of their investigator. It works with the screen off. The phone plays the same sounds as the table, with the same treatment. If it drops, the sound goes back to the table.
 - Integration with Foundry VTT (CoC7) and other virtual tabletops on this computer: Sanity, pushed rolls, tension, combat and scenes reach the app like a click of the Keeper. The party can be imported from there, and private bouts and whispers play only in the browser of the character's owner.
 - Music that changes on the bar, at a constant volume and with a veil between keys that clash, in scenes, loops and playlists.
+- Sounds that move around the head, for those who listen with headphones: they cross behind the back, prowl around, creep up to the nape, flee into the dark or pass over the ceiling. It works for effects, voice lines, ambiences, bouts and the stings of scenes, also on the players' phones. In a chase, the pursuer comes from behind.
 - Sound covers behind the buttons of effects, loops, playlists and scenes, in Prep and Live.
 
 ### Liber Azathoth
