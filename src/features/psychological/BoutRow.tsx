@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { PiCaretDownBold, PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { formatNumber, t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { BOUT_EFFECT_RANGES } from '../../shared/psychological'
-import type { BoutEffect, BoutEffectUpdate } from '../../shared/psychological'
+import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, boutSpatialPath } from '../../shared/psychological'
+import type { BoutEffect, BoutEffectUpdate, BoutSpatialPath } from '../../shared/psychological'
 import type { BoutKind } from '../../shared/types/sanity.types'
 import ParamSlider from '../native-sounds/ParamSlider'
 import { revealRow } from '../native-sounds/reveal'
@@ -69,6 +69,23 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
       {isOpen && (
         <BoutDetails id={id} label={t('nativeSounds.settingsOf', { name })}>
           {pool}
+          <div className="bout-path">
+            <label htmlFor={`${id}-path`}>{t('psychological.spatialPath')}</label>
+            <select
+              id={`${id}-path`}
+              value={bout.spatial_path}
+              disabled={isLocked}
+              aria-describedby={bout.spatial_path === 'auto' ? `${id}-path-auto` : undefined}
+              onChange={(e) => onChange({ spatial_path: e.target.value as BoutSpatialPath })}
+            >
+              {BOUT_SPATIAL_PATHS.map((path) => <option key={path} value={path}>{t(`sounds.spatial_${path}`)}</option>)}
+            </select>
+            {bout.spatial_path === 'auto' && (
+              <span id={`${id}-path-auto`} className="hint">
+                {t('psychological.spatialAuto', { path: t(`sounds.spatial_${boutSpatialPath(kind, 'auto')}`) })}
+              </span>
+            )}
+          </div>
           <section aria-labelledby={`${id}-mix`}>
             <h4 id={`${id}-mix`}>{t('psychological.mix')}</h4>
             <div className="native-params">

@@ -1,5 +1,5 @@
 import { getDb } from '../connection.js'
-import { BOUT_EFFECT_RANGES, defaultBoutEffect, STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
+import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, defaultBoutEffect, STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
 import type {
   BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate
 } from '../../../../src/shared/psychological.js'
@@ -20,6 +20,8 @@ function toEffect(kind: BoutKind, row: BoutEffect | undefined): BoutEffect {
     const { min, max } = BOUT_EFFECT_RANGES[id]
     if (row[id] >= min && row[id] <= max) effect[id] = row[id]
   }
+  // A database of a newer version may have ways that this one does not know
+  if (BOUT_SPATIAL_PATHS.includes(row.spatial_path)) effect.spatial_path = row.spatial_path
   return effect.min_interval_s <= effect.max_interval_s ? effect : { ...effect, max_interval_s: effect.min_interval_s }
 }
 
@@ -41,8 +43,8 @@ export const PsychologicalRepo = {
     const next = { ...PsychologicalRepo.getBout(kind), ...data }
     getDb()
       .prepare(`INSERT OR REPLACE INTO bout_effect_configs
-        (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s) VALUES (?, ?, ?, ?, ?, ?)`)
-      .run(kind, next.level, next.cutoff_hz, next.distortion, next.min_interval_s, next.max_interval_s)
+        (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s, spatial_path) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(kind, next.level, next.cutoff_hz, next.distortion, next.min_interval_s, next.max_interval_s, next.spatial_path)
     return PsychologicalRepo.getBout(kind)
   },
 

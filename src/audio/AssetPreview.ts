@@ -9,6 +9,7 @@ import { playScan } from './peaks/play-scan'
 import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
+import { earsReady } from './spatial-dsp'
 import type { Asset } from '../shared/types/investigation.types'
 
 const PEAK_COUNT = 600
@@ -175,7 +176,7 @@ class AssetPreviewClass {
     const fade = ctx.createGain()
     volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
-    const chain = new AssetChain(volume, fade, placed(asset, draw))
+    const chain = new AssetChain(volume, fade, placed(asset, draw), { isLoop: isLooped(asset.type) })
     fade.connect(busFor(asset.type))
     const playback: Playback = {
       asset, started: asset, draw, abort, volume, chain, fade, voice: null, speed: speedOf(asset, draw),
@@ -199,6 +200,7 @@ class AssetPreviewClass {
     }
     try {
       await AudioEngine.resume()
+      if (asset.spatial_path !== 'off') await earsReady()
       if (this.playback !== playback) return
       const voiceParams = await readLinkedVoice(asset)
       if (this.playback !== playback) return

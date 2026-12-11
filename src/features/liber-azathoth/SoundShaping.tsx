@@ -2,6 +2,8 @@ import { useId, useState } from 'react'
 import { PiArrowCounterClockwiseBold, PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { ASSET_SOUND_RANGES, DEFAULT_ASSET_SOUND, FILTER_TYPES, RETRIGGER_MODES } from '../../shared/asset-sound'
 import type { AssetSound } from '../../shared/asset-sound'
+import { NO_MOTION, SPATIAL_PATHS } from '../../shared/spatial'
+import type { SpatialPath } from '../../shared/spatial'
 import { formatNumber, t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { ACOUSTIC_PRESET_IDS, acousticPresetOf, applyAcousticPreset } from '../../audio/acoustic-presets'
@@ -104,6 +106,34 @@ export default function SoundShaping({ sound, isEffect, isPlaying, onListen, onC
           {...ASSET_SOUND_RANGES.pan} step={0.1} value={sound.pan} hasCenter
           onChange={(pan) => change({ pan })}
         />
+        {sound.spatial_path !== 'off' && <p className="hint is-wide">{t('editor.spatialSideHint')}</p>}
+        <label className="sound-shaping-path is-wide">
+          <span>{t('editor.spatialPath')}</span>
+          <select
+            value={sound.spatial_path}
+            onChange={(e) => {
+              const spatial_path = e.target.value as SpatialPath
+              change(spatial_path === 'off' ? NO_MOTION : { spatial_path })
+            }}
+          >
+            {SPATIAL_PATHS.map((path) => <option key={path} value={path}>{t(`sounds.spatial_${path}`)}</option>)}
+          </select>
+        </label>
+        {sound.spatial_path !== 'off' && (
+          <>
+            <Slider
+              name="spatial_depth" label={t('editor.spatialDepth')} text={`${Math.round(sound.spatial_depth * 100)}%`}
+              {...ASSET_SOUND_RANGES.spatial_depth} step={0.05} value={sound.spatial_depth}
+              onChange={(spatial_depth) => change({ spatial_depth })}
+            />
+            <Slider
+              name="spatial_speed" label={t('editor.spatialSpeed')}
+              text={`${formatNumber(sound.spatial_speed, { minimumFractionDigits: 1 })}×`}
+              {...ASSET_SOUND_RANGES.spatial_speed} step={0.1} value={sound.spatial_speed}
+              onChange={(spatial_speed) => change({ spatial_speed })}
+            />
+          </>
+        )}
         <Slider
           name="room_mix" label={t('editor.shaping.room')} text={amountText(sound.room_mix)}
           {...ASSET_SOUND_RANGES.room_mix} step={0.05} value={sound.room_mix}

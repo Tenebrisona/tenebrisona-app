@@ -81,6 +81,20 @@
   pointer-events: none;
 }
 
+.sound-shaping-path {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.sound-shaping-path select {
+  min-width: 0;
+  max-width: 20rem;
+}
+
+.sound-shaping select {
+  scroll-margin-bottom: 6rem;
+}
+
 .sound-shaping-choice {
   display: grid;
   gap: var(--space-1);

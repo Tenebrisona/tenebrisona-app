@@ -4,6 +4,7 @@ import type { PlaylistSource } from './PlaylistPlayer'
 import { StemClock } from './StemClock'
 import { activeLayers, activeStems, activeStings, changeLayers, createStingScheduler, levelFadeSeconds, musicSourceOf, stemGain, stingWait } from '../state/continuous-scene'
 import type { StingPool } from '../state/continuous-scene'
+import { drawMotion } from '../shared/spatial'
 import type { MythosLevel } from '../shared/types/audio.types'
 import type { Asset, AssetType, ContinuousScene, SceneLayer } from '../shared/types/investigation.types'
 
@@ -298,8 +299,10 @@ class ContinuousScenePlayerClass {
     const sting = scene?.stings.find(({ asset_id }) => asset_id === assetId)
     if (!asset || !sting) return
     this.struck.add(assetId)
+    // One with a way of its own keeps it
+    const motion = scene?.spatial_stings === 1 && asset.spatial_path === 'off' ? drawMotion(this.random) : undefined
     // The time makes it a shot of a scene, which always fires
-    AssetPlayer.fire(asset, { at: 0, signal: this.abort.signal, random: this.random, gain: sting.volume })
+    AssetPlayer.fire(asset, { at: 0, signal: this.abort.signal, random: this.random, gain: sting.volume, motion })
       .catch((cause: unknown) => this.library?.onError(asset, cause))
   }
 

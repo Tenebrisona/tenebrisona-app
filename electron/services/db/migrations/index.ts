@@ -353,7 +353,16 @@ const MIGRATIONS: string[] = [
   ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`,
 
   // Version 23: where the silence at the beginning of a sound ends, for its bars to be counted from there
-  'ALTER TABLE assets ADD COLUMN first_sound_ms INTEGER CHECK(first_sound_ms >= 0)'
+  'ALTER TABLE assets ADD COLUMN first_sound_ms INTEGER CHECK(first_sound_ms >= 0)',
+
+  // Version 24: how a sound moves around who listens. Everything stays where it was, but the stings of the bouts, which take the way of each bout
+  `ALTER TABLE assets ADD COLUMN spatial_path TEXT NOT NULL DEFAULT 'off'
+    CHECK(spatial_path IN ('off', 'pass_behind', 'orbit', 'stalk_nape', 'retreat', 'overhead', 'corners'));
+  ALTER TABLE assets ADD COLUMN spatial_depth REAL NOT NULL DEFAULT 0.7 CHECK(spatial_depth BETWEEN 0 AND 1);
+  ALTER TABLE assets ADD COLUMN spatial_speed REAL NOT NULL DEFAULT 1.0 CHECK(spatial_speed BETWEEN 0.2 AND 3.0);
+  ALTER TABLE bout_effect_configs ADD COLUMN spatial_path TEXT NOT NULL DEFAULT 'auto'
+    CHECK(spatial_path IN ('auto', 'off', 'pass_behind', 'orbit', 'stalk_nape', 'retreat', 'overhead', 'corners'));
+  ALTER TABLE scenes ADD COLUMN spatial_stings INTEGER NOT NULL DEFAULT 0 CHECK(spatial_stings IN (0, 1))`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

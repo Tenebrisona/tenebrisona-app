@@ -53,7 +53,7 @@ it('shows what went wrong only in the investigation of the scene, even if it fai
 describe('an atmosphere', () => {
   const harbor: ContinuousScene = {
     id: 2, investigation_id: 1, name: 'Cais', notes: '', show_in_live: 1, position: 1, kind: 'continuous', music_mode: 'keep', playlist_id: null,
-    music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: 2, ambience_layers: [{ asset_id: 7, volume: 0.5, enabled: 1, levels_mask: 7 }],
+    music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, spatial_stings: 0, mythos_level: 2, ambience_layers: [{ asset_id: 7, volume: 0.5, enabled: 1, levels_mask: 7 }],
     stings: [{ asset_id: 8, volume: 1, enabled: 1, levels_mask: 7 }], sting_min_interval_s: 10, sting_max_interval_s: 20, crossfade_ms: 1000
   }
   const steps = (kind: 'effect' | 'stop_all', delay_ms = 60_000): SequentialScene =>

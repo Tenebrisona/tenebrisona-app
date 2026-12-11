@@ -346,7 +346,7 @@ it('recovers from the abyss slowly, with a relapse on the way', () => {
 describe('a continuous scene that follows the meter', () => {
   const scene = (replaces_mythos_layers: 0 | 1): ContinuousScene => ({
     id: 1, investigation_id: 1, name: 'Cais', notes: '', show_in_live: 1, position: 0, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null,
-    music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers, sting_mythos_scale: 0, mythos_level: null, ambience_layers: [], stings: [],
+    music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers, sting_mythos_scale: 0, spatial_stings: 0, mythos_level: null, ambience_layers: [], stings: [],
     sting_min_interval_s: 10, sting_max_interval_s: 20, crossfade_ms: 500
   })
   const play = async (replaces: 0 | 1) => {

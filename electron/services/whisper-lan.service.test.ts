@@ -67,7 +67,7 @@ function get(path: string, headers: Record<string, string> = {}, method = 'GET')
   })
 }
 
-type Received = { type: string; id: string; code?: string; seconds?: number; name?: string; file?: PhoneFile }
+type Received = { type: string; id: string; code?: string; seconds?: number; name?: string; file?: PhoneFile; trajectory?: PhoneFile['trajectory'] }
 /** The client of Node takes no headers in its types, but accepts them. */
 function openSocket(url: string, origin = new URL(url).origin.replace('ws:', 'http:')): WebSocket {
   return new (WebSocket as unknown as new (url: string, options: object) => WebSocket)(url, { headers: { Origin: origin } })
@@ -365,7 +365,7 @@ describe('files', () => {
   it('go with a ticket that works once, and never tell the name nor the folder', async () => {
     const { phone, receipt, cue, ticket } = await sendFile()
     expect(cue.file).toEqual({
-      ticket, startMs: 100, endMs: 900, volume: 0.5, playbackRate: 1, filterType: 'off', filterHz: 1000, filterQs: [], pan: 0, fadeInMs: 0, fadeOutMs: 0, room: 0, vintage: 0
+      ticket, startMs: 100, endMs: 900, volume: 0.5, playbackRate: 1, filterType: 'off', filterHz: 1000, filterQs: [], pan: 0, fadeInMs: 0, fadeOutMs: 0, room: 0, vintage: 0, trajectory: null
     })
     // Only a sting of the app has something else to play in its place
     expect(cue.code).toBeUndefined()
@@ -418,6 +418,37 @@ describe('files', () => {
     expect((await sent({ pan: -1 })).pan).toBe(0)
     // The volume of a pool takes the place of the one of the library
     expect((await sent({ pan: -1 }, 0.2)).volume).toBeCloseTo(0.4)
+  })
+
+  it('move around the head of the player as at the table, with no name of the way', async () => {
+    sounds.set(7, { filePath, startMs: 0, endMs: null, volume: 0.5, sound: { ...DEFAULT_ASSET_SOUND, pan: 0.5 } })
+    const phone = await connectPhone(1, { answer: 'ack' })
+    const sent = async (cue: Partial<Extract<WhisperCue, { kind: 'asset' }>>) => {
+      phone.messages.length = 0
+      await room.send(1, { kind: 'asset', assetId: 7, ...cue })
+      return (await phone.cue()).file!
+    }
+    const motion = { spatial_path: 'pass_behind', spatial_depth: 0.7, spatial_speed: 1 } as const
+    expect((await sent({})).trajectory).toBeNull()
+    const moved = await sent({ motion })
+    expect(moved.trajectory).toHaveLength(32)
+    // From the side of the sound, behind the head. The two speakers have no say in the level
+    expect(moved.trajectory!.every(({ z }) => z > 0)).toBe(true)
+    expect(moved.trajectory![0].x).toBeGreaterThan(0)
+    expect(moved.volume).toBe(0.5)
+    expect(JSON.stringify(phone.messages)).not.toContain('behind')
+
+    // A way of its own goes first, and the draw gives it a side
+    sounds.set(7, { filePath, startMs: 0, endMs: null, volume: 0.5, sound: { ...DEFAULT_ASSET_SOUND, spatial_path: 'overhead' } })
+    const left = await sent({ motion, draw: { pitch: 0, volume: 0, pan: -0.4 } })
+    expect(left.trajectory![0].x).toBeLessThan(0)
+    expect(left.trajectory!.every(({ y }) => y === 2)).toBe(true)
+    // Its way ends where the table cuts a long file
+    expect(left.endMs).toBe(30_000)
+
+    phone.messages.length = 0
+    await room.send(1, { kind: 'bout', bout: 'paranoia', seconds: 6, motion })
+    expect((await phone.cue()).trajectory).toHaveLength(32)
   })
 
   it('of the app go with the burst that a phone plays when it cannot read them', async () => {

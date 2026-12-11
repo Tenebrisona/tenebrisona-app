@@ -1,6 +1,7 @@
 /** What the app does to a sound while it plays, measured sample by sample where the sound comes out. */
 import assert from 'node:assert/strict'
 import { execFileSync, spawnSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -19,6 +20,7 @@ before(async () => {
   writeTone(join(dir, 'low.wav'), { seconds: 2, frequency: 100 })
   writeTone(join(dir, 'middle.wav'), { seconds: 2, frequency: 1000 })
   writeTone(join(dir, 'high.wav'), { seconds: 2, frequency: 8000 })
+  writeNoise(join(dir, 'noise.wav'), 3)
   await app.evaluate(setUpLab, dir.replaceAll('\\', '/'))
 })
 after(async () => {
@@ -266,6 +268,84 @@ test('the stone answers after the sound and dies out, and the old machine is onl
   assert.ok(machine.even > machine.tone - 40, 'the valve')
   assert.ok(machine.noise > plain.noise + 20 && machine.noise < machine.tone - 25, 'the record')
   assert.ok(machine.late < -90, `the record goes on alone: ${machine.late} dB`)
+})
+
+/** Noise with every frequency, which the ears need to tell the front from the back. Always the same. */
+function writeNoise(path, seconds) {
+  const rate = 48_000
+  const data = Buffer.alloc(seconds * rate * 2)
+  let seed = 1
+  for (let i = 0; i < data.length; i += 2) {
+    seed = (seed * 48_271) % 2_147_483_647
+    data.writeInt16LE(Math.round((seed / 2_147_483_647 - 0.5) * 0.3 * 32_767), i)
+  }
+  const header = Buffer.alloc(44)
+  header.write('RIFF', 0)
+  header.writeUInt32LE(36 + data.length, 4)
+  header.write('WAVEfmt ', 8)
+  header.writeUInt32LE(16, 16)
+  header.writeUInt16LE(1, 20)
+  header.writeUInt16LE(1, 22)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
+  header.writeUInt16LE(2, 32)
+  header.writeUInt16LE(16, 34)
+  header.write('data', 36)
+  header.writeUInt32LE(data.length, 40)
+  writeFileSync(path, Buffer.concat([header, data]))
+}
+
+test('a sound moves around the head: each ear hears another thing, which changes on the way', async (t) => {
+  const { still, passing, stalking, orbiting } = await app.evaluate(async () => {
+    const { AssetPlayer, bus, ctx, draft, record, shoot, rms, span, wait } = window.lab
+    const Ears = window.PannerNode
+    let made = 0
+    window.PannerNode = class extends Ears {
+      constructor(...options) {
+        super(...options)
+        made++
+      }
+    }
+    const db = (value) => 20 * Math.log10(value + 1e-9)
+    /** In each tenth: the level of the right ear over the left one, of both, and of the highs next to everything, in the nearest ear. */
+    const follow = ({ left, right }, seconds, start = Math.min(span(left).first, span(right).first)) => Array.from({ length: 10 }, (_, i) => {
+      const [from, to] = [start + (i / 10) * seconds, start + ((i + 1) / 10) * seconds]
+      const [l, r] = [rms(left, from, to), rms(right, from, to)]
+      const near = r > l ? right : left
+      const highs = near.map((sample, at) => sample - (near[at - 1] ?? 0))
+      return { side: db(r) - db(l), level: db(Math.hypot(l, r)), highs: db(rms(highs, from, to)) - db(Math.max(l, r)) }
+    })
+    try {
+      const still = await shoot('noise.wav', {}, 1.5)
+      const stillMade = made
+      const likeness = Math.max(...still.left.map((sample, i) => Math.abs(sample - still.right[i])))
+      const passing = follow(await shoot('noise.wav', { spatial_path: 'pass_behind', pan: 1 }, 3.3), 3)
+      const stalking = follow(await shoot('noise.wav', { spatial_path: 'stalk_nape', spatial_depth: 1, pan: 1 }, 3.3), 3)
+      const loop = await draft('noise.wav', 'ambience', { spatial_path: 'orbit', spatial_speed: 2.5 })
+      await AssetPlayer.startLoop(loop)
+      await wait(700)
+      const [left, right] = await record(bus.ambientBus, 8)
+      AssetPlayer.stopAll()
+      return { still: { made: stillMade, likeness }, passing, stalking, orbiting: follow({ left, right }, 8 - 128 / ctx.sampleRate, 0) }
+    } finally {
+      window.PannerNode = Ears
+    }
+  })
+  const line = (name, parts) => t.diagnostic(`${name}: ${parts.map(({ side, level, highs }) => `${side.toFixed(1)}/${level.toFixed(1)}/${highs.toFixed(1)}`).join('  ')}`)
+  line('behind the back, side/level/highs in dB', passing)
+  line('up to the nape', stalking)
+  line('around', orbiting)
+
+  assert.deepEqual(still, { made: 0, likeness: 0 }, 'a sound that does not move has no ears')
+  // From the right to the left, louder in the middle, right behind
+  assert.ok(passing[0].side > 5 && passing[9].side < -5, 'one side, then the other')
+  assert.equal(passing.filter(({ side }, i) => i > 0 && Math.sign(side) !== Math.sign(passing[i - 1].side)).length, 1, 'it crosses once')
+  assert.ok(Math.max(...passing.slice(2, 8).map(({ level }) => level)) > Math.max(passing[0].level, passing[9].level) + 2, 'closer in the middle')
+  // From far, where the air takes the highs, to the ear
+  assert.ok(stalking[9].level > stalking[0].level + 6, 'it comes closer')
+  assert.ok(stalking[9].highs > stalking[0].highs + 6, 'the air opens')
+  assert.ok(stalking.slice(3).some(({ side }) => Math.abs(side) > 1), 'the ears are not the same')
+  assert.ok(Math.max(...orbiting.map(({ side }) => side)) > 5 && Math.min(...orbiting.map(({ side }) => side)) < -5, 'a loop goes around')
 })
 
 test('shots vary by the draw, inside the limits', async () => {
