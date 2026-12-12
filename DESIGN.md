@@ -140,6 +140,8 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 | Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
 | Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
 | Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
+| Modo Diálogo | contorno `--color-lamp` de espessura dobrada no botão dele, e "Diálogo: reduzida" na linha da música, no Submix |
+| Canal do Submix mexido | um selo no canto do botão "Submix": seta para baixo com um volume abaixo de 100%, alto-falante cortado com um canal silenciado |
 | Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
 | Erro e destruição | `--danger-*` |
 | Concluído | `--success` |
@@ -201,6 +203,8 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
+- **Modo Diálogo e Submix** (`SubmixControls`), entre a Sanidade e o volume geral no Ao Vivo e no Preparo largo; no Preparo estreito, no fim da primeira linha, em cima do volume. São dois botões de 44 px de altura e largura fixa. Até `100rem` são só o ícone, com a tecla `L` embaixo no do Diálogo; o nome dele volta no Ao Vivo a partir de `75rem`, e o do Submix acima de `100rem`. O selo do Submix fica por cima do canto e não muda a largura.
+- **Painel do Submix**: placa de couro (`--color-leather`, `--frame-line`) ancorada no botão, na camada de cima (`popover`), sem mover nada. Uma linha por canal, com botão de silenciar, nome e volume; a segunda linha do nome existe sempre, para "Silenciado" ou "Diálogo: reduzida". `Esc` fecha só o painel e devolve o foco, sem cancelar a cena. Um clique fora fecha e ainda faz o que faria: ao vivo, ninguém clica duas vezes. "Restaurar equilíbrio" fica `aria-disabled` quando não há o que restaurar, para o foco não se perder.
 - **Capa**: `SoundCover`, na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
 - **Fundo de capa em botões de disparo** (`CoverBackdrop`), no Preparo e no Ao Vivo: a capa do som atrás do texto do botão, como atmosfera, nunca como informação. As regras estão em [Fundo de capa](#fundo-de-capa-em-botões-de-disparo).
 - **Linha da Biblioteca** (`rows.css`): colunas fixas, na mesma ordem para todos os sons: seleção, capa que toca a prévia, título, fatos, volume, favorito e ações. A partir de `75rem`, uma linha só; abaixo disso, duas. Tag é botão que filtra, com o alvo mais alto que o desenho.
