@@ -241,6 +241,71 @@ for (const [width, height] of SIZES) {
   })
 }
 
+/** The mix of the table as it is now, and the change asked for. */
+const mix = (change) => app.evaluate(async (change) => {
+  const { useVolumeStore } = await import('/src/state/volume.store.ts')
+  if (change) useVolumeStore.setState(change)
+  const { volumes, muted, dialogueMode } = useVolumeStore.getState()
+  return { volumes, muted, dialogueMode }
+}, change ?? null)
+const OPEN_MIX = { volumes: { music: 1, ambience: 1, sfx: 1 }, muted: { music: false, ambience: false, sfx: false }, dialogueMode: false }
+const isPanelOpen = () => app.evaluate(() => document.querySelector('.submix-panel').matches(':popover-open'))
+
+for (const [width, height] of [...SIZES, [1024, 768]]) {
+  test(`${width}x${height}: the dialogue mode and the submix move nothing, open or closed, in both modes`, async () => {
+    await setSize(width, height)
+    if (width <= 1200) await app.click('Cenas', '.deck-tabs')
+    for (const mode of ['Preparo', 'Ao Vivo']) {
+      await app.click(mode, '.session-modes')
+      await sleep(400)
+      await mark(mode)
+      /** The panel lies over the session, and only it does. In Preparo, the lists may scroll. */
+      const check = async (state) => {
+        await sleep(200)
+        await shot(`${width}-mix-${mode === 'Preparo' ? 'prep' : 'live'}-${state}`)
+        assert.deepEqual(await moved(mode), [], `${mode}, ${state}`)
+        if (mode === 'Ao Vivo') {
+          const { problems } = await audit()
+          const isOpen = await isPanelOpen()
+          assert.deepEqual(problems.filter((problem) => !(isOpen && problem.startsWith('covered'))), [], state)
+        }
+        const { small, out, covered } = await app.evaluate((min) => {
+          const nodes = [...document.querySelectorAll('.session-mix :is(button, input)')].filter((node) => node.checkVisibility())
+          const name = (node) => node.getAttribute('aria-label') ?? node.textContent
+          const box = (node) => node.getBoundingClientRect()
+          return {
+            small: nodes.filter((node) => box(node).width < min || box(node).height < min).map(name),
+            out: [...nodes, document.querySelector('.submix-panel')].filter((node) => box(node).right > innerWidth || box(node).bottom > innerHeight || box(node).left < 0).map(name),
+            covered: nodes.filter((node) => {
+              const { x, y, width, height } = box(node)
+              return !node.contains(document.elementFromPoint(x + width / 2, y + height / 2))
+            }).map(name)
+          }
+        }, MIN_TARGET)
+        assert.deepEqual({ small, out, covered }, { small: [], out: [], covered: [] }, `${mode}, ${state}`)
+      }
+      await check('closed')
+      await app.click('Modo Diálogo', '.session-mix')
+      assert.equal((await mix()).dialogueMode, true)
+      await check('dialogue')
+      await app.click('Submix', '.session-mix')
+      assert.equal(await isPanelOpen(), true)
+      await check('open-dialogue')
+      await app.click('Silenciar o ambiente', '.submix-panel')
+      await mix({ volumes: { music: 0.35, ambience: 1, sfx: 0 } })
+      await check('open-muted')
+      await app.press('Escape', 'Escape', 27)
+      assert.equal(await isPanelOpen(), false)
+      assert.equal(await app.evaluate(() => document.activeElement.className), 'mix-button mix-open')
+      await check('muted')
+      await mix({ muted: OPEN_MIX.muted, dialogueMode: false })
+      await check('lowered')
+      await mix(OPEN_MIX)
+      assert.deepEqual(await moved(mode), [])
+    }
+  })
+}
+
 for (const [width, height] of SIZES) {
   test(`${width}x${height}: both tabs of the right station fit, and a chase moves nothing`, async () => {
     await setSize(width, height)
@@ -366,6 +431,14 @@ test('800x600 in English: both tabs still fit', async () => {
     await shot(`800-en-${STATION[name]}`)
     assert.deepEqual((await audit()).problems, [], name)
   }
+  await mix({ dialogueMode: true, muted: { ...OPEN_MIX.muted, sfx: true } })
+  await app.click('Submix', '.session-mix')
+  await sleep(200)
+  await shot('800-en-mix')
+  assert.deepEqual((await audit()).problems.filter((problem) => !problem.startsWith('covered')), [])
+  assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('.submix-name, .submix-note')].filter((node) => node.scrollWidth > node.clientWidth).map((node) => node.textContent)), [])
+  await app.press('Escape', 'Escape', 27)
+  await mix(OPEN_MIX)
   await chase({ type: 'end', outcome: 'aborted' })
   await openTab('Perseguição')
   await shot('800-en-chase-idle')
@@ -457,8 +530,8 @@ for (const [width, height] of SIZES) {
 }
 
 test('Ao Vivo has no way out, and a double click on Preparo does not leave', async () => {
-  const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].map((button) => button.innerText.trim()))
-  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Pausar'])
+  const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].filter((button) => button.checkVisibility()).map((button) => button.innerText.trim()))
+  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Pausar', 'Diálogo\nL', 'Submix'])
   const point = await app.evaluate(() => {
     const { x, y, width, height } = document.querySelector('.session-modes button').getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2 }
@@ -822,7 +895,7 @@ test('the two lines of the header of Preparo are aligned at both ends', async ()
         const box = (selector) => document.querySelector(selector).getBoundingClientRect()
         return {
           left: [box('.session-modes').left, box('.session-group').left],
-          right: [box('.session-exits').right, box('.master-volume').right]
+          right: [box('.session-mix').right, box('.master-volume').right]
         }
       })
       if (width < 1248) {

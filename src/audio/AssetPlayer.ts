@@ -6,6 +6,7 @@ import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
 import type { StemClock } from './StemClock'
 import { startStem } from './stem-source'
+import { Submix } from './Submix'
 import { SpeedClock } from './SpeedClock'
 import { AssetChain, NO_DRAW, drawShot, fadeOr, moved, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
@@ -188,7 +189,7 @@ export type PlayingIds = ReadonlySet<number>
 /**
  * AssetPlayer — plays the imported files.
  *
- * Music and ambience loop on the ambientBus. They are streamed, because decoding
+ * Music and ambience loop on the ambientBus, each through its input of the Submix. They are streamed, because decoding
  * a one-hour track would take over 1 GB of memory, unless they are cut and short
  * enough to loop from memory. Effects and voice lines are decoded ahead and kept
  * in a ClipCache, so they fire without delay, and duck the ambientBus.
@@ -210,7 +211,12 @@ class AssetPlayerClass {
   /** Effects still loading; a cancelled one never plays. */
   private pending = new Set<PendingShot>()
 
-  private constructor() {}
+  private constructor() {
+    // An effect that nobody hears does not keep the music down, and one that comes back does
+    Submix.onHeardChange(() => {
+      if ([...this.oneShots].some((oneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot))) this.holdDucking()
+    })
+  }
 
   static getInstance(): AssetPlayerClass {
     if (!AssetPlayerClass.instance) {
@@ -468,7 +474,7 @@ class AssetPlayerClass {
     fadeShot(oneShot)
     source.onended = () => this.endShot(oneShot)
 
-    if (asset.duck_ambient) DuckingController.duck(oneShot.endsAt - now)
+    if (isDucking(oneShot)) DuckingController.duck(oneShot.endsAt - now)
     source.start(startsAt)
     this.oneShots.add(oneShot)
     // Once it is heard, it plays to the end
@@ -598,7 +604,7 @@ class AssetPlayerClass {
       oneShot.chain.update(placed(moved(asset, oneShot.motion), oneShot.draw))
       fadeShot(oneShot)
     }
-    if (wasDucking || asset.duck_ambient) this.holdDucking()
+    if (wasDucking || shots.some(isDucking)) this.holdDucking()
   }
 
   private async loadClip(asset: Asset): Promise<AudioBuffer> {
@@ -692,7 +698,7 @@ class AssetPlayerClass {
     const veil = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: ctx.sampleRate / 2, Q: FLAT_Q })
     fade.connect(veil)
     veil.connect(mix)
-    mix.connect(busFor(asset.type))
+    mix.connect(busFor(asset.type, { isTrack: onDone !== undefined }))
 
     const loop: Loop = {
       asset, draw, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset, draw), read: null,
@@ -1055,7 +1061,8 @@ const reachable = (hz: number) => (hz >= OPEN_HZ ? AudioEngine.ctx.sampleRate / 
 const isSameMusic = (one: Loop, other: Loop) => one.stems !== null && one.stems === other.stems
 const isHeard = ({ stems, gain }: Loop) => stems === null || gain > 0
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
-const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)
+const isDucking = (oneShot: OneShot) =>
+  oneShot.asset.duck_ambient === 1 && isPlaying(oneShot) && (oneShot.asset.type !== 'sfx' || Submix.isHeard('sfx'))
 /** When nothing of it is heard anymore. */
 const goneAt = ({ stopsAt, endsAt, asset, voice }: OneShot) => Math.min(stopsAt, endsAt + echoOf(asset, voice))
 const quickFadeOf = ({ asset }: Loop) => Math.min(FADE_OUT, fadeOr(asset.fade_out_ms, FADE_OUT))
