@@ -47,8 +47,8 @@
   text-shadow: var(--cover-text-shadow);
 }
 
-/* O andamento da cena fica entre a capa e o texto */
-:has(> .cover-backdrop) > .scene-progress {
+/* O andamento da cena fica entre a capa e o texto; o anel de quem toca, na borda */
+:has(> .cover-backdrop) > :is(.scene-progress, .playback-ring) {
   position: absolute;
 }
 

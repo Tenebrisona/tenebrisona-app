@@ -1,6 +1,8 @@
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
+import { AssetPlayer } from '../../audio/AssetPlayer'
 import { useAudioStore } from '../../state/audio.store'
 import type { Playlist } from '../../shared/types/investigation.types'
+import PlaybackRing from '../../shared/ui/playback-ring/PlaybackRing'
 import { playlistCover } from './button-cover'
 import CoverBackdrop from './CoverBackdrop'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
@@ -23,6 +25,7 @@ export default function PlaylistStrip({ playlists }: { playlists: readonly Playl
             {current ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
             <span className="strip-name">{name}</span>
             {current && <span className="strip-detail">{t('sounds.trackNow', { index: current.index + 1, total: tracks.length, title: current.asset.title })}</span>}
+            {current && <PlaybackRing id={current.asset.id} read={AssetPlayer.getProgress} />}
             <CoverBackdrop cover={playlistCover(playlist, assets, current?.asset.id ?? null)} />
           </button>
         )
