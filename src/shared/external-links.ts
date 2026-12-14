@@ -8,6 +8,7 @@ export const EXTERNAL_LINKS = {
   ccBy4: 'https://creativecommons.org/licenses/by/4.0/',
   phosphorIcons: 'https://phosphoricons.com/',
   fontsLicense: 'https://openfontlicense.org/',
+  discordDevelopers: 'https://discord.com/developers/applications',
   releases: 'https://github.com/Jeraross/Tenebrisona/releases'
 } as const
 
