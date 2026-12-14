@@ -13,6 +13,7 @@ import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, Stinge
 import type { BoutKind } from './sanity.types.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
+import type { DiscordStatus } from './discord.types.js'
 import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
 
 /** What is left out takes the default, or keeps its value in an update. */
@@ -352,6 +353,22 @@ export interface TenebrisonaAPI {
   publishVttState: (snapshot: VttStateSnapshot | null) => Promise<void>
   onVttEvent: (listener: (event: VttIncomingEvent) => void) => () => void
   onVttStatus: (listener: (status: VttBridgeStatus) => void) => () => void
+
+  // The bot of Discord. The token goes in, and never comes back
+  getDiscordStatus: () => Promise<DiscordStatus>
+  /** Null removes it. Another one disconnects the bot. */
+  setDiscordToken: (token: string | null) => Promise<DiscordStatus>
+  /** This one and the next do not reject because of Discord: what went wrong is in the status. */
+  connectDiscordBot: () => Promise<DiscordStatus>
+  /** Connects the bot first, if it has to. */
+  joinDiscordChannel: (guildId: string, channelId: string) => Promise<DiscordStatus>
+  leaveDiscordChannel: () => Promise<DiscordStatus>
+  disconnectDiscordBot: () => Promise<DiscordStatus>
+  /** Puts it in the clipboard, and returns it. Null while the bot is offline: Discord is who tells its id. */
+  copyDiscordInviteUrl: () => Promise<string | null>
+  /** One packet of Opus, with 20 ms of the sound of the app. It is dropped when the bot is in no channel. */
+  sendDiscordFrame: (frame: Uint8Array) => void
+  onDiscordStatus: (listener: (status: DiscordStatus) => void) => () => void
 
   // Private whispers, over the local network
   getWhisperStatus: () => Promise<WhisperServerStatus>

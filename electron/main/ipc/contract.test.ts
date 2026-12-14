@@ -7,6 +7,8 @@ import type { TenebrisonaAPI } from '../../../src/shared/types/ipc.js'
 const { electron } = vi.hoisted(() => ({
   electron: {
     handled: [] as string[],
+    /** Channels without an answer. */
+    heard: [] as string[],
     exposed: new Map<string, unknown>(),
     invoke: vi.fn(async (...args: unknown[]) => args),
     listeners: new Map<string, (...args: unknown[]) => void>(),
@@ -14,8 +16,8 @@ const { electron } = vi.hoisted(() => ({
   }
 }))
 vi.mock('electron', () => ({
-  app: { getPath: () => '', once: () => {} },
-  ipcMain: { handle: (channel: string) => electron.handled.push(channel) }
+  app: { getPath: () => '', once: () => {}, on: () => {} },
+  ipcMain: { handle: (channel: string) => electron.handled.push(channel), on: (channel: string) => electron.heard.push(channel) }
 }))
 /** What the preload imports. */
 const renderer = {
@@ -43,7 +45,7 @@ beforeAll(async () => {
   api = electron.exposed.get('api') as TenebrisonaAPI
 })
 
-const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'onVttEvent', 'onVttStatus', 'onWhisperStatus', 'onWhisperLost', 'getPathForFile']
+const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'onVttEvent', 'onVttStatus', 'onDiscordStatus', 'sendDiscordFrame', 'onWhisperStatus', 'onWhisperLost', 'getPathForFile']
 const calls = () =>
   Object.entries(api).filter(([name]) => !NOT_A_CALL.includes(name)) as [string, (...args: unknown[]) => Promise<unknown[]>][]
 
@@ -58,6 +60,13 @@ it('passes every argument on, in order', async () => {
     const [, ...sent] = await call(...args)
     expect(sent, name).toEqual(args)
   }
+})
+
+it('sends each packet of the call without waiting for an answer', () => {
+  const frame = new Uint8Array([1, 2, 3])
+  expect(api.sendDiscordFrame(frame)).toBeUndefined()
+  expect(electron.send).toHaveBeenLastCalledWith('discord:opusFrame', frame)
+  expect(electron.heard).toEqual(['discord:opusFrame'])
 })
 
 describe('onBeforeClose', () => {
@@ -84,7 +93,7 @@ it('tells the page of each cover that is found, without the event, until it unsu
 })
 
 it.each([
-  ['onVttEvent', 'vtt:event'], ['onVttStatus', 'vtt:status'], ['onWhisperStatus', 'whisper:status'], ['onWhisperLost', 'whisper:lost']
+  ['onVttEvent', 'vtt:event'], ['onVttStatus', 'vtt:status'], ['onDiscordStatus', 'discord:status'], ['onWhisperStatus', 'whisper:status'], ['onWhisperLost', 'whisper:lost']
 ] as const)('gives %s only what the main process sent, until it unsubscribes', (name, channel) => {
   const listener = vi.fn()
   const unsubscribe = api[name](listener)
