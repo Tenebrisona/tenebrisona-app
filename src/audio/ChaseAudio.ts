@@ -3,7 +3,9 @@ import { AudioEngine } from './AudioEngine'
 import { BusGate } from './BusGate'
 import { NativeSounds } from './NativeSounds'
 import { glideTo, rampTo } from './ramp'
+import { createEars, earsReady } from './spatial-dsp'
 import type { PacedHandle, SoundHandle } from './sounds'
+import { EARS_GAIN, SPATIAL_DISTANCE } from '../shared/spatial'
 import type { ChaseDistance, ChaseStyle } from '../shared/types/chase.types'
 import { dangerOf } from '../state/chase-rules'
 import type { ChaseState } from '../state/chase-rules'
@@ -19,6 +21,13 @@ chaseLayers.connect(AudioEngine.bus.madnessBus)
 const STEP_SECONDS = 1
 const STYLE_SECONDS = 0.5
 const VACUUM_SECONDS = 0.05
+/** From one kind of panner to the other, when who flees starts to hunt. */
+const SWAP_SECONDS = 0.05
+
+/** The levels of the mix already say how far they are. */
+const NO_ROLLOFF = { ...SPATIAL_DISTANCE, rolloffFactor: 0 }
+/** What hunts them from another world comes from above. In meters. */
+const COSMIC_HEIGHT = 1.6
 
 const STUMBLE = { fall: 0.03, hold: 0.22, rise: 0.25 }
 const PUSH = { level: 0.25, fall: 0.3, rise: 0.8 }
@@ -37,14 +46,16 @@ interface Mix {
   pursuer: { cutoff: number; level: number }
   /** How far it goes to each side, and how many times `orbit_seconds` a turn takes. */
   orbit: { width: number; turns: number }
+  /** Meters behind the head. Null for who hunts: the prey only has a side. */
+  behind: number | null
 }
 
 const FLEE: Record<ChaseDistance, Mix> = {
-  5: { pace: 0, pulse: { cutoff: 600, q: 0.7, level: 0.5 }, pursuer: { cutoff: 360, level: 0.28 }, orbit: { width: 0, turns: 3 } },
-  4: { pace: 0.125, pulse: { cutoff: 850, q: 0.7, level: 0.58 }, pursuer: { cutoff: 400, level: 0.36 }, orbit: { width: 0, turns: 3 } },
-  3: { pace: 0.4, pulse: { cutoff: 1600, q: 0.7, level: 0.7 }, pursuer: { cutoff: 1250, level: 0.6 }, orbit: { width: 0.4, turns: 2.2 } },
-  2: { pace: 0.6, pulse: { cutoff: 2600, q: 0.7, level: 0.82 }, pursuer: { cutoff: 1600, level: 0.78 }, orbit: { width: 0.6, turns: 1.6 } },
-  1: { pace: 1, pulse: { cutoff: 5200, q: 0.7, level: 0.95 }, pursuer: { cutoff: 4800, level: 1 }, orbit: { width: 0.85, turns: 1 } }
+  5: { pace: 0, pulse: { cutoff: 600, q: 0.7, level: 0.5 }, pursuer: { cutoff: 360, level: 0.28 }, orbit: { width: 0, turns: 3 }, behind: 4.5 },
+  4: { pace: 0.125, pulse: { cutoff: 850, q: 0.7, level: 0.58 }, pursuer: { cutoff: 400, level: 0.36 }, orbit: { width: 0, turns: 3 }, behind: 3.4 },
+  3: { pace: 0.4, pulse: { cutoff: 1600, q: 0.7, level: 0.7 }, pursuer: { cutoff: 1250, level: 0.6 }, orbit: { width: 0.4, turns: 2.2 }, behind: 2.3 },
+  2: { pace: 0.6, pulse: { cutoff: 2600, q: 0.7, level: 0.82 }, pursuer: { cutoff: 1600, level: 0.78 }, orbit: { width: 0.6, turns: 1.6 }, behind: 1.2 },
+  1: { pace: 1, pulse: { cutoff: 5200, q: 0.7, level: 0.95 }, pursuer: { cutoff: 4800, level: 1 }, orbit: { width: 0.85, turns: 1 }, behind: 0.42 }
 }
 
 /** Who hunts hears their own steps, brighter and in a narrow band, and the prey as a point ahead. */
@@ -53,11 +64,66 @@ const asHunter = ({ pace, pulse, pursuer, orbit }: Mix): Mix => ({
   // In dB, for a low-pass
   pulse: { cutoff: pulse.cutoff * 1.35, q: 4, level: Math.min(1, pulse.level * 1.12) },
   pursuer: { cutoff: pursuer.cutoff * 0.85, level: pursuer.level * 0.55 },
-  orbit: { ...orbit, width: orbit.width * 0.35 }
+  orbit: { ...orbit, width: orbit.width * 0.35 },
+  behind: null
 })
 
 const mixOf = ({ role, distance }: ChaseState): Mix => (role === 'flee' ? FLEE[distance] : asHunter(FLEE[distance]))
 const turnHz = ({ orbit }: Mix) => 1 / (NativeSounds.param('chase.pursuer_loop', 'orbit_seconds') * orbit.turns)
+
+/** Where the pursuer is heard: a point behind the head, or a side for the prey of who hunts. The orbit moves it. */
+class PursuerPlace {
+  readonly isBehind: boolean
+  readonly input: AudioNode
+  /** Of the orbit: in meters behind the head, or in parts of a side. */
+  readonly width: GainNode
+  readonly output: GainNode
+  private readonly full: number
+  /** Null without a point in the air. */
+  private readonly depth: AudioParam | null = null
+
+  constructor(mix: Mix, style: ChaseStyle, fadeIn: number) {
+    const { ctx } = AudioEngine
+    this.isBehind = mix.behind !== null
+    let side: AudioParam
+    if (mix.behind === null) {
+      const panner = new StereoPannerNode(ctx)
+      this.input = panner
+      side = panner.pan
+    } else {
+      const { node, params } = createEars(ctx, NO_ROLLOFF)
+      this.input = node
+      side = params[0]
+      // Without three dimensions there is only a side, as for who hunts
+      if (params.length === 3) {
+        params[1].value = style === 'cosmic' ? COSMIC_HEIGHT : 0
+        params[2].value = mix.behind
+        this.depth = params[2]
+      }
+    }
+    // Measured in Chromium with noise, thumps and clicks: a peak comes out at most 1.45 times as high, below the 1.97 of a stereo panner
+    this.full = this.depth ? EARS_GAIN : 1
+    this.width = new GainNode(ctx, { gain: this.widthOf(mix) })
+    this.output = new GainNode(ctx, { gain: fadeIn > 0 ? 0 : this.full })
+    if (fadeIn > 0) rampTo(this.output.gain, this.full, fadeIn)
+    this.width.connect(side)
+    this.input.connect(this.output)
+  }
+
+  setMix(mix: Mix, seconds: number): void {
+    if (this.depth && mix.behind !== null) rampTo(this.depth, mix.behind, seconds)
+    rampTo(this.width.gain, this.widthOf(mix), seconds)
+  }
+
+  disconnect(): void {
+    for (const node of [this.width, this.input, this.output]) node.disconnect()
+  }
+
+  /** The same share of the way behind at any distance, so the angle opens as they get closer. */
+  private widthOf({ orbit, behind }: Mix): number {
+    return this.depth && behind !== null ? orbit.width * behind : orbit.width
+  }
+}
 
 /**
  * The two loops of one place, with their filters and the orbit. The nodes live as long
@@ -72,8 +138,9 @@ class ChaseLoops {
   private readonly pursuerFilter: BiquadFilterNode
   private readonly pursuerGain: GainNode
   private readonly turn: OscillatorNode
-  private readonly width: GainNode
-  private readonly panner: StereoPannerNode
+  private place: PursuerPlace
+  /** Also the ones that still fade out. */
+  private readonly places = new Set<PursuerPlace>()
   private readonly output: GainNode
 
   constructor(style: ChaseStyle, mix: Mix, level: number, fadeIn: number) {
@@ -85,12 +152,12 @@ class ChaseLoops {
     this.pulseGain = new GainNode(ctx, { gain: mix.pulse.level })
     this.pursuerFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: mix.pursuer.cutoff, Q: 0.7 })
     this.pursuerGain = new GainNode(ctx, { gain: mix.pursuer.level })
-    this.panner = new StereoPannerNode(ctx)
     this.turn = new OscillatorNode(ctx, { frequency: turnHz(mix) })
-    this.width = new GainNode(ctx, { gain: mix.orbit.width })
     this.pulseFilter.connect(this.pulseGain).connect(this.output)
-    this.pursuerFilter.connect(this.panner).connect(this.pursuerGain).connect(this.output)
-    this.turn.connect(this.width).connect(this.panner.pan)
+    this.pursuerGain.connect(this.output)
+    // Who hunts now may flee later
+    void earsReady()
+    this.place = this.enter(mix, 0)
     this.output.connect(chaseLayers)
     this.turn.start()
     const chase = { style, pace: mix.pace }
@@ -108,7 +175,8 @@ class ChaseLoops {
     rampTo(this.pursuerGain.gain, mix.pursuer.level, seconds)
     // Only the speed changes, never the place, so the orbit has no jump
     rampTo(this.turn.frequency, turnHz(mix), seconds)
-    rampTo(this.width.gain, mix.orbit.width, seconds)
+    if (this.place.isBehind === (mix.behind !== null)) this.place.setMix(mix, seconds)
+    else this.swap(mix)
   }
 
   setLevel(level: number, seconds: number): void {
@@ -121,9 +189,33 @@ class ChaseLoops {
     // Late on purpose, as in NativeSounds: the clock of the sound falls behind on a busy computer
     setTimeout(() => {
       this.turn.stop()
-      const nodes = [this.turn, this.width, this.pulseFilter, this.pulseGain, this.pursuerFilter, this.panner, this.pursuerGain, this.output]
+      const nodes = [this.turn, this.pulseFilter, this.pulseGain, this.pursuerFilter, ...this.places, this.pursuerGain, this.output]
       nodes.forEach((node) => node.disconnect())
+      this.places.clear()
     }, fadeSeconds * 1000 + 500)
+  }
+
+  private enter(mix: Mix, fadeIn: number): PursuerPlace {
+    const place = new PursuerPlace(mix, this.style, fadeIn)
+    this.pursuerFilter.connect(place.input)
+    this.turn.connect(place.width)
+    place.output.connect(this.pursuerGain)
+    this.places.add(place)
+    return place
+  }
+
+  /** One panner takes the place of the other, in the same moment of the orbit. */
+  private swap(mix: Mix): void {
+    const old = this.place
+    this.place = this.enter(mix, SWAP_SECONDS)
+    rampTo(old.output.gain, 0, SWAP_SECONDS)
+    setTimeout(() => {
+      // The loops may have stopped meanwhile, and then nothing is connected
+      if (!this.places.delete(old)) return
+      this.pursuerFilter.disconnect(old.input)
+      this.turn.disconnect(old.width)
+      old.disconnect()
+    }, SWAP_SECONDS * 1000 + 500)
   }
 }
 

@@ -2,7 +2,7 @@ import type { MessagesLike } from '../types.js'
 import type { session as base } from '../pt-BR/session.js'
 
 export const session = {
-  volumeNotSaved: 'The master volume changed, but was not saved for next time.',
+  volumeNotSaved: 'The volume changed, but was not saved for next time.',
   nativeFileFailed: 'The file of “{name}” did not open: the sound of the app plays. See Native Effects, in Liber Azathoth.',
   nativeFilesFailed: 'The files of {count} native effects did not open: the sound of the app plays. See Native Effects, in Liber Azathoth.',
   loopStopped: '"{title}" stopped: the file could not be read any further.',

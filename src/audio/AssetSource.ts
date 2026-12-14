@@ -2,6 +2,7 @@ import { AudioEngine } from './AudioEngine'
 import { SpeedClock } from './SpeedClock'
 import { speedOf } from './asset-chain'
 import { recordedVoice } from './RecordedVoice'
+import { Submix } from './Submix'
 import { clipBuffer, MAX_DECODED_SECONDS } from './clip'
 import { hasIntro, resolveLoop } from './loop-range'
 import type { LoopRange } from './loop-range'
@@ -63,7 +64,14 @@ export function isLooped(type: AssetType): boolean {
 
 const shouldLoop = (asset: Asset, { once = false }: SourceOptions) => isLooped(asset.type) && !once
 
-export function busFor(type: AssetType): GainNode {
+/** Where the table hears a sound of this type. A track of a playlist is music, also when its file is an ambience. */
+export function busFor(type: AssetType, { isTrack = false } = {}): GainNode {
+  if (type === 'voice') return recordedVoice
+  return Submix.inputFor(isTrack && isLooped(type) ? 'music' : type)
+}
+
+/** For a preview, which is heard as the file is, whatever the Keeper lowered or muted for the table. */
+export function previewBusFor(type: AssetType): GainNode {
   if (isLooped(type)) return AudioEngine.bus.ambientBus
   return type === 'voice' ? recordedVoice : AudioEngine.bus.sfxBus
 }

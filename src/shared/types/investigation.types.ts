@@ -252,6 +252,8 @@ export interface ContinuousScene extends SceneBase {
   sting_max_interval_s: number
   /** 1 makes the stings come sooner at levels II and III. */
   sting_mythos_scale: 0 | 1
+  /** 1 makes the stings that have no way of their own move around the room. */
+  spatial_stings: 0 | 1
   crossfade_ms: number
 }
 

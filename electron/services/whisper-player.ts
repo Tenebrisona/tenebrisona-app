@@ -15,6 +15,8 @@ export interface PlayerCue {
   code?: string
   seconds?: number
   file?: PhoneFile
+  /** Of the code. A file has its own. */
+  trajectory?: PhoneFile['trajectory']
 }
 
 export interface WhisperPlayer {
@@ -56,6 +58,68 @@ export function createWhisperPlayer(
   ceiling.curve = Float32Array.from({ length: 2049 }, (_, i) => 0.8 * Math.tanh((i / 1024 - 1) * 1.2))
   output.connect(compressor).connect(ceiling).connect(destination)
 
+  const createPanner = () => {
+    try {
+      const panner = context.createPanner()
+      panner.panningModel = 'HRTF'
+      // A browser without a model or a parameter says nothing
+      return panner.panningModel === 'HRTF' && panner.positionX && panner.positionY && panner.positionZ ? panner : null
+    } catch {
+      return null
+    }
+  }
+  // The first one makes the browser read its tables, and is silent until then
+  createPanner()
+
+  /** Numbers that change over the time of a cue. */
+  const createCourse = (points: NonNullable<PhoneFile['trajectory']>) => {
+    type Point = (typeof points)[number]
+    const highest = context.sampleRate / 2
+    const filter = context.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = -3
+    const level = context.createGain()
+    const nodes: AudioNode[] = [filter]
+    const params: [AudioParam, (point: Point) => number][] = [[filter.frequency, ({ airCutoffHz }) => Math.min(highest, airCutoffHz)]]
+    const panner = createPanner()
+    if (panner) {
+      panner.distanceModel = 'inverse'
+      panner.refDistance = 1
+      panner.maxDistance = 20
+      panner.rolloffFactor = 0.85
+      panner.channelCount = 1
+      panner.channelCountMode = 'explicit'
+      nodes.push(panner)
+      params.push(
+        [panner.positionX, ({ x }) => x], [panner.positionY, ({ y }) => y], [panner.positionZ, ({ z }) => z],
+        [level.gain, ({ gainCompensation }) => gainCompensation]
+      )
+    } else {
+      if (typeof context.createStereoPanner === 'function') {
+        const sides = context.createStereoPanner()
+        nodes.push(sides)
+        params.push([sides.pan, ({ x, z }) => x / Math.max(0.001, Math.hypot(x, z))])
+      }
+      params.push([level.gain, ({ x, y, z, gainCompensation }) => gainCompensation / (1 + 0.85 * (Math.max(1, Math.hypot(x, y, z)) - 1))])
+    }
+    nodes.push(level)
+    nodes.reduce((last, node) => last.connect(node))
+    return {
+      input: filter,
+      output: level,
+      follow: (at: number, seconds: number) => {
+        for (const [param, read] of params) {
+          param.value = read(points[0])
+          points.forEach((point, i) => {
+            if (i === 0) param.setValueAtTime(read(point), at)
+            else param.linearRampToValueAtTime(read(point), at + (i / (points.length - 1)) * seconds)
+          })
+        }
+      },
+      close: () => nodes.forEach((node) => node.disconnect())
+    }
+  }
+
   const track = (id: string, gain: GainNode, seconds: number, halt: (at: number) => void, close?: () => void) => {
     const release = () => {
       playing.delete(id)
@@ -82,11 +146,13 @@ export function createWhisperPlayer(
     say({ type: 'ack', id })
   }
 
-  const playCode = (id: string, code: string, seconds?: number) => {
+  const playCode = (id: string, code: string, seconds?: number, trajectory?: PhoneFile['trajectory']) => {
     const gain = context.createGain()
     const first = synth(code, gain, context.currentTime + 0.02, seconds && Math.min(seconds, SEGMENT_S))
     if (!first) return say({ type: 'failed', id })
-    gain.connect(output)
+    const course = trajectory?.length ? createCourse(trajectory) : null
+    gain.connect(course?.input ?? output)
+    course?.output.connect(output)
     let last = first
     let next: ReturnType<typeof setTimeout> | undefined
     const start = context.currentTime + 0.02
@@ -99,10 +165,12 @@ export function createWhisperPlayer(
       }, (start + from - context.currentTime - AHEAD_S) * 1000)
     }
     extend(SEGMENT_S)
-    track(id, gain, Math.max(first.duration, seconds ?? 0), (at) => {
+    const length = Math.max(first.duration, seconds ?? 0)
+    course?.follow(start, length)
+    track(id, gain, length, (at) => {
       clearTimeout(next)
       last.stop(at)
-    })
+    }, course?.close)
   }
 
   /** From the file to the output, with only the parts that it uses. */
@@ -123,7 +191,10 @@ export function createWhisperPlayer(
       return single(filter)
     })
     const parts = [single(input), ...(machine ? [machine] : []), ...filters, ...(room ? [room] : [])]
-    if (file.pan !== 0) {
+    const course = file.trajectory?.length ? createCourse(file.trajectory) : null
+    // Its numbers have the side too
+    if (course) parts.push(course)
+    else if (file.pan !== 0) {
       const panner = context.createStereoPanner()
       panner.channelCount = 2
       panner.channelCountMode = 'explicit'
@@ -137,9 +208,11 @@ export function createWhisperPlayer(
     return {
       input,
       tail: room ? acoustics.ROOM_SECONDS : 0,
+      follow: course?.follow,
       close: () => {
         machine?.close()
         room?.close()
+        course?.close()
       }
     }
   }
@@ -159,7 +232,7 @@ export function createWhisperPlayer(
     }
   }
 
-  const playFile = async (id: string, file: PhoneFile, code?: string, codeSeconds?: number) => {
+  const playFile = async (id: string, file: PhoneFile, code?: string, codeSeconds?: number, codeTrajectory?: PhoneFile['trajectory']) => {
     const { startMs, endMs, playbackRate } = file
     const request = new AbortController()
     const timer = setTimeout(() => request.abort(), timeoutMs)
@@ -178,18 +251,19 @@ export function createWhisperPlayer(
       source.playbackRate.value = playbackRate
       const gain = context.createGain()
       const envelope = context.createGain()
-      const { input, tail, close } = shape(file, gain)
+      const { input, tail, follow, close } = shape(file, gain)
       source.connect(envelope).connect(input)
       gain.connect(output)
       const heard = seconds / playbackRate
       const at = context.currentTime + 0.02
       fade(envelope, at, heard, file)
+      follow?.(at, heard)
       source.start(at, from, seconds)
       track(id, gain, heard + tail + 0.02, (at) => source.stop(at), close)
     } catch {
       // Stopped meanwhile: nothing takes its place
       const isWanted = playing.delete(id)
-      if (isWanted && code) playCode(id, code, codeSeconds)
+      if (isWanted && code) playCode(id, code, codeSeconds, codeTrajectory)
       else say({ type: 'failed', id })
     } finally {
       clearTimeout(timer)
@@ -197,9 +271,9 @@ export function createWhisperPlayer(
   }
 
   return {
-    play: ({ id, code, seconds, file }) => {
-      if (file) void playFile(id, file, code, seconds)
-      else playCode(id, code ?? '', seconds)
+    play: ({ id, code, seconds, file, trajectory }) => {
+      if (file) void playFile(id, file, code, seconds, trajectory)
+      else playCode(id, code ?? '', seconds, trajectory)
     },
     stop: (id) => playing.get(id)?.(),
     stopAll: () => {

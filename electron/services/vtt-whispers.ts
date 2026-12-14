@@ -11,7 +11,7 @@ import type { FileCue, WhisperSound } from './whisper-sound.js'
 
 /** What the tabletop receives, besides the state. */
 export type VttWhisperMessage =
-  | { type: 'whisper'; id: string; externalId: string; code?: string; seconds?: number; file?: PhoneFile }
+  | { type: 'whisper'; id: string; externalId: string; code?: string; seconds?: number; trajectory?: PhoneFile['trajectory']; file?: PhoneFile }
   | { type: 'whisper.stop'; id: string }
 
 /** The file crosses the internet from the computer of the Keeper: more than this takes too long. */

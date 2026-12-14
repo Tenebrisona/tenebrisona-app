@@ -1,9 +1,10 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FakeFilter, FakeGain, FakeNode, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FakeBufferSource, FakeEars, FakeFilter, FakeGain, FakeNode, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import type { AssetSound } from '../shared/asset-sound'
+import { SPATIAL_LIFT } from '../shared/spatial'
 
 let audio: LoadedAudio
 let module: typeof import('./asset-chain')
@@ -245,5 +246,128 @@ describe('the stone room and the old machine', () => {
     expect(playing()).toBe(0)
     expect(rooms()).toEqual([])
     expect(level()).toBeCloseTo(1)
+  })
+})
+
+describe('a way around the head', () => {
+  const ears = () => [...new Set(pathsBetween(from, to).flat())].filter((node) => node instanceof FakeEars)
+  const place = (node = ears()[0]) => [node.positionX.value, node.positionY.value, node.positionZ.value]
+  const span = { start: 0, end: 4, fadeIn: 0, fadeOut: 0 }
+
+  it('makes no ears for a sound that stays where it is, panned or not', () => {
+    open().setFades(span)
+    open({ pan: 0.5, spatial_depth: 0.2, spatial_speed: 2 }).setFades(span)
+    expect(audio.ctx.nodes.some((node) => node instanceof FakeEars)).toBe(false)
+  })
+
+  it('goes from one side to the other behind the head, all in the clock of the sound', () => {
+    const interval = vi.spyOn(globalThis, 'setInterval')
+    const timeout = vi.spyOn(globalThis, 'setTimeout')
+    open({ spatial_path: 'pass_behind', pan: 1 }).setFades(span)
+    expect(interval).not.toHaveBeenCalled()
+    expect(timeout).not.toHaveBeenCalled()
+    expect(panOf()).toBeUndefined()
+    expect(ears()).toMatchObject([{ panningModel: 'HRTF', channelCount: 1, channelCountMode: 'explicit', distanceModel: 'inverse', rolloffFactor: 0.85 }])
+    const [x0] = place()
+    // Only the clock moves: no timer runs
+    audio.ctx.advance(2)
+    const [, , behind] = place()
+    audio.ctx.advance(1.99)
+    const [x1] = place()
+    expect(x0).toBeGreaterThan(1)
+    expect(behind).toBeGreaterThan(0)
+    expect(x1).toBeCloseTo(-x0, 1)
+  })
+
+  it('opens the air as it comes closer to the nape', () => {
+    open({ spatial_path: 'stalk_nape', spatial_depth: 1 }).setFades(span)
+    const heard = () => ({ z: place()[2], air: filters()[0].frequency.value, level: level() })
+    const far = heard()
+    audio.ctx.advance(3.99)
+    const near = heard()
+    expect(near.z).toBeLessThan(far.z)
+    expect(near.air).toBeGreaterThan(far.air)
+    expect(near.air).toBeLessThanOrEqual(audio.ctx.sampleRate / 2)
+  })
+
+  it('waits at the beginning for an end that is not known, and follows it when it moves', () => {
+    const chain = open({ spatial_path: 'pass_behind' })
+    chain.setFades({ ...span, end: Infinity })
+    const start = place()
+    audio.ctx.advance(3)
+    expect(place()).toEqual(start)
+    chain.setFades({ ...span, end: 6 })
+    expect(place()[0]).toBeCloseTo(start[0])
+    audio.ctx.advance(3)
+    expect(place()[0]).toBeCloseTo(-start[0], 1)
+  })
+
+  it('goes around for as long as a loop lasts, moved by a source, and changes speed without a jump', () => {
+    const chain = new module.AssetChain(from as unknown as AudioNode, to as unknown as AudioNode, sound({ spatial_path: 'orbit' }), { isLoop: true })
+    chain.setFades({ ...span, end: Infinity })
+    const cycles = () => [...audio.ctx.sources].filter((source) => source instanceof FakeBufferSource && source.loop && source.buffer?.numberOfChannels === 5) as FakeBufferSource[]
+    const [cycle] = cycles()
+    const rate = cycle.playbackRate.value
+    chain.update(sound({ spatial_path: 'orbit', spatial_speed: 2 }))
+    audio.advance(0.2)
+    expect(cycles()).toEqual([cycle])
+    expect(cycle.playbackRate.value).toBeCloseTo(rate * 2)
+
+    chain.update(sound({ spatial_path: 'orbit', spatial_speed: 2, spatial_depth: 0.2 }))
+    expect(cycles()).toHaveLength(2)
+    // From where the other one was
+    expect(cycles()[1].offset).toBeGreaterThan(0)
+    audio.advance(0.3)
+    expect(cycles()).toHaveLength(1)
+    expect(ears()).toHaveLength(1)
+    chain.disconnect()
+    audio.advance(0.1)
+    expect(cycles()).toEqual([])
+  })
+
+  it('crossfades from the cable to the way and back while it plays, and starts where the sound is', () => {
+    const chain = open()
+    chain.setFades(span)
+    audio.advance(3)
+    chain.update(sound({ spatial_path: 'pass_behind' }))
+    audio.advance(0.01)
+    expect(place()[0]).toBeLessThan(0)
+    expect(pathsBetween(from, to)).toHaveLength(2)
+    audio.advance(0.2)
+    expect(pathsBetween(from, to)).toHaveLength(1)
+    chain.update(sound())
+    audio.advance(0.2)
+    expect(ears()).toEqual([])
+    expect(level()).toBeCloseTo(1)
+  })
+
+  it('leaves no node connected', () => {
+    const chain = open({ spatial_path: 'corners', filter_type: 'lowpass' })
+    chain.setFades(span)
+    const made = audio.ctx.nodes.filter((node) => node.outputs.has(to) || pathsBetween(node, to).length > 0).filter((node) => node !== to && node !== from)
+    expect(made.length).toBeGreaterThan(3)
+    chain.disconnect()
+    expect(made.filter((node) => node.outputs.size > 0)).toEqual([])
+  })
+
+  it('counts what an ear lifts in the highest peak', () => {
+    const lift = module.highestLift(sound({ spatial_path: 'orbit', pan: 1 }))
+    expect(lift).toBeGreaterThanOrEqual(module.highestLift(sound()))
+    expect(lift).toBe(SPATIAL_LIFT)
+  })
+
+  it('still has a side where the browser has no ears', () => {
+    vi.stubGlobal('PannerNode', class { constructor() { throw new Error('NotSupportedError') } })
+    open({ spatial_path: 'pass_behind' }).setFades(span)
+    expect(panOf()).toBeGreaterThan(0.5)
+    audio.ctx.advance(3.99)
+    expect(panOf()).toBeLessThan(-0.5)
+  })
+})
+
+it('has who listens in the middle, looking ahead', () => {
+  const { listener } = audio.ctx
+  expect(Object.fromEntries(Object.entries(listener).map(([name, param]) => [name, param.value]))).toEqual({
+    positionX: 0, positionY: 0, positionZ: 0, forwardX: 0, forwardY: 0, forwardZ: -1, upX: 0, upY: 1, upZ: 0
   })
 })

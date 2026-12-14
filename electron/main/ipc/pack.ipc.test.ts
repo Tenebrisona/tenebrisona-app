@@ -184,12 +184,12 @@ describe('a pack of version 2', () => {
   const fill = () => {
     const add = (title: string, name: string) => AssetRepo.create({ title, type: 'sfx', file_path: write(name), file_size: Buffer.byteLength(name) }).id
     const drone = add('Drone: "o fundo".', 'lib/a.MP3')
-    AssetRepo.update(drone, { volume: 0.4, start_ms: 500, end_ms: 2500, fade_in_ms: 300, filter_type: 'lowpass', pan: -0.5, duck_ambient: 0, keeper_notes: 'secret' })
+    AssetRepo.update(drone, { volume: 0.4, start_ms: 500, end_ms: 2500, fade_in_ms: 300, filter_type: 'lowpass', pan: -0.5, duck_ambient: 0, spatial_path: 'orbit', spatial_depth: 0.3, spatial_speed: 2, keeper_notes: 'secret' })
     AssetRepo.setCredit(drone, { pack_name: 'Outro', ...CREDIT })
     const cry = add('Grito', 'lib/b.ogg')
     update('mythos.level2_drone', { mode: 'custom', custom_asset_id: drone, volume: 0.7, enabled: false, dsp_params: { echo_seconds: 9 } })
     update('mythos.vacuum_hum', { dsp_params: { pitch_hz: 90 } })
-    PsychologicalRepo.updateBout('violence', { level: 0.3, min_interval_s: 7, max_interval_s: 9 })
+    PsychologicalRepo.updateBout('violence', { level: 0.3, min_interval_s: 7, max_interval_s: 9, spatial_path: 'corners' })
     for (const [pool, id, change] of [['violence', cry, { volume: 0.2 }], ['violence', drone, { enabled: false }], ['loss_minor', cry, {}]] as const) {
       PsychologicalRepo.updateStinger(PsychologicalRepo.addStinger(pool, id).id, change)
     }
@@ -199,8 +199,8 @@ describe('a pack of version 2', () => {
   const setup = () => {
     const sound = (id: number | null) => {
       if (id === null) return null
-      const { title, type, volume, start_ms, end_ms, fade_in_ms, filter_type, pan, duck_ambient, credit } = AssetRepo.getById(id)!
-      return { title, type, volume, start_ms, end_ms, fade_in_ms, filter_type, pan, duck_ambient, credit }
+      const { title, type, volume, start_ms, end_ms, fade_in_ms, filter_type, pan, duck_ambient, spatial_path, spatial_depth, spatial_speed, credit } = AssetRepo.getById(id)!
+      return { title, type, volume, start_ms, end_ms, fade_in_ms, filter_type, pan, duck_ambient, spatial_path, spatial_depth, spatial_speed, credit }
     }
     const { bouts, stingers } = PsychologicalRepo.getAll()
     return {

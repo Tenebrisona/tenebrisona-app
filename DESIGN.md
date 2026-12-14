@@ -140,6 +140,8 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 | Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
 | Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
 | Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
+| Modo Diálogo | contorno `--color-lamp` de espessura dobrada no botão dele, e "Diálogo: reduzida" na linha da música, no Submix |
+| Canal do Submix mexido | um selo no canto do botão "Submix": seta para baixo com um volume abaixo de 100%, alto-falante cortado com um canal silenciado |
 | Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
 | Erro e destruição | `--danger-*` |
 | Concluído | `--success` |
@@ -201,6 +203,8 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
+- **Modo Diálogo e Submix** (`SubmixControls`), entre a Sanidade e o volume geral no Ao Vivo e no Preparo largo; no Preparo estreito, no fim da primeira linha, em cima do volume. São dois botões de 44 px de altura e largura fixa. Até `100rem` são só o ícone, com a tecla `L` embaixo no do Diálogo; o nome dele volta no Ao Vivo a partir de `75rem`, e o do Submix acima de `100rem`. O selo do Submix fica por cima do canto e não muda a largura.
+- **Painel do Submix**: placa de couro (`--color-leather`, `--frame-line`) ancorada no botão, na camada de cima (`popover`), sem mover nada. Uma linha por canal, com botão de silenciar, nome e volume; a segunda linha do nome existe sempre, para "Silenciado" ou "Diálogo: reduzida". `Esc` fecha só o painel e devolve o foco, sem cancelar a cena. Um clique fora fecha e ainda faz o que faria: ao vivo, ninguém clica duas vezes. "Restaurar equilíbrio" fica `aria-disabled` quando não há o que restaurar, para o foco não se perder.
 - **Capa**: `SoundCover`, na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
 - **Fundo de capa em botões de disparo** (`CoverBackdrop`), no Preparo e no Ao Vivo: a capa do som atrás do texto do botão, como atmosfera, nunca como informação. As regras estão em [Fundo de capa](#fundo-de-capa-em-botões-de-disparo).
 - **Linha da Biblioteca** (`rows.css`): colunas fixas, na mesma ordem para todos os sons: seleção, capa que toca a prévia, título, fatos, volume, favorito e ações. A partir de `75rem`, uma linha só; abaixo disso, duas. Tag é botão que filtra, com o alvo mais alto que o desenho.
@@ -215,6 +219,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Encontro de faixas** (`HarmonyLink`, só no Preparo): entre duas músicas seguidas de uma playlist, uma linha com ícone e palavra diz como elas se encontram. Nunca é só cor, nem alerta: tons que não combinam também tocam, com o véu.
 - **Ordenar por harmonia**: ação comum da ficha da playlist, a partir de três músicas com BPM ou tom. Fica desligada quando elas já estão em ordem.
 - **Transição entre faixas**: um controle deslizante com o valor escrito ao lado; em zero, diz "Corte seco".
+- **Movimento 3D**: sempre um `<select>` com o nome do caminho escrito ("Aproximar pela nuca"), sem mapa nem animação. No editor, os dois controles de alcance e velocidade só existem com um caminho escolhido, e uma dica lembra que "Lado" passa a ser de onde o som vem. Num surto em "Automática do surto", o caminho que ela usa vem escrito ao lado. O Ao Vivo não mostra nada disso: o movimento é preparado antes.
 - **Escolher um som** (`SoundPickerModal`): busca, favoritos, tipo, coleção e época, com prévia na linha. Vale para cenas, playlists e repertório, no lugar de um `<select>` com a biblioteca inteira.
 - **Fora do Ao Vivo**: cartão tracejado, para o que está guardado no Preparo e para o investigador ausente.
 - **Abas da estação da direita** (`TensionStation`): `.segments` de 44 px, com "Tensão" aberta ao entrar. Os dois painéis ficam sempre montados, e o fechado só recebe `display: none`: trocar de aba não reinicia nada nem move as outras estações. A segunda linha de cada aba tem lugar fixo e mostra o que está ligado na aba escondida: microfone e rolagem forçada em "Tensão", a distância em "Perseguição".

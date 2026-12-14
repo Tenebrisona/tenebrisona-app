@@ -6,10 +6,12 @@ import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
 import { useMythosStore } from '../../state/mythos.store'
+import { useVolumeStore } from '../../state/volume.store'
 import { MYTHOS_NUMERALS, thresholdLabel } from '../../shared/game-labels'
 import { toggleVacuum } from '../mythos-meter/levels'
 import MasterVolume from '../soundboard/MasterVolume'
 import { toggleMicrophone, useVoice } from '../voice-modulator/voice'
+import SubmixControls from './SubmixControls'
 import { changeSessionMode, togglePause, usePauseStore } from './session-mode'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -22,6 +24,7 @@ type SessionHeaderProps = {
   onExit: () => void
   onOpenTension: () => void
   onVolumeSaved: (isSaved: boolean) => void
+  onSubmixSaved: (isSaved: boolean) => void
 }
 
 const giveUpRoll = () => useMythosStore.getState().dispatch({ type: 'push_ended', result: null })
@@ -46,13 +49,14 @@ function chaseStatus({ isActive, distance, lastEvent }: ChaseState): string {
  * Ao Vivo has one row, whose parts never move; Preparo has the ways out and
  * what Ao Vivo shows in its columns.
  */
-export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved }: SessionHeaderProps) {
+export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved, onSubmixSaved }: SessionHeaderProps) {
   useLocale()
   const mode = useAudioStore((s) => s.sessionMode)
   const level = useMythosStore((s) => s.level)
   const isVacuum = useMythosStore((s) => s.isVacuum)
   const isPushing = useMythosStore((s) => s.isPushing)
   const isMicOpen = useVoice().mic === 'on'
+  const isDialogue = useVolumeStore((s) => s.dialogueMode)
   const isLive = mode === 'live'
   const chase = useChaseStore()
   const { isActive: isChasing, distance } = chase
@@ -81,7 +85,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
       <p className="visually-hidden" role="status">
         {[
           isLive && isPaused && t('session.pausedStatus'), isVacuum && t('session.vacuumStatus'),
-          isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus')
+          isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus'), isDialogue && t('submix.dialogueStatus')
         ].filter(Boolean).join(' ')}
       </p>
       <p className="visually-hidden" role="status">{chaseStatus(chase)}</p>
@@ -97,6 +101,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
           {t(isPaused ? 'session.resume' : 'session.pause')}
         </button>
       )}
+      <SubmixControls onSaved={onSubmixSaved} />
       <div className="session-state">
         <GroupSanity />
         {!isLive && (

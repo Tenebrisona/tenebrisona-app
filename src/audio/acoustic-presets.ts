@@ -1,11 +1,12 @@
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import type { AssetSound } from '../shared/asset-sound'
+import type { SpatialMotion } from '../shared/spatial'
 
 export const ACOUSTIC_PRESET_IDS = ['original', 'door', 'gramophone', 'telephone', 'rlyeh', 'crypt'] as const
 export type AcousticPresetId = (typeof ACOUSTIC_PRESET_IDS)[number]
 
 /** Where the sound is, and how it is fired, are choices of the Keeper that no preset touches. */
-type Kept = 'pan' | 'retrigger_mode' | 'duck_ambient'
+type Kept = 'pan' | 'retrigger_mode' | 'duck_ambient' | keyof SpatialMotion
 type Acoustics = Omit<AssetSound, Kept>
 
 /** Loops have no jitter: what a preset has of it would be saved without being heard or seen. */

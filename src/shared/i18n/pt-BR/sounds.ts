@@ -138,5 +138,13 @@ export const sounds = {
   sortByHarmony: 'Ordenar por harmonia',
   inNamed: 'em {name}',
   alreadySorted: 'Já está na melhor ordem',
-  sorted: 'Faixas ordenadas por harmonia.'
+  sorted: 'Faixas ordenadas por harmonia.',
+  spatial_off: 'Fixo',
+  spatial_pass_behind: 'Atravessar pelas costas',
+  spatial_orbit: 'Rondar 360°',
+  spatial_stalk_nape: 'Aproximar pela nuca',
+  spatial_retreat: 'Fugir para o escuro',
+  spatial_overhead: 'Sobre o teto',
+  spatial_corners: 'Pelos cantos',
+  spatial_auto: 'Automática do surto'
 } as const

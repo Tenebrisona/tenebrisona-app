@@ -141,5 +141,13 @@ export const sounds = {
   sortByHarmony: 'Sort by harmony',
   inNamed: 'in {name}',
   alreadySorted: 'Already in the best order',
-  sorted: 'Tracks sorted by harmony.'
+  sorted: 'Tracks sorted by harmony.',
+  spatial_off: 'Still',
+  spatial_pass_behind: 'Cross behind your back',
+  spatial_orbit: 'Prowl 360°',
+  spatial_stalk_nape: 'Creep up to the nape',
+  spatial_retreat: 'Flee into the dark',
+  spatial_overhead: 'Over the ceiling',
+  spatial_corners: 'Around the corners',
+  spatial_auto: "The bout's own"
 } as const satisfies MessagesLike<typeof base>

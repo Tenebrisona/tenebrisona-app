@@ -1,4 +1,6 @@
 /** What a sound with `AssetSound` becomes in one playback, as numbers. The app and the phones of the players follow the same ones. */
+import { trajectorySide } from './spatial.js'
+import type { SpatialMotion, TrajectoryOptions } from './spatial.js'
 import type { AssetFilterType, AssetSound } from './asset-sound.js'
 import type { Asset } from './types/investigation.types.js'
 
@@ -37,10 +39,15 @@ export function volumeOf({ volume, volume_jitter_db }: Pick<Asset, 'volume' | 'v
   return Math.min(1, volume * 10 ** ((draw.volume * volume_jitter_db) / 20))
 }
 
-/** The sound with the side of one shot. */
-export function placed<T extends Pick<AssetSound, 'pan' | 'pan_jitter'>>(sound: T, draw: Draw): T {
-  return { ...sound, pan: Math.max(-1, Math.min(1, sound.pan + draw.pan * sound.pan_jitter)) }
+/** The sound with the side of one shot, and which way it goes around if it moves. */
+export function placed<T extends Pick<AssetSound, 'pan' | 'pan_jitter'>>(sound: T, draw: Draw): T & { way: Pick<TrajectoryOptions, 'side' | 'seed'> } {
+  const pan = Math.max(-1, Math.min(1, sound.pan + draw.pan * sound.pan_jitter))
+  return { ...sound, pan, way: trajectorySide(pan, draw.pan) }
 }
+
+/** A sound without a way of its own takes this one. */
+export const moved = <T extends SpatialMotion>(sound: T, motion: SpatialMotion | undefined): T =>
+  (motion && sound.spatial_path === 'off' ? { ...sound, ...motion } : sound)
 
 /** The fade out of a sound whose voice has an echo after it, in seconds. The echo never ends at once; the one of a room ends by itself. */
 export const fadeOutOf = ({ fade_out_ms }: Pick<AssetSound, 'fade_out_ms'>, echo: number): number =>
@@ -52,4 +59,6 @@ export const fadeOutOf = ({ fade_out_ms }: Pick<AssetSound, 'fade_out_ms'>, echo
  */
 const panLevel = (pan: number) => (1 + Math.sin((Math.abs(pan) * Math.PI) / 2)) ** -0.25
 /** What the filter and the pan do to the level, to be put back. */
-export const levelOf = ({ filter_type, pan }: Pick<AssetSound, 'filter_type' | 'pan'>) => (filter_type === 'bandpass' ? RADIO_GAIN : 1) * panLevel(pan)
+export const levelOf = ({ filter_type, pan, spatial_path }: Pick<AssetSound, 'filter_type' | 'pan' | 'spatial_path'>) =>
+  // What moves around has no panner of two speakers
+  (filter_type === 'bandpass' ? RADIO_GAIN : 1) * (spatial_path === 'off' ? panLevel(pan) : 1)

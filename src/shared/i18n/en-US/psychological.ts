@@ -47,6 +47,8 @@ export const psychological = {
   notMuffled: 'nothing cut',
   muffledAbove: 'cuts above {frequency}',
   distortion: 'Distortion',
+  spatialPath: '3D path of the strikes',
+  spatialAuto: 'On automatic: {path}.',
   interval: 'Wait between one sting and the next',
   min_interval_s: 'At least',
   max_interval_s: 'At most',

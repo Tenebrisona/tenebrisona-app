@@ -1,6 +1,6 @@
 import { DEFAULT_ASSET_METADATA } from './asset-metadata'
 import type { Era, MythosAffinity, SfxCategory, SpaceKind } from './asset-metadata'
-import { DEFAULT_ASSET_SOUND } from './asset-sound'
+import { isPlainSound } from './asset-sound'
 import { getLocale, t } from './i18n'
 import type { Locale } from './i18n'
 import { MUSICAL_KEYS } from './harmony'
@@ -66,11 +66,7 @@ export function isEffect(type: AssetType): boolean {
   return type === 'sfx' || type === 'voice'
 }
 
-export function hasSoundShaping(asset: Asset): boolean {
-  return (Object.keys(DEFAULT_ASSET_SOUND) as (keyof typeof DEFAULT_ASSET_SOUND)[])
-    // The frequency of a filter that is off changes nothing
-    .some((key) => key !== 'filter_hz' && asset[key] !== DEFAULT_ASSET_SOUND[key])
-}
+export const hasSoundShaping = (asset: Asset): boolean => !isPlainSound(asset)
 
 // ---------------------------------------------------------------- search
 

@@ -88,6 +88,7 @@ export const scenes = {
   lastLevel: 'Último nível. Para desligar o som, desmarque a caixa.',
   scalesStings: 'Intensificar a frequência nos Níveis II e III',
   scaledWaits: 'Nível I: {min1} a {max1} s. Nível II: {min2} a {max2} s. Nível III: {min3} a {max3} s.',
+  spreadsStings: 'Espalhar stings em movimento 3D pela sala',
   summaryStems: 'Trilha em camadas',
   summaryReplaces: 'Substitui o drone do Mythos',
   summaryScales: 'Mais frequentes nos Níveis II e III',

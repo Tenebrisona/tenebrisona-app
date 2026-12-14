@@ -45,6 +45,15 @@ before(async () => {
     }
     const madness = meter(bus.madnessBus)
     const master = meter(bus.masterOutput)
+    /** A blow moves around the head: the sum of both ears would lose the notes that reach them out of step. */
+    const sides = new ChannelSplitterNode(ctx, { numberOfOutputs: 2 })
+    bus.madnessBus.connect(sides)
+    const ears = [0, 1].map((side) => {
+      const ear = new AnalyserNode(ctx, { fftSize: 2048, smoothingTimeConstant: 0 })
+      sides.connect(ear, side)
+      return ear
+    })
+    const spectra = ears.map((ear) => new Float32Array(ear.frequencyBinCount))
     const samples = new Float32Array(2048)
     const bins = new Float32Array(madness.frequencyBinCount)
     const loudest = () => {
@@ -63,9 +72,12 @@ before(async () => {
       const readings = []
       while (ctx.currentTime < start + seconds) {
         await new Promise((resolve) => setTimeout(resolve, 40))
-        madness.getFloatFrequencyData(bins)
-        const heard = notes.filter((note) => bins[binOf(note)] > -26)
-        readings.push({ at: ctx.currentTime - start, madness: loudest(), music: musicLevel(), heard })
+        ears.forEach((ear, side) => ear.getFloatFrequencyData(spectra[side]))
+        const levelsOf = (note) => spectra.map((spectrum) => spectrum[binOf(note)])
+        // It may begin far away
+        const heard = notes.filter((note) => Math.max(...levelsOf(note)) > -40)
+        const apart = Math.max(0, ...heard.map((note) => Math.abs(levelsOf(note)[0] - levelsOf(note)[1])))
+        readings.push({ at: ctx.currentTime - start, madness: loudest(), music: musicLevel(), heard, apart })
       }
       return readings
     }
@@ -166,6 +178,7 @@ test('the newest of two bouts decides the music, and the older one takes it back
   const both = await watch(6.5)
   assert.ok(strikesOf(both).some(({ note }) => note === PARANOIA))
   assert.ok(both.every(({ heard }) => heard.length <= 2))
+  assert.ok(most(both, 'apart') > 3, `the blow has no side: ${most(both, 'apart')} dB`)
   assert.ok(most(both.slice(-20), 'music') < clean * 0.3, 'the silence of paranoia is not heard')
   await app.click('Encerrar o surto')
   await watch(3.5)

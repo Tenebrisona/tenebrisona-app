@@ -22,6 +22,8 @@ export const SESSION_SHORTCUTS = {
   push: { keys: ['R'], actionKey: 'shortcuts.push' },
   pushSuccess: { keys: ['S'], actionKey: 'shortcuts.pushSuccess' },
   pushFail: { keys: ['F'], actionKey: 'shortcuts.pushFail' },
+  /** Far from the V of the Vácuo: a slip between them would silence the table. */
+  dialogue: { keys: ['L'], actionKey: 'shortcuts.dialogue' },
   /** No key ends a chase: that takes a click. */
   chaseStart: { keys: ['P'], actionKey: 'shortcuts.chaseStart' },
   chaseCloser: { keys: ['A'], actionKey: 'shortcuts.chaseCloser' },
