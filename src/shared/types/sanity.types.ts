@@ -60,6 +60,8 @@ export type SanityEvent =
   | { type: 'int_check_passed'; hours: number }
   | { type: 'int_check_failed' }
   | { type: 'bout_started'; kind: BoutKind; rounds: number }
+  /** A bout that came from outside, in who was sane: the insanity comes with it, and the Sanity stays as it is. */
+  | { type: 'bout_forced'; kind: BoutKind; rounds: number; hours: number }
   | { type: 'bout_ended' }
   /** The Keeper decides when a game day ends. */
   | { type: 'day_ended' }
