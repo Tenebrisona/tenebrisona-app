@@ -48,7 +48,8 @@ const statusWith = (port: number, token: string) =>
 const SNAPSHOT = {
   investigators: [{ id: 1, externalId: null, characterName: 'Harvey', sanity: 50, maxSanity: 99, isDead: false, phase: 'sane' }],
   groupSanity: 50, groupThreshold: 'normal', mythosLevel: 2, isVacuum: false, isPushing: true,
-  chase: { isActive: true, role: 'pursue', style: 'vehicle', distance: 4, round: 99 }
+  chase: { isActive: true, role: 'pursue', style: 'vehicle', distance: 4, round: 99 },
+  scenes: [{ id: 7, name: 'O Porão', kind: 'continuous' }]
 }
 
 beforeEach(() => {
@@ -61,7 +62,7 @@ afterEach(async () => { await invoke('vtt:configure', { enabled: false }) })
 
 describe('the bridge', () => {
   it('starts off, and opens only when the Keeper turns it on', async () => {
-    expect(await invoke('vtt:getStatus')).toEqual({ state: 'off', port: 6768, failure: null, clients: [] })
+    expect(await invoke('vtt:getStatus')).toEqual({ state: 'off', port: 6768, failure: null, clients: [], hasOutdatedModule: false })
     const port = await freePort()
     expect(await invoke('vtt:configure', { port })).toMatchObject({ state: 'off', port })
     expect(await invoke('vtt:configure', { enabled: true })).toMatchObject({ state: 'waiting', port })
@@ -86,7 +87,7 @@ describe('the bridge', () => {
   })
 
   it('refuses invalid changes, and keeps nothing of them', async () => {
-    for (const change of [null, { enabled: 'yes' }, { port: 80 }, { port: '6768' }, { port: 70_000 }, { autoCombatMythos: 1 }]) {
+    for (const change of [null, { enabled: 'yes' }, { port: 80 }, { port: '6768' }, { port: 70_000 }, { autoCombatMythos: 1 }, { autoChase: 'no' }]) {
       await expect(invoke('vtt:configure', change)).rejects.toThrow(TypeError)
     }
     expect(await invoke('vtt:getStatus')).toMatchObject({ state: 'off', port: 6768 })
@@ -95,7 +96,7 @@ describe('the bridge', () => {
 
 describe('the state for the tabletop', () => {
   it('keeps only the fields of the contract', () => {
-    expect(parseVttState({ ...SNAPSHOT, secret: 1, chase: { ...SNAPSHOT.chase, memory: {} }, investigators: [{ ...SNAPSHOT.investigators[0], player_name: 'Ana' }] })).toEqual(SNAPSHOT)
+    expect(parseVttState({ ...SNAPSHOT, secret: 1, chase: { ...SNAPSHOT.chase, memory: {} }, investigators: [{ ...SNAPSHOT.investigators[0], player_name: 'Ana' }], scenes: [{ ...SNAPSHOT.scenes[0], notes: 'x' }] })).toEqual(SNAPSHOT)
     expect(parseVttState(null)).toBeNull()
   })
 
@@ -103,7 +104,8 @@ describe('the state for the tabletop', () => {
     const chases = [{ isActive: 1 }, { role: 'x' }, { style: 'x' }, { distance: 0 }, { distance: 6 }, { round: -1 }, { round: 100 }, { round: 1.5 }]
       .map((change) => ({ chase: { ...SNAPSHOT.chase, ...change } }))
     for (const change of [
-      { mythosLevel: 4 }, { groupThreshold: 'x' }, { isVacuum: 1 }, { investigators: {} }, { groupSanity: 100 }, { chase: undefined }, ...chases
+      { mythosLevel: 4 }, { groupThreshold: 'x' }, { isVacuum: 1 }, { investigators: {} }, { groupSanity: 100 }, { chase: undefined }, ...chases, { scenes: undefined },
+      ...[{ id: 0 }, { name: '' }, { kind: 'x' }].map((scene) => ({ scenes: [{ ...SNAPSHOT.scenes[0], ...scene }] }))
     ]) {
       await expect(invoke('vtt:publishState', { ...SNAPSHOT, ...change })).rejects.toThrow(TypeError)
     }

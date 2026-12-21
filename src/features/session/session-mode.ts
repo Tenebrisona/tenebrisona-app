@@ -31,13 +31,15 @@ export function changeSessionMode(mode: SessionMode): void {
   mark(activeInvestigation.id, mode === 'live' ? 'session_start' : 'session_end')
 }
 
-export function togglePause(): void {
+/** Only in Ao Vivo, and only when it changes something. */
+export function setPaused(isPaused: boolean): void {
   const { activeInvestigation } = useInvestigationStore.getState()
-  if (useAudioStore.getState().sessionMode !== 'live' || !activeInvestigation) return
-  const isPaused = !usePauseStore.getState().isPaused
+  if (useAudioStore.getState().sessionMode !== 'live' || !activeInvestigation || usePauseStore.getState().isPaused === isPaused) return
   usePauseStore.setState({ isPaused })
   mark(activeInvestigation.id, isPaused ? 'session_pause' : 'session_resume')
 }
+
+export const togglePause = (): void => setPaused(!usePauseStore.getState().isPaused)
 
 const closing = new Set<number>()
 

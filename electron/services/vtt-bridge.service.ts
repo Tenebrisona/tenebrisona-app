@@ -31,6 +31,8 @@ export interface VttBridgeOptions {
   /** Who can be whispered to by the tabletop changed, or what they hear. */
   onWhispers?: () => void
   onWhisperLost?: (loss: WhisperLoss) => void
+  /** Of the module that this app writes: an older one in the tabletop is told to the Keeper. */
+  moduleVersion?: () => string | undefined
   /** Only the tests change it. */
   now?: () => number
 }
@@ -60,6 +62,8 @@ const MAX_NAME_LENGTH = 60
 const STOP_GRACE_MS = 200
 const WHISPER_PATH = '/api/v1/whisper/'
 
+const NOBODY = { failure: null, clients: [], hasOutdatedModule: false }
+
 type ErrorName =
   | 'unauthorized' | 'too_many_attempts' | 'rate_limited' | 'invalid_json' | 'invalid_event' | 'no_session'
 
@@ -68,6 +72,7 @@ interface Client {
   origin: string | undefined
   /** Null until the token is accepted. */
   name: string | null
+  isOutdated: boolean
 }
 
 interface Door {
@@ -88,6 +93,21 @@ export function isAllowedOrigin(origin: string | undefined): boolean {
 function asClientName(value: unknown): string {
   const name = typeof value === 'string' ? value.replace(/[\p{Cc}\p{Cf}]/gu, '').trim().slice(0, MAX_NAME_LENGTH) : ''
   return name || 'VTT'
+}
+
+const VERSION = /^\d{1,5}(\.\d{1,5}){0,3}$/
+
+export function isOlderVersion(version: string, than: string): boolean {
+  const [a, b] = [version, than].map((text) => text.split('.').map(Number))
+  const index = b.findIndex((part, i) => part !== (a[i] ?? 0))
+  return index !== -1 && (a[index] ?? 0) < b[index]
+}
+
+/** The modules before 1.2.0 did not tell their version, and a script that is not the module has none to tell. */
+function isOutdatedModule({ client, moduleVersion }: Record<string, unknown>, current: string | undefined): boolean {
+  if (current === undefined) return false
+  if (typeof moduleVersion === 'string' && VERSION.test(moduleVersion)) return isOlderVersion(moduleVersion, current)
+  return typeof client === 'string' && client.startsWith('Foundry VTT')
 }
 
 /** Null when it is bigger than the limit. */
@@ -114,9 +134,9 @@ async function readSound(sound: WhisperSound | null): Promise<Buffer | null> {
 }
 
 export function createVttBridge({
-  parseEvent, onEvent, onStatus, findSound = () => null, onWhispers = () => {}, onWhisperLost = () => {}, now
+  parseEvent, onEvent, onStatus, findSound = () => null, onWhispers = () => {}, onWhisperLost = () => {}, moduleVersion = () => undefined, now
 }: VttBridgeOptions): VttBridge {
-  let status: VttBridgeStatus = { state: 'off', port: 0, failure: null, clients: [] }
+  let status: VttBridgeStatus = { state: 'off', port: 0, ...NOBODY }
   let door: Door | null = null
   let snapshot: VttStateSnapshot | null = null
   let limiter = createAttemptLimiter(MAX_FAILURES, FAILURE_WINDOW_MS, now)
@@ -136,7 +156,8 @@ export function createVttBridge({
   const updateClients = () => {
     if (!door) return
     const clients = [...door.clients].flatMap(({ name }) => (name === null ? [] : [name]))
-    become({ ...status, state: clients.length > 0 ? 'connected' : 'waiting', clients })
+    const hasOutdatedModule = [...door.clients].some(({ isOutdated }) => isOutdated)
+    become({ ...status, state: clients.length > 0 ? 'connected' : 'waiting', clients, hasOutdatedModule })
   }
   const stateMessage = () => JSON.stringify({ type: 'state', state: snapshot })
 
@@ -258,6 +279,7 @@ export function createVttBridge({
       }
       clearTimeout(authTimer)
       client.name = asClientName(message?.client)
+      client.isOutdated = message !== null && isOutdatedModule(message, moduleVersion())
       connection?.send(stateMessage())
       updateClients()
     }
@@ -273,7 +295,7 @@ export function createVttBridge({
       }
     })
     if (!connection) return
-    const client: Client = { connection, origin, name: null }
+    const client: Client = { connection, origin, name: null, isOutdated: false }
     clients.add(client)
     const authTimer = setTimeout(() => connection.close(CloseCode.policy, 'auth_timeout'), AUTH_TIMEOUT_MS)
   }
@@ -307,12 +329,12 @@ export function createVttBridge({
       })
     } catch (error) {
       const isInUse = (error as NodeJS.ErrnoException).code === 'EADDRINUSE'
-      return become({ state: 'failed', port, failure: isInUse ? 'port_in_use' : 'other', clients: [] })
+      return become({ state: 'failed', port, ...NOBODY, failure: isInUse ? 'port_in_use' : 'other' })
     }
     server.on('error', (error) => console.error('[VTT] the server failed', error))
     door = next
     const address = server.address()
-    return become({ state: 'waiting', port: typeof address === 'object' && address ? address.port : port, failure: null, clients: [] })
+    return become({ state: 'waiting', port: typeof address === 'object' && address ? address.port : port, ...NOBODY })
   }
 
   /** One at a time: turning it on and off quickly ends in the last choice. */
@@ -327,7 +349,7 @@ export function createVttBridge({
     start: (port, token) => inOrder(() => openDoor(port, token)),
     stop: () => inOrder(async () => {
       await closeDoor()
-      return become({ ...status, state: 'off', failure: null, clients: [] })
+      return become({ ...status, state: 'off', ...NOBODY })
     }),
     publish: (next) => {
       const before = stateMessage()

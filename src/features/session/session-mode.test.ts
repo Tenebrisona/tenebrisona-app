@@ -4,7 +4,7 @@ import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import type { InvestigationSummary, SessionEventType, SessionLog } from '../../shared/types/investigation.types'
 import type { SessionLogInput } from '../../shared/types/ipc'
-import { changeSessionMode, closeInterrupted, togglePause, usePauseStore } from './session-mode'
+import { changeSessionMode, closeInterrupted, setPaused, togglePause, usePauseStore } from './session-mode'
 
 vi.mock('../soundboard/scene-player', () => ({ cancelScene: () => {} }))
 const stopVoice = vi.hoisted(() => vi.fn())
@@ -41,6 +41,15 @@ it('saves each start, pause and end at once', async () => {
   togglePause()
   await saving()
   togglePause()
+  await saving()
+  expect(types()).toEqual(['session_start', 'session_pause', 'session_resume'])
+})
+
+it('pauses as the tabletop asks, only when it changes something, and never in Preparo', async () => {
+  setPaused(true)
+  expect(usePauseStore.getState().isPaused).toBe(false)
+  changeSessionMode('live')
+  for (const isPaused of [false, true, true, false]) setPaused(isPaused)
   await saving()
   expect(types()).toEqual(['session_start', 'session_pause', 'session_resume'])
 })

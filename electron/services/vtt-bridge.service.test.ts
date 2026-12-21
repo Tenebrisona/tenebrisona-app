@@ -17,7 +17,7 @@ const TOKEN = 'the-right-token-of-this-test'
 const EVENT = { type: 'sanity.loss', characterName: 'Harvey', points: 3 }
 const SNAPSHOT: VttStateSnapshot = {
   investigators: [], groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
-  chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }
+  chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }, scenes: []
 }
 
 let bridge: VttBridge
@@ -31,7 +31,8 @@ beforeEach(async () => {
   statuses.length = 0
   time = 1_000_000
   bridge = createVttBridge({
-    parseEvent: parseVttEvent, onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status), now: () => time
+    parseEvent: parseVttEvent, onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status), now: () => time,
+    moduleVersion: () => '1.2.0'
   })
   port = (await bridge.start(0, TOKEN)).port
   bridge.publish(SNAPSHOT)
@@ -93,7 +94,7 @@ describe('where it listens', () => {
     const other = createServer()
     await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
     const { port: taken } = other.address() as AddressInfo
-    expect(await bridge.start(taken, TOKEN)).toEqual({ state: 'failed', port: taken, failure: 'port_in_use', clients: [] })
+    expect(await bridge.start(taken, TOKEN)).toEqual({ state: 'failed', port: taken, failure: 'port_in_use', clients: [], hasOutdatedModule: false })
     other.close()
     expect(await bridge.start(taken, TOKEN)).toMatchObject({ state: 'waiting', failure: null })
   })
@@ -226,6 +227,24 @@ describe('WebSocket', () => {
     await vi.waitFor(() => expect(messages.slice(1)).toEqual([{ type: 'state', state: changed }, { type: 'state', state: null }]))
     socket.close()
     await vi.waitFor(() => expect(bridge.status()).toMatchObject({ state: 'waiting', clients: [] }))
+  })
+
+  it('tells the Keeper about a module of Foundry that is older than the one of the app, and about nothing else', async () => {
+    const isOutdated = async (hello: Record<string, unknown>) => {
+      const { socket } = await connectTabletop({ type: 'auth', token: TOKEN, ...hello })
+      await vi.waitFor(() => expect(bridge.status().state).toBe('connected'))
+      const { hasOutdatedModule } = bridge.status()
+      socket.close()
+      await vi.waitFor(() => expect(bridge.status()).toMatchObject({ state: 'waiting', hasOutdatedModule: false }))
+      return hasOutdatedModule
+    }
+    const client = 'Foundry VTT 13.350 (CoC7 9.2) · v1.2.0'
+    expect(await isOutdated({ client: 'Foundry VTT 13 (CoC7)' })).toBe(true)
+    expect(await isOutdated({ client, moduleVersion: '1.1.9' })).toBe(true)
+    expect(await isOutdated({ client, moduleVersion: { toString: 1 } })).toBe(true)
+    expect(await isOutdated({ client, moduleVersion: '1.2.0' })).toBe(false)
+    expect(await isOutdated({ client, moduleVersion: '1.10' })).toBe(false)
+    expect(await isOutdated({ client: 'My script' })).toBe(false)
   })
 
   it('confirms events, and explains errors with the same id', async () => {

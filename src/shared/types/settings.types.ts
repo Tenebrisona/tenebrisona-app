@@ -60,11 +60,13 @@ export interface AppSettings {
   monitorLiveVoice: boolean
   /** Empty for the default of the system. */
   micDeviceId: string
-  /** The next three change with `configureVtt`, which also opens and closes the socket. */
+  /** The next four change with `configureVtt`, which also opens and closes the socket. */
   vttBridgeEnabled: boolean
   vttBridgePort: number
   /** A combat in the tabletop raises the Mythos Meter. */
   vttAutoCombatMythos: boolean
+  /** The chase tracker of the tabletop moves the chase. */
+  vttAutoChase: boolean
   /** 0 for any free port. */
   whisperLanPort: number
   /** Of an investigator who was not given another one. It only matters with a phone connected. */
@@ -98,6 +100,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   vttBridgeEnabled: false,
   vttBridgePort: VTT_DEFAULT_PORT,
   vttAutoCombatMythos: false,
+  vttAutoChase: true,
   whisperLanPort: 0,
   whisperDefaultRouting: 'private'
 }

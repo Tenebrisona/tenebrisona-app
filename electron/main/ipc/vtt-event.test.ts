@@ -6,6 +6,13 @@ const who = { externalId: 'a1', characterName: 'Harvey' }
 describe('parseVttEvent', () => {
   it.each([
     { type: 'party.sync', members: [who] },
+    { type: 'party.sync', members: [{ ...who, isDead: true }] },
+    { type: 'sanity.mythos', ...who, mythos: 0 },
+    { type: 'sanity.temporary_end', ...who },
+    { type: 'sanity.indefinite_end', ...who },
+    { type: 'sanity.day_end', externalId: 'a1' },
+    { type: 'investigator.status', ...who, isDead: false },
+    { type: 'session.pause', paused: true },
     { type: 'party.sync', members: [{ ...who, sanity: 0, mythos: 99, playerName: 'Ana' }] },
     { type: 'investigator.upsert', ...who },
     { type: 'sanity.loss', externalId: 'a1', points: 5 },
@@ -29,6 +36,10 @@ describe('parseVttEvent', () => {
     { type: 'chase.obstacle', result: 'failed' },
     { type: 'chase.obstacle', result: 'cleared', movesDistance: false },
     { type: 'chase.end', outcome: 'caught' },
+    { type: 'chase.start', style: 'foot', auto: true },
+    { type: 'chase.distance', distance: 1, auto: true },
+    { type: 'chase.obstacle', result: 'failed', movesDistance: false, auto: true },
+    { type: 'chase.end', outcome: 'escaped', auto: true },
     { type: 'scene.play', nameOrId: 'O porão' },
     { type: 'scene.play', nameOrId: 4 },
     { type: 'audio.stop_all' }
@@ -72,6 +83,12 @@ describe('parseVttEvent', () => {
     { type: 'chase.end' },
     { type: 'chase.end', outcome: 'won' },
     { type: 'chase.round' },
+    { type: 'chase.end', outcome: 'caught', auto: 1 },
+    { type: 'sanity.day_end' },
+    ...[-1, 100, '5', undefined].map((mythos) => ({ type: 'sanity.mythos', ...who, mythos })),
+    { type: 'investigator.status', ...who },
+    { type: 'investigator.status', isDead: true },
+    { type: 'session.pause', paused: 'yes' },
     ...['', 0, -1, 1.5, null].map((nameOrId) => ({ type: 'scene.play', nameOrId }))
   ])('refuses %j', (event) => {
     expect(() => parseVttEvent(event)).toThrow(TypeError)

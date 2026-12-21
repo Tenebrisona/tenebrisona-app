@@ -69,6 +69,7 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   vttBridgeEnabled: boolean('vtt_bridge_enabled'),
   vttBridgePort: port('vtt_bridge_port', { canBeAny: false }),
   vttAutoCombatMythos: boolean('vtt_auto_combat_mythos'),
+  vttAutoChase: boolean('vtt_auto_chase'),
   whisperLanPort: port('whisper_lan_port', { canBeAny: true }),
   whisperDefaultRouting: oneOf('whisper_default_routing', WHISPER_ROUTINGS)
 }
