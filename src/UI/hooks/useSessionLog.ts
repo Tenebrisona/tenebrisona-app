@@ -28,7 +28,7 @@ export function useSessionLog() {
     return () => {
       const batch = flushBatch()
       if (batch.length > 0) {
-        window.api.logEvent(batch as unknown as object)
+        window.api.logEvent(batch)
         clearPending()
       }
     }

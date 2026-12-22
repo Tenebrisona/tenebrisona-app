@@ -39,7 +39,7 @@ export const useSessionLogStore = create<SessionLogState>((set, get) => ({
     // Auto-flush when batch is full
     if (get().pendingBatch.length >= BATCH_SIZE) {
       const batch = get().flushBatch()
-      window.api.logEvent(batch as unknown as object)
+      window.api.logEvent(batch)
       get().clearPending()
     }
   },

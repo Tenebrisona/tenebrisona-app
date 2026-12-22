@@ -36,6 +36,11 @@ export default function Investigations() {
       <pre style={{ fontSize: 12, opacity: 0.5 }}>
         {JSON.stringify(investigations, null, 2)}
       </pre>
+      {investigations.map((inv) => (
+        <button key={inv.id} onClick={() => handleSelect(inv.id)}>
+          Abrir {inv.title}
+        </button>
+      ))}
       <button onClick={() => handleCreate('Nova Campanha', 'campaign')}>+ Campanha</button>
       <button onClick={() => handleCreate('One-shot', 'oneshot')}>+ One-shot</button>
     </div>

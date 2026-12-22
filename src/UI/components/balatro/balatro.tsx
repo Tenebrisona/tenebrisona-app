@@ -1,7 +1,7 @@
 import { Renderer, Program, Mesh, Triangle } from 'ogl';
 import { useEffect, useRef } from 'react';
 
-import './Balatro.css';
+import './balatro.css';
 
 interface BalatroProps {
   spinRotation?: number;

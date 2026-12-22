@@ -95,7 +95,7 @@ class VoiceModulatorClass {
     this.reverbGain.gain.setTargetAtTime(params.reverbAmount, AudioEngine.ctx.currentTime, 0.05)
   }
 
-  private makeDistortionCurve(amount: number): Float32Array {
+  private makeDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
     const samples = 256
     const curve = new Float32Array(samples)
     for (let i = 0; i < samples; i++) {

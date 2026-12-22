@@ -16,7 +16,6 @@ const VACUUM_RESIDUAL = 0.03 // near-silent hum level during drop-to-silence
  */
 class MythosSchedulerClass {
   private static instance: MythosSchedulerClass
-  private droneSource: AudioBufferSourceNode | null = null
   private currentLevel: MythosLevel = 1
   private isVacuumActive = false
 
