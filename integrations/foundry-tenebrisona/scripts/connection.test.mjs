@@ -13,7 +13,7 @@ class FakeSocket {
   receive(message) { this.onmessage({ data: JSON.stringify(message) }) }
 }
 const statuses = []
-const open = () => createConnection({ port: 6768, token: 'secret', client: 'x', onState: () => {}, onStatus: (status) => statuses.push(status), WebSocket: FakeSocket })
+const open = () => createConnection({ port: 6768, token: 'secret', client: 'x', moduleVersion: '1.2.0', onState: () => {}, onStatus: (status) => statuses.push(status), WebSocket: FakeSocket })
 
 beforeEach(() => {
   sockets = []
@@ -26,7 +26,7 @@ it('sends the token in the first message, and never in the address', () => {
   open()
   sockets[0].onopen()
   expect(sockets[0].url).toBe('ws://127.0.0.1:6768/api/v1/ws')
-  expect(sockets[0].sent).toEqual([{ type: 'auth', token: 'secret', client: 'x' }])
+  expect(sockets[0].sent).toEqual([{ type: 'auth', token: 'secret', client: 'x', moduleVersion: '1.2.0' }])
 })
 
 it('comes back by itself, waiting longer each time, and warns once', () => {
