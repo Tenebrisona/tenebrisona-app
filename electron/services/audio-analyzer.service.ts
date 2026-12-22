@@ -12,7 +12,7 @@ export const AudioAnalyzerService = {
     // Uses meyda or a Node-compatible BPM analyzer spawned as a child process.
     // In production, replace with actual BPM detection library (e.g. bpm-detective, music-tempo).
     return new Promise((resolve, reject) => {
-      const analyzerScript = join(__dirname, '../../scripts/analyze-audio.js')
+      const analyzerScript = join(__dirname, '../../../scripts/analyze-audio.js')
       const child = spawn(process.execPath, [analyzerScript, filePath], { stdio: ['pipe', 'pipe', 'pipe'] })
 
       let output = ''

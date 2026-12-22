@@ -1,5 +1,5 @@
 import { ipcMain, BrowserWindow } from 'electron'
-import { SpotifyAuthService } from '../services/spotify-auth.service.js'
+import { SpotifyAuthService } from '../../services/spotify-auth.service.js'
 
 export function registerSpotifyHandlers(mainWindow: BrowserWindow): void {
   ipcMain.handle('spotify:login', async () => {
