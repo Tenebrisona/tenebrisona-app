@@ -20,6 +20,8 @@ import './soundboard.css'
  */
 export default function Soundboard() {
   const assets = useAudioStore((s) => s.assets)
+  const assetsStatus = useAudioStore((s) => s.assetsStatus)
+  const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
   const saveError = useSessionLogStore((s) => s.saveError)
@@ -116,7 +118,13 @@ export default function Soundboard() {
     <div className="feature-soundboard">
       {error && <p className="soundboard-error" role="alert">{error}</p>}
       {saveError && <p className="soundboard-error" role="alert">{saveError}</p>}
-      {assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
+      {assetsStatus === 'error' && (
+        <div className="soundboard-error" role="alert">
+          <p>Não foi possível ler os sons do Liber Azathoth.</p>
+          <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
+        </div>
+      )}
+      {assetsStatus === 'ready' && assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
       <VolumeSlider label="Volume geral" caption="Volume geral" value={master} onChange={changeMaster} />
       <div className="soundboard-columns">
         <section className="soundboard-loops" aria-label="Loops">

@@ -45,7 +45,7 @@ function cutLabel({ start_ms, end_ms }: Asset): string {
  * referenced: they are never copied, changed or deleted.
  */
 export default function Library() {
-  const { assets, addAsset, updateAsset, removeAsset } = useAudioStore()
+  const { assets, assetsStatus, loadAssets, addAsset, updateAsset, removeAsset } = useAudioStore()
   const [importType, setImportType] = useState<AssetType>('music')
   const [error, setError] = useState<string | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
@@ -164,6 +164,16 @@ export default function Library() {
         </div>
 
         {error && <p className="library-error" role="alert">{error}</p>}
+
+        {assetsStatus === 'error' && (
+          <div className="library-error" role="alert">
+            <p>Não foi possível ler a biblioteca. Seus sons não aparecem, mas isso não quer dizer que foram apagados.</p>
+            <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
+          </div>
+        )}
+        {assetsStatus === 'ready' && assets.length === 0 && (
+          <p className="library-hint">Nenhum som ainda. Importe o primeiro acima.</p>
+        )}
 
         <ul className="library-list">
           {assets.map((asset) => (

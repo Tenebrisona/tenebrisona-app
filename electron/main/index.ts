@@ -6,6 +6,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
+import { registerDatabaseHandlers } from './ipc/database.ipc.js';
+import { closeDb } from '../services/db/connection.js';
 import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
@@ -90,6 +92,7 @@ app.whenReady().then(() => {
   });
 
   // Registra todos os manipuladores (Handlers) IPC do Back-end
+  registerDatabaseHandlers();
   registerInvestigationHandlers();
   registerLibraryHandlers();
   registerAudioHandlers();
@@ -108,6 +111,9 @@ app.whenReady().then(() => {
     }
   });
 });
+
+// Junta o log de escrita ao arquivo do banco
+app.on('will-quit', closeDb);
 
 // Encerra o processo do Node.js quando todas as janelas forem fechadas (exceto no macOS)
 app.on('window-all-closed', () => {

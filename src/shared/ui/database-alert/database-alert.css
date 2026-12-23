@@ -1,0 +1,61 @@
+.database-alert {
+  position: absolute;
+  inset: 1rem 2rem auto;
+  z-index: 70;
+  box-sizing: border-box;
+  max-width: 48rem;
+  max-height: calc(100vh - 2rem);
+  margin-inline: auto;
+  padding: 1rem 1.25rem;
+  overflow-y: auto;
+  border: 2px solid #a65b45;
+  border-radius: 6px;
+  background: var(--color-leather);
+  color: var(--color-bone);
+  font-family: var(--font-label);
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.database-alert h2 {
+  margin: 0;
+  color: #f0c4b4;
+  font-size: 1.375rem;
+  font-weight: normal;
+}
+
+.database-alert p {
+  margin: 0.5rem 0;
+}
+
+.database-alert dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.25rem 1rem;
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.database-alert dt {
+  color: var(--color-bone-dim);
+}
+
+.database-alert dd {
+  margin: 0;
+  user-select: text;
+}
+
+.database-alert button {
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--color-brass);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-bone-bright);
+  font: inherit;
+  cursor: pointer;
+}
+
+.database-alert button:focus-visible {
+  outline: 2px solid var(--color-brass);
+  outline-offset: 2px;
+}

@@ -1,17 +1,17 @@
-import Database from 'better-sqlite3'
+import type Database from 'better-sqlite3'
 import { join } from 'path'
 import { app } from 'electron'
-import { runMigrations } from './migrations/index.js'
+import { openDatabase } from './open.js'
 
-let db: Database.Database
+let db: Database.Database | null = null
 
+/** After a failure, the next call tries to open the database again. */
 export function getDb(): Database.Database {
-  if (!db) {
-    const dbPath = join(app.getPath('userData'), 'tenebrisona.db')
-    db = new Database(dbPath)
-    db.pragma('journal_mode = WAL')
-    db.pragma('foreign_keys = ON')
-    runMigrations(db)
-  }
+  db ??= openDatabase(join(app.getPath('userData'), 'tenebrisona.db'))
   return db
+}
+
+export function closeDb(): void {
+  db?.close()
+  db = null
 }

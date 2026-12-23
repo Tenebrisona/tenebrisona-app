@@ -16,7 +16,21 @@ export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 /** `timestamp` is when the event happened, in ISO 8601 (UTC). */
 export type SessionLogInput = Omit<SessionLog, 'id'>
 
+/** Why the database could not be opened. */
+export interface DatabaseFailure {
+  reason: 'unreadable' | 'backup' | 'migration'
+  /** Technical message, for support. */
+  detail: string
+  path: string
+  /** Copy made before the migration that failed. */
+  backup: string | null
+}
+
 export interface TenebrisonaAPI {
+  // Database
+  /** Null when it is ready. After a failure, checking again tries to open it again. */
+  checkDatabase: () => Promise<DatabaseFailure | null>
+
   // Settings
   getSettings: () => Promise<AppSettings>
   updateSettings: (data: Partial<AppSettings>) => Promise<void>
