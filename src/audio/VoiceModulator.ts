@@ -2,8 +2,12 @@ import { AudioEngine } from './AudioEngine'
 import { VoiceDucking } from './VoiceDucking'
 import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import type { VoiceChain } from './voice-chain'
-import { turnKnob, VOICE_PRESETS } from './voice-presets'
-import type { VoiceKnobId, VoiceParams, VoicePreset } from '../shared/types/audio.types'
+import { createLoudnessMeter, levelOf, measureVoice } from './voice-loudness'
+import { customVoiceId, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
+import type { ChainParams, KnobId, Voice } from './voice-presets'
+import { recordTake } from './voice-take'
+import type { TakeRecorder } from './voice-take'
+import type { CustomVoicePreset } from '../shared/voice-presets'
 
 /**
  * The voice goes live to the speakers, so the processing made for calls is off:
@@ -23,10 +27,14 @@ const MICROPHONE: MediaTrackConstraints = {
 export interface VoiceState {
   /** What the microphone is really doing, except that 'off' comes before the short fade that closes it. */
   mic: 'off' | 'starting' | 'on' | 'failed'
-  preset: VoicePreset
-  /** What is heard: the preset with the knobs turned since it was chosen. */
-  params: VoiceParams
+  preset: Voice
+  /** The preset with the knobs turned since it was chosen. */
+  current: Voice
+  take: TakeState
 }
+
+/** A few seconds of the Keeper's voice, only in memory, to try the voices with the microphone closed. */
+export type TakeState = 'none' | 'recording' | 'preparing' | 'playing' | 'stopped' | 'silent' | 'failed'
 
 /** Samples that the meter reads: 43 ms at 48 kHz. */
 const METER_SIZE = 2048
@@ -37,9 +45,18 @@ interface Capture {
   source: MediaStreamAudioSourceNode | null
   chain: VoiceChain | null
   meter: AnalyserNode | null
+  recorder: TakeRecorder | null
   /** Aborted when the capture is released, to let go of its tracks. */
   released: AbortController
 }
+
+/** The recording that repeats through a chain of its own. */
+interface Playback {
+  source: AudioBufferSourceNode
+  chain: VoiceChain
+}
+
+const NATIVE: readonly Voice[] = VOICE_PRESETS
 
 /**
  * VoiceModulator — the only owner of the Keeper's microphone. Screens show its
@@ -48,11 +65,23 @@ interface Capture {
  *
  * Chain: microphone → voice chain → voiceBus. The chain lives as long as the
  * capture, so a closed microphone leaves nothing running.
+ *
+ * The voice studio also records a few seconds and repeats them through the same
+ * kind of chain. The microphone and the recording are never heard together.
  */
 class VoiceModulatorClass {
   private static instance: VoiceModulatorClass
   private capture: Capture | null = null
-  private state: VoiceState = { mic: 'off', preset: VOICE_PRESETS[0], params: VOICE_PRESETS[0].params }
+  private state: VoiceState = { mic: 'off', preset: NATIVE[0], current: NATIVE[0], take: 'none' }
+  private customVoices: readonly CustomVoicePreset[] = []
+  /** What the studio is trying. It leaves the choice of the session alone. */
+  private audition: Voice | null = null
+  private take: AudioBuffer | null = null
+  private playback: Playback | null = null
+  private loudness: { chain: VoiceChain; read: () => number } | null = null
+  /** Of the last voice, while the level of a new one is being measured. */
+  private level = 1
+  private isMeasuring = false
   private listeners = new Set<() => void>()
   private volume = 1
   private readonly samples = new Float32Array(METER_SIZE)
@@ -74,49 +103,94 @@ class VoiceModulatorClass {
   /** Does nothing if the microphone is already open or opening. */
   async start(): Promise<void> {
     if (this.capture) return
-    const capture: Capture = { stream: null, source: null, chain: null, meter: null, released: new AbortController() }
-    this.capture = capture
-    this.update({ mic: 'starting' })
+    this.stopPlayback()
+    const capture = await this.open()
+    if (!capture?.source) return
     try {
-      await AudioEngine.resume()
-      if (this.capture !== capture) return
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE, video: false })
-      capture.stream = stream
-      if (this.capture !== capture) {
-        // Stopped while the system was opening it
-        release(capture)
-        return
-      }
-      for (const track of stream.getTracks()) {
-        // The device was unplugged or taken by the system. Chromium never frees a microphone node,
-        // nor its tracks: a listener left on one would keep the whole voice chain in memory
-        track.addEventListener('ended', () => {
-          if (this.capture === capture) this.close('failed')
-        }, { signal: capture.released.signal })
-      }
-      capture.source = AudioEngine.ctx.createMediaStreamSource(stream)
-      capture.chain = createVoiceChain(AudioEngine.ctx, this.state.params, this.volume)
-      capture.meter = new AnalyserNode(AudioEngine.ctx, { fftSize: METER_SIZE })
-      capture.source.connect(capture.meter)
+      const { ctx, bus } = AudioEngine
+      capture.chain = createVoiceChain(ctx, this.heardParams(), this.volume)
       VoiceDucking.listen(capture.source)
       capture.source.connect(capture.chain.input)
-      capture.chain.output.connect(AudioEngine.bus.voiceBus)
+      capture.chain.output.connect(bus.voiceBus)
       this.update({ mic: 'on' })
     } catch (error) {
-      console.error('[VoiceModulator]', error)
-      if (this.capture === capture) this.close('failed')
+      this.fail(capture, error)
     }
   }
 
+  /** Closes the microphone and stops the recording that repeats, but keeps it. */
   stop(): void {
+    this.stopPlayback()
     if (this.capture) this.close('off')
     else if (this.state.mic !== 'off') this.update({ mic: 'off' })
+  }
+
+  /**
+   * Opens the microphone without a sound in the speakers, closes it after a few
+   * seconds or at finishTake, and repeats what it heard. The music does not go
+   * down: nobody is speaking to the table.
+   */
+  async recordTake(): Promise<void> {
+    this.stop()
+    this.discardTake()
+    const capture = await this.open()
+    if (!capture?.stream) return
+    try {
+      const recorder = recordTake(AudioEngine.ctx, capture.stream)
+      capture.recorder = recorder
+      this.update({ mic: 'on', take: 'recording' })
+      await recorder.finished
+      if (this.capture !== capture) return
+      this.capture = null
+      release(capture)
+      this.update({ mic: 'off', take: 'preparing' })
+      const take = await recorder.read()
+      // Discarded while it was being read
+      if (this.state.take !== 'preparing') return
+      this.take = take
+      this.update({ take: take ? 'stopped' : 'silent' })
+      // The microphone may have been opened again meanwhile, and then this waits
+      this.playTake()
+    } catch (error) {
+      if (this.capture === capture) this.fail(capture, error)
+      else console.error('[VoiceModulator]', error)
+      if (this.state.take !== 'none' || this.state.mic === 'failed') this.update({ take: 'failed' })
+    }
+  }
+
+  /** Before the time is over. */
+  finishTake(): void {
+    this.capture?.recorder?.finish()
+  }
+
+  playTake(): void {
+    if (!this.take || this.capture || this.playback) return
+    const { ctx, bus } = AudioEngine
+    const chain = createVoiceChain(ctx, this.heardParams(), this.volume)
+    const source = new AudioBufferSourceNode(ctx, { buffer: this.take, loop: true })
+    source.connect(chain.input)
+    chain.output.connect(bus.voiceBus)
+    source.start()
+    this.playback = { source, chain }
+    this.update({ take: 'playing' })
+  }
+
+  stopTake(): void {
+    this.stopPlayback()
+  }
+
+  /** Leaves nothing of it in memory. */
+  discardTake(): void {
+    this.stopPlayback()
+    if (this.capture?.recorder) this.close('off')
+    this.take = null
+    if (this.state.take !== 'none') this.update({ take: 'none' })
   }
 
   /** The same for every voice. 1 is the level of the music. */
   setVolume(volume: number): void {
     this.volume = volume
-    this.capture?.chain?.setVolume(volume)
+    this.chain?.setVolume(volume)
   }
 
   /** What the microphone gives now, before any change, in dB below full scale. -Infinity when closed or silent. */
@@ -127,26 +201,144 @@ class VoiceModulatorClass {
     return 10 * Math.log10(this.samples.reduce((sum, x) => sum + x * x, 0) / METER_SIZE)
   }
 
+  /** How loud the transformed voice is now, before its volume, in LUFS. -Infinity when nothing is heard. */
+  readOutputLufs(): number {
+    const { chain } = this
+    if (!chain) return -Infinity
+    if (this.loudness?.chain !== chain) this.loudness = { chain, read: createLoudnessMeter(AudioEngine.ctx, chain.tap) }
+    return this.loudness.read()
+  }
+
+  /** The voices that the Keeper created, each time they change. One in use that is gone gives its place to a native voice. */
+  setCustomVoices(voices: readonly CustomVoicePreset[]): void {
+    this.customVoices = voices
+    const { preset } = this.state
+    if (!preset.custom) return
+    const saved = this.findVoice(preset.id) ?? NATIVE[0]
+    if (isSameSetup(saved, preset)) return
+    this.update({ preset: saved, current: saved })
+    this.applyVoice()
+  }
+
+  /** Heard in the place of the chosen voice, until null. */
+  audit(voice: Voice | null): void {
+    this.audition = voice
+    this.applyVoice()
+  }
+
   /** Also puts the knobs back where the preset has them. */
   applyPreset(presetId: string): void {
-    const preset = VOICE_PRESETS.find((p) => p.id === presetId)
+    const preset = this.findVoice(presetId)
     if (!preset) return
-    this.capture?.chain?.apply(preset.params)
-    this.update({ preset, params: preset.params })
+    this.update({ preset, current: preset })
+    this.applyVoice()
   }
 
   /** Changes the current voice, never the preset. */
-  setKnob(id: VoiceKnobId, value: number): void {
-    const params = turnKnob(this.state.params, id, value)
-    if (params === this.state.params) return
-    this.capture?.chain?.apply(params)
-    this.update({ params })
+  setKnob(id: KnobId, value: number): void {
+    const current = turnKnob(this.state.current, id, value)
+    if (current === this.state.current) return
+    this.update({ current })
+    this.applyVoice()
+  }
+
+  private findVoice(id: string): Voice | undefined {
+    const custom = this.customVoices.find((voice) => customVoiceId(voice.id) === id)
+    return custom ? toVoice(id, custom) : NATIVE.find((voice) => voice.id === id)
+  }
+
+  /** The one that is heard, of the microphone or of the recording. */
+  private get chain(): VoiceChain | null {
+    return this.capture?.chain ?? this.playback?.chain ?? null
+  }
+
+  private get heard(): Voice {
+    return this.audition ?? this.state.current
+  }
+
+  private applyVoice(): void {
+    // Also with nothing open: the level is ready when the microphone opens
+    const params = this.heardParams()
+    this.chain?.apply(params)
+  }
+
+  /** With the level that takes the voice to its target. A new one keeps the last level until it is measured. */
+  private heardParams(): ChainParams {
+    const level = levelOf(this.heard)
+    if (level === null) void this.measure()
+    else this.level = level
+    return { ...this.heard.params, level: this.level }
+  }
+
+  /** One at a time: while a slider moves, only where it rests matters. */
+  private async measure(): Promise<void> {
+    if (this.isMeasuring) return
+    this.isMeasuring = true
+    try {
+      while (levelOf(this.heard) === null) await measureVoice(this.heard)
+      this.applyVoice()
+    } catch (error) {
+      console.error('[VoiceModulator]', error)
+    } finally {
+      this.isMeasuring = false
+    }
+  }
+
+  /** Null if it was stopped, or could not be opened. */
+  private async open(): Promise<Capture | null> {
+    const capture: Capture = {
+      stream: null, source: null, chain: null, meter: null, recorder: null, released: new AbortController()
+    }
+    this.capture = capture
+    this.update({ mic: 'starting' })
+    try {
+      await AudioEngine.resume()
+      if (this.capture !== capture) return null
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE, video: false })
+      capture.stream = stream
+      if (this.capture !== capture) {
+        // Stopped while the system was opening it
+        release(capture)
+        return null
+      }
+      for (const track of stream.getTracks()) {
+        // The device was unplugged or taken by the system. Chromium never frees a microphone node,
+        // nor its tracks: a listener left on one would keep the whole voice chain in memory
+        track.addEventListener('ended', () => {
+          if (this.capture === capture) this.close('failed')
+        }, { signal: capture.released.signal })
+      }
+      capture.source = AudioEngine.ctx.createMediaStreamSource(stream)
+      capture.meter = new AnalyserNode(AudioEngine.ctx, { fftSize: METER_SIZE })
+      capture.source.connect(capture.meter)
+      return capture
+    } catch (error) {
+      this.fail(capture, error)
+      return null
+    }
+  }
+
+  private fail(capture: Capture, error: unknown): void {
+    console.error('[VoiceModulator]', error)
+    if (this.capture === capture) this.close('failed')
+  }
+
+  private stopPlayback(): void {
+    if (!this.playback) return
+    const { source, chain } = this.playback
+    this.playback = null
+    this.loudness = null
+    chain.close()
+    source.onended = () => source.disconnect()
+    source.stop(AudioEngine.currentTime + RELEASE_SECONDS)
+    this.update({ take: 'stopped' })
   }
 
   private close(mic: 'off' | 'failed'): void {
     if (this.capture) release(this.capture)
     this.capture = null
-    this.update({ mic })
+    this.loudness = null
+    this.update(this.state.take === 'recording' ? { mic, take: 'none' } : { mic })
   }
 
   private update(change: Partial<VoiceState>): void {
@@ -154,6 +346,9 @@ class VoiceModulatorClass {
     this.listeners.forEach((listener) => listener())
   }
 }
+
+/** Beyond the parameters: the name and the knobs of the panel, and the level. */
+const isSameSetup = (a: Voice, b: Voice): boolean => JSON.stringify(a.custom) === JSON.stringify(b.custom)
 
 /** One render block of the system, which can delay the start of the fade. */
 const FADE_MARGIN_MS = 10
@@ -163,9 +358,10 @@ const FADE_MARGIN_MS = 10
  * so another one can be opened meanwhile. The wait is a timer because the audio
  * clock can be stopped, and the microphone must close anyway.
  */
-function release({ stream, source, chain, released }: Capture): void {
+function release({ stream, source, chain, recorder, released }: Capture): void {
   released.abort()
-  VoiceDucking.stopListening()
+  recorder?.finish()
+  if (chain) VoiceDucking.stopListening()
   const closeMicrophone = () => {
     stream?.getTracks().forEach((track) => track.stop())
     source?.disconnect()
