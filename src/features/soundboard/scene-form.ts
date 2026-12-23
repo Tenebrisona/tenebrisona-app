@@ -77,6 +77,14 @@ export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | DraftP
   return { steps }
 }
 
+/** The same as `describeStep`, for the few words that fit on the button of a running scene. */
+export function describeStepBriefly(step: SceneStep, assets: Asset[]): string {
+  if (step.kind === 'level') return `Nível ${MYTHOS_LABELS[step.level].numeral}`
+  if (step.kind === 'vacuum_on') return 'Vácuo'
+  if (step.kind === 'vacuum_off') return 'Fim do Vácuo'
+  return describeStep(step, assets)
+}
+
 export function describeStep(step: SceneStep, assets: Asset[]): string {
   if (step.kind === 'level') {
     const { numeral, name } = MYTHOS_LABELS[step.level]

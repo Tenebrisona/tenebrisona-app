@@ -2,7 +2,7 @@ import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
-import { describeStep } from './scene-form'
+import { describeStep, describeStepBriefly } from './scene-form'
 import { cancelScene, toggleScene, useScenePlayer } from './scene-player'
 
 const HOTKEYS = SESSION_SHORTCUTS.scenes.keys
@@ -23,19 +23,21 @@ export default function SceneStrip() {
       {scenes.map((scene, i) => {
         const { id, name, steps } = scene
         const run = running?.scene.id === id ? running.run : null
+        const count = run && `${run.next + 1} de ${steps.length}`
+        const progress = run && `${count}: ${describeStep(steps[run.next], assets)}`
         return (
           <button
             key={id}
             type="button"
             className={`strip-button scene-button ${run ? 'is-running' : ''}`}
-            title={`${name}, ${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}`}
-            aria-label={run ? `Cancelar ${name}` : undefined}
+            title={progress ? `${name}, ${progress}` : `${name}, ${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}`}
+            aria-label={run ? `Cancelar ${name}, ${progress}` : undefined}
             aria-keyshortcuts={run ? 'Escape' : HOTKEYS[i]}
             onClick={() => toggleScene(scene)}
           >
             {run && <span className="scene-progress" style={{ width: `${(run.next / steps.length) * 100}%` }} aria-hidden="true" />}
             <span className="strip-name">{name}</span>
-            {run && <span className="strip-detail">{run.next + 1} de {steps.length}: {describeStep(steps[run.next], assets)}</span>}
+            {run && <span className="strip-detail">{count}: {describeStepBriefly(steps[run.next], assets)}</span>}
             {(run || HOTKEYS[i]) && <kbd aria-hidden="true">{run ? SESSION_SHORTCUTS.cancelScene.keys[0] : HOTKEYS[i]}</kbd>}
           </button>
         )

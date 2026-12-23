@@ -158,10 +158,11 @@
   margin-top: var(--space-1);
 }
 
+/* Duas linhas de nome, uma do valor e uma da fase: juntas, são a altura da ficha */
 @media (max-width: 75rem), (max-height: 43rem) {
   .sanity-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 4rem;
+    grid-auto-rows: 4.125rem;
   }
 
   .sanity-pick {
@@ -170,8 +171,14 @@
   }
 
   .sanity-name {
+    display: -webkit-box;
     grid-column: 1 / 3;
     font-size: var(--text-s);
+    line-height: 0.9375rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
 
   .sanity-value,
@@ -182,15 +189,17 @@
   .sanity-value {
     grid-column: 1;
     font-size: var(--text-l);
-    line-height: 1.375rem;
+    line-height: 0.9375rem;
   }
 
   .sanity-worst {
     grid-column: 2;
+    line-height: 0.9375rem;
   }
 
   .sanity-phase {
     grid-row: 3;
     grid-column: 1 / 3;
+    line-height: 1rem;
   }
 }

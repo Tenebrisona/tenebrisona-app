@@ -164,7 +164,9 @@ test('a scene is written in Preparo', async () => {
 test('a scene shows its progress, and a cancel leaves the other steps out', async () => {
   await app.click('Ao Vivo', '.session-modes')
   await app.click('A porta', '.scene-strip')
-  await app.waitForText('2 de 3: Mythos Meter: III, Encontro')
+  await app.waitForText('2 de 3: Nível III')
+  assert.equal(await app.evaluate(() => document.querySelector('.scene-button.is-running').getAttribute('aria-label')),
+    'Cancelar A porta, 2 de 3: Mythos Meter: III, Encontro')
   await waitFor(async () => (await tension()).level === 3, 'the level to change')
   await shot('live-scene')
   await app.press('Escape', 'Escape', 27)
