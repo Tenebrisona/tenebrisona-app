@@ -16,7 +16,8 @@ before(async () => {
     app.on('browser-window-created', (_event, window) => window.once('show', () =>
       require('node:fs').writeFileSync(${JSON.stringify(menuFile)}, Menu.getApplicationMenu() ? 'menu' : 'none')))
   `)
-  await build({ logLevel: 'error' })
+  // The parallel runner builds it before the suites, so as not to take the processor from them
+  if (process.env.TENEBRISONA_BUILT !== '1') await build({ logLevel: 'error' })
   writeTone(join(dir, 'Chuva.wav'), { seconds: 12 })
   app = await launchApp(join(dir, 'data'), { isInstalled: true, preload })
 })
