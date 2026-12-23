@@ -245,7 +245,7 @@ const renderSession = (options) => app.evaluate(async ({ settings, seconds, leak
   VoiceDucking.listen(microphone)
   VoiceDucking.sidechain.output.connect(ctx.destination)
 
-  const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
+  const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
   SessionAudio.enter(calm)
   for (const { time, bout, ...change } of changes) {
     at(time, () => SessionAudio.apply({ ...calm, ...change, bouts: new Map(bout ? [[1, bout]] : []) }))
