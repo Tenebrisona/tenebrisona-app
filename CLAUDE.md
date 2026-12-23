@@ -4,6 +4,7 @@ App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 1
 
 ## Onde está o quê
 
+- `PRODUCT.md` e `DESIGN.md`: para quem é o app e o contrato visual. Leia antes de mexer em telas.
 - `docs/status.md`: o que funciona, o que está quebrado e a próxima tarefa. **Leia antes de começar.**
 - `docs/product/`: requisitos dos módulos 1.1 a 2.5 e regras do jogo.
 - `docs/adr/`: decisões de arquitetura e seus motivos.
@@ -29,6 +30,7 @@ npm run typecheck            tipos do renderer, do Vite e do Electron
 npm run lint                 ESLint
 npm run test                 Vitest, uma execução
 npm run e2e                  abre o app real por CDP (e2e/), com dados temporários
+node e2e/screens.mjs <pasta> captura todas as telas do app
 npm run build                tipos e bundle do renderer
 npm run transpile:electron   compila electron/ para dist-electron/
 npm run dist:win             instalador para Windows
@@ -67,6 +69,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - Os `overrides` do `package.json` corrigem dependências vulneráveis do `electron-builder` 26. Ao atualizá-lo, tente removê-los e rode `npm audit`.
 - O Electron baixa o próprio binário na primeira execução, não no `npm ci`.
 - `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
+- `TENEBRISONA_PORT` troca a porta 6767, para rodar duas cópias do projeto ao mesmo tempo.
 - O banco fica em `app.getPath('userData')`, fora do repositório.
 
 ## Git

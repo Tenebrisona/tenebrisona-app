@@ -2,7 +2,7 @@
 
 App desktop de sonoplastia para sessões de *Call of Cthulhu*. O Guardião narra; o app cuida de trilhas, efeitos, tensão e da reação sonora à sanidade dos investigadores.
 
-O projeto está em desenvolvimento inicial. Veja em [docs/status.md](docs/status.md) o que já funciona.
+Todos os módulos funcionam, menos a integração com o Spotify. Veja em [docs/status.md](docs/status.md) o que já foi conferido e o que falta.
 
 ## Começar
 
@@ -28,7 +28,8 @@ Não é preciso criar `.env`, banco de dados ou conta em nenhum serviço.
 
 1. Em **Liber Azathoth**, importe um arquivo de áudio (`mp3`, `wav`, `ogg`, `oga`, `opus`, `flac`, `m4a`, `aac` ou `webm`) e escolha o tipo.
 2. Em **Investigações**, crie uma investigação e abra-a.
-3. Toque o som no Soundboard. **Parar tudo** interrompe todos os sons, em qualquer tela.
+3. Na aba **Sons** do Preparo, toque o som. **Parar tudo** interrompe todos os sons, em qualquer tela.
+4. Cadastre os investigadores e passe para o **Ao Vivo**, que reúne o que a sessão pede. Os atalhos de teclado estão em **Configurações**.
 
 Efeitos e vozes podem ter até 10 minutos; músicas e ambientes não têm limite. O app guarda só o caminho do arquivo. Se você mover ou apagar o original, será preciso importá-lo de novo.
 
@@ -48,7 +49,8 @@ Efeitos e vozes podem ter até 10 minutos; músicas e ambientes não têm limite
 | `npm run lint` | Roda o ESLint |
 | `npm run test` | Roda os testes uma vez |
 | `npx vitest run caminho/do/arquivo.test.ts` | Roda um teste só |
-| `npm run e2e` | Testa o app de verdade, em uma pasta de dados temporária e sem som. Feche o `npm run dev` antes |
+| `npm run e2e` | Testa o app de verdade, em uma pasta de dados temporária e sem som. Feche o `npm run dev` antes, ou use outra porta |
+| `node e2e/screens.mjs <pasta>` | Captura todas as telas em 800x600 e 1280x720, e as principais em 1920x1080. Rode `npm run transpile:electron` antes |
 | `npm run build` | Checa os tipos da interface e gera o bundle em `dist-react/` |
 | `npm run transpile:electron` | Compila `electron/` para `dist-electron/` |
 | `npm run dist:win` | Gera o instalador e a versão portátil para Windows em `dist/` |
@@ -77,7 +79,7 @@ O serviço de download existe, mas nenhuma tela o usa ainda. Para trabalhar nele
 
 | Sintoma | O que fazer |
 |---|---|
-| `Port 6767 is already in use` | Outra execução ficou aberta. Encerre-a com `Ctrl+C` no terminal dela |
+| `Port 6767 is already in use` | Outra execução ficou aberta. Encerre-a com `Ctrl+C` no terminal dela, ou escolha outra porta: `$env:TENEBRISONA_PORT = 6768` |
 | O PowerShell diz que a execução de scripts foi desabilitada | Use `npm.cmd` no lugar de `npm`, ou o Prompt de Comando |
 | `npm ci` falha com `node-gyp rebuild` ou `find VS` | Sua cópia não tem o `.npmrc` do projeto. Rode `git pull` e `npm ci` de novo. Não é preciso instalar o Visual Studio |
 | `npm ci` avisa `EPERM` ao apagar `node_modules` | Algum programa está usando a pasta. Feche o app, o editor e outros terminais, e rode de novo |
