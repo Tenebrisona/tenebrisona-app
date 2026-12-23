@@ -2,7 +2,7 @@
 
 Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrado e a próxima tarefa.
 
-**Última atualização:** 2026-12-23, após o primeiro som de ponta a ponta (passo 1 do roadmap).
+**Última atualização:** 2026-12-23, após a atualização das dependências (auditoria do npm sem vulnerabilidades).
 
 ## Módulos
 
@@ -24,7 +24,7 @@ Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrad
 - Loops são transmitidos por um elemento de mídia e podem ter uma pequena emenda ao recomeçar.
 - A sanidade alterada no painel não vai para o banco.
 - `SanityDistortion` e `MythosScheduler` já têm ganhos próprios em série, mas nenhuma tela os usa, então isso ainda não foi testado ao ouvido.
-- `audio-analyzer.service.ts` chama um script que não existe e usa `__dirname` em um módulo ESM.
+- Não há análise de BPM e tom. O serviço antigo nunca funcionou e foi removido; o módulo 1.2 ainda precisa dela.
 - O microfone continua aberto ao entrar no modo Ao Vivo.
 
 ## Próxima tarefa
