@@ -23,7 +23,7 @@ beforeEach(() => {
 })
 
 it('follows the system until the user chooses', () => {
-  expect(invoke('settings:get')).toEqual({ motion: 'auto', masterVolume: 1 })
+  expect(invoke('settings:get')).toEqual({ motion: 'auto', masterVolume: 1, voiceVolume: 1 })
 })
 
 it('keeps the general volume', () => {
@@ -34,6 +34,14 @@ it('keeps the general volume', () => {
   }
   connection.db.prepare("UPDATE settings SET value = 'loud' WHERE key = 'masterVolume'").run()
   expect(invoke('settings:get')).toMatchObject({ masterVolume: 1 })
+})
+
+it('keeps the volume of the voice, which can pass 100%', () => {
+  invoke('settings:update', { voiceVolume: 2.5 })
+  expect(invoke('settings:get')).toMatchObject({ masterVolume: 1, voiceVolume: 2.5 })
+  for (const voiceVolume of [4.01, -1, NaN, '1']) {
+    expect(() => invoke('settings:update', { voiceVolume })).toThrow('voiceVolume')
+  }
 })
 
 it('keeps the last choice', () => {
@@ -54,5 +62,5 @@ it('changes nothing when one of the values is invalid', () => {
   invoke('settings:update', { motion: 'reduced', masterVolume: 0.5 })
   expect(() => invoke('settings:update', { motion: 'full', masterVolume: 2 })).toThrow('masterVolume')
   expect(() => invoke('settings:update', { motion: 'x', masterVolume: 1 })).toThrow('motion')
-  expect(invoke('settings:get')).toEqual({ motion: 'reduced', masterVolume: 0.5 })
+  expect(invoke('settings:get')).toEqual({ motion: 'reduced', masterVolume: 0.5, voiceVolume: 1 })
 })

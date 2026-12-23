@@ -30,7 +30,7 @@
 ## Fase 5 (módulos)
 
 - [x] Mythos Meter (2.3), surtos e cicatriz (2.4), Sanidade (2.2) e Forçar a Rolagem (2.5), com sons gerados pelo app (`e2e/horror.e2e.mjs`)
-- [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes
+- [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes. Um nivelador traz a fala de um microfone fraco (-40 dB) para cerca de -18 LUFS nas quatro vozes (era -42 no Profundo); a aba Voz tem volume próprio e medidor
 - [x] BPM e tom (1.2): automáticos ao importar, com correção à mão e sugestão de músicas que combinam no Preparo
 - [x] Playlists e Sequenciador de Cenas (1.3), com migração 10 (`e2e/scenes.e2e.mjs`)
 
@@ -86,7 +86,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
 4. Ouvir: faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
-5. Microfone real: as quatro vozes, sem microfonia; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto.
+5. Microfone real: as quatro vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto.
 6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
 8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.

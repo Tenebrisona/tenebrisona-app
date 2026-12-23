@@ -193,6 +193,20 @@ class FakeCompressor extends FakeNode {
   readonly ratio = new FakeParam(this.context, 12)
   readonly attack = new FakeParam(this.context, 0.003)
   readonly release = new FakeParam(this.context, 0.25)
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.configure(options)
+  }
+}
+
+export class FakeAnalyser extends FakeNode {
+  /** What it hears: the same value in every sample. */
+  heard = 0
+
+  getFloatTimeDomainData(samples: Float32Array): void {
+    samples.fill(this.heard)
+  }
 }
 
 export class FakeSource extends FakeNode {
@@ -330,6 +344,7 @@ export class FakeAudioContext {
 
 /** The global names of the browser, for `vi.stubGlobal`. */
 export const WEB_AUDIO_GLOBALS = {
+  AnalyserNode: FakeAnalyser,
   AudioContext: FakeAudioContext,
   // Only compared with instanceof: nothing here renders offline
   OfflineAudioContext: class {},
@@ -339,6 +354,7 @@ export const WEB_AUDIO_GLOBALS = {
   ChannelSplitterNode: FakeShaper,
   ConstantSourceNode: FakeConstant,
   DelayNode: FakeDelay,
+  DynamicsCompressorNode: FakeCompressor,
   GainNode: FakeGain,
   OscillatorNode: FakeOscillator,
   StereoPannerNode: FakePanner,

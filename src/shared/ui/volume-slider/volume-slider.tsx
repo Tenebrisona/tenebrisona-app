@@ -5,12 +5,13 @@ type VolumeSliderProps = {
   /** Accessible name; `caption` is the visible one, if any. */
   label: string
   caption?: ReactNode
-  /** From 0 to 1. */
+  /** From 0 to `max`. 1 is 100%. */
   value: number
+  max?: number
   onChange: (value: number) => void
 }
 
-export default function VolumeSlider({ label, caption, value, onChange }: VolumeSliderProps) {
+export default function VolumeSlider({ label, caption, value, max = 1, onChange }: VolumeSliderProps) {
   const percent = `${Math.round(value * 100)}%`
   return (
     <label className="volume-slider" title={`${label}: ${percent}`}>
@@ -20,7 +21,7 @@ export default function VolumeSlider({ label, caption, value, onChange }: Volume
         aria-label={label}
         aria-valuetext={percent}
         min={0}
-        max={1}
+        max={max}
         step={0.01}
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}

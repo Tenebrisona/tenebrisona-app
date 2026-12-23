@@ -3,6 +3,8 @@ import { VoiceModulator } from '../../audio/VoiceModulator'
 import { knobsOf, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { VoiceKnobId } from '../../shared/types/audio.types'
 import { MIC_FAILED, toggleMicrophone, useVoice } from './voice'
+import MicMeter from './MicMeter'
+import VoiceVolume from './VoiceVolume'
 import './voice.css'
 
 /** The open microphone says its state, not the action: it is the one that must be seen. */
@@ -54,10 +56,12 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
             {mic === 'on' && <span className="voice-mic-help"> aperte para fechar</span>}
           </span>
         </button>
+        {mode === 'prep' && <MicMeter isOpen={mic === 'on'} />}
+        {mode === 'prep' && <VoiceVolume />}
         {mode === 'prep' && (
           <p className="hint">
-            A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. Ele continua
-            aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
+            A voz sai transformada pelas caixas de som. Se apitar, use fones, afaste o microfone das caixas ou baixe o
+            volume da voz. O microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
           </p>
         )}
         {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{MIC_FAILED}</p>}
