@@ -17,7 +17,7 @@ export const SHORTCUTS: ShortcutGroup[] = [
       { keys: ['Q', 'W', 'E'], action: 'Tensão: Investigação, Presságio ou Encontro' },
       { keys: ['V'], action: 'Liga e desliga o Vácuo' },
       { keys: ['1 a 9'], action: 'Dispara os nove primeiros efeitos à vista' },
-      { keys: ['Setas'], action: 'Troca de aba no Preparo, com o foco em uma aba' }
+      { keys: ['Setas'], action: 'Esquerda e direita trocam a aba em foco no Preparo' }
     ]
   },
   {

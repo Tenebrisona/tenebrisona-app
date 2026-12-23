@@ -31,10 +31,13 @@
   font-weight: 600;
 }
 
-/* Empurra os botões para a direita, com ou sem texto */
-.database-alert-attempt {
+.database-alert-line > p {
   flex: 1;
-  color: var(--danger-text);
+}
+
+/* O texto muda durante a tentativa; o botão não sai do lugar */
+.database-alert-retry {
+  min-width: 8.5rem;
 }
 
 .database-alert-line > button {
