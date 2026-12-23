@@ -26,6 +26,7 @@ import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
 import { DUCKING_NOT_SAVED, MIC_FAILED, useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
 import SessionHeader from './SessionHeader'
+import { useFailedLoop } from './useFailedLoop'
 import { useSession } from './useSession'
 import './session.css'
 
@@ -66,7 +67,10 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     void useScenesStore.getState().load(investigation.id)
   }, [investigation.id])
 
+  const failedLoop = useFailedLoop()
+
   const notices = [
+    failedLoop,
     investigatorError,
     logError,
     isVolumeSaved ? null : 'O volume geral mudou, mas não foi salvo para a próxima vez.',

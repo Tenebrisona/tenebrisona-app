@@ -305,6 +305,10 @@ test('a loop whose file goes away plays to its end, and Ao Vivo says why it stop
   const seconds = (Date.now() - startedAt) / 1000
   assert.ok(seconds > 13, `stopped after ${seconds} s of 14`)
   await waitFor(async () => (await state()).notices.includes('Arquivo não encontrado: "Goteira"'), 'the notice')
+  // Preparo opens on the investigators, where no list of sounds would tell it
+  await app.click('Preparo', '.session-modes')
+  assert.ok((await state()).notices.includes('Arquivo não encontrado: "Goteira"'))
+  await app.click('Ao Vivo', '.session-modes')
   if (process.env.E2E_SHOTS) {
     for (const [width, height] of [[800, 600], [1280, 720]]) {
       await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
