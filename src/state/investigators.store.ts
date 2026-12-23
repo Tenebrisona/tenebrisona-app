@@ -6,7 +6,13 @@ import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { GroupSanityMode, SanityEvent } from '../shared/types/sanity.types'
 
-type Details = Pick<Investigator, 'player_name' | 'character_name'> & { isDead: boolean }
+export interface InvestigatorEdit {
+  player_name: string
+  character_name: string
+  isDead: boolean
+  /** Corrections to apply to the mind, in order. They reach the dead too. */
+  events: SanityEvent[]
+}
 
 interface InvestigatorsState {
   investigators: Investigator[]
@@ -23,7 +29,7 @@ interface InvestigatorsState {
   removeInvestigator: (id: number) => void
   setGroupMode: (mode: GroupSanityMode) => void
   /** These two save the investigator right away. */
-  editInvestigator: (id: number, details: Details) => void
+  editInvestigator: (id: number, edit: InvestigatorEdit) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
 }
 
@@ -69,10 +75,12 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
 
     setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
 
-    editInvestigator: (id, { player_name, character_name, isDead }) => {
+    editInvestigator: (id, { player_name, character_name, isDead, events }) => {
       const current = get().investigators.find((i) => i.id === id)
       if (!current) return
-      replace({ ...current, player_name, character_name, status: statusOf(current.mind, isDead) })
+      const mind = events.reduce(sanityReducer, current.mind)
+      // A single change: nobody hears or records a step in between
+      replace({ ...current, player_name, character_name, mind, sanity: mind.sanity, status: statusOf(mind, isDead) })
     },
 
     dispatchSanity: (id, event) => {
