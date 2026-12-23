@@ -1,9 +1,11 @@
 import { useMythosStore } from '../../state/mythos.store'
+import type { SessionMode } from '../../state/audio.store'
+import CompatibleMusic from './CompatibleMusic'
 import { LEVELS, toggleVacuum, VACUUM_HOTKEY } from './levels'
 import './mythos-meter.css'
 
-/** MythosMeter — three levels of tension and the drop to silence. */
-export default function MythosMeter() {
+/** MythosMeter — three levels of tension and the drop to silence. Preparo also suggests music, for which Ao Vivo has no room. */
+export default function MythosMeter({ mode }: { mode: SessionMode }) {
   const level = useMythosStore((s) => s.level)
   const isVacuum = useMythosStore((s) => s.isVacuum)
   const dispatch = useMythosStore((s) => s.dispatch)
@@ -43,6 +45,7 @@ export default function MythosMeter() {
         </span>
         <kbd aria-hidden="true">{VACUUM_HOTKEY}</kbd>
       </button>
+      {mode === 'prep' && <CompatibleMusic />}
     </section>
   )
 }

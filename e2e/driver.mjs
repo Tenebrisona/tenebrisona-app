@@ -149,7 +149,9 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
     clickAt,
     click: async (name, within) => clickAt(await waitFor(() => locate(name, within), `control "${name}"`)),
     press: async (key, code = key, keyCode = 0) => {
-      const event = { key, code, windowsVirtualKeyCode: keyCode, ...(key.length === 1 && { text: key }) }
+      // Without its text, Enter does not click the focused button
+      const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined
+      const event = { key, code, windowsVirtualKeyCode: keyCode, ...(text && { text }) }
       await send('Input.dispatchKeyEvent', { ...event, type: 'keyDown' })
       await send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' })
     },

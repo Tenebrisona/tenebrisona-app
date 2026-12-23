@@ -11,11 +11,27 @@ export interface AudioBus {
 }
 
 export interface VoiceParams {
+  /** In semitones; negative is deeper. */
   pitchShift: number
+  /** Level of the echoes, from 0 to 1. It also makes them last longer. */
   reverbAmount: number
+  /** From 0 to 1. */
   distortion: number
+  /** Seconds between echoes, up to 1. */
   echoDelay: number
+  /** From 0 (every echo in the center) to 1 (they cross from side to side). */
+  echoSpread?: number
+  /** Bubbles per second. Without it, the voice is out of the water. */
   bubbleRate?: number
+}
+
+export type VoiceKnobId = 'pitchShift' | 'reverbAmount' | 'bubbleRate'
+
+export interface VoiceKnob {
+  id: VoiceKnobId
+  min: number
+  max: number
+  step: number
 }
 
 export interface VoicePreset {

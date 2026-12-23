@@ -64,6 +64,22 @@
   outline-offset: 2px;
 }
 
+.library-analysis {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.library-analysis span:empty {
+  display: none;
+}
+
+.library-analysis button {
+  padding: 0.1rem 0.5rem;
+  font-size: 0.8125rem;
+}
+
 /* Editor */
 .modal:has(.library-editor) {
   width: min(40rem, calc(100vw - 2rem));
@@ -197,7 +213,18 @@
   min-width: 0;
 }
 
-.library-editor input[type='text'] {
+.library-harmony {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem 0.75rem;
+}
+
+.library-harmony p {
+  flex-basis: 100%;
+}
+
+.library-editor :is(input[type='text'], select) {
   box-sizing: border-box;
   width: 100%;
   padding: 0.6rem 0.75rem;
@@ -210,6 +237,14 @@
 
 .library-times input[type='text'] {
   width: 11rem;
+}
+
+.library-harmony input[type='text'] {
+  width: 7rem;
+}
+
+.library-editor select {
+  color-scheme: dark;
 }
 
 .library-editor input[aria-invalid='true'] {

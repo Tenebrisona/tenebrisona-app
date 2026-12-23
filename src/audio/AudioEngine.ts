@@ -2,7 +2,7 @@ import { createLimiter } from './limiter'
 import { assetUrl } from '../shared/local-audio'
 import type { AudioBus } from '../shared/types/audio.types'
 
-type BusName = Exclude<keyof AudioBus, 'masterOutput'>
+export type BusName = Exclude<keyof AudioBus, 'masterOutput'>
 
 /**
  * AudioEngine — singleton that owns the single Web Audio API AudioContext
@@ -47,6 +47,12 @@ class AudioEngineClass {
 
     this.bus = { ambientBus, sfxBus, voiceBus, madnessBus, masterOutput }
     this.busTail = { ambientBus, sfxBus, voiceBus, madnessBus }
+
+    // Chromium puts a filter without input to sleep and loses the ramps of that time:
+    // Sanity lost in silence would leave the next loop clean. This silent source keeps every effect awake.
+    const awake = new ConstantSourceNode(this.ctx, { offset: 0 })
+    for (const bus of Object.values(this.busTail)) awake.connect(bus)
+    awake.start()
   }
 
   static getInstance(): AudioEngineClass {
@@ -69,13 +75,16 @@ class AudioEngineClass {
     gain.setTargetAtTime(volume, this.currentTime, 0.02)
   }
 
-  /** Adds an effect at the end of a bus, replacing its direct path to the master. */
-  insertEffect(busName: BusName, effect: AudioNode): void {
+  /**
+   * Adds an effect at the end of a bus, replacing its direct path to the master.
+   * An effect with several nodes gives the first and the last one.
+   */
+  insertEffect(busName: BusName, input: AudioNode, output = input): void {
     const tail = this.busTail[busName]
     tail.disconnect(this.bus.masterOutput)
-    tail.connect(effect)
-    effect.connect(this.bus.masterOutput)
-    this.busTail[busName] = effect
+    tail.connect(input)
+    output.connect(this.bus.masterOutput)
+    this.busTail[busName] = output
   }
 
   async decodeAsset(id: number): Promise<AudioBuffer> {

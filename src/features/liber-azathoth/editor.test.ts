@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTags, formatTime, moveHandle, parseTime, toCut, toTrim } from './editor'
+import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
 
 describe('formatTime', () => {
   it('writes minutes, and hours only when needed', () => {
@@ -54,5 +54,15 @@ describe('addTags', () => {
   it('refuses long tags and too many tags', () => {
     expect(addTags([], 'a'.repeat(31), [])).toHaveProperty('error')
     expect(addTags(Array.from({ length: 12 }, (_, i) => `t${i}`), 'mais', [])).toHaveProperty('error')
+  })
+})
+
+describe('parseBpm', () => {
+  it('reads a tempo, with a comma or a point, and an empty text as none', () => {
+    expect([' 90 ', '92,5', '92.5', '20', '300', ''].map(parseBpm)).toEqual([90, 92.5, 92.5, 20, 300, null])
+  })
+
+  it('refuses anything else', () => {
+    for (const text of ['19', '301', 'rápido', '-90', '9e1', '90,', '1.000']) expect(parseBpm(text)).toBeUndefined()
   })
 })
