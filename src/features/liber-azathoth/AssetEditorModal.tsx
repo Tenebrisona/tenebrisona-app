@@ -1,0 +1,297 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { AssetPlayer } from '../../audio/AssetPlayer'
+import { AssetPreview } from '../../audio/AssetPreview'
+import { useAudioStore } from '../../state/audio.store'
+import { listTags } from '../../shared/tags'
+import { isTrimmed } from '../../shared/trim'
+import type { Asset } from '../../shared/types/investigation.types'
+import type { AssetUpdate } from '../../shared/types/ipc'
+import Modal from '../../shared/ui/modal/modal'
+import CutTrack from './CutTrack'
+import TagEditor from './TagEditor'
+import { addTags, formatTime, moveHandle, parseTime, toCut, toTrim } from './editor'
+import type { Cut, CutSide } from './editor'
+
+/** How much is played before the end, to check the loop seam or the ending. */
+const TAIL_MS = 2000
+
+type FileState = { status: 'loading' | 'unreadable' } | { status: 'ready'; duration: number; peaks: Float32Array | null }
+
+type AssetEditorModalProps = {
+  asset: Asset
+  onClose: () => void
+}
+
+export default function AssetEditorModal({ asset, onClose }: AssetEditorModalProps) {
+  const assets = useAudioStore((s) => s.assets)
+  const updateAsset = useAudioStore((s) => s.updateAsset)
+  const [file, setFile] = useState<FileState>({ status: 'loading' })
+  /** Null until the user changes the cut. */
+  const [edited, setEdited] = useState<Cut | null>(null)
+  /** What is being typed in the time fields; kept while it is not a valid time. */
+  const [typed, setTyped] = useState<Partial<Record<CutSide, string>>>({})
+  const [badTime, setBadTime] = useState(false)
+  const [tags, setTags] = useState(asset.tags)
+  const [tagText, setTagText] = useState('')
+  const [tagError, setTagError] = useState<string | null>(null)
+  const [playing, setPlaying] = useState(false)
+  const [position, setPosition] = useState<number | null>(null)
+  const [playFailed, setPlayFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  /** Tells a late `play` that it was stopped or replaced. */
+  const playRequest = useRef(0)
+  const playButton = useRef<HTMLButtonElement>(null)
+  const id = useId()
+
+  const loops = asset.type === 'music' || asset.type === 'ambience'
+  const duration = file.status === 'ready' ? Math.round(file.duration * 1000) : 0
+  const cut = file.status === 'ready' ? (edited ?? toCut(asset, duration)) : null
+  const trim = edited ? toTrim(edited, duration) : { start_ms: asset.start_ms, end_ms: asset.end_ms }
+  const known = listTags(assets)
+
+  useEffect(() => {
+    let cancelled = false
+    const requests = playRequest
+    AssetPreview.open(asset).then(
+      ({ duration, peaks }) => {
+        if (!cancelled) setFile({ status: 'ready', duration, peaks })
+      },
+      (cause) => {
+        if (cancelled) return
+        console.error('[Library]', cause)
+        setFile({ status: 'unreadable' })
+      }
+    )
+    return () => {
+      cancelled = true
+      requests.current++
+      AssetPreview.close()
+    }
+  }, [asset])
+
+  useEffect(() => {
+    if (!playing) return
+    let frame = 0
+    const follow = () => {
+      const seconds = AssetPreview.position()
+      if (seconds === null) {
+        setPlaying(false)
+        setPosition(null)
+        return
+      }
+      setPosition(seconds * 1000)
+      frame = requestAnimationFrame(follow)
+    }
+    frame = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(frame)
+  }, [playing])
+
+  const stop = () => {
+    playRequest.current++
+    AssetPreview.stop()
+    setPlaying(false)
+    setPosition(null)
+  }
+
+  const play = async (from?: number) => {
+    const request = ++playRequest.current
+    setPlayFailed(false)
+    setPlaying(false)
+    try {
+      await AssetPreview.play({ ...asset, ...trim }, from === undefined ? undefined : from / 1000)
+      if (request === playRequest.current) setPlaying(true)
+    } catch (cause) {
+      if (request !== playRequest.current) return
+      console.error('[Library]', cause)
+      setPlayFailed(true)
+    }
+  }
+
+  const changeCut = (next: Cut) => {
+    setTyped({})
+    setBadTime(false)
+    if (cut && next.start === cut.start && next.end === cut.end) return
+    stop()
+    setEdited(next)
+  }
+
+  const commitTime = (side: CutSide) => {
+    const text = typed[side]
+    if (text === undefined || !cut) return
+    const value = parseTime(text)
+    if (value === null) setBadTime(true)
+    else changeCut(moveHandle(cut, side, value, duration))
+  }
+
+  const setHere = (side: CutSide) => {
+    const seconds = AssetPreview.position()
+    if (seconds === null || !cut) return
+    changeCut(moveHandle(cut, side, seconds * 1000, duration))
+    stop()
+    playButton.current?.focus() // this button is about to be disabled
+  }
+
+  const addTag = (text: string) => {
+    const result = addTags(tags, text, known)
+    if ('error' in result) {
+      setTagText(text)
+      setTagError(result.error)
+      return
+    }
+    setTags(result.tags)
+    setTagText('')
+    setTagError(null)
+  }
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (saving) return
+    if (Object.keys(typed).length > 0) {
+      setBadTime(true)
+      return
+    }
+    const added = addTags(tags, tagText, known) // text still in the field counts
+    if ('error' in added) {
+      setTagError(added.error)
+      return
+    }
+
+    const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
+    const tagsChanged = !loops && JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
+    if (!cutChanged && !tagsChanged) {
+      onClose()
+      return
+    }
+    const change: AssetUpdate = cutChanged ? { ...trim } : {}
+    if (tagsChanged) change.tags = added.tags
+
+    stop()
+    setSaveFailed(false)
+    setSaving(true)
+    try {
+      await window.api.updateAsset(asset.id, change)
+      updateAsset(asset.id, change)
+      if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...trim, tags: added.tags })
+      onClose()
+    } catch (cause) {
+      console.error('[Library]', cause)
+      setSaveFailed(true)
+      setSaving(false)
+    }
+  }
+
+  const close = () => {
+    if (!saving) onClose()
+  }
+
+  const timeField = (side: CutSide, label: string, current: Cut) => (
+    <div className="library-field">
+      <label htmlFor={`${id}-${side}`}>{label}</label>
+      <input
+        id={`${id}-${side}`}
+        type="text"
+        value={typed[side] ?? formatTime(current[side])}
+        autoComplete="off"
+        aria-invalid={badTime && typed[side] !== undefined}
+        aria-describedby={badTime ? `${id}-time-error` : undefined}
+        onChange={(e) => {
+          setTyped({ ...typed, [side]: e.target.value })
+          setBadTime(false)
+        }}
+        onBlur={() => commitTime(side)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter') return
+          e.preventDefault()
+          commitTime(side)
+        }}
+      />
+    </div>
+  )
+
+  return (
+    <Modal title={`Editar "${asset.title}"`} onClose={close}>
+      <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
+        <section className="library-cut" aria-label="Corte">
+          {file.status === 'loading' && <p className="library-hint" role="status">Lendo o arquivo...</p>}
+          {file.status === 'unreadable' && (
+            <p className="library-error" role="alert">
+              Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido ou estar em um
+              formato não suportado.
+            </p>
+          )}
+          {file.status === 'ready' && cut && (
+            <>
+              <CutTrack
+                peaks={file.peaks}
+                duration={duration}
+                cut={cut}
+                position={position}
+                onChange={changeCut}
+                onListenFrom={(ms) => void play(ms)}
+              />
+              <div className="library-times">
+                {timeField('start', 'Início', cut)}
+                {timeField('end', 'Fim', cut)}
+                <p className="library-hint">Arquivo: {formatTime(duration)}</p>
+              </div>
+              {badTime && (
+                <p id={`${id}-time-error`} className="library-field-error" role="alert">
+                  Tempo inválido. Use minutos:segundos, como 1:02,500.
+                </p>
+              )}
+              <div className="library-transport">
+                <button ref={playButton} type="button" onClick={() => (playing ? stop() : void play())}>
+                  {playing ? '■ Parar' : '▶ Ouvir'}
+                </button>
+                <button type="button" onClick={() => void play(Math.max(cut.start, cut.end - TAIL_MS))}>
+                  {loops ? 'Ouvir a emenda' : 'Ouvir o final'}
+                </button>
+                <button type="button" disabled={!playing} onClick={() => setHere('start')}>Início aqui</button>
+                <button type="button" disabled={!playing} onClick={() => setHere('end')}>Fim aqui</button>
+                <button
+                  type="button"
+                  disabled={!isTrimmed(trim)}
+                  onClick={() => {
+                    changeCut({ start: 0, end: duration })
+                    playButton.current?.focus()
+                  }}
+                >
+                  Usar o áudio inteiro
+                </button>
+              </div>
+              {playFailed && <p className="library-error" role="alert">Não foi possível tocar o arquivo.</p>}
+            </>
+          )}
+          <p className="library-hint">O arquivo original não é alterado: o corte vale só dentro do aplicativo.</p>
+        </section>
+
+        {!loops && (
+          <TagEditor
+            tags={tags}
+            known={known}
+            text={tagText}
+            error={tagError}
+            onText={(text) => {
+              setTagText(text)
+              setTagError(null)
+            }}
+            onAdd={addTag}
+            onRemove={(tag) => {
+              setTags(tags.filter((other) => other !== tag))
+              setTagError(null)
+            }}
+          />
+        )}
+
+        {saveFailed && <p className="library-error" role="alert">Não foi possível salvar. Tente de novo.</p>}
+
+        <div className="library-actions">
+          <button type="button" onClick={close} disabled={saving}>Cancelar</button>
+          <button type="submit" className="library-primary" disabled={saving}>Salvar</button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
