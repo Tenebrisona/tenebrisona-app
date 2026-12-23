@@ -63,7 +63,10 @@
 - [x] Desfazer a última perda de Sanidade, com o surto e o som dela, pelo botão ou Ctrl+Z (`e2e/undo.e2e.mjs`)
 - [x] Atalhos de uma tecla podem pedir Alt ou ser desligados em Configurações (WCAG 2.1.4, `e2e/shortcuts.e2e.mjs`)
 - [x] Auditoria da mecânica: desfazer devolve a música em 1,5 s, um surto não se repete ao desmarcar "Morto", e "O som segue" fica salvo
-- [x] Nomes inteiros no Ao Vivo, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
+- [x] Auditoria da Onda 4 (núcleo de áudio, mecânica, voz e BPM, interface, testes): nenhum P0; o único P1, a música distorcida depois de desfazer uma perda, está corrigido, assim como os P2
+- [x] Vozes salvas ao fechar o app, e uma voz danificada no banco não esconde as outras
+- [x] Sem o menu do Alt, que recarregava o app sem salvar
+- [x] Nomes no Ao Vivo inteiros ou com o texto completo na dica, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
 
 ## Decisões
 
@@ -88,6 +91,7 @@
 - No Preparo, fora da aba Sons, um loop que falha para sem aviso. No Ao Vivo o aviso aparece.
 - A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
 - Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
+- No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - Com 2.000 sons, abrir o Liber leva de 4 a 7 s.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).

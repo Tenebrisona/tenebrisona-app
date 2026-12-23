@@ -142,16 +142,15 @@ after(async () => {
   await removeDir(dir)
 })
 
-test('by default each key works alone, and Alt opens the menu as in any window', async () => {
+test('by default each key works alone, and Alt opens no menu, whose reload would skip saving', async () => {
   assert.deepEqual((await hints()).kbd.filter((text) => text.includes('Alt')), [])
   await tap(...W)
   assert.equal((await tension()).level, 2)
   await tap(...Q, ALT)
   assert.equal((await tension()).level, 2, 'Alt+Q is not Q')
   await calm()
-  // The control of the test with Alt: this press does open the menu
   await pressAltNatively()
-  await waitFor(() => menuShown() > 0, 'the menu bar that Alt opens', 3000)
+  assert.equal(menuShown(), 0, 'the menu bar showed up')
 })
 
 test('with Alt, the keys ask for it, in every hint, and the choice holds at once', async () => {
