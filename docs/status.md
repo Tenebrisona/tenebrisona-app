@@ -17,6 +17,12 @@ Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrad
 | 2.4 Surtos | Stub. Sorteia, mas não toca nada; a tabela difere da Tabela VII |
 | 2.5 Push the Roll | Só o estado, sem botão nem som |
 
+## Interface
+
+- A tela inicial se adapta ao tamanho da janela, funciona pelo teclado (Tab, Enter e Esc) e respeita a opção do sistema de reduzir movimento.
+- Cores e fontes ficam em variáveis no início de `src/shared/assets/styles/global.css`. As telas dos módulos ainda têm valores próprios e a fonte Courier New.
+- Configurações mostra só um aviso de que ainda não há ajustes.
+
 ## Problemas conhecidos
 
 - A timeline é salva em lotes de 10 eventos ou ao sair do Soundboard. Fechar o app antes disso perde os últimos.

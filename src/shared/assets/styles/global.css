@@ -1,3 +1,17 @@
+:root {
+  --color-ink: #0a1416;
+  --color-leather: #15110e;
+  --color-bone-bright: #ece2d0;
+  --color-bone: #d8cbb8;
+  --color-bone-dim: #a89a86;
+  --color-brass: #c0a080;
+  --color-brass-dim: #6b5842;
+  --color-lichen: #b2c28e;
+
+  --font-title: 'AonCariCeltic', serif;
+  --font-label: 'IM Fell English', Georgia, serif;
+}
+
 #root {
   width: 100%;
   height: 100%;
@@ -14,6 +28,13 @@ html, body {
 @font-face {
   font-family: 'AonCariCeltic';
   src: url('../fonts/AONCC___.TTF') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+}
+
+@font-face {
+  font-family: 'IM Fell English';
+  src: url('../fonts/im-fell-english-latin-400-normal.woff2') format('woff2');
   font-weight: normal;
   font-style: normal;
 }
@@ -53,5 +74,6 @@ html, body {
   right: 2rem;
   bottom: 1.25rem;
   z-index: 60;
-  font-family: 'Courier New', Courier, monospace;
+  font-family: var(--font-label);
+  font-size: 1.125rem;
 }
