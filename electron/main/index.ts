@@ -9,6 +9,7 @@ import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { registerDatabaseHandlers } from './ipc/database.ipc.js';
 import { closeDb } from '../services/db/connection.js';
 import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
+import { registerInvestigatorHandlers } from './ipc/investigator.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
@@ -104,6 +105,7 @@ if (isFirstInstance) app.whenReady().then(() => {
   // Registra todos os manipuladores (Handlers) IPC do Back-end
   registerDatabaseHandlers();
   registerInvestigationHandlers();
+  registerInvestigatorHandlers();
   registerLibraryHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();

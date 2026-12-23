@@ -1,50 +1,71 @@
 import { getDb } from '../connection.js'
+import type { Investigator } from '../../../../src/shared/types/investigation.types.js'
+import type { InvestigatorData, InvestigatorInput } from '../../../../src/shared/types/ipc.js'
+import type { MindPhase } from '../../../../src/shared/types/sanity.types.js'
 
-export interface InvestigatorRow {
-  id: number
-  investigation_id: number
-  player_name: string
-  character_name: string
-  sanity: number
-  status: 'alive' | 'dead' | 'insane'
+interface InvestigatorRow extends Omit<Investigator, 'mind'> {
+  mythos: number
+  day_start: number
+  day_loss: number
+  phase_json: string
+}
+
+function toInvestigator({ mythos, day_start, day_loss, phase_json, ...row }: InvestigatorRow): Investigator {
+  const phase = JSON.parse(phase_json) as MindPhase
+  return { ...row, mind: { sanity: row.sanity, mythos, dayStart: day_start, dayLoss: day_loss, phase } }
+}
+
+const toColumns = ({ player_name, character_name, status, mind }: InvestigatorData) => ({
+  player_name,
+  character_name,
+  status,
+  sanity: mind.sanity,
+  mythos: mind.mythos,
+  day_start: mind.dayStart,
+  day_loss: mind.dayLoss,
+  phase_json: JSON.stringify(mind.phase)
+})
+
+function assertFound(changes: number, id: number): void {
+  if (changes === 0) throw new Error(`investigator ${id} not found`)
 }
 
 export const InvestigatorRepo = {
-  getByInvestigation(investigationId: number): InvestigatorRow[] {
-    return getDb()
-      .prepare('SELECT * FROM investigators WHERE investigation_id = ?')
+  getByInvestigation(investigationId: number): Investigator[] {
+    const rows = getDb()
+      .prepare('SELECT * FROM investigators WHERE investigation_id = ? ORDER BY id')
       .all(investigationId) as InvestigatorRow[]
+    return rows.map(toInvestigator)
   },
 
-  getById(id: number): InvestigatorRow | undefined {
-    return getDb().prepare('SELECT * FROM investigators WHERE id = ?').get(id) as InvestigatorRow | undefined
-  },
-
-  upsert(data: {
-    id?: number
-    investigation_id: number
-    player_name: string
-    character_name: string
-    sanity: number
-    status?: 'alive' | 'dead' | 'insane'
-  }): InvestigatorRow {
+  create({ investigation_id, ...data }: InvestigatorInput): Investigator {
     const db = getDb()
-    if (data.id) {
-      db.prepare(
-        'UPDATE investigators SET player_name = ?, character_name = ?, sanity = ?, status = ? WHERE id = ?'
-      ).run(data.player_name, data.character_name, data.sanity, data.status ?? 'alive', data.id)
-      return InvestigatorRepo.getById(data.id)!
-    } else {
-      const result = db
-        .prepare(
-          'INSERT INTO investigators (investigation_id, player_name, character_name, sanity, status) VALUES (?, ?, ?, ?, ?)'
-        )
-        .run(data.investigation_id, data.player_name, data.character_name, data.sanity, data.status ?? 'alive')
-      return InvestigatorRepo.getById(result.lastInsertRowid as number)!
-    }
+    const { lastInsertRowid } = db
+      .prepare(
+        `INSERT INTO investigators
+          (investigation_id, player_name, character_name, status, sanity, mythos, day_start, day_loss, phase_json)
+        VALUES
+          (@investigation_id, @player_name, @character_name, @status, @sanity, @mythos, @day_start, @day_loss, @phase_json)`
+      )
+      .run({ investigation_id, ...toColumns(data) })
+    return toInvestigator(
+      db.prepare('SELECT * FROM investigators WHERE id = ?').get(lastInsertRowid) as InvestigatorRow
+    )
+  },
+
+  update(id: number, data: InvestigatorData): void {
+    const { changes } = getDb()
+      .prepare(
+        `UPDATE investigators SET
+          player_name = @player_name, character_name = @character_name, status = @status, sanity = @sanity,
+          mythos = @mythos, day_start = @day_start, day_loss = @day_loss, phase_json = @phase_json
+        WHERE id = @id`
+      )
+      .run({ id, ...toColumns(data) })
+    assertFound(changes, id)
   },
 
   remove(id: number): void {
-    getDb().prepare('DELETE FROM investigators WHERE id = ?').run(id)
+    assertFound(getDb().prepare('DELETE FROM investigators WHERE id = ?').run(id).changes, id)
   }
 }

@@ -5,11 +5,8 @@ import { runMigrations } from './index.js'
 /** A database as version 5 of the schema left it, before the notes column. */
 function createOldDatabase(): Database.Database {
   const db = new Database(':memory:')
-  runMigrations(db)
+  runMigrations(db, 5)
   db.exec(`
-    DROP TABLE asset_tags;
-    ALTER TABLE investigations DROP COLUMN notes;
-    DELETE FROM _migrations WHERE version > 5;
     INSERT INTO investigations (id, title, type, created_at, archived) VALUES
       (1, 'Nova Campanha', 'campaign', '2026-12-23 00:54:05', 0),
       (2, 'One-shot', 'oneshot', '2026-12-23 00:54:06', 1);
@@ -39,13 +36,36 @@ it('adds tags without changing the existing assets', () => {
 
 it('repairs a database from a test build, where version 7 was the settings table', () => {
   const db = new Database(':memory:')
-  runMigrations(db)
+  runMigrations(db, 7)
   db.exec(`
     DROP TABLE asset_tags;
-    DELETE FROM _migrations WHERE version > 7;
+    CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     INSERT INTO settings (key, value) VALUES ('motion', 'full');
   `)
   runMigrations(db)
   expect(db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
   expect(db.prepare('SELECT * FROM settings').all()).toEqual([{ key: 'motion', value: 'full' }])
+})
+
+it('gives a mind to the existing investigators, from any old version', () => {
+  for (const version of [5, 6, 7, 8]) {
+    const db = new Database(':memory:')
+    runMigrations(db, version)
+    db.exec(`
+      INSERT INTO investigations (id, title, type) VALUES (1, 'A', 'campaign');
+      INSERT INTO investigators (investigation_id, player_name, character_name, sanity, status) VALUES
+        (1, 'J', 'Sã', 70, 'alive'), (1, 'J', 'Insana', 31, 'insane'), (1, 'J', 'Zerada', 0, 'alive'),
+        (1, 'J', 'Morta', 45, 'dead'), (1, 'J', 'Padrão', 100, 'alive');
+    `)
+    runMigrations(db)
+    runMigrations(db)
+    const rows = db.prepare('SELECT character_name, sanity, status, mythos, day_start, day_loss, phase_json FROM investigators')
+    expect(rows.raw().all()).toEqual([
+      ['Sã', 70, 'alive', 0, 70, 0, '{"name":"sane"}'],
+      ['Insana', 31, 'insane', 0, 31, 0, '{"name":"latent","insanity":{"type":"indefinite"}}'],
+      ['Zerada', 0, 'insane', 0, 0, 0, '{"name":"permanent"}'],
+      ['Morta', 45, 'dead', 0, 45, 0, '{"name":"sane"}'],
+      ['Padrão', 99, 'alive', 0, 99, 0, '{"name":"sane"}']
+    ])
+  }
 })

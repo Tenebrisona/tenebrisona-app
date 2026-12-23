@@ -15,9 +15,11 @@ vi.mock('electron', () => ({
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 
 const { registerInvestigationHandlers } = await import('./investigation.ipc.js')
+const { registerInvestigatorHandlers } = await import('./investigator.ipc.js')
 const { registerSessionLogHandlers } = await import('./session-log.ipc.js')
 const { registerLibraryHandlers } = await import('./library.ipc.js')
 registerInvestigationHandlers()
+registerInvestigatorHandlers()
 registerSessionLogHandlers()
 registerLibraryHandlers()
 
@@ -25,6 +27,12 @@ const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)!({
 const getAll = () => invoke('investigation:getAll') as InvestigationSummary[]
 const create = (title = 'A Assombração') =>
   invoke('investigation:create', { title, type: 'oneshot', notes: '' }) as InvestigationSummary
+
+const addInvestigator = (investigation_id: number, sanity: number, status = 'alive') =>
+  invoke('investigator:create', {
+    investigation_id, player_name: 'J', character_name: 'P', status,
+    mind: { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase: { name: sanity === 0 ? 'permanent' : 'sane' } }
+  })
 
 beforeEach(() => {
   connection.db = new Database(':memory:')
@@ -71,11 +79,7 @@ describe('investigation channels', () => {
   it('counts playlists without mixing them with the investigators', () => {
     const { id } = create()
     for (const name of ['Rua', 'Porão']) invoke('playlist:create', { investigation_id: id, name, mode: 'loop' })
-    for (const sanity of [40, 50, 60]) {
-      invoke('investigator:upsert', {
-        investigation_id: id, player_name: 'J', character_name: 'P', sanity, status: 'alive'
-      })
-    }
+    for (const sanity of [40, 50, 60]) addInvestigator(id, sanity)
     expect(getAll()).toMatchObject([{ playlist_count: 2, investigator_count: 3, average_sanity: 50 }])
     invoke('investigation:delete', id)
     expect(invoke('playlist:getByInvestigation', id)).toEqual([])
@@ -83,8 +87,7 @@ describe('investigation channels', () => {
 
   it('summarizes investigators and leaves the dead out of the sanity', () => {
     const { id } = create()
-    const add = (sanity: number, status: string) =>
-      invoke('investigator:upsert', { investigation_id: id, player_name: 'J', character_name: 'P', sanity, status })
+    const add = (sanity: number, status: string) => addInvestigator(id, sanity, status)
     add(60, 'alive')
     add(31, 'insane')
     add(0, 'dead')
@@ -100,9 +103,7 @@ describe('investigation channels', () => {
   it('deletes only the chosen one, with its related rows', () => {
     const kept = create('Fica')
     const { id } = create('Sai')
-    invoke('investigator:upsert', {
-      investigation_id: id, player_name: 'J', character_name: 'P', sanity: 50, status: 'alive'
-    })
+    addInvestigator(id, 50)
     invoke('session:log', [{ investigation_id: id, event_type: 'session_start', payload_json: null, timestamp: '2026-12-22T20:00:00.000Z' }])
     invoke('investigation:delete', id)
     expect(getAll().map((item) => item.id)).toEqual([kept.id])

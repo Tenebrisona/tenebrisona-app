@@ -1,3 +1,4 @@
+import type { Investigator } from '../shared/types/investigation.types'
 import type { Insanity, Mind, MindPhase, SanityEvent } from '../shared/types/sanity.types'
 
 const MAX_SANITY = 99
@@ -112,6 +113,12 @@ export function sanityReducer(mind: Mind, event: SanityEvent): Mind {
         ? { ...mind, dayStart: mind.sanity, dayLoss: 0, phase: { name: 'sane' } }
         : mind
   }
+}
+
+/** Only death does not come from the mind. */
+export function statusOf(mind: Mind, isDead: boolean): Investigator['status'] {
+  if (isDead) return 'dead'
+  return insanityOf(mind.phase) || mind.phase.name === 'permanent' ? 'insane' : 'alive'
 }
 
 /** False while a bout protects the investigator, and after permanent insanity. */

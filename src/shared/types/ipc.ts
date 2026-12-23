@@ -6,7 +6,8 @@ import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist
 import type { AppSettings } from './settings.types.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
-export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
+export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
+export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
 export type AssetImport = Pick<Asset, 'title' | 'type'> & { file_path: string }
 /** Each file is imported once: `isNew` is false when `asset` was already in the library. */
 export interface ImportResult {
@@ -51,7 +52,10 @@ export interface TenebrisonaAPI {
 
   // Investigators
   getInvestigators: (investigationId: number) => Promise<Investigator[]>
-  upsertInvestigator: (data: InvestigatorInput) => Promise<Investigator>
+  createInvestigator: (data: InvestigatorInput) => Promise<Investigator>
+  /** Rejects with "not found" if it was deleted. */
+  updateInvestigator: (id: number, data: InvestigatorData) => Promise<void>
+  deleteInvestigator: (id: number) => Promise<void>
 
   // Assets
   importAsset: (data: AssetImport) => Promise<ImportResult>

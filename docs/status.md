@@ -12,12 +12,18 @@
 - [x] 6. Saída só pelos botões, instância única, sem duplicados, confirmação ao remover, Spotify legado removido, fundo parado sob os módulos
 - [x] 7. CI em Linux e Windows (`.github/workflows/ci.yml`), `README.md` e `CLAUDE.md`
 
-**Próximo:** Fase 2, item 1: migração de `investigators` em `electron/services/db/migrations/index.ts`.
-**Depois:** Fase 3 (tela de sessão), 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
+## Fase 2 (investigadores)
+
+- [x] Migração 9: perícia Mythos, início e perda do dia e fase da insanidade, com teste a partir das versões 5 a 8
+- [x] Cada mudança é salva na hora, com nova tentativa; salvar um investigador que não existe dá erro
+- [ ] Confirmação ao excluir: entra com a tela da Fase 3 (o canal `investigator:delete` já existe)
+
+**Próximo:** Fase 3, tela de sessão em `src/features/session/`.
+**Depois:** Fase 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
 
 ## Ainda quebrado
 
-- Sanidade, fase, perícia Mythos e perda do dia ficam só na memória; não há tela para cadastrar investigadores.
+- Não há tela para cadastrar investigadores.
 - A tela de sessão (`src/features/session/`) existe, mas não tem rota.
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.

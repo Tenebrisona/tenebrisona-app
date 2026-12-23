@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import type { SessionInvestigator } from '../../state/investigators.store'
 import { canLoseSanity, maxSanity } from '../../state/sanity-rules'
 import { rollD10 } from '../../state/bout-table'
 import { useSessionLog } from '../investigations/useSessionLog'
+import type { Investigator } from '../../shared/types/investigation.types'
 import type { GroupSanityMode, SanityEvent } from '../../shared/types/sanity.types'
 
 /**
@@ -61,7 +61,7 @@ export default function SanityPanel() {
 }
 
 interface SanityRowProps {
-  investigator: SessionInvestigator
+  investigator: Investigator
   onEvent: (event: SanityEvent) => void
 }
 

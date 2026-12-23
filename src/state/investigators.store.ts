@@ -1,90 +1,86 @@
 import { create } from 'zustand'
-import { createMind, sanityReducer } from './sanity-rules'
+import { sanityReducer, statusOf } from './sanity-rules'
 import { groupSanity } from './group-sanity'
+import { createInvestigatorSaver } from './investigator-saver'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
-import type { GroupSanityMode, Mind, SanityEvent } from '../shared/types/sanity.types'
+import type { GroupSanityMode, SanityEvent } from '../shared/types/sanity.types'
 
-export interface SessionInvestigator extends Investigator {
-  mind: Mind
-}
+type Details = Pick<Investigator, 'player_name' | 'character_name'> & { isDead: boolean }
 
 interface InvestigatorsState {
-  investigators: SessionInvestigator[]
+  investigators: Investigator[]
   groupMode: GroupSanityMode
   /** Null when nobody counts. */
   groupSanity: number | null
   groupThreshold: SanityThreshold
+  /** Set while a change is not in the database. */
+  saveError: string | null
 
+  /** Replaces the list with rows that came from the database. */
   setInvestigators: (list: Investigator[]) => void
-  upsertInvestigator: (investigator: Investigator) => void
+  addInvestigator: (investigator: Investigator) => void
   removeInvestigator: (id: number) => void
   setGroupMode: (mode: GroupSanityMode) => void
+  /** These two save the investigator right away. */
+  editInvestigator: (id: number, details: Details) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
 }
 
-/** `mind` is the source of truth; the row's `sanity` and `status` mirror it. Only 'dead' comes from the row. */
-function withMind(row: Investigator, mind: Mind): SessionInvestigator {
-  const insane = 'insanity' in mind.phase || mind.phase.name === 'permanent'
-  const status = row.status === 'dead' ? 'dead' : insane ? 'insane' : 'alive'
-  return { ...row, mind, sanity: mind.sanity, status }
-}
-
-function load(row: Investigator): SessionInvestigator {
-  const mind = createMind(row.sanity)
-  // The database does not say which kind of insanity; a temporary one only lasts hours.
-  if (row.status === 'insane' && mind.phase.name === 'sane') {
-    return withMind(row, { ...mind, phase: { name: 'latent', insanity: { type: 'indefinite' } } })
+const saver = createInvestigatorSaver({
+  save: ({ id, player_name, character_name, status, mind }) =>
+    window.api.updateInvestigator(id, { player_name, character_name, status, mind }),
+  onError: (saveError) => {
+    if (useInvestigatorsStore.getState().saveError !== saveError) useInvestigatorsStore.setState({ saveError })
   }
-  return withMind(row, mind)
-}
+})
 
-function withGroup(investigators: SessionInvestigator[], mode: GroupSanityMode) {
+/** Waits for pending changes. Resolves to false if some could not be saved. */
+export const flushInvestigators = saver.flush
+
+function withGroup(investigators: Investigator[], mode: GroupSanityMode) {
   const minds = investigators.filter((i) => i.status !== 'dead').map((i) => i.mind)
   const group = groupSanity(minds, mode)
   return { investigators, groupMode: mode, groupSanity: group.sanity, groupThreshold: group.threshold }
 }
 
-export const useInvestigatorsStore = create<InvestigatorsState>((set) => ({
-  investigators: [],
-  groupMode: 'average',
-  groupSanity: null,
-  groupThreshold: 'normal',
+export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
+  const replace = (next: Investigator) => {
+    set((state) => withGroup(state.investigators.map((i) => (i.id === next.id ? next : i)), state.groupMode))
+    saver.push(next)
+  }
 
-  setInvestigators: (list) => set((state) => withGroup(list.map(load), state.groupMode)),
+  return {
+    investigators: [],
+    groupMode: 'average',
+    groupSanity: null,
+    groupThreshold: 'normal',
+    saveError: null,
 
-  upsertInvestigator: (investigator) =>
-    set((state) => {
-      const current = state.investigators.find((i) => i.id === investigator.id)
-      if (!current) return withGroup([...state.investigators, load(investigator)], state.groupMode)
+    setInvestigators: (list) => set((state) => withGroup(list, state.groupMode)),
 
-      const mind =
-        investigator.sanity === current.mind.sanity
-          ? current.mind
-          : sanityReducer(current.mind, { type: 'sanity_corrected', sanity: investigator.sanity })
-      const next = withMind(investigator, mind)
-      return withGroup(
-        state.investigators.map((i) => (i.id === next.id ? next : i)),
-        state.groupMode
-      )
-    }),
+    addInvestigator: (investigator) =>
+      set((state) => withGroup([...state.investigators, investigator], state.groupMode)),
 
-  removeInvestigator: (id) =>
-    set((state) => withGroup(state.investigators.filter((i) => i.id !== id), state.groupMode)),
+    removeInvestigator: (id) => {
+      saver.forget(id)
+      set((state) => withGroup(state.investigators.filter((i) => i.id !== id), state.groupMode))
+    },
 
-  setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
+    setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
 
-  dispatchSanity: (id, event) =>
-    set((state) => {
-      const current = state.investigators.find((i) => i.id === id)
-      if (!current || current.status === 'dead') return state
+    editInvestigator: (id, { player_name, character_name, isDead }) => {
+      const current = get().investigators.find((i) => i.id === id)
+      if (!current) return
+      replace({ ...current, player_name, character_name, status: statusOf(current.mind, isDead) })
+    },
 
+    dispatchSanity: (id, event) => {
+      const current = get().investigators.find((i) => i.id === id)
+      if (!current || current.status === 'dead') return
       const mind = sanityReducer(current.mind, event)
-      if (mind === current.mind) return state
-
-      return withGroup(
-        state.investigators.map((i) => (i.id === id ? withMind(i, mind) : i)),
-        state.groupMode
-      )
-    })
-}))
+      // `mind` is the source of truth; `sanity` and `status` mirror it
+      if (mind !== current.mind) replace({ ...current, mind, sanity: mind.sanity, status: statusOf(mind, false) })
+    }
+  }
+})
