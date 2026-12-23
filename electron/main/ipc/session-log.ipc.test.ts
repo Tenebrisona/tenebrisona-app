@@ -93,6 +93,24 @@ describe('export', () => {
     expect(readFileSync(join(dir, 'a.md'), 'utf8')).toContain('Efeito: sem título')
   })
 
+  it('exports the pauses and an undone change, with what was canceled', async () => {
+    const at = (second: number) => ({ ...event(`2026-12-22T20:00:0${second}.000Z`) })
+    const undone = { id: 1, timestamp: '2026-12-22T19:00:00.000Z', from: 80, to: 70 }
+    invoke('session:log', [
+      { ...at(1), event_type: 'session_pause' },
+      { ...at(2), event_type: 'session_resume' },
+      { ...at(3), event_type: 'sanity_undone', payload_json: JSON.stringify({ investigatorId: 1, name: 'Harvey', from: 70, to: 80, undone }) }
+    ])
+    const filePath = join(dir, 'a')
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath })
+    await invoke('session:export', 1, 'json')
+    const { events } = JSON.parse(readFileSync(filePath, 'utf8'))
+    expect(events.map(({ type }: { type: string }) => type)).toEqual(['session_pause', 'session_resume', 'sanity_undone'])
+    expect(events[2].payload.undone).toEqual(undone)
+    await invoke('session:export', 1, 'markdown')
+    expect(readFileSync(filePath, 'utf8')).toMatch(/Sessão pausada[^]*Sessão retomada[^]*Harvey desfeita \(70 → 80\)/)
+  })
+
   it('suggests a name that Windows accepts, and does nothing when canceled', async () => {
     connection.db.prepare('UPDATE investigations SET title = ?').run('A/B: "C"?..')
     showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' })

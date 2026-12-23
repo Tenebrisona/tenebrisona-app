@@ -25,6 +25,11 @@ describe('readTimeline', () => {
     expect(textOf('scene_started', { name: 'A porta' })).toBe('Cena: A porta')
     expect(textOf('scene_canceled', { name: 'A porta', done: 2, total: 5 })).toBe('Cena cancelada: A porta (2 de 5 passos)')
     expect(textOf('scene_canceled')).toBe('Cena cancelada: sem nome')
+    expect(textOf('session_pause')).toBe('Sessão pausada')
+    expect(textOf('session_resume')).toBe('Sessão retomada')
+    const undone = { id: 3, timestamp: '2026-12-22T20:00:00.250Z', from: 80, to: 70 }
+    expect(textOf('sanity_undone', { investigatorId: 1, name: 'Harvey', from: 70, to: 80, undone }))
+      .toBe('Mudança de Sanidade de Harvey desfeita (70 → 80)')
     expect(textOf('track_played', { title: 'Chuva' })).toBe('Loop: Chuva')
     expect(textOf('track_played', { title: 'Chuva', playlist: 'Noite' })).toBe('Playlist Noite: Chuva')
   })
@@ -46,6 +51,11 @@ it('writes the time of the place, with seconds only where they matter', () => {
   const { at } = readTimeline([row('sfx_fired', null, '2026-12-23 01:05:09.000')])[0]
   expect(formatTime(at, 'America/Sao_Paulo')).toBe('22:05:09')
   expect(formatClock(at, 'America/Sao_Paulo')).toBe('22:05')
+})
+
+it('puts a pause with the sessions, and an undone change with Sanity', () => {
+  const events = readTimeline([row('session_pause'), row('session_resume'), row('sanity_undone')])
+  expect(events.map(({ group }) => group)).toEqual(['session', 'session', 'sanity'])
 })
 
 it('starts another sitting only after a long pause', () => {

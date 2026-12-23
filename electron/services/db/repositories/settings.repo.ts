@@ -8,9 +8,14 @@ export const SettingsRepo = {
     return row?.value
   },
 
-  set(key: string, value: string): void {
-    getDb()
-      .prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
-      .run(key, value)
+  /** Saves every pair of key and value, or none. */
+  setAll(entries: [key: string, value: string][]): void {
+    const db = getDb()
+    const save = db.prepare(
+      'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+    )
+    db.transaction(() => {
+      for (const [key, value] of entries) save.run(key, value)
+    })()
   }
 }

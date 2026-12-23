@@ -1,14 +1,23 @@
 import { getDb } from '../connection.js'
-import type { Asset } from '../../../../src/shared/types/investigation.types.js'
+import type { Asset, AssetCredit } from '../../../../src/shared/types/investigation.types.js'
 import type { AssetUpdate } from '../../../../src/shared/types/ipc.js'
 
-type AssetRow = Omit<Asset, 'tags'> & { tags: string }
+type AssetRow = Omit<Asset, 'tags' | 'credit'> & { tags: string; credit: string | null }
 
 const SELECT_ASSET = `
-  SELECT a.*, (SELECT json_group_array(t.tag ORDER BY t.id) FROM asset_tags t WHERE t.asset_id = a.id) AS tags
+  SELECT a.*, (SELECT json_group_array(t.tag ORDER BY t.id) FROM asset_tags t WHERE t.asset_id = a.id) AS tags,
+    (SELECT json_object('pack_name', c.pack_name, 'license', c.license, 'source_url', c.source_url, 'author', c.author)
+      FROM asset_credits c WHERE c.asset_id = a.id) AS credit
   FROM assets a`
 
-const toAsset = (row: AssetRow): Asset => ({ ...row, tags: JSON.parse(row.tags) as string[] })
+const toAsset = (row: AssetRow): Asset => ({
+  ...row,
+  tags: JSON.parse(row.tags) as string[],
+  credit: row.credit === null ? null : (JSON.parse(row.credit) as AssetCredit)
+})
+
+/** On Windows, two paths of the same file may differ only in letter case. */
+const PATH_COLLATION = process.platform === 'win32' ? 'COLLATE NOCASE' : ''
 
 export const AssetRepo = {
   getAll(): Asset[] {
@@ -20,19 +29,22 @@ export const AssetRepo = {
     return row && toAsset(row)
   },
 
-  /** The path must already be resolved. On Windows, it may differ only in letter case. */
-  getByPath(filePath: string): Asset | undefined {
-    const collation = process.platform === 'win32' ? 'COLLATE NOCASE' : ''
-    const row = getDb().prepare(`${SELECT_ASSET} WHERE a.file_path = ? ${collation} LIMIT 1`).get(filePath) as
-      | AssetRow
-      | undefined
+  /** The path must already be resolved. `exceptId` leaves one asset out. */
+  getByPath(filePath: string, exceptId = 0): Asset | undefined {
+    const row = getDb()
+      .prepare(`${SELECT_ASSET} WHERE a.file_path = ? ${PATH_COLLATION} AND a.id <> ? LIMIT 1`)
+      .get(filePath, exceptId) as AssetRow | undefined
     return row && toAsset(row)
   },
 
-  create(data: Pick<Asset, 'title' | 'type' | 'file_path'>): Asset {
+  hasFileSize(size: number): boolean {
+    return getDb().prepare('SELECT 1 FROM assets WHERE file_size = ? LIMIT 1').get(size) !== undefined
+  },
+
+  create(data: Pick<Asset, 'title' | 'type' | 'file_path'> & Partial<Pick<Asset, 'file_size'>>): Asset {
     const result = getDb()
-      .prepare('INSERT INTO assets (title, type, file_path) VALUES (?, ?, ?)')
-      .run(data.title, data.type, data.file_path)
+      .prepare('INSERT INTO assets (title, type, file_path, file_size) VALUES (?, ?, ?, ?)')
+      .run(data.title, data.type, data.file_path, data.file_size ?? null)
     return AssetRepo.getById(result.lastInsertRowid as number)!
   },
 
@@ -58,6 +70,33 @@ export const AssetRepo = {
         for (const tag of data.tags) insert.run(id, tag)
       }
     })()
+  },
+
+  /** Records what was found at each path; a null size means no file. Skips an asset that changed its path meanwhile. */
+  saveFileChecks(checks: { id: number; file_path: string; size: number | null }[]): void {
+    const db = getDb()
+    const found = db.prepare('UPDATE assets SET missing_flag = 0, file_size = ? WHERE id = ? AND file_path = ?')
+    const missing = db.prepare('UPDATE assets SET missing_flag = 1 WHERE id = ? AND file_path = ?')
+    db.transaction(() => {
+      for (const { id, file_path, size } of checks) {
+        if (size === null) missing.run(id, file_path)
+        else found.run(size, id, file_path)
+      }
+    })()
+  },
+
+  /** Points the asset to where its file is now. Everything else stays. */
+  relink(id: number, filePath: string, size: number): void {
+    const { changes } = getDb()
+      .prepare('UPDATE assets SET file_path = ?, file_size = ?, missing_flag = 0 WHERE id = ?')
+      .run(filePath, size, id)
+    if (changes === 0) throw new Error(`asset ${id} not found`)
+  },
+
+  setCredit(id: number, { pack_name, license, source_url, author }: AssetCredit): void {
+    getDb()
+      .prepare('INSERT OR REPLACE INTO asset_credits (asset_id, pack_name, license, source_url, author) VALUES (?, ?, ?, ?, ?)')
+      .run(id, pack_name, license, source_url, author)
   },
 
   remove(id: number): void {

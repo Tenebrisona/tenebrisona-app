@@ -13,7 +13,7 @@ const { useAnalysisStore } = await import('./analysis.store')
 
 const make = (id: number): Asset => ({
   id, title: `Som ${id}`, type: 'music', file_path: null, spotify_uri: null, volume: 1,
-  start_ms: 0, end_ms: null, bpm: null, key: null, tags: []
+  start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 })
 const RESULT: Analysis = { tempo: { bpm: 90, confidence: 0.8 }, key: null }
 const { enqueue, cancel } = useAnalysisStore.getState()

@@ -60,7 +60,8 @@ describe('compatibility', () => {
 
   it('lists only other music, closest first', () => {
     const make = (id: number, key: MusicalKey | null, bpm: number | null, type: Asset['type'] = 'music'): Asset => ({
-      id, key, bpm, type, title: String(id), file_path: null, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null, tags: []
+      id, key, bpm, type, title: String(id), file_path: null, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null, tags: [],
+      missing_flag: 0, file_size: null, credit: null
     })
     const playing = make(1, 'Am', 90)
     const library = [
