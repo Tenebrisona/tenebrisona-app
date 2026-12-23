@@ -345,11 +345,9 @@ test('a pushed roll shows in every tab of Preparo, and the signal or "Parar tudo
 })
 
 test('1280x720: the header of Preparo is one line, and a signal moves nothing', async () => {
-  const lines = await app.evaluate(() => {
-    const { height } = document.querySelector('.session-header').getBoundingClientRect()
-    return height
-  })
-  assert.ok(lines < 60, `the header is ${lines}px high`)
+  await setSize(1280, 720)
+  const height = await app.evaluate(() => document.querySelector('.session-header').getBoundingClientRect().height)
+  assert.ok(height < 60, `the header is ${height}px high`)
   await mark()
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.waitForText('Nível III')
@@ -358,6 +356,7 @@ test('1280x720: the header of Preparo is one line, and a signal moves nothing', 
 })
 
 test('1280x720: the playlist that plays shows its whole name', async () => {
+  await setSize(1280, 720)
   await app.click('Ao Vivo', '.session-modes')
   await app.click(PLAYLISTS[0], '.playlist-strip')
   await app.waitForText('1 de 2')
