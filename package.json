@@ -17,7 +17,10 @@
     "dist:linux": "npm run transpile:electron && npm run build && electron-builder --linux --x64",
     "typecheck": "tsc -b && tsc -p electron/tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "e2e": "npm run transpile:electron && node --test --test-concurrency=1 --test-timeout=600000 \"e2e/*.e2e.mjs\""
+    "e2e": "npm run transpile:electron && node --test --test-concurrency=1 --test-timeout=600000 \"e2e/*.e2e.mjs\"",
+    "devops:env": "node scripts/devops/verify-env.mjs",
+    "devops:hygiene": "node scripts/devops/check-repo-hygiene.mjs",
+    "devops:validate": "node scripts/devops/validate-devops.mjs"
   },
   "dependencies": {
     "@electron-toolkit/utils": "^4.0.0",
