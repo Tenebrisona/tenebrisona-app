@@ -13,7 +13,7 @@
   line-height: 1.35;
 }
 
-/* Cabeçalho. No Preparo, a segunda linha é do estado do som */
+/* Cabeçalho. No Preparo de uma janela estreita, a segunda linha é do estado do som */
 .session-header {
   display: grid;
   flex: none;
@@ -283,6 +283,35 @@
   align-items: start;
   gap: 1.5rem;
   max-width: 60rem;
+}
+
+/* Com largura, o cabeçalho do Preparo cabe em uma linha, e os sinais têm o fim da linha das abas só para eles */
+@media (min-width: 78rem) {
+  .is-prep > .session-header {
+    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  }
+
+  .is-prep > .session-header .session-state {
+    grid-column: auto;
+  }
+
+  .is-prep > .session-header .master-volume {
+    width: 12rem;
+  }
+
+  .is-prep > .session-header .master-caption {
+    display: none;
+  }
+
+  .session-tabs {
+    anchor-name: --session-tabs;
+  }
+
+  .is-prep > .session-header .session-signals {
+    position: absolute;
+    top: anchor(--session-tabs top);
+    right: anchor(--session-tabs right);
+  }
 }
 
 /* Sons: as duas zonas rolam, cada uma na sua, e nenhuma esconde a outra */

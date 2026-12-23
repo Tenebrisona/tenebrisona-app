@@ -169,7 +169,7 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 
 - Espaços `--space-1` a `--space-6`: apertado dentro do grupo, folgado entre grupos.
 - O módulo ocupa a janela, menos o console de baixo. Nada passa da largura; só listas rolam.
-- **Preparo:** abas, um assunto por vez. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda.
+- **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três colunas (sanidade, sons, tensão) sem rolagem da página, de 800×600 para cima. Nada muda de lugar quando o estado muda.
 - Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
 - Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel.
 

@@ -316,8 +316,13 @@ test('Preparo shows the vacuum, the level and the microphone in every tab', asyn
   for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Linha do tempo']) {
     await app.click(tab, '.session-tabs')
     const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
-      const { left, right } = node.getBoundingClientRect()
-      return left >= 0 && right <= document.querySelector('.master-volume').getBoundingClientRect().left && node.textContent
+      const box = node.getBoundingClientRect()
+      const others = [...document.querySelectorAll('.session-header button, .session-tabs button, .session-group, .master-volume')]
+      const isCovered = others.some((other) => {
+        const { left, right, top, bottom } = other.getBoundingClientRect()
+        return other !== node && box.left < right && left < box.right && box.top < bottom && top < box.bottom
+      })
+      return !isCovered && box.left >= 0 && box.right <= innerWidth && node.textContent
     }))
     assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Microfone aberto'], tab)
   }
@@ -341,6 +346,34 @@ test('a pushed roll shows in every tab of Preparo, and the signal or "Parar tudo
     await waitFor(() => app.evaluate(() => !document.querySelector('.stop-all')), 'the button to go away')
   }
   await tension({ type: 'reset' })
+})
+
+test('1280x720: the header of Preparo is one line, and a signal moves nothing', async () => {
+  const lines = await app.evaluate(() => {
+    const { height } = document.querySelector('.session-header').getBoundingClientRect()
+    return height
+  })
+  assert.ok(lines < 60, `the header is ${lines}px high`)
+  await mark()
+  await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
+  await app.waitForText('Nível III')
+  assert.deepEqual(await moved(), [])
+  await tension({ type: 'reset' })
+})
+
+test('1280x720: the playlist that plays shows its whole name', async () => {
+  await app.click('Ao Vivo', '.session-modes')
+  await app.click(PLAYLISTS[0], '.playlist-strip')
+  await app.waitForText('1 de 2')
+  const { cut, out } = await app.evaluate(() => {
+    const button = document.querySelector('.playlist-strip [aria-pressed=true]')
+    const name = button.querySelector('.strip-name')
+    return { cut: name.scrollWidth - name.clientWidth, out: button.getBoundingClientRect().top - name.getBoundingClientRect().top }
+  })
+  assert.ok(cut <= 0, `the name is cut by ${cut}px`)
+  assert.ok(out < 0, `the name starts ${out}px above the button`)
+  await app.click(PLAYLISTS[0], '.playlist-strip')
+  await app.click('Preparo', '.session-modes')
 })
 
 test('Preparo never gets wider than the window, even with long titles', async () => {
