@@ -4,8 +4,8 @@ import { saveMasterVolume, useVolumeStore } from '../../state/volume.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import type { DatabaseFailure } from '../../shared/types/ipc'
 import type { MotionPreference } from '../../shared/types/settings.types'
-import { SHORTCUTS } from './shortcuts'
 import LibrarySettings from './LibrarySettings'
+import ShortcutSettings from './ShortcutSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
 import './settings.css'
 
@@ -38,7 +38,7 @@ export default function Settings({ databaseFailure }: SettingsProps) {
           <MotionSettings />
           <Diagnostics databaseFailure={databaseFailure} />
         </div>
-        <Shortcuts />
+        <ShortcutSettings />
       </div>
     </div>
   )
@@ -86,7 +86,7 @@ function MotionSettings() {
 
   return (
     <section>
-      <fieldset className="settings-motion">
+      <fieldset className="settings-radios">
         <legend>Animações</legend>
         {MOTION_OPTIONS.map(({ value, label, description }) => (
           <label key={value}>
@@ -109,28 +109,6 @@ function MotionSettings() {
       {failed && (
         <p className="message is-error" role="alert">Não foi possível salvar a escolha, e a anterior continua valendo. Tente de novo.</p>
       )}
-    </section>
-  )
-}
-
-function Shortcuts() {
-  return (
-    <section aria-labelledby="settings-shortcuts">
-      <h3 id="settings-shortcuts">Atalhos do teclado</h3>
-      {SHORTCUTS.map(({ title, items }) => (
-        <div key={title} className="settings-shortcuts">
-          <h4>{title}</h4>
-          <dl>
-            {items.map(({ keys, action }) => (
-              <div key={action}>
-                <dt>{keys.map((key) => <kbd key={key}>{key}</kbd>)}</dt>
-                <dd>{action}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      ))}
-      <p className="hint">As teclas descansam enquanto você digita ou com uma janela aberta.</p>
     </section>
   )
 }

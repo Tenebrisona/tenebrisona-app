@@ -1,5 +1,7 @@
 import { PiSpeakerSlashFill } from 'react-icons/pi'
 import { useMythosStore } from '../../state/mythos.store'
+import { useShortcutsStore } from '../../state/shortcuts.store'
+import { keyLabel } from '../../shared/shortcuts'
 import type { SessionMode } from '../../state/audio.store'
 import CompatibleMusic from './CompatibleMusic'
 import { LEVELS, toggleVacuum, VACUUM_HOTKEY } from './levels'
@@ -10,6 +12,8 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
   const level = useMythosStore((s) => s.level)
   const isVacuum = useMythosStore((s) => s.isVacuum)
   const dispatch = useMythosStore((s) => s.dispatch)
+  const shortcuts = useShortcutsStore((s) => s.mode)
+  const vacuumKey = keyLabel(VACUUM_HOTKEY, shortcuts)
 
   return (
     <section className="mythos-meter" aria-label="Mythos Meter">
@@ -21,7 +25,7 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
             className={`mythos-level is-${item.level}`}
             aria-pressed={level === item.level}
             aria-label={`Nível ${item.level}: ${item.name}`}
-            aria-keyshortcuts={item.hotkey}
+            aria-keyshortcuts={keyLabel(item.hotkey, shortcuts)}
             onClick={() => dispatch({ type: 'level_set', level: item.level })}
           >
             <span className="mythos-numeral" aria-hidden="true">{item.numeral}</span>
@@ -29,7 +33,7 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
               <span className="mythos-name">{item.name}</span>
               <span className="mythos-sound">{item.sound}</span>
             </span>
-            <kbd aria-hidden="true">{item.hotkey}</kbd>
+            {shortcuts !== 'off' && <kbd aria-hidden="true">{keyLabel(item.hotkey, shortcuts)}</kbd>}
           </button>
         ))}
       </div>
@@ -37,7 +41,7 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
         type="button"
         className="mythos-vacuum"
         aria-pressed={isVacuum}
-        aria-keyshortcuts={VACUUM_HOTKEY}
+        aria-keyshortcuts={vacuumKey}
         onClick={toggleVacuum}
       >
         <PiSpeakerSlashFill className="mythos-numeral" aria-hidden="true" />
@@ -45,7 +49,7 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
           <span className="mythos-name">{isVacuum ? 'Vácuo ativo' : 'Vácuo'} </span>
           <span className="mythos-sound">{isVacuum ? 'aperte para voltar' : 'corta tudo na hora'}</span>
         </span>
-        <kbd aria-hidden="true">{VACUUM_HOTKEY}</kbd>
+        {vacuumKey && <kbd aria-hidden="true">{vacuumKey}</kbd>}
       </button>
       {mode === 'prep' && <CompatibleMusic />}
     </section>

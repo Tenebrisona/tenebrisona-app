@@ -1,5 +1,6 @@
 import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { useShortcutsStore } from '../../state/shortcuts.store'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { describeStep, describeStepBriefly } from './scene-form'
@@ -12,10 +13,11 @@ export default function SceneStrip() {
   const assets = useAudioStore((s) => s.assets)
   const scenes = useScenesStore((s) => s.scenes).filter(({ steps }) => steps.length > 0)
   const running = useScenePlayer((s) => s.running)
+  const shortcuts = useShortcutsStore((s) => s.mode)
   useHotkeys({
     ...Object.fromEntries(HOTKEYS.slice(0, scenes.length).map((key, i) => [key.toLowerCase(), () => toggleScene(scenes[i])])),
     escape: cancelScene
-  })
+  }, shortcuts)
   if (scenes.length === 0) return <p className="hint">Nenhuma cena. Crie no Preparo.</p>
 
   return (
