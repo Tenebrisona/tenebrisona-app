@@ -44,12 +44,20 @@ function configureSession(): void {
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     autoHideMenuBar: true,
+    // Stays hidden until the first paint, so the opening never plays unseen or after a white flash
+    show: false,
+    backgroundColor: '#04090a',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
+
+  const window = mainWindow;
+  window.once('ready-to-show', () => window.show());
+  // Without a page there is no first paint: show the window so the failure is visible
+  window.webContents.once('did-fail-load', () => window.show());
 
   mainWindow.on('closed', () => {
     mainWindow = null;
