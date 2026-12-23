@@ -263,6 +263,28 @@ describe('stopping', () => {
     expect(await player.fire(shot)).toBe(true)
   })
 
+  it('holds the ambience down only until the last effect that is left', async () => {
+    await player.fire(asset(1, 'sfx', 30))
+    await player.fire(asset(2, 'sfx', 5))
+    await player.fire(asset(3, 'sfx', 3))
+    audio.advance(1)
+    player.forget(1)
+    audio.advance(3.9)
+    expect(audio.level('ambientBus')).toBeCloseTo(0.15)
+    audio.advance(1)
+    expect(audio.level('ambientBus')).toBe(1)
+  })
+
+  it('brings the ambience back when the last effects are removed one right after the other', async () => {
+    await player.fire(asset(1, 'sfx', 30))
+    await player.fire(asset(2, 'sfx', 20))
+    audio.advance(1)
+    player.forget(1)
+    player.forget(2)
+    audio.advance(1)
+    expect(audio.level('ambientBus')).toBe(1)
+  })
+
   it('forgets one asset and leaves the others alone', async () => {
     const shot = asset(1, 'sfx', 10)
     await player.fire(shot)
