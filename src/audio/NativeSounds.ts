@@ -353,6 +353,9 @@ class NativeSound implements SoundHandle {
         level.disconnect()
         if (this.run !== run) return
         this.run = null
+        // A change that was about to be heard would start it again
+        clearTimeout(this.settling)
+        this.turn++
         this.onOver()
         this.options.onEnded?.()
       })
