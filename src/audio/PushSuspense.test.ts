@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
+import { levelBetween, pathsBetween } from './testing/fake-audio-context'
 
 let audio: LoadedAudio
 let push: typeof import('./PushSuspense').PushSuspense
@@ -83,6 +84,24 @@ it('cancels the blow when the dice are held again in the silence of the failure'
   expect(blow).toEqual([])
   // The music stays low instead of coming back at the time of the first roll
   expect(audio.level('ambientBus')).toBeCloseTo(0.2)
+  expect(heard()).toBeGreaterThan(0)
+})
+
+it.each(['success', null] as const)('fades the last heart without a jump when a roll is pushed right after %s', (result) => {
+  hold()
+  audio.advance(20)
+  // The output of the whole heart, after the envelope of each beat
+  const [path] = pathsBetween(audio.playingOn('madnessBus')[0], audio.bus.madnessBus)
+  const volume = () => levelBetween(path.at(-3)!, audio.bus.madnessBus)
+  end(result)
+  audio.advance(0.5)
+  const before = volume()
+  expect(before).toBeGreaterThan(0.5)
+  hold()
+  audio.advance(0.025)
+  expect(volume()).toBeCloseTo(before, 1)
+  audio.advance(2)
+  expect(volume()).toBe(0)
   expect(heard()).toBeGreaterThan(0)
 })
 
