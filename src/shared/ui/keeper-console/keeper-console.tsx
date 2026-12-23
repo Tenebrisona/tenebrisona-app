@@ -45,6 +45,7 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
       {items.map((item, index) => (
         <motion.button
           key={item.id}
+          id={`console-${item.id}`}
           layout="position"
           transition={transition}
           type="button"

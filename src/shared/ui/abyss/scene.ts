@@ -55,7 +55,7 @@ export interface SceneFrame {
 
 interface SceneCallbacks {
   onIntroEnd: () => void
-  /** Real frames per second, once a second. */
+  /** Real frames per second, once a second, only while the scene is in full view. */
   onFps: (fps: number) => void
 }
 
@@ -240,7 +240,11 @@ export class Scene {
 
   private measureFps(interval: number): void {
     const { fpsWindow } = this
-    if (interval === 0) return
+    // The opening compiles the shader, and a module coming in competes for the frame
+    if (interval === 0 || !this.isIntroDone || this.coveredFor !== null) {
+      this.fpsWindow = { frames: 0, elapsed: 0 }
+      return
+    }
     fpsWindow.frames++
     fpsWindow.elapsed += interval
     if (fpsWindow.elapsed < 1000) return
