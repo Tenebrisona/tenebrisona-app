@@ -43,10 +43,12 @@ export interface Asset {
   spotify_uri: string | null
   type: AssetType
   volume: number
+  /** Cut points; a null end means the end of the file. */
   start_ms: number
   end_ms: number | null
   bpm: number | null
   key: string | null
+  tags: string[]
 }
 
 export interface Playlist {

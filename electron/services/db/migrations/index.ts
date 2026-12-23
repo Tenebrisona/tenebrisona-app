@@ -55,7 +55,21 @@ const MIGRATIONS: string[] = [
 
   `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
 
-  `CREATE TABLE IF NOT EXISTS settings (
+  `CREATE TABLE asset_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    UNIQUE(asset_id, tag)
+  )`,
+
+  // Test builds of the opening shipped settings as version 7, so their databases skipped asset_tags.
+  `CREATE TABLE IF NOT EXISTS asset_tags (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    tag TEXT NOT NULL,
+    UNIQUE(asset_id, tag)
+  );
+  CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
   )`

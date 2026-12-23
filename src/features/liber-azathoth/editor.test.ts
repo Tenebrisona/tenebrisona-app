@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vitest'
+import { addTags, formatTime, moveHandle, parseTime, toCut, toTrim } from './editor'
+
+describe('formatTime', () => {
+  it('writes minutes, and hours only when needed', () => {
+    expect(formatTime(1500)).toBe('0:01,500')
+    expect(formatTime(3_723_004)).toBe('1:02:03,004')
+  })
+
+  it('can drop trailing zeros', () => {
+    expect(formatTime(1500, { compact: true })).toBe('0:01,5')
+    expect(formatTime(4000, { compact: true })).toBe('0:04,0')
+  })
+})
+
+describe('parseTime', () => {
+  it.each([
+    ['0:01,5', 1500],
+    ['1:02.25', 62_250],
+    ['90', 90_000],
+    [' 2.005 ', 2005],
+    ['1:02:03', 3_723_000]
+  ])('reads %s', (text, ms) => {
+    expect(parseTime(text)).toBe(ms)
+  })
+
+  it.each(['', 'abc', '-1', '1:60', '1:60:00', '1,2345', '1::2'])('rejects "%s"', (text) => {
+    expect(parseTime(text)).toBeNull()
+  })
+})
+
+describe('cut', () => {
+  it('clamps a stored cut to the file', () => {
+    expect(toCut({ start_ms: 1000, end_ms: 9000 }, 5000)).toEqual({ start: 1000, end: 5000 })
+    expect(toCut({ start_ms: 8000, end_ms: null }, 5000)).toEqual({ start: 0, end: 5000 })
+  })
+
+  it('stores the end of the file as null', () => {
+    expect(toTrim({ start: 0, end: 5000 }, 5000)).toEqual({ start_ms: 0, end_ms: null })
+  })
+
+  it('keeps the handles from crossing', () => {
+    const cut = { start: 1000, end: 2000 }
+    expect(moveHandle(cut, 'start', 3000, 5000)).toEqual({ start: 1900, end: 2000 })
+    expect(moveHandle(cut, 'end', 0, 5000)).toEqual({ start: 1000, end: 1100 })
+  })
+})
+
+describe('addTags', () => {
+  it('splits on commas, skips repeats and keeps the known spelling', () => {
+    expect(addTags(['Porta'], 'porta, tiros,', ['Tiros'])).toEqual({ tags: ['Porta', 'Tiros'] })
+  })
+
+  it('refuses long tags and too many tags', () => {
+    expect(addTags([], 'a'.repeat(31), [])).toHaveProperty('error')
+    expect(addTags(Array.from({ length: 12 }, (_, i) => `t${i}`), 'mais', [])).toHaveProperty('error')
+  })
+})
