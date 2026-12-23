@@ -26,6 +26,8 @@ export const DownloaderService = {
         '--audio-quality', '0',
         '--output', join(outputDir, '%(title)s.%(ext)s'),
         '--print', 'after_move:filepath',
+        // On Windows, a pipe gets the code page of the system instead
+        '--encoding', 'utf-8',
         '--',
         uri
       ]
