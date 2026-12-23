@@ -2,6 +2,10 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
 
 const api: TenebrisonaAPI = {
+  // --- Settings ---
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (data) => ipcRenderer.invoke('settings:update', data),
+
   // --- Investigations ---
   getInvestigations: () => ipcRenderer.invoke('investigation:getAll'),
   createInvestigation: (data) =>

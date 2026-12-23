@@ -1,21 +1,104 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useId, useRef } from 'react';
+import type { Scene } from '../abyss/scene';
 import './title-logo.css';
 
-const LETTERS = [...'Tenebrisona'];
+type TitleLogoProps = {
+  scene: Scene;
+  isReduced: boolean;
+};
 
-export default function TitleLogo() {
+const TITLE = 'Tenebrisona';
+const MAX_DISPLACEMENT = 90;
+const PARALLAX_PX = 7;
+const CANDLE_MIN_MS = 8000;
+const CANDLE_MAX_MS = 13000;
+
+export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
+  const filterId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const gleamRef = useRef<HTMLSpanElement>(null);
+  const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
+
+  // Abertura e paralaxe, no relógio da cena
+  useEffect(() => {
+    const title = titleRef.current!;
+    const gleam = gleamRef.current!;
+    const displacement = displacementRef.current!;
+    let isSettled = false;
+    let previousX = 0;
+    let previousY = 0;
+
+    return scene.subscribe(({ intro, pointer, dt }) => {
+      const x = pointer.x * PARALLAX_PX;
+      const y = pointer.y * PARALLAX_PX * 0.6;
+      // Em repouso, encaixa nos pixels da tela: posição fracionada deixaria o texto borrado
+      const isResting = dt === 0 || Math.hypot(x - previousX, y - previousY) / dt < 1.5;
+      const snap = (value: number) =>
+        isResting ? Math.round(value * window.devicePixelRatio) / window.devicePixelRatio : value;
+      title.style.transform = `translate(${snap(x)}px, ${snap(y)}px)`;
+      previousX = x;
+      previousY = y;
+
+      if (isSettled) return;
+      const { title: progress, gleam: light } = intro;
+      if (progress < 1) {
+        // A névoa abre do centro para as pontas enquanto a tinta assenta nas letras
+        displacement.setAttribute('scale', String(MAX_DISPLACEMENT * (1 - progress) ** 2));
+        const edge = progress * 135;
+        title.style.filter = `url(#${CSS.escape(filterId)})`;
+        title.style.maskImage = `radial-gradient(ellipse 60% 160% at 50% 50%, #000 ${edge - 45}%, transparent ${edge}%)`;
+        title.style.opacity = String(Math.min(1, progress * 1.6));
+      } else {
+        // Sem filtro nem máscara, o texto volta à nitidez total
+        title.style.filter = title.style.maskImage = title.style.opacity = '';
+      }
+      gleam.style.opacity = light > 0 && light < 1 ? '1' : '';
+      gleam.style.backgroundPosition = `${120 - 140 * light}% 0`;
+      if (progress >= 1 && light >= 1) {
+        isSettled = true;
+        gleam.style.opacity = gleam.style.backgroundPosition = '';
+      }
+    });
+  }, [scene, filterId]);
+
+  // De tempos em tempos, a luz de uma vela passa pelas letras
+  useEffect(() => {
+    if (isReduced) return;
+    let timer = 0;
+    let candle: Animation | undefined;
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (!document.hidden) {
+          const isLeftward = Math.random() < 0.35;
+          candle = gleamRef.current?.animate(
+            {
+              backgroundPosition: isLeftward ? ['-20% 0', '120% 0'] : ['120% 0', '-20% 0'],
+              opacity: [0, 0.85, 0.6, 0.8, 0],
+            },
+            { duration: 3000 + Math.random() * 1500, easing: 'ease-in-out' },
+          );
+        }
+        schedule();
+      }, CANDLE_MIN_MS + Math.random() * (CANDLE_MAX_MS - CANDLE_MIN_MS));
+    };
+    schedule();
+    return () => {
+      window.clearTimeout(timer);
+      candle?.cancel();
+    };
+  }, [isReduced]);
+
   return (
-    <h1 className="title-logo" aria-label="Tenebrisona">
-      {LETTERS.map((letter, index) => (
-        <span
-          key={index}
-          className="title-letter"
-          style={{ '--i': index } as CSSProperties}
-          aria-hidden="true"
-        >
-          <span className="title-glyph">{letter}</span>
-        </span>
-      ))}
+    <h1 ref={titleRef} className="title-logo" aria-label={TITLE}>
+      <svg className="title-filter" aria-hidden="true">
+        <filter id={filterId} x="-10%" y="-40%" width="120%" height="180%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.011 0.026" numOctaves="2" seed="7" />
+          <feDisplacementMap ref={displacementRef} in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </svg>
+      <span className="title-shadow" aria-hidden="true">{TITLE}</span>
+      <span className="title-ink" aria-hidden="true">{TITLE}</span>
+      <span ref={gleamRef} className="title-gleam" aria-hidden="true">{TITLE}</span>
     </h1>
   );
 }

@@ -3,6 +3,7 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, SessionLog } from './investigation.types.js'
+import type { AppSettings } from './settings.types.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
@@ -15,6 +16,10 @@ export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>
 
 export interface TenebrisonaAPI {
+  // Settings
+  getSettings: () => Promise<AppSettings>
+  updateSettings: (data: Partial<AppSettings>) => Promise<void>
+
   // Investigations
   /** Includes the archived ones. */
   getInvestigations: () => Promise<InvestigationSummary[]>

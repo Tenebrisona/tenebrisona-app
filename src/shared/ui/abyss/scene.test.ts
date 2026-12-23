@@ -1,0 +1,84 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { Scene } from './scene'
+
+let requests = new Map<number, (now: number) => void>()
+let nextId = 1
+let now = 0
+const listeners = new Set<unknown>()
+
+const target = {
+  addEventListener: (_type: string, listener: unknown) => listeners.add(listener),
+  removeEventListener: (_type: string, listener: unknown) => listeners.delete(listener)
+}
+
+/** Runs frames at 60 Hz until the scene rests or the time is over. */
+function play(seconds: number) {
+  for (let i = 0; i < seconds * 60; i++) {
+    now += 1000 / 60
+    const pending = [...requests.values()]
+    requests = new Map()
+    pending.forEach((callback) => callback(now))
+  }
+}
+
+function attach(scene: Scene, isReduced = false) {
+  const onIntroEnd = vi.fn()
+  return { onIntroEnd, detach: scene.attach({ isReduced, onIntroEnd, onFps: () => {} }) }
+}
+
+beforeEach(() => {
+  requests = new Map()
+  listeners.clear()
+  now = 1000
+  vi.stubGlobal('window', { ...target, innerWidth: 800, innerHeight: 600 })
+  vi.stubGlobal('document', { ...target, hidden: false, documentElement: target })
+  vi.stubGlobal('requestAnimationFrame', (callback: (now: number) => void) => {
+    requests.set(nextId, callback)
+    return nextId++
+  })
+  vi.stubGlobal('cancelAnimationFrame', (id: number) => requests.delete(id))
+})
+afterEach(() => vi.unstubAllGlobals())
+
+it('ends the opening once, after about three seconds', () => {
+  const { onIntroEnd } = attach(new Scene())
+  play(2.8)
+  expect(onIntroEnd).not.toHaveBeenCalled()
+  play(5)
+  expect(onIntroEnd).toHaveBeenCalledTimes(1)
+})
+
+it('hurries to the end when skipped, and has a short version', () => {
+  const skipped = new Scene()
+  const { onIntroEnd } = attach(skipped)
+  play(0.5)
+  skipped.skipIntro()
+  play(0.4)
+  expect(onIntroEnd).toHaveBeenCalledTimes(1)
+
+  const quick = attach(new Scene({ isQuick: true }))
+  play(0.8)
+  expect(quick.onIntroEnd).toHaveBeenCalledTimes(1)
+})
+
+it('shows the settled picture without any loop when motion is reduced', () => {
+  const scene = new Scene()
+  const { onIntroEnd } = attach(scene, true)
+  expect(onIntroEnd).toHaveBeenCalledTimes(1)
+  expect(scene.frame.intro).toMatchObject({ ink: 1, title: 1, dock: 1 })
+  expect(requests.size + listeners.size).toBe(0)
+})
+
+it('can switch between full and reduced while running, and cleans up', () => {
+  const scene = new Scene()
+  attach(scene).detach()
+  const reduced = attach(scene, true)
+  reduced.detach()
+  const full = attach(scene)
+  const flow = scene.frame.flow
+  play(1)
+  expect(scene.frame.flow).toBeGreaterThan(flow)
+  expect(full.onIntroEnd).not.toHaveBeenCalled()
+  full.detach()
+  expect(requests.size + listeners.size).toBe(0)
+})

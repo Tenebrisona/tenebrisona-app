@@ -10,6 +10,7 @@ import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
+import { registerSettingsHandlers } from './ipc/settings.ipc.js';
 import { registerSpotifyHandlers } from './ipc/spotify.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -43,12 +44,20 @@ function configureSession(): void {
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     autoHideMenuBar: true,
+    // Stays hidden until the first paint, so the opening never plays unseen or after a white flash
+    show: false,
+    backgroundColor: '#04090a',
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
     },
   });
+
+  const window = mainWindow;
+  window.once('ready-to-show', () => window.show());
+  // Without a page there is no first paint: show the window so the failure is visible
+  window.webContents.once('did-fail-load', () => window.show());
 
   mainWindow.on('closed', () => {
     mainWindow = null;
@@ -83,6 +92,7 @@ app.whenReady().then(() => {
   registerLibraryHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();
+  registerSettingsHandlers();
   registerSpotifyHandlers(() => mainWindow);
   handleAssetProtocol();
 

@@ -109,7 +109,7 @@
 .library-playhead {
   width: 2px;
   margin-left: -1px;
-  background: var(--color-lichen);
+  background: var(--color-lamp);
 }
 
 /* Start is grabbed at the top and end at the bottom, so both stay reachable when close. */

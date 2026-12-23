@@ -1,15 +1,19 @@
-import { useEffect, useState } from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'motion/react';
-import Balatro from './shared/ui/balatro/balatro.tsx';
+import { useEffect, useRef, useState } from 'react';
+import { motion, AnimatePresence, MotionConfig } from 'motion/react';
+import Abyss from './shared/ui/abyss/abyss.tsx';
+import { Scene } from './shared/ui/abyss/scene.ts';
+import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import Investigations from './features/investigations/index.tsx'; 
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
 import Library from './features/liber-azathoth/index.tsx';
+import Settings from './features/settings/index.tsx';
 import Soundboard from './features/soundboard/index.tsx';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
 import { useAudioStore } from './state/audio.store.ts';
+import { selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiMagnifyingGlass,
   GiSecretBook,
@@ -19,6 +23,16 @@ import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
 
+const MOODS: Record<string, Mood> = {
+  investigations: 'lantern',
+  library: 'depths',
+  settings: 'ember',
+};
+
+// A abertura completa toca uma vez por janela; recarregar a página usa a versão curta
+const INTRO_SEEN_KEY = 'intro-seen';
+const { setEngine, setFps } = useMotionStore.getState();
+
 function App() {
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
@@ -26,6 +40,45 @@ function App() {
   const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
   const setAssets = useAudioStore((s) => s.setAssets);
   const isAnythingPlaying = usePlayingIds().size > 0;
+
+  const isReduced = useMotionStore(selectIsReduced);
+  const [scene] = useState(() => new Scene({ isQuick: sessionStorage.getItem(INTRO_SEEN_KEY) !== null }));
+  const [isIntroPlaying, setIsIntroPlaying] = useState(!isReduced);
+  const consoleRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const detach = scene.attach({
+      isReduced,
+      onFps: setFps,
+      onIntroEnd: () => {
+        sessionStorage.setItem(INTRO_SEEN_KEY, '1');
+        setIsIntroPlaying(false);
+      },
+    });
+    return () => {
+      detach();
+      setFps(null);
+    };
+  }, [scene, isReduced]);
+
+  // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera
+  useEffect(() => {
+    if (!isIntroPlaying) return;
+    const node = consoleRef.current!;
+    const unsubscribe = scene.subscribe(({ intro }) => {
+      node.style.setProperty('--console-in', String(intro.dock));
+      intro.dockItems.forEach((value, i) => node.style.setProperty(`--console-item-${i}`, String(value)));
+    });
+    const skip = () => scene.skipIntro();
+    window.addEventListener('pointerdown', skip);
+    window.addEventListener('keydown', skip);
+    return () => {
+      unsubscribe();
+      window.removeEventListener('pointerdown', skip);
+      window.removeEventListener('keydown', skip);
+      node.removeAttribute('style');
+    };
+  }, [scene, isIntroPlaying]);
 
   useEffect(() => {
     window.api.getAllAssets().then(setAssets);
@@ -44,6 +97,7 @@ function App() {
     {
       id: 'investigations',
       icon: <GiMagnifyingGlass />,
+      iconEffect: 'lens' as const,
       label: 'Investigações',
       description: 'Campanhas e one-shots',
       onClick: () => setActiveModule('investigations'),
@@ -51,6 +105,7 @@ function App() {
     {
       id: 'library',
       icon: <GiSecretBook />,
+      iconEffect: 'clasp' as const,
       label: 'Liber Azathoth',
       description: 'Sua biblioteca de sons',
       onClick: () => setActiveModule('library'),
@@ -58,44 +113,48 @@ function App() {
     {
       id: 'settings',
       icon: <GiGearHammer />,
+      iconEffect: 'gear' as const,
       label: 'Configurações',
       description: 'Ajustes do aplicativo',
       onClick: () => setActiveModule('settings'),
     },
   ];
 
-  const reduceMotion = useReducedMotion() ?? false;
   const isMainMenu = activeModule === null;
 
+  // Nos módulos, a cor do fundo acompanha o que está aberto
+  const setHighlight = (id: string | null) => scene.setMood(MOODS[id ?? activeModule ?? ''] ?? 'calm');
+
+  useEffect(() => {
+    scene.setMood(MOODS[activeModule ?? ''] ?? 'calm');
+  }, [scene, activeModule]);
+
   return (
-    <div 
+    <MotionConfig reducedMotion={isReduced ? 'always' : 'never'}>
+    <div
       className="app"
       onClick={() => setActiveModule(null)} 
       // Sem isto, soltar um arquivo fora da biblioteca troca a página do app pelo arquivo
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => e.preventDefault()}
     >
-      <Balatro 
-        isRotate={false} 
-        mouseInteraction={false} 
-        pixelFilter={10000} 
-        color1="#0d1b1e" 
-        color2="#c0a080" 
-        color3="#2f4f4f"
-        spinSpeed={3}
-        isPaused={reduceMotion}
-      />
-      <div className="app-veil" />
+      <Abyss scene={scene} onEngineChange={setEngine} />
+      <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
       <AnimatePresence>
         {isMainMenu && (
           <motion.div
+            key="title"
             className="home-title"
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25 }}
+            // A primeira entrada é da abertura; nas voltas, o título emerge da névoa em meio segundo
+            initial={isIntroPlaying ? false : { opacity: 0, scale: 0.94, filter: 'blur(14px)' }}
+            animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+            exit={{ opacity: 0, scale: 0.9, filter: 'blur(14px)' }}
+            transition={{ duration: isReduced ? 0 : 0.55, ease: [0.3, 0, 0.2, 1] }}
           >
-            <TitleLogo />
+            <TitleLogo scene={scene} isReduced={isReduced} />
+            <div className="abyss-mist-front" />
           </motion.div>
         )}
       </AnimatePresence>
@@ -104,25 +163,11 @@ function App() {
       <AnimatePresence>
         {!isMainMenu && (
           <motion.div
-            initial={{ opacity: 0, y: 20, scale: 0.95 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 20, scale: 0.95 }}
-            transition={{ duration: reduceMotion ? 0 : 0.25, ease: 'easeOut' }}
-            style={{
-              position: 'absolute',
-              top: '1rem',
-              left: '2rem',
-              right: '2rem',
-              bottom: '5.25rem',
-              backgroundColor: 'rgba(26, 22, 20, 0.95)',
-              border: '2px solid #4a3b2c',
-              borderRadius: '8px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              boxShadow: '0 20px 40px rgba(0,0,0,0.8)',
-              zIndex: 10
-            }}
+            key="module"
+            className="module-frame"
+            initial={{ opacity: 0, y: 28, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: isReduced ? 0 : 0.45, delay: isReduced ? 0 : 0.18, ease: [0.2, 0.7, 0.2, 1] } }}
+            exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: isReduced ? 0 : 0.25, ease: 'easeIn' } }}
             onClick={(e) => e.stopPropagation()} 
           >
             <div className="module-panel">
@@ -136,12 +181,7 @@ function App() {
                 <Investigations />
               ))}
               {activeModule === 'library' && <Library />}
-              {activeModule === 'settings' && (
-                <>
-                  <h2>Configurações</h2>
-                  <p>Ainda não há ajustes nesta versão.</p>
-                </>
-              )}
+              {activeModule === 'settings' && <Settings />}
             </div>
           </motion.div>
         )}
@@ -161,12 +201,23 @@ function App() {
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
-      <div className={`app-console ${isMainMenu ? 'is-home' : 'is-module'}`}>
+      <div
+        ref={consoleRef}
+        className={`app-console ${isMainMenu ? 'is-home' : 'is-module'}`}
+        inert={isIntroPlaying}
+      >
         <div onClick={(e) => e.stopPropagation()}>
-          <KeeperConsole items={consoleItems} activeId={activeModule} />
+          <KeeperConsole
+            items={consoleItems}
+            activeId={activeModule}
+            isReduced={isReduced}
+            isSlack={isIntroPlaying}
+            onHighlight={setHighlight}
+          />
         </div>
       </div>
     </div>
+    </MotionConfig>
   )
 }
 

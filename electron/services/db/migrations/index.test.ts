@@ -36,3 +36,16 @@ it('adds tags without changing the existing assets', () => {
   expect(db.prepare('SELECT * FROM assets').all()).toEqual(before)
   expect(db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
 })
+
+it('repairs a database from a test build, where version 7 was the settings table', () => {
+  const db = new Database(':memory:')
+  runMigrations(db)
+  db.exec(`
+    DROP TABLE asset_tags;
+    DELETE FROM _migrations WHERE version > 7;
+    INSERT INTO settings (key, value) VALUES ('motion', 'full');
+  `)
+  runMigrations(db)
+  expect(db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
+  expect(db.prepare('SELECT * FROM settings').all()).toEqual([{ key: 'motion', value: 'full' }])
+})
