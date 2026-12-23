@@ -133,6 +133,26 @@
   margin-top: var(--space-1);
 }
 
+/* "Alt+1" ao lado partiria o nome no meio em um botão estreito: vai para a linha de baixo */
+.sfx-button[aria-keyshortcuts^='Alt+'] {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: center;
+  gap: 0;
+}
+
+.sfx-button[aria-keyshortcuts^='Alt+'] .sfx-title {
+  line-height: 1.05;
+  -webkit-line-clamp: 2;
+}
+
+.sfx-button[aria-keyshortcuts^='Alt+'] kbd {
+  justify-self: end;
+  margin: 0;
+  /* A fonte passa um pouco da linha justa, e a sobra contaria como texto fora do botão */
+  overflow: hidden;
+  line-height: 1;
+}
+
 /* Tocando agora: a cor do lampião, e a borda dobrada de tudo o que está ligado */
 .loop-button[aria-pressed='true'],
 .sfx-button.is-playing {

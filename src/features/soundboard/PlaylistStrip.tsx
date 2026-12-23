@@ -2,7 +2,8 @@ import { PiPlayFill, PiSkipForwardFill, PiStopFill } from 'react-icons/pi'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
-import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
+import { useShortcutsStore } from '../../state/shortcuts.store'
+import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
 
@@ -13,7 +14,9 @@ export default function PlaylistStrip() {
   const assets = useAudioStore((s) => s.assets)
   const playlists = usePlaylistsStore((s) => s.playlists)
   const { playback } = usePlaylistState()
-  useHotkeys({ [NEXT_HOTKEY.toLowerCase()]: () => PlaylistPlayer.next() })
+  const shortcuts = useShortcutsStore((s) => s.mode)
+  const nextKey = keyLabel(NEXT_HOTKEY, shortcuts)
+  useHotkeys({ [NEXT_HOTKEY.toLowerCase()]: () => PlaylistPlayer.next() }, shortcuts)
 
   const playable = playlists.map((playlist) => toPlayable(playlist, assets)).filter(({ tracks }) => tracks.length > 0)
   if (playable.length === 0) return <p className="hint">Nenhuma playlist. Crie no Preparo.</p>
@@ -38,12 +41,12 @@ export default function PlaylistStrip() {
         className="strip-next"
         aria-label="Próxima faixa"
         title="Próxima faixa"
-        aria-keyshortcuts={NEXT_HOTKEY}
+        aria-keyshortcuts={nextKey}
         disabled={!playback}
         onClick={() => PlaylistPlayer.next()}
       >
         <PiSkipForwardFill aria-hidden="true" />
-        <kbd aria-hidden="true">{NEXT_HOTKEY}</kbd>
+        {nextKey && <kbd aria-hidden="true">{nextKey}</kbd>}
       </button>
     </section>
   )
