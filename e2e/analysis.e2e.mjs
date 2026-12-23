@@ -43,7 +43,7 @@ function writeWav(path, samples) {
   writeFileSync(path, data)
 }
 
-const FILES = { Marcha: music(0, 90), Valsa: music(7, 92), Distante: music(6, 90), Chuva: hiss() }
+const FILES = { Marcha: music(0, 90), Valsa: music(7, 92), Distante: music(6, 90), Fuga: music(1, 172), Chuva: hiss() }
 
 let dir, vite, app
 const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `${name}.png`))
@@ -87,9 +87,10 @@ test('importing finds the tempo and the key, and invents nothing for noise', asy
   await importFiles(Object.keys(FILES))
 
   await waitForStatus('Chuva', 'Sem pulso nem tom claro')
-  await waitFor(async () => (await statusOf('Distante'))?.includes('Mi bemol menor'), 'the last music to be analysed', 30_000)
+  await waitFor(async () => (await statusOf('Distante'))?.includes('Mi bemol menor'), 'the slow music to be analysed', 30_000)
+  await waitFor(async () => (await statusOf('Fuga'))?.includes('Si bemol menor'), 'the fast music to be analysed', 30_000)
   await shot('library-analysis')
-  for (const [title, bpm, key] of [['Marcha', 90, 'Am'], ['Valsa', 92, 'Em'], ['Distante', 90, 'Ebm']]) {
+  for (const [title, bpm, key] of [['Marcha', 90, 'Am'], ['Valsa', 92, 'Em'], ['Distante', 90, 'Ebm'], ['Fuga', 172, 'Bbm']]) {
     const asset = await saved(title)
     assert.ok(Math.abs(asset.bpm - bpm) <= 0.5, `${title}: ${asset.bpm} BPM`)
     assert.equal(asset.key, key)
@@ -121,11 +122,11 @@ test('the Keeper corrects, clears and asks for the analysis again', async () => 
 })
 
 test('the library finds sounds, shows what fits with a music and says when a file repeats', async () => {
-  assert.deepEqual(await listed(), ['Chuva', 'Distante', 'Marcha', 'Valsa'])
+  assert.deepEqual(await listed(), ['Chuva', 'Distante', 'Fuga', 'Marcha', 'Valsa'])
   await app.fill('input[type=search]', 'VÁLSA')
   await waitFor(async () => (await listed()).join() === 'Valsa', 'the search')
   await app.press('Escape', 'Escape', 27)
-  await waitFor(async () => (await listed()).length === 4, 'Esc to clear the search and stay in the library')
+  await waitFor(async () => (await listed()).length === 5, 'Esc to clear the search and stay in the library')
   await app.click('Efeito', '.segments')
   await app.waitForText('Nenhum som encontrado')
   await app.click('Limpar busca e filtros')
@@ -134,13 +135,13 @@ test('the library finds sounds, shows what fits with a music and says when a fil
   await app.waitForText('Combinam com Marcha')
   assert.deepEqual(await listed(), ['Valsa'])
   await app.click('Voltar a todos os sons')
-  await waitFor(async () => (await listed()).length === 4, 'every sound again')
+  await waitFor(async () => (await listed()).length === 5, 'every sound again')
   assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Marcha')
 
   await app.click('ver músicas que combinam com Valsa')
   await app.waitForText('Combinam com Valsa')
   await app.press('Escape', 'Escape', 27)
-  await waitFor(async () => (await listed()).length === 4, 'Esc to go one step back')
+  await waitFor(async () => (await listed()).length === 5, 'Esc to go one step back')
 
   await importFiles(['Valsa'])
   await app.waitForText('Já na biblioteca, nada mudou: Valsa')
@@ -148,7 +149,7 @@ test('the library finds sounds, shows what fits with a music and says when a fil
   await waitFor(() => app.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Editar Valsa'), 'the focus on the repeated sound')
   await app.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)))
   assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Valsa')
-  assert.equal((await listed()).length, 4)
+  assert.equal((await listed()).length, 5)
 })
 
 test('the type changes only when saved, and leaving with changes asks first', async () => {
