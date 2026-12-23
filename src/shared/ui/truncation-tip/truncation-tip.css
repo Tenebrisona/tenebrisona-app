@@ -1,0 +1,18 @@
+.truncation-tip-area {
+  display: contents;
+}
+
+.truncation-tip {
+  position: fixed;
+  inset: auto;
+  max-width: 18rem;
+  margin: 2px 0 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+  box-shadow: var(--shadow-raised);
+  color: var(--color-bone-bright);
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

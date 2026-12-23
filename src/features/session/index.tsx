@@ -5,6 +5,7 @@ import { useInvestigatorsStore } from '../../state/investigators.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import type { Investigation } from '../../shared/types/investigation.types'
+import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
 import { useSessionLogStore } from '../investigations/session-log.store'
@@ -89,7 +90,9 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
 function LiveView({ notices }: { notices: Notice[] }) {
   return (
     <div className="session-live">
-      <SanityRail />
+      <TruncationTip selector=".sanity-name">
+        <SanityRail />
+      </TruncationTip>
       <Soundboard mode="live" notices={notices} />
       <div className="session-tension">
         <MythosMeter mode="live" />
