@@ -1,0 +1,65 @@
+.app {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--color-ink);
+}
+
+/* Escurece as bordas e a faixa do título, para o texto não disputar com o fundo */
+.app-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 62% 34% at 50% 43%, rgba(6, 15, 17, 0.72), transparent),
+    radial-gradient(ellipse 85% 85% at 50% 45%, transparent 35%, rgba(6, 15, 17, 0.85));
+  pointer-events: none;
+}
+
+.home-title {
+  position: absolute;
+  inset: 0 0 16vh;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.app-console {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+  animation: console-rise 700ms 500ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+}
+
+.app-console > * {
+  pointer-events: auto;
+}
+
+.app-console.is-home {
+  /* O mínimo deixa livre o canto do botão "Parar tudo" */
+  padding-bottom: clamp(4.5rem, 11vh, 7rem);
+}
+
+.app-console.is-module {
+  padding-bottom: 0.75rem;
+}
+
+@keyframes console-rise {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-console {
+    animation: none;
+  }
+}
