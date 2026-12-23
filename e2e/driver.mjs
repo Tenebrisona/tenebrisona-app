@@ -146,6 +146,12 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
 
   /** Where a control is once it stops moving: a panel that is still opening takes its buttons along. */
   const locateStill = async (name, within) => {
+    // The panel stays still for a moment before it slides in, so its opacity is what tells
+    const hasArrived = await evaluate(() => {
+      const frame = document.querySelector('.module-frame')
+      return !frame || getComputedStyle(frame).opacity === '1'
+    })
+    if (!hasArrived) return null
     const before = await locate(name, within)
     await sleep(50)
     const after = await locate(name, within)
