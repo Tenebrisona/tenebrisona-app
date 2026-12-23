@@ -45,12 +45,8 @@ before(async () => {
     for (const title of loops) await add(title, title === 'Violoncelo' ? 'music' : 'ambience')
     for (const title of effects) await add(title, 'sfx')
     await window.api.createInvestigation({ title: 'As Máscaras de Nyarlathotep', type: 'campaign', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS)
-  await sleep(2500)
-  // On a busy computer the opening takes longer, and a click only hurries it
-  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
+  await app.reload()
   // Every stream that the page opens, to count the live ones
   await app.evaluate(() => {
     window.streams = []

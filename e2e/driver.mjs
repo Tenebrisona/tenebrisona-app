@@ -11,6 +11,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const root = join(import.meta.dirname, '..')
 const electronPath = createRequire(import.meta.url)('electron')
+/** The page opens in 3 s on a free computer, but more than 20 s was measured with every core busy. */
+const OPEN_TIMEOUT = 45_000
+/** What the app does to close takes less than 1 s, even on a busy computer. */
+const CLOSE_TIMEOUT = 8000
+/** Then Chromium ends its processes: 0.5 s on a free computer, more than 40 s measured on a busy one. */
+const EXIT_TIMEOUT = 60_000
 const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
@@ -34,12 +40,26 @@ export async function startVite() {
   return server
 }
 
+/** Fails when the promise takes too long, even if it never settles, as with a frozen page. */
+async function within(ms, message, promise) {
+  let timer
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+  })
+  try {
+    return await Promise.race([promise, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function waitFor(check, message, timeout = 10_000) {
   const deadline = Date.now() + timeout
   let last
   while (Date.now() < deadline) {
     try {
-      const value = await check()
+      // At least 1 s, or the last try would blame a page that is only a little slow
+      const value = await within(Math.max(deadline - Date.now(), 1000), 'no answer', check())
       if (value) return value
     } catch (error) {
       last = error
@@ -49,15 +69,29 @@ export async function waitFor(check, message, timeout = 10_000) {
   throw new Error(`Timed out: ${message}`, { cause: last })
 }
 
-export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
-  const child = spawn(
+export async function launchApp(dataDir, options) {
+  const child = spawnApp(dataDir)
+  try {
+    return await within(90_000, 'The app did not open in 90 s', connect(child, options))
+  } catch (error) {
+    // Nobody else knows this process: alive, it would keep the test run from ever ending
+    kill(child)
+    throw error
+  }
+}
+
+function spawnApp(dataDir) {
+  return spawn(
     electronPath,
     [root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
-      // Another window over the app must not slow its timers
-      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
+      // Another window over the app must not stop its frames; the app itself keeps its timers on time
+      '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
     { cwd: root, env: { ...process.env, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] }
   )
+}
+
+async function connect(child, { width = 1280, height = 720 } = {}) {
   const output = []
   const exited = new Promise((resolve) => child.once('exit', resolve))
   const failsIfClosed = exited.then(() => {
@@ -88,13 +122,25 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   /** Errors and warnings of the page. */
   const problems = []
   let lastId = 0
+  /** Why the page can no longer answer. Chromium never replies to the calls of a page that crashed or closed. */
+  let lost = null
+  const lose = (reason) => {
+    lost ??= reason
+    for (const { method, reject } of calls.values()) reject(new Error(`${lost} during ${method}`))
+    calls.clear()
+  }
+  const closed = new Promise((resolve) => socket.addEventListener('close', resolve, { once: true }))
+  closed.then(() => lose('The connection to the app closed'))
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data)
     if (id) {
+      if (!calls.has(id)) return
       const { resolve, reject } = calls.get(id)
       calls.delete(id)
       if (error) reject(new Error(error.message))
       else resolve(result)
+    } else if (method === 'Inspector.targetCrashed') {
+      lose('The page crashed')
     } else if (method === 'Runtime.exceptionThrown') {
       problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
     } else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) {
@@ -103,8 +149,9 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   })
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (lost) return reject(new Error(`${lost} before ${method}`))
       const id = ++lastId
-      calls.set(id, { resolve, reject })
+      calls.set(id, { method, resolve, reject })
       socket.send(JSON.stringify({ id, method, params }))
     })
 
@@ -119,10 +166,14 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
     return result.value
   }
 
+  await send('Inspector.enable')
   await send('Runtime.enable')
   await send('Page.enable')
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', 20_000)
+  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', OPEN_TIMEOUT)
+    .catch((error) => {
+      throw new Error([error.message, ...problems, ...output].join('\n'), { cause: error.cause })
+    })
 
   /** Finds a visible control by its accessible name, inside an optional container. */
   const locate = (name, within = 'body') =>
@@ -132,8 +183,11 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
       const label = (node) => (node.getAttribute('aria-label') ?? node.textContent).replace(/\s+/g, ' ').trim()
       const all = [...(scope?.querySelectorAll('button, a, [role=slider], input, select') ?? [])]
       const node = all.find((item) => label(item) === name) ?? all.find((item) => label(item).includes(name))
-      if (!node || node.disabled) return null
+      // During the opening the console is inert, and a click on it is lost
+      if (!node || node.disabled || node.closest('[inert]')) return null
       node.scrollIntoView({ block: 'center' })
+      window.isClickOnTarget = false
+      node.addEventListener('click', () => (window.isClickOnTarget = true), { once: true, capture: true })
       const { x, y, width, height } = node.getBoundingClientRect()
       return width > 0 ? { x: x + width / 2, y: y + height / 2 } : null
     }, name, within)
@@ -158,12 +212,31 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
     return before && after && Math.hypot(before.x - after.x, before.y - after.y) < 1 ? after : null
   }
 
+  /** Opens the page again without the opening, and waits until it can be used. */
+  const reload = async () => {
+    const before = await evaluate(() => {
+      sessionStorage.setItem('intro-seen', '1')
+      return performance.timeOrigin
+    })
+    await send('Page.reload')
+    await waitFor(() => evaluate((before) =>
+      performance.timeOrigin !== before && document.querySelector('.app-console:not([inert])') !== null, before),
+    'the interface to load again', OPEN_TIMEOUT)
+  }
+
   const app = {
+    reload,
     evaluate, send, problems, output,
     waitForText: (text, timeout) =>
       waitFor(() => evaluate((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), text), `text "${text}"`, timeout),
     clickAt,
-    click: async (name, within) => clickAt(await waitFor(() => locateStill(name, within), `control "${name}"`)),
+    /** Content that loads late can move the control before the button is released: a click that misses is tried again. */
+    click: (name, within) => waitFor(async () => {
+      const point = await locateStill(name, within)
+      if (!point) return false
+      await clickAt(point)
+      return evaluate(() => window.isClickOnTarget)
+    }, `control "${name}"`),
     press: async (key, code = key, keyCode = 0) => {
       // Without its text, Enter does not click the focused button
       const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined
@@ -185,14 +258,22 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
       const { data } = await send('Page.captureScreenshot', { format: 'png' })
       writeFileSync(path, Buffer.from(data, 'base64'))
     },
-    /** Closes the window the way a user does, so the app can save. */
+    /** Closes the window the way a user does, so the app can save. Page.close would skip that. */
+    closeWindow: async () => {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid)])
+      else child.kill('SIGTERM')
+      await within(CLOSE_TIMEOUT, 'The window did not close', closed)
+    },
     close: async () => {
-      send('Page.close').catch(() => {})
-      const isClosed = await Promise.race([exited.then(() => true), sleep(8000, false)])
-      socket.close()
-      if (!isClosed) {
+      try {
+        await app.closeWindow()
+        const closedAt = Date.now()
+        await within(EXIT_TIMEOUT, 'The window closed, but the app is still running', exited)
+        const seconds = (Date.now() - closedAt) / 1000
+        if (seconds > 5) console.warn(`The window closed, but the app took ${seconds.toFixed(1)} s more to end`)
+      } catch (error) {
         kill(child)
-        throw new Error('The app did not close')
+        throw error
       }
     },
     kill: () => {
