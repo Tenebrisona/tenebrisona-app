@@ -16,7 +16,7 @@ import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
 import PlaylistStrip from './PlaylistStrip'
 import SceneStrip from './SceneStrip'
-import { useScenePlayer } from './scene-player'
+import { useSceneError } from './scene-player'
 import DeckTabs from './DeckTabs'
 import type { DeckId } from './DeckTabs'
 import Notices from './Notices'
@@ -52,7 +52,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const scenesStatus = useScenesStore((s) => s.status)
   const hasScenes = useScenesStore((s) => s.scenes.length > 0)
   const hasPlaylists = usePlaylistsStore((s) => s.playlists.length > 0)
-  const sceneError = useScenePlayer((s) => s.error)
+  const sceneError = useSceneError()
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)

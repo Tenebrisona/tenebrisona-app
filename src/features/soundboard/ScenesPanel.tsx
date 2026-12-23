@@ -6,7 +6,7 @@ import type { Scene } from '../../shared/types/investigation.types'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import SceneFormModal from './SceneFormModal'
 import { describeStep, formatSeconds } from './scene-form'
-import { cancelScene, toggleScene, useScenePlayer } from './scene-player'
+import { cancelScene, toggleScene, useSceneError, useScenePlayer } from './scene-player'
 import './decks.css'
 
 type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; scene: Scene }
@@ -16,7 +16,7 @@ export default function ScenesPanel() {
   const { investigationId, status, scenes, load, add, update, remove } = useScenesStore()
   const assets = useAudioStore((s) => s.assets)
   const running = useScenePlayer((s) => s.running)
-  const error = useScenePlayer((s) => s.error)
+  const error = useSceneError()
   const [modal, setModal] = useState<OpenModal | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const close = () => setModal(null)
