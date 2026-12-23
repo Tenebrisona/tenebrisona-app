@@ -2,16 +2,17 @@ import { AudioEngine } from './AudioEngine'
 import { DuckingController } from './DuckingController'
 import { AssetPreview } from './AssetPreview'
 import { busFor, startSource } from './AssetSource'
+import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
+import { assertEffectLength } from './effect-limit'
 import { rampTo } from './ramp'
+import { assetUrl } from '../shared/local-audio'
 import { isTrimmed, resolveTrim } from '../shared/trim'
-import type { Trim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
 const FADE_IN = 0.5
 const FADE_OUT = 0.8
 const STOP_FADE = 0.03 // short enough to feel immediate, long enough not to click
-const MAX_CACHED_SECONDS = 30
 
 interface Loop {
   asset: Asset
@@ -28,11 +29,6 @@ interface OneShot {
   gain: GainNode
 }
 
-interface CachedClip {
-  trim: Trim
-  buffer: AudioBuffer
-}
-
 export type PlayingIds = ReadonlySet<number>
 
 /**
@@ -40,14 +36,15 @@ export type PlayingIds = ReadonlySet<number>
  *
  * Music and ambience loop on the ambientBus. They are streamed, because decoding
  * a one-hour track would take over 1 GB of memory, unless they are cut and short
- * enough to loop from memory. Effects and voice lines are decoded once, so they
- * fire without delay, and duck the ambientBus.
+ * enough to loop from memory. Effects and voice lines are decoded ahead and kept
+ * in a ClipCache, so they fire without delay, and duck the ambientBus.
  */
 class AssetPlayerClass {
   private static instance: AssetPlayerClass
   private loops = new Map<number, Loop>()
   private oneShots = new Set<OneShot>()
-  private clips = new Map<number, CachedClip>()
+  private clips = new ClipCache()
+  private preloading: AbortController | null = null
   private listeners = new Set<() => void>()
   private playingIds: PlayingIds = new Set()
   /** Effects still loading; a cancelled one never plays. */
@@ -96,6 +93,31 @@ class AssetPlayerClass {
     this.retireLoop(loop)
     if (loop.replaces) this.retireLoop(loop.replaces)
     this.notify()
+  }
+
+  /** Decodes effects ahead, one at a time, until the cache is full. A new call replaces the last one. */
+  async preload(assets: Asset[]): Promise<void> {
+    this.preloading?.abort()
+    const preloading = new AbortController()
+    this.preloading = preloading
+    for (const asset of assets) {
+      if (preloading.signal.aborted) return
+      if (this.clips.get(asset.id, asset)) continue
+      try {
+        const buffer = await this.decodeClip(asset)
+        if (preloading.signal.aborted) return
+        if (!this.clips.hasRoomFor(buffer)) return
+        this.clips.set(asset.id, asset, buffer)
+      } catch (error) {
+        // Firing it shows the problem to the user
+        console.warn(`[AssetPlayer] could not preload asset ${asset.id}`, error)
+      }
+    }
+  }
+
+  cancelPreload(): void {
+    this.preloading?.abort()
+    this.preloading = null
   }
 
   /** Fires an effect. Returns false if it was stopped while it loaded. */
@@ -171,15 +193,18 @@ class AssetPlayerClass {
   }
 
   private async loadClip(asset: Asset): Promise<AudioBuffer> {
-    const { id, start_ms, end_ms } = asset
-    const cached = this.clips.get(id)
-    if (cached && cached.trim.start_ms === start_ms && cached.trim.end_ms === end_ms) return cached.buffer
-    const file = await AudioEngine.decodeAsset(id)
-    const buffer = isTrimmed(asset)
-      ? clipBuffer(AudioEngine.ctx, file, resolveTrim(asset, file.duration), 'oneshot')
-      : file
-    if (buffer.duration <= MAX_CACHED_SECONDS) this.clips.set(id, { trim: { start_ms, end_ms }, buffer })
+    const cached = this.clips.get(asset.id, asset)
+    if (cached) return cached
+    const buffer = await this.decodeClip(asset)
+    this.clips.set(asset.id, asset, buffer)
     return buffer
+  }
+
+  private async decodeClip(asset: Asset): Promise<AudioBuffer> {
+    // The library checks this too, but the file may have been replaced, or imported before the limit
+    await assertEffectLength(assetUrl(asset.id))
+    const file = await AudioEngine.decodeAsset(asset.id)
+    return isTrimmed(asset) ? clipBuffer(AudioEngine.ctx, file, resolveTrim(asset, file.duration), 'oneshot') : file
   }
 
   private async launchLoop(asset: Asset, replaces?: Loop): Promise<boolean> {
