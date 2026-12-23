@@ -1,3 +1,4 @@
+import type { MusicalKey } from '../harmony.js'
 import type { Mind } from './sanity.types.js'
 
 export const TITLE_MAX_LENGTH = 200
@@ -52,8 +53,9 @@ export interface Asset {
   /** Cut points; a null end means the end of the file. */
   start_ms: number
   end_ms: number | null
+  /** Null when unknown or when the sound has no clear pulse; the same for the key. */
   bpm: number | null
-  key: string | null
+  key: MusicalKey | null
   tags: string[]
 }
 

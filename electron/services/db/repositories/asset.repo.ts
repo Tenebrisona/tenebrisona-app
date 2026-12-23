@@ -50,6 +50,8 @@ export const AssetRepo = {
       if (data.start_ms !== undefined) {
         db.prepare('UPDATE assets SET start_ms = ?, end_ms = ? WHERE id = ?').run(data.start_ms, data.end_ms, id)
       }
+      if (data.bpm !== undefined) db.prepare('UPDATE assets SET bpm = ? WHERE id = ?').run(data.bpm, id)
+      if (data.key !== undefined) db.prepare('UPDATE assets SET key = ? WHERE id = ?').run(data.key, id)
       if (data.tags) {
         db.prepare('DELETE FROM asset_tags WHERE asset_id = ?').run(id)
         const insert = db.prepare('INSERT INTO asset_tags (asset_id, tag) VALUES (?, ?)')
