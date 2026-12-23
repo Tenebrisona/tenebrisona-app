@@ -47,6 +47,18 @@ const api: TenebrisonaAPI = {
     ipcRenderer.on('spotify:token', (_event, token: string) => cb(token))
   },
 
+  // --- Lifecycle ---
+  onBeforeClose: (save) => {
+    const listener = () => {
+      save().then(
+        (isSaved) => ipcRenderer.send('app:closeReady', isSaved),
+        () => ipcRenderer.send('app:closeReady', false)
+      )
+    }
+    ipcRenderer.on('app:beforeClose', listener)
+    return () => ipcRenderer.off('app:beforeClose', listener)
+  },
+
   // --- Session Log ---
   logEvent: (batch) => ipcRenderer.invoke('session:log', batch),
   getSessionLog: (investigationId) =>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useInvestigationStore } from './investigation.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
+import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import type { InvestigationInput } from '../../shared/types/ipc'
 import { filterInvestigations } from './investigation-list'
@@ -78,6 +79,7 @@ export default function Investigations() {
 
   const remove = async (id: number) => {
     await window.api.deleteInvestigation(id)
+    useSessionLogStore.getState().forget(id)
     removeInvestigation(id)
   }
 

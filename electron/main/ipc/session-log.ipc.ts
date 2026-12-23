@@ -7,6 +7,16 @@ import { asId, asOneOf, asRecord, asText } from './validate.js'
 const MAX_BATCH = 500
 const MAX_PAYLOAD_LENGTH = 10_000
 
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
+
+/** Returns the time as SQLite writes it, with milliseconds: `YYYY-MM-DD HH:MM:SS.SSS`. */
+function asSqliteDate(value: unknown, name: string): string {
+  if (typeof value !== 'string' || !ISO_DATE.test(value) || Number.isNaN(Date.parse(value))) {
+    throw new TypeError(`${name} must be a UTC date in ISO 8601`)
+  }
+  return value.slice(0, -1).replace('T', ' ')
+}
+
 export function parseSessionLogBatch(value: unknown): SessionLogInput[] {
   if (!Array.isArray(value) || value.length > MAX_BATCH) {
     throw new TypeError(`batch must be a list with up to ${MAX_BATCH} events`)
@@ -16,7 +26,8 @@ export function parseSessionLogBatch(value: unknown): SessionLogInput[] {
     return {
       investigation_id: asId(data.investigation_id, 'investigation_id'),
       event_type: asOneOf(data.event_type, 'event_type', SESSION_EVENT_TYPES),
-      payload_json: data.payload_json === null ? null : asText(data.payload_json, 'payload_json', MAX_PAYLOAD_LENGTH)
+      payload_json: data.payload_json === null ? null : asText(data.payload_json, 'payload_json', MAX_PAYLOAD_LENGTH),
+      timestamp: asSqliteDate(data.timestamp, 'timestamp')
     }
   })
 }

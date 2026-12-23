@@ -89,8 +89,8 @@ describe('investigation channels', () => {
     add(31, 'insane')
     add(0, 'dead')
     invoke('session:log', [
-      { investigation_id: id, event_type: 'session_start', payload_json: null },
-      { investigation_id: id, event_type: 'session_end', payload_json: null }
+      { investigation_id: id, event_type: 'session_start', payload_json: null, timestamp: '2026-12-22T20:00:00.000Z' },
+      { investigation_id: id, event_type: 'session_end', payload_json: null, timestamp: '2026-12-22T20:00:00.000Z' }
     ])
     expect(getAll()).toMatchObject([
       { investigator_count: 3, insane_count: 1, dead_count: 1, average_sanity: 46, lowest_sanity: 31, event_count: 2 }
@@ -103,7 +103,7 @@ describe('investigation channels', () => {
     invoke('investigator:upsert', {
       investigation_id: id, player_name: 'J', character_name: 'P', sanity: 50, status: 'alive'
     })
-    invoke('session:log', [{ investigation_id: id, event_type: 'session_start', payload_json: null }])
+    invoke('session:log', [{ investigation_id: id, event_type: 'session_start', payload_json: null, timestamp: '2026-12-22T20:00:00.000Z' }])
     invoke('investigation:delete', id)
     expect(getAll().map((item) => item.id)).toEqual([kept.id])
     expect(invoke('investigator:getByInvestigation', id)).toEqual([])

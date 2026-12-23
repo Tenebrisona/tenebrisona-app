@@ -13,7 +13,8 @@ export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tag
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
 export type PlaylistInput = Omit<Playlist, 'id'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
-export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>
+/** `timestamp` is when the event happened, in ISO 8601 (UTC). */
+export type SessionLogInput = Omit<SessionLog, 'id'>
 
 export interface TenebrisonaAPI {
   // Settings
@@ -55,6 +56,10 @@ export interface TenebrisonaAPI {
   loginSpotify: () => Promise<void>
   searchSpotify: (query: string) => Promise<unknown>
   onSpotifyToken: (cb: (token: string) => void) => void
+
+  // Lifecycle
+  /** Runs `save` before the window closes. False means that something was not saved. */
+  onBeforeClose: (save: () => Promise<boolean>) => () => void
 
   // Session Log
   logEvent: (batch: SessionLogInput[]) => Promise<void>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
+import { useSessionLogStore } from '../investigations/session-log.store'
 import { useSessionLog } from '../investigations/useSessionLog'
 import type { Asset } from '../../shared/types/investigation.types'
 import { filterByTag, tagFilters } from './tag-filter'
@@ -18,6 +19,7 @@ export default function Soundboard() {
   const assets = useAudioStore((s) => s.assets)
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
+  const saveError = useSessionLogStore((s) => s.saveError)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
@@ -73,6 +75,7 @@ export default function Soundboard() {
   return (
     <div className="feature-soundboard">
       {error && <p className="soundboard-error" role="alert">{error}</p>}
+      {saveError && <p className="soundboard-error" role="alert">{saveError}</p>}
       {assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
       <div className="soundboard-columns">
         <section className="soundboard-loops" aria-label="Loops">

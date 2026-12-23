@@ -1,52 +1,79 @@
 import { create } from 'zustand'
-import type { SessionLog, SessionEventType } from '../../shared/types/investigation.types'
+import type { SessionLogInput } from '../../shared/types/ipc'
+import type { SessionEventType } from '../../shared/types/investigation.types'
 
 const BATCH_SIZE = 10
+/** The main process refuses larger batches. */
+const MAX_BATCH = 200
+const RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
 
 interface SessionLogState {
-  entries: SessionLog[]
-  pendingBatch: Omit<SessionLog, 'id' | 'timestamp'>[]
+  /** Events not yet confirmed by the database, oldest first. */
+  pending: SessionLogInput[]
+  /** Set while the last attempt to save failed; the events stay in `pending`. */
+  saveError: string | null
 
   addEntry: (investigationId: number, eventType: SessionEventType, payload?: object) => void
-  setEntries: (entries: SessionLog[]) => void
-  flushBatch: () => Omit<SessionLog, 'id' | 'timestamp'>[]
-  clearPending: () => void
+  /** Saves every pending event. Resolves to false if some could not be saved. */
+  flush: () => Promise<boolean>
+  /** Drops the events of a deleted investigation: the database refuses them, and they would block the others. */
+  forget: (investigationId: number) => void
 }
 
-export const useSessionLogStore = create<SessionLogState>((set, get) => ({
-  entries: [],
-  pendingBatch: [],
+let inFlight: Promise<boolean> | null = null
+let retryTimer: ReturnType<typeof setTimeout> | null = null
+let failures = 0
 
-  addEntry: (investigationId, eventType, payload) => {
-    const entry: Omit<SessionLog, 'id' | 'timestamp'> = {
-      investigation_id: investigationId,
-      event_type: eventType,
-      payload_json: payload ? JSON.stringify(payload) : null
+export const useSessionLogStore = create<SessionLogState>((set, get) => {
+  const savePending = async (): Promise<boolean> => {
+    while (get().pending.length > 0) {
+      const batch = get().pending.slice(0, MAX_BATCH)
+      try {
+        await window.api.logEvent(batch)
+      } catch (cause) {
+        console.error('[SessionLog] could not save events', cause)
+        const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]
+        failures++
+        set({ saveError: 'Os últimos eventos da sessão ainda não foram salvos. O app vai tentar de novo.' })
+        retryTimer = setTimeout(() => void get().flush(), delay)
+        return false
+      }
+      // Other events may have been added or forgotten during the await
+      set((state) => ({ pending: state.pending.filter((entry) => !batch.includes(entry)) }))
     }
+    failures = 0
+    set({ saveError: null })
+    return true
+  }
 
-    set((state) => {
-      const optimistic: SessionLog = {
-        ...entry,
-        id: Date.now(), // temporary client-side id
+  return {
+    pending: [],
+    saveError: null,
+
+    addEntry: (investigationId, eventType, payload) => {
+      const entry: SessionLogInput = {
+        investigation_id: investigationId,
+        event_type: eventType,
+        payload_json: payload ? JSON.stringify(payload) : null,
+        // Taken here: events wait in memory before they are saved
         timestamp: new Date().toISOString()
       }
-      return {
-        entries: [...state.entries, optimistic],
-        pendingBatch: [...state.pendingBatch, entry]
-      }
-    })
+      set((state) => ({ pending: [...state.pending, entry] }))
+      // While a save keeps failing, the retry timer sets the pace
+      if (get().pending.length >= BATCH_SIZE && retryTimer === null) void get().flush()
+    },
 
-    // Auto-flush when batch is full
-    if (get().pendingBatch.length >= BATCH_SIZE) {
-      const batch = get().flushBatch()
-      window.api.logEvent(batch)
-      get().clearPending()
+    forget: (investigationId) =>
+      set((state) => ({ pending: state.pending.filter((entry) => entry.investigation_id !== investigationId) })),
+
+    flush: () => {
+      if (inFlight) return inFlight
+      if (retryTimer !== null) clearTimeout(retryTimer)
+      retryTimer = null
+      inFlight = savePending().finally(() => {
+        inFlight = null
+      })
+      return inFlight
     }
-  },
-
-  setEntries: (entries) => set({ entries }),
-
-  flushBatch: () => get().pendingBatch,
-
-  clearPending: () => set({ pendingBatch: [] })
-}))
+  }
+})
