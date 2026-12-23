@@ -1,10 +1,16 @@
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { createDataDir, launchApp, removeDir, startVite, writeTone } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
 let dir, vite, app
 const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `${name}.png`))
+
+/** Until then, a click only hurries the opening. A busy computer takes its time. */
+const openingIsOver = () => waitFor(() => app.evaluate(() => {
+  const menu = document.querySelector('.app-console')
+  return !window.isOldPage && menu !== null && !menu.inert
+}), 'the opening to end', 30_000)
 
 before(async () => {
   dir = createDataDir()
@@ -14,11 +20,14 @@ before(async () => {
   await app.evaluate(async (dir) => {
     await window.api.importAsset({ title: 'Chuva', type: 'ambience', file_path: `${dir}/Chuva.wav` })
     await window.api.importAsset({ title: 'Tiro', type: 'sfx', file_path: `${dir}/Tiro.wav` })
+    // The choice of the system must not change what is drawn
+    await window.api.updateSettings({ motion: 'full' })
     await window.api.createInvestigation({ title: 'A Assombração', type: 'oneshot', notes: '' })
     sessionStorage.setItem('intro-seen', '1')
+    window.isOldPage = true
     location.reload()
   }, dir.replaceAll('\\', '/'))
-  await new Promise((resolve) => setTimeout(resolve, 2500))
+  await openingIsOver()
 })
 after(async () => {
   await app?.kill()
@@ -38,42 +47,161 @@ test('a click outside or Esc does not leave an open investigation', async () => 
   await shot('soundboard')
 })
 
-test('the background stops drawing under a module', async () => {
-  const framesIn = () => app.evaluate(async () => {
-    const canvas = document.querySelector('.abyss canvas')
-    const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl')
-    if (!context) return null
-    let frames = 0
-    const { drawArrays } = context
-    context.drawArrays = (...args) => { frames++; drawArrays.apply(context, args) }
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    context.drawArrays = drawArrays
-    return frames
-  })
-  await new Promise((resolve) => setTimeout(resolve, 1500))
-  const covered = await framesIn()
+/** Everything the background draws in half a second: the fluid or its 2D stand-in, and the dust. */
+const drawings = () => app.evaluate(async () => {
+  const count = { webgl: 0, canvas2d: 0 }
+  const { drawArrays } = WebGL2RenderingContext.prototype
+  const { clearRect, fillRect } = CanvasRenderingContext2D.prototype
+  WebGL2RenderingContext.prototype.drawArrays = function (...args) { count.webgl++; return drawArrays.apply(this, args) }
+  CanvasRenderingContext2D.prototype.clearRect = function (...args) { count.canvas2d++; return clearRect.apply(this, args) }
+  CanvasRenderingContext2D.prototype.fillRect = function (...args) { count.canvas2d++; return fillRect.apply(this, args) }
+  await new Promise((resolve) => setTimeout(resolve, 500))
+  WebGL2RenderingContext.prototype.drawArrays = drawArrays
+  Object.assign(CanvasRenderingContext2D.prototype, { clearRect, fillRect })
+  return count
+})
+const hasWebgl = () => app.evaluate(() => document.querySelector('.abyss canvas').getContext('webgl2') !== null)
+const focused = () => app.evaluate(() => document.activeElement.id || document.activeElement.tagName)
+const isFocused = (expected) => waitFor(async () => (await focused()) === expected, `the focus on ${expected}`)
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+test('the background stops drawing under every module, and goes on in the menu', async (t) => {
   await app.click('Menu principal')
-  await new Promise((resolve) => setTimeout(resolve, 800))
-  const visible = await framesIn()
-  console.log(`  frames in 500 ms: ${covered} covered, ${visible} visible`)
-  if (covered !== null) {
-    assert.equal(covered, 0)
-    const isReduced = await app.evaluate(() => document.documentElement.dataset.motion === 'reduced')
-    if (!isReduced) assert.ok(visible > 5)
+  if (!(await hasWebgl())) return t.skip('no WebGL on this computer')
+  for (const name of ['Investigações', 'Liber Azathoth', 'Configurações']) {
+    await pause(800)
+    const visible = await drawings()
+    await app.click(name)
+    await pause(1500)
+    const covered = await drawings()
+    console.log(`  ${name}: ${visible.webgl} WebGL drawings in 500 ms in the menu, ${covered.webgl} under the module`)
+    assert.ok(visible.webgl > 5)
+    assert.deepEqual(covered, { webgl: 0, canvas2d: 0 })
+    if (name !== 'Investigações') await app.press('Escape', 'Escape', 27)
+    else await app.click('Menu principal')
   }
+})
+
+test('settings show the last measure of the background and that it is paused', async (t) => {
+  if (!(await hasWebgl())) return t.skip('no WebGL on this computer')
+  await pause(2200)
+  await app.click('Configurações')
+  await app.waitForText('WebGL ativo')
+  await app.waitForText('Em pausa enquanto um módulo está aberto. Última medida no menu:')
+  await shot('settings')
+})
+
+test('a lost WebGL context gives way to the 2D background, under a module and in the menu, and comes back', async (t) => {
+  if (!(await hasWebgl())) return t.skip('no WebGL on this computer')
+  const lose = () => app.evaluate(() => {
+    const context = document.querySelector('.abyss canvas').getContext('webgl2')
+    window.lostContext = context.getExtension('WEBGL_lose_context')
+    window.lostContext.loseContext()
+  })
+  const restore = () => app.evaluate(() => window.lostContext.restoreContext())
+  const expected = app.problems.length
+
+  await pause(1500) // the scene goes on for a moment while the panel comes in
+  await lose()
+  await app.waitForText('Modo simples (2D)')
+  await pause(300)
+  assert.deepEqual(await drawings(), { webgl: 0, canvas2d: 0 }, 'the 2D background is paused too')
+  await restore()
+  await app.waitForText('WebGL ativo')
+  await pause(300)
+  assert.deepEqual(await drawings(), { webgl: 0, canvas2d: 0 }, 'it comes back paused')
+
+  await app.press('Escape', 'Escape', 27)
+  await pause(800)
+  assert.ok((await drawings()).webgl > 5)
+  await lose()
+  await waitFor(async () => !(await hasWebgl()), 'the 2D background')
+  const fallback = await drawings()
+  assert.equal(fallback.webgl, 0)
+  assert.ok(fallback.canvas2d > 5)
+  await shot('fallback')
+  await restore()
+  await waitFor(hasWebgl, 'the fluid to come back')
+  assert.ok((await drawings()).webgl > 5)
+  assert.ok(app.problems.splice(expected).every((text) => text.includes('WebGL context lost')))
+})
+
+test('the focus follows the screen, and the tip of the console never covers the module', async () => {
+  await app.evaluate(() => document.getElementById('console-library').focus())
+  await app.press('Enter', 'Enter', 13)
+  await isFocused('MAIN')
+  await app.press('Escape', 'Escape', 27)
+  await isFocused('console-library')
+
+  await app.click('Configurações')
+  await isFocused('MAIN')
+  await pause(800) // the console shrinks to a bar
+  const tipOf = (id) => app.evaluate((id) => getComputedStyle(document.querySelector(`#console-${id} .console-tooltip`)).opacity, id)
+  await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 640, y: 300 })
+  await pause(300)
+  assert.equal(await tipOf('settings'), '0', 'the tip goes away with the pointer')
+  // The pointer stays over the bar after the click
+  const { x, y } = await app.evaluate(() => {
+    const box = document.getElementById('console-library').getBoundingClientRect()
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 }
+  })
+  await app.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y })
+  await app.clickAt({ x, y })
+  await pause(600)
+  const tip = await app.evaluate(() => {
+    const node = document.querySelector('#console-library .console-tooltip')
+    const tip = node.getBoundingClientRect()
+    const overlaps = (selector) => {
+      const box = document.querySelector(selector).getBoundingClientRect()
+      return tip.left < box.right && tip.right > box.left && tip.top < box.bottom && tip.bottom > box.top
+    }
+    return { module: overlaps('.module-frame'), back: overlaps('.back-to-menu') }
+  })
+  assert.equal(await tipOf('library'), '1')
+  assert.deepEqual(tip, { module: false, back: false })
+  await app.click('Menu principal')
+  await isFocused('console-library')
+})
+
+test('the main volume in the settings is the one of the session, and is saved', async () => {
+  await app.click('Configurações')
+  await app.evaluate(() => {
+    const input = document.querySelector('input[aria-label="Volume geral"]')
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '0.4')
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await waitFor(async () => (await app.evaluate(() => window.api.getSettings())).masterVolume === 0.4, 'the volume to be saved')
+  await app.click('Investigações')
+  await app.waitForText('Preparo') // still open since the first test
+  assert.equal(await app.evaluate(() => document.querySelector('input[aria-label="Volume geral"]').value), '0.4')
+  await app.click('Menu principal')
+  await isFocused('console-investigations')
+  await pause(800) // the bar grows into the menu
 })
 
 test('removing a sound asks first', async () => {
   await app.click('Liber Azathoth')
   await app.click('Remover Tiro')
-  await app.waitForText('Remover som?')
+  await app.waitForText('Remover da biblioteca?')
   await shot('remove')
   await app.click('Cancelar')
   assert.equal((await app.evaluate(() => window.api.getAllAssets())).length, 2)
   await app.click('Remover Tiro')
-  await app.waitForText('Remover som?')
-  await app.click('Remover')
+  await app.waitForText('Remover da biblioteca?')
+  await app.click('Remover som')
   await new Promise((resolve) => setTimeout(resolve, 300))
   assert.deepEqual((await app.evaluate(() => window.api.getAllAssets())).map(({ title }) => title), ['Chuva'])
   assert.deepEqual(app.problems, [])
+})
+
+test('a refused shader also gives way to the 2D background', async () => {
+  // Without its link, a program never gets the LINK_STATUS it needs
+  await app.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: 'WebGL2RenderingContext.prototype.linkProgram = () => {}; WebGLRenderingContext.prototype.linkProgram = () => {}'
+  })
+  await app.evaluate(() => { window.isOldPage = true })
+  await app.send('Page.reload')
+  await openingIsOver()
+  await app.click('Configurações')
+  await app.waitForText('Modo simples (2D)')
 })
