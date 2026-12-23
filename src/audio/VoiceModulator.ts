@@ -1,4 +1,5 @@
 import { AudioEngine } from './AudioEngine'
+import { VoiceDucking } from './VoiceDucking'
 import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import type { VoiceChain } from './voice-chain'
 import { turnKnob, VOICE_PRESETS } from './voice-presets'
@@ -97,6 +98,7 @@ class VoiceModulatorClass {
       capture.chain = createVoiceChain(AudioEngine.ctx, this.state.params, this.volume)
       capture.meter = new AnalyserNode(AudioEngine.ctx, { fftSize: METER_SIZE })
       capture.source.connect(capture.meter)
+      VoiceDucking.listen(capture.source)
       capture.source.connect(capture.chain.input)
       capture.chain.output.connect(AudioEngine.bus.voiceBus)
       this.update({ mic: 'on' })
@@ -163,6 +165,7 @@ const FADE_MARGIN_MS = 10
  */
 function release({ stream, source, chain, released }: Capture): void {
   released.abort()
+  VoiceDucking.stopListening()
   const closeMicrophone = () => {
     stream?.getTracks().forEach((track) => track.stop())
     source?.disconnect()

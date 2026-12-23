@@ -2,6 +2,12 @@ import { SoundGraph, chain, filterNode, gainNode, noiseSource, oscillator } from
 import type { SoundHandle } from './types'
 
 const FADE_IN = 1.5
+const PITCH = 38
+
+export interface DroneOptions {
+  /** Lowest note, in Hz. The others keep their distance from it. */
+  pitch?: number
+}
 
 // Pairs a fraction of a hertz apart beat slowly against each other
 const LOW: readonly [number, number][] = [
@@ -19,7 +25,8 @@ const UPPER: readonly [number, number, number][] = [
   [228.7, 0.022, 1 / 27]
 ]
 
-export function startDrone(ctx: BaseAudioContext, destination: AudioNode): SoundHandle {
+export function startDrone(ctx: BaseAudioContext, destination: AudioNode, { pitch = PITCH }: DroneOptions = {}): SoundHandle {
+  const ratio = pitch / PITCH
   const graph = new SoundGraph(ctx, destination, FADE_IN)
   const body = gainNode(ctx, 0.8)
   body.connect(graph.output)
@@ -29,27 +36,27 @@ export function startDrone(ctx: BaseAudioContext, destination: AudioNode): Sound
   graph.modulate(body.gain, 1 / 37, 0.08)
 
   for (const [frequency, level] of LOW) {
-    const source = oscillator(ctx, 'sine', frequency)
+    const source = oscillator(ctx, 'sine', frequency * ratio)
     const gain = gainNode(ctx, level)
     chain(source, gain, body)
     graph.play([source], [gain], graph.startTime)
   }
 
   for (const [frequency, level, rate] of UPPER) {
-    const source = oscillator(ctx, 'sine', frequency)
+    const source = oscillator(ctx, 'sine', frequency * ratio)
     const gain = gainNode(ctx, level)
     chain(source, gain, body)
     graph.play([source], [gain], graph.startTime)
     graph.modulate(gain.gain, rate, level * 0.8)
   }
 
-  const growl = oscillator(ctx, 'sawtooth', 38.11)
-  const growlFilter = filterNode(ctx, 'lowpass', 190, 2)
+  const growl = oscillator(ctx, 'sawtooth', 38.11 * ratio)
+  const growlFilter = filterNode(ctx, 'lowpass', 190 * ratio, 2)
   const growlGain = gainNode(ctx, 0.09)
   chain(growl, growlFilter, growlGain, body)
   graph.play([growl], [growlFilter, growlGain], graph.startTime)
-  graph.modulate(growlFilter.frequency, 1 / 29, 60)
-  graph.modulate(growlFilter.frequency, 1 / 47, 45)
+  graph.modulate(growlFilter.frequency, 1 / 29, 60 * ratio)
+  graph.modulate(growlFilter.frequency, 1 / 47, 45 * ratio)
 
   const air = noiseSource(ctx)
   const airFilter = filterNode(ctx, 'bandpass', 170, 1.5)

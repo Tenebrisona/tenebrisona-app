@@ -21,8 +21,8 @@ describe('tempo', () => {
     expect(Math.abs(estimateTempo(played, RATE)!.bpm - bpm)).toBeLessThanOrEqual(0.5)
   })
 
-  it.each([160, 174, 190])('reads a very fast %d BPM as its half', (bpm) => {
-    expect(Math.abs(estimateTempo(clicks(bpm, 20), RATE)!.bpm - bpm / 2)).toBeLessThanOrEqual(0.2)
+  it.each([160, 174, 190])('does not halve a very fast %d BPM', (bpm) => {
+    expect(Math.abs(estimateTempo(clicks(bpm, 20), RATE)!.bpm - bpm)).toBeLessThanOrEqual(0.4)
   })
 
   it('finds a faint beat under noise', () => {

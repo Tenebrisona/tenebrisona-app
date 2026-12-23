@@ -19,6 +19,8 @@ before(async () => {
     const { ctx, bus, output } = AudioEngine
     const analyser = new AnalyserNode(ctx, { fftSize: 32768, smoothingTimeConstant: 0 })
     output.connect(analyser)
+    const madness = new AnalyserNode(ctx, { fftSize: 32768 })
+    bus.madnessBus.connect(madness)
     // One meter for each layer, after its volume
     const { layers } = (await import('/src/audio/MythosScheduler.ts')).MythosScheduler
     const layerMeters = Object.entries(layers).map(([id, layer]) => {
@@ -49,10 +51,13 @@ before(async () => {
         }
       },
       music: (gain) => (musicGain.gain.value = gain),
-      /** Loudest sample and mean power of the last 0.7 s. */
+      /** Loudest sample and mean power of the last 0.7 s, and the loudest of the bouts alone. */
       level: () => {
+        madness.getFloatTimeDomainData(samples)
+        const bout = samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
         analyser.getFloatTimeDomainData(samples)
         return {
+          bout,
           peak: samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
           rms: Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
         }
@@ -75,10 +80,11 @@ const lab = (method, ...args) => app.evaluate((method, args) => window.lab[metho
 const sleep = (ms) => lab('wait', ms / 1000)
 /** The loudest moment over some seconds. */
 async function listen(seconds) {
-  const result = { peak: 0, rms: 0 }
+  const result = { peak: 0, rms: 0, bout: 0 }
   for (let i = 0; i < seconds * 2; i++) {
     await sleep(500)
-    const { peak, rms } = await lab('level')
+    const { peak, rms, bout } = await lab('level')
+    result.bout = Math.max(result.bout, bout)
     result.peak = Math.max(result.peak, peak)
     result.rms = Math.max(result.rms, rms)
   }
@@ -111,7 +117,8 @@ test('each level adds its layer, and the vacuum leaves only a hum', async () => 
   assert.ok(drone.peak > 0.05, `drone: ${drone.peak}`)
   assert.ok(encounter.peak > 0.05, `encounter: ${encounter.peak}`)
   const layers = await listenToLayers(4)
-  assert.ok(layers.every(([, peak]) => peak > 0.05), JSON.stringify(layers))
+  // The bed belongs to level 1, and is off until the Keeper wants it
+  for (const [id, peak] of layers) assert.ok(id === 'bed' ? peak === 0 : peak > 0.05, JSON.stringify(layers))
 
   await lab('set', { isVacuum: true })
   await sleep(1500)
@@ -171,10 +178,12 @@ test('every bout has a sound that ends by itself, and gives the music back', asy
     await sleep(1000)
     const during = await listen(3)
     assert.ok(during.peak > 0.005 && during.peak <= 1, `${kind}: ${during.peak}`)
-    assert.ok(Math.abs(during.rms - music.rms) > music.rms * 0.02, `${kind} is not heard`)
+    // Not by the total: a bout lowers the music, and its own sound can bring it back to the same loudness
+    assert.ok(during.bout > 0.005, `${kind} is not heard: ${during.bout}`)
     await lab('set', { bouts: [] })
     await sleep(4000)
     const back = await listen(1)
+    assert.equal(back.bout, 0, `${kind} is still there`)
     assert.ok(Math.abs(back.rms - music.rms) < music.rms * 0.1, `${kind}: ${back.rms} after, ${music.rms} before`)
   }
 })

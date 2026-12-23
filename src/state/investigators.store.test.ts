@@ -202,6 +202,82 @@ describe('investigators store', () => {
     expect(chosen()).toBe(1)
   })
 
+  describe('undoing the last loss', () => {
+    const lose = (id: number, amount: number) => store().dispatchSanity(id, { type: 'sanity_lost', amount })
+
+    it('gives back the points, the phase and the sound of the group in one change, and saves it', () => {
+      const saved = row(1, { sanity: 52 })
+      store().setInvestigators([saved])
+      lose(1, 20)
+      store().dispatchSanity(1, { type: 'bout_started', kind: 'flee', rounds: 2 })
+      expect(store()).toMatchObject({ groupSanity: 32, groupThreshold: 'stressed' })
+      const seen: string[] = []
+      const unsubscribe = useInvestigatorsStore.subscribe((state) => seen.push(state.groupThreshold))
+      store().undoLastLoss()
+      unsubscribe()
+      expect(seen).toEqual(['normal'])
+      expect(investigator(1)).toEqual(saved)
+      expect(store()).toMatchObject({ groupSanity: 52, losses: [], lastUndone: { from: 32, to: 52, loss: { from: 52, to: 32 } } })
+    })
+
+    it('goes back step by step, across the group, and then does nothing', () => {
+      store().setInvestigators([row(1), row(2)])
+      lose(1, 1)
+      lose(2, 2)
+      lose(1, 3)
+      const points = () => [investigator(1).sanity, investigator(2).sanity]
+      const seen = Array.from({ length: 3 }, () => (store().undoLastLoss(), points()))
+      expect(seen).toEqual([[59, 58], [59, 60], [60, 60]])
+      const before = store()
+      store().undoLastLoss()
+      expect(store()).toBe(before)
+    })
+
+    it('respects what the Keeper edited later', () => {
+      store().setInvestigators([row(1), row(2)])
+      lose(2, 2)
+      lose(1, 5)
+      const names = { player_name: 'Ana', character_name: 'Renamed' }
+      store().editInvestigator(1, { ...names, isDead: true, events: [] })
+      store().undoLastLoss()
+      expect(investigator(1)).toMatchObject({ ...names, sanity: 60, status: 'dead' })
+
+      store().editInvestigator(2, { ...names, isDead: false, events: [{ type: 'sanity_corrected', sanity: 30 }] })
+      expect(store().losses).toEqual([])
+    })
+
+    it('skips who was removed, and starts over with another investigation', () => {
+      store().setInvestigators([row(1), row(2)])
+      lose(1, 1)
+      lose(2, 2)
+      store().removeInvestigator(2)
+      store().undoLastLoss()
+      expect(investigator(1).sanity).toBe(60)
+
+      lose(1, 1)
+      store().setInvestigators([row(1, { sanity: 59 })])
+      expect(store()).toMatchObject({ losses: [], lastUndone: null })
+    })
+
+    it('saves the restored mind even when the loss was never saved', async () => {
+      vi.useFakeTimers()
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      try {
+        updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
+        store().setInvestigators([row(1)])
+        lose(1, 5)
+        expect(await flushInvestigators()).toBe(false)
+        store().undoLastLoss()
+        expect(await flushInvestigators()).toBe(true)
+        expect(updateInvestigator.mock.lastCall).toMatchObject([1, { status: 'alive', mind: createMind(60) }])
+        expect(store().saveError).toBeNull()
+      } finally {
+        log.mockRestore()
+        vi.useRealTimers()
+      }
+    })
+  })
+
   it('keeps the state when an event has no effect', () => {
     store().setInvestigators([row(1)])
     const before = store()

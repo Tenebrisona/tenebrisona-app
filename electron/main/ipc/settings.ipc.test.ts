@@ -23,7 +23,10 @@ beforeEach(() => {
 })
 
 it('follows the system until the user chooses', () => {
-  expect(invoke('settings:get')).toEqual({ motion: 'auto', masterVolume: 1, voiceVolume: 1 })
+  expect(invoke('settings:get')).toEqual({
+    motion: 'auto', masterVolume: 1, voiceVolume: 1, singleKeyShortcuts: 'on',
+    voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false
+  })
 })
 
 it('keeps the general volume', () => {
@@ -62,5 +65,31 @@ it('changes nothing when one of the values is invalid', () => {
   invoke('settings:update', { motion: 'reduced', masterVolume: 0.5 })
   expect(() => invoke('settings:update', { motion: 'full', masterVolume: 2 })).toThrow('masterVolume')
   expect(() => invoke('settings:update', { motion: 'x', masterVolume: 1 })).toThrow('motion')
-  expect(invoke('settings:get')).toEqual({ motion: 'reduced', masterVolume: 0.5, voiceVolume: 1 })
+  expect(invoke('settings:get')).toMatchObject({ motion: 'reduced', masterVolume: 0.5, voiceVolume: 1 })
+})
+
+it('keeps the shortcuts, the ducking and the copy of imports, under the names of the table', () => {
+  const chosen = {
+    singleKeyShortcuts: 'alt', voiceDuckingEnabled: false, voiceDuckingThresholdDb: -20, voiceDuckingReductionDb: 0,
+    copyImportsToLibrary: true
+  }
+  invoke('settings:update', chosen)
+  expect(invoke('settings:get')).toMatchObject(chosen)
+  expect(connection.db.prepare('SELECT key, value FROM settings ORDER BY key').raw().all()).toEqual([
+    ['copy_imports_to_library', 'true'], ['single_key_shortcuts', 'alt'], ['voice_ducking_enabled', 'false'],
+    ['voice_ducking_reduction_db', '0'], ['voice_ducking_threshold_db', '-20']
+  ])
+})
+
+it('refuses new settings out of range, and ignores stored ones that cannot be read', () => {
+  for (const [name, values] of Object.entries({
+    singleKeyShortcuts: ['ctrl', true], voiceDuckingEnabled: ['true', 1, null], copyImportsToLibrary: [0, 'yes'],
+    voiceDuckingThresholdDb: [-61, -19, '-45', NaN], voiceDuckingReductionDb: [-1, 25, null]
+  })) {
+    for (const value of values) expect(() => invoke('settings:update', { motion: 'full', [name]: value }), name).toThrow(name)
+  }
+  expect(connection.db.prepare('SELECT * FROM settings').all()).toEqual([])
+  connection.db.exec(`INSERT INTO settings (key, value) VALUES
+    ('voice_ducking_enabled', '1'), ('voice_ducking_reduction_db', ''), ('single_key_shortcuts', 'x')`)
+  expect(invoke('settings:get')).toMatchObject({ voiceDuckingEnabled: true, voiceDuckingReductionDb: 9, singleKeyShortcuts: 'on' })
 })

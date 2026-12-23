@@ -6,6 +6,7 @@ import { useMythosStore } from '../../state/mythos.store'
 import { activeBouts, hasGroupScar } from '../../state/group-sanity'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { groupEvents, tensionEvents } from './recorder'
+import { closeInterrupted } from './session-mode'
 import type { RecordedEvent } from './recorder'
 
 function soundState(): SessionSoundState {
@@ -26,8 +27,9 @@ function soundState(): SessionSoundState {
 export function useSession(investigationId: number): void {
   useEffect(() => {
     const record = (events: RecordedEvent[]) => {
-      for (const { type, payload } of events) useSessionLogStore.getState().addEntry(investigationId, type, payload)
+      for (const { type, payload, at } of events) useSessionLogStore.getState().addEntry(investigationId, type, payload, at)
     }
+    void closeInterrupted(investigationId)
     SessionAudio.enter(soundState())
     const unsubscribe = [
       useInvestigatorsStore.subscribe((state, previous) => {
