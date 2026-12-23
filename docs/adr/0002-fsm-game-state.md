@@ -1,10 +1,10 @@
 # 0002. Estado de jogo como máquina de estados explícita
 
-**Status:** aceito, ainda não implementado
+**Status:** aceito. Sanidade e surtos implementados; o nível do Mythos ainda não
 
 ## Contexto
 
-Os limiares de sanidade estão duplicados em dois stores, e o nível do Mythos existe no store e no `MythosScheduler`, que podem divergir.
+Antes desta decisão, os limiares de sanidade estavam duplicados em dois stores, e o nível do Mythos existe no store e no `MythosScheduler`, que podem divergir.
 
 ## Decisão
 

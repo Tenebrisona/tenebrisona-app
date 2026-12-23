@@ -76,7 +76,17 @@ Resumo conferido no Livro do Guardião, p. 155 a 157. Vale mais que o texto acim
 - **Sanidade é em pontos, não em porcentagem.** O máximo é 99 menos a perícia Mythos de Cthulhu. Os limiares de 50, 20 e 10 do app são uma escolha de design, não uma regra do livro.
 - **Insanidade temporária:** perda de 5 ou mais pontos de uma única fonte leva a um teste de INT. Se o teste **passar**, o investigador fica insano por 1D10 horas. Se falhar, a memória é reprimida.
 - **Insanidade indefinida:** perda de um quinto ou mais da Sanidade **atual** em um "dia" de jogo, definido pelo Guardião.
+- **Insanidade permanente:** Sanidade 0. O investigador deixa de ser personagem jogador.
+- **Insanidade latente:** depois do acesso e até a recuperação, qualquer nova perda traz outro acesso, sem teste de INT.
 - **Acesso de loucura:** é a primeira fase dos dois casos e dura 1D10 rodadas em tempo real. Durante o acesso, o investigador não perde mais Sanidade.
+
+Decisões do app, onde o livro não define:
+
+- O quinto é comparado sem arredondar, com a Sanidade do início do dia: com 44, é preciso perder 9.
+- Se uma perda atinge o quinto do dia, a insanidade é indefinida direto, sem pedir INT.
+- "Abaixo de 50" exclui o 50: 50 ainda é normal. O mesmo vale para 20 e 10.
+- Mortos e permanentemente insanos não entram no valor do grupo.
+- Uma correção de valor pelo Guardião não causa surto e recomeça a contagem do dia.
 
 | 1D10 | Acesso em tempo real (Tabela VII) |
 |---|---|
