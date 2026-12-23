@@ -1,4 +1,4 @@
-/** A plucked string seen from its middle: a damped harmonic oscillator, in pixels and seconds. */
+/** A string being tightened, seen from its middle: a damped harmonic oscillator, in pixels and seconds. */
 export interface StringState {
   offset: number
   velocity: number
@@ -26,9 +26,4 @@ export function stepString({ offset, velocity }: StringState, rest: number, dt: 
 /** Size of the swing still left, in pixels. */
 export function swing({ offset, velocity }: StringState, rest: number): number {
   return Math.hypot(offset - rest, velocity / OMEGA)
-}
-
-/** Speed that makes a resting string swing by `pixels`. */
-export function pluckVelocity(pixels: number): number {
-  return pixels * OMEGA
 }
