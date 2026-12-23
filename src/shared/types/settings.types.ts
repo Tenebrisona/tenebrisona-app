@@ -1,3 +1,5 @@
+import type { GroupSanityMode } from './sanity.types.js'
+
 export const MOTION_PREFERENCES = ['auto', 'full', 'reduced'] as const
 export type MotionPreference = (typeof MOTION_PREFERENCES)[number]
 
@@ -27,6 +29,8 @@ export interface AppSettings {
   voiceDuckingReductionDb: number
   /** Copies each imported file to the folder of the app, so that moving the original breaks nothing. */
   copyImportsToLibrary: boolean
+  /** What the sound of the session follows. */
+  groupSanityMode: GroupSanityMode
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -37,5 +41,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceDuckingEnabled: true,
   voiceDuckingThresholdDb: -45,
   voiceDuckingReductionDb: 9,
-  copyImportsToLibrary: false
+  copyImportsToLibrary: false,
+  groupSanityMode: 'average'
 }

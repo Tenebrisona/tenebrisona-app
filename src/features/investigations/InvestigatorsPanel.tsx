@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { PiPlusBold, PiWarningFill } from 'react-icons/pi'
-import { useInvestigatorsStore } from '../../state/investigators.store'
+import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
 import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
@@ -18,8 +18,9 @@ type OpenModal = { kind: 'create' | 'end-day' } | { kind: 'edit' | 'delete'; inv
 
 /** InvestigatorsPanel — as fichas do grupo, no modo Preparo. */
 export default function InvestigatorsPanel({ investigationId }: { investigationId: number }) {
-  const { investigators, groupMode, setGroupMode, addInvestigator, removeInvestigator, editInvestigator, dispatchSanity } =
+  const { investigators, groupMode, addInvestigator, removeInvestigator, editInvestigator, dispatchSanity } =
     useInvestigatorsStore()
+  const [isModeSaved, setIsModeSaved] = useState(true)
   const [modal, setModal] = useState<OpenModal | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
   const close = () => setModal(null)
@@ -28,6 +29,16 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       <PiPlusBold aria-hidden="true" />Novo investigador
     </button>
   )
+
+  const changeMode = (mode: GroupSanityMode) => {
+    saveGroupMode(mode).then(
+      () => setIsModeSaved(true),
+      (cause: unknown) => {
+        console.error('[InvestigatorsPanel]', cause)
+        setIsModeSaved(false)
+      }
+    )
+  }
 
   const create = async (data: InvestigatorData) =>
     addInvestigator(await window.api.createInvestigator({ investigation_id: investigationId, ...data }))
@@ -44,7 +55,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           {addInvestigatorButton}
           <label>
             O som segue{' '}
-            <select value={groupMode} onChange={(e) => setGroupMode(e.target.value as GroupSanityMode)}>
+            <select value={groupMode} onChange={(e) => changeMode(e.target.value as GroupSanityMode)}>
               <option value="average">a média do grupo</option>
               <option value="worst">quem está pior</option>
             </select>
@@ -52,6 +63,10 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           <UndoLoss mode="prep" />
           <button type="button" onClick={() => setModal({ kind: 'end-day' })}>Encerrar o dia de jogo</button>
         </div>
+      )}
+
+      {!isModeSaved && (
+        <p className="message is-error" role="alert">A escolha está valendo, mas não foi salva. Ao reabrir o app, volta a anterior.</p>
       )}
 
       {investigators.length === 0 ? (
