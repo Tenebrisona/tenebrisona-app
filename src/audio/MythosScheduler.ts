@@ -1,38 +1,71 @@
 import { AudioEngine } from './AudioEngine'
+import { BusGate } from './BusGate'
+import { rampTo } from './ramp'
+import { startDrone, startHeartbeat, startIndustrialPulse, startResidualHum } from './sounds'
+import type { SoundHandle } from './sounds'
 import type { MythosLevel } from '../shared/types/audio.types'
 
-const ECO_FADE_TIME = 75 // seconds for eco do Mito (level drop fade)
-const LAYER_LEVELS: Record<MythosLevel, number> = { 1: 0, 2: 0.6, 3: 1 }
-const VACUUM_RESIDUAL = 0.03 // near-silent hum level during drop-to-silence
+/** Eco do Mito: how long the layers take to go away when the level drops. */
+const ECHO_SECONDS = 75
+const RISE_SECONDS = 2
+const ENCOUNTER_BPM = 84
+
+/** Keeps playing during the echo, and picks up from there if the level rises again. */
+class Layer {
+  private readonly gain = AudioEngine.ctx.createGain()
+  private readonly start: (destination: AudioNode) => SoundHandle[]
+  private playing: SoundHandle[] | null = null
+  private stopTimer: ReturnType<typeof setTimeout> | null = null
+
+  constructor(start: (destination: AudioNode) => SoundHandle[]) {
+    this.start = start
+    this.gain.gain.value = 0
+    this.gain.connect(AudioEngine.bus.sfxBus)
+  }
+
+  rise(): void {
+    if (this.stopTimer !== null) clearTimeout(this.stopTimer)
+    this.stopTimer = null
+    this.playing ??= this.start(this.gain)
+    rampTo(this.gain.gain, 1, RISE_SECONDS)
+  }
+
+  fall(seconds: number): void {
+    if (!this.playing) return
+    if (this.stopTimer !== null) clearTimeout(this.stopTimer)
+    rampTo(this.gain.gain, 0, seconds)
+    this.stopTimer = setTimeout(() => {
+      this.playing?.forEach((sound) => sound.stop())
+      this.playing = null
+      this.stopTimer = null
+    }, seconds * 1000)
+  }
+}
 
 /**
- * MythosScheduler — manages the 3-level Mythos Meter tension escalation.
+ * MythosScheduler — the sound of the Mythos Meter.
  *
- * Level 1: Investigative ambient — normal playback
- * Level 2: + continuous low drone
- * Level 3: + oppressive heartbeat layer
+ * Level 1: only the Keeper's ambience
+ * Level 2: + a continuous low drone
+ * Level 3: + an oppressive heartbeat and industrial hits
  *
- * The layers play through layerGain, so the level never changes the volume of
- * the Keeper's own effects.
- *
- * Drop-to-Silence (Vacuum): instant cut except for a near-inaudible hum.
- * Eco do Mito: when dropping levels, the layers fade very slowly (60-90s).
+ * Vacuum: an instant cut of everything but the Keeper's voice and a hum that is
+ * hardly heard. The hum goes through the voice bus, which the vacuum leaves open.
  */
 class MythosSchedulerClass {
   private static instance: MythosSchedulerClass
   private currentLevel: MythosLevel = 1
+  private hum: SoundHandle | null = null
   private isVacuumActive = false
 
-  private layerGain = AudioEngine.ctx.createGain()
-  private ambientVacuum = AudioEngine.ctx.createGain()
-  private sfxVacuum = AudioEngine.ctx.createGain()
+  private readonly vacuum = new BusGate(['ambientBus', 'sfxBus', 'madnessBus'])
+  private readonly drone = new Layer((to) => [startDrone(AudioEngine.ctx, to)])
+  private readonly encounter = new Layer((to) => [
+    startHeartbeat(AudioEngine.ctx, to, { bpm: ENCOUNTER_BPM }),
+    startIndustrialPulse(AudioEngine.ctx, to, { bpm: ENCOUNTER_BPM })
+  ])
 
-  private constructor() {
-    this.layerGain.gain.value = LAYER_LEVELS[this.currentLevel]
-    this.layerGain.connect(AudioEngine.bus.sfxBus)
-    AudioEngine.insertEffect('ambientBus', this.ambientVacuum)
-    AudioEngine.insertEffect('sfxBus', this.sfxVacuum)
-  }
+  private constructor() {}
 
   static getInstance(): MythosSchedulerClass {
     if (!MythosSchedulerClass.instance) {
@@ -43,7 +76,7 @@ class MythosSchedulerClass {
 
   /** Applies the state of the game. The rules are in state/mythos-rules.ts. */
   apply({ level, isVacuum }: { level: MythosLevel; isVacuum: boolean }): void {
-    if (level !== this.currentLevel) this.setLevel(level)
+    if (level !== this.currentLevel) this.setLevel(level, ECHO_SECONDS)
     if (isVacuum === this.isVacuumActive) return
     if (isVacuum) this.triggerVacuum()
     else this.releaseVacuum()
@@ -51,40 +84,30 @@ class MythosSchedulerClass {
 
   /** Silences the layers and gives every bus back, whatever was happening. */
   suspend(): void {
-    this.rampTo(this.layerGain.gain, 0, 0.5)
-    this.currentLevel = 1
+    // Also ends an echo that was still going at level 1
+    this.setLevel(1, 0.5)
     if (this.isVacuumActive) this.releaseVacuum()
   }
 
-  private setLevel(level: MythosLevel): void {
-    // Eco do Mito: slow fade when backing down
-    const timeConstant = level < this.currentLevel ? ECO_FADE_TIME / 3 : 0.5
-    const gain = this.layerGain.gain
-    const now = AudioEngine.ctx.currentTime
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(gain.value, now)
-    gain.setTargetAtTime(LAYER_LEVELS[level], now, timeConstant)
-
+  private setLevel(level: MythosLevel, fallSeconds: number): void {
+    if (level >= 2) this.drone.rise()
+    else this.drone.fall(fallSeconds)
+    if (level >= 3) this.encounter.rise()
+    else this.encounter.fall(fallSeconds)
     this.currentLevel = level
   }
 
   private triggerVacuum(): void {
-    this.rampTo(this.sfxVacuum.gain, 0, 0.05)
-    this.rampTo(this.ambientVacuum.gain, VACUUM_RESIDUAL, 0.05)
+    this.vacuum.to(0, 0.05)
+    this.hum = startResidualHum(AudioEngine.ctx, AudioEngine.bus.voiceBus)
     this.isVacuumActive = true
   }
 
   private releaseVacuum(): void {
-    this.rampTo(this.sfxVacuum.gain, 1, 2)
-    this.rampTo(this.ambientVacuum.gain, 1, 2)
+    this.vacuum.to(1, 2)
+    this.hum?.stop(1)
+    this.hum = null
     this.isVacuumActive = false
-  }
-
-  private rampTo(gain: AudioParam, value: number, seconds: number): void {
-    const now = AudioEngine.ctx.currentTime
-    gain.cancelScheduledValues(now)
-    gain.setValueAtTime(gain.value, now)
-    gain.linearRampToValueAtTime(value, now + seconds)
   }
 }
 
