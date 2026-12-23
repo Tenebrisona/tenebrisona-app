@@ -1,23 +1,126 @@
-import type { Mind, SanityEvent } from '../shared/types/sanity.types'
+import type { Insanity, Mind, MindPhase, SanityEvent } from '../shared/types/sanity.types'
+
+const MAX_SANITY = 99
+const INT_CHECK_LOSS = 5
 
 export function maxSanity(mythos: number): number {
-  throw new Error(`not implemented: ${mythos}`)
+  return MAX_SANITY - mythos
 }
 
+function clampInteger(value: number, max: number): number {
+  return Number.isNaN(value) ? 0 : Math.trunc(Math.min(Math.max(value, 0), max))
+}
+
+const isAmount = (value: number) => Number.isInteger(value) && value > 0
+const isD10 = (value: number) => Number.isInteger(value) && value >= 1 && value <= 10
+
 export function createMind(sanity: number, mythos = 0): Mind {
-  throw new Error(`not implemented: ${sanity} ${mythos}`)
+  const clampedMythos = clampInteger(mythos, MAX_SANITY)
+  const points = clampInteger(sanity, maxSanity(clampedMythos))
+  return {
+    sanity: points,
+    mythos: clampedMythos,
+    dayStart: points,
+    dayLoss: 0,
+    phase: { name: points === 0 ? 'permanent' : 'sane' }
+  }
+}
+
+function insanityOf(phase: MindPhase): Insanity | undefined {
+  return 'insanity' in phase ? phase.insanity : undefined
+}
+
+function phaseAfterLoss(mind: Mind, sanity: number, dayLoss: number, amount: number): MindPhase {
+  if (sanity === 0) return { name: 'permanent' }
+  // A fifth of the day's Sanity, compared in integers to avoid rounding.
+  if (dayLoss * 5 >= mind.dayStart) {
+    return { name: 'bout_due', insanity: { type: 'indefinite' } }
+  }
+  if (mind.phase.name === 'latent') return { name: 'bout_due', insanity: mind.phase.insanity }
+  return amount >= INT_CHECK_LOSS ? { name: 'int_check' } : mind.phase
 }
 
 export function sanityReducer(mind: Mind, event: SanityEvent): Mind {
-  throw new Error(`not implemented: ${mind.phase.name} ${event.type}`)
+  const { phase } = mind
+
+  switch (event.type) {
+    case 'sanity_lost': {
+      if (!isAmount(event.amount) || !canLoseSanity(mind)) return mind
+      const sanity = Math.max(0, mind.sanity - event.amount)
+      const dayLoss = mind.dayLoss + mind.sanity - sanity
+      return { ...mind, sanity, dayLoss, phase: phaseAfterLoss(mind, sanity, dayLoss, event.amount) }
+    }
+
+    case 'sanity_gained': {
+      if (!isAmount(event.amount) || phase.name === 'permanent') return mind
+      const sanity = Math.min(maxSanity(mind.mythos), mind.sanity + event.amount)
+      return sanity === mind.sanity ? mind : { ...mind, sanity }
+    }
+
+    case 'sanity_corrected': {
+      if (!Number.isInteger(event.sanity)) return mind
+      const sanity = clampInteger(event.sanity, maxSanity(mind.mythos))
+      let next = phase
+      if (sanity === 0) next = { name: 'permanent' }
+      else if (phase.name === 'permanent') next = { name: 'sane' }
+      const unchanged =
+        sanity === mind.sanity && sanity === mind.dayStart && mind.dayLoss === 0 && next === phase
+      return unchanged ? mind : { ...mind, sanity, dayStart: sanity, dayLoss: 0, phase: next }
+    }
+
+    case 'mythos_changed': {
+      if (!Number.isInteger(event.mythos)) return mind
+      const mythos = clampInteger(event.mythos, MAX_SANITY)
+      if (mythos === mind.mythos) return mind
+      const sanity = Math.min(mind.sanity, maxSanity(mythos))
+      return { ...mind, mythos, sanity, phase: sanity === 0 ? { name: 'permanent' } : phase }
+    }
+
+    case 'int_check_passed':
+      if (phase.name !== 'int_check' || !isD10(event.hours)) return mind
+      return {
+        ...mind,
+        phase: { name: 'bout_due', insanity: { type: 'temporary', hours: event.hours } }
+      }
+
+    case 'int_check_failed':
+      return phase.name === 'int_check' ? { ...mind, phase: { name: 'sane' } } : mind
+
+    case 'bout_started': {
+      if (phase.name !== 'bout_due' && phase.name !== 'latent') return mind
+      if (!isD10(event.rounds)) return mind
+      const bout = { kind: event.kind, rounds: event.rounds }
+      return { ...mind, phase: { name: 'bout', insanity: phase.insanity, bout } }
+    }
+
+    case 'bout_ended':
+      return phase.name === 'bout'
+        ? { ...mind, phase: { name: 'latent', insanity: phase.insanity } }
+        : mind
+
+    case 'day_ended':
+      if (phase.name === 'permanent') return mind
+      if (mind.dayStart === mind.sanity && mind.dayLoss === 0) return mind
+      return { ...mind, dayStart: mind.sanity, dayLoss: 0 }
+
+    case 'temporary_insanity_ended':
+      return insanityOf(phase)?.type === 'temporary' ? { ...mind, phase: { name: 'sane' } } : mind
+
+    case 'indefinite_insanity_cured':
+      // Restarts the day count, so that an old loss does not trigger it again.
+      return insanityOf(phase)?.type === 'indefinite'
+        ? { ...mind, dayStart: mind.sanity, dayLoss: 0, phase: { name: 'sane' } }
+        : mind
+  }
 }
 
 /** False while a bout protects the investigator, and after permanent insanity. */
 export function canLoseSanity(mind: Mind): boolean {
-  throw new Error(`not implemented: ${mind.phase.name}`)
+  const { name } = mind.phase
+  return name !== 'bout_due' && name !== 'bout' && name !== 'permanent'
 }
 
 /** Indefinite insanity leaves a sonic scar until it is cured. */
 export function hasSonicScar(mind: Mind): boolean {
-  throw new Error(`not implemented: ${mind.phase.name}`)
+  return insanityOf(mind.phase)?.type === 'indefinite'
 }
