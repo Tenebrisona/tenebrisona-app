@@ -10,14 +10,16 @@ export interface AudioBus {
   masterOutput: GainNode
 }
 
+export interface VoiceParams {
+  pitchShift: number
+  reverbAmount: number
+  distortion: number
+  echoDelay: number
+  bubbleRate?: number
+}
+
 export interface VoicePreset {
   id: string
   name: string
-  params: {
-    pitchShift: number
-    reverbAmount: number
-    distortion: number
-    echoDelay: number
-    bubbleRate?: number
-  }
+  params: VoiceParams
 }

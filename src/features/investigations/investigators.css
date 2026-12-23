@@ -1,0 +1,130 @@
+.investigators-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.sheets {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid #4a3b2c;
+  border-radius: 4px;
+  background: #211b17;
+}
+
+.sheet p {
+  margin: 0;
+}
+
+.sheet-heading {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.sheet h3 {
+  margin: 0;
+  color: var(--color-bone-bright);
+  font-size: 1.5rem;
+  font-weight: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.sheet-player,
+.sheet-details {
+  color: var(--color-bone-dim);
+}
+
+.sheet-sanity {
+  flex: none;
+  color: var(--color-bone-dim);
+}
+
+.sheet-points {
+  color: var(--color-bone-bright);
+  font-size: 2.25rem;
+  line-height: 1;
+}
+
+.sheet meter {
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+}
+
+.sheet meter::-webkit-meter-bar {
+  height: 0.5rem;
+  border: 0;
+  border-radius: 0;
+  background: #100d0b;
+}
+
+.sheet meter::-webkit-meter-optimum-value {
+  border-radius: 0;
+  background: var(--color-brass);
+}
+
+.sheet-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.feature-session .sheet-buttons button {
+  padding: 0.4rem 0.7rem;
+}
+
+.sheet.is-dead :is(h3, .sheet-points) {
+  color: var(--color-bone-dim);
+  text-decoration: line-through;
+}
+
+.sheet-form {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.sheet-form p {
+  margin: 0;
+}
+
+.sheet-form > label:not(:first-child) {
+  margin-top: 0.5rem;
+}
+
+.sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sheet-check input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--color-brass);
+  color-scheme: dark;
+}
+
+.sheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}

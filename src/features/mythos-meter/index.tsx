@@ -1,60 +1,48 @@
 import { useMythosStore } from '../../state/mythos.store'
-import { MythosScheduler } from '../../audio/MythosScheduler'
-import { useSessionLog } from '../investigations/useSessionLog'
-import type { MythosLevel } from '../../shared/types/audio.types'
+import { LEVELS, toggleVacuum, VACUUM_HOTKEY } from './levels'
+import './mythos-meter.css'
 
-/**
- * MythosMeter — O Medidor de Tensão do Mito (Dentro da Investigação)
- *
- * 3-stage tension controller. Level changes trigger organic audio transitions
- * via MythosScheduler. Drop-to-silence (Vacuum) and Eco do Mito are handled here.
- */
+/** MythosMeter — three levels of tension and the drop to silence. */
 export default function MythosMeter() {
   const level = useMythosStore((s) => s.level)
-  const isVacuumActive = useMythosStore((s) => s.isVacuumActive)
-  const { setLevel, activateVacuum, deactivateVacuum } = useMythosStore()
-  const { log } = useSessionLog()
-
-  const handleLevelChange = (newLevel: MythosLevel) => {
-    setLevel(newLevel)
-    MythosScheduler.setLevel(newLevel)
-    log('mythos_level_change', { from: level, to: newLevel })
-  }
-
-  const handleVacuum = () => {
-    if (isVacuumActive) {
-      deactivateVacuum()
-      MythosScheduler.releaseVacuum()
-    } else {
-      activateVacuum()
-      MythosScheduler.triggerVacuum()
-      log('mythos_level_change', { event: 'vacuum' })
-    }
-  }
-
-  const LEVELS: MythosLevel[] = [1, 2, 3]
+  const isVacuum = useMythosStore((s) => s.isVacuum)
+  const dispatch = useMythosStore((s) => s.dispatch)
 
   return (
-    <div className="feature-mythos-meter">
-      <h3>Mythos Meter</h3>
-      <div className="mythos-levels">
-        {LEVELS.map((l) => (
+    <section className="mythos-meter" aria-label="Mythos Meter">
+      <div className="mythos-levels" role="group" aria-label="Nível de tensão">
+        {LEVELS.map((item) => (
           <button
-            key={l}
-            className={`mythos-btn level-${l} ${level === l ? 'active' : ''}`}
-            onClick={() => handleLevelChange(l)}
+            key={item.level}
+            type="button"
+            className={`mythos-level is-${item.level}`}
+            aria-pressed={level === item.level}
+            aria-label={`Nível ${item.level}: ${item.name}`}
+            aria-keyshortcuts={item.hotkey}
+            onClick={() => dispatch({ type: 'level_set', level: item.level })}
           >
-            Nível {l}
+            <span className="mythos-numeral" aria-hidden="true">{item.numeral}</span>
+            <span className="mythos-text" aria-hidden="true">
+              <span className="mythos-name">{item.name}</span>
+              <span className="mythos-sound">{item.sound}</span>
+            </span>
+            <kbd aria-hidden="true">{item.hotkey}</kbd>
           </button>
         ))}
       </div>
       <button
-        className={`vacuum-btn ${isVacuumActive ? 'vacuum-btn--active' : ''}`}
-        onClick={handleVacuum}
+        type="button"
+        className="mythos-vacuum"
+        aria-pressed={isVacuum}
+        aria-keyshortcuts={VACUUM_HOTKEY}
+        onClick={toggleVacuum}
       >
-        {isVacuumActive ? 'Liberar Vácuo' : 'Drop to Silence'}
+        <span className="mythos-text">
+          <span className="mythos-name">Vácuo</span>
+          <span className="mythos-sound">{isVacuum ? 'silêncio; aperte para voltar' : 'corta tudo na hora'}</span>
+        </span>
+        <kbd aria-hidden="true">{VACUUM_HOTKEY}</kbd>
       </button>
-      {/* TODO: Push the Roll hold-button */}
-    </div>
+    </section>
   )
 }

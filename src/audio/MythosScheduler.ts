@@ -41,9 +41,22 @@ class MythosSchedulerClass {
     return MythosSchedulerClass.instance
   }
 
-  setLevel(level: MythosLevel): void {
-    if (this.isVacuumActive && level < 3) this.releaseVacuum()
+  /** Applies the state of the game. The rules are in state/mythos-rules.ts. */
+  apply({ level, isVacuum }: { level: MythosLevel; isVacuum: boolean }): void {
+    if (level !== this.currentLevel) this.setLevel(level)
+    if (isVacuum === this.isVacuumActive) return
+    if (isVacuum) this.triggerVacuum()
+    else this.releaseVacuum()
+  }
 
+  /** Silences the layers and gives every bus back, whatever was happening. */
+  suspend(): void {
+    this.rampTo(this.layerGain.gain, 0, 0.5)
+    this.currentLevel = 1
+    if (this.isVacuumActive) this.releaseVacuum()
+  }
+
+  private setLevel(level: MythosLevel): void {
     // Eco do Mito: slow fade when backing down
     const timeConstant = level < this.currentLevel ? ECO_FADE_TIME / 3 : 0.5
     const gain = this.layerGain.gain
@@ -55,13 +68,13 @@ class MythosSchedulerClass {
     this.currentLevel = level
   }
 
-  triggerVacuum(): void {
+  private triggerVacuum(): void {
     this.rampTo(this.sfxVacuum.gain, 0, 0.05)
     this.rampTo(this.ambientVacuum.gain, VACUUM_RESIDUAL, 0.05)
     this.isVacuumActive = true
   }
 
-  releaseVacuum(): void {
+  private releaseVacuum(): void {
     this.rampTo(this.sfxVacuum.gain, 1, 2)
     this.rampTo(this.ambientVacuum.gain, 1, 2)
     this.isVacuumActive = false
@@ -72,14 +85,6 @@ class MythosSchedulerClass {
     gain.cancelScheduledValues(now)
     gain.setValueAtTime(gain.value, now)
     gain.linearRampToValueAtTime(value, now + seconds)
-  }
-
-  get level(): MythosLevel {
-    return this.currentLevel
-  }
-
-  get vacuumActive(): boolean {
-    return this.isVacuumActive
   }
 }
 

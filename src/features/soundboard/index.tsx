@@ -3,10 +3,10 @@ import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
-import { saveMasterVolume, useVolumeStore } from '../../state/volume.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
-import { useSessionLogStore } from '../investigations/session-log.store'
 import { useSessionLog } from '../investigations/useSessionLog'
+import { useHotkeys } from '../../shared/ui/use-hotkeys'
+import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
 import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
@@ -16,16 +16,15 @@ import './soundboard.css'
  * Soundboard — Playlists e Soundboard Imersivo (Dentro da Investigação)
  *
  * Loops (music and ambience) on one side, one-shots on the other. Each one-shot
- * ducks the loops while it plays.
+ * ducks the loops while it plays. Ao Vivo has bigger buttons, and the number
+ * keys fire the first nine effects in sight.
  */
-export default function Soundboard() {
+export default function Soundboard({ mode }: { mode: SessionMode }) {
   const assets = useAudioStore((s) => s.assets)
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
-  const saveError = useSessionLogStore((s) => s.saveError)
-  const master = useVolumeStore((s) => s.master)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
@@ -76,13 +75,11 @@ export default function Soundboard() {
     }
   }
 
-  const changeMaster = (volume: number) => {
-    setError(null)
-    saveMasterVolume(volume).catch((cause: unknown) => {
-      console.error('[Soundboard]', cause)
-      setError('O volume geral mudou, mas não foi salvo para a próxima vez.')
-    })
-  }
+  const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
+  const filters = tagFilters(oneShots)
+  const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
+  const visible = filterByTag(oneShots, filter)
+  useHotkeys(Object.fromEntries(visible.slice(0, 9).map((asset, i) => [String(i + 1), () => fire(asset)])))
 
   const loopGroup = (title: string, type: Asset['type']) => {
     const group = assets.filter((asset) => asset.type === type)
@@ -110,14 +107,9 @@ export default function Soundboard() {
     )
   }
 
-  const oneShots = assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice')
-  const filters = tagFilters(oneShots)
-  const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
-
   return (
-    <div className="feature-soundboard">
+    <div className={`feature-soundboard is-${mode}`}>
       {error && <p className="soundboard-error" role="alert">{error}</p>}
-      {saveError && <p className="soundboard-error" role="alert">{saveError}</p>}
       {assetsStatus === 'error' && (
         <div className="soundboard-error" role="alert">
           <p>Não foi possível ler os sons do Liber Azathoth.</p>
@@ -125,7 +117,6 @@ export default function Soundboard() {
         </div>
       )}
       {assetsStatus === 'ready' && assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
-      <VolumeSlider label="Volume geral" caption="Volume geral" value={master} onChange={changeMaster} />
       <div className="soundboard-columns">
         <section className="soundboard-loops" aria-label="Loops">
           {loopGroup('Música', 'music')}
@@ -142,13 +133,15 @@ export default function Soundboard() {
             </div>
           )}
           <section className="soundboard-grid" aria-label="Efeitos">
-            {filterByTag(oneShots, filter).map((asset) => (
+            {visible.map((asset, i) => (
               <button
                 key={asset.id}
                 className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
+                aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
                 onClick={() => fire(asset)}
               >
-                {asset.title}
+                <span>{asset.title}</span>
+                {i < 9 && <kbd aria-hidden="true">{i + 1}</kbd>}
               </button>
             ))}
           </section>

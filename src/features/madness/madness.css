@@ -1,0 +1,20 @@
+.bout-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.bout-controls > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.bout-controls select {
+  max-width: 11rem;
+}
+
+.feature-session .bout-controls .is-urgent {
+  border-color: #c9745b;
+  background: #6e2f20;
+  color: #fbe6de;
+}
