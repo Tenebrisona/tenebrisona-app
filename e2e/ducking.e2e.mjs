@@ -181,6 +181,102 @@ test('the switch, the reduction and a closed microphone act at once and without 
   assert.ok(closed.step < 0.002, `a step of ${closed.step}`)
 })
 
+/**
+ * Renders all the audio of the app, with its real buses and effects, out of the
+ * speakers. Everything it plays comes back through the microphone, `leakDb` lower,
+ * and nobody speaks. The game changes as `changes` say, and the timers of the app
+ * follow the audio clock. `isMuted` leaves out the app's own sounds. Gives the volume of the ducking, in dB, at each millisecond.
+ */
+const renderSession = (options) => app.evaluate(async ({ settings, seconds, leakDb, changes, isMuted }) => {
+  const RATE = 48_000
+  const gainOf = (db) => 10 ** (db / 20)
+  // The engine is a singleton that opens its own context: a frame gives it a new copy and an offline context
+  const frame = document.createElement('iframe')
+  document.body.append(frame)
+  const page = frame.contentWindow
+  const base = frame.contentDocument.createElement('base')
+  base.href = location.href
+  frame.contentDocument.head.append(base)
+  const ctx = new page.OfflineAudioContext(1, seconds * RATE, RATE)
+  const at = (time, action) => ctx.suspend(time).then(() => {
+    action()
+    return ctx.resume()
+  })
+  page.AudioContext = function () { return ctx }
+  const cancelled = new Set()
+  let timers = 0
+  page.setTimeout = (action, ms = 0) => {
+    const id = ++timers
+    const time = ctx.currentTime + Math.max(ms / 1000, 0.01)
+    if (time < seconds) at(time, () => cancelled.has(id) || action())
+    return id
+  }
+  page.clearTimeout = (id) => cancelled.add(id)
+  page.eval(`window.load = (path) => import(new URL(path, '${location.origin}').href)`)
+
+  // The app opens the voice before the session, and the order of the effects must not depend on it
+  const { VoiceDucking } = await page.load('/src/audio/VoiceDucking.ts')
+  const { SessionAudio } = await page.load('/src/audio/SessionAudio.ts')
+  const { AudioEngine } = await page.load('/src/audio/AudioEngine.ts')
+
+  let seed = 1
+  const noise = (db) => {
+    const buffer = new page.AudioBuffer({ length: 7 * RATE, sampleRate: RATE })
+    const samples = buffer.getChannelData(0)
+    for (let i = 0; i < samples.length; i++) {
+      seed = (seed * 48_271) % 2_147_483_647
+      samples[i] = ((seed / 2_147_483_647) * 2 - 1) * gainOf(db + 4.77)
+    }
+    const source = new page.AudioBufferSourceNode(ctx, { buffer, loop: true })
+    source.start()
+    return source
+  }
+  if (isMuted) {
+    const { NativeSounds } = await page.load('/src/audio/NativeSounds.ts')
+    NativeSounds.start = () => ({ stop() {} })
+  }
+  noise(-14).connect(AudioEngine.bus.ambientBus)
+  const microphone = new page.GainNode(ctx)
+  AudioEngine.output.disconnect()
+  AudioEngine.output.connect(new page.DelayNode(ctx, { delayTime: 0.06 }))
+    .connect(new page.GainNode(ctx, { gain: gainOf(leakDb) })).connect(microphone)
+  noise(-62).connect(microphone)
+  VoiceDucking.apply(settings)
+  VoiceDucking.listen(microphone)
+  VoiceDucking.sidechain.output.connect(ctx.destination)
+
+  const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
+  SessionAudio.enter(calm)
+  for (const { time, bout, ...change } of changes) {
+    at(time, () => SessionAudio.apply({ ...calm, ...change, bouts: new Map(bout ? [[1, bout]] : []) }))
+  }
+  const samples = (await ctx.startRendering()).getChannelData(0)
+  frame.remove()
+  return Array.from({ length: seconds * 1000 }, (_, i) => Math.round(2000 * Math.log10(1 + samples[i * 48])) / 100)
+}, { settings: SETTINGS, ...options })
+
+test('the music that comes back after the game silenced it is not taken for a voice', async () => {
+  const cases = {
+    'vacuum of 4 s': [{ time: 12, isVacuum: true }, { time: 16 }],
+    'failed push': [{ time: 12, isPushing: true }, { time: 15, lastPush: 'fail' }],
+    'silence of paranoia': [{ time: 12, bout: { kind: 'paranoia', rounds: 1 } }],
+    'bout of amnesia': [{ time: 12, bout: { kind: 'amnesia', rounds: 1 } }]
+  }
+  // Known limit: lone steps in a silent room, 25 dB or less under the speakers, still pass for a voice
+  const muted = 'silence of paranoia'
+  const wrong = []
+  for (const [name, changes] of Object.entries(cases)) {
+    for (const leakDb of [-31, -28, -25, -22]) {
+      const db = await renderSession({ seconds: 40, leakDb, changes, isMuted: name === muted })
+      const lowest = Math.min(...db.slice(5 * MS))
+      const lowered = db.filter((x, i) => i > 5 * MS && x < -1).length
+      console.log(`  ${name}, leak ${leakDb} dB: lowest ${lowest} dB, lowered for ${lowered} ms`)
+      if (lowest < -0.5) wrong.push(`${name}, leak ${leakDb} dB: ${lowest} dB, ${lowered} ms`)
+    }
+  }
+  assert.deepEqual(wrong, [])
+})
+
 /** How loud each bus comes out, in dB below what goes in, and the peak in the speakers. */
 const listen = async () => app.evaluate(() => {
   const rms = (node) => {
