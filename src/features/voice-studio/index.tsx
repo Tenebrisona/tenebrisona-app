@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { PiCopyFill, PiPlusBold, PiTrashFill } from 'react-icons/pi'
 import { useVoiceLibrary } from '../../audio/useVoiceLibrary'
 import { VoiceModulator } from '../../audio/VoiceModulator'
@@ -44,12 +45,13 @@ export default function VoiceStudio() {
     setFailed(false)
     try {
       const voice = await add(make([...NATIVE, ...voices].map(({ name }) => name)))
-      setSelectedId(customVoiceId(voice.id))
+      // On the page before the next line, which looks for it there
+      flushSync(() => setSelectedId(customVoiceId(voice.id)))
       // The name is what comes next, and the new voice may be out of view in the list
-      requestAnimationFrame(() => {
-        listRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
-        editorRef.current?.querySelector<HTMLInputElement>('input[type="text"]')?.select()
-      })
+      listRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' })
+      const name = editorRef.current?.querySelector<HTMLInputElement>('input[type="text"]')
+      name?.focus()
+      name?.select()
     } catch (cause) {
       console.error('[VoiceStudio]', cause)
       setFailed(true)

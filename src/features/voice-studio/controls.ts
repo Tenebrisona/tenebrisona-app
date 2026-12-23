@@ -21,6 +21,6 @@ export const CONTROL_GROUPS: readonly ControlGroup[] = [
   {
     title: 'Saída',
     params: ['target_lufs', 'output_gain'],
-    hint: 'O nivelamento deixa a fala sempre perto desse volume, com qualquer efeito. As vozes nativas ficam perto de −18 LUFS.'
+    hint: 'O nivelamento traz a fala para perto desse volume, com qualquer efeito. As vozes nativas ficam perto de −18 LUFS.'
   }
 ]
