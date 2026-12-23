@@ -18,6 +18,7 @@ import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
+import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators } from './state/investigators.store.ts';
 import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
@@ -55,7 +56,9 @@ function App() {
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
-  const isAnythingPlaying = usePlayingIds().size > 0;
+  const isPushing = useMythosStore((s) => s.isPushing);
+  // O suspense de uma rolagem também é som, mas não vem da biblioteca
+  const isAnythingPlaying = usePlayingIds().size > 0 || isPushing;
 
   const isReduced = useMotionStore(selectIsReduced);
   const [scene] = useState(() => new Scene({ isQuick: sessionStorage.getItem(INTRO_SEEN_KEY) !== null }));
@@ -215,6 +218,7 @@ function App() {
           className="stop-all"
           onClick={() => {
             AssetPlayer.stopAll();
+            useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
             focusView();
           }}
         >

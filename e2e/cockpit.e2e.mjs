@@ -330,6 +330,19 @@ test('Preparo shows the vacuum, the level and the microphone in every tab', asyn
   await tension({ type: 'reset' })
 })
 
+test('a pushed roll shows in every tab of Preparo, and the signal or "Parar tudo" ends it', async () => {
+  for (const button of ['Rolagem ativa', 'Parar tudo']) {
+    await app.click('Tensão', '.session-tabs')
+    await tension({ type: 'level_set', level: 3 }, { type: 'push_started' })
+    await app.click('Investigadores', '.session-tabs')
+    assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => node.textContent)), ['Rolagem ativa', 'Nível III'])
+    await app.click(button)
+    assert.deepEqual(await tension(), { level: 3, isVacuum: false, isPushing: false, lastPush: null })
+    await waitFor(() => app.evaluate(() => !document.querySelector('.stop-all')), 'the button to go away')
+  }
+  await tension({ type: 'reset' })
+})
+
 test('Preparo never gets wider than the window, even with long titles', async () => {
   await app.evaluate(async () => {
     const { useAudioStore } = await import('/src/state/audio.store.ts')
