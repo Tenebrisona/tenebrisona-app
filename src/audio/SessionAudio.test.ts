@@ -6,7 +6,7 @@ import type { BusName } from './AudioEngine'
 
 const BUSES: BusName[] = ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus']
 const CALM: SessionSoundState = {
-  threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+  threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
 const bouts = (...ids: number[]): SessionSoundState['bouts'] =>
   new Map(ids.map((id) => [id, { kind: 'paranoia', rounds: 5 }]))
@@ -119,6 +119,23 @@ describe('bouts', () => {
     session.apply({ ...CALM, bouts: bouts(1) })
     audio.advance(3)
     expectClean()
+  })
+
+  it('does not start over when the dead come back in the same bout', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(30)
+    expectClean()
+    session.apply({ ...CALM, silentBouts: new Set([1]) })
+    audio.advance(1)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expectClean()
+    // The next bout is another one
+    session.apply(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
   })
 
   it('does not start over when something else changes', () => {

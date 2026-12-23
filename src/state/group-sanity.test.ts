@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { activeBouts, groupSanity, hasGroupScar, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
+import { activeBouts, groupSanity, hasGroupScar, isInPlay, silentBouts, startedBouts, thresholdFromSanity, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -94,6 +94,32 @@ it('lists who is in a bout now, without the dead', () => {
     { id: 1, status: 'alive', mind: mind(60) }, { id: 2, status: 'insane', mind: inBout },
     { id: 3, status: 'dead', mind: inBout }, { id: 4, status: 'insane', mind: due }
   ])).toEqual(new Map([[2, bout]]))
+})
+
+describe('startedBouts', () => {
+  const calm = mind(40)
+  const inBout = mind(40, { name: 'bout', insanity: { type: 'indefinite' }, bout: { kind: 'paranoia', rounds: 3 } })
+  const over = mind(40, { name: 'latent', insanity: { type: 'indefinite' } })
+  const group = (mind: Mind, status = 'insane') => {
+    const people = [{ id: 1, status, mind }]
+    return { bouts: activeBouts(people), silentBouts: silentBouts(people) }
+  }
+  const started = (...steps: ReturnType<typeof group>[]) =>
+    steps.slice(1).map((now, i) => [...startedBouts(steps[i], now).keys()])
+
+  it('has a bout once, until it ends', () => {
+    expect(started(group(calm), group(inBout), group(inBout), group(over), group(inBout))).toEqual([[1], [], [], [1]])
+  })
+
+  it('does not have it again when the dead come back', () => {
+    expect(started(group(inBout), group(inBout, 'dead'), group(inBout))).toEqual([[], []])
+    // Even when the mind was written again in the meantime
+    expect(started(group(inBout), group(inBout, 'dead'), group(structuredClone(inBout)))).toEqual([[], []])
+  })
+
+  it('has the next one of who came back after the end', () => {
+    expect(started(group(inBout), group(over, 'dead'), group(over), group(inBout))).toEqual([[], [], [1]])
+  })
 })
 
 describe('hasGroupScar', () => {

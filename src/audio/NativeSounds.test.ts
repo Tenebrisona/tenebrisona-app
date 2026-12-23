@@ -11,7 +11,7 @@ import type { BusName } from './AudioEngine'
 import type { SessionSoundState } from './SessionAudio'
 
 const CALM: SessionSoundState = {
-  threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+  threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
 
 let audio: LoadedAudio

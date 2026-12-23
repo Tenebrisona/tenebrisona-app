@@ -14,7 +14,7 @@ before(async () => {
     const { SessionAudio } = await import('/src/audio/SessionAudio.ts')
     await AudioEngine.resume()
     const calm = {
-      threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+      threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
     }
     const { ctx, bus, output } = AudioEngine
     const analyser = new AnalyserNode(ctx, { fftSize: 32768, smoothingTimeConstant: 0 })

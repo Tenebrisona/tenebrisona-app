@@ -3,7 +3,7 @@ import { SessionAudio } from '../../audio/SessionAudio'
 import type { SessionSoundState } from '../../audio/SessionAudio'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
-import { activeBouts, hasGroupScar } from '../../state/group-sanity'
+import { activeBouts, hasGroupScar, silentBouts } from '../../state/group-sanity'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { groupEvents, tensionEvents } from './recorder'
 import { closeInterrupted } from './session-mode'
@@ -16,6 +16,7 @@ function soundState(): SessionSoundState {
     threshold: groupThreshold,
     isScarred: hasGroupScar(investigators),
     bouts: activeBouts(investigators),
+    silentBouts: silentBouts(investigators),
     level,
     isVacuum,
     isPushing,
