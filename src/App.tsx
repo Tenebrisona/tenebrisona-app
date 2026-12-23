@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import Abyss from './shared/ui/abyss/abyss.tsx';
 import { Scene } from './shared/ui/abyss/scene.ts';
@@ -27,6 +27,7 @@ import {
   GiSecretBook,
   GiGearHammer
 } from 'react-icons/gi';
+import { PiStopFill } from 'react-icons/pi';
 import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
@@ -60,6 +61,7 @@ function App() {
   const [scene] = useState(() => new Scene({ isQuick: sessionStorage.getItem(INTRO_SEEN_KEY) !== null }));
   const [isIntroPlaying, setIsIntroPlaying] = useState(!isReduced);
   const consoleRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const detach = scene.attach({
@@ -105,9 +107,24 @@ function App() {
   }), []);
 
   const loadData = useCallback(async () => {
-    setDatabaseFailure(await window.api.checkDatabase());
+    const failure = await window.api.checkDatabase();
+    setDatabaseFailure(failure);
     await loadAssets();
+    return failure === null;
   }, [loadAssets]);
+
+  // Um botão que some leva o foco com ele: quem usa o teclado continua na tela que ficou
+  const focusView = () => {
+    (panelRef.current ?? consoleRef.current?.querySelector<HTMLElement>('button'))?.focus();
+  };
+
+  const retryDatabase = async () => {
+    try {
+      if (await loadData()) focusView();
+    } catch (error) {
+      console.error('Could not check the database', error);
+    }
+  };
 
   // eslint-disable-next-line react-hooks/set-state-in-effect -- it only sets the state after the answer arrives
   useEffect(() => void loadData(), [loadData]);
@@ -158,9 +175,20 @@ function App() {
     scene.setMood(MOODS[activeModule ?? ''] ?? 'calm');
   }, [scene, activeModule]);
 
-  // Os módulos cobrem o fundo, então ele para e deixa a GPU livre. Configurações mede os quadros dele
-  const isSceneCovered = activeModule !== null && activeModule !== 'settings';
-  useEffect(() => scene.setCovered(isSceneCovered), [scene, isSceneCovered]);
+  // Todo módulo cobre o fundo, então ele para e deixa a GPU livre
+  useEffect(() => scene.setCovered(!isMainMenu), [scene, isMainMenu]);
+
+  // Abrir um módulo leva o foco para ele, e voltar devolve o foco à opção de onde se saiu
+  const previousModule = useRef<ModuleId | null>(null);
+  useLayoutEffect(() => {
+    const previous = previousModule.current;
+    previousModule.current = activeModule;
+    if (activeModule === null) {
+      if (previous) document.getElementById(`console-${previous}`)?.focus();
+    } else if (!panelRef.current?.contains(document.activeElement)) {
+      panelRef.current?.focus();
+    }
+  }, [activeModule, isInInvestigation]);
 
   return (
     <MotionConfig reducedMotion={isReduced ? 'always' : 'never'}>
@@ -170,13 +198,33 @@ function App() {
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => e.preventDefault()}
     >
-      <Abyss scene={scene} isCovered={isSceneCovered} onEngineChange={setEngine} />
+      <Abyss scene={scene} isCovered={!isMainMenu} onEngineChange={setEngine} />
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
+
+      {databaseFailure && (
+        <DatabaseAlert failure={databaseFailure} isOpenByDefault={isMainMenu} onRetry={retryDatabase} />
+      )}
+
+      <div className="app-stage">
+      {/* O som continua ao trocar de tela, então o controle fica sempre à mão e vem antes do conteúdo no Tab */}
+      {isAnythingPlaying && (
+        <button
+          type="button"
+          className="stop-all"
+          onClick={() => {
+            AssetPlayer.stopAll();
+            focusView();
+          }}
+        >
+          <PiStopFill aria-hidden="true" />
+          Parar tudo
+        </button>
+      )}
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
       <AnimatePresence>
         {isMainMenu && (
-          <motion.div
+          <motion.main
             key="title"
             className="home-title"
             // A primeira entrada é da abertura; nas voltas, o título emerge da névoa em meio segundo
@@ -187,7 +235,7 @@ function App() {
           >
             <TitleLogo scene={scene} isReduced={isReduced} />
             <div className="abyss-mist-front" />
-          </motion.div>
+          </motion.main>
         )}
       </AnimatePresence>
       
@@ -201,12 +249,7 @@ function App() {
             animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: isReduced ? 0 : 0.45, delay: isReduced ? 0 : 0.18, ease: [0.2, 0.7, 0.2, 1] } }}
             exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: isReduced ? 0 : 0.25, ease: 'easeIn' } }}
           >
-            <div className="module-panel">
-              {!isInInvestigation && (
-                <nav className="module-bar" aria-label="Navegação do módulo">
-                  <button onClick={() => setActiveModule(null)}>Menu principal</button>
-                </nav>
-              )}
+            <main ref={panelRef} className="module-panel" tabIndex={-1}>
               {activeModule === 'investigations' && (activeInvestigation ? (
                 <Session
                   investigation={activeInvestigation}
@@ -218,22 +261,15 @@ function App() {
                 <Investigations />
               ))}
               {activeModule === 'library' && <Library />}
-              {activeModule === 'settings' && <Settings />}
-            </div>
+              {activeModule === 'settings' && <Settings databaseFailure={databaseFailure} />}
+            </main>
           </motion.div>
         )}
       </AnimatePresence>
 
-      {databaseFailure && <DatabaseAlert failure={databaseFailure} onRetry={() => void loadData()} />}
-
-      {/* O som continua ao trocar de tela, então o controle fica sempre à mão */}
-      {isAnythingPlaying && (
-        <button
-          className="stop-all"
-          onClick={() => AssetPlayer.stopAll()}
-        >
-          ■ Parar tudo
-        </button>
+      {/* Ao lado do console, não rola com o conteúdo. A sessão tem o seu */}
+      {!isMainMenu && !isInInvestigation && (
+        <button type="button" className="back-to-menu" onClick={() => setActiveModule(null)}>Menu principal</button>
       )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
@@ -251,6 +287,7 @@ function App() {
             onHighlight={setHighlight}
           />
         </div>
+      </div>
       </div>
     </div>
     </MotionConfig>
