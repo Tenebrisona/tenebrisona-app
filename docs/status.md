@@ -2,13 +2,13 @@
 
 Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrado e a próxima tarefa.
 
-**Última atualização:** 2026-12-23, após a atualização das dependências (auditoria do npm sem vulnerabilidades).
+**Última atualização:** 2026-12-23, após a tela de Investigações.
 
 ## Módulos
 
 | Módulo | Estado |
 |---|---|
-| 1.1 Investigações | Parcial: cria, lista e abre no Soundboard. Tela provisória, sem edição, painel de investigadores ou exportação |
+| 1.1 Investigações | Parcial: cria, edita, busca, filtra, arquiva, exclui e abre no Soundboard. Faltam o painel de investigadores, a leitura da timeline e a exportação |
 | 1.2 Liber Azathoth | Parcial: importa arquivos locais, muda tipo e volume, remove. Sem corte, BPM/tom ou download |
 | 1.3 Soundboard | Parcial: loops, one-shots e ducking. Faltam tags, playlists, sequenciador, atalhos e os modos Preparo e Ao Vivo |
 | 2.1 Voz | Sem rota. Distorção e eco; `pitchShift` e `bubbleRate` são ignorados |
@@ -21,10 +21,12 @@ Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrad
 
 - A tela inicial se adapta ao tamanho da janela, funciona pelo teclado (Tab, Enter e Esc) e respeita a opção do sistema de reduzir movimento.
 - Cores e fontes ficam em variáveis no início de `src/shared/assets/styles/global.css`. As telas dos módulos ainda têm valores próprios e a fonte Courier New.
+- Modais usam `src/shared/ui/modal/`, sobre o `<dialog>` nativo. Com um modal aberto, Esc fecha só o modal.
 - Configurações mostra só um aviso de que ainda não há ajustes.
 
 ## Problemas conhecidos
 
+- As fichas de investigação resumem os investigadores do banco, mas ainda não há tela para cadastrá-los.
 - A timeline é salva em lotes de 10 eventos ou ao sair do Soundboard. Fechar o app antes disso perde os últimos.
 - Se o arquivo original for movido ou apagado, o som deixa de tocar; é preciso importar de novo.
 - Loops são transmitidos por um elemento de mídia e podem ter uma pequena emenda ao recomeçar.
