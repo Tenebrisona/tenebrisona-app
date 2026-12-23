@@ -1,7 +1,9 @@
 import { PiMicrophoneFill, PiMicrophoneSlashFill } from 'react-icons/pi'
 import { VoiceModulator } from '../../audio/VoiceModulator'
-import { knobsOf, VOICE_PRESETS } from '../../audio/voice-presets'
+import { useVoiceLibrary } from '../../audio/useVoiceLibrary'
+import { knobsOf, knobValue, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { VoiceKnobId } from '../../shared/types/audio.types'
+import { VOICE_CONTROLS } from '../../shared/voice-controls'
 import { MIC_FAILED, toggleMicrophone, useVoice } from './voice'
 import DuckingToggle from './DuckingToggle'
 import MicMeter from './MicMeter'
@@ -17,16 +19,14 @@ const MIC_LABELS = {
 }
 
 const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1 })
-const signed = new Intl.NumberFormat('pt-BR', { signDisplay: 'exceptZero' })
 
-const KNOBS: Record<VoiceKnobId, { label: string; format: (value: number) => string }> = {
-  pitchShift: {
-    label: 'Tom',
-    format: (value) => `${signed.format(value)} ${Math.abs(value) === 1 ? 'semitom' : 'semitons'}`
-  },
+/** The native voices have their own scale for these; the others use the one of the studio. */
+const NATIVE_KNOBS: Record<VoiceKnobId, { label: string; format: (value: number) => string }> = {
+  pitchShift: VOICE_CONTROLS.pitch_semitones,
   reverbAmount: { label: 'Profundidade do eco', format: (value) => `${Math.round(value * 100)}%` },
   bubbleRate: { label: 'Velocidade do borbulho', format: (value) => `${decimal.format(value)} por segundo` }
 }
+const KNOBS = { ...NATIVE_KNOBS, ...VOICE_CONTROLS }
 
 type VoicePanelProps = {
   /** Ao Vivo has no knobs. */
@@ -39,11 +39,13 @@ type VoicePanelProps = {
  * the screen changes between Preparo and Ao Vivo.
  */
 export default function VoicePanel({ mode }: VoicePanelProps) {
-  const { mic, preset, params } = useVoice()
+  const { mic, preset, current } = useVoice()
+  const own = useVoiceLibrary()
+  const hasOwn = own.length > 0
   const isOpen = mic === 'on' || mic === 'starting'
 
   return (
-    <section className={`voice-panel is-${mode}`} aria-label="Voz do Guardião">
+    <section className={`voice-panel is-${mode} ${hasOwn ? 'has-own' : ''}`} aria-label="Voz do Guardião">
       <div className="voice-zone">
         <button
           type="button"
@@ -75,6 +77,11 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
               {name}
             </button>
           ))}
+          {mode === 'prep' && own.map(({ id, name }) => (
+            <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
+              {name}
+            </button>
+          ))}
         </div>
         {mode === 'live' && (
           <select
@@ -85,13 +92,18 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
             onChange={(e) => VoiceModulator.applyPreset(e.target.value)}
           >
             {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+            {hasOwn && (
+              <optgroup label="Suas vozes">
+                {own.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+              </optgroup>
+            )}
           </select>
         )}
         {mode === 'prep' && (
           <div className="voice-knobs" role="group" aria-label={`Ajustes de ${preset.name}`}>
             {knobsOf(preset).map(({ id, min, max, step }) => {
               const { label, format } = KNOBS[id]
-              const value = params[id] ?? min
+              const value = knobValue(current, id) ?? min
               return (
                 <label key={id} className="voice-knob">
                   <span>{label}</span>

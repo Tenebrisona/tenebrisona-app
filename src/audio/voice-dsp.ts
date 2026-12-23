@@ -89,3 +89,53 @@ export function distortionGains(distortion: number): { drive: number; makeup: nu
 
 /** Level of each echo relative to the one before. Always below 1, so the echoes die out. */
 export const echoFeedback = (amount: number): number => Math.min(1, Math.max(0, amount)) * MAX_FEEDBACK
+
+/** The other way around: how loud the echoes are when each one keeps this much of the one before. */
+export const echoAmount = (feedback: number): number => Math.min(1, Math.max(0, feedback) / MAX_FEEDBACK)
+
+/** Where the resonances of an average throat are, in Hz. */
+export const FORMANTS = [500, 1500, 2500, 3500] as const
+const FORMANT_DB = 9
+/** Speech loses about this much at each octave above its first resonance. */
+const SPEECH_SLOPE_DB = 7
+
+export interface ThroatShape {
+  /** What the resonances lose where they were, and gain where they go. */
+  resonanceDb: number
+  /** How far they go. */
+  ratio: number
+  /** The rest of the spectrum moves along with them. */
+  tiltDb: number
+}
+
+/**
+ * Moves the average spectrum of speech without moving its pitch: a larger throat
+ * has lower resonances. At 0 every filter that uses this changes nothing.
+ */
+export const throatShape = (semitones: number): ThroatShape => ({
+  resonanceDb: FORMANT_DB * Math.min(1, Math.abs(semitones) / 4),
+  ratio: pitchRatio(semitones),
+  tiltDb: (SPEECH_SLOPE_DB * semitones) / 12
+})
+
+const REVERB_SECONDS = 1.8
+const REVERB_DELAY_SECONDS = 0.012
+
+/** The answer of a stone room, one channel for each side: noise that fades by 60 dB and loses its highs on the way. */
+export function reverbTail(sampleRate: number): Float32Array<ArrayBuffer>[] {
+  const length = Math.round(REVERB_SECONDS * sampleRate)
+  const start = Math.round(REVERB_DELAY_SECONDS * sampleRate)
+  return [1, 2].map((side) => {
+    // Always the same room: the loudness measured for a voice stays true
+    let seed = side * 7919
+    let smooth = 0
+    const tail = new Float32Array(length)
+    for (let i = start; i < length; i++) {
+      seed = (seed * 48_271) % 2_147_483_647
+      const progress = (i - start) / (length - start)
+      smooth += ((seed / 2_147_483_647) * 2 - 1 - smooth) * (0.5 - 0.4 * progress)
+      tail[i] = smooth * 10 ** (-3 * progress)
+    }
+    return tail
+  })
+}

@@ -1,7 +1,12 @@
-import { distortionCurve, distortionGains, echoFeedback, gateCurve, grainSweep, grainTables, rectifierCurve } from './voice-dsp'
-import type { VoiceParams } from '../shared/types/audio.types'
+import {
+  distortionCurve, distortionGains, echoFeedback, FORMANTS, gateCurve, grainSweep, grainTables, rectifierCurve, reverbTail, throatShape
+} from './voice-dsp'
+import { NATIVE_BUBBLE_DEPTH } from './voice-presets'
+import type { ChainParams } from './voice-presets'
 
-const RAMP_SECONDS = 0.03
+const VOLUME_SECONDS = 0.03
+/** From one voice to another. */
+const GLIDE_SECONDS = 0.1
 const FADE_SECONDS = 0.008
 /** Five times the fade: what is left is below -40 dB. */
 export const RELEASE_SECONDS = 0.04
@@ -9,12 +14,20 @@ const RUMBLE_HZ = 80
 const OPEN_HZ = 18_000
 /** Lower than this, the consonants go and nobody understands the words. */
 const SUBMERGED_HZ = 1300
-/** How far each bubble moves the filter, in cents, and the volume. */
+/** How far each bubble moves the filter, in cents, and the volume, in a native voice. */
 const BUBBLE_CENTS = 1200
 const BUBBLE_DEPTH = 0.4
 /** A second, unrelated speed keeps the bubbles from sounding like a machine. */
 const BUBBLE_DRIFT = 1.618
 const MAX_ECHO_SECONDS = 1
+/** A delay that slides changes the pitch of what is in it. Past this, the echo goes silent and jumps. */
+const MAX_ECHO_SLIDE_SECONDS = 0.03
+const ECHO_JUMP = { fadeOut: 0.02, silence: 0.01, fadeIn: 0.05 }
+const FORMANT_Q = 1.4
+const TILT_HZ = 1000
+const EQ = { lowHz: 200, midHz: 1000, midQ: 0.7, highHz: 3500 }
+/** With all of the reverb, the voice itself is this much lower, as if it were far. */
+const REVERB_DISTANCE = 0.6
 /**
  * A microphone without the processing of calls gives speech at about -40 dB, and
  * music plays at about -14. Every level above the threshold comes out almost the
@@ -28,26 +41,34 @@ const GATE_HZ = 12
 export interface VoiceChain {
   input: AudioNode
   output: AudioNode
+  /** The finished voice, before its volume. */
+  tap: AudioNode
   /** Ramps to these parameters. */
-  apply: (params: VoiceParams) => void
+  apply: (params: ChainParams) => void
   /** 1 is the level of the music. */
   setVolume: (volume: number) => void
   /** Fades out, stops every source and disconnects. */
   close: () => void
 }
 
-type SetParam = (param: AudioParam, value: number) => void
+/**
+ * 'ratio' is for what is heard in ratios. A gain that makes up for another one, or
+ * for a filter in dB, must move in step with it: in a straight line, the one that
+ * rises gets there before the other falls, and the change bursts.
+ */
+type SetParam = (param: AudioParam, value: number, shape?: 'linear' | 'ratio') => void
 
 /**
  * One voice, from the microphone to the voiceBus:
  *
- *   input → leveler → pitch shifter → distortion → bubbles ─┬───────────→ volume → output
- *                                                           └→ echo A ⇄ echo B → volume
+ *   input → leveler → pitch shifter → throat → distortion → bubbles → EQ ─┬─────────────→ level → volume → output
+ *                                                                         ├→ echo A ⇄ echo B → level
+ *                                                                         └→ reverb → level
  *
  * It uses native nodes only: a worklet would be one more file to load under
  * the CSP and to run in its own time slice, for the same delay lines.
  */
-export function createVoiceChain(ctx: BaseAudioContext, params: VoiceParams, initialVolume = 1): VoiceChain {
+export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, initialVolume = 1): VoiceChain {
   const input = new GainNode(ctx, { channelCount: 1, channelCountMode: 'explicit' })
   const rumble = new BiquadFilterNode(ctx, { type: 'highpass', frequency: RUMBLE_HZ })
   const level = new GainNode(ctx)
@@ -62,22 +83,28 @@ export function createVoiceChain(ctx: BaseAudioContext, params: VoiceParams, ini
 
   const leveler = createLeveler(ctx)
   const pitch = createPitchShifter(ctx)
+  const throat = createThroat(ctx)
   const distortion = createDistortion(ctx)
   const bubbles = createBubbles(ctx)
+  const eq = createEq(ctx)
   const echo = createEcho(ctx)
+  const reverb = createReverb(ctx)
   input.connect(rumble).connect(leveler.input)
   leveler.output.connect(pitch.input)
-  pitch.output.connect(distortion.input)
+  pitch.output.connect(throat.input)
+  throat.output.connect(distortion.input)
   distortion.output.connect(bubbles.input)
-  bubbles.output.connect(level)
-  bubbles.output.connect(echo.input)
+  bubbles.output.connect(eq.input)
+  eq.output.connect(reverb.input)
+  eq.output.connect(echo.input)
   echo.output.connect(level)
+  reverb.output.connect(level)
 
-  const set = (setParam: SetParam, next: VoiceParams) => {
-    for (const stage of [pitch, distortion, bubbles, echo]) stage.set(setParam, next)
-    setParam(level.gain, next.level ?? 1)
+  const set = (setParam: SetParam, next: ChainParams) => {
+    for (const stage of [pitch, throat, distortion, bubbles, eq, echo, reverb]) stage.set(setParam, next)
+    setParam(level.gain, next.level ?? 1, 'ratio')
   }
-  const ramp: SetParam = (param, value) => rampParam(ctx, param, value, RAMP_SECONDS)
+  const glide: SetParam = (param, value, shape) => glideParam(ctx, param, value, shape)
 
   set((param, value) => { param.value = value }, params)
   rampParam(ctx, output.gain, 1, FADE_SECONDS)
@@ -85,12 +112,15 @@ export function createVoiceChain(ctx: BaseAudioContext, params: VoiceParams, ini
   return {
     input,
     output,
-    apply: (next) => set(ramp, next),
-    setVolume: (next) => ramp(volume.gain, next),
+    tap: level,
+    apply: (next) => set(glide, next),
+    setVolume: (next) => rampParam(ctx, volume.gain, next, VOLUME_SECONDS),
     close: () => {
       rampParam(ctx, output.gain, 0, FADE_SECONDS)
       awake.onended = () => {
         output.disconnect()
+        // A meter keeps pulling whatever is connected to it
+        level.disconnect()
         awake.disconnect()
       }
       for (const source of [awake, pitch.source, ...bubbles.sources]) source.stop(ctx.currentTime + RELEASE_SECONDS)
@@ -102,6 +132,22 @@ export function createVoiceChain(ctx: BaseAudioContext, params: VoiceParams, ini
 function rampParam(ctx: BaseAudioContext, param: AudioParam, value: number, timeConstant: number): void {
   param.cancelScheduledValues(ctx.currentTime)
   param.setTargetAtTime(value, ctx.currentTime, timeConstant)
+}
+
+/** All of them take the same time, so what cancels out at both ends also does on the way. */
+function glideParam(ctx: BaseAudioContext, param: AudioParam, value: number, shape: 'linear' | 'ratio' = 'linear'): void {
+  const from = holdParam(ctx, param)
+  const end = ctx.currentTime + GLIDE_SECONDS
+  if (shape === 'ratio' && from * value > 0) param.exponentialRampToValueAtTime(value, end)
+  else param.linearRampToValueAtTime(value, end)
+}
+
+/** Drops what was scheduled and starts from where the parameter is. */
+function holdParam(ctx: BaseAudioContext, param: AudioParam): number {
+  const { value } = param
+  param.cancelScheduledValues(ctx.currentTime)
+  param.setValueAtTime(value, ctx.currentTime)
+  return value
 }
 
 /** Brings any voice to the same level, and leaves the hiss of the pauses where it was. */
@@ -155,7 +201,7 @@ function createPitchShifter(ctx: BaseAudioContext) {
     input,
     output,
     source,
-    set: (setParam: SetParam, { pitchShift }: VoiceParams) => {
+    set: (setParam: SetParam, { pitchShift }: ChainParams) => {
       const { rate, start, span } = grainSweep(pitchShift)
       setParam(source.playbackRate, rate)
       // Lines that stand still would only color the voice
@@ -169,6 +215,48 @@ function createPitchShifter(ctx: BaseAudioContext) {
   }
 }
 
+/** Cuts the resonances of the voice where they are and raises them where they go. */
+function createThroat(ctx: BaseAudioContext) {
+  const tilt = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: TILT_HZ })
+  const pairs = FORMANTS.map((frequency) => ({
+    frequency,
+    from: new BiquadFilterNode(ctx, { type: 'peaking', frequency, Q: FORMANT_Q }),
+    to: new BiquadFilterNode(ctx, { type: 'peaking', frequency, Q: FORMANT_Q })
+  }))
+  const output = chainOf([tilt, ...pairs.flatMap(({ from, to }) => [from, to])])
+  return {
+    input: tilt,
+    output,
+    set: (setParam: SetParam, { formantShift = 0 }: ChainParams) => {
+      const { resonanceDb, ratio, tiltDb } = throatShape(formantShift)
+      setParam(tilt.gain, tiltDb)
+      for (const { frequency, from, to } of pairs) {
+        setParam(from.gain, -resonanceDb)
+        setParam(to.gain, resonanceDb)
+        setParam(to.frequency, frequency * ratio, 'ratio')
+      }
+    }
+  }
+}
+
+/** Connects them in a row and gives the last one. */
+const chainOf = (nodes: AudioNode[]): AudioNode => nodes.reduce((from, to) => from.connect(to))
+
+function createEq(ctx: BaseAudioContext) {
+  const low = new BiquadFilterNode(ctx, { type: 'lowshelf', frequency: EQ.lowHz })
+  const mid = new BiquadFilterNode(ctx, { type: 'peaking', frequency: EQ.midHz, Q: EQ.midQ })
+  const high = new BiquadFilterNode(ctx, { type: 'highshelf', frequency: EQ.highHz })
+  return {
+    input: low,
+    output: chainOf([low, mid, high]),
+    set: (setParam: SetParam, { eqLowDb = 0, eqMidDb = 0, eqHighDb = 0 }: ChainParams) => {
+      setParam(low.gain, eqLowDb)
+      setParam(mid.gain, eqMidDb)
+      setParam(high.gain, eqHighDb)
+    }
+  }
+}
+
 function createDistortion(ctx: BaseAudioContext) {
   const input = new GainNode(ctx)
   const shaper = new WaveShaperNode(ctx, { curve: distortionCurve() })
@@ -177,10 +265,10 @@ function createDistortion(ctx: BaseAudioContext) {
   return {
     input,
     output,
-    set: (setParam: SetParam, { distortion }: VoiceParams) => {
+    set: (setParam: SetParam, { distortion }: ChainParams) => {
       const { drive, makeup } = distortionGains(distortion)
-      setParam(input.gain, drive)
-      setParam(output.gain, makeup)
+      setParam(input.gain, drive, 'ratio')
+      setParam(output.gain, makeup, 'ratio')
     }
   }
 }
@@ -204,15 +292,17 @@ function createBubbles(ctx: BaseAudioContext) {
     input: filter,
     output,
     sources,
-    set: (setParam: SetParam, { bubbleRate }: VoiceParams) => {
-      const isOn = bubbleRate !== undefined
-      setParam(filter.frequency, isOn ? SUBMERGED_HZ : OPEN_HZ)
-      setParam(filter.Q, isOn ? 1 : 0)
+    set: (setParam: SetParam, { bubbleRate, bubbleDepth = NATIVE_BUBBLE_DEPTH }: ChainParams) => {
+      const depth = bubbleRate === undefined ? 0 : bubbleDepth / NATIVE_BUBBLE_DEPTH
+      // A shallow bubble is also less far under the water
+      const submerged = Math.min(1, depth)
+      setParam(filter.frequency, OPEN_HZ * (SUBMERGED_HZ / OPEN_HZ) ** submerged, 'ratio')
+      setParam(filter.Q, submerged)
       // Two oscillators add up here, so each has half of the depth
-      setParam(cents.gain, isOn ? BUBBLE_CENTS / 2 : 0)
-      setParam(tremolo.gain, isOn ? BUBBLE_DEPTH / 2 : 0)
-      setParam(output.gain, isOn ? 1 - BUBBLE_DEPTH : 1)
-      if (isOn) sources.forEach((source, i) => setParam(source.frequency, i ? bubbleRate * BUBBLE_DRIFT : bubbleRate))
+      setParam(cents.gain, (depth * BUBBLE_CENTS) / 2)
+      setParam(tremolo.gain, (depth * BUBBLE_DEPTH) / 2)
+      setParam(output.gain, 1 - depth * BUBBLE_DEPTH)
+      if (bubbleRate !== undefined) sources.forEach((source, i) => setParam(source.frequency, i ? bubbleRate * BUBBLE_DRIFT : bubbleRate))
     }
   }
 }
@@ -232,16 +322,78 @@ function createEcho(ctx: BaseAudioContext) {
   input.connect(left.delay)
   left.feedback.connect(right.delay)
   right.feedback.connect(left.delay)
+
+  /** The feedback is silent too, or the jump itself would echo. */
+  const jump = (seconds: number, volume: number, feedback: number) => {
+    const silent = ctx.currentTime + ECHO_JUMP.fadeOut
+    const back = silent + ECHO_JUMP.silence
+    for (const [param, value] of [[output.gain, volume], [left.feedback.gain, feedback], [right.feedback.gain, feedback]] as const) {
+      holdParam(ctx, param)
+      param.linearRampToValueAtTime(0, silent)
+      param.setValueAtTime(0, back)
+      param.linearRampToValueAtTime(value, back + ECHO_JUMP.fadeIn)
+    }
+    for (const { delay } of [left, right]) {
+      holdParam(ctx, delay.delayTime)
+      delay.delayTime.setValueAtTime(seconds, silent)
+    }
+  }
+  let isNew = true
   return {
     input,
     output,
-    set: (setParam: SetParam, { reverbAmount, echoDelay, echoSpread = 0 }: VoiceParams) => {
-      setParam(output.gain, reverbAmount)
-      for (const { side, delay, feedback, pan } of [left, right]) {
-        setParam(delay.delayTime, echoDelay)
-        setParam(feedback.gain, echoFeedback(reverbAmount))
-        setParam(pan.pan, side * echoSpread)
+    set: (setParam: SetParam, { reverbAmount, echoDelay, echoSpread = 0, echoFeedback: feedbackLevel = echoFeedback(reverbAmount) }: ChainParams) => {
+      for (const { side, pan } of [left, right]) setParam(pan.pan, side * echoSpread)
+      // Without echoes, their time stays where it is while they fade
+      const seconds = reverbAmount > 0 || isNew ? echoDelay : left.delay.delayTime.value
+      if (!isNew && Math.abs(seconds - left.delay.delayTime.value) > MAX_ECHO_SLIDE_SECONDS) {
+        jump(seconds, reverbAmount, feedbackLevel)
+        return
       }
+      isNew = false
+      setParam(output.gain, reverbAmount)
+      for (const { delay, feedback } of [left, right]) {
+        setParam(delay.delayTime, seconds)
+        setParam(feedback.gain, feedbackLevel)
+      }
+    }
+  }
+}
+
+const reverbBuffers = new Map<number, AudioBuffer>()
+
+/** The same for every chain: it takes 0.7 MB, and a new one for each microphone would pile up. */
+function reverbBuffer(sampleRate: number): AudioBuffer {
+  let buffer = reverbBuffers.get(sampleRate)
+  if (!buffer) {
+    const tail = reverbTail(sampleRate)
+    buffer = new AudioBuffer({ length: tail[0].length, numberOfChannels: tail.length, sampleRate })
+    tail.forEach((samples, channel) => buffer!.copyToChannel(samples, channel))
+    reverbBuffers.set(sampleRate, buffer)
+  }
+  return buffer
+}
+
+/** The voice itself also goes through here, because it is lower in a large room. */
+function createReverb(ctx: BaseAudioContext) {
+  const input = new GainNode(ctx)
+  const output = new GainNode(ctx)
+  const direct = new GainNode(ctx)
+  const wet = new GainNode(ctx, { gain: 0 })
+  input.connect(direct).connect(output)
+  /** The room costs almost as much as the rest of the chain, even in silence: it comes with the first voice that uses it. */
+  let hasRoom = false
+  const addRoom = () => {
+    hasRoom = true
+    input.connect(wet).connect(new ConvolverNode(ctx, { buffer: reverbBuffer(ctx.sampleRate) })).connect(output)
+  }
+  return {
+    input,
+    output,
+    set: (setParam: SetParam, { reverbMix = 0 }: ChainParams) => {
+      if (reverbMix > 0 && !hasRoom) addRoom()
+      setParam(direct.gain, 1 - REVERB_DISTANCE * reverbMix, 'ratio')
+      setParam(wet.gain, reverbMix)
     }
   }
 }

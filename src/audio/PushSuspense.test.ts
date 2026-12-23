@@ -119,3 +119,16 @@ it('stops everything, also what was still to come, when it is suspended', () => 
   expect(audio.level('ambientBus')).toBe(1)
   expect(heard()).toBe(0)
 })
+
+it.each(['success', 'fail'] as const)('tells that the end of %s is heard, until it is over', (result) => {
+  const changes: boolean[] = []
+  push.subscribe(() => changes.push(push.isEnding()))
+  hold()
+  audio.advance(1)
+  expect(push.isEnding()).toBe(false)
+  end(result)
+  expect(push.isEnding()).toBe(true)
+  audio.advance(15)
+  expect(push.isEnding()).toBe(false)
+  expect(changes.at(-1)).toBe(false)
+})

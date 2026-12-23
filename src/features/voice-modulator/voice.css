@@ -78,13 +78,16 @@
 .voice-presets button {
   min-height: 2.75rem;
   padding: 0 var(--space-2);
+  overflow-wrap: anywhere;
 }
 
 .voice-select {
   display: none;
   width: 100%;
+  min-width: 0;
   min-height: 2.75rem;
   padding: 0 var(--space-2);
+  text-overflow: ellipsis;
 }
 
 .voice-knobs {
@@ -109,6 +112,15 @@
   width: 100%;
   min-height: 2.5rem;
   margin: 0;
+}
+
+/* Com vozes próprias, a lista ocupa uma linha só, quantas forem: nada muda de lugar no Ao Vivo */
+.is-live.has-own .voice-presets {
+  display: none;
+}
+
+.is-live.has-own .voice-select {
+  display: block;
 }
 
 @media (max-width: 75rem), (max-height: 43rem) {
