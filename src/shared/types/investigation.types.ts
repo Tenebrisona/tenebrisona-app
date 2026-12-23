@@ -20,6 +20,7 @@ export interface InvestigationSummary extends Investigation {
   /** Sanity of the investigators who are not dead; null when there are none. */
   average_sanity: number | null
   lowest_sanity: number | null
+  playlist_count: number
   event_count: number
 }
 
