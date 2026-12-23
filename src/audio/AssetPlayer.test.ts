@@ -25,7 +25,7 @@ function asset(id: number, type: AssetType, duration = 60, changes: Partial<Asse
   library.files.set(id, { duration })
   return {
     id, type, title: `Asset ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
-    start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], ...changes
+    start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, ...changes
   }
 }
 const playing = () => [...player.getPlayingIds()].sort()

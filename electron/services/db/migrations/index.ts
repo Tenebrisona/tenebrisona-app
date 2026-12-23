@@ -107,7 +107,56 @@ const MIGRATIONS: string[] = [
     level INTEGER CHECK(level BETWEEN 1 AND 3),
     CHECK((kind IN ('effect', 'loop_start', 'loop_stop')) = (asset_id IS NOT NULL)),
     CHECK((kind = 'level') = (level IS NOT NULL))
-  )`
+  )`,
+
+  // Only what the Keeper changed: a slot without a row uses its defaults (src/shared/native-sounds.ts).
+  // A row in 'custom' whose asset was removed counts as 'synthetic'.
+  `CREATE TABLE native_sound_configs (
+    slot_id TEXT PRIMARY KEY,
+    mode TEXT NOT NULL DEFAULT 'synthetic' CHECK(mode IN ('synthetic', 'custom')),
+    custom_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL,
+    volume REAL NOT NULL,
+    dsp_params_json TEXT NOT NULL DEFAULT '{}',
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1))
+  )`,
+
+  // Who made an imported sound, and under which license. Most assets have none.
+  `CREATE TABLE asset_credits (
+    asset_id INTEGER PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+    pack_name TEXT NOT NULL,
+    license TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    author TEXT NOT NULL
+  )`,
+
+  // Only the voices that the Keeper created. The four native ones stay in the code
+  // (src/audio/voice-presets.ts), so that a new version of the app can tune them.
+  `CREATE TABLE voice_presets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    is_builtin INTEGER NOT NULL DEFAULT 0 CHECK(is_builtin IN (0, 1)),
+    pitch_semitones REAL NOT NULL,
+    formant_shift REAL NOT NULL,
+    bubble_rate REAL NOT NULL,
+    bubble_depth REAL NOT NULL,
+    distortion_drive REAL NOT NULL,
+    echo_delay_ms REAL NOT NULL,
+    echo_feedback REAL NOT NULL,
+    stereo_spread REAL NOT NULL,
+    reverb_mix REAL NOT NULL,
+    eq_low_db REAL NOT NULL,
+    eq_mid_db REAL NOT NULL,
+    eq_high_db REAL NOT NULL,
+    target_lufs REAL NOT NULL,
+    output_gain REAL NOT NULL,
+    quick_knobs TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`,
+
+  // The size recognizes a file that was moved. It is unknown until the file is checked for the first time.
+  `ALTER TABLE assets ADD COLUMN missing_flag INTEGER NOT NULL DEFAULT 0 CHECK(missing_flag IN (0, 1));
+  ALTER TABLE assets ADD COLUMN file_size INTEGER`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1
