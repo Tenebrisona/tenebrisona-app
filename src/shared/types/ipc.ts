@@ -22,6 +22,9 @@ export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 /** `timestamp` is when the event happened, in ISO 8601 (UTC). */
 export type SessionLogInput = Omit<SessionLog, 'id'>
 
+export const EXPORT_FORMATS = ['markdown', 'json'] as const
+export type ExportFormat = (typeof EXPORT_FORMATS)[number]
+
 /** Why the database could not be opened. */
 export interface DatabaseFailure {
   reason: 'unreadable' | 'backup' | 'migration'
@@ -82,4 +85,6 @@ export interface TenebrisonaAPI {
   // Session Log
   logEvent: (batch: SessionLogInput[]) => Promise<void>
   getSessionLog: (investigationId: number) => Promise<SessionLog[]>
+  /** Asks where to save the timeline. Returns the path, or null if the Keeper gave up. */
+  exportSession: (investigationId: number, format: ExportFormat) => Promise<string | null>
 }

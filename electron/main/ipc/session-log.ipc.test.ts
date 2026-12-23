@@ -1,15 +1,22 @@
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { basename, join } from 'node:path'
 import Database from 'better-sqlite3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
 import type { SessionLog } from '../../../src/shared/types/investigation.types.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
-const { handlers, connection } = vi.hoisted(() => ({
+const { handlers, connection, showSaveDialog } = vi.hoisted(() => ({
   handlers: new Map<string, Handler>(),
-  connection: {} as { db: Database.Database }
+  connection: {} as { db: Database.Database },
+  showSaveDialog: vi.fn()
 }))
 
 vi.mock('electron', () => ({
+  app: { getPath: () => 'docs' },
+  BrowserWindow: { fromWebContents: () => null },
+  dialog: { showSaveDialog },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -55,5 +62,43 @@ describe('session log channels', () => {
     const now = '2026-12-22T20:00:00.000Z'
     expect(() => invoke('session:log', [event(now), event(now, 99)])).toThrow('FOREIGN KEY')
     expect(saved()).toEqual([])
+  })
+})
+
+describe('export', () => {
+  let dir: string
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'tenebrisona-export-'))
+    return () => rmSync(dir, { recursive: true, force: true })
+  })
+
+  it('writes the whole timeline in the chosen file', async () => {
+    invoke('session:log', [event('2026-12-22T20:00:00.000Z')])
+    for (const [format, file] of [['json', 'a.json'], ['markdown', 'a.md']]) {
+      const filePath = join(dir, file)
+      showSaveDialog.mockResolvedValueOnce({ canceled: false, filePath })
+      expect(await invoke('session:export', 1, format)).toBe(filePath)
+    }
+    expect(JSON.parse(readFileSync(join(dir, 'a.json'), 'utf8')).events).toHaveLength(1)
+    expect(readFileSync(join(dir, 'a.md'), 'utf8')).toContain('Efeito: sem título')
+  })
+
+  it('suggests a name that Windows accepts, and does nothing when canceled', async () => {
+    connection.db.prepare('UPDATE investigations SET title = ?').run('A/B: "C"?..')
+    showSaveDialog.mockResolvedValueOnce({ canceled: true, filePath: '' })
+    expect(await invoke('session:export', 1, 'json')).toBeNull()
+    expect(basename(showSaveDialog.mock.lastCall![0].defaultPath)).toBe('Linha do tempo - A-B- -C--.json')
+  })
+
+  it('refuses other formats and investigations that do not exist', async () => {
+    expect(() => invoke('session:export', 1, '../x')).toThrow('format')
+    await expect(invoke('session:export', 99, 'json')).rejects.toThrow('not found')
+  })
+
+  it('reports a file that cannot be written, and a database that cannot be read', async () => {
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: join(dir, 'missing', 'a.md') })
+    await expect(invoke('session:export', 1, 'markdown')).rejects.toThrow('ENOENT')
+    connection.db.close()
+    expect(() => invoke('session:getLog', 1)).toThrow()
   })
 })

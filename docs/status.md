@@ -23,8 +23,12 @@
 - [x] Preparo (investigadores, sons, tensão, voz) e Ao Vivo em uma tela, com atalhos `1`–`9`, `Q` `W` `E` e `V`
 - [x] Sanidade salva; som limpo ao sair da sessão; um só microfone; qualquer nível encerra o Vácuo (`e2e/session.e2e.mjs`)
 
-**Próximo:** Fase 4, leitura da timeline.
-**Depois:** Fase 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
+## Fase 4 (linha do tempo)
+
+- [x] Aba no Preparo: eventos por sessão, filtros, ritmo de tensão e exportação em Markdown e JSON (canal `session:export`)
+
+**Próximo:** Fase 5, item 1 (Mythos Meter em `src/audio/MythosScheduler.ts`), com os sons de `src/audio/sounds/`.
+**Depois:** resto da Fase 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
 
 ## Ainda quebrado
 
@@ -39,5 +43,6 @@
 
 ## Teste manual no Windows
 
+- Exportar a linha do tempo pela janela do Windows (os testes simulam a janela).
 - Ouvir as mudanças de Sanidade, o Vácuo e a voz com microfone real (os testes usam um simulado).
 - Tocar sons, fechar o app logo em seguida e conferir que os eventos aparecem no banco.

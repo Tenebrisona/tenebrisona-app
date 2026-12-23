@@ -1,0 +1,78 @@
+import { describe, expect, it } from 'vitest'
+import type { SessionEventType, SessionLog } from './types/investigation.types'
+import { SESSION_EVENT_TYPES } from './types/investigation.types'
+import { readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
+
+let id = 0
+const row = (event_type: SessionEventType, payload: object | string | null = null, timestamp = '2026-12-22 20:00:00.250'): SessionLog => ({
+  id: ++id,
+  investigation_id: 1,
+  timestamp,
+  event_type,
+  payload_json: payload === null || typeof payload === 'string' ? payload : JSON.stringify(payload)
+})
+const textOf = (...args: Parameters<typeof row>) => readTimeline([row(...args)])[0].text
+
+describe('readTimeline', () => {
+  it('describes what happened', () => {
+    expect(textOf('sanity_change', { name: 'Harvey', from: 80, to: 70 })).toBe('Harvey perdeu 10 de Sanidade (80 → 70)')
+    expect(textOf('sanity_change', { name: 'Harvey', from: 70, to: 73 })).toBe('Harvey ganhou 3 de Sanidade (70 → 73)')
+    expect(textOf('threshold_crossed', { to: 'abyss' })).toBe('Limite do grupo: no abismo')
+    expect(textOf('madness_triggered', { name: 'Harvey', kind: 'paranoia', rounds: 3 })).toBe('Surto de Harvey: Paranoia (rodadas: 3)')
+    expect(textOf('mythos_level_change', { from: 1, to: 3 })).toBe('Mythos Meter no nível 3')
+    expect(textOf('mythos_level_change', { event: 'vacuum' })).toBe('Vácuo')
+    expect(textOf('sfx_fired', { title: 'Sino' })).toBe('Efeito: Sino')
+  })
+
+  it('has a text for every event, even without readable details', () => {
+    for (const type of SESSION_EVENT_TYPES) {
+      for (const payload of [null, '{broken', '[]', '"x"', 'null', { kind: 'toString', to: 'constructor', title: 5 }]) {
+        expect(textOf(type, payload)).not.toMatch(/undefined|null|NaN|function|\[object/)
+      }
+    }
+  })
+
+  it('reads the time as UTC, with milliseconds', () => {
+    expect(readTimeline([row('sfx_fired')])[0].at.toISOString()).toBe('2026-12-22T20:00:00.250Z')
+  })
+})
+
+it('starts another sitting only after a long pause', () => {
+  const events = readTimeline([
+    row('sfx_fired', null, '2026-12-22 23:00:00.000'),
+    row('sfx_fired', null, '2026-12-23 01:59:00.000'),
+    row('sfx_fired', null, '2026-12-29 20:00:00.000')
+  ])
+  expect(splitSittings(events).map((sitting) => sitting.events.length)).toEqual([2, 1])
+  expect(splitSittings([])).toEqual([])
+})
+
+describe('exports', () => {
+  it('writes Markdown by sitting, without turning names into formatting', () => {
+    const events = readTimeline([
+      row('session_start'),
+      row('sfx_fired', { title: 'Grito *alto*\n# <b>' }),
+      row('session_end', null, '2026-12-29 21:00:00.000')
+    ])
+    expect(timelineToMarkdown('A [casa]', events, 'America/Sao_Paulo')).toBe(
+      '# A \\[casa\\]\n\n' +
+      '## 22 de dezembro de 2026\n\n- **17:00:00** Início do Ao Vivo\n- **17:00:00** Efeito: Grito \\*alto\\* \\# \\<b\\>\n\n' +
+      '## 29 de dezembro de 2026\n\n- **18:00:00** Fim do Ao Vivo\n'
+    )
+    expect(timelineToMarkdown('A', [])).toBe('# A\n\nNenhum evento registrado.\n')
+  })
+
+  it('writes JSON with the details', () => {
+    const events = readTimeline([row('sanity_change', { name: 'Harvey', from: 80, to: 70 })])
+    expect(JSON.parse(timelineToJson({ title: 'A', type: 'oneshot' }, events, new Date(0)))).toEqual({
+      investigation: { title: 'A', type: 'oneshot' },
+      exportedAt: '1970-01-01T00:00:00.000Z',
+      events: [{
+        at: '2026-12-22T20:00:00.250Z',
+        type: 'sanity_change',
+        text: 'Harvey perdeu 10 de Sanidade (80 → 70)',
+        payload: { name: 'Harvey', from: 80, to: 70 }
+      }]
+    })
+  })
+})

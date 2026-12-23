@@ -1,5 +1,5 @@
-import type { SanityThreshold } from './types/audio.types'
-import type { BoutKind, MindPhase } from './types/sanity.types'
+import type { SanityThreshold } from './types/audio.types.js'
+import type { BoutKind, MindPhase } from './types/sanity.types.js'
 
 export const BOUT_LABELS: Record<BoutKind, string> = {
   amnesia: 'Amnésia',
