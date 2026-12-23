@@ -1,7 +1,20 @@
-.voice-panel {
+.voice-panel,
+.voice-zone {
   display: grid;
+  align-content: start;
   gap: var(--space-1);
   min-width: 0;
+}
+
+/* Preparo: o microfone de um lado, a voz da entidade do outro */
+.voice-panel.is-prep {
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-5);
+  max-width: 60rem;
+}
+
+.is-prep .voice-zone {
+  gap: var(--space-2);
 }
 
 .voice-mic {

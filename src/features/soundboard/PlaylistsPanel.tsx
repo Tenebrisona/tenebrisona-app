@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
+import { PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiXBold } from 'react-icons/pi'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
@@ -18,7 +19,14 @@ export default function PlaylistsPanel() {
   const { skipped } = usePlaylistState()
   const [modal, setModal] = useState<OpenModal | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const addButton = useRef<HTMLButtonElement>(null)
   const close = () => setModal(null)
+  const isEmpty = status === 'ready' && playlists.length === 0
+  const addPlaylistButton = (
+    <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
+      <PiPlusBold aria-hidden="true" />Nova playlist
+    </button>
+  )
 
   const attempt = async (change: Promise<void>) => {
     setError(null)
@@ -41,23 +49,28 @@ export default function PlaylistsPanel() {
 
   return (
     <div className="decks">
-      <div className="decks-bar">
-        <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>+ Nova playlist</button>
-        <p className="hint">Cada faixa toca com o volume e o corte que tem no Liber Azathoth.</p>
-      </div>
+      {!isEmpty && (
+        <div className="decks-bar">
+          {addPlaylistButton}
+          <p className="hint">Cada faixa toca com o volume e o corte que tem no Liber Azathoth.</p>
+        </div>
+      )}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {skipped !== null && (
         <p className="message is-error" role="alert">Não foi possível tocar "{skipped}". O arquivo pode ter sido movido.</p>
       )}
-      {status === 'ready' && playlists.length === 0 && (
-        <p className="hint">Nenhuma playlist ainda. Crie uma para encadear músicas e ambientes no Ao Vivo.</p>
+      {isEmpty && (
+        <div className="empty-state">
+          <p>Nenhuma playlist ainda. Crie uma para encadear músicas e ambientes no Ao Vivo.</p>
+          {addPlaylistButton}
+        </div>
       )}
       <ul className="deck-list">
         {playlists.map((playlist) => (
           <PlaylistCard
             key={playlist.id}
             playlist={playlist}
-            onChange={(change) => void attempt(change)}
+            onChange={attempt}
             onEdit={() => setModal({ kind: 'edit', playlist })}
             onDelete={() => setModal({ kind: 'delete', playlist })}
           />
@@ -76,6 +89,7 @@ export default function PlaylistsPanel() {
             await remove(id)
             if (PlaylistPlayer.getState().playback?.playlistId === id) PlaylistPlayer.stop()
           }}
+          onDeleted={() => addButton.current?.focus()}
           onClose={close}
         >
           A playlist <strong>{modal.playlist.name}</strong> será apagada de vez. Os sons continuam no Liber Azathoth.
@@ -87,7 +101,7 @@ export default function PlaylistsPanel() {
 
 type PlaylistCardProps = {
   playlist: Playlist
-  onChange: (change: Promise<void>) => void
+  onChange: (change: Promise<void>) => Promise<void>
   onEdit: () => void
   onDelete: () => void
 }
@@ -100,9 +114,21 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
   const { id, name, mode } = playlist
   const { tracks } = toPlayable(playlist, assets)
   const current = playback?.playlistId === id ? playback : null
+  const card = useRef<HTMLLIElement>(null)
+
+  const removeTrack = async (itemId: number, index: number) => {
+    await onChange(removeItem(id, itemId))
+    // The track takes its button away, and the focus goes to the one of its neighbour
+    setTimeout(() => {
+      if (document.activeElement !== document.body) return
+      const buttons = card.current?.querySelectorAll<HTMLButtonElement>('.deck-remove') ?? []
+      const next = buttons[Math.min(index, buttons.length - 1)] ?? card.current?.querySelector('select')
+      next?.focus()
+    })
+  }
 
   return (
-    <li className="deck">
+    <li ref={card} className="deck">
       <div className="deck-heading">
         <h3>{name}</h3>
         <p className="hint">{mode === 'loop' ? 'Recomeça no fim' : 'Toca uma vez'}</p>
@@ -120,10 +146,10 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
                   name={label}
                   index={index}
                   count={tracks.length}
-                  onMove={(step) => onChange(moveItem(id, itemId, step))}
+                  onMove={(step) => void onChange(moveItem(id, itemId, step))}
                 />
-                <button type="button" aria-label={`Tirar ${label}`} onClick={() => onChange(removeItem(id, itemId))}>
-                  <span aria-hidden="true">✕</span>
+                <button type="button" className="deck-remove is-icon" aria-label={`Tirar ${label}`} onClick={() => void removeTrack(itemId, index)}>
+                  <PiXBold aria-hidden="true" />
                 </button>
               </li>
             )
@@ -137,7 +163,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           className="deck-add"
           onSubmit={(e) => {
             e.preventDefault()
-            if (chosen !== '') onChange(addItem(id, Number(chosen)))
+            if (chosen !== '') void onChange(addItem(id, Number(chosen)))
           }}
         >
           <select aria-label={`Som para ${name}`} value={chosen} onChange={(e) => setChosen(e.target.value)}>
@@ -154,7 +180,8 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           disabled={tracks.length === 0 && !current}
           onClick={() => togglePlaylist(id)}
         >
-          <span aria-hidden="true">{current ? '■' : '▶'}</span> {current ? 'Parar' : 'Tocar'}
+          {current ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+          {current ? 'Parar' : 'Tocar'}
         </button>
         <button
           type="button"
@@ -162,7 +189,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           disabled={!current || tracks.length === 0}
           onClick={() => PlaylistPlayer.next()}
         >
-          Próxima
+          <PiSkipForwardFill aria-hidden="true" />Próxima
         </button>
         <button type="button" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
         <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>

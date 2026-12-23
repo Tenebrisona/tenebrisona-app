@@ -2,62 +2,65 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem 1.25rem;
-  margin-bottom: 1rem;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
+}
+
+.investigators-bar > :last-child {
+  margin-left: auto;
 }
 
 .sheets {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(21rem, 100%), 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* Quem é, os números, o que se faz com eles e o estado da mente */
 .sheet {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: var(--space-2);
   min-width: 0;
-  padding: 1rem 1.1rem;
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius-s);
+  border-radius: var(--radius);
   background: var(--surface-raised);
 }
 
-.sheet p {
+.sheet-heading p,
+.sheet-mind > p {
   margin: 0;
 }
 
 .sheet-heading {
   display: flex;
   justify-content: space-between;
-  gap: 1rem;
-}
-
-.sheet h3 {
-  margin: 0;
-  color: var(--color-bone-bright);
-  font-size: 1.5rem;
-  font-weight: normal;
-  line-height: 1.2;
-  overflow-wrap: anywhere;
+  gap: var(--space-4);
 }
 
 .sheet-player,
-.sheet-details {
+.sheet-sanity,
+.sheet dt {
   color: var(--color-bone-dim);
+}
+
+.sheet-player,
+.sheet dt {
+  font-size: var(--text-s);
 }
 
 .sheet-sanity {
   flex: none;
-  color: var(--color-bone-dim);
 }
 
-.sheet-points {
+.sheet-sanity strong {
   color: var(--color-bone-bright);
-  font-size: 2.25rem;
+  font-size: var(--text-3xl);
+  font-weight: 600;
   line-height: 1;
 }
 
@@ -79,52 +82,114 @@
   background: var(--color-brass);
 }
 
-.sheet-buttons {
+.sheet-facts {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.sheet dd {
+  margin: 0;
+  color: var(--color-bone-bright);
+  font-weight: 600;
+}
+
+.sheet-facts div {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0 var(--space-1);
+  align-items: baseline;
 }
 
-.feature-session .sheet-buttons button {
-  padding: 0.4rem 0.7rem;
+.sheet-buttons {
+  display: flex;
+  gap: var(--space-1);
 }
 
-.sheet.is-dead :is(h3, .sheet-points) {
+.sheet-buttons button {
+  min-width: 2.75rem;
+  padding-inline: var(--space-2);
+}
+
+.sheet-buttons .sheet-edit {
+  margin-left: auto;
+}
+
+.sheet-mind {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.sheet-mind > p {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.sheet-mind.is-urgent > p {
+  color: var(--color-lamp);
+  font-weight: 600;
+}
+
+.sheet-mind .bout-controls {
+  flex-wrap: wrap;
+}
+
+.sheet-mind .bout-controls > :is(button, select) {
+  flex: 1 1 6.5rem;
+  padding-inline: var(--space-2);
+}
+
+/* Sem nada a decidir, a caixa só guarda o foco */
+.sheet-mind .bout-controls:not(:has(> *)) {
+  margin-top: calc(-1 * var(--space-2));
+}
+
+.sheet.is-dead :is(h3, strong) {
   color: var(--color-bone-dim);
   text-decoration: line-through;
 }
 
 .sheet-form {
   display: grid;
-  gap: 0.4rem;
+  gap: var(--space-3);
 }
 
 .sheet-form p {
   margin: 0;
 }
 
-.sheet-form > label:not(:first-child) {
-  margin-top: 0.5rem;
-}
-
 .sheet-check {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--space-2);
+  min-height: 2.5rem;
 }
 
-.sheet-check input {
-  width: 1.1rem;
-  height: 1.1rem;
-  margin: 0;
-  accent-color: var(--color-brass);
-  color-scheme: dark;
-}
+/* Em 800x600, duas fichas inteiras de cada vez */
+@media (max-width: 60rem) {
+  .investigators-bar {
+    margin-bottom: var(--space-2);
+  }
 
-.sheet-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1rem;
+  .sheets {
+    gap: var(--space-2);
+  }
+
+  .sheet {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .sheet h3 {
+    font-size: var(--text-l);
+  }
+
+  .sheet-mind {
+    gap: var(--space-1);
+  }
 }

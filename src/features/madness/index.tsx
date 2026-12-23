@@ -75,7 +75,7 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
         </>
       )}
       {mode === 'prep' && phase.name === 'latent' && (
-        <button type="button" onClick={() => setIsCuring(true)}>{isTemporary ? 'As horas passaram…' : 'Curar…'}</button>
+        <button type="button" onClick={() => setIsCuring(true)}>{isTemporary ? 'As horas passaram' : 'Curar'}</button>
       )}
       {isCuring && (
         <Modal title={isTemporary ? `As horas passaram para ${name}?` : `Curar ${name}?`} onClose={() => setIsCuring(false)}>
