@@ -4,6 +4,8 @@ Commits, sobre `68d3b74`: `chore` (`.gitattributes`, `.editorconfig`, `.nvmrc`),
 
 ## Patches em arquivos bloqueados
 
+Os patches 1 a 4 foram aplicados na integração. O 5 está pendente, porque muda o lockfile.
+
 1. **`e2e/driver.mjs`, em `spawnApp`** (sem ele, o `e2e-linux` não tem WebGL). Trocar `'--use-fake-device-for-media-stream'],` por:
    ```js
    '--use-fake-device-for-media-stream',
