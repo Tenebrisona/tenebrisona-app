@@ -196,9 +196,6 @@
   gap: 2px var(--space-3);
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--line-soft);
-  /* With hundreds of sounds, only the rows in view are laid out */
-  content-visibility: auto;
-  contain-intrinsic-height: auto 3.5rem;
 }
 
 .library-list > li:hover {
