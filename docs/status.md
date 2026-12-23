@@ -2,15 +2,15 @@
 
 Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrado e a próxima tarefa.
 
-**Última atualização:** 2026-12-22, após a reorganização do repositório.
+**Última atualização:** 2026-12-23, após o primeiro som de ponta a ponta (passo 1 do roadmap).
 
 ## Módulos
 
 | Módulo | Estado |
 |---|---|
-| 1.1 Investigações | Parcial: cria, lista e abre. Sem edição, painel de investigadores ou exportação |
-| 1.2 Liber Azathoth | Sem rota. Análise de BPM/tom quebrada; corte e volume só no banco |
-| 1.3 Soundboard | Sem rota. One-shots e ducking escritos; faltam loops, tags e sequenciador |
+| 1.1 Investigações | Parcial: cria, lista e abre no Soundboard. Tela provisória, sem edição, painel de investigadores ou exportação |
+| 1.2 Liber Azathoth | Parcial: importa arquivos locais, muda tipo e volume, remove. Sem corte, BPM/tom ou download |
+| 1.3 Soundboard | Parcial: loops, one-shots e ducking. Faltam tags, playlists, sequenciador, atalhos e os modos Preparo e Ao Vivo |
 | 2.1 Voz | Sem rota. Distorção e eco; `pitchShift` e `bubbleRate` são ignorados |
 | 2.2 Sanidade | Stub. Sem sussurros, desafinação real ou recuperação traumática |
 | 2.3 Mythos Meter | Stub. Muda volumes, sem drone nem batimentos |
@@ -19,17 +19,14 @@ Atualize ao encerrar cada bloco de trabalho: o que funciona, o que está quebrad
 
 ## Problemas conhecidos
 
-- `local-file://` não tem handler no processo principal, então nenhum arquivo local toca (`src/audio/AudioEngine.ts`).
-- `session:log` e `session:getLog` não têm handler; a timeline não é salva.
+- A timeline é salva em lotes de 10 eventos ou ao sair do Soundboard. Fechar o app antes disso perde os últimos.
+- Se o arquivo original for movido ou apagado, o som deixa de tocar; é preciso importar de novo.
+- Loops são transmitidos por um elemento de mídia e podem ter uma pequena emenda ao recomeçar.
 - A sanidade alterada no painel não vai para o banco.
-- Voltar ao nível 1 do Mythos silencia o `sfxBus` (`src/audio/MythosScheduler.ts`).
-- O filtro de sanidade roda em paralelo ao som limpo (`src/audio/SanityDistortion.ts`).
-- O ducking volta a subir logo após a queda (`src/audio/DuckingController.ts`).
-- `asset.repo.ts` e `investigation.repo.ts` montam colunas SQL com chaves vindas do renderer.
-- `downloader.service.ts` passa a URL ao `yt-dlp` sem validar.
+- `SanityDistortion` e `MythosScheduler` já têm ganhos próprios em série, mas nenhuma tela os usa, então isso ainda não foi testado ao ouvido.
 - `audio-analyzer.service.ts` chama um script que não existe e usa `__dirname` em um módulo ESM.
 - O microfone continua aberto ao entrar no modo Ao Vivo.
 
 ## Próxima tarefa
 
-Passo 1 do [roadmap](product/vision-and-roadmap.md): primeiro som de ponta a ponta.
+Passo 2 do [roadmap](product/vision-and-roadmap.md): FSM de sanidade e surtos, com testes.
