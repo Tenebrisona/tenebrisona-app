@@ -17,6 +17,8 @@ import { changeSessionMode } from './features/session/session-mode.ts';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { VoiceDucking } from './audio/VoiceDucking.ts';
+import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.store.ts';
 import { VoiceModulator } from './audio/VoiceModulator.ts';
 import { useIsPlaying } from './audio/usePlayingIds.ts';
 import { useMythosStore } from './state/mythos.store.ts';
@@ -111,6 +113,12 @@ function App() {
     return useVolumeStore.subscribe(apply);
   }, []);
 
+  useEffect(() => {
+    VoiceDucking.apply(useVoiceDuckingStore.getState());
+    void loadVoiceDucking();
+    return useVoiceDuckingStore.subscribe(VoiceDucking.apply);
+  }, []);
+
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
     const results = await Promise.all([useSessionLogStore.getState().flush(), flushInvestigators()]);
@@ -133,7 +141,7 @@ function App() {
     try {
       if (!(await loadData())) return;
       focusView();
-      await Promise.all([recoverVolume(), loadMotionPreference()]);
+      await Promise.all([recoverVolume(), loadMotionPreference(), loadVoiceDucking()]);
     } catch (error) {
       console.error('Could not check the database', error);
     }
