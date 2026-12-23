@@ -159,7 +159,16 @@
   font-weight: normal;
 }
 
-/* Sem largura para o texto, fica o numeral; sem ela para o numeral, a escala à esquerda */
+/* Só de um trecho estreito: centrado no pico */
+.rhythm-levels .rhythm-peak {
+  position: absolute;
+  bottom: 3px;
+  left: 50%;
+  display: none;
+  padding: 0;
+}
+
+/* Sem largura para o texto, fica o numeral; sem ela para o numeral, ele vai centrado acima do pico, se houver espaço */
 @container (max-width: 3.5rem) {
   .rhythm-levels i {
     display: none;
@@ -169,6 +178,11 @@
 @container (max-width: 1.25rem) {
   .rhythm-levels b {
     visibility: hidden;
+  }
+
+  .rhythm-levels .rhythm-peak {
+    display: block;
+    visibility: visible;
   }
 }
 
