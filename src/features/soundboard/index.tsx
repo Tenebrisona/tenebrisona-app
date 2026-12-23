@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
@@ -72,6 +72,18 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     return () => AssetPlayer.cancelPreload()
   }, [clips])
 
+  /** The files tell whether it is gone; `otherwise` is for one that is still there. */
+  const reportUnreadable = useCallback(async (asset: Asset, otherwise: string) => {
+    await checkFiles()
+    const isMissing = useAudioStore.getState().assets.some(({ id, missing_flag }) => id === asset.id && missing_flag === 1)
+    setError(isMissing ? missingFileMessage(asset.title) : otherwise)
+  }, [checkFiles])
+
+  // A loop can break long after its click
+  useEffect(() => AssetPlayer.onLoopFailed((asset) => {
+    void reportUnreadable(asset, `"${asset.title}" parou: não foi possível continuar a ler o arquivo.`)
+  }), [reportUnreadable])
+
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
     try {
@@ -82,12 +94,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
         setError(`"${asset.title}" passa de 10 minutos e não pode tocar como efeito. Mude o tipo para Música ou Ambiente no Liber Azathoth.`)
         return
       }
-      await checkFiles()
-      if (useAudioStore.getState().assets.some(({ id, missing_flag }) => id === asset.id && missing_flag === 1)) {
-        setError(missingFileMessage(asset.title))
-        return
-      }
-      setError(`Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
+      await reportUnreadable(asset, `Não foi possível tocar "${asset.title}". O arquivo pode ter sido movido ou estar em um formato não suportado.`)
     }
   }
 
