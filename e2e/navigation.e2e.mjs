@@ -36,11 +36,11 @@ test('a click outside or Esc does not leave an open investigation', async () => 
   await app.click('Investigações')
   await app.waitForText('A Assombração')
   await app.click('Abrir')
-  await app.waitForText('Volume geral')
+  await app.waitForText('Linha do tempo')
   await app.clickAt({ x: 5, y: 300 })
   await app.press('Escape', 'Escape', 27)
   await new Promise((resolve) => setTimeout(resolve, 600))
-  await app.waitForText('Volume geral')
+  await app.waitForText('Linha do tempo')
   await shot('soundboard')
 })
 
