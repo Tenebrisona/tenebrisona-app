@@ -26,6 +26,9 @@ export type TensionEvent =
 
 export const CALM: Tension = { level: 1, isVacuum: false, isPushing: false, lastPush: null }
 
+/** The tension changes the sound: above the level where a session starts. */
+export const isTense = ({ level }: Pick<Tension, 'level'>): boolean => level !== CALM.level
+
 export function tensionReducer(state: Tension, event: TensionEvent): Tension {
   switch (event.type) {
     case 'level_set':

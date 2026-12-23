@@ -1,20 +1,24 @@
 .bout-controls {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.bout-controls > * {
-  flex: 1 1 auto;
+  gap: var(--space-1);
   min-width: 0;
 }
 
-.bout-controls select {
-  max-width: 11rem;
+.bout-controls:focus {
+  outline: none;
 }
 
-.feature-session .bout-controls .is-urgent {
-  border-color: var(--danger-line-strong);
-  background: var(--danger-surface);
-  color: var(--danger-text-strong);
+.bout-controls > :is(button, select) {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.bout-controls > .is-urgent {
+  border-color: var(--color-lamp);
+  color: var(--color-lamp);
+}
+
+.loss-pad .bout-end {
+  font-size: var(--text-s);
+  line-height: 1.2;
 }

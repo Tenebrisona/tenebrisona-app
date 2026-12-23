@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react'
 import './volume-slider.css'
 
 type VolumeSliderProps = {
   /** Accessible name; `caption` is the visible one, if any. */
   label: string
-  caption?: string
+  caption?: ReactNode
   /** From 0 to 1. */
   value: number
   onChange: (value: number) => void
@@ -12,8 +13,8 @@ type VolumeSliderProps = {
 export default function VolumeSlider({ label, caption, value, onChange }: VolumeSliderProps) {
   const percent = `${Math.round(value * 100)}%`
   return (
-    <label className="volume-slider">
-      {caption && <span>{caption}</span>}
+    <label className="volume-slider" title={`${label}: ${percent}`}>
+      {caption}
       <input
         type="range"
         aria-label={label}
@@ -24,7 +25,7 @@ export default function VolumeSlider({ label, caption, value, onChange }: Volume
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       />
-      <output aria-hidden="true">{percent}</output>
+      <output className="numeric" aria-hidden="true">{percent}</output>
     </label>
   )
 }

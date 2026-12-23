@@ -1,0 +1,274 @@
+/** Ao Vivo with a full table: everything is in sight, big enough to hit, and nothing moves when the state changes. */
+import assert from 'node:assert/strict'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+
+const LOOPS = ['Violoncelo no casarão', 'Valsa para um defunto, pela Orquestra do Hotel Gilman House', 'Cântico dos Profundos', 'Chuva sobre o telhado', 'Vento no sótão', 'Porto de Innsmouth ao amanhecer']
+const EFFECTS = ['Tiro', 'Porta rangendo', 'Grito', 'Passos', 'Trovão', 'Vidro quebrando', 'Relógio de pêndulo do corredor batendo a meia-noite', 'Telefone', 'Latido', 'Sino da igreja',
+  'Correntes', 'Risada abafada', 'Motor de Ford T', 'Batida na madeira', 'Asas enormes sobre o telhado', 'Gongo', 'Máquina de escrever', 'Galho partindo', 'Água pingando', 'Fósforo aceso']
+const PEOPLE = [['Walter Gilman', 90], ['Frank Elwood', 80], ['Joana Prado de Albuquerque e Vasconcelos', 70], ['Padre Iwanicki', 60], ['Joe Mazurewicz', 66], ['Prof. Upham', 49]]
+const SCENES = ['A porta do porão', 'O ritual começa quando a última vela se apaga', 'Queda no abismo', 'Brown Jenkin', 'Sinos', 'Emboscada']
+const PLAYLISTS = ['Viagem a Innsmouth', 'Noite de tempestade na velha casa', 'Universidade Miskatonic', 'Epílogo']
+const SIZES = [[800, 600], [1280, 720]]
+const MIN_TARGET = 44
+
+let dir, vite, app
+const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `cockpit-${name}.png`))
+const setSize = async (width, height) => {
+  await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  await sleep(400)
+}
+const investigators = (change) => app.evaluate(async (change) => {
+  const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+  const { investigators, dispatchSanity } = useInvestigatorsStore.getState()
+  for (const [index, event] of change) dispatchSanity(investigators[index].id, event)
+}, change)
+const tension = (...events) => app.evaluate(async (events) => {
+  const { useMythosStore } = await import('/src/state/mythos.store.ts')
+  events.forEach((event) => useMythosStore.getState().dispatch(event))
+  const { level, isVacuum, isPushing, lastPush } = useMythosStore.getState()
+  return { level, isVacuum, isPushing, lastPush }
+}, events)
+
+/** What is cut, covered, too small or out of the window. The effects may scroll, after the ones with a key. */
+const audit = () => app.evaluate((min) => {
+  const session = document.querySelector('.feature-session')
+  const grid = document.querySelector('.soundboard-grid')
+  const name = (node) => (node.getAttribute('aria-label') ?? node.textContent).trim().slice(0, 50)
+  const controls = [...session.querySelectorAll('button, input, select')].filter((node) => node.checkVisibility())
+  const problems = []
+  for (const node of controls) {
+    const box = node.getBoundingClientRect()
+    if (box.height < min || box.width < min) problems.push(`small: ${name(node)}, ${box.width} x ${box.height}`)
+    if (grid.contains(node) && !node.querySelector('kbd')) continue
+    for (let parent = node.parentElement; parent; parent = parent.parentElement) {
+      if (parent !== document.documentElement && getComputedStyle(parent).overflow === 'visible') continue
+      const clip = parent.getBoundingClientRect()
+      if (box.left < clip.left - 0.5 || box.right > clip.right + 0.5 || box.top < clip.top - 0.5 || box.bottom > clip.bottom + 0.5) {
+        problems.push(`cut by .${parent.className}: ${name(node)}`)
+      }
+    }
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    if (top && !node.contains(top) && !top.closest('label')?.contains(node)) problems.push(`covered: ${name(node)}`)
+    if (node instanceof HTMLButtonElement && (node.scrollWidth > node.clientWidth || node.scrollHeight > node.clientHeight)) {
+      problems.push(`text out of the button: ${name(node)}, ${node.scrollWidth} x ${node.scrollHeight} in ${node.clientWidth} x ${node.clientHeight}`)
+    }
+  }
+  const { bottom } = grid.getBoundingClientRect()
+  const inSight = [...grid.querySelectorAll('button')].filter((node) => node.getBoundingClientRect().bottom <= bottom + 0.5).length
+  const panel = document.querySelector('.module-panel')
+  if (panel.scrollHeight > panel.clientHeight || panel.scrollWidth > panel.clientWidth) problems.push('the panel scrolls')
+  return { problems, controls: controls.length, inSight }
+}, MIN_TARGET)
+
+/** Keeps where every control is, to compare later. */
+const mark = () => app.evaluate(() => {
+  window.marked = [...document.querySelectorAll('.feature-session :is(button, input, select)')].filter((node) => node.checkVisibility()).map((node) => {
+    const { x, y, width, height } = node.getBoundingClientRect()
+    return { node, name: (node.getAttribute('aria-label') ?? node.textContent).trim(), box: [x, y, width, height].join(' ') }
+  })
+  return window.marked.length
+})
+const moved = () => app.evaluate(() => window.marked.flatMap(({ node, name, box }) => {
+  const { x, y, width, height } = node.getBoundingClientRect()
+  const now = [x, y, width, height].join(' ')
+  return node.isConnected && now === box ? [] : [`${name}: ${box} -> ${node.isConnected ? now : 'gone'}`]
+}))
+
+before(async () => {
+  dir = createDataDir()
+  vite = await startVite()
+  for (const [i] of [...LOOPS, ...EFFECTS].entries()) writeTone(join(dir, `${i}.wav`), { seconds: 1, amplitude: 0.2, sampleRate: 8000 })
+  app = await launchApp(join(dir, 'data'))
+  await app.evaluate(async (dir, loops, effects, people, scenes, playlists) => {
+    const ids = []
+    for (const [i, title] of [...loops, ...effects].entries()) {
+      const type = i < 3 ? 'music' : i < loops.length ? 'ambience' : 'sfx'
+      const { asset } = await window.api.importAsset({ title, type, file_path: `${dir}/${i}.wav` })
+      if (type === 'sfx') await window.api.updateAsset(asset.id, { tags: i % 2 ? ['Casa'] : ['Combate', 'Clima'] })
+      ids.push(asset.id)
+    }
+    const { id: investigation_id } = await window.api.createInvestigation({ title: 'Os Sonhos na Casa da Bruxa', type: 'campaign', notes: '' })
+    for (const [character_name, sanity] of people) {
+      const mind = { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase: { name: 'sane' } }
+      await window.api.createInvestigator({ investigation_id, character_name, player_name: 'Ana', status: 'alive', mind })
+    }
+    const steps = [{ delay_ms: 0, kind: 'level', level: 2 }, { delay_ms: 90_000, kind: 'effect', asset_id: ids[6] }]
+    for (const name of scenes) await window.api.createScene({ investigation_id, name, steps })
+    for (const name of playlists) {
+      const { id } = await window.api.createPlaylist({ investigation_id, name, mode: 'loop' })
+      await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[0], position: 0 })
+      await window.api.addPlaylistItem({ playlist_id: id, asset_id: ids[3], position: 1 })
+    }
+    sessionStorage.setItem('intro-seen', '1')
+    location.reload()
+  }, dir.replaceAll('\\', '/'), LOOPS, EFFECTS, PEOPLE, SCENES, PLAYLISTS)
+  await sleep(2500)
+  // On a busy computer the opening takes longer, and a click only hurries it
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
+  await app.click('Investigações')
+  await app.click('Abrir Os Sonhos na Casa da Bruxa')
+  await app.click('Ao Vivo', '.session-modes')
+  await app.waitForText('Walter Gilman')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.sfx-button').length === 20 && document.querySelectorAll('.scene-button').length === 6), 'the data')
+  await sleep(700)
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+for (const [width, height] of SIZES) {
+  const size = `${width}x${height}`
+
+  test(`${size}: a full table fits, with targets of ${MIN_TARGET} px`, async () => {
+    await setSize(width, height)
+    const decks = width === 800 ? ['Cenas', 'Playlists', 'Loops'] : [null]
+    for (const deck of decks) {
+      if (deck) await app.click(deck, '.deck-tabs')
+      const { problems, controls, inSight } = await audit()
+      await shot(`${width}-${deck ?? 'all'}`)
+      console.log(`  ${deck ?? 'every deck'}: ${controls} controls, ${inSight} effects in sight`)
+      assert.deepEqual(problems, [])
+      assert.ok(inSight >= (width === 800 ? 9 : 20), `only ${inSight} effects are in sight`)
+    }
+    if (width === 800) await app.click('Cenas', '.deck-tabs')
+  })
+
+  test(`${size}: nothing moves with a bout, the Vácuo, the microphone or an error`, async () => {
+    const count = await mark()
+    assert.ok(count > 50, `only ${count} controls`)
+    const check = async (state) => {
+      await sleep(150)
+      await shot(`${width}-${state}`)
+      assert.deepEqual(await moved(), [], state)
+      const { problems } = await audit()
+      // A notice lies over the decks, and only there
+      const isExpected = (problem) => state === 'error' && problem.startsWith('covered') && [...SCENES, ...PLAYLISTS, ...LOOPS].some((name) => problem.includes(name.slice(0, 20)))
+      assert.deepEqual(problems.filter((problem) => !isExpected(problem)), [], state)
+    }
+
+    await investigators([[0, { type: 'sanity_lost', amount: 5 }], [1, { type: 'sanity_lost', amount: 5 }]])
+    await check('int')
+    await investigators([[0, { type: 'int_check_passed', hours: 10 }]])
+    await check('bout-due')
+    await investigators([[0, { type: 'bout_started', kind: 'psychosomatic_disability', rounds: 10 }]])
+    await check('bout')
+    await investigators([[0, { type: 'bout_ended' }], [2, { type: 'sanity_lost', amount: 20 }]])
+    await app.waitForText('Cicatriz sonora')
+    await check('scar')
+    await investigators([0, 1, 2, 3, 4, 5].map((index) => [index, { type: 'sanity_corrected', sanity: 5 }]))
+    await app.waitForText('no abismo')
+    await check('abyss')
+
+    await tension({ type: 'level_set', level: 3 })
+    await check('level-3')
+    await tension({ type: 'vacuum_started' })
+    await app.waitForText('Vácuo ativo')
+    await check('vacuum')
+    await tension({ type: 'level_set', level: 1 }, { type: 'push_started' })
+    await check('push')
+    await tension({ type: 'push_ended', result: null })
+
+    await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
+    await app.waitForText('Microfone aberto')
+    await check('microphone')
+    const { background, text } = await app.evaluate(() => {
+      const button = document.querySelector('.voice-mic')
+      return { background: getComputedStyle(button).backgroundColor, text: button.innerText }
+    })
+    assert.equal(background, 'rgb(184, 50, 31)')
+    assert.match(text, /Microfone aberto/)
+    await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.stop())
+
+    await app.press('F1', 'F1', 112)
+    await app.waitForText('2 de 2')
+    await check('scene')
+    await app.evaluate(async () => {
+      const { useScenePlayer } = await import('/src/features/soundboard/scene-player.ts')
+      useScenePlayer.setState({ error: 'A cena não conseguiu tocar "Porta rangendo". O arquivo pode ter sido movido.' })
+    })
+    await app.waitForText('A cena não conseguiu tocar')
+    await check('error')
+    await app.click('Fechar o recado')
+    assert.equal(await app.evaluate(() => document.querySelector('.session-notices')), null)
+    await app.press('Escape', 'Escape', 27)
+    await app.evaluate(async () => (await import('/src/features/soundboard/scene-player.ts')).useScenePlayer.setState({ error: null }))
+
+    // Back to the start, for the next size
+    await investigators(PEOPLE.flatMap(([, sanity], index) => [
+      [index, { type: 'int_check_failed' }], [index, { type: 'temporary_insanity_ended' }], [index, { type: 'indefinite_insanity_cured' }], [index, { type: 'sanity_corrected', sanity }]
+    ]))
+    await tension({ type: 'reset' })
+    await sleep(200)
+    assert.deepEqual(await moved(), [])
+  })
+}
+
+test('the shortcuts work with their deck hidden and the focus in a select', async () => {
+  await setSize(800, 600)
+  await app.click('Loops', '.deck-tabs')
+  const running = () => app.evaluate(async () => (await import('/src/features/soundboard/scene-player.ts')).useScenePlayer.getState().running?.scene.name ?? null)
+  await app.evaluate(() => {
+    window.fired = []
+    const select = document.querySelector('.soundboard-filter')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'tag:Casa')
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    select.focus()
+  })
+  await app.press('F2', 'F2', 113)
+  assert.equal(await running(), SCENES[1])
+  assert.match(await app.evaluate(() => document.querySelector('.deck-tabs button').textContent), /^Cenas2 de 2$/)
+  await app.press('Escape', 'Escape', 27)
+  assert.equal(await running(), null)
+  await app.press('v', 'KeyV', 86)
+  assert.equal((await tension()).isVacuum, true)
+  await app.press('q', 'KeyQ', 81)
+  await app.press('1', 'Digit1', 49)
+  await waitFor(() => app.evaluate(() => document.querySelector('.sfx-button').classList.contains('is-playing')), 'the first effect of the tag')
+  assert.equal(await app.evaluate(() => document.activeElement.className), 'soundboard-filter')
+})
+
+test('R holds the pushed roll, and only then S and F answer', async () => {
+  const key = (type, key, code) => app.send('Input.dispatchKeyEvent', { type, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: code, ...(type === 'keyDown' && { text: key }) })
+  await app.press('s', 'KeyS', 83)
+  assert.deepEqual(await tension(), { level: 1, isVacuum: false, isPushing: false, lastPush: null })
+  for (const [answer, code, result] of [['s', 83, 'success'], ['f', 70, 'fail']]) {
+    await key('keyDown', 'r', 82)
+    assert.equal((await tension()).isPushing, true)
+    await app.press(answer, `Key${answer.toUpperCase()}`, code)
+    await key('keyUp', 'r', 82)
+    const { isPushing, lastPush } = await tension()
+    assert.deepEqual({ isPushing, lastPush }, { isPushing: false, lastPush: result })
+  }
+  await key('keyDown', 'r', 82)
+  await key('keyUp', 'r', 82)
+  await app.press('s', 'KeyS', 83)
+  assert.equal((await tension()).isPushing, true, 'S without R must not answer')
+  await app.click('Desistir da rolagem')
+  assert.equal((await tension()).isPushing, false)
+})
+
+test('choosing a bout does not start it; the button does', async () => {
+  const phase = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators[0].mind.phase)
+  await app.click('Walter Gilman', '.sanity-list')
+  await app.evaluate(() => document.querySelector('.loss-other input').focus())
+  await app.send('Input.insertText', { text: '7' })
+  await app.press('Enter', 'Enter', 13)
+  assert.equal((await phase()).name, 'int_check')
+  assert.equal(await app.evaluate(() => document.activeElement.value), '')
+  await app.click('INT passou')
+  await app.evaluate(() => document.querySelector('.bout-controls select').focus())
+  for (let i = 0; i < 3; i++) await app.press('ArrowDown', 'ArrowDown', 40)
+  assert.equal((await phase()).name, 'bout_due')
+  assert.equal(await app.evaluate(() => document.querySelector('.bout-controls select').value), 'violence')
+  await app.click('Iniciar surto')
+  const { name, bout } = await phase()
+  assert.deepEqual([name, bout.kind], ['bout', 'violence'])
+  // The button is gone, and the focus is still in the same area
+  assert.equal(await app.evaluate(() => document.activeElement.className), 'bout-controls')
+  assert.deepEqual(app.problems, [])
+})

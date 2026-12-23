@@ -127,7 +127,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <button type="button" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
         <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
       </div>
-      <BoutControls investigator={investigator} canCure />
+      <BoutControls investigator={investigator} mode="prep" />
     </li>
   )
 }
