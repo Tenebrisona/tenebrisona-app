@@ -9,7 +9,12 @@ import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
+import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
 import { registerSpotifyHandlers } from './ipc/spotify.ipc.js';
+import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
+import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
+
+registerAssetScheme();
 
 // Mantemos a referência da janela principal globalmente
 let mainWindow: BrowserWindow | null = null;
@@ -20,7 +25,9 @@ function createWindow(): BrowserWindow {
       callback({
         responseHeaders: {
           ...details.responseHeaders,
-          'Content-Security-Policy': ["default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'"],
+          'Content-Security-Policy': [
+            `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${ASSET_SCHEME}:; media-src 'self' ${ASSET_SCHEME}:`,
+          ],
         },
       });
     });
@@ -59,6 +66,8 @@ app.whenReady().then(() => {
   registerInvestigationHandlers();
   registerLibraryHandlers();
   registerAudioHandlers();
+  registerSessionLogHandlers();
+  handleAssetProtocol();
 
   // Cria a janela e salva a referência
   const window = createWindow();

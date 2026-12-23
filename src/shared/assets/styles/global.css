@@ -18,3 +18,40 @@ html, body {
   font-style: normal;
 }
 
+/* Conteúdo dos módulos */
+.module-panel {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 1.5rem;
+  overflow-y: auto;
+  color: #d8cbb8;
+  font-family: 'Courier New', Courier, monospace;
+}
+
+.module-panel button,
+.module-panel select,
+.stop-all {
+  padding: 0.6rem 0.9rem;
+  border: 2px solid #5a4b3c;
+  border-radius: 6px;
+  background: #1f2423;
+  color: #d8cbb8;
+  font: inherit;
+  cursor: pointer;
+}
+
+.module-panel button:hover,
+.module-panel button:focus-visible,
+.stop-all:hover,
+.stop-all:focus-visible {
+  border-color: #c0a080;
+}
+
+.stop-all {
+  position: absolute;
+  right: 2rem;
+  bottom: 1.25rem;
+  z-index: 60;
+  font-family: 'Courier New', Courier, monospace;
+}

@@ -1,9 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import Balatro from './shared/ui/balatro/balatro.tsx';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import Investigations from './features/investigations/index.tsx'; 
+import { useInvestigationStore } from './features/investigations/investigation.store.ts';
+import Library from './features/liber-azathoth/index.tsx';
+import Soundboard from './features/soundboard/index.tsx';
+import { AssetPlayer } from './audio/AssetPlayer.ts';
+import { usePlayingIds } from './audio/usePlayingIds.ts';
+import { useAudioStore } from './state/audio.store.ts';
 import {
   GiMagnifyingGlass,
   GiSecretBook,
@@ -13,6 +19,14 @@ import {
 function App() {
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<string | null>(null);
+  const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
+  const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
+  const setAssets = useAudioStore((s) => s.setAssets);
+  const isAnythingPlaying = usePlayingIds().size > 0;
+
+  useEffect(() => {
+    window.api.getAllAssets().then(setAssets);
+  }, [setAssets]);
 
   // Lista com os botões do sistema
   const allItems = [ 
@@ -40,6 +54,9 @@ function App() {
         backgroundColor: '#0d1b1e'
       }}
       onClick={() => setActiveModule(null)} 
+      // Sem isto, soltar um arquivo fora da biblioteca troca a página do app pelo arquivo
+      onDragOver={(e) => e.preventDefault()}
+      onDrop={(e) => e.preventDefault()}
     >
       <Balatro 
         isRotate={false} 
@@ -100,10 +117,34 @@ function App() {
             }}
             onClick={(e) => e.stopPropagation()} 
           >
-            {activeModule === 'INVESTIGAÇÕES' && <Investigations />}
+            <div className="module-panel">
+              {activeModule === 'INVESTIGAÇÕES' && (activeInvestigation ? (
+                <>
+                  <button onClick={closeInvestigation}>← Investigações</button>
+                  <h2>{activeInvestigation.title}</h2>
+                  <Soundboard />
+                </>
+              ) : (
+                <Investigations />
+              ))}
+              {activeModule === 'LIBER AZATHOTH' && <Library />}
+            </div>
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* O som continua ao trocar de tela, então o controle fica sempre à mão */}
+      {isAnythingPlaying && (
+        <button
+          className="stop-all"
+          onClick={(e) => {
+            e.stopPropagation();
+            AssetPlayer.stopAll();
+          }}
+        >
+          ■ Parar tudo
+        </button>
+      )}
 
       {/* --- CONSOLE DO GUARDIÃO --- */}
       <div

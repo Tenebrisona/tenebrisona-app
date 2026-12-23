@@ -22,33 +22,20 @@ export const AssetRepo = {
     return getDb().prepare('SELECT * FROM assets WHERE id = ?').get(id) as AssetRow | undefined
   },
 
-  create(data: Omit<AssetRow, 'id'>): AssetRow {
-    const db = getDb()
-    const result = db
-      .prepare(
-        'INSERT INTO assets (title, file_path, spotify_uri, type, volume, start_ms, end_ms, bpm, key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        data.title,
-        data.file_path ?? null,
-        data.spotify_uri ?? null,
-        data.type,
-        data.volume ?? 1.0,
-        data.start_ms ?? 0,
-        data.end_ms ?? null,
-        data.bpm ?? null,
-        data.key ?? null
-      )
+  create(data: Pick<AssetRow, 'title' | 'type' | 'file_path'>): AssetRow {
+    const result = getDb()
+      .prepare('INSERT INTO assets (title, type, file_path) VALUES (?, ?, ?)')
+      .run(data.title, data.type, data.file_path)
     return AssetRepo.getById(result.lastInsertRowid as number)!
   },
 
-  update(id: number, data: Partial<Omit<AssetRow, 'id'>>): void {
-    const fields = Object.keys(data)
-      .map((k) => `${k} = ?`)
-      .join(', ')
+  /** Omitted fields keep their value. Column names never come from the caller. */
+  update(id: number, data: Partial<Pick<AssetRow, 'title' | 'type' | 'volume'>>): void {
     getDb()
-      .prepare(`UPDATE assets SET ${fields} WHERE id = ?`)
-      .run(...Object.values(data), id)
+      .prepare(
+        'UPDATE assets SET title = COALESCE(?, title), type = COALESCE(?, type), volume = COALESCE(?, volume) WHERE id = ?'
+      )
+      .run(data.title ?? null, data.type ?? null, data.volume ?? null, id)
   },
 
   remove(id: number): void {

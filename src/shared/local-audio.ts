@@ -1,0 +1,28 @@
+/** Accepted local audio formats, by lowercase extension. */
+export const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
+  '.mp3': 'audio/mpeg',
+  '.wav': 'audio/wav',
+  '.ogg': 'audio/ogg',
+  '.oga': 'audio/ogg',
+  '.opus': 'audio/ogg',
+  '.flac': 'audio/flac',
+  '.m4a': 'audio/mp4',
+  '.aac': 'audio/aac',
+  '.webm': 'audio/webm'
+}
+
+export const ASSET_SCHEME = 'tenebris-asset'
+const ASSET_HOST = 'asset'
+
+/** The URL carries only the id: file paths never travel from the renderer. */
+export function assetUrl(id: number): string {
+  return `${ASSET_SCHEME}://${ASSET_HOST}/${id}`
+}
+
+export function parseAssetUrl(url: string): number | null {
+  if (!URL.canParse(url)) return null
+  const { protocol, host, pathname } = new URL(url)
+  if (protocol !== `${ASSET_SCHEME}:` || host !== ASSET_HOST) return null
+  const match = /^\/([1-9]\d{0,14})$/.exec(pathname)
+  return match ? Number(match[1]) : null
+}
