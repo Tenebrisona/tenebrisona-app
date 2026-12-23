@@ -292,6 +292,23 @@ test('choosing a bout does not start it; the button does', async () => {
   assert.equal(await app.evaluate(() => document.activeElement.className), 'bout-controls')
 })
 
+test('a double click ends or starts a bout once', async () => {
+  const phase = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators[0].mind.phase.name)
+  // Where both buttons have been
+  const { x, y } = await app.evaluate(() => {
+    const { right, y, height } = document.querySelector('.loss-pad .bout-controls').getBoundingClientRect()
+    return { x: right - 20, y: y + height / 2 }
+  })
+  assert.equal(await phase(), 'bout')
+  for (const expected of ['latent', 'bout']) {
+    for (const clickCount of [1, 2]) {
+      for (const type of ['mousePressed', 'mouseReleased']) await app.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount })
+      await sleep(60)
+    }
+    assert.equal(await phase(), expected)
+  }
+})
+
 test('Preparo shows the vacuum, the level and the microphone in every tab', async () => {
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
