@@ -53,7 +53,12 @@ const MIGRATIONS: string[] = [
     payload_json TEXT
   )`,
 
-  `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`
+  `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`,
+
+  `CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  )`
 ]
 
 export function runMigrations(db: Database.Database): void {
