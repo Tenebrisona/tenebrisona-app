@@ -3,7 +3,7 @@ import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
@@ -99,7 +99,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
       await saveAssetVolume(asset, volume)
     } catch (cause) {
       console.error('[Soundboard]', cause)
-      AssetPlayer.setVolume(asset.id, asset.volume)
+      AssetPlayer.setVolume(asset.id, currentVolume(asset))
       setError(`Não foi possível salvar o volume de "${asset.title}".`)
     }
   }

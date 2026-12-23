@@ -70,3 +70,23 @@ it('takes the volume back when it cannot be saved, and tells the screen', async 
   await expect(saveAssetVolume(asset(1, 0.7), 0.2)).rejects.toThrow('disk')
   expect(volumes()).toEqual([0.7, 1])
 })
+
+it('goes back to the last volume that was saved, not to a step of the drag', async () => {
+  useAudioStore.setState({ assets: [asset(1, 0.7)] })
+  // Each step of a drag is saved before the answer to the last one
+  const drag = (volume: number) => saveAssetVolume(store().assets[0], volume)
+  api.updateAsset.mockResolvedValueOnce().mockRejectedValue(new Error('disk'))
+  const results = await Promise.allSettled([drag(0.6), drag(0.5), drag(0.4)])
+  expect(volumes()).toEqual([0.6])
+  expect(results.map(({ status }) => status)).toEqual(['fulfilled', 'fulfilled', 'rejected'])
+
+  await expect(drag(0.3)).rejects.toThrow('disk')
+  expect(volumes()).toEqual([0.6])
+})
+
+it('keeps the newest volume when only an older step could not be saved', async () => {
+  useAudioStore.setState({ assets: [asset(1, 0.7)] })
+  api.updateAsset.mockRejectedValueOnce(new Error('disk'))
+  await Promise.all([saveAssetVolume(store().assets[0], 0.5), saveAssetVolume(store().assets[0], 0.4)])
+  expect(volumes()).toEqual([0.4])
+})
