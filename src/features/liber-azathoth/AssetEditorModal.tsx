@@ -3,6 +3,7 @@ import type { FormEvent } from 'react'
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { AssetPreview } from '../../audio/AssetPreview'
+import type { PreviewFile } from '../../audio/AssetPreview'
 import { MAX_DECODED_SECONDS } from '../../audio/AssetSource'
 import { assertEffectLength, EffectTooLongError } from '../../audio/effect-limit'
 import { useAudioStore } from '../../state/audio.store'
@@ -23,7 +24,9 @@ import { TYPE_LABELS, isEffect } from './sounds'
 /** How much is played before the end, to check the loop seam or the ending. */
 const TAIL_MS = 2000
 
-type FileState = { status: 'loading' | 'unreadable' } | { status: 'ready'; duration: number; peaks: Float32Array | null }
+type FileState = PreviewFile | 'unreadable'
+
+const percentage = (progress: number) => `${Math.floor(progress * 100)}%`
 
 type AssetEditorModalProps = {
   asset: Asset
@@ -33,7 +36,7 @@ type AssetEditorModalProps = {
 export default function AssetEditorModal({ asset, onClose }: AssetEditorModalProps) {
   const assets = useAudioStore((s) => s.assets)
   const updateAsset = useAudioStore((s) => s.updateAsset)
-  const [file, setFile] = useState<FileState>({ status: 'loading' })
+  const [file, setFile] = useState<FileState>({ progress: 0 })
   /** Null until the user changes the cut. */
   const [edited, setEdited] = useState<Cut | null>(null)
   /** What is being typed in the time fields; kept while it is not a valid time. */
@@ -62,9 +65,11 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
 
   const loops = !isEffect(type)
   const changesKind = isEffect(type) !== isEffect(asset.type)
-  const isTooLong = changesKind && !loops && file.status === 'ready' && file.duration > MAX_DECODED_SECONDS
-  const duration = file.status === 'ready' ? Math.round(file.duration * 1000) : 0
-  const cut = file.status === 'ready' ? (edited ?? toCut(asset, duration)) : null
+  const read = file !== 'unreadable' && file.duration !== undefined ? { ...file, duration: file.duration } : null
+  const isTooLong = changesKind && !loops && read !== null && read.duration > MAX_DECODED_SECONDS
+  const duration = read ? Math.round(read.duration * 1000) : 0
+  const cut = read ? (edited ?? toCut(asset, duration)) : null
+  const isDrawing = read !== null && read.peaks !== null && read.progress < 1
   const trim = edited ? toTrim(edited, duration) : { start_ms: asset.start_ms, end_ms: asset.end_ms }
   const known = listTags(assets)
   const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
@@ -75,16 +80,13 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   useEffect(() => {
     let cancelled = false
     const requests = playRequest
-    AssetPreview.open(asset).then(
-      ({ duration, peaks }) => {
-        if (!cancelled) setFile({ status: 'ready', duration, peaks })
-      },
-      (cause) => {
-        if (cancelled) return
-        console.error('[Library]', cause)
-        setFile({ status: 'unreadable' })
-      }
-    )
+    AssetPreview.open(asset, (next) => {
+      if (!cancelled) setFile(next)
+    }).catch((cause) => {
+      if (cancelled) return
+      console.error('[Library]', cause)
+      setFile('unreadable')
+    })
     return () => {
       cancelled = true
       requests.current++
@@ -203,7 +205,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     stop()
     setSaveError(null)
     setSaving(true)
-    if (changesKind && !loops && file.status !== 'ready') {
+    if (changesKind && !loops && !read) {
       try {
         await assertEffectLength(assetUrl(asset.id))
       } catch (cause) {
@@ -268,17 +270,22 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     <Modal title={`Editar “${asset.title}”`} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
         <section className="library-cut" aria-label="Corte">
-          {file.status === 'loading' && <p className="hint library-loading" role="status">Lendo o arquivo…</p>}
-          {file.status === 'unreadable' && (
+          {file !== 'unreadable' && !read && (
+            <div className="hint library-loading">
+              <p role="status">Lendo o arquivo…</p>
+              {file.progress > 0 && <p aria-hidden="true">{percentage(file.progress)}</p>}
+            </div>
+          )}
+          {file === 'unreadable' && (
             <p className="message is-error" role="alert">
-              Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido ou estar em um
-              formato não suportado.
+              Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido, estar vazio ou
+              corrompido, ou usar um formato não suportado.
             </p>
           )}
-          {file.status === 'ready' && cut && (
+          {read && cut && (
             <>
               <CutTrack
-                peaks={file.peaks}
+                peaks={read.peaks ?? null}
                 duration={duration}
                 cut={cut}
                 position={position}
@@ -289,6 +296,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                 {timeField('start', 'Início', cut)}
                 {timeField('end', 'Fim', cut)}
                 <p className="hint">Arquivo: {formatTime(duration)}</p>
+                {isDrawing && <p className="hint library-drawing">Desenhando a onda… {percentage(read.progress)}</p>}
               </div>
               {badTime && (
                 <p id={`${id}-time-error`} className="library-field-error" role="alert">
