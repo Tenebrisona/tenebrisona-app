@@ -36,21 +36,26 @@ export function selectIsReduced(state: Pick<MotionState, 'preference' | 'systemR
   return state.preference === 'auto' ? state.systemReduced : state.preference === 'reduced'
 }
 
+/** Also after the database is repaired, when what the app opened with was only the default. */
+export async function loadMotionPreference(): Promise<void> {
+  try {
+    useMotionStore.getState().setPreference((await window.api.getSettings()).motion)
+  } catch (error) {
+    console.error('Could not load the settings', error)
+  }
+}
+
 /**
  * Loads the saved preference and follows the system. CSS reads the outcome from
  * `data-motion` on <html>, because a media query cannot be overridden by the user's choice.
  */
 export async function initMotion(): Promise<void> {
-  const { setPreference, setSystemReduced } = useMotionStore.getState()
+  const { setSystemReduced } = useMotionStore.getState()
   const query = window.matchMedia('(prefers-reduced-motion: reduce)')
   setSystemReduced(query.matches)
   query.addEventListener('change', (e) => setSystemReduced(e.matches))
 
-  try {
-    setPreference((await window.api.getSettings()).motion)
-  } catch (error) {
-    console.error('Could not load the settings', error)
-  }
+  await loadMotionPreference()
 
   const apply = () => {
     document.documentElement.dataset.motion = selectIsReduced(useMotionStore.getState()) ? 'reduced' : 'full'

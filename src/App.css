@@ -1,9 +1,18 @@
 .app {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  background: #04090a;
+  background: var(--backdrop);
+}
+
+/* O que sobra abaixo do alerta do banco. Sem alerta, é a janela inteira */
+.app-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
 }
 
 .home-title {
@@ -25,7 +34,7 @@
   position: absolute;
   inset: 0;
   z-index: 4;
-  background: rgba(3, 8, 9, 0.62);
+  background: var(--veil);
   opacity: 0;
   pointer-events: none;
   transition: opacity 600ms ease-out;
@@ -79,11 +88,23 @@
   transition: none;
 }
 
+/* O foco chega aqui ao abrir um módulo */
+.module-panel:focus {
+  outline: none;
+}
+
+.module-panel:focus-visible {
+  outline: 2px solid var(--color-lamp);
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+
 /* Clicar fora do painel não fecha nada: a saída é sempre por aqui */
-.module-bar {
-  /* Ao lado do título, e não em uma linha só dela */
-  float: right;
-  margin: 0 0 var(--space-3) var(--space-4);
+.back-to-menu {
+  position: absolute;
+  bottom: 1.25rem;
+  left: 2rem;
+  z-index: 60;
 }
 
 /* Na janela pequena, a moldura cede para o conteúdo */
@@ -99,5 +120,10 @@
   .stop-all {
     right: 0.75rem;
     bottom: 0.75rem;
+  }
+
+  .back-to-menu {
+    bottom: 0.75rem;
+    left: 0.75rem;
   }
 }

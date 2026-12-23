@@ -88,6 +88,20 @@ it('rests while it is covered and goes on when it is seen again', () => {
   expect(requests.size).toBe(0)
 })
 
+it('measures the frames only after the opening and while nothing covers it', () => {
+  const scene = new Scene({ isQuick: true })
+  const onFps = vi.fn()
+  scene.attach({ isReduced: false, onIntroEnd: () => {}, onFps })
+  play(0.6)
+  scene.setCovered(true)
+  play(3)
+  expect(onFps).not.toHaveBeenCalled()
+
+  scene.setCovered(false)
+  play(1.5)
+  expect(onFps).toHaveBeenCalledExactlyOnceWith(60)
+})
+
 it('can switch between full and reduced while running, and cleans up', () => {
   const scene = new Scene()
   attach(scene).detach()

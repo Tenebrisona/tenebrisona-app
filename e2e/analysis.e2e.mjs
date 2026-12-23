@@ -49,11 +49,19 @@ let dir, vite, app
 const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.E2E_SHOTS, `${name}.png`))
 const pathOf = (title) => join(dir, `${title}.wav`)
 const saved = async (title) => (await app.evaluate(() => window.api.getAllAssets())).find((asset) => asset.title === title)
-/** What the library says about a sound. */
+/** What the library says about the tempo and the key of a sound. */
 const statusOf = (title) => app.evaluate((title) => {
-  const rows = [...document.querySelectorAll('.library-list li')]
-  return rows.find((row) => row.querySelector('.library-title > span').textContent === title)?.querySelector('[role=status]')?.textContent
+  const row = [...document.querySelectorAll('.library-list > li')]
+    .find((row) => row.querySelector('.library-title > span').textContent === title)
+  const cells = [...(row?.querySelectorAll('.library-bpm, .library-key, .library-wide-cell > span') ?? [])]
+  return cells.map((cell) => cell.textContent.trim()).filter(Boolean).join(', ')
 }, title)
+/** The titles on the list, from top to bottom. */
+const listed = () => app.evaluate(() => [...document.querySelectorAll('.library-title > span:first-child')].map((node) => node.textContent))
+const importFiles = async (titles) => {
+  const { result } = await app.send('Runtime.evaluate', { expression: 'document.querySelector("input[type=file]")' })
+  await app.send('DOM.setFileInputFiles', { objectId: result.objectId, files: titles.map(pathOf) })
+}
 const waitForStatus = (title, text) => waitFor(async () => (await statusOf(title)) === text, `"${title}" to say "${text}"`, 30_000)
 
 before(async () => {
@@ -76,8 +84,7 @@ test('importing finds the tempo and the key, and invents nothing for noise', asy
   const original = readFileSync(pathOf('Marcha'))
   await app.click('Liber Azathoth')
   await app.waitForText('Importar como')
-  const { result } = await app.send('Runtime.evaluate', { expression: 'document.querySelector("input[type=file]")' })
-  await app.send('DOM.setFileInputFiles', { objectId: result.objectId, files: Object.keys(FILES).map(pathOf) })
+  await importFiles(Object.keys(FILES))
 
   await waitForStatus('Chuva', 'Sem pulso nem tom claro')
   await waitFor(async () => (await statusOf('Distante'))?.includes('Mi bemol menor'), 'the last music to be analysed', 30_000)
@@ -111,6 +118,60 @@ test('the Keeper corrects, clears and asks for the analysis again', async () => 
 
   await app.click('Analisar Marcha')
   await waitFor(async () => (await saved('Marcha')).key === 'Am', 'the new analysis', 30_000)
+})
+
+test('the library finds sounds, shows what fits with a music and says when a file repeats', async () => {
+  assert.deepEqual(await listed(), ['Chuva', 'Distante', 'Marcha', 'Valsa'])
+  await app.fill('input[type=search]', 'VÁLSA')
+  await waitFor(async () => (await listed()).join() === 'Valsa', 'the search')
+  await app.press('Escape', 'Escape', 27)
+  await waitFor(async () => (await listed()).length === 4, 'Esc to clear the search and stay in the library')
+  await app.click('Efeito', '.segments')
+  await app.waitForText('Nenhum som encontrado')
+  await app.click('Limpar busca e filtros')
+
+  await app.click('ver músicas que combinam com Marcha')
+  await app.waitForText('Combinam com Marcha')
+  assert.deepEqual(await listed(), ['Valsa'])
+  await app.click('Voltar a todos os sons')
+  await waitFor(async () => (await listed()).length === 4, 'every sound again')
+  assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Marcha')
+
+  await app.click('ver músicas que combinam com Valsa')
+  await app.waitForText('Combinam com Valsa')
+  await app.press('Escape', 'Escape', 27)
+  await waitFor(async () => (await listed()).length === 4, 'Esc to go one step back')
+
+  await importFiles(['Valsa'])
+  await app.waitForText('Já na biblioteca, nada mudou: Valsa')
+  await app.click('Mostrar Valsa na lista')
+  await waitFor(() => app.evaluate(() => document.activeElement.getAttribute('aria-label') === 'Editar Valsa'), 'the focus on the repeated sound')
+  await app.evaluate(() => new Promise((resolve) => setTimeout(resolve, 100)))
+  assert.equal(await app.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Editar Valsa')
+  assert.equal((await listed()).length, 4)
+})
+
+test('the type changes only when saved, and leaving with changes asks first', async () => {
+  const setType = (value) => app.evaluate((value) => {
+    const select = document.querySelector('dialog select')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }, value)
+  await app.click('Editar Chuva')
+  await setType('sfx')
+  await app.waitForText('os passos que o usam deixam de tocar')
+  await app.press('Escape', 'Escape', 27)
+  await app.waitForText('Descartar as alterações?')
+  await app.click('Continuar editando')
+  await app.click('Cancelar')
+  await app.click('Descartar')
+  assert.equal((await saved('Chuva')).type, 'music')
+
+  await app.click('Editar Chuva')
+  await setType('ambience')
+  await app.click('Salvar')
+  await waitFor(async () => (await saved('Chuva')).type === 'ambience', 'the new type')
+  await waitFor(() => app.evaluate(() => !document.querySelector('dialog[open]')), 'the editor to close')
 })
 
 test('Preparo suggests the music that fits with the one playing, and Ao Vivo does not', async () => {

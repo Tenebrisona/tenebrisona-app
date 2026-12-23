@@ -36,6 +36,16 @@ it('shows that the library could not be read, keeps what it had, and recovers', 
   expect(store().assets).toHaveLength(2)
 })
 
+it('puts a new sound in the order of the titles, after the ones with the same title', () => {
+  const add = (id: number, title: string) => store().addAsset({ ...asset(id), title })
+  add(1, 'Chuva')
+  add(2, 'Vento')
+  add(3, 'Grito')
+  add(4, 'Chuva')
+  add(5, 'Abismo')
+  expect(store().assets.map(({ id }) => id)).toEqual([5, 1, 4, 3, 2])
+})
+
 it('changes one asset and leaves the others as the same objects', () => {
   const [first, second] = [asset(1), asset(2)]
   useAudioStore.setState({ assets: [first, second] })

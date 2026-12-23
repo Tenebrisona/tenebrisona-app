@@ -29,7 +29,7 @@ export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) 
       fluid = createFluidRenderer();
     } catch (error) {
       console.warn('WebGL unavailable, using the 2D background', error);
-      onEngineChange('canvas2d', 'WebGL indisponível neste computador');
+      onEngineChange('canvas2d', 'A placa de vídeo não aceitou o fundo completo.');
       return mountRenderer(container, scene, createFallbackRenderer());
     }
 
@@ -41,7 +41,7 @@ export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) 
     const handleContextLost = (e: Event) => {
       e.preventDefault(); // Permite que o contexto seja restaurado
       console.warn('WebGL context lost, using the 2D background');
-      onEngineChange('canvas2d', 'O contexto WebGL foi perdido');
+      onEngineChange('canvas2d', 'A conexão com a placa de vídeo caiu. O fundo completo volta se ela se recuperar.');
       unmount();
       unmount = mountRenderer(container, scene, createFallbackRenderer());
     };
