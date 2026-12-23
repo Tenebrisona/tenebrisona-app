@@ -12,6 +12,7 @@ import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerInvestigatorHandlers } from './ipc/investigator.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
 import { registerLibraryFileHandlers } from './ipc/library-files.ipc.js';
+import { registerNativeSoundHandlers } from './ipc/native-sound.ipc.js';
 import { registerSceneHandlers } from './ipc/scene.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
@@ -115,6 +116,7 @@ if (isFirstInstance) app.whenReady().then(() => {
   registerInvestigatorHandlers();
   registerLibraryHandlers();
   registerLibraryFileHandlers();
+  registerNativeSoundHandlers();
   registerSceneHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();

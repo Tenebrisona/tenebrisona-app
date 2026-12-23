@@ -14,7 +14,7 @@ describe('checkManifest', () => {
   it('fills in what was omitted', () => {
     expect(checkManifest(pack(ENTRY))).toEqual({
       pack_name: 'Noite',
-      entries: [{ ...ENTRY, gain_db: 0, loop: true, start_ms: 0, end_ms: null }],
+      entries: [{ index: 0, ...ENTRY, gain_db: 0, loop: true, start_ms: 0, end_ms: null }],
       problems: []
     })
   })
