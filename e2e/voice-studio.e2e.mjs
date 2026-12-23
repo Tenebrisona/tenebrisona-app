@@ -244,26 +244,8 @@ test('changing between voices, and any control from end to end, does not click',
   assert.deepEqual(clicks, [])
 })
 
-/** The studio takes the place of the list of the Liber, with room for a title and tabs above. */
-const openStudio = () => app.evaluate(async () => {
-  // The same copy of React that the app uses
-  const urlIn = async (file, name) => (await (await fetch(file)).text()).match(new RegExp(`"([^"]*/${name}\\.js[^"]*)"`))[1]
-  const { createRoot } = (await import(await urlIn('/src/main.tsx', 'react-dom_client'))).default
-  const { createElement } = (await import(await urlIn('/src/main.tsx', 'react'))).default
-  const { default: VoiceStudio } = await import('/src/features/voice-studio/index.tsx')
-  document.querySelector('.feature-library').style.display = 'none'
-  const host = document.createElement('div')
-  host.id = 'studio-host'
-  host.style.cssText = 'box-sizing: border-box; height: 100%; padding-top: 6.5rem'
-  document.querySelector('.module-panel').append(host)
-  window.studio = createRoot(host)
-  window.studio.render(createElement(VoiceStudio))
-})
-const closeStudio = () => app.evaluate(() => {
-  window.studio.unmount()
-  document.querySelector('#studio-host').remove()
-  document.querySelector('.feature-library').style.display = ''
-})
+const openStudio = () => app.click('Criador de Vozes', '.liber-tabs')
+const closeStudio = () => app.click('Biblioteca', '.liber-tabs')
 const state = () => app.evaluate(async () => {
   const { mic, take, preset } = (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.getState()
   return { mic, take, preset: preset.id, openTracks: window.tracks.filter((track) => track.readyState === 'live').length }
@@ -326,7 +308,7 @@ const layoutProblems = () => app.evaluate(() => {
   const panel = document.querySelector('.module-panel')
   const out = []
   if (panel.scrollWidth > panel.clientWidth || panel.scrollHeight > panel.clientHeight) out.push('the panel scrolls')
-  for (const button of document.querySelectorAll('#studio-host button')) {
+  for (const button of document.querySelectorAll('.feature-library button')) {
     const name = button.ariaLabel ?? button.textContent
     if (button.scrollWidth > button.clientWidth + 1) out.push(`text out of ${name}`)
     if (button.offsetHeight < 40) out.push(`${name} is ${button.offsetHeight} px high`)
