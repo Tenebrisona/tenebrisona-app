@@ -28,6 +28,7 @@ npm run dev                  Vite (porta 6767) e Electron juntos
 npm run typecheck            tipos do renderer, do Vite e do Electron
 npm run lint                 ESLint
 npm run test                 Vitest, uma execução
+npm run e2e                  abre o app real por CDP (e2e/), com dados temporários
 npm run build                tipos e bundle do renderer
 npm run transpile:electron   compila electron/ para dist-electron/
 npm run dist:win             instalador para Windows
@@ -73,7 +74,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - Conventional Commits: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`. Escopos comuns: `audio`, `state`, `ipc`, `db`, `spotify`, `ui`.
 - Um commit, um assunto. Mover arquivos e mudar comportamento são commits separados.
 - Trabalhe em branch e abra PR para `main`.
-- O repositório é público. Não versione PDFs de livros, áudios, bancos ou `.env`.
+- O repositório é privado. Mesmo assim, não versione PDFs de livros, áudios, bancos ou `.env`.
 
 ## Trabalho em paralelo
 

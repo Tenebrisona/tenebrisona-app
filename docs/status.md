@@ -9,11 +9,11 @@
 - [x] 3. Efeitos: limite de 10 min, cache de 256 MB e decodificação antecipada (60 s: de ~150 para ~10 ms por disparo; 300 s: de ~800 para ~9 ms)
 - [x] 4. Limitador na saída (soma de 2,49 sai em 0,80), volume geral e volume por loop
 - [x] 5. Banco: cópia `tenebrisona.db.vN.bak` antes de migrar; banco ilegível ou migração com falha aparecem na tela
-- [ ] 6. Clique fora, instância única, duplicados, confirmação ao remover, Spotify legado, fundo pausado
-- [ ] 7. CI, `README.md` e `CLAUDE.md`
+- [x] 6. Saída só pelos botões, instância única, sem duplicados, confirmação ao remover, Spotify legado removido, fundo parado sob os módulos
+- [x] 7. CI em Linux e Windows (`.github/workflows/ci.yml`), `README.md` e `CLAUDE.md`
 
-**Próximo:** item 6, em `src/App.tsx` e `electron/main/index.ts`.
-**Depois:** Fase 2 (persistência dos investigadores), 3 (tela de sessão), 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
+**Próximo:** Fase 2, item 1: migração de `investigators` em `electron/services/db/migrations/index.ts`.
+**Depois:** Fase 3 (tela de sessão), 4 (leitura da timeline), 5 (módulos 2.x, 1.3 e 1.2) e 6 (testes e revisão).
 
 ## Ainda quebrado
 
@@ -22,6 +22,10 @@
 - Loops sem corte podem ter uma pequena emenda ao recomeçar. Loops cortados de arquivos com mais de 10 min têm cerca de 0,1 s de silêncio.
 - O editor de corte não mostra a onda de arquivos com mais de 10 min nem abre os que não declaram a duração.
 - Se o arquivo original for movido, é preciso importar de novo.
+
+## Bloqueado (precisa de você)
+
+- Proteger a `main`: no GitHub, Settings > Rules > Rulesets > New branch ruleset; alvo `main`; marque *Require a pull request*, *Require status checks* (`check (ubuntu-latest)` e `check (windows-latest)`) e *Block force pushes*. Em repositório privado, exige plano pago.
 
 ## Teste manual no Windows
 
