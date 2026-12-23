@@ -1,9 +1,3 @@
-export interface AudioAnalysis {
-  bpm: number | null
-  key: string | null
-  duration_ms: number | null
-}
-
 export type MythosLevel = 1 | 2 | 3
 
 export type SanityThreshold = 'normal' | 'stressed' | 'broken' | 'abyss'

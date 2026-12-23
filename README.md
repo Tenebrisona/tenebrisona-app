@@ -9,7 +9,7 @@ O projeto está em desenvolvimento inicial. Veja em [docs/status.md](docs/status
 O ambiente principal é o Windows 11. Você precisa de:
 
 - [Git](https://git-scm.com)
-- [Node.js](https://nodejs.org) 22.12 ou mais recente da linha 22, ou qualquer 24 (confira com `node -v`)
+- [Node.js](https://nodejs.org) 22.22.2 ou mais recente da linha 22, ou 24.15 ou mais recente da linha 24 (confira com `node -v`)
 
 No PowerShell:
 
@@ -54,7 +54,7 @@ O app guarda só o caminho do arquivo. Se você mover ou apagar o original, ser�
 
 Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`.
 
-Há também `dist:mac` (Apple Silicon) e `dist:linux`, ainda não testados.
+Há também `dist:linux`, que gera um AppImage, e `dist:mac` (Apple Silicon), ainda não testado.
 
 ## Configuração extra
 
