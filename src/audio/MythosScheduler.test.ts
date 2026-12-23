@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeBufferSource, levelBetween } from './testing/fake-audio-context'
+import { FakeBufferSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import type { FakeSource } from './testing/fake-audio-context'
 import type { MythosLevel } from '../shared/types/audio.types'
@@ -67,6 +67,27 @@ describe('layers', () => {
     audio.advance(80)
     expect(audio.playingOn('sfxBus')).toEqual(drone)
     expect(volumeOf(drone[0])).toBeCloseTo(full)
+  })
+
+  it('does not start the echo over when the level drops again', () => {
+    setLevel(2)
+    audio.advance(1)
+    const drone = audio.playingOn('sfxBus')
+    setLevel(3)
+    audio.advance(4)
+    const encounter = () => audio.playingOn('sfxBus').filter((source) => !drone.includes(source))
+    const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-2)!
+    setLevel(2)
+    audio.advance(60)
+    setLevel(1)
+    audio.advance(7.5)
+    expect(levelBetween(layer, audio.bus.sfxBus)).toBeCloseTo(0.1, 2)
+    audio.advance(8)
+    expect(encounter()).toEqual([])
+    // The drone only began to fall with the second drop
+    expect(audio.playingOn('sfxBus')).toEqual(drone)
+    audio.advance(60)
+    expect(audio.playingOn('sfxBus')).toEqual([])
   })
 
   it('starts again after the echo is over', () => {
