@@ -6,8 +6,10 @@ import { assetUrl, AUDIO_MIME_TYPES } from '../../shared/local-audio'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import { isTrimmed } from '../../shared/trim'
+import AnalysisStatus from './AnalysisStatus'
 import AssetEditorModal from './AssetEditorModal'
 import RemoveAssetModal from './RemoveAssetModal'
+import { useAnalysisStore } from './analysis.store'
 import { formatTime } from './editor'
 import './library.css'
 
@@ -67,8 +69,10 @@ export default function Library() {
           type: importType,
           file_path: window.api.getPathForFile(file)
         })
-        if (isNew) addAsset(asset)
-        else repeated.push(asset.title)
+        if (isNew) {
+          addAsset(asset)
+          if (!isEffect(asset.type)) useAnalysisStore.getState().enqueue(asset.id)
+        } else repeated.push(asset.title)
       } catch (cause) {
         console.error('[Library]', cause)
         const list = cause instanceof EffectTooLongError ? tooLong : failed
@@ -127,6 +131,7 @@ export default function Library() {
     setError(null)
     await window.api.deleteAsset(asset.id)
     AssetPlayer.forget(asset.id)
+    useAnalysisStore.getState().cancel(asset.id)
     removeAsset(asset.id)
   }
 
@@ -184,6 +189,7 @@ export default function Library() {
               <div className="library-title">
                 <span>{asset.title}</span>
                 {isTrimmed(asset) && <span className="library-meta">{cutLabel(asset)}</span>}
+                {!isEffect(asset.type) && <AnalysisStatus asset={asset} />}
                 {isEffect(asset.type) && asset.tags.length > 0 && (
                   <span className="library-meta">Tags: {asset.tags.join(', ')}</span>
                 )}
