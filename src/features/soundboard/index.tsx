@@ -120,20 +120,20 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
 
   return (
     <div className={`feature-soundboard is-${mode}`}>
-      {error && <p className="soundboard-error" role="alert">{error}</p>}
+      {error && <p className="message is-error" role="alert">{error}</p>}
       {assetsStatus === 'error' && (
-        <div className="soundboard-error" role="alert">
+        <div className="message is-error" role="alert">
           <p>Não foi possível ler os sons do Liber Azathoth.</p>
           <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
         </div>
       )}
       {assetsStatus === 'ready' && assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
       {mode === 'live' && skipped !== null && (
-        <p className="soundboard-error" role="alert">Não foi possível tocar "{skipped}" na playlist.</p>
+        <p className="message is-error" role="alert">Não foi possível tocar "{skipped}" na playlist.</p>
       )}
-      {mode === 'live' && sceneError && <p className="soundboard-error" role="alert">{sceneError}</p>}
+      {mode === 'live' && sceneError && <p className="message is-error" role="alert">{sceneError}</p>}
       {mode === 'live' && (playlistsStatus === 'error' || scenesStatus === 'error') && (
-        <p className="soundboard-error" role="alert">Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.</p>
+        <p className="message is-error" role="alert">Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.</p>
       )}
       {mode === 'live' && (
         <div className="live-strip">

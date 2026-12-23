@@ -97,12 +97,12 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
         </div>
 
         {failed && (
-          <p className="inv-error" role="alert">Não foi possível salvar no banco de dados. Tente de novo.</p>
+          <p className="message is-error" role="alert">Não foi possível salvar no banco de dados. Tente de novo.</p>
         )}
 
         <div className="inv-form-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="inv-primary" disabled={saving}>
+          <button type="submit" className="is-primary" disabled={saving}>
             {investigation ? 'Salvar' : 'Criar investigação'}
           </button>
         </div>

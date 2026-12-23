@@ -53,7 +53,9 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   const child = spawn(
     electronPath,
     [root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
-      '--autoplay-policy=no-user-gesture-required', '--use-fake-device-for-media-stream'],
+      '--autoplay-policy=no-user-gesture-required',
+      // Another window over the app must not slow its timers
+      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
     { cwd: root, env: { ...process.env, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] }
   )
   const output = []

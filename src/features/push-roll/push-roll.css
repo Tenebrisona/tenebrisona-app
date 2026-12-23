@@ -22,7 +22,7 @@
 
 .feature-session .push-roll.is-held .push-hold {
   border-color: var(--color-lamp);
-  background: #3b2f22;
+  background: var(--surface-selected);
 }
 
 .feature-session .push-answer {
@@ -40,8 +40,8 @@
 }
 
 .feature-session .push-answer.is-fail[data-aim='true'] {
-  border-color: #c9745b;
-  background: #6e2f20;
+  border-color: var(--danger-line-strong);
+  background: var(--danger-surface);
 }
 
 .feature-session .push-cancel {

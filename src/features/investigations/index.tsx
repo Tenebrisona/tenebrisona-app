@@ -114,7 +114,7 @@ export default function Investigations() {
   const isFiltering = filters.query.trim() !== '' || filters.type !== 'all'
 
   const newButton = (
-    <button type="button" className="inv-primary" onClick={() => setModal({ kind: 'create' })}>
+    <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
       + Nova Investigação
     </button>
   )
@@ -129,12 +129,12 @@ export default function Investigations() {
       {status === 'loading' && <p className="inv-loading" role="status">Abrindo os arquivos…</p>}
 
       {status === 'error' && (
-        <div className="inv-empty" role="alert">
+        <div className="empty-state" role="alert">
           <h3>Não foi possível ler as investigações</h3>
           <p>O banco de dados não respondeu. Se continuar assim, reinicie o app.</p>
           <button
             type="button"
-            className="inv-primary"
+            className="is-primary"
             onClick={() => {
               setStatus('loading')
               load()
@@ -146,7 +146,7 @@ export default function Investigations() {
       )}
 
       {status === 'ready' && investigations.length === 0 && (
-        <div className="inv-empty">
+        <div className="empty-state">
           <h3>Nenhuma investigação ainda</h3>
           <p>Crie uma campanha ou um one-shot para abrir o Soundboard da sessão.</p>
           {newButton}
@@ -170,14 +170,14 @@ export default function Investigations() {
                 change({ query: '' })
               }}
             />
-            <div className="inv-segments" role="group" aria-label="Tipo">
+            <div className="segments" role="group" aria-label="Tipo">
               {TYPE_FILTERS.map(({ value, label }) => (
                 <button key={value} type="button" aria-pressed={filters.type === value} onClick={() => change({ type: value })}>
                   {label}
                 </button>
               ))}
             </div>
-            <div className="inv-segments" role="group" aria-label="Situação">
+            <div className="segments" role="group" aria-label="Situação">
               <button type="button" aria-pressed={!filters.archived} onClick={() => change({ archived: false })}>
                 Ativas ({activeCount})
               </button>
@@ -196,7 +196,7 @@ export default function Investigations() {
             </select>
           </div>
 
-          {actionError && <p className="inv-error" role="alert">{actionError}</p>}
+          {actionError && <p className="message is-error" role="alert">{actionError}</p>}
 
           <section ref={resultsRef} className="inv-results" tabIndex={-1} aria-label="Resultados">
             <p className="inv-count" role="status">
@@ -216,19 +216,19 @@ export default function Investigations() {
                 ))}
               </ul>
             ) : isFiltering ? (
-              <div className="inv-empty">
+              <div className="empty-state">
                 <h3>Nada encontrado</h3>
                 <p>Nenhuma investigação {filters.archived ? 'arquivada' : 'ativa'} combina com a busca e o tipo escolhidos.</p>
                 <button type="button" onClick={clearFilters}>Limpar filtros</button>
               </div>
             ) : filters.archived ? (
-              <div className="inv-empty">
+              <div className="empty-state">
                 <h3>Nenhuma investigação arquivada</h3>
                 <p>As que você arquivar ficam guardadas aqui, com tudo o que têm.</p>
                 <button type="button" onClick={() => change({ archived: false })}>Ver ativas</button>
               </div>
             ) : (
-              <div className="inv-empty">
+              <div className="empty-state">
                 <h3>Nenhuma investigação ativa</h3>
                 <p>Todas estão em Arquivadas. Desarquive uma ou comece outra.</p>
                 <button type="button" onClick={() => change({ archived: true })}>Ver arquivadas</button>

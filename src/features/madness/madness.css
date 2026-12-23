@@ -14,7 +14,7 @@
 }
 
 .feature-session .bout-controls .is-urgent {
-  border-color: #c9745b;
-  background: #6e2f20;
-  color: #fbe6de;
+  border-color: var(--danger-line-strong);
+  background: var(--danger-surface);
+  color: var(--danger-text-strong);
 }

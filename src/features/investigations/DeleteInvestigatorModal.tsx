@@ -30,9 +30,9 @@ export default function DeleteInvestigatorModal({ investigator, onConfirm, onClo
           tempo continua lá.
         </p>
         {investigator.status !== 'dead' && (
-          <p className="session-hint">Se o personagem morreu na história, edite a ficha e marque Morto.</p>
+          <p className="hint">Se o personagem morreu na história, edite a ficha e marque Morto.</p>
         )}
-        {status === 'failed' && <p className="session-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
         <div className="sheet-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>

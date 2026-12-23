@@ -19,8 +19,8 @@
 }
 
 .voice-light.is-on {
-  border-color: #f0c4b4;
-  background: #d1553a;
+  border-color: var(--danger-text);
+  background: var(--live);
 }
 
 .voice-presets {

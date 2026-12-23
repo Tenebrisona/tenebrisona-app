@@ -58,7 +58,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
       <form className="deck-form scene-form" onSubmit={(e) => void submit(e)} noValidate>
         <label htmlFor={`${id}-name`}>Nome</label>
         <input id={`${id}-name`} type="text" value={name} maxLength={TITLE_MAX_LENGTH} autoComplete="off" onChange={(e) => setName(e.target.value)} />
-        <p className="session-hint">
+        <p className="hint">
           A espera de cada passo começa no passo anterior. Durante o Vácuo, os efeitos também ficam em silêncio.
         </p>
         <ol className="deck-items scene-steps">
@@ -86,7 +86,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
         >
           + Adicionar passo
         </button>
-        {problem && <p className="session-error" role="alert">{problem}</p>}
+        {problem && <p className="message is-error" role="alert">{problem}</p>}
         <div className="deck-form-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
           <button type="submit" className="is-primary" disabled={saving}>{scene ? 'Salvar' : 'Criar'}</button>

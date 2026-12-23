@@ -5,10 +5,10 @@
   padding: 1.5rem;
   overflow-y: auto;
   border: 1px solid var(--color-brass-dim);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--color-leather);
   color: var(--color-bone);
-  box-shadow: 0 1.5rem 4rem rgba(0, 0, 0, 0.8);
+  box-shadow: var(--shadow-overlay);
 }
 
 .modal::backdrop {
@@ -18,8 +18,8 @@
 .modal h3 {
   margin: 0 0 1.25rem;
   color: var(--color-bone-bright);
-  font-family: var(--font-label);
-  font-size: 1.625rem;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
   font-weight: normal;
   line-height: 1.2;
 }

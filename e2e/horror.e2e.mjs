@@ -35,7 +35,11 @@ before(async () => {
       /** Waits by the clock of the sound, which falls behind on a busy computer. */
       wait: async (seconds) => {
         const end = ctx.currentTime + seconds
-        while (ctx.currentTime < end) await new Promise((resolve) => setTimeout(resolve, 20))
+        const deadline = performance.now() + seconds * 10_000 + 10_000
+        while (ctx.currentTime < end) {
+          if (performance.now() > deadline) throw new Error(`The sound stopped (${ctx.state}) at ${ctx.currentTime}`)
+          await new Promise((resolve) => setTimeout(resolve, 20))
+        }
       },
       music: (gain) => (musicGain.gain.value = gain),
       /** Loudest sample and mean power of the last 0.7 s. */

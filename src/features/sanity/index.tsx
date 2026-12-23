@@ -23,7 +23,7 @@ export default function SanityRail() {
   if (investigators.length === 0) {
     return (
       <section className="sanity-rail" aria-label="Sanidade">
-        <p className="session-hint">Nenhum investigador. Cadastre o grupo no Preparo.</p>
+        <p className="hint">Nenhum investigador. Cadastre o grupo no Preparo.</p>
       </section>
     )
   }

@@ -29,11 +29,11 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
           <strong>{asset.title}</strong> sai da biblioteca, das playlists e das cenas, junto com os passos que o usam. O
           volume, o corte e as tags dele serão apagados de vez.
         </p>
-        <p className="library-hint">O arquivo original continua no computador.</p>
-        {status === 'failed' && <p className="library-error" role="alert">Não foi possível remover. Tente de novo.</p>}
+        <p className="hint">O arquivo original continua no computador.</p>
+        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível remover. Tente de novo.</p>}
         <div className="library-actions">
           <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="button" className="library-danger" disabled={status === 'removing'} onClick={() => void confirm()}>
+          <button type="button" className="is-danger" disabled={status === 'removing'} onClick={() => void confirm()}>
             Remover
           </button>
         </div>

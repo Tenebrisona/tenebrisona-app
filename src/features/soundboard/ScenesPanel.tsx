@@ -21,7 +21,7 @@ export default function ScenesPanel() {
 
   if (status === 'error') {
     return (
-      <div className="session-error" role="alert">
+      <div className="message is-error" role="alert">
         <p>Não foi possível ler as cenas. Isso não quer dizer que foram apagadas.</p>
         <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>Tentar de novo</button>
       </div>
@@ -32,11 +32,11 @@ export default function ScenesPanel() {
     <div className="decks">
       <div className="decks-bar">
         <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>+ Nova cena</button>
-        <p className="session-hint">Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.</p>
+        <p className="hint">Uma cena é um botão que toca vários passos em ordem. Testar também registra na linha do tempo.</p>
       </div>
-      {error && <p className="session-error" role="alert">{error}</p>}
+      {error && <p className="message is-error" role="alert">{error}</p>}
       {status === 'ready' && scenes.length === 0 && (
-        <p className="session-hint">Nenhuma cena ainda. Exemplo: silêncio, 2 s, porta rangendo, passos, batida na madeira.</p>
+        <p className="hint">Nenhuma cena ainda. Exemplo: silêncio, 2 s, porta rangendo, passos, batida na madeira.</p>
       )}
       <ul className="deck-list">
         {scenes.map((scene) => {
@@ -46,7 +46,7 @@ export default function ScenesPanel() {
             <li key={id} className="deck">
               <div className="deck-heading"><h3>{name}</h3></div>
               {steps.length === 0 ? (
-                <p className="session-hint">Sem passos: os sons que ela usava saíram da biblioteca.</p>
+                <p className="hint">Sem passos: os sons que ela usava saíram da biblioteca.</p>
               ) : (
                 <ol className="deck-items">
                   {steps.map((step, index) => (
@@ -62,7 +62,7 @@ export default function ScenesPanel() {
                   <span aria-hidden="true">{run ? '■' : '▶'}</span> {run ? 'Cancelar' : 'Testar'}
                 </button>
                 <button type="button" aria-label={`Editar ${name}`} onClick={() => setModal({ kind: 'edit', scene })}>Editar</button>
-                <button type="button" className="is-quiet-danger" aria-label={`Excluir ${name}`} onClick={() => setModal({ kind: 'delete', scene })}>Excluir</button>
+                <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={() => setModal({ kind: 'delete', scene })}>Excluir</button>
               </div>
             </li>
           )

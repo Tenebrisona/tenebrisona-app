@@ -32,7 +32,7 @@ export default function PlaylistsPanel() {
 
   if (status === 'error') {
     return (
-      <div className="session-error" role="alert">
+      <div className="message is-error" role="alert">
         <p>Não foi possível ler as playlists. Isso não quer dizer que foram apagadas.</p>
         <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>Tentar de novo</button>
       </div>
@@ -43,14 +43,14 @@ export default function PlaylistsPanel() {
     <div className="decks">
       <div className="decks-bar">
         <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>+ Nova playlist</button>
-        <p className="session-hint">Cada faixa toca com o volume e o corte que tem no Liber Azathoth.</p>
+        <p className="hint">Cada faixa toca com o volume e o corte que tem no Liber Azathoth.</p>
       </div>
-      {error && <p className="session-error" role="alert">{error}</p>}
+      {error && <p className="message is-error" role="alert">{error}</p>}
       {skipped !== null && (
-        <p className="session-error" role="alert">Não foi possível tocar "{skipped}". O arquivo pode ter sido movido.</p>
+        <p className="message is-error" role="alert">Não foi possível tocar "{skipped}". O arquivo pode ter sido movido.</p>
       )}
       {status === 'ready' && playlists.length === 0 && (
-        <p className="session-hint">Nenhuma playlist ainda. Crie uma para encadear músicas e ambientes no Ao Vivo.</p>
+        <p className="hint">Nenhuma playlist ainda. Crie uma para encadear músicas e ambientes no Ao Vivo.</p>
       )}
       <ul className="deck-list">
         {playlists.map((playlist) => (
@@ -105,10 +105,10 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
     <li className="deck">
       <div className="deck-heading">
         <h3>{name}</h3>
-        <p className="session-hint">{mode === 'loop' ? 'Recomeça no fim' : 'Toca uma vez'}</p>
+        <p className="hint">{mode === 'loop' ? 'Recomeça no fim' : 'Toca uma vez'}</p>
       </div>
       {tracks.length === 0 ? (
-        <p className="session-hint">Sem faixas. Adicione a primeira abaixo.</p>
+        <p className="hint">Sem faixas. Adicione a primeira abaixo.</p>
       ) : (
         <ol className="deck-items">
           {tracks.map(({ itemId, asset }, index) => {
@@ -131,7 +131,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
         </ol>
       )}
       {assets.length === 0 ? (
-        <p className="session-hint">Importe sons no Liber Azathoth para montar a playlist.</p>
+        <p className="hint">Importe sons no Liber Azathoth para montar a playlist.</p>
       ) : (
         <form
           className="deck-add"
@@ -165,7 +165,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           Próxima
         </button>
         <button type="button" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
-        <button type="button" className="is-quiet-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
+        <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
       </div>
     </li>
   )

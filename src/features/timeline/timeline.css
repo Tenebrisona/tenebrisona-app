@@ -70,7 +70,7 @@
 .rhythm-losses {
   position: relative;
   margin-top: 0.6rem;
-  border-bottom: 1px solid #5a4b3c;
+  border-bottom: 1px solid var(--line-control);
 }
 
 /* Dois pixels do fundo separam um nível do outro */
@@ -81,7 +81,7 @@
   overflow: hidden;
   padding-left: 0.4rem;
   clip-path: inset(0 2px 0 0 round 4px 4px 0 0);
-  background: #5c4a33;
+  background: var(--mythos-2);
   color: var(--color-bone-bright);
   font-size: 0.875rem;
   line-height: 1.1;
@@ -143,7 +143,7 @@
   grid-template-columns: 5rem minmax(0, 1fr);
   gap: 1rem;
   padding: 0.3rem 0;
-  border-top: 1px solid #2c241d;
+  border-top: 1px solid var(--line-soft);
   overflow-wrap: anywhere;
 }
 

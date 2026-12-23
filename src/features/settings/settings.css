@@ -1,13 +1,12 @@
 .feature-settings {
   max-width: 44rem;
-  font-size: 0.9375rem;
-  line-height: 1.45;
+
 }
 
 .feature-settings h2,
 .settings-motion legend {
   color: var(--color-bone-bright);
-  font-family: var(--font-label);
+  font-family: var(--font-display);
   font-weight: normal;
   line-height: 1.2;
 }
@@ -35,7 +34,7 @@
   display: flex;
   gap: 0.75rem;
   padding: 0.6rem 0.75rem;
-  border-radius: 4px;
+  border-radius: var(--radius-s);
   cursor: pointer;
 }
 
@@ -73,7 +72,7 @@
   gap: 1rem 3rem;
   margin: 1.5rem 0 0;
   padding-top: 1rem;
-  border-top: 1px solid #3a2f25;
+  border-top: 1px solid var(--line-soft);
 }
 
 .settings-status > div {
@@ -87,12 +86,4 @@
 .settings-status dd {
   margin: 0;
   overflow-wrap: anywhere;
-}
-
-.settings-error {
-  margin: 1rem 0 0;
-  padding: 0.6rem 0.8rem;
-  border: 1px solid #a65b45;
-  border-radius: 4px;
-  color: #f0c4b4;
 }

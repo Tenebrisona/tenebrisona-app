@@ -51,7 +51,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       </div>
 
       {investigators.length === 0 ? (
-        <p className="session-hint">
+        <p className="hint">
           Cadastre o grupo para a trilha acompanhar a Sanidade. Cada mudança é salva na hora.
         </p>
       ) : (
@@ -125,7 +125,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <button type="button" aria-label={`${name} perde 5`} disabled={isDead || !canLoseSanity(mind)} onClick={() => dispatch(id, { type: 'sanity_lost', amount: 5 })}>−5</button>
         <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || sanity === 0 || sanity >= max} onClick={() => dispatch(id, { type: 'sanity_gained', amount: 1 })}>+1</button>
         <button type="button" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
-        <button type="button" className="is-quiet-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
+        <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
       </div>
       <BoutControls investigator={investigator} canCure />
     </li>
