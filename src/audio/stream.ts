@@ -17,6 +17,8 @@ export interface StreamOptions {
 const LEAD = 1.2
 /** Its file opens before that. */
 const PREPARE = 10
+/** Between two tries to open the next pass. */
+const RETRY = 0.5
 /** For the splicer to be sure that the last pass is over. */
 const SETTLE = 0.2
 /** How far the clock of an element may be from its sound. After a seek, MP3 also has a short silence. */
@@ -66,6 +68,8 @@ export async function streamAsset(
   let endsAt = Infinity
   let held: { start: number; at: number; length: number } | null = null
   let isNextPrepared = false
+  /** The last pass is over and nothing follows it. */
+  let isGap = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
   const newPass = (): Pass => ({ from: 0, isOn: false, isReady: false, isStalled: false, arrival: 0, onArmed: null })
@@ -136,7 +140,18 @@ export async function streamAsset(
     const input = 1 - heard
     if (passes[input].isOn) return
     prepareNext()
-    play(input, cut(heard).start).catch(fail)
+    play(input, cut(heard).start).catch(() => failNext(input))
+  }
+
+  /** The current pass still plays, so the next one has until the joint to work. */
+  function failNext(input: number): void {
+    // A held loop took the elements away, on purpose
+    if (signal.aborted || held || input === heard) return
+    if (isGap) return fail()
+    stopPass(input)
+    isNextPrepared = false
+    releaseMedia(elements[input])
+    schedule(RETRY)
   }
 
   function prepareNext(): void {
@@ -180,7 +195,7 @@ export async function streamAsset(
         heard = event.input
         delay = event.delay
         endsAt = event.end / sampleRate
-        isNextPrepared = false
+        isNextPrepared = isGap = false
         schedule(SETTLE)
         // The pass that was heard until now, if there was one
         stopPass(1 - heard)
@@ -192,6 +207,7 @@ export async function streamAsset(
         elements.forEach(releaseMedia)
         break
       case 'gap':
+        isGap = true
         playNext()
         break
       case 'longer':
@@ -219,7 +235,9 @@ export async function streamAsset(
     const listen = (type: string, listener: () => void) => element.addEventListener(type, listener, { signal })
     listen('error', () => {
       // Before that, the promise of `streamAsset` reports it
-      if (hasStarted) fail()
+      if (!hasStarted) return
+      if (input === heard) fail()
+      else failNext(input)
     })
     listen('waiting', () => {
       if (pass.isReady) pass.isStalled = true
