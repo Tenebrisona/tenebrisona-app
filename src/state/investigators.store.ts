@@ -2,9 +2,11 @@ import { create } from 'zustand'
 import { sanityReducer, statusOf } from './sanity-rules'
 import { groupSanity, isInPlay } from './group-sanity'
 import { createInvestigatorSaver } from './investigator-saver'
+import { forgetLosses, mindWithoutLoss, trackEvent } from './loss-history'
+import type { SanityLoss } from './loss-history'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
-import type { GroupSanityMode, SanityEvent } from '../shared/types/sanity.types'
+import type { GroupSanityMode, Mind, SanityEvent } from '../shared/types/sanity.types'
 
 export interface InvestigatorEdit {
   player_name: string
@@ -12,6 +14,13 @@ export interface InvestigatorEdit {
   isDead: boolean
   /** Corrections to apply to the mind, in order. They reach the dead too. */
   events: SanityEvent[]
+}
+
+export interface UndoneLoss {
+  loss: SanityLoss
+  /** Sanity right before and right after the correction. */
+  from: number
+  to: number
 }
 
 interface InvestigatorsState {
@@ -24,6 +33,9 @@ interface InvestigatorsState {
   chosenIds: Readonly<Record<number, number>>
   /** Set while a change is not in the database. */
   saveError: string | null
+  /** What can be undone since the investigation was opened, oldest first. */
+  losses: readonly SanityLoss[]
+  lastUndone: UndoneLoss | null
 
   /** Replaces the list with rows that came from the database. */
   setInvestigators: (list: Investigator[]) => void
@@ -31,9 +43,11 @@ interface InvestigatorsState {
   removeInvestigator: (id: number) => void
   setGroupMode: (mode: GroupSanityMode) => void
   chooseInvestigator: (id: number) => void
-  /** These two save the investigator right away. */
+  /** These save the investigator right away. */
   editInvestigator: (id: number, edit: InvestigatorEdit) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
+  /** Gives back the newest loss of the group, with the insanity that it caused. */
+  undoLastLoss: () => void
 }
 
 const saver = createInvestigatorSaver({
@@ -74,9 +88,25 @@ function withGroup(investigators: Investigator[], mode: GroupSanityMode) {
 }
 
 export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
-  const replace = (next: Investigator) => {
-    set((state) => withGroup(state.investigators.map((i) => (i.id === next.id ? next : i)), state.groupMode))
+  /** A single change: nobody hears or records a step in between. */
+  const replace = (next: Investigator, history: Partial<Pick<InvestigatorsState, 'losses' | 'lastUndone'>>) => {
+    set((state) => ({
+      ...withGroup(state.investigators.map((i) => (i.id === next.id ? next : i)), state.groupMode),
+      ...history
+    }))
     saver.push(next)
+  }
+
+  /** `mind` is the source of truth; `sanity` and `status` mirror it. */
+  const withMind = (investigator: Investigator, mind: Mind, isDead: boolean): Investigator =>
+    ({ ...investigator, mind, sanity: mind.sanity, status: statusOf(mind, isDead) })
+
+  const applyEvents = ({ id, mind: before }: Investigator, events: SanityEvent[]) => {
+    const at = new Date().toISOString()
+    return events.reduce(({ mind, losses }, event) => {
+      const after = sanityReducer(mind, event)
+      return { mind: after, losses: trackEvent(losses, { investigatorId: id, before: mind, after, event, at }) }
+    }, { mind: before, losses: get().losses })
   }
 
   return {
@@ -86,15 +116,20 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
     groupThreshold: 'normal',
     chosenIds: {},
     saveError: null,
+    losses: [],
+    lastUndone: null,
 
-    setInvestigators: (list) => set((state) => withGroup(list, state.groupMode)),
+    setInvestigators: (list) => set((state) => ({ ...withGroup(list, state.groupMode), losses: [], lastUndone: null })),
 
     addInvestigator: (investigator) =>
       set((state) => withGroup([...state.investigators, investigator], state.groupMode)),
 
     removeInvestigator: (id) => {
       saver.forget(id)
-      set((state) => withGroup(state.investigators.filter((i) => i.id !== id), state.groupMode))
+      set((state) => ({
+        ...withGroup(state.investigators.filter((i) => i.id !== id), state.groupMode),
+        losses: forgetLosses(state.losses, id)
+      }))
     },
 
     setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
@@ -108,17 +143,28 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
     editInvestigator: (id, { player_name, character_name, isDead, events }) => {
       const current = get().investigators.find((i) => i.id === id)
       if (!current) return
-      const mind = events.reduce(sanityReducer, current.mind)
-      // A single change: nobody hears or records a step in between
-      replace({ ...current, player_name, character_name, mind, sanity: mind.sanity, status: statusOf(mind, isDead) })
+      const { mind, losses } = applyEvents(current, events)
+      replace(withMind({ ...current, player_name, character_name }, mind, isDead), { losses })
     },
 
     dispatchSanity: (id, event) => {
       const current = get().investigators.find((i) => i.id === id)
       if (!current || current.status === 'dead') return
-      const mind = sanityReducer(current.mind, event)
-      // `mind` is the source of truth; `sanity` and `status` mirror it
-      if (mind !== current.mind) replace({ ...current, mind, sanity: mind.sanity, status: statusOf(mind, false) })
+      const { mind, losses } = applyEvents(current, [event])
+      if (mind !== current.mind) replace(withMind(current, mind, false), { losses })
+    },
+
+    undoLastLoss: () => {
+      const { losses, investigators } = get()
+      const loss = losses.at(-1)
+      const current = investigators.find((i) => i.id === loss?.investigatorId)
+      if (!loss || !current) return
+      const mind = mindWithoutLoss(loss)
+      // Only the Keeper brings back the dead
+      replace(withMind(current, mind, current.status === 'dead'), {
+        losses: losses.slice(0, -1),
+        lastUndone: { loss, from: current.sanity, to: mind.sanity }
+      })
     }
   }
 })

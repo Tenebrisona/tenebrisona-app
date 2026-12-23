@@ -39,6 +39,21 @@ describe('readRhythm', () => {
     expect(rhythm.vacuums).toBe(1)
   })
 
+  it('leaves out a loss that was undone, and its bout', () => {
+    const timestamp = '2026-12-22T20:10:00.000Z'
+    const sitting = sittingOf(
+      [0, 'session_start'],
+      [10, 'sanity_change', { investigatorId: 1, from: 60, to: 40 }],
+      [11, 'madness_triggered', { investigatorId: 1, kind: 'flee', lossAt: timestamp }],
+      [12, 'sanity_undone', { investigatorId: 1, from: 40, to: 60, undone: { id: null, timestamp, from: 60, to: 40 } }],
+      [20, 'sanity_change', { investigatorId: 1, from: 60, to: 58 }],
+      [40, 'session_end']
+    )
+    const rhythm = readRhythm(sitting)
+    expect(rhythm.losses.map(({ points }) => points)).toEqual([2])
+    expect(summarize(sitting, rhythm)).toContain('2 pontos de Sanidade perdidos, sem surtos')
+  })
+
   it('starts from the level that came before the sitting', () => {
     const { levels } = readRhythm(sittingOf([0, 'session_start'], [10, 'mythos_level_change', level(3, 1)], [20, 'session_end']))
     expect(levels.map(({ level }) => level)).toEqual([3, 1])
@@ -159,6 +174,21 @@ describe('layoutLabels', () => {
     const [peak, before, after] = layoutLabels(levels, 1000, 30)
     expect([peak.text, before.text, after.text]).toEqual(['II', 'I', 'I'])
     expect(after.x).toBeGreaterThanOrEqual(peak.x + peak.width)
+  })
+
+  it('never lets the line of a break cut the label of a stretch', () => {
+    const at = (breaks: { from: number; to: number }[], ...spans: ReturnType<typeof span>[]) =>
+      layoutLabels(spans, 1000, 90, breaks).map(({ text, hasWord, x, width }) => ({ text, hasWord, from: x, to: x + width }))
+    // "Nível I" is 52 px wide: it does not fit in the 30 px before the break
+    const [moved] = at([{ from: 0.03, to: 0.2 }], span(0, 1, 1))
+    expect(moved).toMatchObject({ text: 'I', hasWord: true })
+    expect(moved.from).toBeGreaterThan(200)
+    // With no other part played, it goes inside the break
+    const [inside] = at([{ from: 0.03, to: 0.2 }], span(0, 0.2, 1), span(0.2, 1, 2))
+    expect(inside.from).toBeGreaterThan(30)
+    expect(inside.to).toBeLessThan(200)
+    // And where there is no break in the way, nothing changes
+    expect(at([{ from: 0.5, to: 0.6 }], span(0, 1, 1))).toEqual(at([], span(0, 1, 1)))
   })
 
   it('leaves a short step or valley without a numeral', () => {

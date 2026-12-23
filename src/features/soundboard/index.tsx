@@ -6,10 +6,11 @@ import { usePlayingIds } from '../../audio/usePlayingIds'
 import { clipsKey, currentVolume, saveAssetVolume, selectEffects, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
+import { useShortcutsStore } from '../../state/shortcuts.store'
 import { missingFileMessage } from '../../shared/missing-file'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
-import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
+import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -125,7 +126,10 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)
-  useHotkeys(Object.fromEntries(visible.slice(0, HOTKEYS.length).map((asset, i) => [HOTKEYS[i], () => fire(asset)])))
+  const shortcuts = useShortcutsStore((s) => s.mode)
+  useHotkeys(Object.fromEntries(visible.slice(0, HOTKEYS.length).map((asset, i) => [HOTKEYS[i], () => fire(asset)])), shortcuts)
+  /** Only the first effects in sight have a key. */
+  const effectKey = (index: number) => (HOTKEYS[index] ? keyLabel(HOTKEYS[index], shortcuts) : undefined)
 
   const isLive = mode === 'live'
   const loops = (['music', 'ambience'] as const)
@@ -223,11 +227,11 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
               type="button"
               className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
               title={asset.title}
-              aria-keyshortcuts={HOTKEYS[i]}
+              aria-keyshortcuts={effectKey(i)}
               onClick={() => fire(asset)}
             >
               <span className="sfx-title">{asset.title}</span>
-              {HOTKEYS[i] && <kbd aria-hidden="true">{HOTKEYS[i]}</kbd>}
+              {effectKey(i) && <kbd aria-hidden="true">{effectKey(i)}</kbd>}
             </button>
           ))}
         </section>

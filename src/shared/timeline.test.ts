@@ -58,6 +58,49 @@ it('puts a pause with the sessions, and an undone change with Sanity', () => {
   expect(events.map(({ group }) => group)).toEqual(['session', 'session', 'sanity'])
 })
 
+describe('an undone loss', () => {
+  const at = '2026-12-22T20:00:00.250Z'
+  const loss = { investigatorId: 1, name: 'Harvey', from: 80, to: 70 }
+  const undone = (id: number | null, investigatorId = 1) =>
+    row('sanity_undone', { investigatorId, name: 'Harvey', from: 70, to: 80, undone: { id, timestamp: at, from: 80, to: 70 } }, '2026-12-22 20:05:00.000')
+  const marked = (...rows: SessionLog[]) => readTimeline(rows).map(({ isUndone }) => isUndone)
+
+  it('is found by its time and its investigator, with the bout that it caused', () => {
+    const bout = { investigatorId: 1, name: 'Harvey', kind: 'flee' }
+    const events = readTimeline([
+      row('sanity_change', loss),
+      row('sanity_change', { ...loss, investigatorId: 2 }),
+      row('sanity_change', loss, '2026-12-22 20:00:00.251'),
+      row('madness_triggered', { ...bout, lossAt: at }),
+      row('madness_triggered', bout),
+      undone(null)
+    ])
+    expect(events.map(({ isUndone }) => isUndone)).toEqual([true, false, false, true, false, false])
+    expect(events[0].text).toBe('Harvey perdeu 10 de Sanidade (80 → 70), desfeita')
+    expect(events[3].text).toBe('Surto de Harvey: Fuga em pânico, desfeito')
+  })
+
+  it('is found by its id', () => {
+    const first = row('sanity_change', loss, '2026-12-22 19:00:00.000')
+    expect(marked(first, undone(first.id))).toEqual([true, false])
+  })
+
+  it('needs readable details', () => {
+    expect(marked(row('sanity_change'), row('sanity_undone'), row('sanity_undone', { undone: 'x' }), row('sanity_undone', { undone: { timestamp: 5 } })))
+      .toEqual([false, false, false, false])
+  })
+
+  it('stays in both exports, marked', () => {
+    const events = readTimeline([row('sanity_change', loss), undone(null)])
+    const markdown = timelineToMarkdown('A', events, 'America/Sao_Paulo')
+    expect(markdown).toContain('Harvey perdeu 10 de Sanidade (80 → 70), desfeita\n')
+    expect(markdown).toContain('Mudança de Sanidade de Harvey desfeita (70 → 80)')
+    const json = JSON.parse(timelineToJson({ title: 'A', type: 'oneshot' }, events, new Date(0))) as { events: object[] }
+    expect(json.events[0]).toMatchObject({ type: 'sanity_change', undone: true })
+    expect(json.events[1]).not.toHaveProperty('undone')
+  })
+})
+
 it('starts another sitting only after a long pause', () => {
   const events = readTimeline([
     row('sfx_fired', null, '2026-12-22 23:00:00.000'),

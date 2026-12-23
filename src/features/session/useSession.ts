@@ -27,7 +27,7 @@ function soundState(): SessionSoundState {
 export function useSession(investigationId: number): void {
   useEffect(() => {
     const record = (events: RecordedEvent[]) => {
-      for (const { type, payload } of events) useSessionLogStore.getState().addEntry(investigationId, type, payload)
+      for (const { type, payload, at } of events) useSessionLogStore.getState().addEntry(investigationId, type, payload, at)
     }
     void closeInterrupted(investigationId)
     SessionAudio.enter(soundState())
