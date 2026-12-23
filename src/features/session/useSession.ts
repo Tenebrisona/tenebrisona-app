@@ -33,7 +33,7 @@ export function useSession(investigationId: number): void {
     SessionAudio.enter(soundState())
     const unsubscribe = [
       useInvestigatorsStore.subscribe((state, previous) => {
-        SessionAudio.apply(soundState())
+        SessionAudio.apply(soundState(), { isUndo: state.lastUndone !== null && state.lastUndone !== previous.lastUndone })
         record(groupEvents(previous, state))
       }),
       useMythosStore.subscribe((state, previous) => {

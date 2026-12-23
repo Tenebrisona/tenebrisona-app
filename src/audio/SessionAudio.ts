@@ -45,9 +45,10 @@ class SessionAudioClass {
     this.apply(state)
   }
 
-  apply(state: SessionSoundState): void {
+  /** `isUndo`: the state is back to what it was before a mistake. */
+  apply(state: SessionSoundState, { isUndo = false } = {}): void {
     if (!this.isActive) return
-    SanityDistortion.applyThreshold(state.threshold)
+    SanityDistortion.applyThreshold(state.threshold, isUndo)
     SanityDistortion.setScar(state.isScarred)
     MythosScheduler.apply(state)
     PushSuspense.apply(state)

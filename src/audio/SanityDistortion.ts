@@ -80,9 +80,10 @@ class SanityDistortionClass {
     return SanityDistortionClass.instance
   }
 
-  applyThreshold(threshold: SanityThreshold): void {
+  /** A loss that was undone never happened, so nobody recovers from it. */
+  applyThreshold(threshold: SanityThreshold, isUndo = false): void {
     if (threshold === this.current) return
-    const isRecovering = ORDER.indexOf(threshold) > ORDER.indexOf(this.current)
+    const isRecovering = !isUndo && ORDER.indexOf(threshold) > ORDER.indexOf(this.current)
     this.change(threshold, isRecovering)
   }
 
