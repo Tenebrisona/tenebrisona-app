@@ -499,6 +499,7 @@
 
 /* As tall as what replaces it, so that nothing moves under the pointer when the file is read */
 .library-loading {
+  text-align: center;
   display: grid;
   place-content: center;
   height: 14.2rem;
