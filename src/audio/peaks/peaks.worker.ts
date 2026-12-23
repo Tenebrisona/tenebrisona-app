@@ -98,6 +98,8 @@ async function play(id: number, from: number, end: number): Promise<void> {
     track!,
     from,
     (time, planes, sampleRate) => {
+      // What the decoder still held when another playback began must not use up the pieces that one asked for
+      if (stream !== id) return
       // Only what is inside the range: the decoder starts a little before it
       const first = Math.max(0, Math.round((from - time) * sampleRate))
       const last = Math.min(planes[0].length, Math.round((end - time) * sampleRate))
@@ -131,7 +133,7 @@ self.onmessage = ({ data }: MessageEvent<WorkerRequest>) => {
   } else if (data.type === 'more' && data.id === stream) {
     wanted++
     resume()
-  } else if (data.type === 'stop') {
+  } else if (data.type === 'stop' && data.id === stream) {
     stream = 0
     resume()
   }

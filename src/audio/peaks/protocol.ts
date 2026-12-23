@@ -4,7 +4,7 @@ export type WorkerRequest =
   | { type: 'peaks'; count: number }
   | { type: 'play'; id: number; from: number; end: number; ahead: number }
   | { type: 'more'; id: number }
-  | { type: 'stop' }
+  | { type: 'stop'; id: number }
 
 export type WorkerReply =
   | { type: 'reading'; progress: number }
