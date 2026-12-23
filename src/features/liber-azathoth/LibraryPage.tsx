@@ -18,6 +18,7 @@ import SoundRow from './SoundRow'
 import { useAnalysisStore } from './analysis.store'
 import { useImportStore } from './import.store'
 import { useRelinkStore } from './relink.store'
+import { useRowWindow } from './useRowWindow'
 import { NO_FILTERS, TYPE_LABELS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf } from './sounds'
 import './library.css'
 import './relink.css'
@@ -49,6 +50,8 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   const [removing, setRemoving] = useState<Asset | null>(null)
   /** The list may only have the found sound after the search is cleared, one render later. */
   const isRevealing = useRef(false)
+  /** The sound that takes the focus of a removed one. `id` is missing when there is no other. */
+  const afterRemoval = useRef<{ id?: number } | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
@@ -66,6 +69,8 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     () => (matched ? findCompatibleMusic(matched, sorted) : filterSounds(sorted, { query, type: filters.type, tag })),
     [matched, sorted, query, filters.type, tag]
   )
+  const visibleIds = useMemo(() => visible.map(({ id }) => id), [visible])
+  const rows = useRowWindow(listRef, visibleIds, found?.id ?? null)
   const isEmpty = assetsStatus === 'ready' && assets.length === 0
   const missingIds = useMemo(
     () => new Set(assets.filter(({ missing_flag }) => missing_flag === 1).map(({ id }) => id)),
@@ -98,9 +103,14 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     const row = list?.querySelector<HTMLElement>(`[data-sound="${found.id}"]`)
     if (!list || !row) return
     // Centers it by moving the list alone: scrollIntoView would also move the panel around it
-    const { top, height } = row.getBoundingClientRect()
-    list.scrollTop += top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2
-    row.scrollIntoView({ block: 'nearest' })
+    const center = () => {
+      const { top, height } = row.getBoundingClientRect()
+      list.scrollTop += top - list.getBoundingClientRect().top - (list.clientHeight - height) / 2
+      row.scrollIntoView({ block: 'nearest' })
+    }
+    center()
+    // Once more when the rows that came into view have their real heights
+    requestAnimationFrame(() => requestAnimationFrame(center))
     row.querySelector<HTMLElement>('.library-row-actions button')?.focus({ preventScroll: true })
   }, [found, query, filters.query])
 
@@ -136,14 +146,22 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     await window.api.deleteAsset(asset.id)
     AssetPlayer.forget(asset.id)
     useAnalysisStore.getState().cancel(asset.id)
+    // It may be far from the view, and it must be in the page to take the focus
+    rows.keep(neighbour?.id ?? null)
     removeAsset(asset.id)
-    // The button that opened the dialog is gone, so the focus goes to the next sound
-    requestAnimationFrame(() => {
-      const next = listRef.current?.querySelector<HTMLElement>(`[data-sound="${neighbour?.id}"] .library-row-actions button`)
-      if (next) next.focus()
-      else focusTools()
-    })
+    afterRemoval.current = { id: neighbour?.id }
   }
+
+  // The button that opened the dialog is gone, so the focus goes to the next sound. Only
+  // once the dialog is closed: until then, nothing outside of it can take the focus
+  useEffect(() => {
+    const after = afterRemoval.current
+    if (removing || !after) return
+    afterRemoval.current = null
+    const next = listRef.current?.querySelector<HTMLElement>(`[data-sound="${after.id}"] .library-row-actions button`)
+    if (next) next.focus()
+    else (searchRef.current ?? fileRef.current)?.focus()
+  }, [removing, assets])
 
   const startImport = (files: File[]) => {
     setFound(null)
@@ -297,21 +315,27 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
             </div>
           )}
 
-          <ul className="library-list" ref={listRef} aria-label="Sons" hidden={visible.length === 0}>
-            {visible.map((asset) => (
-              <SoundRow
-                key={asset.id}
-                asset={asset}
-                relation={matched?.key && asset.key ? relateKeys(matched.key, asset.key) : null}
-                isFound={found?.id === asset.id}
-                isSearching={asset.missing_flag === 1 && busy !== null}
-                onRelink={relink}
-                onEdit={setEditing}
-                onRemove={setRemoving}
-                onMatch={showMatches}
-                onVolume={changeVolume}
-              />
-            ))}
+          <ul className="library-list" ref={listRef} aria-label="Sons" hidden={visible.length === 0} onFocus={rows.onFocus}>
+            {rows.slots.map(({ index, gap }) => {
+              const asset = visible[index]
+              return (
+                <SoundRow
+                  key={asset.id}
+                  asset={asset}
+                  position={index + 1}
+                  count={visible.length}
+                  gap={gap}
+                  relation={matched?.key && asset.key ? relateKeys(matched.key, asset.key) : null}
+                  isFound={found?.id === asset.id}
+                  isSearching={asset.missing_flag === 1 && busy !== null}
+                  onRelink={relink}
+                  onEdit={setEditing}
+                  onRemove={setRemoving}
+                  onMatch={showMatches}
+                  onVolume={changeVolume}
+                />
+              )
+            })}
           </ul>
 
           {isDragging && (
