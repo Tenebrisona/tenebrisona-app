@@ -57,6 +57,8 @@ export interface TimelineEvent {
   text: string
   /** Empty when the event has no details, or when they cannot be read. */
   payload: Record<string, unknown>
+  /** A loss that the Keeper undid, or the bout that it caused. It stays listed, and does not count. */
+  isUndone: boolean
 }
 
 export interface Sitting {
@@ -129,18 +131,38 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
   }
 }
 
+type Row = Pick<TimelineEvent, 'id' | 'at' | 'type' | 'payload'>
+
+/** The time tells the losses of one investigator apart, for when the id was not known yet. */
+const lossKey = (investigatorId: unknown, at: Date) => `${String(investigatorId)} ${at.getTime()}`
+
+/** Ids of the losses that were undone, and of the bouts that went with them. */
+function findUndone(rows: Row[]): Set<number> {
+  const ids = new Set<number>()
+  const keys = new Set<string>()
+  for (const { type, payload } of rows) {
+    const { undone, investigatorId } = payload
+    if (type !== 'sanity_undone' || typeof undone !== 'object' || undone === null) continue
+    if ('id' in undone && typeof undone.id === 'number') ids.add(undone.id)
+    if ('timestamp' in undone && typeof undone.timestamp === 'string') keys.add(lossKey(investigatorId, new Date(undone.timestamp)))
+  }
+  return new Set(rows.flatMap(({ id, at, type, payload: { investigatorId, lossAt } }) => {
+    const isUndone =
+      (type === 'sanity_change' && (ids.has(id) || keys.has(lossKey(investigatorId, at)))) ||
+      (type === 'madness_triggered' && typeof lossAt === 'string' && keys.has(lossKey(investigatorId, new Date(lossAt))))
+    return isUndone ? [id] : []
+  }))
+}
+
 /** `log` must be in order of time, as the database returns it. */
 export function readTimeline(log: SessionLog[]): TimelineEvent[] {
-  return log.map(({ id, timestamp, event_type, payload_json }) => {
-    const payload = readPayload(payload_json)
-    return {
-      id,
-      at: parseSqliteDate(timestamp),
-      type: event_type,
-      group: GROUP_OF[event_type],
-      text: describe(event_type, payload),
-      payload
-    }
+  const rows = log.map(({ id, timestamp, event_type, payload_json }): Row =>
+    ({ id, at: parseSqliteDate(timestamp), type: event_type, payload: readPayload(payload_json) }))
+  const undone = findUndone(rows)
+  return rows.map((row) => {
+    const isUndone = undone.has(row.id)
+    const text = describe(row.type, row.payload)
+    return { ...row, group: GROUP_OF[row.type], text: isUndone ? `${text}, ${row.type === 'sanity_change' ? 'desfeita' : 'desfeito'}` : text, isUndone }
   })
 }
 
@@ -243,7 +265,7 @@ export function timelineToJson(
   const data = {
     investigation: { title, type },
     exportedAt: exportedAt.toISOString(),
-    events: events.map(({ at, type, text, payload }) => ({ at: at.toISOString(), type, text, payload }))
+    events: events.map(({ at, type, text, payload, isUndone }) => ({ at: at.toISOString(), type, text, payload, ...(isUndone && { undone: true }) }))
   }
   return JSON.stringify(data, null, 2) + '\n'
 }

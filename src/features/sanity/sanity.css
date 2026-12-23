@@ -140,7 +140,7 @@
 
 .loss-other {
   display: grid;
-  grid-template-columns: 3.25rem repeat(2, minmax(0, 1fr));
+  grid-template-columns: 3.25rem repeat(2, minmax(0, 1fr)) 5.75rem;
   gap: var(--space-1);
 }
 
@@ -162,7 +162,7 @@
 @media (max-width: 75rem), (max-height: 43rem) {
   .sanity-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-auto-rows: 4.125rem;
+    grid-auto-rows: 4.3125rem;
   }
 
   .sanity-pick {
@@ -186,6 +186,12 @@
     grid-row: 2;
   }
 
+  /* Sem isto, os pontos encostam na segunda linha do nome */
+  .sanity-value,
+  .sanity-worst {
+    margin-top: 0.1875rem;
+  }
+
   .sanity-value {
     grid-column: 1;
     font-size: var(--text-l);
@@ -201,5 +207,26 @@
     grid-row: 3;
     grid-column: 1 / 3;
     line-height: 1rem;
+  }
+
+  /* O que as fichas ganharam sai daqui */
+  .loss-title {
+    line-height: 1.125rem;
+  }
+
+  .loss-pad .bout-controls {
+    margin-top: 0;
+  }
+}
+
+/* Na coluna estreita, quatro alvos de 44 px em uma linha */
+@media (max-width: 75rem) {
+  .loss-other {
+    grid-template-columns: 2.75rem 2.875rem 3.125rem minmax(0, 1fr);
+  }
+
+  .loss-other > :is(button, input) {
+    padding: 0;
+    font-size: var(--text-s);
   }
 }

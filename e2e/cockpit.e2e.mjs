@@ -468,7 +468,8 @@ test('whoever leaves the game stays chosen, and the next click hurts nobody', as
   assert.equal(after[3], 0)
   await app.evaluate(() => document.querySelector('.loss-grid button').click())
   assert.deepEqual(await all(), after)
-  assert.equal(await app.evaluate(() => document.querySelectorAll('.loss-pad button:enabled').length), 0)
+  // Undoing brings this very investigator back, so it stays
+  assert.equal(await app.evaluate(() => document.querySelectorAll('.loss-pad button:enabled:not(.undo-loss button)').length), 0)
   assert.deepEqual(app.problems, [])
 })
 
