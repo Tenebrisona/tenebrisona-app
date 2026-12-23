@@ -1,0 +1,59 @@
+import { EventEmitter } from 'node:events'
+import { join } from 'node:path'
+import { PassThrough } from 'node:stream'
+import { beforeEach, expect, it, vi } from 'vitest'
+
+const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }))
+vi.mock('child_process', () => ({ spawn }))
+vi.mock('electron', () => ({ app: { getPath: () => 'data' } }))
+const { DownloaderService } = await import('./downloader.service.js')
+
+let child: EventEmitter & { stdout: PassThrough }
+beforeEach(() => {
+  spawn.mockReset().mockImplementation(() => {
+    child = Object.assign(new EventEmitter(), { stdout: new PassThrough() })
+    return child
+  })
+})
+
+/** Answers like yt-dlp, with the output cut into these pieces. */
+function finish(pieces: Buffer[], code = 0): void {
+  child.stdout.once('end', () => child.emit('close', code))
+  for (const piece of pieces) child.stdout.write(piece)
+  child.stdout.end()
+}
+
+it('runs nothing for an address that is not of the web', async () => {
+  for (const uri of ['--exec=calc', 'file:///etc/passwd', 'javascript:1', 'x', '']) {
+    await expect(DownloaderService.download(uri)).rejects.toThrow(TypeError)
+  }
+  expect(spawn).not.toHaveBeenCalled()
+})
+
+it('gives the address to yt-dlp as the last argument, after the end of the options', async () => {
+  const download = DownloaderService.download('https://example.com/?a=1&b=$(calc)')
+  finish([Buffer.from('x.mp3\n')])
+  await download
+  const [, args, options] = spawn.mock.lastCall!
+  expect(args.slice(-2)).toEqual(['--', 'https://example.com/?a=1&b=$(calc)'])
+  expect(options.shell).toBeFalsy()
+})
+
+it('reads the whole path wherever the output is cut', async () => {
+  const path = join('data', 'downloads', 'Órgão da igreja.mp3')
+  const output = Buffer.from(`${path}\r\n`)
+  for (let cut = 0; cut <= output.length; cut++) {
+    const download = DownloaderService.download('https://example.com/som')
+    finish([output.subarray(0, cut), output.subarray(cut)])
+    expect(await download).toEqual({ filePath: path, title: 'Órgão da igreja.mp3' })
+  }
+})
+
+it('reports a download that failed and a yt-dlp that is not installed', async () => {
+  const failed = DownloaderService.download('https://example.com/som')
+  finish([], 1)
+  await expect(failed).rejects.toThrow('code 1')
+  const missing = DownloaderService.download('https://example.com/som')
+  child.emit('error', new Error('spawn yt-dlp ENOENT'))
+  await expect(missing).rejects.toThrow('ENOENT')
+})
