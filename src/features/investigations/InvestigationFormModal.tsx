@@ -1,0 +1,112 @@
+import { useId, useState } from 'react'
+import type { FormEvent } from 'react'
+import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
+import type { Investigation } from '../../shared/types/investigation.types'
+import type { InvestigationInput } from '../../shared/types/ipc'
+import Modal from '../../shared/ui/modal/modal'
+import { TYPE_LABELS } from './investigation-list'
+
+type InvestigationFormModalProps = {
+  /** Leave it out to create a new one. */
+  investigation?: Investigation
+  onSave: (data: InvestigationInput) => Promise<void>
+  onClose: () => void
+}
+
+export default function InvestigationFormModal({ investigation, onSave, onClose }: InvestigationFormModalProps) {
+  const [title, setTitle] = useState(investigation?.title ?? '')
+  const [type, setType] = useState<Investigation['type']>(investigation?.type ?? 'campaign')
+  const [notes, setNotes] = useState(investigation?.notes ?? '')
+  const [titleMissing, setTitleMissing] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const id = useId()
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (saving) return
+    if (title.trim() === '') {
+      setTitleMissing(true)
+      document.getElementById(`${id}-title`)?.focus()
+      return
+    }
+    setFailed(false)
+    setSaving(true)
+    try {
+      await onSave({ title: title.trim(), type, notes: notes.trim() })
+      onClose()
+    } catch (cause) {
+      console.error('[Investigations]', cause)
+      setFailed(true)
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal title={investigation ? 'Editar investigação' : 'Nova investigação'} onClose={onClose}>
+      <form className="inv-form" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="inv-field">
+          <label htmlFor={`${id}-title`}>Título</label>
+          <input
+            id={`${id}-title`}
+            type="text"
+            value={title}
+            maxLength={TITLE_MAX_LENGTH}
+            autoComplete="off"
+            required
+            aria-invalid={titleMissing}
+            aria-describedby={titleMissing ? `${id}-title-error` : undefined}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              setTitle(e.target.value)
+              setTitleMissing(false)
+            }}
+          />
+          {titleMissing && (
+            <p id={`${id}-title-error`} className="inv-field-error" role="alert">Dê um título à investigação.</p>
+          )}
+        </div>
+
+        <fieldset className="inv-field">
+          <legend>Tipo</legend>
+          <div className="inv-type-options">
+            {(['campaign', 'oneshot'] as const).map((value) => (
+              <label key={value}>
+                <input
+                  type="radio"
+                  name={`${id}-type`}
+                  value={value}
+                  checked={type === value}
+                  onChange={() => setType(value)}
+                />
+                {TYPE_LABELS[value]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div className="inv-field">
+          <label htmlFor={`${id}-notes`}>Notas (opcional)</label>
+          <textarea
+            id={`${id}-notes`}
+            rows={3}
+            value={notes}
+            maxLength={NOTES_MAX_LENGTH}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+
+        {failed && (
+          <p className="inv-error" role="alert">Não foi possível salvar no banco de dados. Tente de novo.</p>
+        )}
+
+        <div className="inv-form-actions">
+          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="submit" className="inv-primary" disabled={saving}>
+            {investigation ? 'Salvar' : 'Criar investigação'}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

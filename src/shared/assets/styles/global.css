@@ -46,6 +46,7 @@ html, body {
   height: 100%;
   padding: 1.5rem;
   overflow-y: auto;
+  scrollbar-color: var(--color-brass-dim) transparent;
   color: #d8cbb8;
   font-family: 'Courier New', Courier, monospace;
 }

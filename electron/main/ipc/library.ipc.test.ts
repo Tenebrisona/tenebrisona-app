@@ -60,7 +60,7 @@ describe('asset channels', () => {
 
 describe('session log channels', () => {
   it('saves and returns events', () => {
-    const { id } = invoke('investigation:create', { title: 'A Assombração', type: 'oneshot' }) as { id: number }
+    const { id } = invoke('investigation:create', { title: 'A Assombração', type: 'oneshot', notes: '' }) as { id: number }
     invoke('session:log', [{ investigation_id: id, event_type: 'sfx_fired', payload_json: '{"assetId":1}' }])
     expect(invoke('session:getLog', id)).toMatchObject([{ event_type: 'sfx_fired', payload_json: '{"assetId":1}' }])
   })

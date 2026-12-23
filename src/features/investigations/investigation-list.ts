@@ -1,0 +1,43 @@
+import type { Investigation } from '../../shared/types/investigation.types'
+
+export const TYPE_LABELS: Record<Investigation['type'], string> = {
+  campaign: 'Campanha',
+  oneshot: 'One-shot'
+}
+
+export type SortOrder = 'newest' | 'oldest' | 'title'
+
+export interface ListFilters {
+  query: string
+  type: Investigation['type'] | 'all'
+  archived: boolean
+  sort: SortOrder
+}
+
+/** Lets "mascaras" find "Máscaras". */
+function normalize(text: string): string {
+  return text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim()
+}
+
+// The timestamp format sorts as text. The id settles investigations created in the same second.
+function byAge(a: Investigation, b: Investigation): number {
+  return a.created_at.localeCompare(b.created_at) || a.id - b.id
+}
+
+const COMPARE: Record<SortOrder, (a: Investigation, b: Investigation) => number> = {
+  newest: (a, b) => byAge(b, a),
+  oldest: byAge,
+  title: (a, b) => a.title.localeCompare(b.title, 'pt-BR', { numeric: true, sensitivity: 'base' }) || byAge(a, b)
+}
+
+export function filterInvestigations<T extends Investigation>(list: T[], filters: ListFilters): T[] {
+  const query = normalize(filters.query)
+  return list
+    .filter(
+      (item) =>
+        (item.archived === 1) === filters.archived &&
+        (filters.type === 'all' || item.type === filters.type) &&
+        normalize(item.title).includes(query)
+    )
+    .sort(COMPARE[filters.sort])
+}

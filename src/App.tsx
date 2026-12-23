@@ -33,7 +33,8 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setActiveModule(null);
+      // Com um modal aberto, Esc fecha só o modal
+      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setActiveModule(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
