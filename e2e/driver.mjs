@@ -73,11 +73,12 @@ export async function waitFor(check, message, timeout = 10_000) {
  * `saveTo` is the folder where the save window of the system leaves its files, without opening.
  * `openFrom` is a JSON file with the list of paths that its open window will choose, one each time.
  * `preload` is one more script for the main process, loaded before the app.
+ * `isInstalled` opens the built page as the installed app does. Without Vite, a test cannot import the modules of the app.
  */
-export async function launchApp(dataDir, { saveTo, openFrom, preload, ...options } = {}) {
-  const child = spawnApp(dataDir, { saveTo, openFrom, preload })
+export async function launchApp(dataDir, { saveTo, openFrom, preload, isInstalled, ...options } = {}) {
+  const child = spawnApp(dataDir, { saveTo, openFrom, preload, isInstalled })
   try {
-    return await within(90_000, 'The app did not open in 90 s', connect(child, options))
+    return await within(90_000, 'The app did not open in 90 s', connect(child, { ...options, isInstalled }))
   } catch (error) {
     // Nobody else knows this process: alive, it would keep the test run from ever ending
     kill(child)
@@ -85,7 +86,7 @@ export async function launchApp(dataDir, { saveTo, openFrom, preload, ...options
   }
 }
 
-function spawnApp(dataDir, { saveTo, openFrom, preload }) {
+function spawnApp(dataDir, { saveTo, openFrom, preload, isInstalled }) {
   return spawn(
     electronPath,
     ['--require', join(import.meta.dirname, 'main-process.cjs'), ...(preload ? ['--require', preload] : []), root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
@@ -97,7 +98,7 @@ function spawnApp(dataDir, { saveTo, openFrom, preload }) {
     {
       cwd: root,
       env: {
-        ...process.env, NODE_ENV: 'development',
+        ...process.env, NODE_ENV: isInstalled ? 'production' : 'development',
         ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }), ...(openFrom && { TENEBRISONA_E2E_OPEN_FROM: openFrom })
       },
       stdio: ['ignore', 'pipe', 'pipe']
@@ -105,7 +106,7 @@ function spawnApp(dataDir, { saveTo, openFrom, preload }) {
   )
 }
 
-async function connect(child, { width = 1280, height = 720 } = {}) {
+async function connect(child, { width = 1280, height = 720, isInstalled } = {}) {
   const output = []
   const exited = new Promise((resolve) => child.once('exit', resolve))
   const failsIfClosed = exited.then(() => {
@@ -124,7 +125,7 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
 
   const target = await Promise.race([failsIfClosed, waitFor(async () => {
     const targets = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()
-    return targets.find(({ type, url }) => type === 'page' && url.startsWith(BASE_URL))
+    return targets.find(({ type, url }) => type === 'page' && url.startsWith(isInstalled ? 'file:' : BASE_URL))
   }, 'the window did not open', 20_000)])
 
   const socket = new WebSocket(target.webSocketDebuggerUrl)
