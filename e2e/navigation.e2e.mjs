@@ -15,10 +15,8 @@ before(async () => {
     await window.api.importAsset({ title: 'Chuva', type: 'ambience', file_path: `${dir}/Chuva.wav` })
     await window.api.importAsset({ title: 'Tiro', type: 'sfx', file_path: `${dir}/Tiro.wav` })
     await window.api.createInvestigation({ title: 'A Assombração', type: 'oneshot', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   }, dir.replaceAll('\\', '/'))
-  await new Promise((resolve) => setTimeout(resolve, 2500))
+  await app.reload()
 })
 after(async () => {
   await app?.kill()

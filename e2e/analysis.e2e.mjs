@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
 
 const RATE = 48_000
@@ -64,10 +63,8 @@ before(async () => {
   app = await launchApp(join(dir, 'data'))
   await app.evaluate(async () => {
     await window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   })
-  await sleep(2500)
+  await app.reload()
 })
 after(async () => {
   await app?.kill()

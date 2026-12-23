@@ -11,6 +11,12 @@ import { setTimeout as sleep } from 'node:timers/promises'
 
 const root = join(import.meta.dirname, '..')
 const electronPath = createRequire(import.meta.url)('electron')
+/** The page opens in 3 s on a free computer, but more than 20 s was measured with every core busy. */
+const OPEN_TIMEOUT = 45_000
+/** What the app does to close takes less than 1 s, even on a busy computer. */
+const CLOSE_TIMEOUT = 8000
+/** Then Chromium ends its processes: 0.5 s on a free computer, up to 20 s measured on a busy one. */
+const EXIT_TIMEOUT = 40_000
 const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
 
 export const createDataDir = () => mkdtempSync(join(tmpdir(), 'tenebrisona-e2e-'))
@@ -122,7 +128,8 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
     for (const { method, reject } of calls.values()) reject(new Error(`${lost} during ${method}`))
     calls.clear()
   }
-  socket.addEventListener('close', () => lose('The connection to the app closed'))
+  const closed = new Promise((resolve) => socket.addEventListener('close', resolve, { once: true }))
+  closed.then(() => lose('The connection to the app closed'))
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data)
     if (id) {
@@ -162,8 +169,7 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
   await send('Runtime.enable')
   await send('Page.enable')
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
-  // 3 s on a free computer, but more than 20 s was measured with every core busy
-  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', 45_000)
+  await waitFor(() => evaluate(() => document.querySelector('.app-console') !== null), 'the interface did not load', OPEN_TIMEOUT)
     .catch((error) => {
       throw new Error([error.message, ...problems, ...output].join('\n'), { cause: error.cause })
     })
@@ -176,7 +182,8 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
       const label = (node) => (node.getAttribute('aria-label') ?? node.textContent).replace(/\s+/g, ' ').trim()
       const all = [...(scope?.querySelectorAll('button, a, [role=slider], input, select') ?? [])]
       const node = all.find((item) => label(item) === name) ?? all.find((item) => label(item).includes(name))
-      if (!node || node.disabled) return null
+      // During the opening the console is inert, and a click on it is lost
+      if (!node || node.disabled || node.closest('[inert]')) return null
       node.scrollIntoView({ block: 'center' })
       const { x, y, width, height } = node.getBoundingClientRect()
       return width > 0 ? { x: x + width / 2, y: y + height / 2 } : null
@@ -202,7 +209,20 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
     return before && after && Math.hypot(before.x - after.x, before.y - after.y) < 1 ? after : null
   }
 
+  /** Opens the page again without the opening, and waits until it can be used. */
+  const reload = async () => {
+    const before = await evaluate(() => {
+      sessionStorage.setItem('intro-seen', '1')
+      return performance.timeOrigin
+    })
+    await send('Page.reload')
+    await waitFor(() => evaluate((before) =>
+      performance.timeOrigin !== before && document.querySelector('.app-console:not([inert])') !== null, before),
+    'the interface to load again', OPEN_TIMEOUT)
+  }
+
   const app = {
+    reload,
     evaluate, send, problems, output,
     waitForText: (text, timeout) =>
       waitFor(() => evaluate((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), text), `text "${text}"`, timeout),
@@ -229,14 +249,16 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
       const { data } = await send('Page.captureScreenshot', { format: 'png' })
       writeFileSync(path, Buffer.from(data, 'base64'))
     },
-    /** Closes the window the way a user does, so the app can save. */
+    /** Closes the window the way a user does, so the app can save. Page.close would skip that. */
     close: async () => {
-      send('Page.close').catch(() => {})
-      const isClosed = await Promise.race([exited.then(() => true), sleep(8000, false)])
-      socket.close()
-      if (!isClosed) {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid)])
+      else child.kill('SIGTERM')
+      try {
+        await within(CLOSE_TIMEOUT, 'The window did not close', closed)
+        await within(EXIT_TIMEOUT, 'The window closed, but the app is still running', exited)
+      } catch (error) {
         kill(child)
-        throw new Error('The app did not close')
+        throw error
       }
     },
     kill: () => {
