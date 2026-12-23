@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  distortionCurve, distortionGains, echoFeedback, GATE_FLOOR, gateCurve, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio, SPEECH_LEVEL
+  distortionCurve, distortionGains, echoAmount, echoFeedback, GATE_FLOOR, gateCurve, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio,
+  reverbTail, SPEECH_LEVEL, throatShape
 } from './voice-dsp'
 
 const SAMPLE_RATE = 48_000
@@ -105,4 +106,24 @@ it('the gate is closed for the hiss, open for a whisper, and flat above it', () 
 it('echoes always die out', () => {
   expect(echoFeedback(0)).toBe(0)
   for (const amount of [0.3, 1, 5]) expect(echoFeedback(amount)).toBeLessThan(0.7)
+})
+
+it('keeps the loudness of the echoes and how long they last in step, as the native voices have them', () => {
+  for (const amount of [0, 0.3, 0.7, 1]) expect(echoAmount(echoFeedback(amount))).toBeCloseTo(amount)
+  expect(echoAmount(0.9)).toBe(1)
+})
+
+it('a throat of the same size changes nothing, and a larger one has lower resonances', () => {
+  expect(throatShape(0)).toEqual({ resonanceDb: 0, ratio: 1, tiltDb: 0 })
+  expect(throatShape(-12)).toMatchObject({ ratio: 0.5 })
+  expect(throatShape(-12).tiltDb).toBeLessThan(0)
+})
+
+it('the room fades away, is the same each time, and has no direct sound of its own', () => {
+  const [left, right] = reverbTail(8000)
+  const power = (from: number, to: number) => left.slice(from, to).reduce((sum, x) => sum + x * x, 0)
+  expect(left[0]).toBe(0)
+  expect(power(100, 2000)).toBeGreaterThan(power(-2000, left.length) * 1000)
+  expect(reverbTail(8000)).toEqual([left, right])
+  expect(left).not.toEqual(right)
 })
