@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { sanityReducer, statusOf } from './sanity-rules'
-import { groupSanity } from './group-sanity'
+import { groupSanity, isInPlay } from './group-sanity'
 import { createInvestigatorSaver } from './investigator-saver'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
@@ -20,6 +20,8 @@ interface InvestigatorsState {
   /** Null when nobody counts. */
   groupSanity: number | null
   groupThreshold: SanityThreshold
+  /** Who takes the next loss, by investigation. Read it with `chosenInvestigator`. */
+  chosenIds: Readonly<Record<number, number>>
   /** Set while a change is not in the database. */
   saveError: string | null
 
@@ -28,6 +30,7 @@ interface InvestigatorsState {
   addInvestigator: (investigator: Investigator) => void
   removeInvestigator: (id: number) => void
   setGroupMode: (mode: GroupSanityMode) => void
+  chooseInvestigator: (id: number) => void
   /** These two save the investigator right away. */
   editInvestigator: (id: number, edit: InvestigatorEdit) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
@@ -54,6 +57,16 @@ export async function openInvestigators(investigationId: number): Promise<boolea
   return true
 }
 
+/**
+ * Whoever was chosen stays, even out of play: the next click must not take Sanity
+ * from somebody else. Before any choice, it is the first one in play.
+ */
+export function chosenInvestigator(
+  { investigators, chosenIds }: Pick<InvestigatorsState, 'investigators' | 'chosenIds'>
+): Investigator | undefined {
+  return investigators.find((i) => i.id === chosenIds[i.investigation_id]) ?? investigators.find(isInPlay)
+}
+
 function withGroup(investigators: Investigator[], mode: GroupSanityMode) {
   const minds = investigators.filter((i) => i.status !== 'dead').map((i) => i.mind)
   const group = groupSanity(minds, mode)
@@ -71,6 +84,7 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
     groupMode: 'average',
     groupSanity: null,
     groupThreshold: 'normal',
+    chosenIds: {},
     saveError: null,
 
     setInvestigators: (list) => set((state) => withGroup(list, state.groupMode)),
@@ -84,6 +98,12 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
     },
 
     setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
+
+    chooseInvestigator: (id) => {
+      const investigator = get().investigators.find((i) => i.id === id)
+      if (!investigator) return
+      set(({ chosenIds }) => ({ chosenIds: { ...chosenIds, [investigator.investigation_id]: id } }))
+    },
 
     editInvestigator: (id, { player_name, character_name, isDead, events }) => {
       const current = get().investigators.find((i) => i.id === id)

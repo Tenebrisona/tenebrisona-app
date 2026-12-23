@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMind, statusOf } from './sanity-rules'
-import { flushInvestigators, openInvestigators, useInvestigatorsStore } from './investigators.store'
+import { chosenInvestigator, flushInvestigators, openInvestigators, useInvestigatorsStore } from './investigators.store'
 import type { Investigator } from '../shared/types/investigation.types'
 
 const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => {
@@ -179,6 +179,27 @@ describe('investigators store', () => {
     expect(updateInvestigator).toHaveBeenCalledTimes(1)
     expect(store()).toMatchObject({ groupSanity: 60, investigators: [{ id: 2 }] })
     log.mockRestore()
+  })
+
+  it('keeps who takes the loss, for each investigation and even out of play', () => {
+    const others = [row(3), row(4)].map((item) => ({ ...item, investigation_id: 2 }))
+    const chosen = () => chosenInvestigator(store())?.id
+    expect(chosen()).toBeUndefined()
+
+    store().setInvestigators([row(1, { isDead: true }), row(2), row(5)])
+    expect(chosen()).toBe(2)
+    store().chooseInvestigator(5)
+    store().setInvestigators(others)
+    expect(chosen()).toBe(3)
+    store().chooseInvestigator(4)
+    store().setInvestigators([row(1), row(2), row(5)])
+    expect(chosen()).toBe(5)
+
+    store().dispatchSanity(5, { type: 'sanity_lost', amount: 60 })
+    expect(investigator(5).mind.phase.name).toBe('permanent')
+    expect(chosen()).toBe(5)
+    store().removeInvestigator(5)
+    expect(chosen()).toBe(1)
   })
 
   it('keeps the state when an event has no effect', () => {

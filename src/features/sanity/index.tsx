@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PiSkullFill, PiTrendDownBold, PiWarningFill } from 'react-icons/pi'
-import { useInvestigatorsStore } from '../../state/investigators.store'
+import { chosenInvestigator, useInvestigatorsStore } from '../../state/investigators.store'
 import { isInPlay, worstOff } from '../../state/group-sanity'
 import { canLoseSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
@@ -18,10 +18,8 @@ const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
  */
 export default function SanityRail() {
   const investigators = useInvestigatorsStore((s) => s.investigators)
-  const [chosenId, setChosenId] = useState<number | null>(null)
-  const playing = investigators.filter(isInPlay)
-  // Whoever is chosen stays, even out of play: the next click must not take Sanity from somebody else
-  const chosen = investigators.find(({ id }) => id === chosenId) ?? playing[0]
+  const chosen = useInvestigatorsStore(chosenInvestigator)
+  const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
   const worst = worstOff(investigators)
 
   if (investigators.length === 0) {
@@ -49,8 +47,8 @@ export default function SanityRail() {
                 title={`${name}: ${phase}`}
                 aria-label={`${name}, Sanidade ${sanity}${isWorst ? ', pior do grupo' : ''}. ${phase}`}
                 aria-pressed={id === chosen?.id}
-                disabled={!playing.includes(investigator)}
-                onClick={() => setChosenId(id)}
+                disabled={!isInPlay(investigator)}
+                onClick={() => choose(id)}
               >
                 <span className="sanity-name">{name}</span>
                 <span className="sanity-value numeric">{sanity}</span>
@@ -65,13 +63,14 @@ export default function SanityRail() {
           )
         })}
       </ul>
-      {chosen && <LossPad key={chosen.id} investigator={chosen} onChange={() => setChosenId(chosen.id)} />}
+      {chosen && <LossPad key={chosen.id} investigator={chosen} />}
     </section>
   )
 }
 
-function LossPad({ investigator, onChange }: { investigator: Investigator; onChange: () => void }) {
+function LossPad({ investigator }: { investigator: Investigator }) {
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
+  const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
   const [text, setText] = useState('')
   const pad = useRef<HTMLDivElement>(null)
   const { id, character_name: name, mind } = investigator
@@ -80,7 +79,7 @@ function LossPad({ investigator, onChange }: { investigator: Investigator; onCha
   const points = /^\d{1,2}$/.test(text) ? Number(text) : 0
 
   const change = (type: 'sanity_lost' | 'sanity_gained', amount: number) => {
-    onChange()
+    choose(id)
     dispatch(id, { type, amount })
     setText('')
     // The button may be off now, and would take the focus with it. Whoever is typing stays in the field
