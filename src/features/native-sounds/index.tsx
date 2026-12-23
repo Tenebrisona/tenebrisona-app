@@ -78,6 +78,8 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
   }
 
   const changed = configs.filter((config) => !isDefault(config)).length
+  const canImport = !isImporting && status === 'ready'
+  const canReset = changed > 0 && status === 'ready'
 
   return (
     <div className="native-sounds">
@@ -86,12 +88,13 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
         statusPlace
       )}
       <div className="native-tools">
-        <button type="button" disabled={isImporting || status !== 'ready'} onClick={() => void bringPack()}>
+        {/* Neither is disabled: the focus comes back to them, from the work or from a dialog */}
+        <button type="button" aria-disabled={!canImport} onClick={() => canImport && void bringPack()}>
           <PiPackageFill aria-hidden="true" />
           {isImporting ? 'Importando…' : 'Importar pacote'}
         </button>
         <p className="hint">Uma pasta com áudios e um <code>manifest.json</code>. Os originais não mudam.</p>
-        <button type="button" className="is-quiet is-danger" disabled={changed === 0 || status !== 'ready'} onClick={() => setIsResetting(true)}>
+        <button type="button" className="is-quiet is-danger" aria-disabled={!canReset} onClick={() => canReset && setIsResetting(true)}>
           Restaurar todos
         </button>
       </div>

@@ -8,10 +8,11 @@ type VolumeSliderProps = {
   /** From 0 to `max`. 1 is 100%. */
   value: number
   max?: number
+  disabled?: boolean
   onChange: (value: number) => void
 }
 
-export default function VolumeSlider({ label, caption, value, max = 1, onChange }: VolumeSliderProps) {
+export default function VolumeSlider({ label, caption, value, max = 1, disabled, onChange }: VolumeSliderProps) {
   const percent = `${Math.round(value * 100)}%`
   return (
     <label className="volume-slider" title={`${label}: ${percent}`}>
@@ -24,6 +25,7 @@ export default function VolumeSlider({ label, caption, value, max = 1, onChange 
         max={max}
         step={0.01}
         value={value}
+        disabled={disabled}
         onChange={(e) => onChange(Number(e.target.value))}
       />
       <output className="numeric" aria-hidden="true">{percent}</output>
