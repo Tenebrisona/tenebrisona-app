@@ -1,13 +1,13 @@
 import { create } from 'zustand'
-import type { Investigation } from '../../shared/types/investigation.types'
+import type { Investigation, InvestigationSummary } from '../../shared/types/investigation.types'
 
 interface InvestigationState {
-  investigations: Investigation[]
+  investigations: InvestigationSummary[]
   activeInvestigation: Investigation | null
 
-  setInvestigations: (list: Investigation[]) => void
+  setInvestigations: (list: InvestigationSummary[]) => void
   setActive: (investigation: Investigation | null) => void
-  addInvestigation: (investigation: Investigation) => void
+  addInvestigation: (investigation: InvestigationSummary) => void
   updateInvestigation: (id: number, data: Partial<Investigation>) => void
   removeInvestigation: (id: number) => void
 }
