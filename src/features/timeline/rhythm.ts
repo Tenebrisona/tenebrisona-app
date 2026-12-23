@@ -1,5 +1,6 @@
 import { formatClock, formatDuration, LEVEL_NUMERALS, playedStretches } from '../../shared/timeline'
 import type { Sitting, TimelineEvent } from '../../shared/timeline'
+import { getLocale, t, tn } from '../../shared/i18n'
 
 /** A stretch of time with the same level. Positions go from 0 to 1. */
 export interface LevelSpan {
@@ -97,7 +98,7 @@ function labelAt(center: number, levels: number[], hasWord: boolean, plotWidth: 
     const times = levels.filter((value) => value === level).length
     return times === 0 ? [] : [times === 1 ? LEVEL_NUMERALS[level] : `${LEVEL_NUMERALS[level]} ×${times}`]
   }).join(' · ')
-  const width = (text.length + (hasWord ? 'Nível '.length : 0)) * CHAR_PX
+  const width = (text.length + (hasWord ? t('timeline.levelWord').length : 0)) * CHAR_PX
   const x = Math.max(0, Math.min(plotWidth - width, center - width / 2))
   return { x, width, level: Math.max(...levels), levels, hasWord, text }
 }
@@ -161,10 +162,6 @@ export function layoutLabels(levels: LevelSpan[], width: number, height: number,
 export const hasChart = ({ start, end }: Sitting, { levels, losses, bouts }: Rhythm) =>
   end > start && levels.length + losses.length + bouts.length > 0
 
-const list = new Intl.ListFormat('pt-BR')
-const count = (value: number, none: string, one: string, many: string) =>
-  value === 0 ? none : `${value} ${value === 1 ? one : many}`
-
 /** How much of a stretch falls in the breaks. */
 const overlap = ({ from, to }: LevelSpan, breaks: Rhythm['breaks']) =>
   breaks.reduce((sum, part) => sum + Math.max(0, Math.min(to, part.to) - Math.max(from, part.from)), 0)
@@ -175,21 +172,23 @@ export function summarize({ start, end }: Sitting, { levels, losses, bouts, vacu
   const from = formatClock(start, timeZone)
   const to = formatClock(end, timeZone)
   const lost = losses.reduce((sum, { points }) => sum + points, 0)
+  const list = new Intl.ListFormat(getLocale())
   const facts = list.format([
-    count(lost, 'sem perda de Sanidade', 'ponto de Sanidade perdido', 'pontos de Sanidade perdidos'),
-    count(bouts.length, 'sem surtos', 'surto', 'surtos'),
-    count(vacuums, 'sem Vácuo', 'Vácuo', 'Vácuos')
+    lost === 0 ? t('timeline.factNoSanity') : tn('timeline.factSanity', lost),
+    bouts.length === 0 ? t('timeline.factNoBouts') : tn('timeline.factBouts', bouts.length),
+    vacuums === 0 ? t('timeline.factNoVacuum') : tn('timeline.factVacuum', vacuums)
   ])
   const times = LEVEL_NUMERALS.flatMap((numeral, level) => {
     const share = levels.reduce((sum, span) => sum + (span.level === level ? span.to - span.from - overlap(span, breaks) : 0), 0)
-    return share > 0 ? [`${numeral} por ${formatDuration(share * length)}`] : []
+    return share > 0 ? [t('timeline.levelFor', { numeral, duration: formatDuration(share * length) })] : []
   })
-  const when = from === to ? from : `De ${from} a ${to}`
+  const when = from === to ? from : t('timeline.fromTo', { from, to })
   const off = breaks.reduce((sum, part) => sum + part.to - part.from, 0) * length
   const lasted = Math.round(off / MINUTE_MS) > 0
-    ? `${formatDuration(length - off)} de jogo e ${formatDuration(off)} de intervalo`
+    ? t('timeline.playedAndBreak', { played: formatDuration(length - off), off: formatDuration(off) })
     : formatDuration(length)
-  return `${when} (${lasted}): ${facts}.${times.length > 0 ? ` Tensão no nível ${list.format(times)}.` : ''}`
+  const summary = t('timeline.summary', { when, lasted, facts })
+  return times.length > 0 ? summary + t('timeline.summaryTension', { list: list.format(times) }) : summary
 }
 
 const TICK_STEPS = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720, 1440]

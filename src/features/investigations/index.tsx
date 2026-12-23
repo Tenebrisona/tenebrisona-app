@@ -11,13 +11,15 @@ import type { ListFilters, SortOrder } from './investigation-list'
 import InvestigationCard from './InvestigationCard'
 import InvestigationFormModal from './InvestigationFormModal'
 import DeleteInvestigationModal from './DeleteInvestigationModal'
+import { t, tn } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './investigations.css'
 
-const TYPE_FILTERS: { value: ListFilters['type']; label: string }[] = [
-  { value: 'all', label: 'Todas' },
-  { value: 'campaign', label: 'Campanhas' },
-  { value: 'oneshot', label: 'One-shots' }
-]
+const TYPE_FILTERS = [
+  { value: 'all', label: 'investigations.filterAll' },
+  { value: 'campaign', label: 'investigations.filterCampaigns' },
+  { value: 'oneshot', label: 'investigations.filterOneShots' }
+] as const
 
 type OpenModal =
   | { kind: 'create' }
@@ -30,6 +32,7 @@ type OpenModal =
  * it active, and App shows its tools.
  */
 export default function Investigations() {
+  useLocale()
   const {
     investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation, setActive,
     filters, setFilters: change
@@ -120,17 +123,17 @@ export default function Investigations() {
       await action()
     } catch (cause) {
       console.error('[Investigations]', cause)
-      setActionError({ id, text: `${message} Tente de novo; se continuar, reinicie o app.` })
+      setActionError({ id, text: t('investigations.tryAgainOrRestart', { message }) })
     }
   }
 
   const open = (investigation: InvestigationSummary) =>
-    attempt(investigation.id, `Não foi possível abrir "${investigation.title}".`, async () => {
+    attempt(investigation.id, t('investigations.openFailed', { title: investigation.title }), async () => {
       if (!(await openInvestigators(investigation.id))) {
         // Not "restart the app": what is not saved is only in the memory
         setActionError({
           id: investigation.id,
-          text: `"${investigation.title}" não foi aberta: a última mudança nos investigadores ainda não foi salva, e abrir agora a perderia. Não feche o app e tente de novo em alguns segundos.`
+          text: t('investigations.openUnsaved', { title: investigation.title })
         })
         return
       }
@@ -139,12 +142,12 @@ export default function Investigations() {
     })
 
   const toggleArchived = ({ id, title, archived }: InvestigationSummary) =>
-    attempt(id, `Não foi possível ${archived ? 'desarquivar' : 'arquivar'} "${title}".`, async () => {
+    attempt(id, t(archived ? 'investigations.unarchiveFailed' : 'investigations.archiveFailed', { title }), async () => {
       const next = neighbor(id)
       await window.api.setInvestigationArchived(id, !archived)
       focusNext.current = next
       updateInvestigation(id, { archived: archived ? 0 : 1 })
-      setNotice(`"${title}" ${archived ? 'voltou para Ativas' : 'foi para Arquivadas'}.`)
+      setNotice(t(archived ? 'investigations.movedToActive' : 'investigations.movedToArchived', { title }))
     })
 
   const archivedCount = investigations.filter((item) => item.archived).length
@@ -155,23 +158,23 @@ export default function Investigations() {
   const newButton = (
     <button type="button" className="is-primary" onClick={() => openModal({ kind: 'create' })}>
       <PiPlusBold aria-hidden />
-      Nova investigação
+      {t('investigations.newInvestigation')}
     </button>
   )
 
   return (
     <div ref={rootRef} className="feature-investigations">
       <header className="inv-header">
-        <h2 ref={headingRef} tabIndex={-1}>Investigações</h2>
+        <h2 ref={headingRef} tabIndex={-1}>{t('investigations.heading')}</h2>
         {status === 'ready' && investigations.length > 0 && newButton}
       </header>
 
-      {status === 'loading' && <p className="inv-loading" role="status">Abrindo os arquivos…</p>}
+      {status === 'loading' && <p className="inv-loading" role="status">{t('investigations.opening')}</p>}
 
       {status === 'error' && (
         <div className="empty-state" role="alert">
-          <h3>Não foi possível ler as investigações</h3>
-          <p>O banco de dados não respondeu. Se continuar assim, reinicie o app.</p>
+          <h3>{t('investigations.loadFailedTitle')}</h3>
+          <p>{t('investigations.loadFailed')}</p>
           <button
             type="button"
             className="is-primary"
@@ -180,15 +183,15 @@ export default function Investigations() {
               load()
             }}
           >
-            Tentar de novo
+            {t('common.retry')}
           </button>
         </div>
       )}
 
       {status === 'ready' && investigations.length === 0 && (
         <div className="empty-state">
-          <h3>Nenhuma investigação ainda</h3>
-          <p>Suas campanhas e one-shots ficam aqui. Crie a primeira para preparar os sons da sessão.</p>
+          <h3>{t('investigations.emptyTitle')}</h3>
+          <p>{t('investigations.emptyText')}</p>
           {newButton}
         </div>
       )}
@@ -199,8 +202,8 @@ export default function Investigations() {
             <input
               type="search"
               className="inv-search"
-              aria-label="Buscar por título"
-              placeholder="Buscar por título"
+              aria-label={t('investigations.search')}
+              placeholder={t('investigations.search')}
               value={filters.query}
               onChange={(e) => changeList({ query: e.target.value })}
               onKeyDown={(e) => {
@@ -210,35 +213,35 @@ export default function Investigations() {
                 changeList({ query: '' })
               }}
             />
-            <div className="segments" role="group" aria-label="Tipo">
+            <div className="segments" role="group" aria-label={t('investigations.typeGroup')}>
               {TYPE_FILTERS.map(({ value, label }) => (
                 <button key={value} type="button" aria-pressed={filters.type === value} onClick={() => changeList({ type: value })}>
-                  {label}
+                  {t(label)}
                 </button>
               ))}
             </div>
-            <div className="segments" role="group" aria-label="Situação">
+            <div className="segments" role="group" aria-label={t('investigations.statusGroup')}>
               <button type="button" aria-pressed={!filters.archived} onClick={() => changeList({ archived: false })}>
-                Ativas ({activeCount})
+                {t('investigations.active', { count: activeCount })}
               </button>
               <button type="button" aria-pressed={filters.archived} onClick={() => changeList({ archived: true })}>
-                Arquivadas ({archivedCount})
+                {t('investigations.archived', { count: archivedCount })}
               </button>
             </div>
             <select
-              aria-label="Ordenar por"
+              aria-label={t('investigations.sortBy')}
               value={filters.sort}
               onChange={(e) => changeList({ sort: e.target.value as SortOrder })}
             >
-              <option value="newest">Mais recentes</option>
-              <option value="oldest">Mais antigas</option>
+              <option value="newest">{t('investigations.sortNewest')}</option>
+              <option value="oldest">{t('investigations.sortOldest')}</option>
               <option value="title">A–Z</option>
             </select>
           </div>
 
-          <section className="inv-results" aria-label="Resultados">
+          <section className="inv-results" aria-label={t('investigations.results')}>
             <p className={visible.length > 0 ? 'inv-count' : 'visually-hidden'} role="status">
-              {visible.length === 1 ? '1 investigação' : `${visible.length} investigações`}
+              {tn('investigations.count', visible.length)}
             </p>
             {visible.length > 0 ? (
               <ul className="inv-list">
@@ -256,21 +259,21 @@ export default function Investigations() {
               </ul>
             ) : isFiltering ? (
               <div className="empty-state">
-                <h3>Nada encontrado</h3>
-                <p>Nenhuma investigação {filters.archived ? 'arquivada' : 'ativa'} combina com a busca e o tipo escolhidos.</p>
-                <button type="button" onClick={clearFilters}>Limpar filtros</button>
+                <h3>{t('investigations.nothingFound')}</h3>
+                <p>{t(filters.archived ? 'investigations.noneArchivedMatches' : 'investigations.noneActiveMatches')}</p>
+                <button type="button" onClick={clearFilters}>{t('investigations.clearFilters')}</button>
               </div>
             ) : filters.archived ? (
               <div className="empty-state">
-                <h3>Nenhuma investigação arquivada</h3>
-                <p>As que você arquivar ficam guardadas aqui, com tudo o que têm.</p>
-                <button type="button" onClick={() => changeList({ archived: false })}>Ver ativas</button>
+                <h3>{t('investigations.noArchivedTitle')}</h3>
+                <p>{t('investigations.noArchived')}</p>
+                <button type="button" onClick={() => changeList({ archived: false })}>{t('investigations.seeActive')}</button>
               </div>
             ) : (
               <div className="empty-state">
-                <h3>Nenhuma investigação ativa</h3>
-                <p>Todas estão em Arquivadas. Desarquive uma ou comece outra.</p>
-                <button type="button" onClick={() => changeList({ archived: true })}>Ver arquivadas</button>
+                <h3>{t('investigations.noActiveTitle')}</h3>
+                <p>{t('investigations.noActive')}</p>
+                <button type="button" onClick={() => changeList({ archived: true })}>{t('investigations.seeArchived')}</button>
               </div>
             )}
           </section>

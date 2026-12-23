@@ -1,28 +1,18 @@
+import { BOUT_KINDS } from './types/sanity.types.js'
 import type { BoutKind } from './types/sanity.types.js'
 import type { Investigation, SessionEventType, SessionLog } from './types/investigation.types.js'
 import type { SanityThreshold } from './types/audio.types.js'
-import { BOUT_LABELS, THRESHOLD_LABELS } from './game-labels.js'
+import { boutLabel, thresholdLabel } from './game-labels.js'
+import { formatDate, t } from './i18n/index.js'
 import { parseSqliteDate } from './sqlite-date.js'
 
 export const EVENT_GROUPS = ['sanity', 'madness', 'tension', 'sound', 'session'] as const
 export type EventGroup = (typeof EVENT_GROUPS)[number]
 
-export const EVENT_GROUP_LABELS: Record<EventGroup, string> = {
-  sanity: 'Sanidade',
-  madness: 'Surtos',
-  tension: 'Tensão',
-  sound: 'Sons',
-  session: 'Sessões'
-}
+export const eventGroupLabel = (group: EventGroup): string => t(`timeline.group_${group}`)
 
 /** What a single event of the group is called. */
-export const EVENT_KIND_LABELS: Record<EventGroup, string> = {
-  sanity: 'Sanidade',
-  madness: 'Surto',
-  tension: 'Tensão',
-  sound: 'Som',
-  session: 'Sessão'
-}
+export const eventKindLabel = (group: EventGroup): string => t(`timeline.kind_${group}`)
 
 const GROUP_OF: Record<SessionEventType, EventGroup> = {
   sanity_change: 'sanity',
@@ -42,6 +32,8 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   session_resume: 'session',
   sanity_undone: 'sanity'
 }
+
+const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
 
 /** Levels of the Mythos Meter, by number. */
 export const LEVEL_NUMERALS = ['', 'I', 'II', 'III']
@@ -80,54 +72,60 @@ const text = (value: unknown, fallback: string) => (typeof value === 'string' &&
 
 /** Events from older versions may lack details, so each text works without them. */
 function describe(type: SessionEventType, payload: Record<string, unknown>): string {
-  const name = text(payload.name, 'Um investigador')
+  const name = text(payload.name, t('timeline.someone'))
   const { from, to } = payload
+  const title = () => text(payload.title, t('timeline.untitled'))
+  const sceneName = () => text(payload.name, t('timeline.unnamed'))
   switch (type) {
     case 'sanity_change':
       return typeof from === 'number' && typeof to === 'number'
-        ? `${name} ${to < from ? 'perdeu' : 'ganhou'} ${Math.abs(to - from)} de Sanidade (${from} → ${to})`
-        : `A Sanidade de ${name} mudou`
+        ? t(to < from ? 'timeline.sanityLost' : 'timeline.sanityGained', { name, points: Math.abs(to - from), from, to })
+        : t('timeline.sanityChanged', { name })
     case 'threshold_crossed':
-      return typeof to === 'string' && Object.hasOwn(THRESHOLD_LABELS, to)
-        ? `Limite do grupo: ${THRESHOLD_LABELS[to as SanityThreshold]}`
-        : 'O grupo passou de um limite de Sanidade'
-    case 'madness_triggered':
-      return typeof payload.kind === 'string' && Object.hasOwn(BOUT_LABELS, payload.kind)
-        ? `Surto de ${name}: ${BOUT_LABELS[payload.kind as BoutKind]}${typeof payload.rounds === 'number' ? ` (rodadas: ${payload.rounds})` : ''}`
-        : `Surto de ${name}`
+      return typeof to === 'string' && SANITY_THRESHOLDS.includes(to as SanityThreshold)
+        ? t('timeline.threshold', { threshold: thresholdLabel(to as SanityThreshold) })
+        : t('timeline.thresholdUnknown')
+    case 'madness_triggered': {
+      const { kind, rounds } = payload
+      if (!BOUT_KINDS.includes(kind as BoutKind)) return t('timeline.bout', { name })
+      const bout = boutLabel(kind as BoutKind)
+      return typeof rounds === 'number'
+        ? t('timeline.boutKindRounds', { name, bout, rounds })
+        : t('timeline.boutKind', { name, bout })
+    }
     case 'mythos_level_change':
-      if (payload.event === 'vacuum') return 'Vácuo'
-      return typeof to === 'number' ? `Mythos Meter no nível ${LEVEL_NUMERALS[to] ?? to}` : 'O Mythos Meter mudou'
+      if (payload.event === 'vacuum') return t('timeline.vacuum')
+      return typeof to === 'number' ? t('timeline.level', { level: LEVEL_NUMERALS[to] ?? to }) : t('timeline.meterChanged')
     case 'track_played':
       return typeof payload.playlist === 'string' && payload.playlist !== ''
-        ? `Playlist ${payload.playlist}: ${text(payload.title, 'sem título')}`
-        : `Loop: ${text(payload.title, 'sem título')}`
+        ? t('timeline.playlistTrack', { playlist: payload.playlist, title: title() })
+        : t('timeline.loop', { title: title() })
     case 'sfx_fired':
-      return `Efeito: ${text(payload.title, 'sem título')}`
+      return t('timeline.effect', { title: title() })
     case 'scene_started':
-      return `Cena: ${text(payload.name, 'sem nome')}`
+      return t('timeline.scene', { name: sceneName() })
     case 'scene_canceled':
       return typeof payload.done === 'number' && typeof payload.total === 'number'
-        ? `Cena cancelada: ${text(payload.name, 'sem nome')} (${payload.done} de ${payload.total} passos)`
-        : `Cena cancelada: ${text(payload.name, 'sem nome')}`
+        ? t('timeline.sceneCanceledAt', { name: sceneName(), done: payload.done, total: payload.total })
+        : t('timeline.sceneCanceled', { name: sceneName() })
     case 'push_roll_start':
-      return 'Rolagem forçada'
+      return t('timeline.pushStart')
     case 'push_roll_success':
-      return 'Rolagem forçada: sucesso'
+      return t('timeline.pushSuccess')
     case 'push_roll_fail':
-      return 'Rolagem forçada: falha'
+      return t('timeline.pushFail')
     case 'session_start':
-      return 'Início do Ao Vivo'
+      return t('timeline.liveStart')
     case 'session_end':
-      return payload.interrupted === true ? 'Fim do Ao Vivo (o app fechou antes de encerrar)' : 'Fim do Ao Vivo'
+      return t(payload.interrupted === true ? 'timeline.liveInterrupted' : 'timeline.liveEnd')
     case 'session_pause':
-      return 'Sessão pausada'
+      return t('timeline.paused')
     case 'session_resume':
-      return 'Sessão retomada'
+      return t('timeline.resumed')
     case 'sanity_undone':
       return typeof from === 'number' && typeof to === 'number'
-        ? `Mudança de Sanidade de ${name} desfeita (${from} → ${to})`
-        : `Mudança de Sanidade de ${name} desfeita`
+        ? t('timeline.changeUndoneFromTo', { name, from, to })
+        : t('timeline.changeUndone', { name })
   }
 }
 
@@ -162,7 +160,8 @@ export function readTimeline(log: SessionLog[]): TimelineEvent[] {
   return rows.map((row) => {
     const isUndone = undone.has(row.id)
     const text = describe(row.type, row.payload)
-    return { ...row, group: GROUP_OF[row.type], text: isUndone ? `${text}, ${row.type === 'sanity_change' ? 'desfeita' : 'desfeito'}` : text, isUndone }
+    const undoneText = () => t(row.type === 'sanity_change' ? 'timeline.undoneChange' : 'timeline.undoneBout', { text })
+    return { ...row, group: GROUP_OF[row.type], text: isUndone ? undoneText() : text, isUndone }
   })
 }
 
@@ -228,18 +227,15 @@ const MINUTE_MS = 60_000
 
 export function formatDuration(ms: number): string {
   const minutes = Math.round(ms / MINUTE_MS)
-  if (minutes < 1) return 'menos de 1 min'
+  if (minutes < 1) return t('timeline.underMinute')
   const hours = Math.floor(minutes / 60)
   return [hours > 0 && `${hours} h`, minutes % 60 > 0 && `${minutes % 60} min`].filter(Boolean).join(' ')
 }
 
-export const formatDay = (date: Date, timeZone?: string) =>
-  date.toLocaleDateString('pt-BR', { dateStyle: 'long', timeZone })
-export const formatTime = (date: Date, timeZone?: string) =>
-  date.toLocaleTimeString('pt-BR', { timeStyle: 'medium', timeZone })
+export const formatDay = (date: Date, timeZone?: string) => formatDate(date, { dateStyle: 'long', timeZone })
+export const formatTime = (date: Date, timeZone?: string) => formatDate(date, { timeStyle: 'medium', timeZone })
 /** Without the seconds, for axes and summaries. */
-export const formatClock = (date: Date, timeZone?: string) =>
-  date.toLocaleTimeString('pt-BR', { timeStyle: 'short', timeZone })
+export const formatClock = (date: Date, timeZone?: string) => formatDate(date, { timeStyle: 'short', timeZone })
 
 /** Titles and names come from the Keeper, and must not turn into formatting. */
 const escapeMarkdown = (value: string) => value.replace(/[\\`*_[\]<>#|]/g, '\\$&').replace(/\s+/g, ' ')
@@ -250,11 +246,11 @@ export function timelineToMarkdown(title: string, events: TimelineEvent[], timeZ
     return [
       `## ${formatDay(sitting.start, timeZone)}`,
       '',
-      ...(Math.round(off / MINUTE_MS) > 0 ? [`Intervalo (pausas e tempo fora do Ao Vivo): ${formatDuration(off)}`, ''] : []),
+      ...(Math.round(off / MINUTE_MS) > 0 ? [t('timeline.breakLine', { duration: formatDuration(off) }), ''] : []),
       ...sitting.events.map((event) => `- **${formatTime(event.at, timeZone)}** ${escapeMarkdown(event.text)}`)
     ].join('\n')
   })
-  return [`# ${escapeMarkdown(title)}`, ...(sections.length > 0 ? sections : ['Nenhum evento registrado.'])].join('\n\n') + '\n'
+  return [`# ${escapeMarkdown(title)}`, ...(sections.length > 0 ? sections : [t('timeline.noEvents')])].join('\n\n') + '\n'
 }
 
 export function timelineToJson(

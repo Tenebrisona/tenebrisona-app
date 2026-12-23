@@ -1,11 +1,14 @@
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { findCompatibleMusic, harmonyLabel } from '../../shared/harmony'
 import { useAudioStore } from '../../state/audio.store'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 const SHOWN = 4
 
 /** Which music can follow the one that is playing without a clash. */
 export default function CompatibleMusic() {
+  useLocale()
   const playingIds = usePlayingIds()
   const assets = useAudioStore((s) => s.assets)
   // During a crossfade two are on: the last one started stays
@@ -19,12 +22,12 @@ export default function CompatibleMusic() {
   const rest = matches.length - SHOWN
   return (
     <p className="mythos-compatible">
-      {matches.length === 0 ? 'Nenhuma outra música da biblioteca combina com ' : 'Combinam com '}
+      {t(matches.length === 0 ? 'mythos.noCompatible' : 'mythos.compatible')}
       {playing.title} ({harmonyLabel(playing)})
       {matches.length > 0 && (
         <>
           : <strong>{matches.slice(0, SHOWN).map(({ title }) => title).join(', ')}</strong>
-          {rest > 0 && ` e mais ${rest}`}
+          {rest > 0 && t('mythos.andMore', { count: rest })}
         </>
       )}
       .

@@ -34,8 +34,8 @@ interface InvestigatorsState {
   groupThreshold: SanityThreshold
   /** Who takes the next loss, by investigation. Read it with `chosenInvestigator`. */
   chosenIds: Readonly<Record<number, number>>
-  /** Set while a change is not in the database. */
-  saveError: string | null
+  /** Set while a change is not in the database. Called when shown, in the language of then. */
+  saveError: (() => string) | null
   /** What can be undone since the investigation was opened, oldest first. */
   losses: readonly SanityLoss[]
   lastUndone: UndoneLoss | null

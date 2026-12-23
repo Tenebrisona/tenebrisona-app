@@ -4,7 +4,9 @@ import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../shared/types/investiga
 import type { Investigation } from '../../shared/types/investigation.types'
 import type { InvestigationInput } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
-import { TYPE_LABELS } from './investigation-list'
+import { typeLabel } from './investigation-list'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type InvestigationFormModalProps = {
   /** Leave it out to create a new one. */
@@ -14,6 +16,7 @@ type InvestigationFormModalProps = {
 }
 
 export default function InvestigationFormModal({ investigation, onSave, onClose }: InvestigationFormModalProps) {
+  useLocale()
   const [title, setTitle] = useState(investigation?.title ?? '')
   const [type, setType] = useState<Investigation['type']>(investigation?.type ?? 'campaign')
   const [notes, setNotes] = useState(investigation?.notes ?? '')
@@ -43,10 +46,10 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
   }
 
   return (
-    <Modal title={investigation ? 'Editar investigação' : 'Nova investigação'} onClose={onClose}>
+    <Modal title={t(investigation ? 'investigations.editTitle' : 'investigations.newInvestigation')} onClose={onClose}>
       <form className="inv-form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="field">
-          <label htmlFor={`${id}-title`}>Título</label>
+          <label htmlFor={`${id}-title`}>{t('investigations.titleField')}</label>
           <input
             id={`${id}-title`}
             type="text"
@@ -63,12 +66,12 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
             }}
           />
           {titleMissing && (
-            <p id={`${id}-title-error`} className="inv-field-error" role="alert">Dê um título à investigação.</p>
+            <p id={`${id}-title-error`} className="inv-field-error" role="alert">{t('investigations.titleMissing')}</p>
           )}
         </div>
 
         <fieldset className="field inv-type-field">
-          <legend>Tipo</legend>
+          <legend>{t('investigations.typeField')}</legend>
           <div className="inv-type-options">
             {(['campaign', 'oneshot'] as const).map((value) => (
               <label key={value}>
@@ -79,14 +82,14 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
                   checked={type === value}
                   onChange={() => setType(value)}
                 />
-                {TYPE_LABELS[value]}
+                {typeLabel(value)}
               </label>
             ))}
           </div>
         </fieldset>
 
         <div className="field">
-          <label htmlFor={`${id}-notes`}>Notas (opcional)</label>
+          <label htmlFor={`${id}-notes`}>{t('investigations.notes')}</label>
           <textarea
             id={`${id}-notes`}
             rows={3}
@@ -97,13 +100,13 @@ export default function InvestigationFormModal({ investigation, onSave, onClose 
         </div>
 
         {failed && (
-          <p className="message is-error" role="alert">Não foi possível salvar no banco de dados. Tente de novo.</p>
+          <p className="message is-error" role="alert">{t('investigations.saveFailed')}</p>
         )}
 
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
           <button type="submit" className="is-primary" disabled={saving}>
-            {investigation ? 'Salvar' : 'Criar investigação'}
+            {t(investigation ? 'investigations.save' : 'investigations.create')}
           </button>
         </div>
       </form>

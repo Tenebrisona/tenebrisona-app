@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { t } from '../../shared/i18n'
 import type { SessionLogInput } from '../../shared/types/ipc'
 import type { SessionEventType } from '../../shared/types/investigation.types'
 
@@ -10,8 +11,8 @@ const RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
 interface SessionLogState {
   /** Events not yet confirmed by the database, oldest first. */
   pending: SessionLogInput[]
-  /** Set while the last attempt to save failed; the events stay in `pending`. */
-  saveError: string | null
+  /** Set while the last attempt to save failed; the events stay in `pending`. Called when shown, in the language of then. */
+  saveError: (() => string) | null
 
   /** `at` is for what is only known to have happened later, as a sound that had to load first. */
   addEntry: (investigationId: number, eventType: SessionEventType, payload?: object, at?: Date) => void
@@ -20,6 +21,8 @@ interface SessionLogState {
   /** Drops the events of a deleted investigation: the database refuses them, and they would block the others. */
   forget: (investigationId: number) => void
 }
+
+const notSaved = () => t('investigations.eventsNotSaved')
 
 let inFlight: Promise<boolean> | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
@@ -35,7 +38,7 @@ export const useSessionLogStore = create<SessionLogState>((set, get) => {
         console.error('[SessionLog] could not save events', cause)
         const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]
         failures++
-        set({ saveError: 'Os últimos eventos da sessão ainda não foram salvos. O app vai tentar de novo.' })
+        set({ saveError: notSaved })
         retryTimer = setTimeout(() => void get().flush(), delay)
         return false
       }

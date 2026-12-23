@@ -1,23 +1,22 @@
 import { useId, useState } from 'react'
 import { PiCaretDownBold, PiCaretUpBold, PiWarningFill } from 'react-icons/pi'
 import type { DatabaseFailure } from '../../types/ipc'
+import { t } from '../../i18n'
+import { useLocale } from '../../i18n/use-locale'
 import './database-alert.css'
 
-const EXPLANATIONS: Record<DatabaseFailure['reason'], string> = {
-  unreadable:
-    'O arquivo em que o app guarda tudo está danificado ou em uso por outro programa. Ele não foi alterado. Feche os outros programas e tente de novo. Se não resolver, feche o Tenebrisona, abra a pasta do arquivo e ponha no lugar dele uma cópia terminada em ".bak", com o mesmo nome. Sem cópia, renomeie o arquivo para começar do zero.',
-  backup:
-    'O arquivo precisa ser atualizado, mas não foi possível criar a cópia de segurança antes. Nada foi alterado. Libere espaço no disco e tente de novo.',
-  migration:
-    'A atualização do arquivo falhou no meio, e o app não vai usá-lo assim. Tente de novo.'
-}
+const EXPLANATIONS = {
+  unreadable: 'system.dbUnreadable',
+  backup: 'system.dbBackupFailed',
+  migration: 'system.dbMigrationFailed'
+} as const satisfies Record<DatabaseFailure['reason'], string>
 
 /** Always another text, or a second failure would not be announced. */
 const TITLES = {
-  none: 'Não foi possível abrir o banco de dados.',
-  running: 'Abrindo o banco de dados…',
-  failed: 'O banco de dados ainda não abriu.'
-}
+  none: 'system.dbNotOpened',
+  running: 'system.dbOpening',
+  failed: 'system.dbStillClosed'
+} as const
 
 type DatabaseAlertProps = {
   failure: DatabaseFailure
@@ -29,6 +28,7 @@ type DatabaseAlertProps = {
 
 /** Takes its own strip of the window, so that it never covers what is below. */
 export default function DatabaseAlert({ failure, isOpenByDefault, onRetry }: DatabaseAlertProps) {
+  useLocale()
   const bodyId = useId()
   const [choice, setChoice] = useState<boolean | null>(null)
   const [attempt, setAttempt] = useState<keyof typeof TITLES>('none')
@@ -42,34 +42,34 @@ export default function DatabaseAlert({ failure, isOpenByDefault, onRetry }: Dat
   }
 
   return (
-    <section className="database-alert" aria-label="Problema no banco de dados">
+    <section className="database-alert" aria-label={t('system.dbAlert')}>
       <div className="database-alert-line">
         <PiWarningFill aria-hidden="true" />
         <p role="alert">
-          <strong>{TITLES[attempt]}</strong> Nada será salvo.
+          <strong>{t(TITLES[attempt])}</strong> {t('system.dbNothingSaved')}
         </p>
         <button type="button" className="database-alert-retry" aria-disabled={attempt === 'running'} onClick={() => void retry()}>
-          {attempt === 'running' ? 'Tentando…' : 'Tentar de novo'}
+          {t(attempt === 'running' ? 'system.dbTrying' : 'system.dbRetry')}
         </button>
         <button type="button" className="is-quiet" aria-expanded={isOpen} aria-controls={bodyId} onClick={() => setChoice(!isOpen)}>
           {isOpen ? <PiCaretUpBold aria-hidden="true" /> : <PiCaretDownBold aria-hidden="true" />}
-          O que fazer
+          {t('system.dbWhatToDo')}
         </button>
       </div>
       <div id={bodyId} className="database-alert-body" hidden={!isOpen}>
-        <p>{EXPLANATIONS[failure.reason]}</p>
+        <p>{t(EXPLANATIONS[failure.reason])}</p>
         <details>
-          <summary>Pasta do arquivo e detalhes técnicos</summary>
+          <summary>{t('system.dbDetails')}</summary>
           <dl>
-            <dt>Arquivo</dt>
+            <dt>{t('system.dbFile')}</dt>
             <dd>{failure.path}</dd>
             {failure.backup && (
               <>
-                <dt>Cópia de segurança</dt>
+                <dt>{t('system.dbBackup')}</dt>
                 <dd>{failure.backup}</dd>
               </>
             )}
-            <dt>Erro</dt>
+            <dt>{t('system.dbError')}</dt>
             <dd>{failure.detail}</dd>
           </dl>
         </details>

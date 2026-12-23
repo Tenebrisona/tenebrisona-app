@@ -1,4 +1,5 @@
 import { hasTag, listTags } from '../../shared/tags'
+import { t } from '../../shared/i18n'
 
 export type TagFilter = 'all' | 'untagged' | `tag:${string}`
 
@@ -9,9 +10,9 @@ export function tagFilters(assets: readonly Tagged[]): { value: TagFilter; label
   const tags = listTags(assets)
   if (tags.length === 0) return []
   return [
-    { value: 'all', label: 'Todas as tags' },
+    { value: 'all', label: t('sounds.allTags') },
     ...tags.map((tag) => ({ value: `tag:${tag}` as const, label: tag })),
-    ...(assets.some((asset) => asset.tags.length === 0) ? [{ value: 'untagged' as const, label: 'Sem tag' }] : [])
+    ...(assets.some((asset) => asset.tags.length === 0) ? [{ value: 'untagged' as const, label: t('sounds.untagged') }] : [])
   ]
 }
 

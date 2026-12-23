@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Investigator } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type DeleteInvestigatorModalProps = {
   investigator: Investigator
@@ -11,6 +13,7 @@ type DeleteInvestigatorModalProps = {
 }
 
 export default function DeleteInvestigatorModal({ investigator, onConfirm, onDeleted, onClose }: DeleteInvestigatorModalProps) {
+  useLocale()
   const [status, setStatus] = useState<'idle' | 'deleting' | 'failed'>('idle')
 
   const confirm = async () => {
@@ -26,20 +29,19 @@ export default function DeleteInvestigatorModal({ investigator, onConfirm, onDel
   }
 
   return (
-    <Modal title="Excluir investigador?" onClose={onClose}>
+    <Modal title={t('investigations.deleteInvestigatorTitle')} onClose={onClose}>
       <div className="sheet-form">
         <p>
-          A ficha de <strong>{investigator.character_name}</strong> será apagada de vez. O que já está na linha do
-          tempo continua lá.
+          {t('investigations.deleteSheetOf')}<strong>{investigator.character_name}</strong>{t('investigations.deleteSheetRest')}
         </p>
         {investigator.status !== 'dead' && (
-          <p className="hint">Se o personagem morreu na história, edite a ficha e marque Morto.</p>
+          <p className="hint">{t('investigations.markDeadInstead')}</p>
         )}
-        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        {status === 'failed' && <p className="message is-error" role="alert">{t('investigations.deleteFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
           <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>
-            Excluir de vez
+            {t('investigations.deleteForGood')}
           </button>
         </div>
       </div>
