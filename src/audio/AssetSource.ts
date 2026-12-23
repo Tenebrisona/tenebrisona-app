@@ -1,4 +1,5 @@
 import { AudioEngine } from './AudioEngine'
+import { recordedVoice } from './RecordedVoice'
 import { clipBuffer } from './clip'
 import { rampTo } from './ramp'
 import { assetUrl } from '../shared/local-audio'
@@ -37,7 +38,7 @@ const shouldLoop = (asset: Asset, { once = false }: SourceOptions) => isLooped(a
 
 export function busFor(type: AssetType): GainNode {
   if (isLooped(type)) return AudioEngine.bus.ambientBus
-  return type === 'voice' ? AudioEngine.bus.voiceBus : AudioEngine.bus.sfxBus
+  return type === 'voice' ? recordedVoice : AudioEngine.bus.sfxBus
 }
 
 /**
