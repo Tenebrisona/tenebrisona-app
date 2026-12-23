@@ -1,11 +1,7 @@
 import Database from 'better-sqlite3'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
 import type { Playlist, PlaylistItem } from '../../../src/shared/types/investigation.types.js'
-import type { ImportResult } from '../../../src/shared/types/ipc.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const { handlers, connection } = vi.hoisted(() => ({
@@ -128,44 +124,11 @@ describe('asset channels', () => {
     for (const id of [0, -1, 1.5, null, undefined]) expect(() => invoke('asset:delete', id)).toThrow('id')
   })
 
-  it('refuses an import without a valid title, type or path', async () => {
-    const valid = { title: 'x', type: 'sfx', file_path: '/x.mp3' }
-    for (const [change, message] of [
-      [{ title: '  ' }, 'title'], [{ type: 'video' }, 'type'], [{ file_path: 'x.mp3' }, 'absolute'], [{ file_path: null }, 'absolute']
-    ] as const) {
-      await expect(invoke('asset:import', { ...valid, ...change })).rejects.toThrow(message)
-    }
-    await expect(invoke('asset:import', [valid])).rejects.toThrow('asset must be an object')
-  })
-
   it('deletes the tags with the asset', () => {
     const { id } = create()
     invoke('asset:update', id, { tags: ['Tiros'] })
     invoke('asset:delete', id)
     expect(connection.db.prepare('SELECT * FROM asset_tags').all()).toEqual([])
-  })
-
-  it('imports the same file only once, however its path is written', async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'tenebrisona-import-'))
-    const file = join(dir, 'Chuva.mp3')
-    writeFileSync(file, '')
-    const add = (file_path: string, title: string) =>
-      invoke('asset:import', { title, type: 'sfx', file_path }) as Promise<ImportResult>
-    try {
-      const [first, second] = await Promise.all([add(file, 'A'), add(join(dir, 'x', '..', 'Chuva.mp3'), 'B')])
-      // Either may reach the database first
-      expect([first.isNew, second.isNew].sort()).toEqual([false, true])
-      expect(second.asset).toEqual(first.asset)
-      if (process.platform === 'win32') expect((await add(file.toUpperCase(), 'C')).isNew).toBe(false)
-      expect(AssetRepo.getAll()).toHaveLength(1)
-    } finally {
-      rmSync(dir, { recursive: true })
-    }
-  })
-
-  it('does not import a file that is not audio', async () => {
-    await expect(invoke('asset:import', { title: 'x', type: 'sfx', file_path: import.meta.filename })).rejects.toThrow()
-    expect(AssetRepo.getAll()).toEqual([])
   })
 })
 

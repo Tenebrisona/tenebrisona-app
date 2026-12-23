@@ -31,6 +31,9 @@ const api: TenebrisonaAPI = {
   getAllAssets: () => ipcRenderer.invoke('asset:getAll'),
   updateAsset: (id, data) => ipcRenderer.invoke('asset:update', id, data),
   deleteAsset: (id) => ipcRenderer.invoke('asset:delete', id),
+  checkAssetFiles: () => ipcRenderer.invoke('asset:checkFiles'),
+  relinkAsset: (id) => ipcRenderer.invoke('asset:relink', id),
+  relinkAssetFolder: () => ipcRenderer.invoke('asset:relinkFolder'),
 
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
