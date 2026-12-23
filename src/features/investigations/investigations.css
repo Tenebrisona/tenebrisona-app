@@ -159,8 +159,9 @@
 
 .feature-investigations .inv-open {
   grid-area: open;
-  align-self: stretch;
+  align-self: center;
   justify-self: stretch;
+  height: 2.75rem;
   font-size: var(--text-l);
 }
 
