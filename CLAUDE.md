@@ -61,7 +61,8 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 ## Ambiente
 
 - O terminal pode ser PowerShell. Use comandos `npm` e `git` simples, sem `jq`, `sed` ou sintaxe de Bash nos scripts do projeto.
-- `npm ci` recompila o `better-sqlite3` para o Electron. Por isso ele não carrega no Node puro: testes do Vitest não podem abrir o banco.
+- O `better-sqlite3` 13 traz binários N-API que servem para o Electron e para o Node. Não precisa de recompilação, e os testes podem abrir um banco `:memory:`.
+- O Electron baixa o próprio binário na primeira execução, não no `npm ci`.
 - `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
 - O banco fica em `app.getPath('userData')`, fora do repositório.
 

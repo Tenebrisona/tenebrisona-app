@@ -13,7 +13,7 @@ npm ci
 npm run dev
 ```
 
-O `npm ci` também recompila o SQLite para o Electron.
+Na primeira execução, o Electron baixa o próprio binário, o que pode levar alguns minutos.
 
 ## Scripts
 
