@@ -1,6 +1,7 @@
 import { AudioEngine } from './AudioEngine'
 import { BusGate } from './BusGate'
 import { rampTo } from './ramp'
+import { recordedVoice } from './RecordedVoice'
 import { startDrone, startHeartbeat, startIndustrialPulse, startResidualHum } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { MythosLevel } from '../shared/types/audio.types'
@@ -49,8 +50,9 @@ class Layer {
  * Level 2: + a continuous low drone
  * Level 3: + an oppressive heartbeat and industrial hits
  *
- * Vacuum: an instant cut of everything but the Keeper's voice and a hum that is
- * hardly heard. The hum goes through the voice bus, which the vacuum leaves open.
+ * Vacuum: an instant cut of everything, recorded lines too, but the Keeper's live
+ * voice and a hum that is hardly heard. Both go through the voice bus, which the
+ * vacuum leaves open; recorded lines have a volume of their own on the way to it.
  */
 class MythosSchedulerClass {
   private static instance: MythosSchedulerClass
@@ -99,12 +101,14 @@ class MythosSchedulerClass {
 
   private triggerVacuum(): void {
     this.vacuum.to(0, 0.05)
+    rampTo(recordedVoice.gain, 0, 0.05)
     this.hum = startResidualHum(AudioEngine.ctx, AudioEngine.bus.voiceBus)
     this.isVacuumActive = true
   }
 
   private releaseVacuum(): void {
     this.vacuum.to(1, 2)
+    rampTo(recordedVoice.gain, 1, 2)
     this.hum?.stop(1)
     this.hum = null
     this.isVacuumActive = false
