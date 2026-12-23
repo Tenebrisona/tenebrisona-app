@@ -121,6 +121,75 @@ test('the Keeper corrects, clears and asks for the analysis again', async () => 
   await waitFor(async () => (await saved('Marcha')).key === 'Am', 'the new analysis', 30_000)
 })
 
+test('one click halves or doubles the tempo, and the correction stays', async () => {
+  const typed = () => app.evaluate(() => document.querySelector('dialog [inputmode=decimal]').value)
+  const button = (name) => app.evaluate((name) => {
+    const node = document.querySelector(`dialog [aria-label="${name}"]`)
+    const { left, right, top, bottom, width, height } = node.getBoundingClientRect()
+    const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2)
+    return { disabled: node.disabled, width, height, isInSight: node.contains(hit) }
+  }, name)
+  const focused = () => app.evaluate(() => document.activeElement.getAttribute('inputmode'))
+  const [half, double] = ['Metade do andamento', 'Dobro do andamento']
+  const original = (await saved('Marcha')).bpm
+
+  await app.click('Editar Marcha')
+  // The last size is the one the app opens with
+  for (const [width, height] of [[800, 600], [1280, 720]]) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await app.evaluate(() => {
+      document.querySelector('dialog [inputmode=decimal]').scrollIntoView({ block: 'center' })
+      return new Promise((resolve) => setTimeout(resolve, 300))
+    })
+    await shot(`library-tempo-${width}`)
+    for (const name of [half, double]) {
+      const { width: wide, height: tall, isInSight } = await button(name)
+      assert.ok(wide >= 40 && tall >= 40, `"${name}" is ${wide}x${tall} at ${width}x${height}`)
+      assert.ok(isInSight, `"${name}" is covered at ${width}x${height}`)
+    }
+    assert.ok(await app.evaluate(() => [...document.querySelectorAll('dialog, dialog *')]
+      .every((node) => !['auto', 'scroll'].includes(getComputedStyle(node).overflowX) || node.scrollWidth <= node.clientWidth)), 'the editor scrolls sideways')
+  }
+
+  await app.fill('dialog [inputmode=decimal]', '')
+  assert.deepEqual([(await button(half)).disabled, (await button(double)).disabled], [true, true])
+  await app.fill('dialog [inputmode=decimal]', '120')
+  await app.click(double)
+  assert.equal(await typed(), '240')
+  assert.equal((await button(double)).disabled, true)
+  assert.equal(await focused(), 'decimal', 'the focus was lost with the button')
+  await app.click(half)
+  await app.click(half)
+  await app.click(half)
+  assert.equal(await typed(), '30')
+  assert.equal((await button(half)).disabled, true)
+  await app.click('Cancelar')
+  await app.click('Descartar')
+  assert.equal((await saved('Marcha')).bpm, original)
+
+  // Saved with an analysis of the same sound on the way: the click wins, as anything typed does
+  await app.click('Editar Marcha')
+  await app.click(half)
+  const analysisOf = (id) => app.evaluate(async (id) => {
+    const { useAnalysisStore } = await import('/src/features/liber-azathoth/analysis.store.ts')
+    return useAnalysisStore.getState().states[id]?.status
+  }, id)
+  const queue = [(await saved('Chuva')).id, (await saved('Marcha')).id, (await saved('Valsa')).id]
+  await app.evaluate(async (queue) => {
+    const { useAnalysisStore } = await import('/src/features/liber-azathoth/analysis.store.ts')
+    queue.forEach(useAnalysisStore.getState().enqueue)
+  }, queue)
+  await app.click('Salvar')
+  await waitFor(async () => (await saved('Marcha')).bpm === original / 2, 'half of the tempo to be saved')
+  await waitFor(async () => (await analysisOf(queue[2])) === 'done', 'the rest of the queue', 30_000)
+  assert.equal((await saved('Marcha')).bpm, original / 2)
+
+  await app.click('Editar Marcha')
+  await app.click(double)
+  await app.click('Salvar')
+  await waitFor(async () => (await saved('Marcha')).bpm === original, 'the tempo to be back')
+})
+
 test('the library finds sounds, shows what fits with a music and says when a file repeats', async () => {
   assert.deepEqual(await listed(), ['Chuva', 'Distante', 'Fuga', 'Marcha', 'Valsa'])
   await app.fill('input[type=search]', 'VÁLSA')
