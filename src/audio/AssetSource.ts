@@ -1,7 +1,8 @@
 import { AudioEngine } from './AudioEngine'
 import { recordedVoice } from './RecordedVoice'
 import { clipBuffer } from './clip'
-import { rampTo } from './ramp'
+import { metadataOf, streamAsset } from './stream'
+import { loadSplicer, releaseMedia } from './stream-slots'
 import { assetUrl } from '../shared/local-audio'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
@@ -9,8 +10,10 @@ import type { Asset, AssetType } from '../shared/types/investigation.types'
 /** Longer files are streamed: decoded, they would take too much memory. */
 export const MAX_DECODED_SECONDS = 600
 
-const SEAM_FADE = 0.03
-const WATCH_INTERVAL_MS = 250
+export { releaseMedia }
+
+// Ahead of the first loop, which would wait for it. That loop tries again and reports a failure.
+loadSplicer().catch(() => {})
 
 export interface SourceOptions {
   /** Aborting stops the sound and releases everything the source holds. */
@@ -43,7 +46,7 @@ export function busFor(type: AssetType): GainNode {
 
 /**
  * Starts an asset inside its cut points; music and ambience loop, unless `once`.
- * Without a cut, they are streamed. Otherwise the clip is decoded, unless the file is too long.
+ * Without a cut, they are streamed, unless the caller has them decoded. Otherwise the clip is decoded, unless the file is too long.
  */
 export async function startSource(
   asset: Asset,
@@ -51,14 +54,16 @@ export async function startSource(
   options: SourceOptions
 ): Promise<ReadPosition> {
   const { signal } = options
-  if (isLooped(asset.type) && !isTrimmed(asset)) return streamWhole(asset, destination, options)
+  const stream = () => streamAsset(asset, destination, { ...options, loops: shouldLoop(asset, options) })
+  if (isLooped(asset.type) && !isTrimmed(asset) && !options.buffer) return stream()
 
   let buffer = options.buffer
   if (!buffer) {
     const element = await openMedia(asset.id, signal)
-    // Also true for the infinite duration of files that do not declare one.
-    if (!(element.duration <= MAX_DECODED_SECONDS)) return streamClip(asset, element, destination, options)
+    const { duration } = element
     releaseMedia(element)
+    // Also true for the infinite duration of files that do not declare one.
+    if (!(duration <= MAX_DECODED_SECONDS)) return stream()
     buffer = await AudioEngine.decodeAsset(asset.id)
     signal.throwIfAborted()
   }
@@ -67,36 +72,20 @@ export async function startSource(
   return playClip(asset, clip, trim.start, destination, options)
 }
 
-/** Resolves once the duration is known. The element is released on abort. */
-export function openMedia(id: number, signal: AbortSignal): Promise<HTMLAudioElement> {
-  return new Promise((resolve, reject) => {
-    signal.throwIfAborted()
-    const element = createMedia(id, signal)
-    signal.addEventListener('abort', () => reject(signal.reason), { once: true })
-    element.addEventListener('loadedmetadata', () => resolve(element), { once: true })
-    element.addEventListener(
-      'error',
-      () => {
-        releaseMedia(element)
-        reject(new Error(`Asset ${id} cannot be played`))
-      },
-      { once: true }
-    )
-  })
-}
-
-export function releaseMedia(element: HTMLAudioElement): void {
-  element.pause()
-  element.removeAttribute('src')
-  element.load()
-}
-
-function createMedia(id: number, signal: AbortSignal): HTMLAudioElement {
+/** Resolves once the duration is known. The element is released on abort, or if the file cannot be read. */
+export async function openMedia(id: number, signal: AbortSignal): Promise<HTMLAudioElement> {
+  signal.throwIfAborted()
   const element = new Audio()
   element.crossOrigin = 'anonymous'
   element.preload = 'auto'
   element.src = assetUrl(id)
   signal.addEventListener('abort', () => releaseMedia(element), { once: true })
+  try {
+    await metadataOf(element, signal)
+  } catch (error) {
+    releaseMedia(element)
+    throw error
+  }
   return element
 }
 
@@ -125,109 +114,4 @@ function playClip(
     const elapsed = offset + AudioEngine.currentTime - startedAt
     return clipStart + (loops ? elapsed % clip.duration : Math.min(elapsed, clip.duration))
   }
-}
-
-async function streamWhole(
-  asset: Asset,
-  destination: AudioNode,
-  options: SourceOptions
-): Promise<ReadPosition> {
-  const { signal, from = 0, onError, onEnded } = options
-  signal.throwIfAborted()
-  const element = createMedia(asset.id, signal)
-  element.loop = shouldLoop(asset, options)
-  if (onEnded) element.addEventListener('ended', onEnded, { signal })
-  // Before the metadata arrives, this sets where playback will start.
-  if (from > 0) element.currentTime = from
-  const source = AudioEngine.ctx.createMediaElementSource(element)
-  source.connect(destination)
-  signal.addEventListener('abort', () => source.disconnect(), { once: true })
-
-  await element.play()
-  element.addEventListener('error', onError, { signal })
-  return () => element.currentTime
-}
-
-/** Streams the clip; a loop seeks back to its start behind a short fade. */
-async function streamClip(
-  asset: Asset,
-  element: HTMLAudioElement,
-  destination: AudioNode,
-  options: SourceOptions
-): Promise<ReadPosition> {
-  const { signal, from, onError, onEnded } = options
-  const source = AudioEngine.ctx.createMediaElementSource(element)
-  const seam = AudioEngine.ctx.createGain()
-  source.connect(seam).connect(destination)
-
-  let { start, end } = resolveTrim(asset, element.duration)
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let ending = false
-  signal.addEventListener(
-    'abort',
-    () => {
-      clearTimeout(timer)
-      source.disconnect()
-      seam.disconnect()
-    },
-    { once: true }
-  )
-
-  const finish = () => {
-    if (shouldLoop(asset, options)) {
-      element.currentTime = start
-    } else {
-      element.pause()
-      onEnded?.()
-    }
-  }
-
-  // Reads the element's own clock again each time, because it can stall.
-  const watch = () => {
-    clearTimeout(timer)
-    const remaining = end - element.currentTime
-    if (remaining > SEAM_FADE) {
-      timer = setTimeout(watch, Math.min((remaining - SEAM_FADE) * 1000, WATCH_INTERVAL_MS))
-      return
-    }
-    ending = true
-    rampTo(seam.gain, 0, SEAM_FADE)
-    timer = setTimeout(finish, SEAM_FADE * 1000 + 10)
-  }
-
-  element.currentTime = Math.min(Math.max(from ?? start, start), end)
-  await element.play()
-  signal.throwIfAborted()
-
-  element.addEventListener('error', onError, { signal })
-  element.addEventListener(
-    'seeked',
-    () => {
-      ending = false
-      rampTo(seam.gain, 1, SEAM_FADE)
-      // Reaching the end of the file pauses the element.
-      if (element.paused) {
-        element.play().catch(() => {
-          if (!signal.aborted) onError()
-        })
-      }
-      watch()
-    },
-    { signal }
-  )
-  element.addEventListener(
-    'ended',
-    () => {
-      if (ending) return
-      clearTimeout(timer)
-      ending = true
-      // The real duration is only certain now.
-      ;({ start, end } = resolveTrim(asset, element.currentTime))
-      rampTo(seam.gain, 0, 0.001)
-      finish()
-    },
-    { signal }
-  )
-  watch()
-  return () => element.currentTime
 }
