@@ -1,7 +1,7 @@
 .console-panel {
   display: flex;
   border: 1px solid var(--color-brass-dim);
-  background: var(--color-leather);
+  background: rgba(19, 15, 12, 0.9);
   box-shadow: 0 1.25rem 2.5rem rgba(0, 0, 0, 0.6);
 }
 
@@ -18,21 +18,75 @@
 }
 
 .console-item:focus-visible {
-  outline: 2px solid var(--color-lichen);
+  outline: 2px solid var(--color-bone-bright);
   outline-offset: -4px;
   border-radius: 6px;
 }
 
+/* --item-in vai de 0 a 1 durante a abertura */
+.console-content {
+  position: relative;
+  display: flex;
+  align-items: center;
+  opacity: var(--item-in);
+  transform: translateY(calc((1 - var(--item-in)) * 0.9rem));
+}
+
 .console-icon {
+  position: relative;
   display: flex;
   color: var(--color-brass);
-  transition: color 160ms ease-out;
+  transition: color 220ms ease-out;
+}
+
+/* Lupa: um reflexo atravessa a lente */
+.console-icon.is-lens::after {
+  content: '';
+  position: absolute;
+  top: 7%;
+  right: 7%;
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 222, 0.85) 50%, transparent 62%) 130% 0 / 300% 100% no-repeat;
+}
+
+.console-item:is(:hover, :focus-visible) .is-lens::after {
+  background-position: -30% 0;
+  transition: background-position 900ms ease-in-out;
+}
+
+/* Livro: o fecho brilha */
+.console-icon.is-clasp::after {
+  content: '';
+  position: absolute;
+  top: 28%;
+  left: 38%;
+  width: 40%;
+  height: 40%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 226, 164, 0.95), rgba(232, 170, 86, 0.4) 40%, transparent 70%);
+  opacity: 0;
+  transition: opacity 500ms ease-out;
+}
+
+.console-item:is(:hover, :focus-visible) .is-clasp::after {
+  opacity: 1;
+}
+
+/* Engrenagem: gira um pouco */
+.console-icon.is-gear svg {
+  transition: transform 900ms cubic-bezier(0.3, 0.1, 0.2, 1);
+}
+
+.console-item:is(:hover, :focus-visible) .is-gear svg {
+  transform: rotate(45deg);
 }
 
 .console-item:hover .console-icon,
 .console-item:focus-visible .console-icon,
 .console-item[aria-current] .console-icon {
-  color: var(--color-lichen);
+  color: var(--color-lamp);
 }
 
 .console-item:active .console-icon {
@@ -41,8 +95,11 @@
 
 /* Menu principal */
 .is-main .console-item {
-  gap: 0.9rem;
   padding: 1.1rem 1.75rem 1.4rem;
+}
+
+.is-main .console-content {
+  gap: 0.9rem;
 }
 
 .is-main .console-icon {
@@ -53,7 +110,8 @@
   display: grid;
   gap: 0.15rem;
   white-space: nowrap;
-  animation: console-text-in 220ms ease-out;
+  /* Espera o console alargar: antes disso, os textos ficariam uns sobre os outros */
+  animation: console-text-in 280ms 170ms ease-out backwards;
 }
 
 .console-label {
@@ -107,11 +165,6 @@
   display: none;
 }
 
-.is-dock .console-item:hover .console-string path,
-.is-dock .console-item:focus-visible .console-string path {
-  stroke: var(--color-brass);
-}
-
 .console-tooltip {
   position: absolute;
   bottom: calc(100% + 0.6rem);
@@ -134,55 +187,49 @@
   transform: translate(-50%, 0);
 }
 
-/* Corda */
+/* Corda: --string-glow acompanha a energia da vibração */
 .console-string {
   position: absolute;
-  right: 1.75rem;
-  bottom: 0.5rem;
-  left: 1.75rem;
-  width: calc(100% - 3.5rem);
-  height: 12px;
+  bottom: -1.65rem;
+  left: 0;
+  width: 100%;
+  height: 32px;
   overflow: visible;
   pointer-events: none;
 }
 
 .is-dock .console-string {
-  right: 0.75rem;
-  bottom: 0;
-  left: 0.75rem;
-  width: calc(100% - 1.5rem);
+  bottom: -1.5rem;
+  left: 50%;
+  width: 36px;
+  transform: translateX(-50%);
 }
 
 .console-string path {
   fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.string-line {
   stroke: var(--color-brass-dim);
   stroke-width: 1.5;
-  vector-effect: non-scaling-stroke;
-  transform: scaleY(0.01);
-  transform-origin: 50% 6px;
-  transition: stroke 160ms ease-out;
+  transition: stroke 220ms ease-out;
 }
 
-.console-item:hover .console-string path,
-.console-item:focus-visible .console-string path {
-  stroke: var(--color-lichen);
-  animation: string-pluck 700ms linear;
+.string-halo {
+  stroke: rgb(232, 160, 70);
+  stroke-width: 4;
+  opacity: calc(var(--string-glow, 0) * 0.3);
 }
 
-.console-item[aria-current] .console-string path {
-  stroke: var(--color-lichen);
+.string-halo.is-wide {
+  stroke-width: 9;
+  opacity: calc(var(--string-glow, 0) * 0.13);
 }
 
-@keyframes string-pluck {
-  0% { transform: scaleY(0.01); }
-  8% { transform: scaleY(1); }
-  20% { transform: scaleY(-0.8); }
-  32% { transform: scaleY(0.6); }
-  44% { transform: scaleY(-0.42); }
-  56% { transform: scaleY(0.28); }
-  68% { transform: scaleY(-0.17); }
-  80% { transform: scaleY(0.09); }
-  100% { transform: scaleY(0.01); }
+.console-item:is(:hover, :focus-visible) .string-line {
+  stroke: var(--color-lamp);
 }
 
 @keyframes console-text-in {
@@ -191,8 +238,11 @@
 
 @media (max-width: 920px) {
   .is-main .console-item {
-    gap: 0.75rem;
     padding: 0.9rem 1.1rem 1.3rem;
+  }
+
+  .is-main .console-content {
+    gap: 0.75rem;
   }
 
   .is-main .console-icon {
@@ -205,12 +255,6 @@
 
   .console-description {
     font-size: 1rem;
-  }
-
-  .is-main .console-string {
-    right: 1.1rem;
-    left: 1.1rem;
-    width: calc(100% - 2.2rem);
   }
 }
 
@@ -226,14 +270,15 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .console-text,
-  .console-item:hover .console-string path,
-  .console-item:focus-visible .console-string path {
-    animation: none;
-  }
+:root[data-motion='reduced'] .console-item :is(.console-text, .console-tooltip, .console-icon, .console-icon *, .console-icon::after) {
+  animation: none;
+  transition: none;
+}
 
-  .console-tooltip {
-    transition: none;
-  }
+:root[data-motion='reduced'] .console-item .is-gear svg {
+  transform: none;
+}
+
+:root[data-motion='reduced'] .console-item .is-lens::after {
+  background-position: 130% 0;
 }
