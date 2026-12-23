@@ -38,8 +38,8 @@ jobs:
       - run: npm run build
       - run: npm run transpile:electron
 
-  # The E2E suite has only ever run on Windows, never on Linux. This job is not a
-  # required check, so a failure shows in red on the PR without blocking the merge.
+  # Expected to fail for now: docs/devops.md lists the tests that do not pass on Linux.
+  # This job is not a required check, so it shows in red on the PR without blocking the merge.
   # Do not add continue-on-error: it would make a broken run look green. Make the
   # job required only after it has passed reliably.
   e2e-linux:
