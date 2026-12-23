@@ -88,6 +88,9 @@ O serviço de download existe, mas nenhuma tela o usa ainda. Para trabalhar nele
 |---|---|
 | `Port 6767 is already in use` | Outra execução ficou aberta. Encerre-a com `Ctrl+C` no terminal dela |
 | O PowerShell diz que a execução de scripts foi desabilitada | Use `npm.cmd` no lugar de `npm`, ou o Prompt de Comando |
+| `npm ci` falha com `node-gyp rebuild` ou `find VS` | Sua cópia não tem o `.npmrc` do projeto. Rode `git pull` e `npm ci` de novo. Não é preciso instalar o Visual Studio |
+| `npm ci` avisa `EPERM` ao apagar `node_modules` | Algum programa está usando a pasta. Feche o app, o editor e outros terminais, e rode de novo |
+| `'npm-run-all' não é reconhecido` | O `npm ci` não terminou. Resolva o erro dele primeiro |
 | O download do Electron falha | Confira a conexão ou o proxy e rode `npm run dev` de novo |
 | `dist:win` falha ao criar link simbólico | Ative o Modo de Desenvolvedor do Windows ou use um terminal de administrador |
 | **Configurações** abre um painel vazio | É esperado: essa tela ainda não foi ligada ao app |
