@@ -23,7 +23,7 @@ before(async () => {
 after(async () => {
   await app?.kill()
   await vite?.close()
-  removeDir(dir)
+  await removeDir(dir)
 })
 
 test('a click outside or Esc does not leave an open investigation', async () => {

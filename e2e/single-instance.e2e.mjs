@@ -11,7 +11,7 @@ before(async () => {
 after(async () => {
   await app?.kill()
   await vite?.close()
-  removeDir(dir)
+  await removeDir(dir)
 })
 
 test('a second copy closes and the first keeps working', async () => {
