@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { levelBetween } from './testing/fake-audio-context'
+import { FakeBufferSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
+import { FakeLibrary } from './testing/fake-media'
 import type { FakeSource } from './testing/fake-audio-context'
 import type { MythosLevel } from '../shared/types/audio.types'
+import type { Asset } from '../shared/types/investigation.types'
 
 let audio: LoadedAudio
 let scheduler: typeof import('./MythosScheduler').MythosScheduler
@@ -67,6 +69,27 @@ describe('layers', () => {
     expect(volumeOf(drone[0])).toBeCloseTo(full)
   })
 
+  it('does not start the echo over when the level drops again', () => {
+    setLevel(2)
+    audio.advance(1)
+    const drone = audio.playingOn('sfxBus')
+    setLevel(3)
+    audio.advance(4)
+    const encounter = () => audio.playingOn('sfxBus').filter((source) => !drone.includes(source))
+    const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-2)!
+    setLevel(2)
+    audio.advance(60)
+    setLevel(1)
+    audio.advance(7.5)
+    expect(levelBetween(layer, audio.bus.sfxBus)).toBeCloseTo(0.1, 2)
+    audio.advance(8)
+    expect(encounter()).toEqual([])
+    // The drone only began to fall with the second drop
+    expect(audio.playingOn('sfxBus')).toEqual(drone)
+    audio.advance(60)
+    expect(audio.playingOn('sfxBus')).toEqual([])
+  })
+
   it('starts again after the echo is over', () => {
     setLevel(2)
     setLevel(1)
@@ -91,6 +114,35 @@ describe('vacuum', () => {
     expect(levels()).toEqual([1, 1, 1, 1])
     expect(audio.playingOn('voiceBus')).toEqual([])
     expect(audio.playingOn('sfxBus').length).toBeGreaterThan(0)
+  })
+
+  it('cuts recorded lines too, even one fired during it, but not what goes straight to the voice bus', async () => {
+    const library = new FakeLibrary(audio.ctx)
+    const { AssetPlayer } = await import('./AssetPlayer')
+    const line = (id: number): Asset => {
+      library.files.set(id, { duration: 60 })
+      return {
+        id, type: 'voice', title: `Line ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
+        start_ms: 0, end_ms: null, bpm: null, key: null, tags: []
+      }
+    }
+    const lines = () => [...audio.ctx.sources]
+      .filter((source) => source instanceof FakeBufferSource && source.buffer?.duration === 60)
+      .map((source) => levelBetween(source, audio.bus.masterOutput))
+
+    await AssetPlayer.fire(line(1))
+    expect(lines()).toEqual([1])
+    scheduler.apply({ level: 1, isVacuum: true })
+    audio.advance(0.05)
+    await AssetPlayer.fire(line(2))
+    audio.advance(1)
+    expect(lines()).toEqual([0, 0])
+    // The way of the live microphone and of the hum
+    expect(audio.level('voiceBus')).toBe(1)
+
+    scheduler.apply({ level: 1, isVacuum: false })
+    audio.advance(2.1)
+    expect(lines()).toEqual([1, 1])
   })
 
   it('cuts again in the middle of the way back, with a single hum', () => {

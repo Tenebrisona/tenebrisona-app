@@ -15,7 +15,12 @@ export class DuckingEnvelope {
   }
 
   duck(now: number, duration: number): void {
-    this.holdUntil = Math.max(this.holdUntil, now + Math.max(duration, ATTACK_TIME))
+    this.holdOnlyUntil(now, Math.max(this.holdUntil, now + duration))
+  }
+
+  /** Replaces the end of the hold, also with an earlier one. */
+  holdOnlyUntil(now: number, end: number): void {
+    this.holdUntil = Math.max(end, now + ATTACK_TIME)
     this.restartFromCurrentValue(now)
     this.gain.linearRampToValueAtTime(DUCK_LEVEL, now + ATTACK_TIME)
     // Without this point, the way up would start right after the attack.

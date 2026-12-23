@@ -32,6 +32,8 @@ interface OneShot {
   assetId: number
   source: AudioBufferSourceNode
   gain: GainNode
+  /** Time of the AudioContext. */
+  endsAt: number
 }
 
 export interface FireOptions {
@@ -185,7 +187,9 @@ class AssetPlayerClass {
     gain.gain.value = asset.volume
     source.connect(gain).connect(busFor(asset.type))
 
-    const oneShot: OneShot = { assetId: asset.id, source, gain }
+    const now = AudioEngine.currentTime
+    const endsAt = Math.max(at, now) + buffer.duration
+    const oneShot: OneShot = { assetId: asset.id, source, gain, endsAt }
     source.onended = () => {
       source.disconnect()
       gain.disconnect()
@@ -193,7 +197,7 @@ class AssetPlayerClass {
       this.notify()
     }
 
-    DuckingController.duck(buffer.duration)
+    DuckingController.duck(endsAt - now)
     source.start(at)
     this.oneShots.add(oneShot)
     // Once it is heard, it plays to the end
@@ -231,14 +235,18 @@ class AssetPlayerClass {
   }
 
   private stopOneShots(matches: (oneShot: OneShot) => boolean): void {
-    const now = AudioEngine.currentTime
+    const end = AudioEngine.currentTime + STOP_FADE
     const stopped = [...this.oneShots].filter(matches)
     if (stopped.length === 0) return
-    for (const { source, gain } of stopped) {
-      rampTo(gain.gain, 0, STOP_FADE)
-      source.stop(now + STOP_FADE)
+    for (const oneShot of stopped) {
+      rampTo(oneShot.gain.gain, 0, STOP_FADE)
+      oneShot.source.stop(end)
+      oneShot.endsAt = end
     }
-    if (stopped.length === this.oneShots.size) DuckingController.release()
+    // The ones stopped just before are still in the set, in their fade
+    const lastEnd = Math.max(...[...this.oneShots].map((oneShot) => oneShot.endsAt))
+    if (lastEnd > end) DuckingController.holdOnlyUntil(lastEnd)
+    else DuckingController.release()
   }
 
   private async loadClip(asset: Asset): Promise<AudioBuffer> {

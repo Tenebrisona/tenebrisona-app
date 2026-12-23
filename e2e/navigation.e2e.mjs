@@ -23,11 +23,8 @@ before(async () => {
     // The choice of the system must not change what is drawn
     await window.api.updateSettings({ motion: 'full' })
     await window.api.createInvestigation({ title: 'A Assombração', type: 'oneshot', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    window.isOldPage = true
-    location.reload()
   }, dir.replaceAll('\\', '/'))
-  await openingIsOver()
+  await app.reload()
 })
 after(async () => {
   await app?.kill()

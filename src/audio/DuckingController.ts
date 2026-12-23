@@ -23,6 +23,11 @@ class DuckingControllerClass {
     this.envelope.duck(AudioEngine.currentTime, durationSeconds)
   }
 
+  /** For when an effect is stopped early and others go on. `end` is a time of the AudioContext. */
+  holdOnlyUntil(end: number): void {
+    this.envelope.holdOnlyUntil(AudioEngine.currentTime, end)
+  }
+
   release(): void {
     this.envelope.release(AudioEngine.currentTime)
   }

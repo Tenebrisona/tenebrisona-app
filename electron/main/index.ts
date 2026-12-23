@@ -23,6 +23,11 @@ import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 const isFirstInstance = app.requestSingleInstanceLock();
 if (!isFirstInstance) app.quit();
 
+// The Keeper reads a PDF over the app, or minimizes it. After about a minute hidden and
+// silent, Chromium fires timers once a minute, at the lowest priority: the next step of a scene would come late.
+app.commandLine.appendSwitch('disable-background-timer-throttling');
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+
 registerAssetScheme();
 
 // Mantemos a referência da janela principal globalmente

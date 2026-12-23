@@ -165,12 +165,8 @@ test('the parameters changed in silence are there when the voice comes back', as
 test('the microphone goes through the panel, the knobs and the voiceBus', async () => {
   await app.evaluate(async () => {
     await window.api.createInvestigation({ title: 'Innsmouth', type: 'oneshot', notes: '' })
-    sessionStorage.setItem('intro-seen', '1')
-    location.reload()
   })
-  await sleep(2500)
-  // On a busy computer the opening takes longer, and a click only hurries it
-  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
+  await app.reload()
   // A tone in the place of the microphone
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')

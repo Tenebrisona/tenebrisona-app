@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
+import { FakeExternalSource, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 
 class FakeTrack extends EventTarget {
   isLive = true
@@ -70,6 +71,55 @@ it('releases the microphone and every source when it stops', async () => {
   expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
   voice.stop()
   expect(mic()).toBe('off')
+  expectClosed()
+})
+
+it('keeps the microphone connected until the fade is over', async () => {
+  await open()
+  audio.advance(1)
+  const source = audio.ctx.nodes.find((node) => node instanceof FakeExternalSource)!
+  const isConnected = () => pathsBetween(source, audio.bus.voiceBus).length > 0
+  // The output of the chain: inside it, the volumes are moved by other nodes
+  const output = pathsBetween(source, audio.bus.voiceBus)[0].at(-2)!
+  const volume = () => levelBetween(output, audio.bus.voiceBus)
+  expect(volume()).toBeCloseTo(1)
+  voice.stop()
+  audio.advance(0.025)
+  expect(live()).toBe(1)
+  expect(isConnected()).toBe(true)
+  expect(volume()).toBeLessThan(0.1)
+  expectClosed()
+  expect(source.outputs.size).toBe(0)
+})
+
+it('closes the microphone even if the audio clock is stopped', async () => {
+  await open()
+  voice.stop()
+  vi.advanceTimersByTime(100)
+  expect(live()).toBe(0)
+})
+
+it('closes the microphone at once if the fade fails', async () => {
+  await open()
+  vi.spyOn(FakeSource.prototype, 'stop').mockImplementation(() => {
+    throw new Error('broken')
+  })
+  voice.stop()
+  expect(mic()).toBe('off')
+  expect(live()).toBe(0)
+  expect(audio.playingOn('voiceBus')).toEqual([])
+})
+
+it('closes only the old capture when it is opened again during the fade', async () => {
+  await open()
+  voice.stop()
+  await open()
+  expect(tracks.map((track) => track.isLive)).toEqual([true, true])
+  audio.advance(0.1)
+  expect(tracks.map((track) => track.isLive)).toEqual([false, true])
+  expect(mic()).toBe('on')
+  expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
+  voice.stop()
   expectClosed()
 })
 
