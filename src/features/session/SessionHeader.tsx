@@ -1,4 +1,4 @@
-import { PiCaretLeftBold, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -20,9 +20,11 @@ type SessionHeaderProps = {
   onVolumeSaved: (isSaved: boolean) => void
 }
 
+const giveUpRoll = () => useMythosStore.getState().dispatch({ type: 'push_ended', result: null })
+
 /** A signal leaves with its state, and the focus goes to the open tab. */
-function turnOff(toggle: () => void) {
-  toggle()
+function turnOff(action: () => void) {
+  action()
   setTimeout(() => {
     if (document.activeElement === document.body) document.querySelector<HTMLElement>('.session-tabs [aria-selected="true"]')?.focus()
   })
@@ -37,6 +39,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   const mode = useAudioStore((s) => s.sessionMode)
   const level = useMythosStore((s) => s.level)
   const isVacuum = useMythosStore((s) => s.isVacuum)
+  const isPushing = useMythosStore((s) => s.isPushing)
   const isMicOpen = useVoice().mic === 'on'
   const isLive = mode === 'live'
 
@@ -55,7 +58,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
       </div>
       {!isLive && <button type="button" className="session-exit" onClick={onExit}>Menu principal</button>}
       <p className="visually-hidden" role="status">
-        {[isVacuum && 'Vácuo ativo.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
+        {[isVacuum && 'Vácuo ativo.', isPushing && 'Rolagem ativa.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
       </p>
       <div className="session-state">
         <GroupSanity />
@@ -64,6 +67,12 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
             {isVacuum && (
               <button type="button" className="signal-vacuum" title="Desligar o Vácuo" onClick={() => turnOff(toggleVacuum)}>
                 <PiSpeakerSlashFill aria-hidden="true" />Vácuo ativo
+              </button>
+            )}
+            {/* Never with the Vácuo, whose place it takes */}
+            {isPushing && (
+              <button type="button" className="signal-push" title="Desistir da rolagem" onClick={() => turnOff(giveUpRoll)}>
+                <PiDiceFiveFill aria-hidden="true" />Rolagem ativa
               </button>
             )}
             {isTense({ level }) && (

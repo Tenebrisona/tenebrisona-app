@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMind, statusOf } from './sanity-rules'
-import { flushInvestigators, useInvestigatorsStore } from './investigators.store'
+import { chosenInvestigator, flushInvestigators, openInvestigators, useInvestigatorsStore } from './investigators.store'
 import type { Investigator } from '../shared/types/investigation.types'
 
 const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => {
@@ -17,12 +17,14 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
 }
 const updateInvestigator = vi.fn<(id: number, data: object) => Promise<void>>(async () => {})
 
+const getInvestigators = vi.fn<(id: number) => Promise<Investigator[]>>()
+
 const store = () => useInvestigatorsStore.getState()
 const investigator = (id: number) => store().investigators.find((i) => i.id === id)!
 
 describe('investigators store', () => {
   beforeEach(() => {
-    vi.stubGlobal('window', { api: { updateInvestigator } })
+    vi.stubGlobal('window', { api: { updateInvestigator, getInvestigators } })
     updateInvestigator.mockClear()
     store().setInvestigators([])
     store().setGroupMode('average')
@@ -60,13 +62,28 @@ describe('investigators store', () => {
     const { mind } = investigator(1)
     const names = { player_name: 'Ana', character_name: 'Renamed' }
 
-    store().editInvestigator(1, { ...names, isDead: true })
+    store().editInvestigator(1, { ...names, isDead: true, events: [] })
     expect(investigator(1)).toMatchObject({ ...names, status: 'dead' })
     expect(store().groupSanity).toBeNull()
 
-    store().editInvestigator(1, { ...names, isDead: false })
+    store().editInvestigator(1, { ...names, isDead: false, events: [] })
     expect(investigator(1).status).toBe('insane')
     expect(investigator(1).mind).toBe(mind)
+  })
+
+  it('corrects a dead investigator in one step, without bringing them back', () => {
+    store().setInvestigators([row(1), row(2, { sanity: 10, isDead: true })])
+    const seen: (number | null)[] = []
+    const unsubscribe = useInvestigatorsStore.subscribe((state) => seen.push(state.groupSanity))
+    const { player_name, character_name } = investigator(2)
+    store().editInvestigator(2, {
+      player_name, character_name, isDead: true,
+      events: [{ type: 'mythos_changed', mythos: 5 }, { type: 'sanity_corrected', sanity: 30 }]
+    })
+    unsubscribe()
+    expect(seen).toEqual([60])
+    expect(investigator(2)).toMatchObject({ sanity: 30, status: 'dead', mind: { sanity: 30, mythos: 5 } })
+    expect(updateInvestigator).toHaveBeenCalledTimes(1)
   })
 
   it('mirrors the mind into sanity and status', () => {
@@ -134,6 +151,23 @@ describe('investigators store', () => {
     }
   })
 
+  it('does not read over a change that is not saved', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
+    getInvestigators.mockResolvedValue([row(1)])
+    store().setInvestigators([row(1)])
+    store().dispatchSanity(1, { type: 'sanity_lost', amount: 1 })
+    expect(await openInvestigators(1)).toBe(false)
+    expect(investigator(1).sanity).toBe(59)
+
+    // The next try saves it first
+    getInvestigators.mockResolvedValue([row(1, { sanity: 59 }), row(2)])
+    expect(await openInvestigators(1)).toBe(true)
+    expect(updateInvestigator).toHaveBeenCalledTimes(2)
+    expect(store().investigators).toHaveLength(2)
+    log.mockRestore()
+  })
+
   it('never saves an investigator that was removed with a change waiting', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
@@ -145,6 +179,27 @@ describe('investigators store', () => {
     expect(updateInvestigator).toHaveBeenCalledTimes(1)
     expect(store()).toMatchObject({ groupSanity: 60, investigators: [{ id: 2 }] })
     log.mockRestore()
+  })
+
+  it('keeps who takes the loss, for each investigation and even out of play', () => {
+    const others = [row(3), row(4)].map((item) => ({ ...item, investigation_id: 2 }))
+    const chosen = () => chosenInvestigator(store())?.id
+    expect(chosen()).toBeUndefined()
+
+    store().setInvestigators([row(1, { isDead: true }), row(2), row(5)])
+    expect(chosen()).toBe(2)
+    store().chooseInvestigator(5)
+    store().setInvestigators(others)
+    expect(chosen()).toBe(3)
+    store().chooseInvestigator(4)
+    store().setInvestigators([row(1), row(2), row(5)])
+    expect(chosen()).toBe(5)
+
+    store().dispatchSanity(5, { type: 'sanity_lost', amount: 60 })
+    expect(investigator(5).mind.phase.name).toBe('permanent')
+    expect(chosen()).toBe(5)
+    store().removeInvestigator(5)
+    expect(chosen()).toBe(1)
   })
 
   it('keeps the state when an event has no effect', () => {

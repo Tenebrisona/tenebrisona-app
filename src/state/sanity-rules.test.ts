@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Insanity, Mind, MindPhase, SanityEvent } from '../shared/types/sanity.types'
-import { canLoseSanity, createMind, hasSonicScar, maxSanity, needsDecision, sanityReducer } from './sanity-rules'
+import { canGainSanity, canLoseSanity, createMind, hasSonicScar, maxSanity, needsDecision, sanityReducer } from './sanity-rules'
 
 const temporary: Insanity = { type: 'temporary', hours: 4 }
 const indefinite: Insanity = { type: 'indefinite' }
@@ -383,6 +383,11 @@ describe('selectors', () => {
     expect(canLoseSanity(mind({ phase }))).toBe(
       !['bout_due', 'bout', 'permanent'].includes(phase.name)
     )
+  })
+
+  it.each(everyPhase)('canGainSanity in %o, below the maximum', (phase) => {
+    expect(canGainSanity(mind({ sanity: 89, mythos: 9, phase }))).toBe(phase.name !== 'permanent')
+    expect(canGainSanity(mind({ sanity: 90, mythos: 9, phase }))).toBe(false)
   })
 
   it.each(everyPhase)('hasSonicScar in %o', (phase) => {

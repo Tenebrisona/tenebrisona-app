@@ -39,6 +39,17 @@ it('gives the address to yt-dlp as the last argument, after the end of the optio
   expect(options.shell).toBeFalsy()
 })
 
+it('asks yt-dlp to write in UTF-8, which is not what a pipe gets on Windows', async () => {
+  const download = DownloaderService.download('https://example.com/som')
+  finish([Buffer.from('x.mp3\n')])
+  await download
+  const args: string[] = spawn.mock.lastCall![1]
+  const at = args.indexOf('--encoding')
+  expect(at).toBeGreaterThanOrEqual(0)
+  expect(at).toBeLessThan(args.indexOf('--'))
+  expect(args[at + 1]).toBe('utf-8')
+})
+
 it('reads the whole path wherever the output is cut', async () => {
   const path = join('data', 'downloads', 'Órgão da igreja.mp3')
   const output = Buffer.from(`${path}\r\n`)

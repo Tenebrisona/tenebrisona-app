@@ -185,7 +185,7 @@ for (const [width, height] of SIZES) {
     await check('scene')
     await app.evaluate(async () => {
       const { useScenePlayer } = await import('/src/features/soundboard/scene-player.ts')
-      useScenePlayer.setState({ error: 'A cena não conseguiu tocar "Porta rangendo". O arquivo pode ter sido movido.' })
+      useScenePlayer.setState({ error: { investigationId: 1, text: 'A cena não conseguiu tocar "Porta rangendo". O arquivo pode ter sido movido.' } })
     })
     await app.waitForText('A cena não conseguiu tocar')
     await check('error')
@@ -248,6 +248,26 @@ test('R holds the pushed roll, and only then S and F answer', async () => {
   assert.equal((await tension()).isPushing, false)
 })
 
+test('holding Enter or Space on the button holds the pushed roll', async () => {
+  for (const [key, code, windowsVirtualKeyCode, text] of [['Enter', 'Enter', 13, '\r'], [' ', 'Space', 32, ' ']]) {
+    const send = (type, more) => app.send('Input.dispatchKeyEvent', { type, key, code, windowsVirtualKeyCode, ...more })
+    await app.evaluate(async () => {
+      document.querySelector('.push-hold').focus()
+      const { useMythosStore } = await import('/src/state/mythos.store.ts')
+      window.pushes = []
+      window.stopPushes = useMythosStore.subscribe(({ isPushing }) => window.pushes.push(isPushing))
+    })
+    await send('keyDown', { text })
+    for (let i = 0; i < 5; i++) await send('keyDown', { text, autoRepeat: true })
+    assert.equal((await tension()).isPushing, true)
+    await send('keyUp')
+    assert.deepEqual(await app.evaluate(() => (window.stopPushes(), window.pushes)), [true], code)
+    // Another press gives up
+    await app.press(key, code, windowsVirtualKeyCode)
+    assert.equal((await tension()).isPushing, false)
+  }
+})
+
 test('choosing a bout does not start it; the button does', async () => {
   const phase = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators[0].mind.phase)
   await app.click('Walter Gilman', '.sanity-list')
@@ -268,6 +288,23 @@ test('choosing a bout does not start it; the button does', async () => {
   assert.equal(await app.evaluate(() => document.activeElement.className), 'bout-controls')
 })
 
+test('a double click ends or starts a bout once', async () => {
+  const phase = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators[0].mind.phase.name)
+  // Where both buttons have been
+  const { x, y } = await app.evaluate(() => {
+    const { right, y, height } = document.querySelector('.loss-pad .bout-controls').getBoundingClientRect()
+    return { x: right - 20, y: y + height / 2 }
+  })
+  assert.equal(await phase(), 'bout')
+  for (const expected of ['latent', 'bout']) {
+    for (const clickCount of [1, 2]) {
+      for (const type of ['mousePressed', 'mouseReleased']) await app.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount })
+      await sleep(60)
+    }
+    assert.equal(await phase(), expected)
+  }
+})
+
 test('Preparo shows the vacuum, the level and the microphone in every tab', async () => {
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
@@ -275,8 +312,13 @@ test('Preparo shows the vacuum, the level and the microphone in every tab', asyn
   for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Linha do tempo']) {
     await app.click(tab, '.session-tabs')
     const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
-      const { left, right } = node.getBoundingClientRect()
-      return left >= 0 && right <= document.querySelector('.master-volume').getBoundingClientRect().left && node.textContent
+      const box = node.getBoundingClientRect()
+      const others = [...document.querySelectorAll('.session-header button, .session-tabs button, .session-group, .master-volume')]
+      const isCovered = others.some((other) => {
+        const { left, right, top, bottom } = other.getBoundingClientRect()
+        return other !== node && box.left < right && left < box.right && box.top < bottom && top < box.bottom
+      })
+      return !isCovered && box.left >= 0 && box.right <= innerWidth && node.textContent
     }))
     assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Microfone aberto'], tab)
   }
@@ -287,6 +329,46 @@ test('Preparo shows the vacuum, the level and the microphone in every tab', asyn
   assert.equal((await tension()).isVacuum, false)
   await waitFor(() => app.evaluate(() => document.querySelectorAll('.session-signals button').length === 1), 'only the level to stay')
   await tension({ type: 'reset' })
+})
+
+test('a pushed roll shows in every tab of Preparo, and the signal or "Parar tudo" ends it', async () => {
+  for (const button of ['Rolagem ativa', 'Parar tudo']) {
+    await app.click('Tensão', '.session-tabs')
+    await tension({ type: 'level_set', level: 3 }, { type: 'push_started' })
+    await app.click('Investigadores', '.session-tabs')
+    assert.deepEqual(await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => node.textContent)), ['Rolagem ativa', 'Nível III'])
+    await app.click(button)
+    assert.deepEqual(await tension(), { level: 3, isVacuum: false, isPushing: false, lastPush: null })
+    await waitFor(() => app.evaluate(() => !document.querySelector('.stop-all')), 'the button to go away')
+  }
+  await tension({ type: 'reset' })
+})
+
+test('1280x720: the header of Preparo is one line, and a signal moves nothing', async () => {
+  await setSize(1280, 720)
+  const height = await app.evaluate(() => document.querySelector('.session-header').getBoundingClientRect().height)
+  assert.ok(height < 60, `the header is ${height}px high`)
+  await mark()
+  await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
+  await app.waitForText('Nível III')
+  assert.deepEqual(await moved(), [])
+  await tension({ type: 'reset' })
+})
+
+test('1280x720: the playlist that plays shows its whole name', async () => {
+  await setSize(1280, 720)
+  await app.click('Ao Vivo', '.session-modes')
+  await app.click(PLAYLISTS[0], '.playlist-strip')
+  await app.waitForText('1 de 2')
+  const { cut, out } = await app.evaluate(() => {
+    const button = document.querySelector('.playlist-strip [aria-pressed=true]')
+    const name = button.querySelector('.strip-name')
+    return { cut: name.scrollWidth - name.clientWidth, out: button.getBoundingClientRect().top - name.getBoundingClientRect().top }
+  })
+  assert.ok(cut <= 0, `the name is cut by ${cut}px`)
+  assert.ok(out < 0, `the name starts ${out}px above the button`)
+  await app.click(PLAYLISTS[0], '.playlist-strip')
+  await app.click('Preparo', '.session-modes')
 })
 
 test('Preparo never gets wider than the window, even with long titles', async () => {

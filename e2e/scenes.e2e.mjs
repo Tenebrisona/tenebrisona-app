@@ -239,6 +239,28 @@ test('Ao Vivo fits with many playlists and scenes, and has no editing', async ()
   await app.click('Parar tudo')
 })
 
+test('an imported sound is shown on the list even with a search that hides it', async () => {
+  writeTone(join(dir, 'Zumbido.wav'), { seconds: 1 })
+  await app.click('Liber Azathoth')
+  await app.fill('.library-search input', 'nada tem este nome')
+  await app.waitForText('Nenhum som encontrado')
+  await app.evaluate(async (dir) => {
+    const { useAudioStore } = await import('/src/state/audio.store.ts')
+    const { useImportStore } = await import('/src/features/liber-azathoth/import.store.ts')
+    const { asset } = await window.api.importAsset({ title: 'Zumbido', type: 'ambience', file_path: `${dir}/Zumbido.wav` })
+    useAudioStore.getState().addAsset(asset)
+    useImportStore.setState(({ report }) => ({ report: { ...report, added: [asset] } }))
+  }, dir.replaceAll('\\', '/'))
+  await app.click('Mostrar Zumbido na lista')
+  await waitFor(() => app.evaluate(() => {
+    const row = document.activeElement.closest('[data-sound]')
+    if (!row?.textContent.includes('Zumbido')) return false
+    const [box, list] = [row, row.parentElement].map((node) => node.getBoundingClientRect())
+    return box.top >= list.top - 1 && box.bottom <= list.bottom + 1
+  }), 'the sound to be in sight, with the focus')
+  await app.click('Investigações')
+})
+
 test('both are deleted only after the confirmation', async () => {
   for (const [tab, name, title, read] of [['Playlists', 'Viagem', 'Excluir playlist?', playlists], ['Cenas', 'A porta', 'Excluir cena?', scenes]]) {
     const count = (await read()).length
