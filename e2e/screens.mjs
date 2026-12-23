@@ -372,6 +372,8 @@ async function reload() {
 const openInvestigations = async () => {
   await app.click('Investigações')
   await waitFor(() => app.evaluate(() => document.querySelector('h2')?.textContent === 'Investigações'), 'the investigations')
+  // The panel waits a moment before it slides in: a click measured then lands below the button
+  await waitFor(() => app.evaluate(() => getComputedStyle(document.querySelector('h2').closest('.module-frame')).opacity === '1'), 'the panel to arrive')
 }
 const openSession = async (title, tab) => {
   await openInvestigations()
@@ -505,7 +507,7 @@ async function captureInvestigations() {
   })
   await step('investigations create', async () => {
     await openInvestigations()
-    await app.click('Nova Investigação')
+    await app.click('Nova investigação')
     await app.waitForText('Notas (opcional)')
     await shot('investigations', 'modal-create')
     await app.click('Criar investigação')
