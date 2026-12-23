@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEventType, SessionLog } from './types/investigation.types'
 import { SESSION_EVENT_TYPES } from './types/investigation.types'
-import { formatClock, formatTime, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
+import { formatClock, formatTime, isSessionOpen, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
 
 let id = 0
 const row = (event_type: SessionEventType, payload: object | string | null = null, timestamp = '2026-12-22 20:00:00.250'): SessionLog => ({
@@ -68,7 +68,28 @@ it('starts another sitting only after a long pause', () => {
   expect(splitSittings([])).toEqual([])
 })
 
+it('knows an Ao Vivo that never ended', () => {
+  const open = (...types: SessionEventType[]) => isSessionOpen(readTimeline(types.map((type) => row(type))))
+  expect(open()).toBe(false)
+  expect(open('sfx_fired')).toBe(false)
+  expect(open('session_start', 'session_end', 'sfx_fired')).toBe(false)
+  expect(open('session_start', 'sfx_fired')).toBe(true)
+  expect(open('session_start', 'session_pause')).toBe(true)
+  expect(textOf('session_end', { interrupted: true })).toBe('Fim do Ao Vivo (o app fechou antes de encerrar)')
+})
+
 describe('exports', () => {
+  it('says how long the break was', () => {
+    const events = readTimeline([
+      row('session_start', null, '2026-12-22 20:00:00.000'),
+      row('session_pause', null, '2026-12-22 20:10:00.000'),
+      row('session_resume', null, '2026-12-22 20:25:00.000'),
+      row('session_end', null, '2026-12-22 21:00:00.000')
+    ])
+    expect(timelineToMarkdown('A', events, 'America/Sao_Paulo'))
+      .toContain('## 22 de dezembro de 2026\n\nIntervalo (pausas e tempo fora do Ao Vivo): 15 min\n\n- **17:00:00**')
+  })
+
   it('writes Markdown by sitting, without turning names into formatting', () => {
     const events = readTimeline([
       row('session_start'),

@@ -1,13 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { PiSpiralBold } from 'react-icons/pi'
 import { EVENT_KIND_LABELS, formatClock, formatDay, formatTime, LEVEL_NUMERALS as NUMERALS } from '../../shared/timeline'
 import type { Sitting, TimelineEvent } from '../../shared/timeline'
-import { closestEvent, hasRoomAbove, positionOf, timeTicks } from './rhythm'
+import { closestEvent, layoutLabels, positionOf, timeTicks } from './rhythm'
 import type { LevelSpan, Rhythm } from './rhythm'
-
-/** A numeral at the very start or end of the plot stays inside it. */
-const shiftOf = ({ from, to }: LevelSpan) => ((from + to) / 2 < 0.02 ? 0 : (from + to) / 2 > 0.98 ? 1 : 0.5)
 
 const percent = (value: number) => `${value * 100}%`
 /** Events closer than this to the one under the cursor are read together. */
@@ -36,7 +33,15 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
   // Where the reading stopped is kept after it closes, so the arrows go on from there
   const [cursor, setCursor] = useState({ index: 0, reach: 0, isOpen: false })
   const close = () => setCursor((now) => ({ ...now, isOpen: false }))
-  const { levels, losses, bouts } = rhythm
+  const { levels, losses, bouts, breaks } = rhythm
+  // The numerals are laid out in px: what fits side by side depends on the window
+  const [plot, setPlot] = useState({ width: 0, height: 0 })
+  const measure = useCallback((node: HTMLDivElement) => {
+    const observer = new ResizeObserver(([{ contentRect }]) => setPlot({ width: contentRect.width, height: contentRect.height }))
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+  const labels = useMemo(() => (plot.width > 0 ? layoutLabels(levels, plot.width, plot.height) : []), [levels, plot])
   const ticks = useMemo(() => timeTicks(sitting), [sitting])
   const steps = useMemo(() => stepsOf(levels), [levels])
   const marks = useMemo(
@@ -110,7 +115,8 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
         onKeyDown={move}
       >
         {ticks.map(({ at }) => <i key={at} className="rhythm-grid" style={{ left: percent(at) }} />)}
-        <div className="rhythm-levels">
+        {breaks.map(({ from, to }) => <i key={from} className="rhythm-break" style={{ left: percent(from), width: percent(to - from) }} />)}
+        <div ref={measure} className="rhythm-levels">
           {levels.length === 0 && <p>Nenhuma mudança de nível registrada</p>}
           {levels.length > 0 && (
             <svg viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
@@ -118,16 +124,11 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
               <path className="rhythm-steps" d={steps} />
             </svg>
           )}
-          {levels.map((span) => {
-            const { from, to, level } = span
-            const shift = hasRoomAbove(levels, span) ? `translateX(${percent(-shiftOf(span))})` : undefined
-            return (
-              <span key={from} style={{ left: percent(from), width: percent(to - from), bottom: percent(level / 3) }}>
-                <b><i>Nível</i> {NUMERALS[level]}</b>
-                {shift && <b className="rhythm-peak" style={{ transform: shift }}>{NUMERALS[level]}</b>}
-              </span>
-            )
-          })}
+          {labels.map((label) => (
+            <b key={`${label.level}-${label.x}`} style={{ left: percent(label.x / plot.width), bottom: percent(label.level / 3) }}>
+              {label.hasWord && <i>Nível </i>}{label.text}
+            </b>
+          ))}
         </div>
         {bouts.length > 0 && (
           <div className="rhythm-bouts">

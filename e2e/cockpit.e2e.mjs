@@ -207,7 +207,7 @@ for (const [width, height] of SIZES) {
 
 test('Ao Vivo has no way out, and a double click on Preparo does not leave', async () => {
   const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].map((button) => button.innerText.trim()))
-  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo'])
+  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Pausar'])
   const point = await app.evaluate(() => {
     const { x, y, width, height } = document.querySelector('.session-modes button').getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2 }
@@ -469,5 +469,123 @@ test('whoever leaves the game stays chosen, and the next click hurts nobody', as
   await app.evaluate(() => document.querySelector('.loss-grid button').click())
   assert.deepEqual(await all(), after)
   assert.equal(await app.evaluate(() => document.querySelectorAll('.loss-pad button:enabled').length), 0)
+  assert.deepEqual(app.problems, [])
+})
+
+test('800x600: the keyboard shows the whole of a name that its card cuts', async () => {
+  await setSize(800, 600)
+  await app.click('Ao Vivo', '.session-modes')
+  const long = PEOPLE[2][0]
+  const tip = () => app.evaluate(() => document.querySelector('.truncation-tip:popover-open')?.textContent ?? null)
+  const focus = (name) => app.evaluate((name) => {
+    const button = [...document.querySelectorAll('.sanity-pick')].find((node) => node.title.startsWith(name))
+    button.focus({ focusVisible: true })
+    const box = button.querySelector('.sanity-name')
+    return { isCut: box.scrollHeight > box.clientHeight, label: button.getAttribute('aria-label') }
+  }, name)
+  // A key first, so that the focus that follows is one of the keyboard
+  await app.press('Shift', 'ShiftLeft', 16)
+  const { isCut, label } = await focus(long)
+  assert.ok(isCut, 'the name fits, so this test proves nothing')
+  assert.ok(label.startsWith(long))
+  assert.equal(await tip(), long)
+  await shot('800-name')
+  await focus(PEOPLE[0][0])
+  assert.equal(await tip(), null)
+})
+
+test('the pause stops the count of the time, moves nothing and ends with the session', async () => {
+  const state = () => app.evaluate(() => document.querySelector('.session-pause')?.textContent ?? null)
+  for (const [width, height] of [...SIZES, [1024, 768]]) {
+    await setSize(width, height)
+    await sleep(200)
+    await mark()
+    await app.click('Pausar', '.session-header')
+    assert.equal(await state(), 'Retomar')
+    assert.deepEqual(await moved(), [])
+    await shot(`${width}-paused`)
+    await app.click('Retomar', '.session-header')
+    assert.equal(await state(), 'Pausar')
+  }
+  await app.click('Pausar', '.session-header')
+  await app.click('Preparo', '.session-modes')
+  assert.equal(await state(), null)
+  await app.click('Ao Vivo', '.session-modes')
+  assert.equal(await state(), 'Pausar')
+  await app.click('Preparo', '.session-modes')
+  await app.click('Linha do tempo', '.session-tabs')
+  await app.waitForText('Sessão pausada')
+  await app.waitForText('Sessão retomada')
+})
+
+test('the two lines of the header of Preparo are aligned at both ends', async () => {
+  for (const [width, height] of [[800, 600], [1024, 768], [1280, 720]]) {
+    await setSize(width, height)
+    await app.click('Investigadores', '.session-tabs')
+    for (const state of ['calm', 'signals']) {
+      if (state === 'signals') await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
+      await sleep(300)
+      await shot(`header-${width}-${state}`)
+      const edges = await app.evaluate(() => {
+        const box = (selector) => document.querySelector(selector).getBoundingClientRect()
+        return {
+          left: [box('.session-modes').left, box('.session-group').left],
+          right: [box('.session-exits').right, box('.master-volume').right]
+        }
+      })
+      if (width < 1248) {
+        for (const [side, [first, second]] of Object.entries(edges)) {
+          assert.ok(Math.abs(first - second) <= 1, `${side} at ${width}: ${first} and ${second}`)
+        }
+      }
+    }
+    await tension({ type: 'reset' })
+  }
+})
+
+test('every peak of the tension has its numeral, and no two numerals touch', async () => {
+  await app.evaluate(async () => {
+    const { useInvestigationStore } = await import('/src/features/investigations/investigation.store.ts')
+    const { id } = useInvestigationStore.getState().activeInvestigation
+    // Two hours with short peaks in groups, the way a nervous hand works the meter
+    const rows = [[0, 'session_start'], [52, 'session_pause'], [64, 'session_resume'], [120, 'session_end']]
+    for (const [i, minute] of [20, 20.6, 21.2, 45, 70, 71.5, 95, 119.4].entries()) {
+      const level = i % 4 === 3 ? 2 : 3
+      rows.push([minute, 'mythos_level_change', { from: 1, to: level }], [minute + 0.2, 'mythos_level_change', { from: level, to: 1 }])
+    }
+    const day = Date.UTC(2027, 0, 9, 23)
+    await window.api.logEvent(rows.sort(([a], [b]) => a - b).map(([minute, event_type, payload]) => ({
+      investigation_id: id, event_type, payload_json: payload ? JSON.stringify(payload) : null,
+      timestamp: new Date(day + minute * 60_000).toISOString()
+    })))
+  })
+  await app.click('Sons', '.session-tabs')
+  await app.click('Linha do tempo', '.session-tabs')
+  await app.waitForText('9 de janeiro')
+  await app.waitForText('1 h 48 min de jogo e 12 min de intervalo')
+  for (const [width, height] of [[800, 600], [1024, 768], [1280, 720]]) {
+    await setSize(width, height)
+    await sleep(300)
+    const { named, problems } = await app.evaluate(() => {
+      const chart = [...document.querySelectorAll('.rhythm')][0]
+      chart.scrollIntoView({ block: 'center' })
+      const plot = chart.querySelector('.rhythm-levels').getBoundingClientRect()
+      const labels = [...chart.querySelectorAll('.rhythm-levels b')].map((node) => ({ text: node.textContent, box: node.getBoundingClientRect() }))
+      const count = (numeral) => labels.reduce((sum, { text }) =>
+        sum + text.split(' · ').reduce((total, part) => {
+          const [word, times] = part.replace('Nível ', '').split(' ×')
+          return total + (word === numeral ? Number(times ?? 1) : 0)
+        }, 0), 0)
+      const problems = labels.flatMap(({ text, box }, i) => [
+        ...(box.left < plot.left - 0.5 || box.right > plot.right + 0.5 ? [`outside: ${text}`] : []),
+        ...labels.slice(i + 1).filter((other) => box.left < other.box.right && other.box.left < box.right && box.top < other.box.bottom - 1 && other.box.top < box.bottom - 1)
+          .map((other) => `${text} over ${other.text}`)
+      ])
+      return { named: [count('II'), count('III')], problems }
+    })
+    await shot(`timeline-${width}`)
+    assert.deepEqual(problems, [], `at ${width}`)
+    assert.deepEqual(named, [2, 6], `at ${width}`)
+  }
   assert.deepEqual(app.problems, [])
 })
