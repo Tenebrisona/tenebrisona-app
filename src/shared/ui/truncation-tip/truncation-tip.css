@@ -14,5 +14,6 @@
   box-shadow: var(--shadow-raised);
   color: var(--color-bone-bright);
   overflow-wrap: anywhere;
+  white-space: pre-line;
   pointer-events: none;
 }

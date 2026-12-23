@@ -104,10 +104,10 @@ function describeProblems(names: string[]): string | null {
 function LiveView({ notices }: { notices: Notice[] }) {
   return (
     <div className="session-live">
-      <TruncationTip selector=".sanity-name">
+      <TruncationTip selector=".sanity-name, .strip-name, .strip-detail">
         <SanityRail />
+        <Soundboard mode="live" notices={notices} />
       </TruncationTip>
-      <Soundboard mode="live" notices={notices} />
       <div className="session-tension">
         <MythosMeter mode="live" />
         <PushRoll />

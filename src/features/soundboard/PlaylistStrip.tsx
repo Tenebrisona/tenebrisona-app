@@ -27,7 +27,7 @@ export default function PlaylistStrip() {
         {playable.map(({ id, name, tracks }) => {
           const current = playback?.playlistId === id ? playback : null
           return (
-            <button key={id} type="button" className="strip-button" aria-pressed={current !== null} title={`${name}, ${tracks.length} ${tracks.length === 1 ? 'faixa' : 'faixas'}`} onClick={() => togglePlaylist(id)}>
+            <button key={id} type="button" className="strip-button" aria-pressed={current !== null} title={current ? `${name}, ${current.index + 1} de ${tracks.length}: ${current.asset.title}` : `${name}, ${tracks.length} ${tracks.length === 1 ? 'faixa' : 'faixas'}`} onClick={() => togglePlaylist(id)}>
               {current ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
               <span className="strip-name">{name}</span>
               {current && <span className="strip-detail">{current.index + 1} de {tracks.length}: {current.asset.title}</span>}
