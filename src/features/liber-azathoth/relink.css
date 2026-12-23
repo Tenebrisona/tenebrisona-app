@@ -1,0 +1,41 @@
+/* Beside the badge, without making the row much taller */
+.library-title .relink-button {
+  margin-block: calc(var(--space-1) * -1);
+  padding: 0 var(--space-2);
+  font-size: var(--text-s);
+}
+
+.relink-summary {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.relink-summary p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.relink-summary ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.relink-summary li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.relink-summary li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.relink-summary li button {
+  flex: none;
+}

@@ -3,6 +3,7 @@ import { PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
 import type { KeyRelation } from '../../shared/harmony'
 import { isTrimmed } from '../../shared/trim'
 import type { Asset } from '../../shared/types/investigation.types'
+import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import HarmonyCells from './HarmonyCells'
 import { TYPE_LABELS, cutLabel, isEffect } from './sounds'
@@ -18,6 +19,9 @@ type SoundRowProps = {
   /** Set while the list shows what fits with another music. */
   relation?: KeyRelation | null
   isFound: boolean
+  /** A search for files is under way. Only the missing sounds are told. */
+  isSearching: boolean
+  onRelink: (id: number) => void
   onEdit: (asset: Asset) => void
   onRemove: (asset: Asset) => void
   onMatch: (asset: Asset) => void
@@ -25,7 +29,7 @@ type SoundRowProps = {
 }
 
 /** Memoized: dragging one volume must not draw the whole library again. */
-export default memo(function SoundRow({ asset, relation, isFound, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
+export default memo(function SoundRow({ asset, relation, isFound, isSearching, onRelink, onEdit, onRemove, onMatch, onVolume }: SoundRowProps) {
   const { title, type, tags } = asset
   return (
     <li data-sound={asset.id} className={isFound ? 'is-found' : undefined}>
@@ -33,6 +37,20 @@ export default memo(function SoundRow({ asset, relation, isFound, onEdit, onRemo
         <span>{title}</span>
         {relation && <span className="badge">{RELATION_LABELS[relation]}</span>}
         {isTrimmed(asset) && <span className="badge">{cutLabel(asset)}</span>}
+        {asset.missing_flag === 1 && (
+          <>
+            <MissingBadge />
+            <button
+              type="button"
+              className="relink-button"
+              aria-label={`Localizar arquivo de ${title}`}
+              disabled={isSearching}
+              onClick={() => onRelink(asset.id)}
+            >
+              Localizar arquivo
+            </button>
+          </>
+        )}
       </div>
       <div className="library-facts">
         <span className="badge">{TYPE_LABELS[type]}</span>

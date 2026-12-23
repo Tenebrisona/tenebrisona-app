@@ -8,7 +8,10 @@ interface AudioState {
   assetsStatus: 'loading' | 'ready' | 'error'
   sessionMode: SessionMode
 
+  /** Also starts looking for the files, without waiting for the answer. */
   loadAssets: () => Promise<void>
+  /** Marks the sounds whose file is gone. Never rejects: without an answer, the marks stay as they were. */
+  checkFiles: () => Promise<void>
   /** Puts the sound where the database will list it the next time. */
   addAsset: (asset: Asset) => void
   updateAsset: (id: number, data: Partial<Asset>) => void
@@ -17,7 +20,24 @@ interface AudioState {
   setSessionMode: (mode: SessionMode) => void
 }
 
-export const useAudioStore = create<AudioState>((set) => ({
+/** One look at the files at a time: with thousands of them on a slow drive, it takes a while. */
+let checking: Promise<void> | null = null
+
+/** Takes from `found` only where each file is, so that a change on its way to the database survives. */
+function withFiles(assets: Asset[], found: Asset[]): Asset[] {
+  const byId = new Map(found.map((asset) => [asset.id, asset]))
+  let isSame = true
+  const next = assets.map((asset) => {
+    const now = byId.get(asset.id)
+    if (!now || (now.missing_flag === asset.missing_flag && now.file_path === asset.file_path)) return asset
+    isSame = false
+    return { ...asset, missing_flag: now.missing_flag, file_path: now.file_path, file_size: now.file_size }
+  })
+  // The same list when nothing moved, so that nothing is drawn or decoded again
+  return isSame ? assets : next
+}
+
+export const useAudioStore = create<AudioState>((set, get) => ({
   assets: [],
   assetsStatus: 'loading',
   sessionMode: 'prep',
@@ -26,10 +46,24 @@ export const useAudioStore = create<AudioState>((set) => ({
     set({ assetsStatus: 'loading' })
     try {
       set({ assets: await window.api.getAllAssets(), assetsStatus: 'ready' })
+      void get().checkFiles()
     } catch (error) {
       console.error('Could not load the library', error)
       set({ assetsStatus: 'error' })
     }
+  },
+  checkFiles: () => {
+    checking ??= (async () => {
+      try {
+        const found = await window.api.checkAssetFiles()
+        set(({ assets }) => ({ assets: withFiles(assets, found) }))
+      } catch (error) {
+        console.error('Could not check the files of the library', error)
+      } finally {
+        checking = null
+      }
+    })()
+    return checking
   },
   addAsset: (asset) =>
     set(({ assets }) => {
