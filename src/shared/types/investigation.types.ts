@@ -15,12 +15,15 @@ export interface Investigator {
   status: 'alive' | 'dead' | 'insane'
 }
 
+export const ASSET_TYPES = ['music', 'ambience', 'sfx', 'voice'] as const
+export type AssetType = (typeof ASSET_TYPES)[number]
+
 export interface Asset {
   id: number
   title: string
   file_path: string | null
   spotify_uri: string | null
-  type: 'music' | 'ambience' | 'sfx' | 'voice'
+  type: AssetType
   volume: number
   start_ms: number
   end_ms: number | null
@@ -50,15 +53,18 @@ export interface SessionLog {
   payload_json: string | null
 }
 
-export type SessionEventType =
-  | 'sanity_change'
-  | 'threshold_crossed'
-  | 'madness_triggered'
-  | 'mythos_level_change'
-  | 'track_played'
-  | 'sfx_fired'
-  | 'push_roll_start'
-  | 'push_roll_success'
-  | 'push_roll_fail'
-  | 'session_start'
-  | 'session_end'
+export const SESSION_EVENT_TYPES = [
+  'sanity_change',
+  'threshold_crossed',
+  'madness_triggered',
+  'mythos_level_change',
+  'track_played',
+  'sfx_fired',
+  'push_roll_start',
+  'push_roll_success',
+  'push_roll_fail',
+  'session_start',
+  'session_end'
+] as const
+
+export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]

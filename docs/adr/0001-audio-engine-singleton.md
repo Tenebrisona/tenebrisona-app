@@ -1,6 +1,6 @@
 # 0001. Um único AudioEngine com quatro barramentos
 
-**Status:** aceito, implementação parcial
+**Status:** aceito e implementado
 
 ## Contexto
 
@@ -14,4 +14,6 @@ Ducking, sanidade, Mythos Meter e voz agem sobre os mesmos sons. Com contextos d
 
 ## Consequências
 
-A terceira regra ainda não é cumprida: `DuckingController`, `MythosScheduler` e `SanityDistortion` escrevem no mesmo `ambientBus.gain`, e um desfaz o outro. Corrigir isso faz parte do passo 1 do roadmap.
+- Um efeito entra no barramento com `AudioEngine.insertEffect`, que troca a rota direta até o `masterOutput` pela rota em série.
+- Música e ambiente tocam por elemento de mídia, com leitura parcial do arquivo: uma faixa de uma hora decodificada ocuparia mais de 1 GB. Efeitos e falas são decodificados em memória, para disparar sem atraso.
+- Os arquivos chegam ao renderer por `tenebris-asset://asset/<id>`. O processo principal só serve arquivos cadastrados no banco, e o caminho nunca faz parte do endereço.

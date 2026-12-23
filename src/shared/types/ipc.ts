@@ -7,7 +7,8 @@ import type { AudioAnalysis } from './audio.types.js'
 
 export type InvestigationInput = Pick<Investigation, 'title' | 'type'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
-export type AssetInput = Omit<Asset, 'id'>
+export type AssetImport = Pick<Asset, 'title' | 'type'> & { file_path: string }
+export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume'>>
 export type PlaylistInput = Omit<Playlist, 'id'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
 export type SessionLogInput = Omit<SessionLog, 'id' | 'timestamp'>
@@ -24,9 +25,9 @@ export interface TenebrisonaAPI {
   upsertInvestigator: (data: InvestigatorInput) => Promise<Investigator>
 
   // Assets
-  importAsset: (data: AssetInput) => Promise<Asset>
+  importAsset: (data: AssetImport) => Promise<Asset>
   getAllAssets: () => Promise<Asset[]>
-  updateAsset: (id: number, data: Partial<AssetInput>) => Promise<void>
+  updateAsset: (id: number, data: AssetUpdate) => Promise<void>
   deleteAsset: (id: number) => Promise<void>
 
   // Playlists

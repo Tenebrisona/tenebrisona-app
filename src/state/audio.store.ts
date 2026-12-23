@@ -7,9 +7,7 @@ interface AudioState {
   assets: Asset[]
   playlists: Playlist[]
   activePlaylist: Playlist | null
-  currentTrack: Asset | null
   sessionMode: SessionMode
-  isPlaying: boolean
 
   setAssets: (assets: Asset[]) => void
   addAsset: (asset: Asset) => void
@@ -18,8 +16,6 @@ interface AudioState {
 
   setPlaylists: (playlists: Playlist[]) => void
   setActivePlaylist: (playlist: Playlist | null) => void
-  setCurrentTrack: (track: Asset | null) => void
-  setPlaying: (playing: boolean) => void
   setSessionMode: (mode: SessionMode) => void
 }
 
@@ -27,9 +23,7 @@ export const useAudioStore = create<AudioState>((set) => ({
   assets: [],
   playlists: [],
   activePlaylist: null,
-  currentTrack: null,
   sessionMode: 'prep',
-  isPlaying: false,
 
   setAssets: (assets) => set({ assets }),
   addAsset: (asset) => set((state) => ({ assets: [...state.assets, asset] })),
@@ -39,7 +33,5 @@ export const useAudioStore = create<AudioState>((set) => ({
 
   setPlaylists: (playlists) => set({ playlists }),
   setActivePlaylist: (playlist) => set({ activePlaylist: playlist }),
-  setCurrentTrack: (track) => set({ currentTrack: track }),
-  setPlaying: (playing) => set({ isPlaying: playing }),
   setSessionMode: (mode) => set({ sessionMode: mode })
 }))
