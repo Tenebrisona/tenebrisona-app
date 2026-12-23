@@ -34,6 +34,13 @@ interface OneShot {
   gain: GainNode
 }
 
+export interface FireOptions {
+  /** Time of the AudioContext. In the past, or left out, it plays as soon as it is ready. */
+  at?: number
+  /** Aborting it before the effect is heard gives the effect up. */
+  signal?: AbortSignal
+}
+
 export type PlayingIds = ReadonlySet<number>
 
 /**
@@ -51,6 +58,7 @@ class AssetPlayerClass {
   private clips = new ClipCache()
   private preloading: AbortController | null = null
   private listeners = new Set<() => void>()
+  private stopAllListeners = new Set<() => void>()
   private playingIds: PlayingIds = new Set()
   /** Effects still loading; a cancelled one never plays. */
   private pending = new Set<{ assetId: number; cancelled: boolean }>()
@@ -67,6 +75,12 @@ class AssetPlayerClass {
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** For what would start other sounds later. */
+  onStopAll = (listener: () => void): (() => void) => {
+    this.stopAllListeners.add(listener)
+    return () => this.stopAllListeners.delete(listener)
   }
 
   getPlayingIds = (): PlayingIds => this.playingIds
@@ -138,8 +152,18 @@ class AssetPlayerClass {
     this.preloading = null
   }
 
+  /** Decodes an effect that will be needed soon. */
+  async warm(asset: Asset): Promise<void> {
+    try {
+      await this.loadClip(asset)
+    } catch (error) {
+      // Firing it shows the problem to the user
+      console.warn(`[AssetPlayer] could not preload asset ${asset.id}`, error)
+    }
+  }
+
   /** Fires an effect. Returns false if it was stopped while it loaded. */
-  async fire(asset: Asset): Promise<boolean> {
+  async fire(asset: Asset, { at = 0, signal }: FireOptions = {}): Promise<boolean> {
     const request = { assetId: asset.id, cancelled: false }
     this.pending.add(request)
     let buffer: AudioBuffer
@@ -153,6 +177,8 @@ class AssetPlayerClass {
       this.clips.delete(asset.id)
       return false
     }
+
+    if (signal?.aborted) return false
 
     const source = AudioEngine.createBufferSource(buffer)
     const gain = AudioEngine.ctx.createGain()
@@ -168,8 +194,12 @@ class AssetPlayerClass {
     }
 
     DuckingController.duck(buffer.duration)
-    source.start()
+    source.start(at)
     this.oneShots.add(oneShot)
+    // Once it is heard, it plays to the end
+    signal?.addEventListener('abort', () => {
+      if (AudioEngine.currentTime < at) this.stopOneShots((other) => other === oneShot)
+    }, { once: true })
     this.notify()
     return true
   }
@@ -197,6 +227,7 @@ class AssetPlayerClass {
     for (const id of [...this.loops.keys()]) this.stopLoop(id)
     this.stopOneShots(() => true)
     AssetPreview.stop()
+    this.stopAllListeners.forEach((listener) => listener())
   }
 
   private stopOneShots(matches: (oneShot: OneShot) => boolean): void {

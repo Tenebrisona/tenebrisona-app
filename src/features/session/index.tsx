@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
+import { useScenesStore } from '../../state/scenes.store'
 import { THRESHOLD_LABELS } from '../../shared/game-labels'
 import type { Investigation } from '../../shared/types/investigation.types'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
@@ -15,6 +16,8 @@ import SanityRail from '../sanity'
 import Timeline from '../timeline'
 import Soundboard from '../soundboard'
 import PlaylistsPanel from '../soundboard/PlaylistsPanel'
+import ScenesPanel from '../soundboard/ScenesPanel'
+import { cancelScene } from '../soundboard/scene-player'
 import MasterVolume from '../soundboard/MasterVolume'
 import VoicePanel from '../voice-modulator'
 import { changeSessionMode } from './session-mode'
@@ -43,10 +46,15 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const investigatorError = useInvestigatorsStore((s) => s.saveError)
   const logError = useSessionLogStore((s) => s.saveError)
 
+  // Before useSession, whose cleanup calms the tension and saves the timeline
+  useEffect(() => cancelScene, [investigation.id])
   useSession(investigation.id)
   useHotkeys(MYTHOS_HOTKEYS)
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
-  useEffect(() => void usePlaylistsStore.getState().load(investigation.id), [investigation.id])
+  useEffect(() => {
+    void usePlaylistsStore.getState().load(investigation.id)
+    void useScenesStore.getState().load(investigation.id)
+  }, [investigation.id])
 
   return (
     <div className={`feature-session is-${mode}`}>
@@ -91,6 +99,7 @@ const TABS = [
   { id: 'investigators', label: 'Investigadores' },
   { id: 'sounds', label: 'Sons' },
   { id: 'playlists', label: 'Playlists' },
+  { id: 'scenes', label: 'Cenas' },
   { id: 'tension', label: 'Tensão' },
   { id: 'voice', label: 'Voz' },
   { id: 'timeline', label: 'Linha do tempo' }
@@ -139,6 +148,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
           </>
         )}
         {tab === 'playlists' && <PlaylistsPanel />}
+        {tab === 'scenes' && <ScenesPanel />}
         {tab === 'tension' && (
           <div className="session-columns">
             <MythosMeter />

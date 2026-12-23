@@ -1,0 +1,37 @@
+import { expect, it } from 'vitest'
+import type { Asset, SceneStep } from '../../shared/types/investigation.types'
+import { describeStep, parseDelay, readDrafts, toDraft } from './scene-form'
+
+const assets = [{ id: 1, title: 'Porta', type: 'sfx' }, { id: 2, title: 'Chuva', type: 'ambience' }] as Asset[]
+const STEPS: SceneStep[] = [
+  { delay_ms: 0, kind: 'vacuum_on' },
+  { delay_ms: 2500, kind: 'effect', asset_id: 1 },
+  { delay_ms: 0, kind: 'loop_start', asset_id: 2 },
+  { delay_ms: 10, kind: 'level', level: 3 }
+]
+const draft = (step: SceneStep) => toDraft(step, 0, assets)
+
+it('reads a delay with a comma or a point', () => {
+  expect(['1,5', '1.5', ' 2 ', '', '0', '600'].map(parseDelay)).toEqual([1500, 1500, 2000, 0, 0, 600_000])
+  expect(['-1', 'x', '1,2,3', '600,1', '1e3', ','].map(parseDelay)).toEqual([null, null, null, null, null, null])
+})
+
+it('gives back the steps it received', () => {
+  expect(readDrafts(STEPS.map(draft))).toEqual({ steps: STEPS })
+})
+
+it('says which step has a problem', () => {
+  expect(readDrafts([])).toEqual({ problem: 'Adicione pelo menos um passo.' })
+  expect(readDrafts([draft(STEPS[0]), { ...draft(STEPS[1]), delay: 'x' }])).toMatchObject({ problem: expect.stringContaining('Passo 2') })
+  // A sound of another type, and one that is gone
+  for (const asset_id of [2, 99]) {
+    expect(readDrafts([draft({ delay_ms: 0, kind: 'effect', asset_id })])).toEqual({ problem: 'Passo 1: escolha o som.' })
+  }
+})
+
+it('describes each step', () => {
+  expect(STEPS.map((step) => describeStep(step, assets))).toEqual([
+    'Ligar o Vácuo', 'Porta', 'Iniciar Chuva', 'Mythos Meter no nível 3'
+  ])
+  expect(describeStep({ delay_ms: 0, kind: 'loop_stop', asset_id: 9 }, assets)).toBe('Parar som removido')
+})

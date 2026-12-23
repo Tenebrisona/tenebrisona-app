@@ -88,7 +88,26 @@ const MIGRATIONS: string[] = [
       WHEN status = 'insane' THEN '{"name":"latent","insanity":{"type":"indefinite"}}'
       ELSE phase_json
     END,
-    status = CASE WHEN sanity = 0 AND status = 'alive' THEN 'insane' ELSE status END`
+    status = CASE WHEN sanity = 0 AND status = 'alive' THEN 'insane' ELSE status END`,
+
+  // A step without its sound means nothing, so it leaves with the asset.
+  `CREATE TABLE scenes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    investigation_id INTEGER NOT NULL REFERENCES investigations(id) ON DELETE CASCADE,
+    name TEXT NOT NULL
+  );
+  CREATE TABLE scene_steps (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    delay_ms INTEGER NOT NULL DEFAULT 0 CHECK(delay_ms >= 0),
+    kind TEXT NOT NULL
+      CHECK(kind IN ('effect', 'loop_start', 'loop_stop', 'stop_all', 'vacuum_on', 'vacuum_off', 'level')),
+    asset_id INTEGER REFERENCES assets(id) ON DELETE CASCADE,
+    level INTEGER CHECK(level BETWEEN 1 AND 3),
+    CHECK((kind IN ('effect', 'loop_start', 'loop_stop')) = (asset_id IS NOT NULL)),
+    CHECK((kind = 'level') = (level IS NOT NULL))
+  )`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

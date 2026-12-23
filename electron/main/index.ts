@@ -11,6 +11,7 @@ import { closeDb } from '../services/db/connection.js';
 import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
 import { registerInvestigatorHandlers } from './ipc/investigator.ipc.js';
 import { registerLibraryHandlers } from './ipc/library.ipc.js';
+import { registerSceneHandlers } from './ipc/scene.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
 import { registerSettingsHandlers } from './ipc/settings.ipc.js';
@@ -107,6 +108,7 @@ if (isFirstInstance) app.whenReady().then(() => {
   registerInvestigationHandlers();
   registerInvestigatorHandlers();
   registerLibraryHandlers();
+  registerSceneHandlers();
   registerAudioHandlers();
   registerSessionLogHandlers();
   registerSettingsHandlers();

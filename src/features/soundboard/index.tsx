@@ -4,6 +4,7 @@ import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
+import { useScenesStore } from '../../state/scenes.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
@@ -12,6 +13,8 @@ import type { Asset } from '../../shared/types/investigation.types'
 import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
 import PlaylistStrip from './PlaylistStrip'
+import SceneStrip from './SceneStrip'
+import { useScenePlayer } from './scene-player'
 import { usePlaylistState } from './playlist-playback'
 import './soundboard.css'
 import './decks.css'
@@ -31,6 +34,8 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
   const { log } = useSessionLog()
   const { skipped } = usePlaylistState()
   const playlistsStatus = usePlaylistsStore((s) => s.status)
+  const scenesStatus = useScenesStore((s) => s.status)
+  const sceneError = useScenePlayer((s) => s.error)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
@@ -126,11 +131,13 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
       {mode === 'live' && skipped !== null && (
         <p className="soundboard-error" role="alert">Não foi possível tocar "{skipped}" na playlist.</p>
       )}
-      {mode === 'live' && playlistsStatus === 'error' && (
-        <p className="soundboard-error" role="alert">Não foi possível ler as playlists. Tente de novo pelo Preparo.</p>
+      {mode === 'live' && sceneError && <p className="soundboard-error" role="alert">{sceneError}</p>}
+      {mode === 'live' && (playlistsStatus === 'error' || scenesStatus === 'error') && (
+        <p className="soundboard-error" role="alert">Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.</p>
       )}
       {mode === 'live' && (
         <div className="live-strip">
+          <SceneStrip />
           <PlaylistStrip />
         </div>
       )}
