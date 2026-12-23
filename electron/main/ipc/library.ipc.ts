@@ -3,7 +3,7 @@ import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
 import { ASSET_TYPES } from '../../../src/shared/types/investigation.types.js'
-import type { AssetUpdate } from '../../../src/shared/types/ipc.js'
+import type { AssetUpdate, ImportResult } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
 import { MAX_TAGS, normalizeTags, TAG_MAX_LENGTH } from '../../../src/shared/tags.js'
@@ -37,13 +37,14 @@ export function parseAssetUpdate(value: unknown): AssetUpdate {
 }
 
 export function registerLibraryHandlers(): void {
-  ipcMain.handle('asset:import', async (_event, value: unknown) => {
+  ipcMain.handle('asset:import', async (_event, value: unknown): Promise<ImportResult> => {
     const data = asRecord(value, 'asset')
-    return AssetRepo.create({
-      title: asText(data.title, 'title'),
-      type: asOneOf(data.type, 'type', ASSET_TYPES),
-      file_path: await resolveAudioFile(data.file_path)
-    })
+    const title = asText(data.title, 'title')
+    const type = asOneOf(data.type, 'type', ASSET_TYPES)
+    const file_path = await resolveAudioFile(data.file_path)
+    // No await from here on, so that two imports of the same file cannot both pass
+    const existing = AssetRepo.getByPath(file_path)
+    return existing ? { asset: existing, isNew: false } : { asset: AssetRepo.create({ title, type, file_path }), isNew: true }
   })
 
   ipcMain.handle('asset:getAll', () => {

@@ -8,6 +8,11 @@ import type { AppSettings } from './settings.types.js'
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorInput = Omit<Investigator, 'id'> & { id?: number }
 export type AssetImport = Pick<Asset, 'title' | 'type'> & { file_path: string }
+/** Each file is imported once: `isNew` is false when `asset` was already in the library. */
+export interface ImportResult {
+  asset: Asset
+  isNew: boolean
+}
 /** The two cut points always travel together. `tags` replaces the whole list. */
 export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags'>> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
@@ -49,7 +54,7 @@ export interface TenebrisonaAPI {
   upsertInvestigator: (data: InvestigatorInput) => Promise<Investigator>
 
   // Assets
-  importAsset: (data: AssetImport) => Promise<Asset>
+  importAsset: (data: AssetImport) => Promise<ImportResult>
   getAllAssets: () => Promise<Asset[]>
   updateAsset: (id: number, data: AssetUpdate) => Promise<void>
   deleteAsset: (id: number) => Promise<void>

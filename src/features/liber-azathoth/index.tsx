@@ -7,6 +7,7 @@ import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import { isTrimmed } from '../../shared/trim'
 import AssetEditorModal from './AssetEditorModal'
+import RemoveAssetModal from './RemoveAssetModal'
 import { formatTime } from './editor'
 import './library.css'
 
@@ -48,27 +49,33 @@ export default function Library() {
   const { assets, assetsStatus, loadAssets, addAsset, updateAsset, removeAsset } = useAudioStore()
   const [importType, setImportType] = useState<AssetType>('music')
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [editing, setEditing] = useState<Asset | null>(null)
+  const [removing, setRemoving] = useState<Asset | null>(null)
 
   const importFiles = async (files: File[]) => {
     setError(null)
+    setNotice(null)
+    const repeated: string[] = []
     const failed: string[] = []
     const tooLong: string[] = []
     for (const file of files) {
       try {
         if (isEffect(importType)) await assertFileFits(file)
-        const asset = await window.api.importAsset({
+        const { asset, isNew } = await window.api.importAsset({
           title: file.name.replace(/\.[^.]+$/, ''),
           type: importType,
           file_path: window.api.getPathForFile(file)
         })
-        addAsset(asset)
+        if (isNew) addAsset(asset)
+        else repeated.push(asset.title)
       } catch (cause) {
         console.error('[Library]', cause)
         const list = cause instanceof EffectTooLongError ? tooLong : failed
         list.push(file.name)
       }
     }
+    if (repeated.length > 0) setNotice(`Já na biblioteca: ${repeated.join(', ')}. Nada mudou.`)
     const problems: string[] = []
     if (tooLong.length > 0) {
       problems.push(`Longo demais: ${tooLong.join(', ')}. ${EFFECT_LIMIT}. Importe como Música ou Ambiente.`)
@@ -118,14 +125,9 @@ export default function Library() {
 
   const remove = async (asset: Asset) => {
     setError(null)
-    try {
-      await window.api.deleteAsset(asset.id)
-      AssetPlayer.forget(asset.id)
-      removeAsset(asset.id)
-    } catch (cause) {
-      console.error('[Library]', cause)
-      setError(`Não foi possível remover "${asset.title}".`)
-    }
+    await window.api.deleteAsset(asset.id)
+    AssetPlayer.forget(asset.id)
+    removeAsset(asset.id)
   }
 
   return (
@@ -163,6 +165,7 @@ export default function Library() {
           <p className="library-hint">{EFFECT_LIMIT}. Músicas e ambientes não têm limite.</p>
         </div>
 
+        {notice && <p className="library-notice" role="status">{notice}</p>}
         {error && <p className="library-error" role="alert">{error}</p>}
 
         {assetsStatus === 'error' && (
@@ -202,13 +205,16 @@ export default function Library() {
                 onChange={(e) => changeVolume(asset, Number(e.target.value))}
               />
               <button aria-label={`Editar ${asset.title}`} onClick={() => setEditing(asset)}>Editar</button>
-              <button onClick={() => void remove(asset)}>Remover</button>
+              <button aria-label={`Remover ${asset.title}`} onClick={() => setRemoving(asset)}>Remover</button>
             </li>
           ))}
         </ul>
       </div>
       {/* Outside the drop zone, so files dropped on the editor are not imported. */}
       {editing && <AssetEditorModal asset={editing} onClose={() => setEditing(null)} />}
+      {removing && (
+        <RemoveAssetModal asset={removing} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} />
+      )}
     </>
   )
 }

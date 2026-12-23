@@ -22,6 +22,12 @@
   color: #f0c4b4;
 }
 
+
+.library-notice {
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--color-brass-dim);
+}
+
 .library-list {
   margin: 1rem 0 0;
   padding: 0;
@@ -266,6 +272,11 @@
 .library-editor .library-primary:hover {
   border-color: #d3b594;
   background: #d3b594;
+}
+
+.library-editor .library-danger {
+  border-color: #a65b45;
+  color: #f0c4b4;
 }
 
 .library-editor button:disabled {
