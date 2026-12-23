@@ -15,6 +15,15 @@ export const EVENT_GROUP_LABELS: Record<EventGroup, string> = {
   session: 'Sessões'
 }
 
+/** What a single event of the group is called. */
+export const EVENT_KIND_LABELS: Record<EventGroup, string> = {
+  sanity: 'Sanidade',
+  madness: 'Surto',
+  tension: 'Tensão',
+  sound: 'Som',
+  session: 'Sessão'
+}
+
 const GROUP_OF: Record<SessionEventType, EventGroup> = {
   sanity_change: 'sanity',
   threshold_crossed: 'sanity',
@@ -30,6 +39,9 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   session_start: 'session',
   session_end: 'session'
 }
+
+/** Levels of the Mythos Meter, by number. */
+export const LEVEL_NUMERALS = ['', 'I', 'II', 'III']
 
 /** A longer pause means that the group met on another day. */
 const SITTING_GAP_MS = 3 * 60 * 60 * 1000
@@ -80,7 +92,7 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
         : `Surto de ${name}`
     case 'mythos_level_change':
       if (payload.event === 'vacuum') return 'Vácuo'
-      return typeof to === 'number' ? `Mythos Meter no nível ${to}` : 'O Mythos Meter mudou'
+      return typeof to === 'number' ? `Mythos Meter no nível ${LEVEL_NUMERALS[to] ?? to}` : 'O Mythos Meter mudou'
     case 'track_played':
       return typeof payload.playlist === 'string' && payload.playlist !== ''
         ? `Playlist ${payload.playlist}: ${text(payload.title, 'sem título')}`
@@ -139,6 +151,9 @@ export const formatDay = (date: Date, timeZone?: string) =>
   date.toLocaleDateString('pt-BR', { dateStyle: 'long', timeZone })
 export const formatTime = (date: Date, timeZone?: string) =>
   date.toLocaleTimeString('pt-BR', { timeStyle: 'medium', timeZone })
+/** Without the seconds, for axes and summaries. */
+export const formatClock = (date: Date, timeZone?: string) =>
+  date.toLocaleTimeString('pt-BR', { timeStyle: 'short', timeZone })
 
 /** Titles and names come from the Keeper, and must not turn into formatting. */
 const escapeMarkdown = (value: string) => value.replace(/[\\`*_[\]<>#|]/g, '\\$&').replace(/\s+/g, ' ')

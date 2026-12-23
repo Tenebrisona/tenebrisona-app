@@ -1,10 +1,14 @@
 import { create } from 'zustand'
 import type { Investigation, InvestigationSummary } from '../../shared/types/investigation.types'
+import type { ListFilters } from './investigation-list'
 
 interface InvestigationState {
   investigations: InvestigationSummary[]
   activeInvestigation: Investigation | null
+  /** Kept here so they survive a visit to an investigation. */
+  filters: ListFilters
 
+  setFilters: (change: Partial<ListFilters>) => void
   setInvestigations: (list: InvestigationSummary[]) => void
   setActive: (investigation: Investigation | null) => void
   addInvestigation: (investigation: InvestigationSummary) => void
@@ -15,7 +19,9 @@ interface InvestigationState {
 export const useInvestigationStore = create<InvestigationState>((set) => ({
   investigations: [],
   activeInvestigation: null,
+  filters: { query: '', type: 'all', archived: false, sort: 'newest' },
 
+  setFilters: (change) => set((state) => ({ filters: { ...state.filters, ...change } })),
   setInvestigations: (list) => set({ investigations: list }),
 
   setActive: (investigation) => set({ activeInvestigation: investigation }),

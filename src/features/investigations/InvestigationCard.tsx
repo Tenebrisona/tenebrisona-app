@@ -1,35 +1,74 @@
+import { PiCaretRightBold } from 'react-icons/pi'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import { formatSqliteDate, parseSqliteDate } from '../../shared/sqlite-date'
 import { TYPE_LABELS } from './investigation-list'
 
 type InvestigationCardProps = {
   investigation: InvestigationSummary
+  /** What went wrong with this row, if anything did. */
+  error: string | null
   onOpen: () => void
   onEdit: () => void
   onToggleArchived: () => void
   onDelete: () => void
 }
 
+/** The message can be born below the fold, on the last visible row. */
+const reveal = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'nearest' })
+
+/** One row of the list. The columns are the same in every row. */
 export default function InvestigationCard({
-  investigation, onOpen, onEdit, onToggleArchived, onDelete
+  investigation, error, onOpen, onEdit, onToggleArchived, onDelete
 }: InvestigationCardProps) {
-  const { title, type, notes, archived, created_at } = investigation
+  const {
+    id, title, type, notes, archived, created_at,
+    investigator_count: count, insane_count: insane, dead_count: dead,
+    lowest_sanity: lowest, average_sanity: average
+  } = investigation
   const createdAt = parseSqliteDate(created_at)
+  const conditions = [
+    insane > 0 && `${insane} ${insane === 1 ? 'insano' : 'insanos'}`,
+    dead > 0 && `${dead} ${dead === 1 ? 'morto' : 'mortos'}`
+  ].filter((part) => part !== false)
 
   return (
-    <li className="inv-card">
-      <div className="inv-card-heading">
+    <li className="inv-row" data-investigation={id}>
+      <div className="inv-info">
         <h3>{title}</h3>
-        <span className={`inv-badge is-${type}`}>{TYPE_LABELS[type]}</span>
+        <p className="inv-meta">
+          <span className={`badge inv-type is-${type}`}>{TYPE_LABELS[type]}</span>
+          <span>
+            Criada em <time className="numeric" dateTime={createdAt.toISOString()}>{formatSqliteDate(created_at)}</time>
+          </span>
+        </p>
+        {notes && <p className="inv-notes">{notes}</p>}
       </div>
-      <p className="inv-meta">
-        Criada em <time dateTime={createdAt.toISOString()}>{formatSqliteDate(created_at)}</time>
-      </p>
-      {notes && <p className="inv-notes">{notes}</p>}
-      {investigation.investigator_count > 0 && <p className="inv-meta">{describeInvestigators(investigation)}</p>}
-      <div className="inv-actions">
-        <button type="button" className="is-primary" onClick={onOpen} aria-label={`Abrir ${title}`}>Abrir</button>
-        <button type="button" className="is-quiet" onClick={onEdit} aria-label={`Renomear ${title}`}>Renomear</button>
+
+      <div className="inv-people numeric">
+        <p>{count === 0 ? 'Nenhum investigador' : `${count} ${count === 1 ? 'investigador' : 'investigadores'}`}</p>
+        {conditions.length > 0 && <p className="inv-detail">{conditions.join(', ')}</p>}
+      </div>
+
+      <dl className="inv-sanity numeric">
+        <dt>Pior sanidade</dt>
+        <dd className="inv-lowest">
+          {lowest ?? (
+            <>
+              <span aria-hidden>—</span>
+              <span className="visually-hidden">sem valor</span>
+            </>
+          )}
+        </dd>
+        {average !== null && count > 1 && (
+          <>
+            <dt className="visually-hidden">Sanidade média</dt>
+            <dd className="inv-detail"><span aria-hidden>média </span>{average}</dd>
+          </>
+        )}
+      </dl>
+
+      <div className="inv-support">
+        <button type="button" className="is-quiet" onClick={onEdit} aria-label={`Editar ${title}`}>Editar</button>
         <button
           type="button"
           className="is-quiet"
@@ -42,18 +81,15 @@ export default function InvestigationCard({
           Excluir
         </button>
       </div>
+
+      <button type="button" className="inv-open" onClick={onOpen} aria-label={`Abrir ${title}`}>
+        Abrir
+        <PiCaretRightBold aria-hidden />
+      </button>
+
+      {error && (
+        <p ref={reveal} className="message is-error inv-row-error" role="alert">{error}</p>
+      )}
     </li>
   )
-}
-
-function describeInvestigators(item: InvestigationSummary): string {
-  const count = item.investigator_count
-  const parts = [`${count} ${count === 1 ? 'investigador' : 'investigadores'}`]
-  if (item.average_sanity !== null) {
-    parts.push(`sanidade média ${item.average_sanity}, menor ${item.lowest_sanity}`)
-  }
-  if (item.insane_count > 0) parts.push(`${item.insane_count} insano${item.insane_count === 1 ? '' : 's'}`)
-  if (item.dead_count > 0) parts.push(`${item.dead_count} morto${item.dead_count === 1 ? '' : 's'}`)
-  // The no-break space keeps the dot at the end of a line, never at the start.
-  return parts.join('\u00a0· ')
 }

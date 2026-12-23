@@ -204,7 +204,7 @@ function App() {
             <div className="module-panel">
               {!isInInvestigation && (
                 <nav className="module-bar" aria-label="Navegação do módulo">
-                  <button className="module-exit" onClick={() => setActiveModule(null)}>Menu principal</button>
+                  <button onClick={() => setActiveModule(null)}>Menu principal</button>
                 </nav>
               )}
               {activeModule === 'investigations' && (activeInvestigation ? (
