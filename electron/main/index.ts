@@ -17,6 +17,7 @@ import { registerSceneHandlers } from './ipc/scene.ipc.js';
 import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
 import { registerSettingsHandlers } from './ipc/settings.ipc.js';
+import { registerVoicePresetHandlers } from './ipc/voice-preset.ipc.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -121,6 +122,7 @@ if (isFirstInstance) app.whenReady().then(() => {
   registerAudioHandlers();
   registerSessionLogHandlers();
   registerSettingsHandlers();
+  registerVoicePresetHandlers();
   handleAssetProtocol();
 
   configureSession();
