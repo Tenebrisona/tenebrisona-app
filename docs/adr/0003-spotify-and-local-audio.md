@@ -22,4 +22,4 @@ O backlog previa o Spotify tocando sob efeitos locais, com ducking pelo volume. 
 
 - Exige Spotify Premium e o app do Spotify aberto. No [modo de desenvolvimento](https://developer.spotify.com/blog/2026-02-06-update-on-developer-access-and-platform-security), o limite é de 5 usuários por Client ID.
 - Os efeitos sonoros interrompem a música do Spotify. Para tocar os dois juntos, a faixa precisa ser um arquivo local.
-- `src/spotify/SpotifyPlayer.ts` e o serviço de autenticação atuais seguem o desenho antigo e serão substituídos.
+- O código do desenho antigo, que entregava o token à interface, foi removido. A integração começa do zero, com login e tokens só em `electron/` e um cliente em `src/spotify/`.

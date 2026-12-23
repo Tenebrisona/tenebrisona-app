@@ -66,11 +66,6 @@ export interface TenebrisonaAPI {
   // Audio
   downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
 
-  // Spotify
-  loginSpotify: () => Promise<void>
-  searchSpotify: (query: string) => Promise<unknown>
-  onSpotifyToken: (cb: (token: string) => void) => void
-
   // Lifecycle
   /** Runs `save` before the window closes. False means that something was not saved. */
   onBeforeClose: (save: () => Promise<boolean>) => () => void

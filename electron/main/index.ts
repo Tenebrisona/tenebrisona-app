@@ -14,7 +14,6 @@ import { registerAudioHandlers } from './ipc/audio.ipc.js';
 import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
 import { registerSettingsHandlers } from './ipc/settings.ipc.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
-import { registerSpotifyHandlers } from './ipc/spotify.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 
@@ -98,7 +97,6 @@ app.whenReady().then(() => {
   registerAudioHandlers();
   registerSessionLogHandlers();
   registerSettingsHandlers();
-  registerSpotifyHandlers(() => mainWindow);
   handleAssetProtocol();
 
   configureSession();
