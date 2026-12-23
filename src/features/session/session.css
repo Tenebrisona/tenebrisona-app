@@ -17,18 +17,23 @@
 .session-header {
   display: grid;
   flex: none;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--space-2) var(--space-4);
 }
 
-.session-header > button,
+.session-exits button,
 .session-modes button {
   min-height: 2.75rem;
   padding: 0 var(--space-3);
 }
 
-.session-header .session-back {
+.session-exits {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.session-exits .session-back {
   gap: var(--space-1);
 }
 
@@ -36,12 +41,21 @@
   min-width: 0;
 }
 
+/* Duas linhas no lugar de uma: o cabeçalho não cresce, e o nome aparece inteiro */
 .session-title h2 {
+  display: -webkit-box;
   overflow: hidden;
+  font-size: var(--text-l);
+  line-height: 1.375rem;
+  text-wrap: balance;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.is-live .session-title h2 {
   font-size: var(--text-2xl);
-  text-overflow: ellipsis;
-  text-wrap: nowrap;
-  white-space: nowrap;
+  line-height: 1.2;
+  -webkit-line-clamp: 1;
 }
 
 .session-state {
@@ -173,7 +187,7 @@
 
 /* Ao Vivo: três colunas, tudo à vista, e cada estado já com o seu lugar */
 .is-live .session-header {
-  grid-template-columns: auto auto minmax(0, 1fr) 12.5rem 16rem;
+  grid-template-columns: auto minmax(0, 1fr) 12.5rem 16rem;
   min-height: 3rem;
   border-radius: var(--radius);
 }
@@ -288,7 +302,7 @@
 /* Com largura, o cabeçalho do Preparo cabe em uma linha, e os sinais têm o fim da linha das abas só para eles */
 @media (min-width: 78rem) {
   .is-prep > .session-header {
-    grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+    grid-template-columns: auto minmax(0, 1fr) auto auto auto;
   }
 
   .is-prep > .session-header .session-state {
@@ -345,11 +359,11 @@
   }
 
   .is-live .session-header {
-    grid-template-columns: auto auto minmax(0, 1fr) 11.75rem 8rem;
+    grid-template-columns: auto minmax(0, 1fr) 11.75rem 8rem;
     min-height: 2.75rem;
   }
 
-  .session-header > button,
+  .session-exits button,
   .session-modes button {
     padding: 0 var(--space-2);
   }
@@ -359,11 +373,8 @@
   }
 
   .is-live .session-title h2 {
-    display: -webkit-box;
-    font-size: var(--text-m);
-    white-space: normal;
-    text-wrap: wrap;
-    -webkit-box-orient: vertical;
+    font-size: var(--text-l);
+    line-height: 1.375rem;
     -webkit-line-clamp: 2;
   }
 
