@@ -42,6 +42,12 @@ export function parseBpm(text: string): number | null | undefined {
   return bpm >= MIN_BPM && bpm <= MAX_BPM ? bpm : undefined
 }
 
+/** The tempo in `text` times `factor`, written the same way; null when there is none or it leaves the valid range. */
+export function scaleBpm(text: string, factor: number): string | null {
+  const scaled = (parseBpm(text) ?? NaN) * factor
+  return scaled >= MIN_BPM && scaled <= MAX_BPM ? scaled.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : null
+}
+
 /** The stored cut inside a file of this length; the whole file if too little would be left. */
 export function toCut({ start_ms, end_ms }: Trim, duration: number): Cut {
   const end = Math.min(end_ms ?? duration, duration)
