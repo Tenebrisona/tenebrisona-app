@@ -70,6 +70,7 @@ class VoiceModulatorClass {
     this.update({ mic: 'starting' })
     try {
       await AudioEngine.resume()
+      if (this.capture !== capture) return
       const stream = await navigator.mediaDevices.getUserMedia({ audio: MICROPHONE, video: false })
       capture.stream = stream
       if (this.capture !== capture) {

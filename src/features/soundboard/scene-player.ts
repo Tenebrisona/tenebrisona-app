@@ -25,6 +25,8 @@ function fail(message: string, cause?: unknown): void {
 const findAsset = (id: number) => useAudioStore.getState().assets.find((asset) => asset.id === id)
 
 let isStoppingAll = false
+/** A canceled scene must not leave the table in the silence that it made. */
+let hasMadeVacuum = false
 
 function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming): void {
   if (kind === 'loop_stop') return AssetPlayer.stopLoop(asset.id)
@@ -53,10 +55,13 @@ function perform(step: SceneStep, timing: StepTiming): void {
       isStoppingAll = false
       return
     case 'level':
+      hasMadeVacuum = false
       return dispatch({ type: 'level_set', level: step.level })
     case 'vacuum_on':
+      hasMadeVacuum ||= !useMythosStore.getState().isVacuum
       return dispatch({ type: 'vacuum_started' })
     case 'vacuum_off':
+      hasMadeVacuum = false
       return dispatch({ type: 'vacuum_ended' })
   }
 }
@@ -72,10 +77,12 @@ const runner = createSceneRunner({
   perform,
   onChange: (running) => useScenePlayer.setState({ running }),
   onStart: ({ id, investigation_id, name, steps }) => {
+    hasMadeVacuum = false
     useScenePlayer.setState({ error: null })
     useSessionLogStore.getState().addEntry(investigation_id, 'scene_started', { sceneId: id, name, total: steps.length })
   },
   onCancel: ({ scene: { id, investigation_id, name }, run }) => {
+    if (hasMadeVacuum) useMythosStore.getState().dispatch({ type: 'vacuum_ended' })
     const payload = { sceneId: id, name, done: run.next, total: run.steps.length }
     useSessionLogStore.getState().addEntry(investigation_id, 'scene_canceled', payload)
   }

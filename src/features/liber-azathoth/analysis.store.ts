@@ -23,15 +23,17 @@ export const useAnalysisStore = create<AnalysisStore>((set) => {
 
   const run = async (id: number, { signal }: AbortController) => {
     const asset = useAudioStore.getState().assets.find((other) => other.id === id)
-    if (!asset) return
+    if (!asset) return setState(id, { status: 'failed' })
     setState(id, { status: 'analyzing' })
     try {
       const result = await analyzeAsset(asset, signal)
       signal.throwIfAborted()
       const change = { bpm: result.tempo?.bpm ?? null, key: result.key?.key ?? null }
       await window.api.updateAsset(id, change)
+      // What the Keeper wrote meanwhile was saved after this
+      if (signal.aborted) return
       useAudioStore.getState().updateAsset(id, change)
-      if (!signal.aborted) setState(id, { status: 'done', result })
+      setState(id, { status: 'done', result })
     } catch (cause) {
       if (signal.aborted) return
       const isTooLong = cause instanceof EffectTooLongError

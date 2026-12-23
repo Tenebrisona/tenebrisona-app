@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
+import { isInPlay, worstOff } from '../../state/group-sanity'
 import { canLoseSanity } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
@@ -15,9 +16,9 @@ const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
 export default function SanityRail() {
   const investigators = useInvestigatorsStore((s) => s.investigators)
   const [chosenId, setChosenId] = useState<number | null>(null)
-  const playing = investigators.filter(({ status, mind }) => status !== 'dead' && mind.phase.name !== 'permanent')
+  const playing = investigators.filter(isInPlay)
   const chosen = playing.find(({ id }) => id === chosenId) ?? playing[0]
-  const worst = Math.min(...playing.map(({ sanity }) => sanity))
+  const worst = worstOff(investigators)
 
   if (investigators.length === 0) {
     return (
@@ -33,7 +34,7 @@ export default function SanityRail() {
         {investigators.map((investigator) => {
           const { id, character_name: name, sanity, status, mind } = investigator
           const isOut = !playing.includes(investigator)
-          const isWorst = playing.length > 1 && !isOut && sanity === worst
+          const isWorst = worst.includes(id)
           return (
             <li key={id} className={`sanity-entry ${isOut ? 'is-out' : ''}`}>
               <button

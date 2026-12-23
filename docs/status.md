@@ -32,10 +32,10 @@
 - [x] Mythos Meter (2.3), surtos e cicatriz (2.4), Sanidade (2.2) e Forçar a Rolagem (2.5), com sons gerados pelo app (`e2e/horror.e2e.mjs`)
 - [x] Modulador de Voz (2.1): tom, borbulho, eco estéreo e ajustes
 - [x] BPM e tom (1.2): automáticos ao importar, com correção à mão e sugestão de músicas que combinam no Preparo
-- [ ] Playlists e cenas (1.3): código na branch **local** `wt/scenes` (`8441dce`, em `.claude/worktrees/`), **sem juntar**. Uma cópia do e2e passou em 5 de 11: reordenar com Enter falha e derruba os testes de tocar; outras 3 falhas não foram examinadas
+- [x] Playlists e Sequenciador de Cenas (1.3), com migração 10 (`e2e/scenes.e2e.mjs`)
 
-**Próximo:** corrigir `wt/scenes` até `e2e/scenes.e2e.mjs` passar, juntar e rodar `npm run e2e` inteiro. Pendências dela: o modal de remover som não avisa que ele sai das cenas; cancelar uma cena deixa ligado o Vácuo que ela abriu.
-**Depois:** Fase 6 (testes e revisão).
+**Próximo:** passada de frontend na branch `feat/ui-polish-pass` (contrato em `DESIGN.md`, diagnóstico, 5 telas em paralelo, auditoria final).
+**Depois:** Fase 6 (cobertura em `wt/coverage`, revisão, `dist:win`).
 
 ## Ainda quebrado
 

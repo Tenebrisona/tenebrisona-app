@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { groupSanity, thresholdFromSanity } from './group-sanity'
+import { groupSanity, isInPlay, thresholdFromSanity, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -18,6 +18,23 @@ describe('thresholdFromSanity', () => {
     [0, 'abyss']
   ])('puts %i points in %s', (sanity, threshold) => {
     expect(thresholdFromSanity(sanity)).toBe(threshold)
+  })
+})
+
+describe('worstOff', () => {
+  const who = (id: number, sanity: number, status = 'alive', phase?: MindPhase) => ({ id, status, mind: mind(sanity, phase) })
+
+  it('points at who is worst among those still in play', () => {
+    const dead = who(1, 5, 'dead')
+    const lost = who(2, 0, 'insane', { name: 'permanent' })
+    expect([dead, lost, who(3, 40)].map(isInPlay)).toEqual([false, false, true])
+    expect(worstOff([dead, lost, who(3, 40), who(4, 60), who(5, 40)])).toEqual([3, 5])
+  })
+
+  it('points at nobody when there is no difference', () => {
+    expect(worstOff([])).toEqual([])
+    expect(worstOff([who(1, 40)])).toEqual([])
+    expect(worstOff([who(1, 40), who(2, 40)])).toEqual([])
   })
 })
 
