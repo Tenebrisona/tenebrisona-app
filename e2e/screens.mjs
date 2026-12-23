@@ -155,6 +155,8 @@ function diaryEvents() {
     [49, 'madness_triggered', { name: 'Dr. Marinus Willett', kind: 'psychosomatic_disability', rounds: 7 }],
     [57, 'mythos_level_change', { from: 2, to: 1 }], [66, 'scene_started', { name: SCENES[1][0] }],
     [67, 'scene_canceled', { name: SCENES[1][0], done: 2, total: 3 }],
+    // A wrong click: a level that lasts six seconds
+    [70, 'mythos_level_change', { from: 1, to: 3 }], [70.1, 'mythos_level_change', { from: 3, to: 1 }],
     [74, 'sanity_change', { name: 'Charles Ward', from: 60 - lost, to: 63 - lost }],
     [83, 'mythos_level_change', { from: 1, to: 3 }], [85, 'mythos_level_change', { event: 'vacuum' }],
     [88, 'sfx_fired', { title: 'Sussurros em língua desconhecida' }],
@@ -677,24 +679,26 @@ async function captureLive() {
 async function captureTimeline() {
   await step('timeline empty', async () => {
     await openSession(EMPTY, 'Linha do tempo')
-    await app.waitForText('Nada aconteceu ainda')
+    await app.waitForText('Nada registrado ainda')
     await shot('timeline', 'empty')
   })
   await step('timeline full', async () => {
     await openSession(DIARY, 'Linha do tempo')
-    await app.waitForText('Exportar Markdown')
+    await app.waitForText('Exportar tudo')
     await shot('timeline', 'full', { isMain: true })
     await shot('timeline', 'cursor', {
       enter: async () => {
         const box = await find('Ritmo da sessão')
-        // Over the largest loss, at minute 92 of 126. The plot may be anywhere in the figure
-        for (const part of [0.5, 0.4, 0.6, 0.3, 0.7]) {
-          for (let x = 0.6; x < 0.8; x += 0.005) {
-            await mouse('mouseMoved', { x: box.left + box.width * x, y: box.top + box.height * part })
-            if (await app.evaluate(() => [...document.querySelectorAll('figure')].some(({ innerText }) => /nível III.+Surto de/s.test(innerText)))) return
-          }
-        }
-        throw new Error('the chart did not answer to the cursor')
+        // The bout after the largest loss, at minute 93 of 126
+        await mouse('mouseMoved', { x: box.left + (box.width * 93) / 126, y: box.y })
+        await waitFor(() => app.evaluate(() => [...document.querySelectorAll('figure')].some(({ innerText }) => innerText.includes('Surto de'))), 'the chart to answer to the cursor')
+      }
+    })
+    await shot('timeline', 'keyboard', {
+      enter: async () => {
+        await focusByKeyboard('Ritmo da sessão')
+        for (const key of ['Home', 'ArrowRight', 'ArrowRight', 'ArrowRight']) await app.press(key)
+        await waitFor(() => app.evaluate(() => [...document.querySelectorAll('figure')].some(({ innerText }) => innerText.includes('perdeu'))), 'the chart to answer to the arrows')
       }
     })
     await app.click('Surtos')
@@ -702,7 +706,7 @@ async function captureTimeline() {
   })
   await step('timeline error', async () => {
     await openSession(DIARY, 'Linha do tempo')
-    await app.waitForText('Exportar Markdown')
+    await app.waitForText('Exportar tudo')
     // The main process refuses this id, as it would with a broken database
     await app.evaluate(async () => {
       const { useInvestigationStore } = await import('/src/features/investigations/investigation.store.ts')

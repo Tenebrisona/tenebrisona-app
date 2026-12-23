@@ -1,71 +1,164 @@
-import { useState } from 'react'
-import type { PointerEvent } from 'react'
-import { formatTime } from '../../shared/timeline'
-import type { Sitting } from '../../shared/timeline'
-import type { Rhythm } from './rhythm'
+import { useMemo, useState } from 'react'
+import type { KeyboardEvent, PointerEvent } from 'react'
+import { PiSpiralBold } from 'react-icons/pi'
+import { EVENT_KIND_LABELS, formatClock, formatDay, formatTime, LEVEL_NUMERALS as NUMERALS } from '../../shared/timeline'
+import type { Sitting, TimelineEvent } from '../../shared/timeline'
+import { closestEvent, positionOf, timeTicks } from './rhythm'
+import type { LevelSpan, Rhythm } from './rhythm'
 
-const NUMERALS = ['', 'I', 'II', 'III']
 const percent = (value: number) => `${value * 100}%`
+/** Events closer than this to the one under the cursor are read together. */
+const REACH_PX = 5
+const TIP_EVENTS = 3
+const PAGE = 10
+
+interface RhythmChartProps {
+  sitting: Sitting
+  rhythm: Rhythm
+  /** The ones that the filter shows, at least one. */
+  events: TimelineEvent[]
+  eventsLabel: string
+}
+
+/** Drawn as steps, so a level that lasted a few seconds is still a visible spike. */
+const stepsOf = (levels: LevelSpan[]) =>
+  levels.map(({ to, level }, i) => `${i === 0 ? 'M0,' : 'V'}${3 - level}H${to * 100}`).join('')
 
 /**
- * RhythmChart — how the tension went, in two rows that share the time: the level
- * of the Mythos Meter, and the Sanity lost. The list below has the same data.
+ * RhythmChart — how the tension went, in two panels that share the time: the
+ * level of the Mythos Meter, and the Sanity lost, with the bouts. Below them,
+ * a tick for each event of the filter. The table has the same data.
  */
-export default function RhythmChart({ sitting, rhythm }: { sitting: Sitting; rhythm: Rhythm }) {
-  const [cursor, setCursor] = useState<number | null>(null)
-  const { start, end } = sitting
-  const length = end.getTime() - start.getTime()
+export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: RhythmChartProps) {
+  // Where the reading stopped is kept after it closes, so the arrows go on from there
+  const [cursor, setCursor] = useState({ index: 0, reach: 0, isOpen: false })
+  const close = () => setCursor((now) => ({ ...now, isOpen: false }))
+  const { levels, losses, bouts } = rhythm
+  const ticks = useMemo(() => timeTicks(sitting), [sitting])
+  const steps = useMemo(() => stepsOf(levels), [levels])
+  const marks = useMemo(
+    () => events.map(({ at }) => `M${positionOf(sitting, at) * 100},0V1`).join(''),
+    [sitting, events]
+  )
+  const worst = losses.reduce<Rhythm['losses'][number] | null>((max, loss) => (max && max.points >= loss.points ? max : loss), null)
 
   const follow = (e: PointerEvent<HTMLDivElement>) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    setCursor(Math.min(1, Math.max(0, (e.clientX - box.left) / box.width)))
+    const { left, width } = e.currentTarget.getBoundingClientRect()
+    setCursor({ index: closestEvent(sitting, events, (e.clientX - left) / width), reach: REACH_PX / width, isOpen: true })
   }
 
-  const readout = () => {
-    if (cursor === null) return 'Passe o cursor para ler um momento.'
-    const time = formatTime(new Date(start.getTime() + cursor * length))
-    const level = rhythm.levels.find(({ from, to }) => cursor >= from && cursor <= to)?.level
-    const marks = [...rhythm.losses, ...rhythm.bouts].filter(({ at }) => Math.abs(at - cursor) < 0.012)
-    return [time, level && `nível ${NUMERALS[level]}`, ...marks.slice(0, 3).map(({ event }) => event.text)].filter(Boolean).join(' · ')
+  const move = (e: KeyboardEvent) => {
+    if (e.key === 'Escape' && cursor.isOpen) {
+      e.stopPropagation()
+      close()
+      return
+    }
+    const now = cursor.index
+    const next = {
+      ArrowRight: now + 1, ArrowUp: now + 1, ArrowLeft: now - 1, ArrowDown: now - 1,
+      PageUp: now + PAGE, PageDown: now - PAGE, Home: 0, End: events.length - 1
+    }[e.key]
+    if (next === undefined) return
+    e.preventDefault()
+    setCursor({ index: Math.min(events.length - 1, Math.max(0, next)), reach: 0, isOpen: true })
   }
 
-  const losses = rhythm.losses.reduce((sum, { points }) => sum + points, 0)
-  const top = Math.max(...rhythm.levels.map(({ level }) => level))
+  const active = events[cursor.index]
+  const at = positionOf(sitting, active.at)
+  // With the keyboard each event has its own stop; the pointer cannot tell very close ones apart
+  const near = cursor.reach === 0
+    ? [active]
+    : events.filter((event) => Math.abs(positionOf(sitting, event.at) - at) <= cursor.reach)
+  // The one under the cursor is always among those with a text
+  const first = Math.max(0, Math.min(near.indexOf(active) - 1, near.length - TIP_EVENTS))
+  // A change in the very last moment has no stretch of its own
+  const level = active.type === 'mythos_level_change' && typeof active.payload.to === 'number'
+    ? active.payload.to
+    : levels.find(({ from, to }) => at >= from && at < to)?.level ?? levels.at(-1)?.level
+  const levelText = level === undefined ? '' : `Tensão no nível ${NUMERALS[level]}`
 
   return (
     <figure className="rhythm">
+      <span className="rhythm-label is-levels">Tensão</span>
+      {levels.length > 0 && (
+        <div className="rhythm-scale" aria-hidden="true">
+          {[1, 2, 3].map((value) => <span key={value} style={{ bottom: percent(value / 3) }}>{NUMERALS[value]}</span>)}
+        </div>
+      )}
+      {bouts.length > 0 && <span className="rhythm-label is-bouts"><PiSpiralBold aria-hidden="true" /> Surtos</span>}
+      <span className="rhythm-label is-losses">Sanidade perdida</span>
+      <span className="rhythm-label is-events">{eventsLabel}</span>
       <div
-        className="rhythm-rows"
-        role="img"
-        aria-label={`Ritmo da sessão: nível máximo ${top}, ${losses} de Sanidade perdidos, surtos: ${rhythm.bouts.length}`}
+        className="rhythm-plot"
+        role="slider"
+        tabIndex={0}
+        aria-label={`Ritmo da sessão de ${formatDay(sitting.start)}, ${formatClock(sitting.start)}`}
+        aria-valuemin={1}
+        aria-valuemax={events.length}
+        aria-valuenow={cursor.index + 1}
+        aria-valuetext={`${formatTime(active.at)}, ${EVENT_KIND_LABELS[active.group]}: ${active.text}. ${levelText}`.trim()}
+        onPointerMove={follow}
+        onPointerDown={follow}
+        onPointerLeave={close}
+        onFocus={(e) => {
+          if (e.currentTarget.matches(':focus-visible')) setCursor((now) => (now.isOpen ? now : { ...now, reach: 0, isOpen: true }))
+        }}
+        onBlur={close}
+        onKeyDown={move}
       >
-        <span className="rhythm-label">Tensão</span>
-        <span className="rhythm-label">Sanidade perdida (até {rhythm.maxLoss})</span>
-        <div className="rhythm-plot" onPointerMove={follow} onPointerLeave={() => setCursor(null)}>
-          <div className="rhythm-levels">
-            {rhythm.levels.map(({ from, to, level }) => (
-              <span key={from} style={{ left: percent(from), width: percent(to - from), height: percent(level / 3) }}>
-                {to - from > 0.05 && NUMERALS[level]}
-              </span>
-            ))}
-          </div>
-          <div className="rhythm-losses">
-            {rhythm.losses.map(({ at, points, event }) => (
-              <span key={event.id} style={{ left: percent(at), height: percent(points / rhythm.maxLoss) }} />
-            ))}
-            {rhythm.bouts.map(({ at, event }) => (
-              <b key={event.id} style={{ left: percent(at) }}>✶</b>
-            ))}
-          </div>
-          {cursor !== null && <i className="rhythm-cursor" style={{ left: percent(cursor) }} />}
+        {ticks.map(({ at }) => <i key={at} className="rhythm-grid" style={{ left: percent(at) }} />)}
+        <div className="rhythm-levels">
+          {levels.length === 0 && <p>Nenhuma mudança de nível registrada</p>}
+          {levels.length > 0 && (
+            <svg viewBox="0 0 100 3" preserveAspectRatio="none" aria-hidden="true">
+              <path className="rhythm-area" d={`${steps}V3H0Z`} />
+              <path className="rhythm-steps" d={steps} />
+            </svg>
+          )}
+          {levels.map(({ from, to, level }) => (
+            <span key={from} style={{ left: percent(from), width: percent(to - from), bottom: percent(level / 3) }}>
+              <b><i>Nível</i> {NUMERALS[level]}</b>
+            </span>
+          ))}
         </div>
-        <div className="rhythm-times">
-          <span>{formatTime(start)}</span>
-          {rhythm.bouts.length > 0 && <span>✶ surto</span>}
-          <span>{formatTime(end)}</span>
+        {bouts.length > 0 && (
+          <div className="rhythm-bouts">
+            {bouts.map(({ at, event }) => <PiSpiralBold key={event.id} aria-hidden="true" style={{ left: percent(at) }} />)}
+          </div>
+        )}
+        <div className="rhythm-losses">
+          {!worst && <p>Nenhuma perda registrada</p>}
+          {worst && losses.map(({ at, points, event }) => (
+            <span key={event.id} style={{ left: percent(at), height: percent(points / worst.points) }} />
+          ))}
+          {worst && (
+            <b style={worst.at < 0.5 ? { left: percent(worst.at) } : { right: percent(1 - worst.at) }}>{worst.points}</b>
+          )}
         </div>
+        <svg className="rhythm-events" viewBox="0 0 100 1" preserveAspectRatio="none" aria-hidden="true">
+          <path d={marks} />
+        </svg>
+        {cursor.isOpen && (
+          <>
+            <i className="rhythm-cursor" style={{ left: percent(at) }} />
+            <div className="rhythm-tip" style={at < 0.5 ? { left: percent(at) } : { right: percent(1 - at) }}>
+              {near.slice(first, first + TIP_EVENTS).map((event) => (
+                <p key={event.id}>
+                  <strong>{formatTime(event.at)}</strong> {EVENT_KIND_LABELS[event.group]}
+                  <span>{event.text}</span>
+                </p>
+              ))}
+              {near.length > TIP_EVENTS && <p>e mais {near.length - TIP_EVENTS}</p>}
+              {levelText && <p>{levelText}</p>}
+            </div>
+          </>
+        )}
       </div>
-      <figcaption>{readout()}</figcaption>
+      <div className="rhythm-times" aria-hidden="true">
+        <span>{formatClock(sitting.start)}</span>
+        {ticks.map(({ at, time }) => <span key={at} style={{ left: percent(at) }}>{formatClock(time)}</span>)}
+        <span>{formatClock(sitting.end)}</span>
+      </div>
     </figure>
   )
 }
