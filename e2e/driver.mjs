@@ -34,12 +34,25 @@ export async function startVite() {
   return server
 }
 
+/** Fails when the promise takes too long, even if it never settles, as with a frozen page. */
+async function within(ms, message, promise) {
+  let timer
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+  })
+  try {
+    return await Promise.race([promise, late])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 export async function waitFor(check, message, timeout = 10_000) {
   const deadline = Date.now() + timeout
   let last
   while (Date.now() < deadline) {
     try {
-      const value = await check()
+      const value = await within(deadline - Date.now(), 'no answer', check())
       if (value) return value
     } catch (error) {
       last = error
@@ -49,15 +62,29 @@ export async function waitFor(check, message, timeout = 10_000) {
   throw new Error(`Timed out: ${message}`, { cause: last })
 }
 
-export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
-  const child = spawn(
+export async function launchApp(dataDir, options) {
+  const child = spawnApp(dataDir)
+  try {
+    return await within(60_000, 'The app did not open in 60 s', connect(child, options))
+  } catch (error) {
+    // Nobody else knows this process: alive, it would keep the test run from ever ending
+    kill(child)
+    throw error
+  }
+}
+
+function spawnApp(dataDir) {
+  return spawn(
     electronPath,
     [root, `--user-data-dir=${dataDir}`, '--remote-debugging-port=0', '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
-      // Another window over the app must not slow its timers
-      '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
+      // Another window over the app must not stop its frames; the app itself keeps its timers on time
+      '--disable-backgrounding-occluded-windows', '--use-fake-device-for-media-stream'],
     { cwd: root, env: { ...process.env, NODE_ENV: 'development' }, stdio: ['ignore', 'pipe', 'pipe'] }
   )
+}
+
+async function connect(child, { width = 1280, height = 720 } = {}) {
   const output = []
   const exited = new Promise((resolve) => child.once('exit', resolve))
   const failsIfClosed = exited.then(() => {
@@ -88,13 +115,24 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   /** Errors and warnings of the page. */
   const problems = []
   let lastId = 0
+  /** Why the page can no longer answer. Chromium never replies to the calls of a page that crashed or closed. */
+  let lost = null
+  const lose = (reason) => {
+    lost ??= reason
+    for (const { method, reject } of calls.values()) reject(new Error(`${lost} during ${method}`))
+    calls.clear()
+  }
+  socket.addEventListener('close', () => lose('The connection to the app closed'))
   socket.addEventListener('message', ({ data }) => {
     const { id, method, params, result, error } = JSON.parse(data)
     if (id) {
+      if (!calls.has(id)) return
       const { resolve, reject } = calls.get(id)
       calls.delete(id)
       if (error) reject(new Error(error.message))
       else resolve(result)
+    } else if (method === 'Inspector.targetCrashed') {
+      lose('The page crashed')
     } else if (method === 'Runtime.exceptionThrown') {
       problems.push(params.exceptionDetails.exception?.description ?? params.exceptionDetails.text)
     } else if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type)) {
@@ -103,8 +141,9 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
   })
   const send = (method, params = {}) =>
     new Promise((resolve, reject) => {
+      if (lost) return reject(new Error(`${lost} before ${method}`))
       const id = ++lastId
-      calls.set(id, { resolve, reject })
+      calls.set(id, { method, resolve, reject })
       socket.send(JSON.stringify({ id, method, params }))
     })
 
@@ -119,6 +158,7 @@ export async function launchApp(dataDir, { width = 1280, height = 720 } = {}) {
     return result.value
   }
 
+  await send('Inspector.enable')
   await send('Runtime.enable')
   await send('Page.enable')
   await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
