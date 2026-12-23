@@ -1,105 +1,68 @@
-'use client';
-
-import { motion, AnimatePresence } from 'motion/react';
-import React, { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import type { ReactNode } from 'react';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
-  icon: React.ReactNode;
+  id: string;
+  icon: ReactNode;
   label: string;
+  description: string;
   onClick: () => void;
 };
 
 type KeeperConsoleProps = {
   items: ConsoleItemData[];
-  isMain?: boolean;
+  /** null no menu principal; nos módulos, o console vira uma barra de ícones. */
+  activeId: string | null;
 };
 
-export default function KeeperConsole({ items, isMain = true }: KeeperConsoleProps) {
+export default function KeeperConsole({ items, activeId }: KeeperConsoleProps) {
+  const reduceMotion = useReducedMotion();
+  const isMain = activeId === null;
+  const transition = reduceMotion
+    ? { duration: 0 }
+    : ({ type: 'spring', stiffness: 260, damping: 30 } as const);
+
   return (
-    <motion.div
+    <motion.nav
       layout
-      className="console-outer"
-      initial={false}
-      animate={{
-        scale: isMain ? 1 : 0.85,
-        y: isMain ? 0 : 15,
-      }}
-      style={{ transformOrigin: 'bottom center' }}
-      transition={{ type: 'spring', stiffness: 200, damping: 25 }}
+      transition={transition}
+      className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`}
+      style={{ borderRadius: 6 }}
+      aria-label="Console do Guardião"
     >
-      <motion.div layout className="console-panel" role="toolbar" aria-label="Console do Guardião">
-        <AnimatePresence mode="popLayout">
-          {items.map((item) => (
-            <ConsoleButton key={item.label} item={item} isMain={isMain} />
-          ))}
-        </AnimatePresence>
-      </motion.div>
-    </motion.div>
+      {items.map((item) => (
+        <motion.button
+          key={item.id}
+          layout="position"
+          transition={transition}
+          type="button"
+          className="console-item"
+          onClick={item.onClick}
+          aria-label={isMain ? undefined : item.label}
+          aria-current={item.id === activeId ? 'page' : undefined}
+        >
+          <span className="console-icon" aria-hidden="true">{item.icon}</span>
+          {isMain ? (
+            <span className="console-text">
+              <span className="console-label">{item.label}</span>
+              <span className="console-description">{item.description}</span>
+            </span>
+          ) : (
+            <span className="console-tooltip" aria-hidden="true">{item.label}</span>
+          )}
+          <PluckedString />
+        </motion.button>
+      ))}
+    </motion.nav>
   );
 }
 
-function ConsoleButton({ item, isMain }: { item: ConsoleItemData, isMain: boolean }) {
-  const [isHovered, setIsHovered] = useState(false);
-
+/** Corda sob cada opção: vibra quando a opção recebe o cursor ou o foco. */
+function PluckedString() {
   return (
-    <motion.button
-      layout="position"
-      className={`console-item ${isMain ? 'main-mode' : ''}`}
-      onClick={item.onClick}
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      onFocus={() => setIsHovered(true)}
-      onBlur={() => setIsHovered(false)}
-      whileHover={{
-        y: -4,
-        scale: 1.05,
-        borderColor: '#7a8b5e', 
-        color: '#b2c28e',
-        boxShadow: '0 8px 15px rgba(0,0,0,0.8), inset 0 0 15px rgba(122, 139, 94, 0.4)',
-      }}
-      whileTap={{
-        y: 2,
-        scale: 0.95,
-        boxShadow: '0 1px 2px rgba(0,0,0,0.9), inset 0 4px 8px rgba(0,0,0,0.8)',
-      }}
-      transition={{ type: 'spring', stiffness: 300, damping: 20 }}
-    >
-      <motion.div layout="position" className="console-icon">
-        {item.icon}
-      </motion.div>
-
-      {/* Label Interno (Aparece apenas quando é o Menu Principal) */}
-      <AnimatePresence mode="wait">
-        {isMain && (
-          <motion.div 
-            layout="position"
-            initial={{ opacity: 0, width: 0 }} 
-            animate={{ opacity: 1, width: 'auto' }} 
-            exit={{ opacity: 0, width: 0 }} 
-            className="console-label-inline"
-          >
-            {item.label}
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Tooltip Hover Estilo Máquina de Escrever (Apenas Modo Sessão) */}
-      {!isMain && (
-        <AnimatePresence>
-          {isHovered && (
-            <motion.div
-              className="console-label-container"
-              initial={{ opacity: 0, y: 0, x: "-50%", rotate: -2 }}
-              animate={{ opacity: 1, y: 0, x: "-50%", rotate: 0 }}
-              exit={{ opacity: 0, y: 5, x: "-50%", rotate: 2 }}
-              transition={{ duration: 0.2 }}
-            >
-              <div className="console-label">{item.label}</div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      )}
-    </motion.button>
+    <svg className="console-string" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">
+      <path d="M0 6 C 9 -1, 16 -1, 25 6 S 41 13, 50 6 S 66 -1, 75 6 S 91 13, 100 6" />
+    </svg>
   );
 }
