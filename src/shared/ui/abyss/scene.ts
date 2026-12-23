@@ -33,6 +33,8 @@ const RIPPLE_LIFETIME = 5
 const RIPPLE_SPACING_SECONDS = 0.35
 const RIPPLE_SPACING_DISTANCE = 0.05
 const SKIP_RATE = 9
+/** The scene goes on for a moment while the panel comes in over it. */
+const COVER_SECONDS = 1
 
 /** What every layer draws from. The same object is reused in all frames. */
 export interface SceneFrame {
@@ -88,6 +90,9 @@ export class Scene {
   private introTime = 0
   private introRate: number
   private isIntroDone = false
+  private isAttached = false
+  /** Seconds since something covered the scene; null while it is visible. */
+  private coveredFor: number | null = null
   private framesSeen = 0
   private lastRipple = { x: 0, y: 0, time: 0 }
   private fpsWindow = { frames: 0, elapsed: 0 }
@@ -108,8 +113,10 @@ export class Scene {
     this.fpsWindow = { frames: 0, elapsed: 0 }
     window.addEventListener('pointermove', this.handlePointerMove)
     document.documentElement.addEventListener('pointerleave', this.handlePointerLeave)
-    this.loop.start()
+    this.isAttached = true
+    if (!this.isResting()) this.loop.start()
     return () => {
+      this.isAttached = false
       this.loop.stop()
       window.removeEventListener('pointermove', this.handlePointerMove)
       document.documentElement.removeEventListener('pointerleave', this.handlePointerLeave)
@@ -121,6 +128,20 @@ export class Scene {
     this.listeners.add(listener)
     listener(this.frame)
     return () => this.listeners.delete(listener)
+  }
+
+  /** Stops drawing while the scene is covered, to leave the GPU and the CPU free. */
+  setCovered(isCovered: boolean): void {
+    if (isCovered) {
+      this.coveredFor ??= 0
+      return
+    }
+    this.coveredFor = null
+    if (this.isAttached) this.loop.start()
+  }
+
+  private isResting(): boolean {
+    return this.isIntroDone && this.coveredFor !== null && this.coveredFor >= COVER_SECONDS
   }
 
   setMood(mood: Mood): void {
@@ -175,6 +196,9 @@ export class Scene {
     frame.flow += dt * frame.palette.pace * (1 + 7 * frame.intro.turbulence)
     this.emit()
     if (this.introTime >= INTRO_SECONDS) this.finishIntro()
+
+    if (this.coveredFor !== null) this.coveredFor += dt
+    if (this.isResting()) this.loop.stop()
   }
 
   private stepPalette(dt: number): void {

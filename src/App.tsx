@@ -43,6 +43,7 @@ function App() {
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
   const closeInvestigation = () => useInvestigationStore.getState().setActive(null);
+  const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isAnythingPlaying = usePlayingIds().size > 0;
@@ -101,12 +102,13 @@ function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      // Com um modal aberto, Esc fecha só o modal
-      if (e.key === 'Escape' && !document.querySelector('dialog[open]')) setActiveModule(null);
+      // Com um modal aberto, Esc fecha só o modal. Durante o jogo, sair é só pelos botões
+      if (e.key !== 'Escape' || isInInvestigation || document.querySelector('dialog[open]')) return;
+      setActiveModule(null);
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+  }, [isInInvestigation]);
 
   const consoleItems = [
     {
@@ -144,16 +146,19 @@ function App() {
     scene.setMood(MOODS[activeModule ?? ''] ?? 'calm');
   }, [scene, activeModule]);
 
+  // Os módulos cobrem o fundo, então ele para e deixa a GPU livre. Configurações mede os quadros dele
+  const isSceneCovered = activeModule !== null && activeModule !== 'settings';
+  useEffect(() => scene.setCovered(isSceneCovered), [scene, isSceneCovered]);
+
   return (
     <MotionConfig reducedMotion={isReduced ? 'always' : 'never'}>
     <div
       className="app"
-      onClick={() => setActiveModule(null)} 
       // Sem isto, soltar um arquivo fora da biblioteca troca a página do app pelo arquivo
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => e.preventDefault()}
     >
-      <Abyss scene={scene} onEngineChange={setEngine} />
+      <Abyss scene={scene} isCovered={isSceneCovered} onEngineChange={setEngine} />
       <div className={`app-dim ${isMainMenu ? '' : 'is-on'}`} />
 
       {/* --- LOGO TENEBRISONA (MENU PRINCIPAL) --- */}
@@ -183,12 +188,14 @@ function App() {
             initial={{ opacity: 0, y: 28, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: isReduced ? 0 : 0.45, delay: isReduced ? 0 : 0.18, ease: [0.2, 0.7, 0.2, 1] } }}
             exit={{ opacity: 0, y: 20, scale: 0.98, transition: { duration: isReduced ? 0 : 0.25, ease: 'easeIn' } }}
-            onClick={(e) => e.stopPropagation()} 
           >
             <div className="module-panel">
+              <nav className="module-bar" aria-label="Navegação do módulo">
+                {isInInvestigation && <button onClick={closeInvestigation}>← Investigações</button>}
+                <button className="module-exit" onClick={() => setActiveModule(null)}>Menu principal</button>
+              </nav>
               {activeModule === 'investigations' && (activeInvestigation ? (
                 <>
-                  <button onClick={closeInvestigation}>← Investigações</button>
                   <h2>{activeInvestigation.title}</h2>
                   <Soundboard />
                 </>
@@ -208,10 +215,7 @@ function App() {
       {isAnythingPlaying && (
         <button
           className="stop-all"
-          onClick={(e) => {
-            e.stopPropagation();
-            AssetPlayer.stopAll();
-          }}
+          onClick={() => AssetPlayer.stopAll()}
         >
           ■ Parar tudo
         </button>
@@ -223,7 +227,7 @@ function App() {
         className={`app-console ${isMainMenu ? 'is-home' : 'is-module'}`}
         inert={isIntroPlaying}
       >
-        <div onClick={(e) => e.stopPropagation()}>
+        <div>
           <KeeperConsole
             items={consoleItems}
             activeId={activeModule}
