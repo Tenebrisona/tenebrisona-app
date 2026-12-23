@@ -20,7 +20,8 @@ export default function SanityRail() {
   const investigators = useInvestigatorsStore((s) => s.investigators)
   const [chosenId, setChosenId] = useState<number | null>(null)
   const playing = investigators.filter(isInPlay)
-  const chosen = playing.find(({ id }) => id === chosenId) ?? playing[0]
+  // Whoever is chosen stays, even out of play: the next click must not take Sanity from somebody else
+  const chosen = investigators.find(({ id }) => id === chosenId) ?? playing[0]
   const worst = worstOff(investigators)
 
   if (investigators.length === 0) {
@@ -64,20 +65,22 @@ export default function SanityRail() {
           )
         })}
       </ul>
-      {chosen && <LossPad key={chosen.id} investigator={chosen} />}
+      {chosen && <LossPad key={chosen.id} investigator={chosen} onChange={() => setChosenId(chosen.id)} />}
     </section>
   )
 }
 
-function LossPad({ investigator }: { investigator: Investigator }) {
+function LossPad({ investigator, onChange }: { investigator: Investigator; onChange: () => void }) {
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
   const [text, setText] = useState('')
   const pad = useRef<HTMLDivElement>(null)
   const { id, character_name: name, mind } = investigator
-  const canLose = canLoseSanity(mind)
+  const isPlaying = isInPlay(investigator)
+  const canLose = isPlaying && canLoseSanity(mind)
   const points = /^\d{1,2}$/.test(text) ? Number(text) : 0
 
   const change = (type: 'sanity_lost' | 'sanity_gained', amount: number) => {
+    onChange()
     dispatch(id, { type, amount })
     setText('')
     // The button may be off now, and would take the focus with it. Whoever is typing stays in the field
@@ -92,7 +95,9 @@ function LossPad({ investigator }: { investigator: Investigator }) {
   return (
     <div ref={pad} className="loss-pad" role="group" aria-label={`Perda de Sanidade de ${name}`} tabIndex={-1}>
       <p className="loss-title" title={name}>
-        {canLose ? <><strong>{name}</strong> perde</> : 'Não perde Sanidade agora'}
+        {canLose && <><strong>{name}</strong> perde</>}
+        {!canLose && isPlaying && 'Não perde Sanidade agora'}
+        {!isPlaying && <>Fora de jogo: <strong>{name}</strong></>}
       </p>
       <div className="loss-grid">
         {QUICK_LOSSES.map((amount) => (
@@ -120,7 +125,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
           onChange={(e) => setText(e.target.value.trim())}
         />
         <button type="submit" disabled={!canLose || points === 0}>Perder</button>
-        <button type="button" disabled={points === 0} onClick={() => change('sanity_gained', points)}>Ganhar</button>
+        <button type="button" disabled={!isPlaying || points === 0} onClick={() => change('sanity_gained', points)}>Ganhar</button>
       </form>
       <BoutControls investigator={investigator} mode="live" />
     </div>

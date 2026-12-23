@@ -20,6 +20,14 @@ type SessionHeaderProps = {
   onVolumeSaved: (isSaved: boolean) => void
 }
 
+/** A signal leaves with its state, and the focus goes to the open tab. */
+function turnOff(toggle: () => void) {
+  toggle()
+  setTimeout(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>('.session-tabs [aria-selected="true"]')?.focus()
+  })
+}
+
 /**
  * SessionHeader — the way out and everything that changes the sound of the
  * table. Ao Vivo has one row, whose parts never move; Preparo has room for the
@@ -54,7 +62,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         {!isLive && (
           <div className="session-signals">
             {isVacuum && (
-              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" onClick={toggleVacuum}>
+              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" onClick={() => turnOff(toggleVacuum)}>
                 <PiSpeakerSlashFill aria-hidden="true" />Vácuo ativo
               </button>
             )}
@@ -64,7 +72,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
               </button>
             )}
             {isMicOpen && (
-              <button type="button" className="signal-mic" title="Fechar o microfone" onClick={toggleMicrophone}>
+              <button type="button" className="signal-mic" title="Fechar o microfone" onClick={() => turnOff(toggleMicrophone)}>
                 <PiMicrophoneFill aria-hidden="true" />Microfone aberto
               </button>
             )}

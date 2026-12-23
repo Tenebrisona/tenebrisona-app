@@ -114,6 +114,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const loops = (['music', 'ambience'] as const)
     .map((type) => ({ type, group: assets.filter((asset) => asset.type === type) }))
     .filter(({ group }) => group.length > 0)
+  const loopsOn = loops.flatMap(({ group }) => group).filter(({ id }) => playingIds.has(id)).length
   const deck = chosenDeck ?? (hasScenes ? 'scenes' : hasPlaylists ? 'playlists' : 'loops')
 
   const problems: Notice[] = [
@@ -163,7 +164,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
         <>
           <DeckTabs
             open={deck}
-            playingLoops={loops.flatMap(({ group }) => group).filter(({ id }) => playingIds.has(id)).length}
+            playingLoops={loopsOn}
             onOpen={setChosenDeck}
           />
           <div className="live-decks" data-open={deck}>
@@ -180,19 +181,23 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
         </>
       )}
       <div className="soundboard-effects">
-        {filters.length > 0 && (
-          <select
-            className="soundboard-filter"
-            aria-label="Filtrar efeitos por tag"
-            data-hotkeys=""
-            value={filter}
-            onChange={(e) => setSelected(e.target.value as TagFilter)}
-          >
-            {filters.map(({ value, label }) => (
-              <option key={value} value={value}>{label} ({filterByTag(oneShots, value).length})</option>
-            ))}
-          </select>
-        )}
+        <div className="soundboard-bar">
+          {filters.length > 0 && (
+            <select
+              className="soundboard-filter"
+              aria-label="Filtrar efeitos por tag"
+              data-hotkeys=""
+              value={filter}
+              onChange={(e) => setSelected(e.target.value as TagFilter)}
+            >
+              {filters.map(({ value, label }) => (
+                <option key={value} value={value}>{label} ({filterByTag(oneShots, value).length})</option>
+              ))}
+            </select>
+          )}
+          {/* In a wide window the loops scroll, and one that plays may be out of sight */}
+          {isLive && <p className="loops-on">{loopsOn > 0 && <><PiPlayFill aria-hidden="true" />{loopsOn} {loopsOn === 1 ? 'loop tocando' : 'loops tocando'}</>}</p>}
+        </div>
         <section className="soundboard-grid" aria-label="Efeitos">
           {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum efeito. Importe no Liber Azathoth.</p>}
           {visible.map((asset, i) => (
