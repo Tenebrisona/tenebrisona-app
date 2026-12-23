@@ -1,5 +1,5 @@
 import { Renderer, Program, Mesh, Triangle } from 'ogl';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import './balatro.css';
 
@@ -139,6 +139,8 @@ export default function Balatro({
   isPaused = false
 }: BalatroProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  // Muda quando o contexto WebGL volta, para montar o fundo de novo
+  const [contextVersion, setContextVersion] = useState(0);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -203,6 +205,19 @@ export default function Balatro({
       renderer.render({ scene: mesh });
     }
     container.appendChild(gl.canvas);
+
+    // Sem contexto, o Chromium pinta o canvas de branco por cima da cor de fundo
+    function handleContextLost(e: Event) {
+      e.preventDefault(); // Permite que o contexto seja restaurado
+      cancelAnimationFrame(animationFrameId);
+      gl.canvas.style.visibility = 'hidden';
+    }
+    function handleContextRestored() {
+      setContextVersion((version) => version + 1);
+    }
+    gl.canvas.addEventListener('webglcontextlost', handleContextLost);
+    gl.canvas.addEventListener('webglcontextrestored', handleContextRestored);
+
     if (isPaused) {
       renderer.render({ scene: mesh });
     } else {
@@ -222,6 +237,8 @@ export default function Balatro({
       cancelAnimationFrame(animationFrameId);
       window.removeEventListener('resize', resize);
       container.removeEventListener('mousemove', handleMouseMove);
+      gl.canvas.removeEventListener('webglcontextlost', handleContextLost);
+      gl.canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       container.removeChild(gl.canvas);
       gl.getExtension('WEBGL_lose_context')?.loseContext();
     };
@@ -239,7 +256,8 @@ export default function Balatro({
     spinEase,
     isRotate,
     mouseInteraction,
-    isPaused
+    isPaused,
+    contextVersion
   ]);
 
   return <div ref={containerRef} className="balatro-container" />;
