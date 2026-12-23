@@ -19,6 +19,7 @@ export const SESSION_SHORTCUTS = {
   /** F9 and up belong to the window and to the system. */
   scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8'], action: 'Iniciar ou cancelar uma das oito primeiras cenas, no Ao Vivo' },
   cancelScene: { keys: ['Esc'], action: 'Cancelar a cena em curso, no Ao Vivo' },
+  undoLoss: { keys: ['Ctrl+Z'], action: 'Desfazer a última perda de Sanidade, no Ao Vivo e na aba Investigadores' },
   nextTrack: { keys: ['N'], action: 'Próxima faixa da playlist, no Ao Vivo' }
 } as const satisfies Record<string, Shortcut>
 
@@ -31,7 +32,7 @@ export function keyLabel(key: string, mode: ShortcutMode): string | undefined {
   return mode === 'alt' ? `Alt+${key}` : undefined
 }
 
-type Pressed = Pick<KeyboardEvent, 'key' | 'altKey' | 'ctrlKey' | 'metaKey' | 'getModifierState'>
+type Pressed = Pick<KeyboardEvent, 'key' | 'altKey' | 'shiftKey' | 'ctrlKey' | 'metaKey' | 'getModifierState'>
 
 /**
  * Whether this press, with its modifiers, is a shortcut in this mode. AltGr comes
@@ -44,4 +45,9 @@ export function isShortcutPress(event: Pressed, mode: ShortcutMode, altOptional 
   if (mode === 'off') return false
   if (mode === 'on') return !event.altKey
   return event.altKey || altOptional
+}
+
+/** Ctrl and a key, and nothing else: with Shift it usually means redo. It is the same in every mode. */
+export function isCtrlPress(event: Pressed): boolean {
+  return event.ctrlKey && !event.altKey && !event.shiftKey && !event.metaKey && !event.getModifierState('AltGraph')
 }

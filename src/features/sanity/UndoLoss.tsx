@@ -17,7 +17,8 @@ export default function UndoLoss({ mode }: { mode: SessionMode }) {
   const lastUndone = useInvestigatorsStore((s) => s.lastUndone)
   const investigators = useInvestigatorsStore((s) => s.investigators)
   const undo = useInvestigatorsStore((s) => s.undoLastLoss)
-  useHotkeys({ 'ctrl+z': undo })
+  // Not a single key, so the choice about those does not apply
+  useHotkeys({ 'ctrl+z': undo }, 'on')
 
   const nameOf = (id?: number) => investigators.find((i) => i.id === id)?.character_name
   const name = nameOf(loss?.investigatorId)
@@ -31,7 +32,8 @@ export default function UndoLoss({ mode }: { mode: SessionMode }) {
         type="button"
         aria-label={label}
         aria-disabled={!loss}
-        title={label}
+        aria-keyshortcuts="Control+Z"
+        title={`${label} (Ctrl+Z)`}
         // Each click undoes another loss: a double click would take one more than was seen
         onClick={(e) => {
           if (e.detail <= 1) undo()

@@ -9,7 +9,7 @@ export interface ShortcutGroup {
   items: Shortcut[]
 }
 
-const { cancelScene, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, vacuum } = SESSION_SHORTCUTS
+const { cancelScene, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, undoLoss, vacuum } = SESSION_SHORTCUTS
 
 /** Without the keys that the mode turned off, and without the line that lost all of them. */
 function inMode({ keys, action }: Shortcut, mode: ShortcutMode): Shortcut[] {
@@ -36,6 +36,7 @@ export function shortcutGroups(mode: ShortcutMode): ShortcutGroup[] {
         ...[level1, level2, level3, vacuum, push].flatMap((item) => inMode(item, mode)),
         ...[pushSuccess, pushFail].flatMap((item) => inMode(item, answerMode)),
         ...asRange(effects, mode),
+        undoLoss,
         { keys: ['Setas'], action: 'Esquerda e direita trocam a aba em foco no Preparo' }
       ]
     },

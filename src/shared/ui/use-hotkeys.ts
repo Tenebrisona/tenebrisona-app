@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef } from 'react'
-import { isShortcutPress } from '../shortcuts'
+import { isCtrlPress, isShortcutPress } from '../shortcuts'
 import type { ShortcutMode } from '../types/settings.types'
 
 export type Hotkeys = Record<string, () => void>
@@ -7,11 +7,11 @@ export type Hotkeys = Record<string, () => void>
 /**
  * Single-key shortcuts, by lowercase `event.key`, as `mode` asks for them. They
  * rest while a modal is open or text is being typed, and ignore a key that is
- * held down.
+ * held down. `ctrl+` before the key asks for Ctrl, in every mode.
  *
  * A field with `data-hotkeys` lets them through, because in Ao Vivo the focus
  * must not silence the keys: a select only keeps the keys that move in it, and
- * an input only keeps the digits.
+ * an input only keeps the digits. Ctrl always belongs to the text of a field.
  */
 export function useHotkeys(hotkeys: Hotkeys, mode: ShortcutMode, { altOptional = false } = {}): void {
   const current = useRef({ hotkeys, mode, altOptional })
@@ -27,9 +27,11 @@ export function useHotkeys(hotkeys: Hotkeys, mode: ShortcutMode, { altOptional =
     const onKeyDown = (event: KeyboardEvent) => {
       keepMenuClosed(event)
       const { hotkeys, mode, altOptional } = current.current
-      if (event.repeat || event.defaultPrevented || !isShortcutPress(event, mode, altOptional)) return
+      const isCtrl = isCtrlPress(event)
+      if (event.repeat || event.defaultPrevented || (!isCtrl && !isShortcutPress(event, mode, altOptional))) return
       if (isTyping(event) || document.querySelector('dialog[open]')) return
-      const action = hotkeys[event.key.toLowerCase()]
+      const key = event.key.toLowerCase()
+      const action = hotkeys[isCtrl ? `ctrl+${key}` : key]
       if (!action) return
       event.preventDefault()
       action()
@@ -72,10 +74,10 @@ export function useHeldKey(key: string, mode: ShortcutMode, onPress: () => void)
   return useCallback(() => isHeld.current, [])
 }
 
-function isTyping({ target, key }: KeyboardEvent): boolean {
+function isTyping({ target, key, ctrlKey }: KeyboardEvent): boolean {
   if (target instanceof HTMLSelectElement) return !('hotkeys' in target.dataset)
   if (target instanceof HTMLInputElement) {
-    if ('hotkeys' in target.dataset) return /^\d$/.test(key)
+    if ('hotkeys' in target.dataset) return ctrlKey || /^\d$/.test(key)
     return target.type !== 'range' && target.type !== 'radio' && target.type !== 'checkbox'
   }
   return target instanceof HTMLTextAreaElement
