@@ -1,72 +1,437 @@
+/* The title and the tools stay in place; only the list scrolls */
 .feature-library {
-  min-height: 100%;
+  height: 100%;
+}
+
+/* Beside the button that goes back to the menu, which floats */
+.feature-library > header {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-4);
+  height: 3.5rem;
+  white-space: nowrap;
+}
+
+.library-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  height: calc(100% - 3.5rem);
+}
+
+.library-body > * {
+  flex: none;
 }
 
 .library-import {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 1rem 2rem;
-  padding: 1rem;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   border: 1px dashed var(--line-control);
+  border-radius: var(--radius);
 }
 
-.library-import .library-hint {
-  flex-basis: 100%;
+.library-import .hint {
+  flex: 1 1 14rem;
+  font-size: var(--text-s);
+}
+
+.library-import .hint span {
+  display: inline-block;
+}
+
+/* A file input cannot be drawn as a button, so its label is */
+.library-file {
+  position: relative;
+  display: inline-flex;
+  box-sizing: border-box;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  line-height: 1.25;
+  cursor: pointer;
+  transition: border-color var(--time-fast) ease-out;
+}
+
+.library-file input {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+}
+
+.library-file:hover:not(:has(:disabled)) {
+  border-color: var(--color-brass);
+  color: var(--color-bone-bright);
+}
+
+.library-file:has(:focus-visible) {
+  outline: 2px solid var(--color-lamp);
+  outline-offset: 2px;
+}
+
+.library-file:has(:disabled) {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.library-notices {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.library-notices:empty {
+  position: absolute;
+}
+
+.library-notice {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-1);
+}
+
+.library-notice p {
+  flex: 1;
+  min-width: 0;
   margin: 0;
 }
 
-
-.library-notice {
-  padding: 0.6rem 0.8rem;
-  border: 1px solid var(--color-brass-dim);
+.library-notice button {
+  flex: none;
 }
 
-.library-list {
-  margin: 1rem 0 0;
+.library-notice p button {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.library-filters {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.library-search {
+  position: relative;
+  flex: 1;
+  min-width: 9rem;
+}
+
+.library-search > svg {
+  position: absolute;
+  top: calc(50% - 0.5em);
+  left: var(--space-3);
+  color: var(--color-bone-dim);
+  pointer-events: none;
+}
+
+.library-search input {
+  width: 100%;
+  padding-inline: 2.25rem 2.5rem;
+}
+
+.library-search input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.library-search button {
+  position: absolute;
+  top: 0;
+  right: 0;
+  font-size: 1rem;
+}
+
+.library-filters .segments button {
+  padding-inline: var(--space-3);
+}
+
+.library-tag-filter {
+  width: 9.5rem;
+  padding-inline: var(--space-3);
+}
+
+.library-matched {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.library-body > .library-list {
+  flex: 1 1 0;
+  min-height: 9rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-top: 1px solid var(--line);
+  list-style: none;
+  scrollbar-color: var(--color-brass-dim) transparent;
+}
+
+.library-body > .library-list[hidden] {
+  display: none;
+}
+
+/* The same fixed columns in every row, so the eye goes straight down */
+.library-list > li {
+  --facts: 5rem 8rem minmax(0, 11.5rem);
+
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 9.5rem auto;
+  align-items: center;
+  gap: 2px var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-bottom: 1px solid var(--line-soft);
+  /* With hundreds of sounds, only the rows in view are laid out */
+  content-visibility: auto;
+  contain-intrinsic-height: auto 3.5rem;
+}
+
+.library-list > li:hover {
+  background: var(--surface-raised);
+}
+
+.library-list > li.is-found {
+  background: var(--surface-selected);
+  box-shadow: inset 0 0 0 1px var(--color-brass);
+}
+
+.library-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.library-title > span:first-child {
+  min-width: 0;
+  color: var(--color-bone-bright);
+  overflow-wrap: anywhere;
+}
+
+.library-facts {
+  display: grid;
+  grid-row: 2;
+  grid-template-columns: var(--facts);
+  align-items: center;
+  gap: 0 var(--space-2);
+}
+
+.library-facts > .badge {
+  justify-self: start;
+}
+
+.library-bpm,
+.library-key,
+.library-wide-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.library-bpm {
+  justify-content: flex-end;
+}
+
+.library-key {
+  grid-column: 3;
+}
+
+.library-wide-cell {
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.library-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(5rem, 160px) auto auto;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.5rem 0;
-  border-bottom: 1px solid var(--line-soft);
+/* The whole height is clickable without making the row taller */
+.library-facts button {
+  margin-block: calc(var(--space-2) * -1);
 }
 
-.library-title {
-  display: grid;
-  overflow-wrap: anywhere;
+.library-wide-cell button {
+  padding-inline: var(--space-2);
+  color: var(--color-bone);
 }
 
-.library-list input[type='range'] {
-  width: 100%;
+.library-key button {
+  padding: 0;
+}
+
+.library-key button .badge {
+  border-color: var(--line-control);
+}
+
+.library-key button:hover .badge {
+  border-color: var(--color-brass);
+}
+
+.library-tag {
   min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.library-meta,
-.library-hint {
-  color: var(--color-bone-dim);
-  font-size: 0.8125rem;
+.library-list .volume-slider,
+.library-row-actions {
+  grid-row: 1 / span 2;
 }
 
-.library-analysis {
+.library-list .volume-slider {
+  gap: var(--space-2);
+}
+
+.library-list .volume-slider input {
+  min-height: 2.5rem;
+}
+
+.library-row-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.6rem;
 }
 
-.library-analysis span:empty {
+/* Only the icons fit in a small window; the names stay for screen readers */
+.library-row-actions button {
+  min-width: 2.5rem;
+  padding: 0;
+}
+
+.library-row-actions span {
   display: none;
 }
 
-.library-analysis button {
-  padding: 0.1rem 0.5rem;
-  font-size: 0.8125rem;
+/* One in every row: the warning color waits for the pointer or the focus */
+.library-row-actions button.is-danger:not(:hover, :focus-visible) {
+  color: var(--color-bone-dim);
+}
+
+@media (min-width: 60rem) {
+  .library-list > li {
+    grid-template-columns: minmax(0, 1fr) var(--facts) 10rem auto;
+  }
+
+  .library-facts {
+    grid-row: 1;
+    grid-column: 2 / span 3;
+    grid-template-columns: subgrid;
+    gap: 0 var(--space-3);
+  }
+
+  .library-title {
+    grid-area: 1 / 1;
+  }
+
+  .library-list .volume-slider {
+    grid-area: 1 / 5;
+  }
+
+  .library-row-actions {
+    grid-area: 1 / 6;
+  }
+
+  .library-row-actions button {
+    padding-inline: var(--space-2);
+  }
+
+  .library-row-actions span {
+    display: inline;
+  }
+
+  .library-tag-filter {
+    width: 13rem;
+  }
+}
+
+/* Under the smallest window, which is what a large zoom gives: one column, and the panel scrolls */
+@media (max-width: 45rem) {
+  .feature-library,
+  .library-body,
+  .feature-library > header {
+    height: auto;
+  }
+
+  .feature-library > header {
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
+    margin-bottom: var(--space-3);
+    white-space: normal;
+  }
+
+  .feature-library h2 {
+    font-size: var(--text-xl);
+  }
+
+  .library-filters,
+  .library-filters .segments {
+    flex-wrap: wrap;
+  }
+
+  .library-body > .library-list {
+    flex: none;
+    overflow: visible;
+  }
+
+  .library-list > li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .library-title,
+  .library-facts {
+    grid-column: 1 / -1;
+  }
+
+  .library-facts {
+    grid-template-columns: repeat(3, auto);
+    justify-content: start;
+  }
+
+  .library-list .volume-slider,
+  .library-row-actions {
+    grid-row: 3;
+  }
+}
+
+/* Covers exactly what accepts the files, and lets the drag through */
+.library-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-2);
+  border: 2px dashed var(--color-lamp);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--color-leather) 92%, transparent);
+  color: var(--color-bone-bright);
+  font-size: var(--text-xl);
+  text-align: center;
+  pointer-events: none;
+}
+
+.library-drop svg {
+  color: var(--color-lamp);
+  font-size: 2.5rem;
+}
+
+.library-drop p {
+  margin: 0;
+}
+
+.library-drop .hint {
+  font-size: var(--text-m);
 }
 
 /* Editor */
@@ -81,12 +446,12 @@
 .library-editor,
 .library-cut {
   display: grid;
-  gap: 0.75rem;
+  gap: var(--space-3);
   min-width: 0;
 }
 
 .library-editor {
-  gap: 1.25rem;
+  gap: var(--space-4);
 }
 
 .library-editor p {
@@ -119,7 +484,7 @@
 }
 
 .library-dim {
-  background: rgba(6, 12, 13, 0.75);
+  background: color-mix(in srgb, var(--color-ink) 75%, transparent);
 }
 
 .library-playhead {
@@ -131,9 +496,9 @@
 /* Start is grabbed at the top and end at the bottom, so both stay reachable when close. */
 .library-handle {
   position: absolute;
-  width: 1.25rem;
+  width: 2.75rem;
   height: 50%;
-  margin-left: -0.625rem;
+  margin-left: -1.375rem;
   cursor: ew-resize;
 }
 
@@ -167,7 +532,7 @@
 /* The grip */
 .library-handle::after {
   position: absolute;
-  left: 0.125rem;
+  left: calc(50% - 0.5rem);
   width: 1rem;
   height: 1.25rem;
   border-radius: var(--radius-s);
@@ -189,24 +554,30 @@
 .library-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
 }
 
 .library-times {
   align-items: end;
 }
 
-.library-field {
-  display: grid;
-  gap: 0.4rem;
-  min-width: 0;
+.library-times .hint {
+  line-height: 2.5rem;
+}
+
+.library-transport {
+  gap: var(--space-2);
+}
+
+.library-transport button {
+  padding-inline: var(--space-3);
 }
 
 .library-harmony {
   display: flex;
   flex-wrap: wrap;
   align-items: end;
-  gap: 0.5rem 0.75rem;
+  gap: var(--space-2) var(--space-3);
 }
 
 .library-harmony p {
@@ -218,7 +589,7 @@
 }
 
 .library-harmony input[type='text'] {
-  width: 7rem;
+  width: 6rem;
 }
 
 .library-field-error {
@@ -234,30 +605,52 @@
 .library-chips li {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
-  padding-left: 0.6rem;
-  border: 1px solid var(--color-brass-dim);
+  gap: var(--space-1);
+  padding-left: var(--space-2);
+  border: 1px solid var(--line);
   border-radius: var(--radius-s);
   overflow-wrap: anywhere;
 }
 
-.library-editor .library-chips button {
-  border-color: transparent;
-  padding: 0.25rem 0.6rem;
-  background: none;
+.library-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
 }
 
-.library-editor .library-chips button:hover {
-  border-color: var(--color-brass-dim);
+.library-details > p {
+  grid-column: 1 / -1;
 }
 
-.library-editor .library-suggestions button {
-  padding: 0.3rem 0.6rem;
+/* Saving and leaving stay in reach while the rest scrolls */
+.library-footer {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 1;
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 -1.5rem -1.5rem;
+  padding: var(--space-3) 1.5rem;
+  border-top: 1px solid var(--line-soft);
+  background: var(--color-leather);
 }
 
-.library-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 0.75rem;
+.library-footer .actions {
+  align-items: center;
+}
+
+.library-footer .actions p {
+  flex: 1 1 14rem;
+}
+
+/* In a small window the wave gives its height to the fields */
+@media (max-height: 40rem) {
+  .library-track {
+    height: 4rem;
+  }
+}
+
+:root[data-motion='reduced'] .library-file {
+  transition: none;
 }

@@ -16,7 +16,7 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
 
   return (
     <div className="library-harmony">
-      <div className="library-field">
+      <div className="field">
         <label htmlFor={`${id}-bpm`}>BPM</label>
         <input
           id={`${id}-bpm`}
@@ -30,7 +30,7 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
           onChange={(e) => onBpm(e.target.value)}
         />
       </div>
-      <div className="library-field">
+      <div className="field">
         <label htmlFor={`${id}-key`}>Tom</label>
         <select id={`${id}-key`} value={musicalKey ?? ''} onChange={(e) => onKey((e.target.value || null) as MusicalKey | null)}>
           <option value="">Sem tom</option>
@@ -39,13 +39,15 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
       </div>
       <button
         type="button"
+        className="is-quiet"
+        aria-label="Limpar BPM e tom"
         disabled={bpm === '' && musicalKey === null}
         onClick={() => {
           onBpm('')
           onKey(null)
         }}
       >
-        Limpar BPM e tom
+        Limpar
       </button>
       {isBpmInvalid && (
         <p id={`${id}-error`} className="library-field-error" role="alert">

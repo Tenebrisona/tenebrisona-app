@@ -1,4 +1,5 @@
 import { useId, useRef } from 'react'
+import { PiPlusBold, PiXBold } from 'react-icons/pi'
 import { hasTag } from '../../shared/tags'
 
 type TagEditorProps = {
@@ -24,15 +25,15 @@ export default function TagEditor({ tags, known, text, error, onText, onAdd, onR
   }
 
   return (
-    <div className="library-field">
+    <div className="field">
       <label htmlFor={id}>Tags</label>
       {tags.length > 0 && (
         <ul className="library-chips">
           {tags.map((tag) => (
             <li key={tag}>
               {tag}
-              <button type="button" aria-label={`Remover a tag ${tag}`} onClick={() => pick(() => onRemove(tag))}>
-                <span aria-hidden="true">×</span>
+              <button type="button" className="is-quiet is-icon" aria-label={`Remover a tag ${tag}`} onClick={() => pick(() => onRemove(tag))}>
+                <PiXBold aria-hidden="true" />
               </button>
             </li>
           ))}
@@ -59,7 +60,8 @@ export default function TagEditor({ tags, known, text, error, onText, onAdd, onR
         <div className="library-suggestions" role="group" aria-label="Tags já usadas">
           {suggestions.map((tag) => (
             <button key={tag} type="button" aria-label={`Adicionar a tag ${tag}`} onClick={() => pick(() => onAdd(tag))}>
-              + {tag}
+              <PiPlusBold aria-hidden="true" />
+              {tag}
             </button>
           ))}
         </div>
