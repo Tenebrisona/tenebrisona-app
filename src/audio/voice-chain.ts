@@ -4,7 +4,7 @@ import type { VoiceParams } from '../shared/types/audio.types'
 const RAMP_SECONDS = 0.03
 const FADE_SECONDS = 0.008
 /** Five times the fade: what is left is below -40 dB. */
-const RELEASE_SECONDS = 0.04
+export const RELEASE_SECONDS = 0.04
 const RUMBLE_HZ = 80
 const OPEN_HZ = 18_000
 const SUBMERGED_HZ = 900
