@@ -19,6 +19,13 @@ before(async () => {
     const { ctx, bus, output } = AudioEngine
     const analyser = new AnalyserNode(ctx, { fftSize: 32768, smoothingTimeConstant: 0 })
     output.connect(analyser)
+    // One meter for each layer, after its volume
+    const { layers } = (await import('/src/audio/MythosScheduler.ts')).MythosScheduler
+    const layerMeters = Object.entries(layers).map(([id, layer]) => {
+      const meter = new AnalyserNode(ctx, { fftSize: 32768 })
+      layer.gain.connect(meter)
+      return [id, meter]
+    })
     const samples = new Float32Array(analyser.fftSize)
     const music = new OscillatorNode(ctx, { frequency: 440 })
     const musicGain = new GainNode(ctx, { gain: 0 })
@@ -49,7 +56,12 @@ before(async () => {
           peak: samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0),
           rms: Math.sqrt(samples.reduce((sum, x) => sum + x * x, 0) / samples.length)
         }
-      }
+      },
+      /** The loudest sample of the last 0.7 s in each layer of the Mythos Meter. */
+      layers: () => Object.fromEntries(layerMeters.map(([id, meter]) => {
+        meter.getFloatTimeDomainData(samples)
+        return [id, samples.reduce((max, x) => Math.max(max, Math.abs(x)), 0)]
+      }))
     }
   })
 })
@@ -72,6 +84,15 @@ async function listen(seconds) {
   }
   return result
 }
+/** The same for each layer, as pairs of name and peak. The industrial hits come every 2.9 s. */
+async function listenToLayers(seconds) {
+  const peaks = {}
+  for (let i = 0; i < seconds * 2; i++) {
+    await sleep(500)
+    for (const [id, peak] of Object.entries(await lab('layers'))) peaks[id] = Math.max(peaks[id] ?? 0, peak)
+  }
+  return Object.entries(peaks)
+}
 async function assertSilent(seconds, limit = 0.001) {
   await sleep(seconds * 1000)
   const { peak } = await listen(1)
@@ -88,7 +109,9 @@ test('each level adds its layer, and the vacuum leaves only a hum', async () => 
   await sleep(2000)
   const encounter = await listen(4)
   assert.ok(drone.peak > 0.05, `drone: ${drone.peak}`)
-  assert.ok(encounter.peak > drone.peak * 1.3, `encounter: ${encounter.peak}, drone: ${drone.peak}`)
+  assert.ok(encounter.peak > 0.05, `encounter: ${encounter.peak}`)
+  const layers = await listenToLayers(4)
+  assert.ok(layers.every(([, peak]) => peak > 0.05), JSON.stringify(layers))
 
   await lab('set', { isVacuum: true })
   await sleep(1500)
@@ -97,13 +120,41 @@ test('each level adds its layer, and the vacuum leaves only a hum', async () => 
   await lab('set', { isVacuum: false })
   await sleep(2500)
   const restored = await listen(4)
-  assert.ok(restored.peak > drone.peak, `restored: ${restored.peak}, drone: ${drone.peak}`)
+  assert.ok(restored.peak > 0.05, `restored: ${restored.peak}`)
 })
 
-test('the tension backs down slowly, but leaving is quick', async () => {
-  await lab('set', { level: 1 })
-  await sleep(4000)
-  assert.ok((await listen(3)).peak > 0.05, 'the echo of the Mythos should still be there')
+/** Which layers belong to each level. The others must give exact silence. */
+const LAYERS = { 1: [], 2: ['drone'], 3: ['drone', 'heartbeat', 'industrial'], vacuum: [] }
+const go = (step) => lab('set', step === 'vacuum' ? { isVacuum: true } : { level: step, isVacuum: false })
+
+test('no sound of a level is left after it, in any order and however fast', async () => {
+  const expectLevel = async (step, path) => {
+    // The echo takes 3 s, and the meters hear the last 0.7 s
+    await sleep(4000)
+    const layers = await listenToLayers(4)
+    const { peak } = await lab('level')
+    console.log(`  ${path}: ${layers.map(([id, level]) => `${id} ${level.toFixed(4)}`).join(', ')}, output ${peak.toFixed(4)}`)
+    for (const [id, level] of layers) {
+      if (LAYERS[step].includes(id)) assert.ok(level > 0.05, `${path}: ${id} is missing (${level})`)
+      else assert.equal(level, 0, `${path}: ${id} is still there`)
+    }
+    if (step === 1) assert.equal(peak, 0, path)
+    if (step === 'vacuum') assert.ok(peak > 0.001 && peak < 0.03, `${path}: hum at ${peak}`)
+  }
+  for (const step of [1, 2, 3, 2, 1, 3, 'vacuum', 1, 2, 1]) {
+    await go(step)
+    await expectLevel(step, `then ${step}`)
+  }
+  for (const path of [[3, 2, 3, 2], [3, 1, 3, 1], [3, 'vacuum', 3, 1], [1, 3, 'vacuum', 2], [2, 1, 2, 3]]) {
+    for (const step of path) {
+      await go(step)
+      await sleep(80)
+    }
+    await expectLevel(path.at(-1), `fast ${path.join(' > ')}`)
+  }
+})
+
+test('leaving is quick', async () => {
   await lab('leave')
   await assertSilent(2)
 })

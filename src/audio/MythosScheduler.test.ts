@@ -35,17 +35,17 @@ describe('layers', () => {
     expect(all.length).toBeGreaterThan(drone.length)
   })
 
-  it('takes 75 seconds to go away, and then stops every source', () => {
+  it('takes 3 seconds to go away, and then stops every source', () => {
     setLevel(3)
     audio.advance(4)
     const drone = audio.playingOn('sfxBus')[0]
     const full = volumeOf(drone)
     setLevel(1)
-    audio.advance(37.5)
-    expect(volumeOf(drone)).toBeCloseTo(full / 2, 2)
-    audio.advance(37)
-    expect(audio.playingOn('sfxBus').length).toBeGreaterThan(0)
     audio.advance(1.5)
+    expect(volumeOf(drone)).toBeCloseTo(full / 2, 2)
+    audio.advance(1.4)
+    expect(audio.playingOn('sfxBus').length).toBeGreaterThan(0)
+    audio.advance(0.2)
     expect(audio.playingOn('sfxBus')).toEqual([])
   })
 
@@ -55,7 +55,7 @@ describe('layers', () => {
     const drone = audio.playingOn('sfxBus')
     const full = volumeOf(drone[0])
     setLevel(1)
-    audio.advance(60)
+    audio.advance(2.4)
     const faint = volumeOf(drone[0])
     expect(faint).toBeLessThan(full * 0.3)
 
@@ -78,15 +78,15 @@ describe('layers', () => {
     const encounter = () => audio.playingOn('sfxBus').filter((source) => !drone.includes(source))
     const layer = pathsBetween(encounter()[0], audio.bus.sfxBus)[0].at(-2)!
     setLevel(2)
-    audio.advance(60)
+    audio.advance(2)
     setLevel(1)
-    audio.advance(7.5)
+    audio.advance(0.7)
     expect(levelBetween(layer, audio.bus.sfxBus)).toBeCloseTo(0.1, 2)
-    audio.advance(8)
+    audio.advance(0.4)
     expect(encounter()).toEqual([])
     // The drone only began to fall with the second drop
     expect(audio.playingOn('sfxBus')).toEqual(drone)
-    audio.advance(60)
+    audio.advance(2)
     expect(audio.playingOn('sfxBus')).toEqual([])
   })
 
@@ -97,6 +97,53 @@ describe('layers', () => {
     setLevel(2)
     audio.advance(3)
     expect(volumeOf(audio.playingOn('sfxBus')[0])).toBeGreaterThan(0)
+  })
+})
+
+describe('only the layers of the level survive', () => {
+  type Step = MythosLevel | 'vacuum'
+  const STEPS: Step[] = [1, 2, 3, 'vacuum']
+  const go = (step: Step) =>
+    scheduler.apply(step === 'vacuum' ? { level: 3, isVacuum: true } : { level: step, isVacuum: false })
+  /** The layers with a source alive. Each one has its own volume node, the last before the bus. */
+  const layers = () => new Set(audio.playingOn('sfxBus').map((source) => pathsBetween(source, audio.bus.sfxBus)[0].at(-2)))
+  const COUNT: Record<Step, number> = { 1: 0, 2: 1, 3: 3, vacuum: 0 }
+  const hums = () => new Set(audio.playingOn('voiceBus').map((source) => pathsBetween(source, audio.bus.voiceBus)[0].at(-2))).size
+
+  const expectOnly = (step: Step, path: string) => {
+    expect(layers().size, path).toBe(COUNT[step])
+    for (const layer of layers()) expect(levelBetween(layer!, audio.bus.sfxBus), path).toBeCloseTo(1)
+    expect(hums(), path).toBe(step === 'vacuum' ? 1 : 0)
+  }
+
+  it('along the way of a session', () => {
+    for (const step of [1, 2, 3, 2, 1, 3, 'vacuum', 1, 2, 1] as Step[]) {
+      go(step)
+      audio.advance(3.2)
+      expectOnly(step, `at ${step}`)
+    }
+  })
+
+  it('for every path of four steps, changing in less than 150 ms', () => {
+    for (const a of STEPS) for (const b of STEPS) for (const c of STEPS) for (const d of STEPS) {
+      for (const step of [a, b, c, d]) {
+        go(step)
+        audio.advance(0.1)
+      }
+      audio.advance(3.2)
+      expectOnly(d, [a, b, c, d].join(' > '))
+    }
+  })
+
+  it('does not bring the old level back when the vacuum ends at a lower one', () => {
+    setLevel(3)
+    audio.advance(3)
+    scheduler.apply({ level: 3, isVacuum: true })
+    audio.advance(0.1)
+    expect(audio.playingOn('sfxBus')).toEqual([])
+    setLevel(1)
+    audio.advance(0.2)
+    expect(audio.playingOn('sfxBus')).toEqual([])
   })
 })
 

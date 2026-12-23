@@ -40,7 +40,7 @@
   * *Nível 3 (Encontro):* Insere batimentos cardíacos opressivos e batidas industriais/graves.
 * **Transições Perfeitas:** O aplicativo ajuda você a escolher músicas em tons musicais compatíveis na *Liber Azathoth*, para que os Níveis entrem sem gerar uma cacofonia dissonante acidental.
 * **Gatilho de "Vácuo" (Drop to Silence):** Com um atalho, passe do caos do Nível 3 para o silêncio absoluto instantaneamente (deixando apenas um zumbido quase inaudível). Perfeito para o microssegundo antes do monstro atacar.
-* **Eco do Mito:** Ao diminuir a tensão (fugir do monstro), o áudio pesado recua muito lentamente (60 a 90 segundos), mantendo o alívio dos jogadores sob suspeita.
+* **Eco do Mito:** Ao diminuir a tensão (fugir do monstro), o áudio pesado do nível anterior some em 3 segundos. O recuo de 60 a 90 segundos foi abandonado em 23/12/2026: na mesa, parecia que o nível anterior nunca tinha acabado.
 
 ## 2.4. Gatilhos de "Surtos de Loucura" (Madness) (Dentro do Controle de Sanidade)
 
