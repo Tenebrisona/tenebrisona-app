@@ -78,19 +78,22 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     }
   }
 
+  // The timeline keeps the time of the click: a loop takes longer to load than an effect fired after it
   const toggleLoop = (asset: Asset) => {
     if (playingIds.has(asset.id)) {
       AssetPlayer.stopLoop(asset.id)
       return
     }
+    const askedAt = new Date()
     void attempt(asset, async () => {
-      if (await AssetPlayer.startLoop(asset)) log('track_played', { assetId: asset.id, title: asset.title })
+      if (await AssetPlayer.startLoop(asset)) log('track_played', { assetId: asset.id, title: asset.title }, askedAt)
     })
   }
 
   const fire = (asset: Asset) => {
+    const askedAt = new Date()
     void attempt(asset, async () => {
-      if (await AssetPlayer.fire(asset)) log('sfx_fired', { assetId: asset.id, title: asset.title })
+      if (await AssetPlayer.fire(asset)) log('sfx_fired', { assetId: asset.id, title: asset.title }, askedAt)
     })
   }
 

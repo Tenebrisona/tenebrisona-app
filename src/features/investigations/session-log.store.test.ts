@@ -34,6 +34,14 @@ describe('session log store', () => {
     )
   })
 
+  it('takes the time of a click whose sound was slow to load', async () => {
+    const askedAt = new Date()
+    vi.advanceTimersByTime(700)
+    store().addEntry(1, 'track_played', {}, askedAt)
+    await store().flush()
+    expect(saved[0].timestamp).toBe('2026-12-22T20:00:00.000Z')
+  })
+
   it('saves by itself at 10 events, without repeating any', async () => {
     for (let i = 0; i < 23; i++) store().addEntry(1, 'sfx_fired', { i })
     await store().flush()
