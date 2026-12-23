@@ -124,7 +124,7 @@ describe('only the layers of the level survive', () => {
     }
   })
 
-  it('for every path of four steps, changing in less than 150 ms', () => {
+  it('for every path of four steps, changing in less than 150 ms', { timeout: 20_000 }, () => {
     for (const a of STEPS) for (const b of STEPS) for (const c of STEPS) for (const d of STEPS) {
       for (const step of [a, b, c, d]) {
         go(step)

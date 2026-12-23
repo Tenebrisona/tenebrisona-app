@@ -1,7 +1,8 @@
 import { AudioEngine } from './AudioEngine'
+import { NativeSounds } from './NativeSounds'
 import { glideTo, rampTo } from './ramp'
-import { between, startLookAhead, startWhispers } from './sounds'
-import type { LookAhead, SoundHandle } from './sounds'
+import { RecordSkips } from './RecordSkips'
+import type { SoundHandle } from './sounds'
 import type { SanityThreshold } from '../shared/types/audio.types'
 
 const FALL_SECONDS = 1.5
@@ -11,9 +12,6 @@ const RECOVERY_STEPS = [[0.3, 0.6], [0.5, 0.25], [1, 1]] as const
 
 const ECHO_DELAY = 0.42
 const ECHO_FEEDBACK = 0.45
-/** A record that skips repeats one short piece. */
-const SKIP_LENGTH = 0.11
-const SCAR_VOLUME = 0.01
 
 interface Sound {
   /** Hz of the low-pass filter. */
@@ -51,10 +49,9 @@ class SanityDistortionClass {
   private readonly filter = new BiquadFilterNode(AudioEngine.ctx, { type: 'lowpass', frequency: SOUNDS.normal.cutoff })
   private readonly wowDepth = new GainNode(AudioEngine.ctx, { gain: 0 })
   private readonly echo = new GainNode(AudioEngine.ctx, { gain: 0 })
-  private readonly skip: Skip
-  private skips: LookAhead | null = null
+  private readonly skips: RecordSkips
   private whispers: SoundHandle | null = null
-  private scar: { sound: SoundHandle; gain: GainNode } | null = null
+  private scar: SoundHandle | null = null
 
   private constructor() {
     const { ctx } = AudioEngine
@@ -63,15 +60,15 @@ class SanityDistortionClass {
     swing.connect(this.wowDepth).connect(wow.delayTime)
     swing.start()
 
-    this.skip = new Skip(ctx)
+    this.skips = new RecordSkips(ctx)
     const output = new GainNode(ctx)
     const delay = new DelayNode(ctx, { delayTime: ECHO_DELAY })
     const feedback = new GainNode(ctx, { gain: ECHO_FEEDBACK })
     const dull = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 2200 })
 
-    this.filter.connect(wow).connect(this.skip.input)
-    this.skip.output.connect(output)
-    this.skip.output.connect(this.echo).connect(delay).connect(dull).connect(output)
+    this.filter.connect(wow).connect(this.skips.input)
+    this.skips.output.connect(output)
+    this.skips.output.connect(this.echo).connect(delay).connect(dull).connect(output)
     dull.connect(feedback).connect(delay)
     AudioEngine.insertEffect('ambientBus', this.filter, output)
   }
@@ -89,19 +86,11 @@ class SanityDistortionClass {
     this.change(threshold, isRecovering)
   }
 
-  /** Cicatriz Sonora: whispers at 1%, for as long as someone is indefinitely insane. */
+  /** Cicatriz Sonora: whispers, at 1% by default, for as long as someone is indefinitely insane. */
   setScar(isScarred: boolean): void {
     if (isScarred === (this.scar !== null)) return
-    if (this.scar) {
-      const { sound, gain } = this.scar
-      sound.stop(1)
-      setTimeout(() => gain.disconnect(), 1500)
-      this.scar = null
-      return
-    }
-    const gain = new GainNode(AudioEngine.ctx, { gain: SCAR_VOLUME })
-    gain.connect(AudioEngine.bus.madnessBus)
-    this.scar = { sound: startWhispers(AudioEngine.ctx, gain), gain }
+    this.scar?.stop(1)
+    this.scar = isScarred ? NativeSounds.start('madness.scar_whisper', AudioEngine.bus.madnessBus) : null
   }
 
   /** Gives back the clean sound right away, when the session screen closes. */
@@ -127,24 +116,12 @@ class SanityDistortionClass {
     this.whispers?.stop(2)
     this.whispers = null
     if (threshold === 'broken' || threshold === 'abyss') {
-      const isSharp = threshold === 'abyss'
-      this.whispers = startWhispers(AudioEngine.ctx, AudioEngine.bus.madnessBus, { sharp: isSharp, sparse: !isSharp })
+      const slot = threshold === 'abyss' ? 'sanity.whispers_panic' : 'sanity.whispers_mid'
+      this.whispers = NativeSounds.start(slot, AudioEngine.bus.madnessBus)
     }
 
-    this.skips?.stop()
-    this.skips = null
-    this.skip.reset()
-    if (threshold === 'broken') {
-      this.skips = startLookAhead({
-        now: () => AudioEngine.currentTime,
-        first: AudioEngine.currentTime + 1,
-        next: (time) => {
-          const seconds = SKIP_LENGTH * Math.round(between(Math.random, 2, 7))
-          this.skip.at(time, seconds)
-          return time + seconds + between(Math.random, 1.5, 6)
-        }
-      })
-    }
+    if (threshold === 'broken') this.skips.start()
+    else this.skips.stop()
   }
 }
 
@@ -158,52 +135,6 @@ function recover(param: AudioParam, target: number, isFrequency: boolean): void 
     const at = now + time * RECOVERY_SECONDS
     if (isFrequency) param.exponentialRampToValueAtTime(from * (target / from) ** progress, at)
     else param.linearRampToValueAtTime(from + (target - from) * progress, at)
-  }
-}
-
-/** Repeats the last SKIP_LENGTH seconds, by closing a delay on itself. */
-class Skip {
-  readonly input: GainNode
-  readonly output: GainNode
-  private readonly dry: GainNode
-  private readonly feed: GainNode
-  private readonly loop: GainNode
-  private readonly wet: GainNode
-
-  constructor(ctx: AudioContext) {
-    this.input = new GainNode(ctx)
-    this.output = new GainNode(ctx)
-    this.dry = new GainNode(ctx)
-    this.feed = new GainNode(ctx)
-    this.loop = new GainNode(ctx, { gain: 0 })
-    this.wet = new GainNode(ctx, { gain: 0 })
-    const delay = new DelayNode(ctx, { delayTime: SKIP_LENGTH })
-    this.input.connect(this.dry).connect(this.output)
-    this.input.connect(this.feed).connect(delay)
-    delay.connect(this.loop).connect(delay)
-    delay.connect(this.wet).connect(this.output)
-  }
-
-  /** Drops a skip that was scheduled ahead or is happening. */
-  reset(): void {
-    rampTo(this.dry.gain, 1, 0.01)
-    rampTo(this.feed.gain, 1, 0.01)
-    rampTo(this.loop.gain, 0, 0.01)
-    rampTo(this.wet.gain, 0, 0.01)
-  }
-
-  at(time: number, seconds: number): void {
-    const flip = (node: GainNode, during: number) => {
-      const { gain } = node
-      gain.setValueAtTime(1 - during, time)
-      gain.linearRampToValueAtTime(during, time + 0.004)
-      gain.setValueAtTime(during, time + seconds)
-      gain.linearRampToValueAtTime(1 - during, time + seconds + 0.004)
-    }
-    flip(this.dry, 0)
-    flip(this.feed, 0)
-    flip(this.loop, 1)
-    flip(this.wet, 1)
   }
 }
 

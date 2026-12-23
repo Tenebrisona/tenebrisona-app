@@ -1,10 +1,8 @@
 import { AudioEngine } from './AudioEngine'
 import { BusGate } from './BusGate'
+import { NativeSounds } from './NativeSounds'
 import { glideTo, rampTo } from './ramp'
-import {
-  playGlassShard, playImpact, playSobbingWind, softClipper, startFootsteps, startHeartbeat, startIndustrialPulse,
-  startResidualHum, startTinnitus, startWhispers
-} from './sounds'
+import { playImpact, playSobbingWind, softClipper, startHeartbeat, startIndustrialPulse, startWhispers } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { Bout, BoutKind } from '../shared/types/sanity.types'
 
@@ -26,25 +24,25 @@ interface Signature {
 const CLEAN: Mix = { level: 1, cutoff: 20000, distortion: 0 }
 const RETURN_SECONDS = 3
 
-/** Each result of the table sounds like what the investigator lives. */
+/** Each result of the table sounds like what the investigator lives. The ones with a slot can use a file of the Keeper. */
 const SIGNATURES: Record<BoutKind, Signature> = {
   // Everything goes away, and nothing is left to remember
   amnesia: {
     mix: { level: 0.04, cutoff: 300 },
-    play: (ctx, to) => [startResidualHum(ctx, to), startWhispers(ctx, to, { sparse: true })]
+    play: (_ctx, to) => [NativeSounds.start('madness.amnesia_void', to)]
   },
   psychosomatic_disability: {
     mix: { level: 0.5, cutoff: 180 },
-    play: (ctx, to) => [startTinnitus(ctx, to)]
+    play: (_ctx, to) => [NativeSounds.start('madness.sensory_tinnitus', to)]
   },
   violence: {
     mix: { distortion: 1 },
-    play: (ctx, to) => [startHeartbeat(ctx, to, { bpm: 180, drive: 1 })]
+    play: (_ctx, to) => [NativeSounds.start('madness.violence_heartbeat', to)]
   },
   // Dead silence, and fast steps around the table
   paranoia: {
     mix: { level: 0 },
-    play: (ctx, to, seconds) => [startFootsteps(ctx, to, { seconds })]
+    play: (_ctx, to, seconds) => [NativeSounds.start('madness.paranoia_steps', to, { seconds })]
   },
   significant_person: {
     mix: { level: 0.25, cutoff: 900 },
@@ -60,15 +58,11 @@ const SIGNATURES: Record<BoutKind, Signature> = {
   },
   hysteria: {
     mix: { level: 0.4 },
-    play: (ctx, to, seconds) => [
-      playGlassShard(ctx, to),
-      playSobbingWind(ctx, to, { seconds }),
-      startWhispers(ctx, to, { sharp: true })
-    ]
+    play: (_ctx, to, seconds) => [NativeSounds.start('madness.hysteria_voices', to, { seconds })]
   },
   phobia: {
     mix: { level: 0.3, cutoff: 1200 },
-    play: (ctx, to) => [startHeartbeat(ctx, to, { bpm: 140, breath: true }), startWhispers(ctx, to, { sharp: true })]
+    play: (_ctx, to) => [NativeSounds.start('madness.phobia_sting', to)]
   },
   mania: {
     mix: { distortion: 0.4 },

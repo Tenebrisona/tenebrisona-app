@@ -1,22 +1,25 @@
 import { AudioEngine } from './AudioEngine'
 import { BusGate } from './BusGate'
+import { NativeSounds } from './NativeSounds'
 import { rampTo } from './ramp'
 import { recordedVoice } from './RecordedVoice'
-import { startDrone, startHeartbeat, startIndustrialPulse, startResidualHum } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { MythosLevel } from '../shared/types/audio.types'
 
-/** Eco do Mito: how long a layer takes to go away when its level is left. Longer, and it sounds like the old level never ended. */
-const ECHO_SECONDS = 3
 const CUT_SECONDS = 0.05
 const RISE_SECONDS = 2
-const ENCOUNTER_BPM = 84
 
-type LayerId = 'drone' | 'heartbeat' | 'industrial'
+const SLOTS = {
+  bed: 'mythos.level1_bed',
+  drone: 'mythos.level2_drone',
+  heartbeat: 'mythos.level3_heartbeat',
+  industrial: 'mythos.level3_industrial'
+} as const
+type LayerId = keyof typeof SLOTS
 
 /** Everything that sounds at each level. What is not here goes away. */
 const LAYERS: Record<MythosLevel | 'vacuum', readonly LayerId[]> = {
-  1: [],
+  1: ['bed'],
   2: ['drone'],
   3: ['drone', 'heartbeat', 'industrial'],
   vacuum: []
@@ -25,14 +28,14 @@ const LAYERS: Record<MythosLevel | 'vacuum', readonly LayerId[]> = {
 /** Keeps playing during the echo, and picks up from there if the level rises again. */
 class Layer {
   private readonly gain = AudioEngine.ctx.createGain()
-  private readonly start: (destination: AudioNode) => SoundHandle
+  private readonly slot: (typeof SLOTS)[LayerId]
   private playing: SoundHandle | null = null
   private stopTimer: ReturnType<typeof setTimeout> | null = null
   /** When the fall in progress ends, in the time of the AudioContext. */
   private silentAt = Infinity
 
-  constructor(start: (destination: AudioNode) => SoundHandle) {
-    this.start = start
+  constructor(slot: (typeof SLOTS)[LayerId]) {
+    this.slot = slot
     this.gain.gain.value = 0
     this.gain.connect(AudioEngine.bus.sfxBus)
   }
@@ -41,12 +44,12 @@ class Layer {
     if (this.stopTimer !== null) clearTimeout(this.stopTimer)
     this.stopTimer = null
     this.silentAt = Infinity
-    this.playing ??= this.start(this.gain)
+    this.playing ??= NativeSounds.start(this.slot, this.gain)
     rampTo(this.gain.gain, 1, RISE_SECONDS)
   }
 
-  /** A fall in progress goes on, unless this one ends sooner. */
-  fall(seconds: number): void {
+  /** Without a time, it takes the Eco do Mito of the slot. A fall in progress goes on, unless this one ends sooner. */
+  fall(seconds = NativeSounds.param(this.slot, 'echo_seconds')): void {
     const silentAt = AudioEngine.currentTime + seconds
     if (!this.playing || silentAt >= this.silentAt) return
     this.silentAt = silentAt
@@ -65,11 +68,11 @@ class Layer {
 /**
  * MythosScheduler — the sound of the Mythos Meter.
  *
- * Level 1: only the Keeper's ambience
+ * Level 1: only the Keeper's ambience, and a quiet bed if it is turned on
  * Level 2: + a continuous low drone
  * Level 3: + an oppressive heartbeat and industrial hits
  *
- * Whatever does not belong to the new level fades in ECHO_SECONDS and is destroyed.
+ * Whatever does not belong to the new level fades in its Eco do Mito and is destroyed.
  *
  * Vacuum: an instant cut of everything, recorded lines too, but the Keeper's live
  * voice and a hum that is hardly heard. Both go through the voice bus, which the
@@ -77,15 +80,17 @@ class Layer {
  */
 class MythosSchedulerClass {
   private static instance: MythosSchedulerClass
-  private currentLevel: MythosLevel = 1
+  /** Null outside the session, where not even level 1 has a sound. */
+  private currentLevel: MythosLevel | null = null
   private hum: SoundHandle | null = null
   private isVacuumActive = false
 
   private readonly vacuum = new BusGate(['ambientBus', 'sfxBus', 'madnessBus'])
   private readonly layers: Record<LayerId, Layer> = {
-    drone: new Layer((to) => startDrone(AudioEngine.ctx, to)),
-    heartbeat: new Layer((to) => startHeartbeat(AudioEngine.ctx, to, { bpm: ENCOUNTER_BPM })),
-    industrial: new Layer((to) => startIndustrialPulse(AudioEngine.ctx, to, { bpm: ENCOUNTER_BPM }))
+    bed: new Layer(SLOTS.bed),
+    drone: new Layer(SLOTS.drone),
+    heartbeat: new Layer(SLOTS.heartbeat),
+    industrial: new Layer(SLOTS.industrial)
   }
 
   private constructor() {}
@@ -103,7 +108,7 @@ class MythosSchedulerClass {
     this.currentLevel = level
     // The vacuum destroys the layers too: a muted one would come back with the sound, at the wrong level
     if (isVacuum) this.keepOnly(LAYERS.vacuum, CUT_SECONDS)
-    else this.keepOnly(LAYERS[level], ECHO_SECONDS)
+    else this.keepOnly(LAYERS[level])
     if (isVacuum === this.isVacuumActive) return
     if (isVacuum) this.triggerVacuum()
     else this.releaseVacuum()
@@ -111,12 +116,12 @@ class MythosSchedulerClass {
 
   /** Silences the layers and gives every bus back, whatever was happening. */
   suspend(): void {
-    this.currentLevel = 1
+    this.currentLevel = null
     this.keepOnly([], 0.5)
     if (this.isVacuumActive) this.releaseVacuum()
   }
 
-  private keepOnly(wanted: readonly LayerId[], fallSeconds: number): void {
+  private keepOnly(wanted: readonly LayerId[], fallSeconds?: number): void {
     for (const id of Object.keys(this.layers) as LayerId[]) {
       if (wanted.includes(id)) this.layers[id].rise()
       else this.layers[id].fall(fallSeconds)
@@ -126,7 +131,7 @@ class MythosSchedulerClass {
   private triggerVacuum(): void {
     this.vacuum.to(0, CUT_SECONDS)
     rampTo(recordedVoice.gain, 0, CUT_SECONDS)
-    this.hum = startResidualHum(AudioEngine.ctx, AudioEngine.bus.voiceBus)
+    this.hum = NativeSounds.start('mythos.vacuum_hum', AudioEngine.bus.voiceBus)
     this.isVacuumActive = true
   }
 
