@@ -57,6 +57,13 @@ it('checks the length of effects only, before importing them', async () => {
   expect(assertEffectLength).not.toHaveBeenCalled()
 })
 
+it('drops the mark of a missing sound that is imported again from where it was', async () => {
+  useAudioStore.setState({ assets: [{ id: 5, title: 'Velho', volume: 0.3, missing_flag: 1 } as Asset] })
+  importAsset.mockImplementationOnce(async () => ({ asset: { id: 5, title: 'Velho', missing_flag: 0 } as Asset, isNew: false }))
+  await useImportStore.getState().importFiles(files('Velho.wav'), 'music')
+  expect(useAudioStore.getState().assets).toMatchObject([{ id: 5, volume: 0.3, missing_flag: 0 }])
+})
+
 it('shows the progress and does not start another batch over the first one', async () => {
   const first = useImportStore.getState().importFiles(files('a.mp3', 'bb.mp3'), 'music')
   expect(useImportStore.getState().progress).toEqual({ current: 1, total: 2 })

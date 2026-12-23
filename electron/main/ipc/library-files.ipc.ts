@@ -65,7 +65,7 @@ function matchFile({ id, file_size }: Asset, found: FoundFile[]): FoundFile | Un
   const same = found.filter(({ size }) => size === file_size)
   if (same.length === 0) return 'different_size'
   if (same.length > 1) return 'ambiguous'
-  return AssetRepo.getByPath(same[0].path, id) ? 'in_use' : same[0]
+  return AssetRepo.isPathTaken(same[0].path, id) ? 'in_use' : same[0]
 }
 
 async function relinkFolder(folder: string): Promise<RelinkFolderResult> {
@@ -75,19 +75,27 @@ async function relinkFolder(folder: string): Promise<RelinkFolderResult> {
   const matches = missing.map((asset) => ({ asset, match: matchFile(asset, found.get(nameKey(asset.file_path!)) ?? []) }))
 
   const result: RelinkFolderResult = { relinked: [], unresolved: [] }
+  /** How many sounds each file was matched with. */
+  const claims = new Map<string, number>()
+  for (const { match } of matches) if (typeof match !== 'string') claims.set(match.path, (claims.get(match.path) ?? 0) + 1)
   // The library may have changed while the folder was read
-  for (const { asset, match } of matches) {
-    const leave = (reason: UnresolvedReason) => result.unresolved.push({ asset_id: asset.id, title: asset.title, reason })
-    if (typeof match === 'string') leave(match)
-    // One file cannot be two assets, and nothing tells which one it is
-    else if (matches.some((other) => other.asset !== asset && typeof other.match !== 'string' && other.match.path === match.path)) leave('ambiguous')
-    else if (AssetRepo.getById(asset.id)?.file_path !== asset.file_path) continue
-    else if (AssetRepo.getByPath(match.path, asset.id)) leave('in_use')
-    else {
-      AssetRepo.relink(asset.id, match.path, match.size)
-      result.relinked.push(getAsset(asset.id))
+  AssetRepo.transaction(() => {
+    for (const { asset, match } of matches) {
+      const leave = (reason: UnresolvedReason) => result.unresolved.push({ asset_id: asset.id, title: asset.title, reason })
+      if (typeof match === 'string') leave(match)
+      // One file cannot be two assets, and nothing tells which one it is
+      else if (claims.get(match.path)! > 1) leave('ambiguous')
+      else {
+        const current = AssetRepo.getById(asset.id)
+        if (current?.file_path !== asset.file_path) continue
+        if (AssetRepo.isPathTaken(match.path, asset.id)) leave('in_use')
+        else {
+          AssetRepo.relink(asset.id, match.path, match.size)
+          result.relinked.push({ ...current, file_path: match.path, file_size: match.size, missing_flag: 0 })
+        }
+      }
     }
-  }
+  })
   return result
 }
 

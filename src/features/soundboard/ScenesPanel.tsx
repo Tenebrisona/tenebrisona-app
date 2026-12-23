@@ -3,6 +3,7 @@ import { PiPlayFill, PiPlusBold, PiStopFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
 import type { Scene } from '../../shared/types/investigation.types'
+import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import SceneFormModal from './SceneFormModal'
 import { describeStep, formatSeconds } from './scene-form'
@@ -67,7 +68,12 @@ export default function ScenesPanel() {
                 <ol className="deck-items">
                   {steps.map((step, index) => (
                     <li key={index} aria-current={run?.next === index || undefined}>
-                      <span className="deck-item-name">{describeStep(step, assets)}</span>
+                      <span className="deck-item-name">
+                        {describeStep(step, assets)}{' '}
+                        {'asset_id' in step && assets.some(({ id, missing_flag }) => id === step.asset_id && missing_flag === 1) && (
+                          <MissingBadge />
+                        )}
+                      </span>
                       {step.delay_ms > 0 && <span className="scene-wait">após {formatSeconds(step.delay_ms)} s</span>}
                     </li>
                   ))}

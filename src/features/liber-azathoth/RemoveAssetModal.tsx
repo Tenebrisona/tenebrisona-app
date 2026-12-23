@@ -32,7 +32,11 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
           passos que o usam.
         </p>
         {losses.length > 0 && <p>Você perde de vez o que ajustou nele: {losses.join(', ')}.</p>}
-        <p className="hint">O arquivo original continua no computador.</p>
+        <p className="hint">
+          {asset.missing_flag === 1
+            ? 'O arquivo não foi encontrado. Se ele só mudou de lugar, use “Localizar arquivo” em vez de remover.'
+            : 'O arquivo original continua no computador.'}
+        </p>
         {status === 'failed' && <p className="message is-error" role="alert">Não foi possível remover. Tente de novo.</p>}
         <div className="actions">
           <button type="button" onClick={onClose}>Cancelar</button>

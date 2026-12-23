@@ -37,6 +37,18 @@ export const AssetRepo = {
     return row && toAsset(row)
   },
 
+  /** As `getByPath`, without reading the asset: for what asks once for each of thousands of files. */
+  isPathTaken(filePath: string, exceptId: number): boolean {
+    return getDb()
+      .prepare(`SELECT 1 FROM assets WHERE file_path = ? ${PATH_COLLATION} AND id <> ? LIMIT 1`)
+      .get(filePath, exceptId) !== undefined
+  },
+
+  /** Many changes in one write to the disk. */
+  transaction<T>(changes: () => T): T {
+    return getDb().transaction(changes)()
+  },
+
   hasFileSize(size: number): boolean {
     return getDb().prepare('SELECT 1 FROM assets WHERE file_size = ? LIMIT 1').get(size) !== undefined
   },

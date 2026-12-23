@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import type { DragEvent } from 'react'
-import { PiDownloadSimpleFill } from 'react-icons/pi'
+import { PiDownloadSimpleFill, PiWarningFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { findCompatibleMusic, harmonyLabel, relateKeys } from '../../shared/harmony'
 import { listTags } from '../../shared/tags'
@@ -10,24 +10,28 @@ import AssetEditorModal from './AssetEditorModal'
 import ImportBar from './ImportBar'
 import ImportNotices from './ImportNotices'
 import Notice from './Notice'
+import RelinkSummaryModal from './RelinkSummaryModal'
 import RemoveAssetModal from './RemoveAssetModal'
 import SoundFilterBar from './SoundFilterBar'
 import SoundRow from './SoundRow'
 import { useAnalysisStore } from './analysis.store'
 import { useImportStore } from './import.store'
+import { useRelinkStore } from './relink.store'
 import { NO_FILTERS, TYPE_LABELS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf } from './sounds'
 import './library.css'
+import './relink.css'
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 
 /**
  * Library — Liber Azathoth (Tela de Início)
  *
- * Imports local files and edits their metadata. The original files are only
- * referenced: they are never copied, changed or deleted.
+ * Imports local files and edits their metadata. The original files are never
+ * changed or deleted. When one is moved, the Keeper points to where it is now.
  */
 export default function Library() {
-  const { assets, assetsStatus, loadAssets, removeAsset } = useAudioStore()
+  const { assets, assetsStatus, loadAssets, checkFiles, removeAsset } = useAudioStore()
+  const { busy, summary, error: relinkError, relinkOne, relinkFolder, closeSummary, dismissError } = useRelinkStore()
   const analyzing = useAnalysisStore(
     ({ states }) => Object.values(states).filter(({ status }) => status === 'queued' || status === 'analyzing').length
   )
@@ -62,6 +66,13 @@ export default function Library() {
     [matched, sorted, query, filters.type, tag]
   )
   const isEmpty = assetsStatus === 'ready' && assets.length === 0
+  const missingIds = useMemo(
+    () => new Set(assets.filter(({ missing_flag }) => missing_flag === 1).map(({ id }) => id)),
+    [assets]
+  )
+
+  // Files may have been moved since the app opened
+  useEffect(() => void checkFiles(), [checkFiles])
 
   const changeFilters = (next: typeof filters) => {
     setFilters(next)
@@ -91,6 +102,15 @@ export default function Library() {
     row.scrollIntoView({ block: 'nearest' })
     row.querySelector<HTMLElement>('.library-row-actions button')?.focus({ preventScroll: true })
   }, [found, query, filters.query])
+
+  const relink = useCallback(async (id: number) => {
+    await relinkOne(id)
+    // The button goes away with the mark, and the focus stays on the sound
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return
+      listRef.current?.querySelector<HTMLElement>(`[data-sound="${id}"] .library-row-actions button`)?.focus()
+    })
+  }, [relinkOne])
 
   const changeVolume = useCallback(async (asset: Asset, volume: number) => {
     AssetPlayer.setVolume(asset.id, volume)
@@ -195,6 +215,30 @@ export default function Library() {
             </Notice>
           )}
 
+          {missingIds.size > 0 && (
+            <div className="message is-warning library-notice">
+              <PiWarningFill aria-hidden="true" />
+              <p role="status">
+                {countSounds(missingIds.size)} com arquivo não encontrado. O que você ajustou{' '}
+                {missingIds.size === 1 ? 'nele' : 'neles'} continua guardado.
+              </p>
+              <button type="button" disabled={busy !== null} onClick={() => void relinkFolder()}>
+                {busy === 'folder' ? 'Procurando…' : 'Localizar pasta'}
+              </button>
+            </div>
+          )}
+          {relinkError && !summary && (
+            <Notice
+              tone="is-error"
+              onClose={() => {
+                dismissError()
+                focusTools()
+              }}
+            >
+              {relinkError}
+            </Notice>
+          )}
+
           {assetsStatus === 'error' && (
             <div className="message is-error library-notice" role="alert">
               <p>Não foi possível ler a biblioteca. Seus sons não aparecem, mas isso não quer dizer que foram apagados.</p>
@@ -259,6 +303,8 @@ export default function Library() {
                 asset={asset}
                 relation={matched?.key && asset.key ? relateKeys(matched.key, asset.key) : null}
                 isFound={found?.id === asset.id}
+                isSearching={asset.missing_flag === 1 && busy !== null}
+                onRelink={relink}
                 onEdit={setEditing}
                 onRemove={setRemoving}
                 onMatch={showMatches}
@@ -288,6 +334,22 @@ export default function Library() {
       </div>
       {/* Outside the drop zone, so files dropped on the editor are not imported. */}
       {editing && <AssetEditorModal asset={editing} onClose={() => setEditing(null)} />}
+      {summary && (
+        <RelinkSummaryModal
+          summary={summary}
+          missingIds={missingIds}
+          isBusy={busy !== null}
+          error={relinkError}
+          onRelink={(id) => void relinkOne(id)}
+          onClose={() => {
+            closeSummary()
+            // The button that opened it may be gone, with the last missing sound
+            requestAnimationFrame(() => {
+              if (document.activeElement === document.body) focusTools()
+            })
+          }}
+        />
+      )}
       {removing && (
         <RemoveAssetModal asset={removing} onConfirm={() => remove(removing)} onClose={() => setRemoving(null)} />
       )}
