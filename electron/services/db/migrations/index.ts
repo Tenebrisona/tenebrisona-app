@@ -51,7 +51,9 @@ const MIGRATIONS: string[] = [
     timestamp TEXT NOT NULL DEFAULT (datetime('now')),
     event_type TEXT NOT NULL,
     payload_json TEXT
-  )`
+  )`,
+
+  `ALTER TABLE investigations ADD COLUMN notes TEXT NOT NULL DEFAULT ''`
 ]
 
 export function runMigrations(db: Database.Database): void {
@@ -66,8 +68,10 @@ export function runMigrations(db: Database.Database): void {
   }
   const applied = appliedRow.v ?? -1
 
-  for (let i = applied + 1; i < MIGRATIONS.length; i++) {
-    db.exec(MIGRATIONS[i])
-    db.prepare('INSERT INTO _migrations (version) VALUES (?)').run(i)
-  }
+  // One transaction per version: a failure never leaves a change without its record.
+  const apply = db.transaction((version: number) => {
+    db.exec(MIGRATIONS[version])
+    db.prepare('INSERT INTO _migrations (version) VALUES (?)').run(version)
+  })
+  for (let i = applied + 1; i < MIGRATIONS.length; i++) apply(i)
 }

@@ -34,6 +34,20 @@ export function asText(value: unknown, name: string, maxLength = 200): string {
   return text
 }
 
+/** Like `asText`, for optional fields: an empty text is valid. */
+export function asOptionalText(value: unknown, name: string, maxLength = 200): string {
+  const text = typeof value === 'string' ? value.trim() : null
+  if (text === null || text.length > maxLength) {
+    throw new TypeError(`${name} must be a text with up to ${maxLength} characters`)
+  }
+  return text
+}
+
+export function asBoolean(value: unknown, name: string): boolean {
+  if (typeof value !== 'boolean') throw new TypeError(`${name} must be true or false`)
+  return value
+}
+
 export function asOneOf<const T extends string>(value: unknown, name: string, options: readonly T[]): T {
   if (!options.includes(value as T)) throw new TypeError(`${name} must be one of: ${options.join(', ')}`)
   return value as T

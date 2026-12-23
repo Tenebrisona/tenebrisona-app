@@ -8,7 +8,9 @@ const api: TenebrisonaAPI = {
     ipcRenderer.invoke('investigation:create', data),
   updateInvestigation: (id, data) =>
     ipcRenderer.invoke('investigation:update', id, data),
-  archiveInvestigation: (id) => ipcRenderer.invoke('investigation:archive', id),
+  setInvestigationArchived: (id, archived) =>
+    ipcRenderer.invoke('investigation:setArchived', id, archived),
+  deleteInvestigation: (id) => ipcRenderer.invoke('investigation:delete', id),
 
   // --- Investigators ---
   getInvestigators: (investigationId) =>
