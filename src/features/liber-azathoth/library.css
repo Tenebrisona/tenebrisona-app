@@ -66,7 +66,7 @@
   border: 0;
 }
 
-.library-file:hover:not(:has(:disabled)) {
+.library-file:hover:not(.is-busy) {
   border-color: var(--color-brass);
   color: var(--color-bone-bright);
 }
@@ -76,7 +76,7 @@
   outline-offset: 2px;
 }
 
-.library-file:has(:disabled) {
+.library-file.is-busy {
   opacity: 0.5;
   cursor: default;
 }
@@ -170,6 +170,8 @@
   margin: 0;
   padding: 0;
   overflow-y: auto;
+  /* Room for the whole focus ring at the edges */
+  scroll-padding-block: var(--space-2);
   border-top: 1px solid var(--line);
   list-style: none;
   scrollbar-color: var(--color-brass-dim) transparent;
@@ -270,8 +272,15 @@
   padding: 0;
 }
 
+/* Raised like a button: a badge that opens what fits with this music */
 .library-key button .badge {
   border-color: var(--line-control);
+  background: var(--surface-raised);
+  color: var(--color-bone-bright);
+}
+
+.library-key button svg {
+  color: var(--color-brass);
 }
 
 .library-key button:hover .badge {
@@ -319,7 +328,8 @@
 
 @media (min-width: 60rem) {
   .library-list > li {
-    grid-template-columns: minmax(0, 1fr) var(--facts) 10rem auto;
+    /* In a wide window the names stop growing, so the facts stay beside them */
+    grid-template-columns: minmax(0, 40rem) var(--facts) minmax(10rem, 1fr) auto;
   }
 
   .library-facts {
@@ -335,6 +345,8 @@
 
   .library-list .volume-slider {
     grid-area: 1 / 5;
+    justify-self: end;
+    width: min(100%, 18rem);
   }
 
   .library-row-actions {
@@ -410,8 +422,6 @@
   z-index: 1;
   display: grid;
   place-content: center;
-  justify-items: center;
-  gap: var(--space-2);
   border: 2px dashed var(--color-lamp);
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--color-leather) 92%, transparent);
@@ -419,6 +429,25 @@
   font-size: var(--text-xl);
   text-align: center;
   pointer-events: none;
+}
+
+.library-drop > div {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+}
+
+/* With a large zoom the area is taller than the window, and the words follow the view */
+@media (max-width: 45rem) {
+  .library-drop {
+    align-content: start;
+  }
+
+  .library-drop > div {
+    position: sticky;
+    top: var(--space-5);
+    padding-top: var(--space-5);
+  }
 }
 
 .library-drop svg {
@@ -466,6 +495,13 @@
   box-shadow: 0 0 0 2px var(--line-control);
   cursor: pointer;
   touch-action: none;
+}
+
+/* As tall as what replaces it, so that nothing moves under the pointer when the file is read */
+.library-loading {
+  display: grid;
+  place-content: center;
+  height: 14.2rem;
 }
 
 .library-waveform {
@@ -648,6 +684,10 @@
 @media (max-height: 40rem) {
   .library-track {
     height: 4rem;
+  }
+
+  .library-loading {
+    height: 12.2rem;
   }
 }
 

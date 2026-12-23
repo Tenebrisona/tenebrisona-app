@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useRef } from 'react'
 import { keyLabel, MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../shared/harmony'
 import type { MusicalKey } from '../../shared/harmony'
 
@@ -13,12 +13,14 @@ type HarmonyEditorProps = {
 /** Corrects or clears what the analysis found. */
 export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, onKey }: HarmonyEditorProps) {
   const id = useId()
+  const bpmRef = useRef<HTMLInputElement>(null)
 
   return (
     <div className="library-harmony">
       <div className="field">
         <label htmlFor={`${id}-bpm`}>BPM</label>
         <input
+          ref={bpmRef}
           id={`${id}-bpm`}
           type="text"
           inputMode="decimal"
@@ -45,6 +47,7 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
         onClick={() => {
           onBpm('')
           onKey(null)
+          bpmRef.current?.focus() // this button is about to be disabled
         }}
       >
         Limpar

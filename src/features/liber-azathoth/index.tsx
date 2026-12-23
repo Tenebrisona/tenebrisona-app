@@ -14,8 +14,8 @@ import RemoveAssetModal from './RemoveAssetModal'
 import SoundFilterBar from './SoundFilterBar'
 import SoundRow from './SoundRow'
 import { useAnalysisStore } from './analysis.store'
+import { useImportStore } from './import.store'
 import { NO_FILTERS, TYPE_LABELS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf } from './sounds'
-import { useImport } from './useImport'
 import './library.css'
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
@@ -31,7 +31,7 @@ export default function Library() {
   const analyzing = useAnalysisStore(
     ({ states }) => Object.values(states).filter(({ status }) => status === 'queued' || status === 'analyzing').length
   )
-  const { progress, report, importFiles, dismiss } = useImport()
+  const { progress, report, importFiles, dismiss } = useImportStore()
   const [importType, setImportType] = useState<AssetType>('music')
   const [isDragging, setIsDragging] = useState(false)
   const [filters, setFilters] = useState(NO_FILTERS)
@@ -66,11 +66,15 @@ export default function Library() {
     setFound(null)
   }
 
+  /** Brings a sound into view, dropping the filters only when they hide it. */
   const reveal = (asset: Asset) => {
-    setFilters(NO_FILTERS)
+    if (filterSounds([asset], active).length === 0) setFilters(NO_FILTERS)
     setMatchId(null)
     setFound({ id: asset.id })
   }
+
+  /** For when the focused button leaves the page. */
+  const focusTools = () => requestAnimationFrame(() => (searchRef.current ?? fileRef.current)?.focus())
 
   useEffect(() => {
     if (!found) return
@@ -102,16 +106,23 @@ export default function Library() {
   }, [])
 
   const remove = async (asset: Asset) => {
+    const index = visible.findIndex(({ id }) => id === asset.id)
+    const neighbour = visible[index + 1] ?? visible[index - 1]
     await window.api.deleteAsset(asset.id)
     AssetPlayer.forget(asset.id)
     useAnalysisStore.getState().cancel(asset.id)
     removeAsset(asset.id)
-    // The button that opened the dialog is gone, so the focus needs a new home
-    requestAnimationFrame(() => (searchRef.current ?? fileRef.current)?.focus())
+    // The button that opened the dialog is gone, so the focus goes to the next sound
+    requestAnimationFrame(() => {
+      const next = listRef.current?.querySelector<HTMLElement>(`[data-sound="${neighbour?.id}"] .library-row-actions button`)
+      if (next) next.focus()
+      else focusTools()
+    })
   }
 
   const startImport = (files: File[]) => {
     setFound(null)
+    if (assets.length === 0) fileRef.current?.focus() // the button of the empty library goes away
     void importFiles(files, importType)
   }
 
@@ -120,7 +131,15 @@ export default function Library() {
 
   return (
     <>
-      <div className="feature-library">
+      <div
+        className="feature-library"
+        onKeyDown={(e) => {
+          // One step back, and not out of the library
+          if (e.key !== 'Escape' || !matched) return
+          e.stopPropagation()
+          reveal(matched)
+        }}
+      >
         <header>
           <h2>Liber Azathoth</h2>
           <p className="hint numeric" role="status">
@@ -149,8 +168,28 @@ export default function Library() {
           }}
         >
           <ImportBar type={importType} progress={progress} inputRef={fileRef} onType={setImportType} onFiles={startImport} />
-          <ImportNotices report={report} onDismiss={dismiss} onShow={reveal} />
-          {error && <Notice tone="is-error" onClose={() => setError(null)}>{error}</Notice>}
+          <ImportNotices
+            report={report}
+            onShow={(part, asset) => {
+              dismiss(part)
+              reveal(asset)
+            }}
+            onDismiss={(part) => {
+              dismiss(part)
+              focusTools()
+            }}
+          />
+          {error && (
+            <Notice
+              tone="is-error"
+              onClose={() => {
+                setError(null)
+                focusTools()
+              }}
+            >
+              {error}
+            </Notice>
+          )}
 
           {assetsStatus === 'error' && (
             <div className="message is-error library-notice" role="alert">
@@ -174,7 +213,7 @@ export default function Library() {
           )}
 
           {assets.length > 0 && (matched ? (
-            <div className="library-filters">
+            <div key={matched.id} className="library-filters">
               <p className="library-matched">
                 Combinam com <strong>{matched.title}</strong> ({harmonyLabel(matched)})
               </p>
@@ -226,17 +265,19 @@ export default function Library() {
 
           {isDragging && (
             <div className="library-drop">
-              <PiDownloadSimpleFill aria-hidden="true" />
-              {progress ? (
-                <p>Espere a importação atual terminar</p>
-              ) : (
-                <>
-                  <p>Solte para importar como {TYPE_LABELS[importType]}</p>
-                  <p className="hint">
-                    {isEffect(importType) ? 'Até 10 minutos cada arquivo.' : 'O arquivo original não é alterado.'}
-                  </p>
-                </>
-              )}
+              <div>
+                <PiDownloadSimpleFill aria-hidden="true" />
+                {progress ? (
+                  <p>Espere a importação atual terminar</p>
+                ) : (
+                  <>
+                    <p>Solte para importar como {TYPE_LABELS[importType]}</p>
+                    <p className="hint">
+                      {isEffect(importType) ? 'Até 10 minutos cada arquivo.' : 'O arquivo original não é alterado.'}
+                    </p>
+                  </>
+                )}
+              </div>
             </div>
           )}
         </div>
