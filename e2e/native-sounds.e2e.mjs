@@ -72,6 +72,24 @@ async function shots(name) {
   await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
 }
 
+const focused = () => app.evaluate(() => (document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent).trim())
+/** From the keyboard, so that what keeps the focus is what a person would lose. */
+const pressOn = async (name, within = 'body') => {
+  await app.evaluate((name, within) => [...document.querySelectorAll(`${within} button`)].find((node) => node.textContent.trim() === name).focus(), name, within)
+  await app.press('Enter', 'Enter', 13)
+}
+
+test('nothing is changed before the adjustments are read', async () => {
+  const setStatus = (status) => app.evaluate(async (status) => {
+    (await import('/src/state/native-sounds.store.ts')).useNativeSoundsStore.setState({ status })
+  }, status)
+  const disabled = () => app.evaluate((row) => [...document.querySelectorAll(`${row} .native-row input`)].map((input) => input.disabled), row(DRONE))
+  await setStatus('loading')
+  await waitFor(async () => (await disabled()).join() === 'true,true', 'the volume and the switch to be locked')
+  await setStatus('ready')
+  await waitFor(async () => (await disabled()).join() === 'false,false', 'them to be free again')
+})
+
 test('a sound is heard in its bus, and leaving the page stops it', async () => {
   await shots('native-list')
   await app.click('Ouvir Drone do Presságio (nível II)', row(DRONE))
@@ -101,8 +119,9 @@ test('volume, switch and parameters are saved, and one slot goes back to the def
     return volume === 0.99 && !enabled && dsp_params.pitch_hz === 37
   }, 'the changes to be saved')
   await waitForIn('.liber-status', '1 de 18 mudados')
-  await app.click('Restaurar padrão', row(DRONE))
+  await pressOn('Restaurar padrão', row(DRONE))
   await waitForIn('.liber-status', 'Tudo no padrão')
+  assert.equal(await focused(), 'Restaurar padrão')
   assert.deepEqual([(await saved(DRONE)).volume, (await saved(DRONE)).enabled], [1, true])
 })
 
@@ -167,12 +186,17 @@ test('a pack says what entered, what did not and why, and who made it', async ()
     ]
   }))
   writeFileSync(choices, JSON.stringify([join(pack, 'manifest.json')]))
-  await app.click('Importar pacote')
+  await pressOn('Importar pacote')
   await waitForIn('dialog[open]', 'Pacote “Noite”')
+  // It opens at the top, on what happened, and not on the button at the end
+  await waitFor(async () => (await focused()).startsWith('2 sons entraram.'), 'the focus on the summary')
+  assert.equal(await app.evaluate(() => document.querySelector('dialog[open]').scrollTop), 0)
   for (const text of ['1 item foi recusado', 'CC BY 4.0', 'Ana', 'https://freesound.org/s/1', 'Continuam com o som do app']) await waitForIn('dialog[open]', text)
   await waitForIn('dialog[open]', 'O arquivo não pôde ser aberto')
   await shots('native-pack')
   await app.click('Fechar')
+  await waitFor(async () => (await focused()) === 'Importar pacote', 'the focus back on the button')
+  assert.equal(await app.evaluate((row) => document.querySelector(`${row} .native-problem`).getAttribute('role'), row('push.success_chord')), 'status')
   await waitForIn(row('push.success_chord'), 'Som do app no lugar do arquivo')
   await waitForIn(row('push.fail_impact'), 'Arquivo: ')
   await shots('native-problem')
@@ -198,10 +222,11 @@ test('everything goes back to the default only after a confirmation', async () =
   await shots('native-reset')
   await app.click('Cancelar')
   assert.equal((await saved(DRONE)).mode, 'custom')
-  await app.click('Restaurar todos')
+  await pressOn('Restaurar todos')
   await waitForIn('dialog[open]', 'Restaurar todos os efeitos?')
-  await app.click('Restaurar todos', 'dialog[open]')
+  await pressOn('Restaurar todos', 'dialog[open]')
   await waitForIn('.liber-status', 'Tudo no padrão')
+  await waitFor(async () => (await focused()) === 'Restaurar todos', 'the focus to stay on the button, now off')
   assert.equal((await saved(DRONE)).mode, 'synthetic')
   await app.click('Biblioteca')
   await shots('native-library')
