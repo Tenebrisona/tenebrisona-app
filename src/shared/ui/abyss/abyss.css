@@ -1,0 +1,81 @@
+.abyss,
+.abyss-layer,
+.abyss-shade,
+.abyss-vignette {
+  position: absolute;
+  inset: 0;
+}
+
+.abyss {
+  overflow: hidden;
+  background: #04090a;
+  pointer-events: none;
+}
+
+.abyss-layer canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Névoa: manchas largas e quase invisíveis que cruzam a tela, atrás do título e por cima das bordas dele */
+.abyss-mist,
+.abyss-mist-front {
+  position: absolute;
+  inset: -20% -60%;
+  background:
+    radial-gradient(ellipse 26% 20% at 28% 46%, rgba(150, 176, 168, 0.13), transparent),
+    radial-gradient(ellipse 32% 16% at 66% 58%, rgba(150, 176, 168, 0.11), transparent);
+  pointer-events: none;
+  animation:
+    mist-drift 47s ease-in-out infinite alternate,
+    mist-appear 2.5s 0.8s ease-out backwards;
+}
+
+.abyss-mist-front {
+  background:
+    radial-gradient(ellipse 20% 9% at 34% 52%, rgba(120, 150, 144, 0.13), transparent),
+    radial-gradient(ellipse 24% 8% at 70% 39%, rgba(120, 150, 144, 0.1), transparent);
+  animation:
+    mist-drift-front 61s ease-in-out infinite alternate,
+    mist-appear 2.5s 0.8s ease-out backwards;
+}
+
+/* Escurece as bordas e a faixa do título, para o texto não disputar com o fundo */
+.abyss-shade {
+  background:
+    radial-gradient(ellipse 62% 34% at 50% 43%, rgba(6, 15, 17, 0.72), transparent),
+    radial-gradient(ellipse 85% 85% at 50% 45%, transparent 35%, rgba(6, 15, 17, 0.78));
+}
+
+.abyss-vignette {
+  background: radial-gradient(ellipse 72% 72% at 50% 46%, transparent 40%, rgba(2, 6, 7, 0.9));
+  opacity: 0.35;
+  animation: vignette-breath 17s ease-in-out infinite;
+}
+
+@keyframes mist-appear {
+  from { opacity: 0; }
+}
+
+@keyframes mist-drift {
+  from { transform: translateX(-14%); }
+  to { transform: translateX(14%); }
+}
+
+@keyframes mist-drift-front {
+  from { transform: translateX(16%); }
+  to { transform: translateX(-16%); }
+}
+
+/* Passos desiguais, para o ciclo não parecer mecânico */
+@keyframes vignette-breath {
+  0%, 100% { opacity: 0.3; }
+  38% { opacity: 0.72; }
+  61% { opacity: 0.5; }
+  78% { opacity: 0.62; }
+}
+
+:root[data-motion='reduced'] :is(.abyss-mist, .abyss-mist-front, .abyss-vignette) {
+  animation: none;
+}
