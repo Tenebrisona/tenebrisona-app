@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import { PiPlusBold, PiWarningFill } from 'react-icons/pi'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import { canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { InvestigatorData } from '../../shared/types/ipc'
@@ -154,7 +154,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
       <div className="sheet-buttons">
         <button type="button" aria-label={`${name} perde 1`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
         <button type="button" aria-label={`${name} perde 5`} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
-        <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || sanity === 0 || sanity >= max} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
+        <button type="button" aria-label={`${name} ganha 1`} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
         <button type="button" className="sheet-edit" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
         <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
       </div>

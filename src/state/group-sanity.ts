@@ -1,6 +1,6 @@
 import { hasSonicScar } from './sanity-rules'
 import type { SanityThreshold } from '../shared/types/audio.types'
-import type { GroupSanityMode, Mind } from '../shared/types/sanity.types'
+import type { Bout, GroupSanityMode, Mind } from '../shared/types/sanity.types'
 
 export interface GroupSanity {
   /** Whole points; null when nobody counts. */
@@ -39,6 +39,13 @@ export function groupSanity(minds: Mind[], mode: GroupSanityMode): GroupSanity {
       : Math.round(values.reduce((sum, points) => sum + points, 0) / values.length)
 
   return { sanity: value, threshold: thresholdFromSanity(value) }
+}
+
+/** Who is in a bout of madness now, by id. */
+export function activeBouts(group: { id: number; status: string; mind: Mind }[]): Map<number, Bout> {
+  return new Map(group.flatMap(({ id, status, mind: { phase } }) =>
+    status !== 'dead' && phase.name === 'bout' ? [[id, phase.bout] as const] : []
+  ))
 }
 
 /** The scar of one living investigator is heard by the whole table. */
