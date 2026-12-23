@@ -44,6 +44,16 @@ const saver = createInvestigatorSaver({
 /** Waits for pending changes. Resolves to false if some could not be saved. */
 export const flushInvestigators = saver.flush
 
+/**
+ * Reads the group of an investigation. Resolves to false, and reads nothing, while
+ * a change is not saved: the database would bring the old value back.
+ */
+export async function openInvestigators(investigationId: number): Promise<boolean> {
+  if (!(await flushInvestigators())) return false
+  useInvestigatorsStore.getState().setInvestigators(await window.api.getInvestigators(investigationId))
+  return true
+}
+
 function withGroup(investigators: Investigator[], mode: GroupSanityMode) {
   const minds = investigators.filter((i) => i.status !== 'dead').map((i) => i.mind)
   const group = groupSanity(minds, mode)

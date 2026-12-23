@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMind, statusOf } from './sanity-rules'
-import { flushInvestigators, useInvestigatorsStore } from './investigators.store'
+import { flushInvestigators, openInvestigators, useInvestigatorsStore } from './investigators.store'
 import type { Investigator } from '../shared/types/investigation.types'
 
 const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => {
@@ -17,12 +17,14 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
 }
 const updateInvestigator = vi.fn<(id: number, data: object) => Promise<void>>(async () => {})
 
+const getInvestigators = vi.fn<(id: number) => Promise<Investigator[]>>()
+
 const store = () => useInvestigatorsStore.getState()
 const investigator = (id: number) => store().investigators.find((i) => i.id === id)!
 
 describe('investigators store', () => {
   beforeEach(() => {
-    vi.stubGlobal('window', { api: { updateInvestigator } })
+    vi.stubGlobal('window', { api: { updateInvestigator, getInvestigators } })
     updateInvestigator.mockClear()
     store().setInvestigators([])
     store().setGroupMode('average')
@@ -147,6 +149,23 @@ describe('investigators store', () => {
       log.mockRestore()
       vi.useRealTimers()
     }
+  })
+
+  it('does not read over a change that is not saved', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
+    getInvestigators.mockResolvedValue([row(1)])
+    store().setInvestigators([row(1)])
+    store().dispatchSanity(1, { type: 'sanity_lost', amount: 1 })
+    expect(await openInvestigators(1)).toBe(false)
+    expect(investigator(1).sanity).toBe(59)
+
+    // The next try saves it first
+    getInvestigators.mockResolvedValue([row(1, { sanity: 59 }), row(2)])
+    expect(await openInvestigators(1)).toBe(true)
+    expect(updateInvestigator).toHaveBeenCalledTimes(2)
+    expect(store().investigators).toHaveLength(2)
+    log.mockRestore()
   })
 
   it('never saves an investigator that was removed with a change waiting', async () => {
