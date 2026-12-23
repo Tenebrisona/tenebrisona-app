@@ -56,6 +56,8 @@
 - [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
 - [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas (`e2e/ducking.e2e.mjs`)
 - [x] Pausa da sessão no Ao Vivo; os tempos por nível descontam as pausas e o tempo fora do Ao Vivo
+- [x] Desfazer a última perda de Sanidade, com o surto e o som dela, pelo botão ou Ctrl+Z (`e2e/undo.e2e.mjs`)
+- [x] Atalhos de uma tecla podem pedir Alt ou ser desligados em Configurações (WCAG 2.1.4, `e2e/shortcuts.e2e.mjs`)
 - [x] Nomes inteiros no Ao Vivo, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
 
 ## Decisões
@@ -72,9 +74,7 @@
 
 ## Para você decidir
 
-- Os atalhos de uma tecla não podem ser desligados (WCAG 2.1.4, nível A). Exige uma opção nova em Configurações.
 - O instalador não tem assinatura digital; exige comprar um certificado.
-- Não há como desfazer uma perda de Sanidade; hoje se corrige com "Ganhar" ou "Editar".
 
 ## Ainda quebrado
 
@@ -82,9 +82,8 @@
 - A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
 - Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
 - Com 2.000 sons, abrir o Liber leva de 4 a 7 s.
-- Na linha do tempo, a faixa da pausa não tem legenda e corta o rótulo vizinho.
 - Cada início de loop deixa cerca de 0,1 MB na memória: o Chromium não libera o nó de áudio. Trezentos inícios somaram 29 MB.
-- BPM e tom só foram conferidos em sinais sintetizados: acima de ~155 BPM sai a metade, e bateria lenta pode sair em dobro.
+- BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
 
 ## Bloqueado (precisa de você)
