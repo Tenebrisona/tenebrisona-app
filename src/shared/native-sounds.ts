@@ -39,7 +39,9 @@ export interface NativeSoundParam {
   step: number
   default: number
   /** Empty when the number has no unit. */
-  unit: 's' | 'bpm' | ''
+  unit: 's' | 'bpm' | 'Hz' | 'st' | ''
+  /** The slot obeys it with a file too. The others only change the synthesizer. */
+  worksWithFile?: true
 }
 
 /** What the main process needs to check a configuration. The rest is in src/audio/native-sound-slots.ts. */
@@ -56,47 +58,62 @@ export interface NativeSoundRules {
 export const MAX_NATIVE_VOLUME = 2
 
 /** Eco do Mito: how long a layer takes to go away when its level is left. */
-const echo: NativeSoundParam = { id: 'echo_seconds', label: 'Eco do Mito', min: 0.2, max: 90, step: 0.1, default: 3, unit: 's' }
+const echo: NativeSoundParam = { id: 'echo_seconds', label: 'Eco do Mito', min: 0.2, max: 90, step: 0.1, default: 3, unit: 's', worksWithFile: true }
 const bpm = (value: number): NativeSoundParam =>
   ({ id: 'bpm', label: 'Batidas por minuto', min: 30, max: 240, step: 1, default: value, unit: 'bpm' })
 const drive = (value: number): NativeSoundParam =>
   ({ id: 'drive', label: 'Distorção', min: 0, max: 1, step: 0.05, default: value, unit: '' })
+
+const hertz = (label: string, min: number, max: number, value: number, step = 1): NativeSoundParam =>
+  ({ id: 'pitch_hz', label, min, max, step, default: value, unit: 'Hz' })
+/** The two that make whispers more or less intense. */
+const whispers = (mouths: number, minPause: number, maxPause: number, pause: number): NativeSoundParam[] => [
+  { id: 'mouths', label: 'Vozes ao mesmo tempo', min: 1, max: 5, step: 1, default: mouths, unit: '' },
+  { id: 'max_pause_seconds', label: 'Maior silêncio entre frases', min: minPause, max: maxPause, step: 0.1, default: pause, unit: 's' }
+]
 
 const loop = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ isLoop: true, volume: 1, enabled: true, params })
 const once = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ ...loop(params), isLoop: false })
 
 /** The defaults are what the synthesizers do today: without a configuration, nothing sounds different. */
 export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules>> = {
-  // Level 1 has no sound of its own, so it only plays after the Keeper turns it on
+  // Level 1 was always silent, so its sound only plays after the Keeper turns it on
   'mythos.level1_bed': { ...loop([echo]), enabled: false },
-  'mythos.level2_drone': loop([echo]),
+  'mythos.level2_drone': loop([hertz('Frequência do drone', 25, 80, 38), echo]),
   'mythos.level3_heartbeat': loop([bpm(84), drive(0), echo]),
   'mythos.level3_industrial': loop([bpm(84), echo]),
-  'mythos.vacuum_hum': loop(),
-  'sanity.whispers_mid': loop(),
-  'sanity.whispers_panic': loop(),
+  'mythos.vacuum_hum': loop([hertz('Frequência do zumbido', 40, 120, 60)]),
+  'sanity.whispers_mid': loop(whispers(1, 4.5, 30, 12)),
+  'sanity.whispers_panic': loop(whispers(2, 0.2, 10, 0.9)),
   'sanity.vinyl_glitch': once([
     { id: 'skip_seconds', label: 'Trecho repetido', min: 0.05, max: 0.3, step: 0.01, default: 0.11, unit: 's' },
-    { id: 'max_pause_seconds', label: 'Maior intervalo entre saltos', min: 2, max: 30, step: 0.5, default: 6, unit: 's' }
+    { id: 'max_pause_seconds', label: 'Maior intervalo entre saltos', min: 2, max: 30, step: 0.5, default: 6, unit: 's', worksWithFile: true }
   ]),
-  'madness.paranoia_steps': loop(),
-  'madness.sensory_tinnitus': loop(),
+  'madness.paranoia_steps': loop([
+    { id: 'walk_seconds', label: 'Tempo entre passos no início', min: 0.2, max: 0.8, step: 0.01, default: 0.3, unit: 's' },
+    { id: 'run_seconds', label: 'Tempo entre passos no fim', min: 0.12, max: 0.2, step: 0.01, default: 0.17, unit: 's' },
+    { id: 'orbit_seconds', label: 'Tempo de uma volta na mesa', min: 1.5, max: 12, step: 0.1, default: 3.6, unit: 's' }
+  ]),
+  'madness.sensory_tinnitus': loop([hertz('Frequência do zumbido', 3000, 9000, 6730, 10)]),
   'madness.violence_heartbeat': loop([bpm(180), drive(1)]),
-  'madness.amnesia_void': loop(),
+  'madness.amnesia_void': loop([hertz('Frequência do zumbido', 40, 120, 60), ...whispers(1, 4.5, 30, 12)]),
   'madness.phobia_sting': once([bpm(140)]),
-  'madness.hysteria_voices': loop(),
+  'madness.hysteria_voices': loop(whispers(2, 0.2, 10, 0.9)),
   // Cicatriz Sonora: whispers at 1%
-  'madness.scar_whisper': { ...loop(), volume: 0.01 },
+  'madness.scar_whisper': { ...loop(whispers(2, 0.2, 10, 0.9)), volume: 0.01 },
   // The two ranges of speed do not meet, so the heart always speeds up
   'push.tension_loop': loop([
     { id: 'start_bpm', label: 'Batidas no início', min: 40, max: 100, step: 1, default: 62, unit: 'bpm' },
     { id: 'top_bpm', label: 'Batidas no auge', min: 110, max: 240, step: 1, default: 170, unit: 'bpm' },
-    { id: 'rise_seconds', label: 'Tempo até o auge', min: 3, max: 120, step: 1, default: 25, unit: 's' },
-    { id: 'start_volume', label: 'Volume no início', min: 0, max: 1, step: 0.05, default: 0.35, unit: '' }
+    { id: 'rise_seconds', label: 'Tempo até o auge', min: 3, max: 120, step: 1, default: 25, unit: 's', worksWithFile: true },
+    { id: 'start_volume', label: 'Volume no início', min: 0, max: 1, step: 0.05, default: 0.35, unit: '', worksWithFile: true }
   ]),
-  'push.success_chord': once(),
+  'push.success_chord': once([
+    { id: 'transpose', label: 'Transposição', min: -12, max: 12, step: 1, default: 0, unit: 'st' },
+    { id: 'length_seconds', label: 'Duração', min: 2, max: 12, step: 0.5, default: 5, unit: 's' }
+  ]),
   'push.fail_impact': once([
-    { id: 'silence_seconds', label: 'Silêncio antes do impacto', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's' }
+    { id: 'silence_seconds', label: 'Silêncio antes do impacto', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's', worksWithFile: true }
   ])
 }
 

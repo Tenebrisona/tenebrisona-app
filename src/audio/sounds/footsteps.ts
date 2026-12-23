@@ -18,11 +18,24 @@ export interface Footstep {
   level: number
 }
 
-export interface FootstepOptions extends RandomOptions, FiniteOptions {
+export interface Walk {
+  /** Seconds between two steps at the start. */
+  walkInterval?: number
+  /** The same at the end. */
+  runInterval?: number
+  /** Seconds to go once around the listener. */
+  orbitSeconds?: number
+}
+
+export interface FootstepOptions extends RandomOptions, FiniteOptions, Walk {
   seconds: number
 }
 
-export function footstepPlan(seconds: number, random: () => number): Footstep[] {
+export function footstepPlan(
+  seconds: number,
+  random: () => number,
+  { walkInterval = WALK_INTERVAL, runInterval = RUN_INTERVAL, orbitSeconds = ORBIT_SECONDS }: Walk = {}
+): Footstep[] {
   const total = Number.isFinite(seconds) ? Math.max(MIN_SECONDS, seconds) : MIN_SECONDS
   const direction = random() < 0.5 ? -1 : 1
   const steps: Footstep[] = []
@@ -37,8 +50,8 @@ export function footstepPlan(seconds: number, random: () => number): Footstep[] 
       behind: (1 - Math.cos(angle)) / 2,
       level: between(random, 0.7, 0.9) + hurry * 0.1
     })
-    const interval = (WALK_INTERVAL + (RUN_INTERVAL - WALK_INTERVAL) * hurry) * between(random, 0.94, 1.06)
-    angle += (direction * Math.PI * 2 * interval * (1 + hurry * 0.5)) / ORBIT_SECONDS
+    const interval = (walkInterval + (runInterval - walkInterval) * hurry) * between(random, 0.94, 1.06)
+    angle += (direction * Math.PI * 2 * interval * (1 + hurry * 0.5)) / orbitSeconds
     at += interval
   }
   return steps
@@ -47,11 +60,11 @@ export function footstepPlan(seconds: number, random: () => number): Footstep[] 
 export function startFootsteps(
   ctx: BaseAudioContext,
   destination: AudioNode,
-  { seconds, random = Math.random, onEnded }: FootstepOptions
+  { seconds, random = Math.random, onEnded, ...walk }: FootstepOptions
 ): SoundHandle {
   const graph = new SoundGraph(ctx, destination, 0.01)
   graph.endWithLastVoice(onEnded)
-  const steps = footstepPlan(seconds, random)
+  const steps = footstepPlan(seconds, random, walk)
   let index = 0
   graph.schedule(graph.startTime + 0.02, (time) => {
     const current = steps[index]
