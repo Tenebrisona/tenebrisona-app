@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { useAudioStore } from '../../state/audio.store'
+import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { saveMasterVolume, useVolumeStore } from '../../state/volume.store'
+import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { useSessionLog } from '../investigations/useSessionLog'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -21,6 +23,7 @@ export default function Soundboard() {
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
   const saveError = useSessionLogStore((s) => s.saveError)
+  const master = useVolumeStore((s) => s.master)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
@@ -59,6 +62,26 @@ export default function Soundboard() {
     })
   }
 
+  const changeVolume = async (asset: Asset, volume: number) => {
+    setError(null)
+    AssetPlayer.setVolume(asset.id, volume)
+    try {
+      await saveAssetVolume(asset, volume)
+    } catch (cause) {
+      console.error('[Soundboard]', cause)
+      AssetPlayer.setVolume(asset.id, asset.volume)
+      setError(`Não foi possível salvar o volume de "${asset.title}".`)
+    }
+  }
+
+  const changeMaster = (volume: number) => {
+    setError(null)
+    saveMasterVolume(volume).catch((cause: unknown) => {
+      console.error('[Soundboard]', cause)
+      setError('O volume geral mudou, mas não foi salvo para a próxima vez.')
+    })
+  }
+
   const loopGroup = (title: string, type: Asset['type']) => {
     const group = assets.filter((asset) => asset.type === type)
     if (group.length === 0) return null
@@ -68,10 +91,17 @@ export default function Soundboard() {
         {group.map((asset) => {
           const playing = playingIds.has(asset.id)
           return (
-            <button key={asset.id} className="loop-button" aria-pressed={playing} onClick={() => toggleLoop(asset)}>
-              <span aria-hidden="true">{playing ? '■' : '▶'}</span>
-              {asset.title}
-            </button>
+            <div key={asset.id} className="loop-row">
+              <button className="loop-button" aria-pressed={playing} onClick={() => toggleLoop(asset)}>
+                <span aria-hidden="true">{playing ? '■' : '▶'}</span>
+                {asset.title}
+              </button>
+              <VolumeSlider
+                label={`Volume de ${asset.title}`}
+                value={asset.volume}
+                onChange={(volume) => void changeVolume(asset, volume)}
+              />
+            </div>
           )
         })}
       </>
@@ -87,6 +117,7 @@ export default function Soundboard() {
       {error && <p className="soundboard-error" role="alert">{error}</p>}
       {saveError && <p className="soundboard-error" role="alert">{saveError}</p>}
       {assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
+      <VolumeSlider label="Volume geral" caption="Volume geral" value={master} onChange={changeMaster} />
       <div className="soundboard-columns">
         <section className="soundboard-loops" aria-label="Loops">
           {loopGroup('Música', 'music')}

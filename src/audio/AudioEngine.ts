@@ -1,3 +1,4 @@
+import { createLimiter } from './limiter'
 import { assetUrl } from '../shared/local-audio'
 import type { AudioBus } from '../shared/types/audio.types'
 
@@ -12,12 +13,16 @@ type BusName = Exclude<keyof AudioBus, 'masterOutput'>
  *                                        ↓
  *                                inserted effects, in series
  *                                        ↓
- *                                   masterOutput → destination
+ *                                   masterOutput (general volume)
+ *                                        ↓
+ *                                limiter → destination
  */
 class AudioEngineClass {
   private static instance: AudioEngineClass
   ctx: AudioContext
   bus: AudioBus
+  /** What reaches the speakers, for measurements. */
+  readonly output: AudioNode
   private busTail: Record<BusName, AudioNode>
 
   private constructor() {
@@ -35,7 +40,10 @@ class AudioEngineClass {
     sfxBus.connect(masterOutput)
     voiceBus.connect(masterOutput)
     madnessBus.connect(masterOutput)
-    masterOutput.connect(this.ctx.destination)
+    const limiter = createLimiter(this.ctx)
+    masterOutput.connect(limiter.input)
+    limiter.output.connect(this.ctx.destination)
+    this.output = limiter.output
 
     this.bus = { ambientBus, sfxBus, voiceBus, madnessBus, masterOutput }
     this.busTail = { ambientBus, sfxBus, voiceBus, madnessBus }
@@ -52,6 +60,13 @@ class AudioEngineClass {
     if (this.ctx.state === 'suspended') {
       await this.ctx.resume()
     }
+  }
+
+  /** From 0 to 1, for everything the app plays. */
+  setMasterVolume(volume: number): void {
+    const { gain } = this.bus.masterOutput
+    gain.cancelScheduledValues(this.currentTime)
+    gain.setTargetAtTime(volume, this.currentTime, 0.02)
   }
 
   /** Adds an effect at the end of a bus, replacing its direct path to the master. */

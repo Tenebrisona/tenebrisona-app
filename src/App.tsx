@@ -12,8 +12,10 @@ import Library from './features/liber-azathoth/index.tsx';
 import Settings from './features/settings/index.tsx';
 import Soundboard from './features/soundboard/index.tsx';
 import { AssetPlayer } from './audio/AssetPlayer.ts';
+import { AudioEngine } from './audio/AudioEngine.ts';
 import { usePlayingIds } from './audio/usePlayingIds.ts';
 import { useAudioStore } from './state/audio.store.ts';
+import { useVolumeStore } from './state/volume.store.ts';
 import { selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiMagnifyingGlass,
@@ -80,6 +82,9 @@ function App() {
       node.removeAttribute('style');
     };
   }, [scene, isIntroPlaying]);
+
+  const masterVolume = useVolumeStore((s) => s.master);
+  useEffect(() => AudioEngine.setMasterVolume(masterVolume), [masterVolume]);
 
   useEffect(() => window.api.onBeforeClose(() => useSessionLogStore.getState().flush()), []);
 

@@ -35,3 +35,15 @@ export const useAudioStore = create<AudioState>((set) => ({
   setActivePlaylist: (playlist) => set({ activePlaylist: playlist }),
   setSessionMode: (mode) => set({ sessionMode: mode })
 }))
+
+/** Applies the volume at once and takes it back if it could not be saved. */
+export async function saveAssetVolume({ id, volume: previous }: Asset, volume: number): Promise<void> {
+  const { updateAsset } = useAudioStore.getState()
+  updateAsset(id, { volume })
+  try {
+    await window.api.updateAsset(id, { volume })
+  } catch (error) {
+    updateAsset(id, { volume: previous })
+    throw error
+  }
+}
