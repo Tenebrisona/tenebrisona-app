@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
+import { addTags, formatTime, moveHandle, parseBpm, parseTime, scaleBpm, toCut, toTrim } from './editor'
 
 describe('formatTime', () => {
   it('writes minutes, and hours only when needed', () => {
@@ -64,5 +64,22 @@ describe('parseBpm', () => {
 
   it('refuses anything else', () => {
     for (const text of ['19', '301', 'rápido', '-90', '9e1', '90,', '1.000']) expect(parseBpm(text)).toBeUndefined()
+  })
+})
+
+describe('scaleBpm', () => {
+  it('halves and doubles, with a comma and at most two decimals', () => {
+    expect(scaleBpm('140', 0.5)).toBe('70')
+    expect(scaleBpm('82.5', 2)).toBe('165')
+    expect(scaleBpm('92,55', 0.5)).toBe('46,28')
+  })
+
+  it('stops at the edges of the valid range', () => {
+    expect([scaleBpm('40', 0.5), scaleBpm('39,9', 0.5)]).toEqual(['20', null])
+    expect([scaleBpm('150', 2), scaleBpm('150,1', 2)]).toEqual(['300', null])
+  })
+
+  it('has nothing to scale without a valid tempo', () => {
+    expect(['', 'rápido', '400'].map((text) => scaleBpm(text, 0.5))).toEqual([null, null, null])
   })
 })

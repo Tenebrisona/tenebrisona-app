@@ -620,6 +620,18 @@
   gap: var(--space-2) var(--space-3);
 }
 
+/* They belong to the tempo, so they stay closer to it */
+.library-scales {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: calc(var(--space-1) - var(--space-3));
+}
+
+/* Without a border, the room around the text can overlap the gaps, and everything fits in one row */
+.library-harmony > button {
+  margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
+}
+
 .library-harmony p {
   flex-basis: 100%;
 }
