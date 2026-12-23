@@ -23,9 +23,11 @@ export const InvestigationRepo = {
     return InvestigationRepo.getById(result.lastInsertRowid as number)!
   },
 
+  /** Omitted fields keep their value. Column names never come from the caller. */
   update(id: number, data: Partial<{ title: string; type: 'oneshot' | 'campaign' }>): void {
-    const fields = Object.keys(data).map((k) => `${k} = ?`).join(', ')
-    getDb().prepare(`UPDATE investigations SET ${fields} WHERE id = ?`).run(...Object.values(data), id)
+    getDb()
+      .prepare('UPDATE investigations SET title = COALESCE(?, title), type = COALESCE(?, type) WHERE id = ?')
+      .run(data.title ?? null, data.type ?? null, id)
   },
 
   archive(id: number): void {
