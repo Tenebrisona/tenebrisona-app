@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PiPlusBold } from 'react-icons/pi'
 import { useInvestigationStore } from './investigation.store'
 import { flushInvestigators, useInvestigatorsStore } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
@@ -11,8 +12,6 @@ import InvestigationCard from './InvestigationCard'
 import InvestigationFormModal from './InvestigationFormModal'
 import DeleteInvestigationModal from './DeleteInvestigationModal'
 import './investigations.css'
-
-const INITIAL_FILTERS: ListFilters = { query: '', type: 'all', archived: false, sort: 'newest' }
 
 const TYPE_FILTERS: { value: ListFilters['type']; label: string }[] = [
   { value: 'all', label: 'Todas' },
@@ -32,15 +31,18 @@ type OpenModal =
  */
 export default function Investigations() {
   const {
-    investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation, setActive
+    investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation, setActive,
+    filters, setFilters: change
   } = useInvestigationStore()
   const setInvestigators = useInvestigatorsStore((s) => s.setInvestigators)
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(investigations.length > 0 ? 'ready' : 'loading')
-  const [filters, setFilters] = useState(INITIAL_FILTERS)
   const [modal, setModal] = useState<OpenModal | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<{ id: number; text: string } | null>(null)
+  const [notice, setNotice] = useState('')
+  const rootRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const resultsRef = useRef<HTMLElement>(null)
+  /** The investigation whose "Abrir" gets the focus next; null is "whatever is left". */
+  const focusNext = useRef<number | null | undefined>(undefined)
 
   const load = useCallback(() => {
     window.api.getInvestigations().then(
@@ -57,20 +59,39 @@ export default function Investigations() {
 
   useEffect(load, [load])
 
-  // Archiving, deleting or clearing filters can remove the focused control, which
-  // sends the keyboard focus back to the top of the page. Keep it in this screen.
+  // Creating, archiving, deleting or clearing filters can leave the keyboard focus on a
+  // control that is gone, or far from what changed. Put it on something useful.
   useEffect(() => {
-    if (document.activeElement === document.body) (resultsRef.current ?? headingRef.current)?.focus()
+    if (modal) return // the dialog keeps the focus until it closes
+    const id = focusNext.current
+    if (id === undefined && document.activeElement !== document.body) return
+    focusNext.current = undefined
+    const root = rootRef.current
+    const target =
+      root?.querySelector<HTMLElement>(`[data-investigation="${id}"] .inv-open`) ??
+      root?.querySelector<HTMLElement>('.empty-state button') ??
+      headingRef.current
+    target?.focus()
   }, [investigations, filters, modal])
 
-  const change = (data: Partial<ListFilters>) => setFilters((current) => ({ ...current, ...data }))
-  const clearFilters = () => change({ query: '', type: 'all' })
+  // The notice is about the list as it was: it leaves with the next thing the Keeper does
+  const openModal = (next: OpenModal) => {
+    setNotice('')
+    setModal(next)
+  }
+  const changeList = (data: Partial<ListFilters>) => {
+    setNotice('')
+    change(data)
+  }
+  const clearFilters = () => changeList({ query: '', type: 'all' })
   const closeModal = () => setModal(null)
 
   const create = async (data: InvestigationInput) => {
-    addInvestigation(await window.api.createInvestigation(data))
-    // The new card must be visible, whatever was being filtered.
-    change({ query: '', type: 'all', archived: false })
+    const created = await window.api.createInvestigation(data)
+    addInvestigation(created)
+    // The new row must be visible, whatever was being filtered. Focusing it scrolls to it.
+    changeList({ query: '', type: 'all', archived: false })
+    focusNext.current = created.id
   }
 
   const edit = async (id: number, data: InvestigationInput) => {
@@ -78,24 +99,34 @@ export default function Investigations() {
     updateInvestigation(id, data)
   }
 
+  /** The row below the one that is about to leave the list, or else the one above. */
+  const neighbor = (id: number) => {
+    const rows = filterInvestigations(investigations, filters)
+    const at = rows.findIndex((row) => row.id === id)
+    return (rows[at + 1] ?? rows[at - 1])?.id ?? null
+  }
+
   const remove = async (id: number) => {
+    const next = neighbor(id)
     await window.api.deleteInvestigation(id)
+    focusNext.current = next
     useSessionLogStore.getState().forget(id)
     removeInvestigation(id)
   }
 
-  const attempt = async (message: string, action: () => Promise<void>) => {
+  const attempt = async (id: number, message: string, action: () => Promise<void>) => {
     setActionError(null)
+    setNotice('')
     try {
       await action()
     } catch (cause) {
       console.error('[Investigations]', cause)
-      setActionError(message)
+      setActionError({ id, text: `${message} Tente de novo; se continuar, reinicie o app.` })
     }
   }
 
   const open = (investigation: InvestigationSummary) =>
-    attempt(`Não foi possível abrir "${investigation.title}".`, async () => {
+    attempt(investigation.id, `Não foi possível abrir "${investigation.title}".`, async () => {
       await flushInvestigators() // or an old value could come back from the database
       setInvestigators(await window.api.getInvestigators(investigation.id))
       useMythosStore.getState().dispatch({ type: 'reset' })
@@ -103,9 +134,12 @@ export default function Investigations() {
     })
 
   const toggleArchived = ({ id, title, archived }: InvestigationSummary) =>
-    attempt(`Não foi possível ${archived ? 'desarquivar' : 'arquivar'} "${title}".`, async () => {
+    attempt(id, `Não foi possível ${archived ? 'desarquivar' : 'arquivar'} "${title}".`, async () => {
+      const next = neighbor(id)
       await window.api.setInvestigationArchived(id, !archived)
+      focusNext.current = next
       updateInvestigation(id, { archived: archived ? 0 : 1 })
+      setNotice(`"${title}" ${archived ? 'voltou para Ativas' : 'foi para Arquivadas'}.`)
     })
 
   const archivedCount = investigations.filter((item) => item.archived).length
@@ -114,13 +148,14 @@ export default function Investigations() {
   const isFiltering = filters.query.trim() !== '' || filters.type !== 'all'
 
   const newButton = (
-    <button type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
-      + Nova Investigação
+    <button type="button" className="is-primary" onClick={() => openModal({ kind: 'create' })}>
+      <PiPlusBold aria-hidden />
+      Nova investigação
     </button>
   )
 
   return (
-    <div className="feature-investigations">
+    <div ref={rootRef} className="feature-investigations">
       <header className="inv-header">
         <h2 ref={headingRef} tabIndex={-1}>Investigações</h2>
         {status === 'ready' && investigations.length > 0 && newButton}
@@ -148,7 +183,7 @@ export default function Investigations() {
       {status === 'ready' && investigations.length === 0 && (
         <div className="empty-state">
           <h3>Nenhuma investigação ainda</h3>
-          <p>Crie uma campanha ou um one-shot para abrir o Soundboard da sessão.</p>
+          <p>Suas campanhas e one-shots ficam aqui. Crie a primeira para preparar os sons da sessão.</p>
           {newButton}
         </div>
       )}
@@ -162,33 +197,33 @@ export default function Investigations() {
               aria-label="Buscar por título"
               placeholder="Buscar por título"
               value={filters.query}
-              onChange={(e) => change({ query: e.target.value })}
+              onChange={(e) => changeList({ query: e.target.value })}
               onKeyDown={(e) => {
                 // The first Esc clears the search; with it empty, Esc goes back to the menu.
                 if (e.key !== 'Escape' || filters.query === '') return
                 e.stopPropagation()
-                change({ query: '' })
+                changeList({ query: '' })
               }}
             />
             <div className="segments" role="group" aria-label="Tipo">
               {TYPE_FILTERS.map(({ value, label }) => (
-                <button key={value} type="button" aria-pressed={filters.type === value} onClick={() => change({ type: value })}>
+                <button key={value} type="button" aria-pressed={filters.type === value} onClick={() => changeList({ type: value })}>
                   {label}
                 </button>
               ))}
             </div>
             <div className="segments" role="group" aria-label="Situação">
-              <button type="button" aria-pressed={!filters.archived} onClick={() => change({ archived: false })}>
+              <button type="button" aria-pressed={!filters.archived} onClick={() => changeList({ archived: false })}>
                 Ativas ({activeCount})
               </button>
-              <button type="button" aria-pressed={filters.archived} onClick={() => change({ archived: true })}>
+              <button type="button" aria-pressed={filters.archived} onClick={() => changeList({ archived: true })}>
                 Arquivadas ({archivedCount})
               </button>
             </div>
             <select
               aria-label="Ordenar por"
               value={filters.sort}
-              onChange={(e) => change({ sort: e.target.value as SortOrder })}
+              onChange={(e) => changeList({ sort: e.target.value as SortOrder })}
             >
               <option value="newest">Mais recentes</option>
               <option value="oldest">Mais antigas</option>
@@ -196,10 +231,8 @@ export default function Investigations() {
             </select>
           </div>
 
-          {actionError && <p className="message is-error" role="alert">{actionError}</p>}
-
-          <section ref={resultsRef} className="inv-results" tabIndex={-1} aria-label="Resultados">
-            <p className="inv-count" role="status">
+          <section className="inv-results" aria-label="Resultados">
+            <p className={visible.length > 0 ? 'inv-count' : 'visually-hidden'} role="status">
               {visible.length === 1 ? '1 investigação' : `${visible.length} investigações`}
             </p>
             {visible.length > 0 ? (
@@ -208,10 +241,11 @@ export default function Investigations() {
                   <InvestigationCard
                     key={investigation.id}
                     investigation={investigation}
+                    error={actionError?.id === investigation.id ? actionError.text : null}
                     onOpen={() => void open(investigation)}
-                    onEdit={() => setModal({ kind: 'edit', investigation })}
+                    onEdit={() => openModal({ kind: 'edit', investigation })}
                     onToggleArchived={() => void toggleArchived(investigation)}
-                    onDelete={() => setModal({ kind: 'delete', investigation })}
+                    onDelete={() => openModal({ kind: 'delete', investigation })}
                   />
                 ))}
               </ul>
@@ -225,16 +259,21 @@ export default function Investigations() {
               <div className="empty-state">
                 <h3>Nenhuma investigação arquivada</h3>
                 <p>As que você arquivar ficam guardadas aqui, com tudo o que têm.</p>
-                <button type="button" onClick={() => change({ archived: false })}>Ver ativas</button>
+                <button type="button" onClick={() => changeList({ archived: false })}>Ver ativas</button>
               </div>
             ) : (
               <div className="empty-state">
                 <h3>Nenhuma investigação ativa</h3>
                 <p>Todas estão em Arquivadas. Desarquive uma ou comece outra.</p>
-                <button type="button" onClick={() => change({ archived: true })}>Ver arquivadas</button>
+                <button type="button" onClick={() => changeList({ archived: true })}>Ver arquivadas</button>
               </div>
             )}
           </section>
+
+          {/* Always there, so screen readers hear the text when it arrives */}
+          <div className="inv-notice" role="status">
+            {notice && <p className="message is-success">{notice}</p>}
+          </div>
         </>
       )}
 

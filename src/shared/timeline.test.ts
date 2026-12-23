@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEventType, SessionLog } from './types/investigation.types'
 import { SESSION_EVENT_TYPES } from './types/investigation.types'
-import { readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
+import { formatClock, formatTime, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
 
 let id = 0
 const row = (event_type: SessionEventType, payload: object | string | null = null, timestamp = '2026-12-22 20:00:00.250'): SessionLog => ({
@@ -19,7 +19,7 @@ describe('readTimeline', () => {
     expect(textOf('sanity_change', { name: 'Harvey', from: 70, to: 73 })).toBe('Harvey ganhou 3 de Sanidade (70 → 73)')
     expect(textOf('threshold_crossed', { to: 'abyss' })).toBe('Limite do grupo: no abismo')
     expect(textOf('madness_triggered', { name: 'Harvey', kind: 'paranoia', rounds: 3 })).toBe('Surto de Harvey: Paranoia (rodadas: 3)')
-    expect(textOf('mythos_level_change', { from: 1, to: 3 })).toBe('Mythos Meter no nível 3')
+    expect(textOf('mythos_level_change', { from: 1, to: 3 })).toBe('Mythos Meter no nível III')
     expect(textOf('mythos_level_change', { event: 'vacuum' })).toBe('Vácuo')
     expect(textOf('sfx_fired', { title: 'Sino' })).toBe('Efeito: Sino')
     expect(textOf('scene_started', { name: 'A porta' })).toBe('Cena: A porta')
@@ -40,6 +40,12 @@ describe('readTimeline', () => {
   it('reads the time as UTC, with milliseconds', () => {
     expect(readTimeline([row('sfx_fired')])[0].at.toISOString()).toBe('2026-12-22T20:00:00.250Z')
   })
+})
+
+it('writes the time of the place, with seconds only where they matter', () => {
+  const { at } = readTimeline([row('sfx_fired', null, '2026-12-23 01:05:09.000')])[0]
+  expect(formatTime(at, 'America/Sao_Paulo')).toBe('22:05:09')
+  expect(formatClock(at, 'America/Sao_Paulo')).toBe('22:05')
 })
 
 it('starts another sitting only after a long pause', () => {
