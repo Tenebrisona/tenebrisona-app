@@ -56,7 +56,7 @@
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
 - [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
 - [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
-- [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas (`e2e/ducking.e2e.mjs`)
+- [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas nem confundir com fala a música que volta do Vácuo, do Forçar a Rolagem ou de um surto (`e2e/ducking.e2e.mjs`). Limite conhecido: com o microfone muito perto das caixas (retorno de -25 dB ou mais), os passos da paranoia ainda passam por fala
 - [x] Pausa da sessão no Ao Vivo; os tempos por nível descontam as pausas e o tempo fora do Ao Vivo
 - [x] Desfazer a última perda de Sanidade, com o surto e o som dela, pelo botão ou Ctrl+Z (`e2e/undo.e2e.mjs`)
 - [x] Atalhos de uma tecla podem pedir Alt ou ser desligados em Configurações (WCAG 2.1.4, `e2e/shortcuts.e2e.mjs`)
