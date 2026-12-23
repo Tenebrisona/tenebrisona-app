@@ -1,0 +1,123 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { loadAudio, unloadAudio } from './testing/load-audio'
+import type { LoadedAudio } from './testing/load-audio'
+import { levelBetween } from './testing/fake-audio-context'
+import type { FakeSource } from './testing/fake-audio-context'
+import type { MythosLevel } from '../shared/types/audio.types'
+
+let audio: LoadedAudio
+let scheduler: typeof import('./MythosScheduler').MythosScheduler
+
+beforeEach(async () => {
+  audio = await loadAudio()
+  scheduler = (await import('./MythosScheduler')).MythosScheduler
+})
+afterEach(unloadAudio)
+
+const setLevel = (level: MythosLevel) => scheduler.apply({ level, isVacuum: false })
+/** A source that has been playing since the layer started, and its volume in the bus. */
+const volumeOf = (source: FakeSource) => levelBetween(source, audio.bus.sfxBus)
+
+describe('layers', () => {
+  it('has nothing at level 1, the drone at 2 and more on top of it at 3', () => {
+    setLevel(1)
+    expect(audio.playingOn('sfxBus')).toEqual([])
+    setLevel(2)
+    audio.advance(3)
+    const drone = audio.playingOn('sfxBus')
+    expect(drone.length).toBeGreaterThan(0)
+    setLevel(3)
+    audio.advance(3)
+    const all = audio.playingOn('sfxBus')
+    expect(all).toEqual(expect.arrayContaining(drone))
+    expect(all.length).toBeGreaterThan(drone.length)
+  })
+
+  it('takes 75 seconds to go away, and then stops every source', () => {
+    setLevel(3)
+    audio.advance(4)
+    const drone = audio.playingOn('sfxBus')[0]
+    const full = volumeOf(drone)
+    setLevel(1)
+    audio.advance(37.5)
+    expect(volumeOf(drone)).toBeCloseTo(full / 2, 2)
+    audio.advance(37)
+    expect(audio.playingOn('sfxBus').length).toBeGreaterThan(0)
+    audio.advance(1.5)
+    expect(audio.playingOn('sfxBus')).toEqual([])
+  })
+
+  it('goes back up from the middle of the echo, without starting again nor dying at the old time', () => {
+    setLevel(2)
+    audio.advance(4)
+    const drone = audio.playingOn('sfxBus')
+    const full = volumeOf(drone[0])
+    setLevel(1)
+    audio.advance(60)
+    const faint = volumeOf(drone[0])
+    expect(faint).toBeLessThan(full * 0.3)
+
+    setLevel(2)
+    audio.advance(0.025)
+    expect(volumeOf(drone[0])).toBeCloseTo(faint, 2)
+    audio.advance(2)
+    expect(volumeOf(drone[0])).toBeCloseTo(full)
+    audio.advance(80)
+    expect(audio.playingOn('sfxBus')).toEqual(drone)
+    expect(volumeOf(drone[0])).toBeCloseTo(full)
+  })
+
+  it('starts again after the echo is over', () => {
+    setLevel(2)
+    setLevel(1)
+    audio.advance(80)
+    setLevel(2)
+    audio.advance(3)
+    expect(volumeOf(audio.playingOn('sfxBus')[0])).toBeGreaterThan(0)
+  })
+})
+
+describe('vacuum', () => {
+  const levels = () => (['ambientBus', 'sfxBus', 'madnessBus', 'voiceBus'] as const).map(audio.level)
+
+  it('cuts everything but the voice at once, leaves a hum, and gives it back', () => {
+    scheduler.apply({ level: 2, isVacuum: true })
+    audio.advance(0.05)
+    expect(levels()).toEqual([0, 0, 0, 1])
+    expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
+
+    scheduler.apply({ level: 2, isVacuum: false })
+    audio.advance(2)
+    expect(levels()).toEqual([1, 1, 1, 1])
+    expect(audio.playingOn('voiceBus')).toEqual([])
+    expect(audio.playingOn('sfxBus').length).toBeGreaterThan(0)
+  })
+
+  it('cuts again in the middle of the way back, with a single hum', () => {
+    scheduler.apply({ level: 1, isVacuum: true })
+    audio.advance(1)
+    const hum = audio.playingOn('voiceBus').length
+    scheduler.apply({ level: 1, isVacuum: false })
+    audio.advance(1)
+    expect(audio.level('ambientBus')).toBeCloseTo(0.5)
+    scheduler.apply({ level: 1, isVacuum: true })
+    audio.advance(0.05)
+    expect(audio.level('ambientBus')).toBe(0)
+    audio.advance(5)
+    expect(levels()).toEqual([0, 0, 0, 1])
+    expect(audio.playingOn('voiceBus')).toHaveLength(hum)
+  })
+})
+
+it('gives everything back when it is suspended in a vacuum or in an echo', () => {
+  setLevel(3)
+  audio.advance(3)
+  scheduler.apply({ level: 1, isVacuum: true })
+  audio.advance(10)
+  scheduler.suspend()
+  audio.advance(3)
+  for (const bus of ['ambientBus', 'sfxBus', 'madnessBus', 'voiceBus'] as const) {
+    expect(audio.level(bus)).toBe(1)
+    expect(audio.playingOn(bus)).toEqual([])
+  }
+})

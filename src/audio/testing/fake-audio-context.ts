@@ -1,0 +1,371 @@
+/**
+ * The part of the Web Audio API that this app uses, without any sound: which
+ * nodes are connected, what each parameter is worth at a time, and which sources
+ * are playing. The clock only moves with `advance`.
+ *
+ * Like the browser, it throws on wrong calls (a second start, a cable that does
+ * not exist, an exponential ramp to zero), so those defects fail the tests.
+ */
+
+type ParamEvent =
+  | { type: 'set' | 'linear' | 'exponential'; value: number; time: number }
+  | { type: 'target'; value: number; time: number; constant: number }
+
+export class FakeParam {
+  private readonly ctx: FakeAudioContext
+  private events: ParamEvent[] = []
+  /** Holds before the first event. */
+  private base: number
+  /** `value` is what the last rendered block used: events made now do not show until the clock moves. */
+  private rendered: { time: number; value: number }
+
+  constructor(ctx: FakeAudioContext, value: number) {
+    this.ctx = ctx
+    this.base = value
+    this.rendered = { time: ctx.currentTime, value }
+  }
+
+  get value(): number {
+    const time = this.ctx.currentTime
+    if (this.rendered.time !== time) this.rendered = { time, value: this.at(time) }
+    return this.rendered.value
+  }
+
+  set value(value: number) {
+    this.setValueAtTime(value, this.ctx.currentTime)
+    this.rendered = { time: this.ctx.currentTime, value }
+  }
+
+  setValueAtTime(value: number, time: number): this {
+    return this.insert({ type: 'set', value, time })
+  }
+
+  linearRampToValueAtTime(value: number, time: number): this {
+    return this.insert({ type: 'linear', value, time })
+  }
+
+  exponentialRampToValueAtTime(value: number, time: number): this {
+    if (value === 0) throw new RangeError('An exponential ramp cannot reach zero')
+    return this.insert({ type: 'exponential', value, time })
+  }
+
+  setTargetAtTime(value: number, time: number, constant: number): this {
+    return this.insert({ type: 'target', value, time, constant })
+  }
+
+  cancelScheduledValues(time: number): this {
+    const current = this.value
+    this.events = this.events.filter((event) => event.time < time)
+    if (this.events.length === 0) this.base = current
+    return this
+  }
+
+  private insert(event: ParamEvent): this {
+    if (!Number.isFinite(event.value) || !Number.isFinite(event.time)) throw new TypeError('The value must be finite')
+    if (event.time < 0) throw new RangeError('The time cannot be negative')
+    const { currentTime } = this.ctx
+    // As the specification says: a ramp with nothing before it starts here
+    if (this.events.length === 0 && (event.type === 'linear' || event.type === 'exponential')) {
+      this.events.push({ type: 'set', value: this.value, time: currentTime })
+    } else {
+      void this.value
+    }
+    const time = Math.max(event.time, currentTime)
+    const index = this.events.findIndex((other) => other.time > time)
+    this.events.splice(index < 0 ? this.events.length : index, 0, { ...event, time })
+    return this
+  }
+
+  private at(time: number): number {
+    let value = this.base
+    let from = 0
+    for (let i = 0; i < this.events.length; i++) {
+      const event = this.events[i]
+      if (event.time > time) {
+        if (event.type !== 'linear' && event.type !== 'exponential') return value
+        const progress = (time - from) / (event.time - from)
+        if (event.type === 'linear') return value + (event.value - value) * progress
+        return value * event.value > 0 ? value * (event.value / value) ** progress : value
+      }
+      if (event.type === 'target') {
+        const until = Math.min(time, this.events[i + 1]?.time ?? time)
+        value = event.value + (value - event.value) * Math.exp((event.time - until) / event.constant)
+        from = until
+      } else {
+        value = event.value
+        from = event.time
+      }
+    }
+    return value
+  }
+}
+
+type Target = FakeNode | FakeParam
+
+export class FakeNode {
+  readonly context: FakeAudioContext
+  readonly outputs = new Set<Target>()
+
+  constructor(ctx: FakeAudioContext) {
+    this.context = ctx
+    ctx.nodes.push(this)
+  }
+
+  connect(target: Target): Target {
+    if (target instanceof FakeNode && target.context !== this.context) throw new Error('InvalidAccessError: other context')
+    this.outputs.add(target)
+    return target
+  }
+
+  disconnect(target?: Target): void {
+    if (target === undefined) this.outputs.clear()
+    else if (!this.outputs.delete(target)) throw new Error('InvalidAccessError: the nodes are not connected')
+  }
+
+  /** Reads the options of the constructor into parameters and plain fields. */
+  protected configure(options: object): void {
+    for (const [key, value] of Object.entries(options)) {
+      const field: unknown = Reflect.get(this, key)
+      if (field instanceof FakeParam) field.value = value as number
+      else Reflect.set(this, key, value)
+    }
+  }
+}
+
+export class FakeGain extends FakeNode {
+  readonly gain: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.gain = new FakeParam(ctx, 1)
+    this.configure(options)
+  }
+}
+
+export class FakeFilter extends FakeNode {
+  type: BiquadFilterType = 'lowpass'
+  readonly frequency: FakeParam
+  readonly Q: FakeParam
+  readonly detune: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.frequency = new FakeParam(ctx, 350)
+    this.Q = new FakeParam(ctx, 1)
+    this.detune = new FakeParam(ctx, 0)
+    this.configure(options)
+  }
+}
+
+export class FakeDelay extends FakeNode {
+  readonly delayTime: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.delayTime = new FakeParam(ctx, 0)
+    this.configure(options)
+  }
+}
+
+class FakePanner extends FakeNode {
+  readonly pan: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.pan = new FakeParam(ctx, 0)
+    this.configure(options)
+  }
+}
+
+class FakeShaper extends FakeNode {
+  curve: Float32Array | null = null
+  oversample: OverSampleType = 'none'
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.configure(options)
+  }
+}
+
+class FakeCompressor extends FakeNode {
+  readonly threshold = new FakeParam(this.context, -24)
+  readonly knee = new FakeParam(this.context, 30)
+  readonly ratio = new FakeParam(this.context, 12)
+  readonly attack = new FakeParam(this.context, 0.003)
+  readonly release = new FakeParam(this.context, 0.25)
+}
+
+export class FakeSource extends FakeNode {
+  onended: (() => void) | null = null
+  startedAt: number | null = null
+  endsAt = Infinity
+  hasEnded = false
+
+  start(when = 0): void {
+    if (this.startedAt !== null) throw new Error('InvalidStateError: started twice')
+    this.startedAt = Math.max(when, this.context.currentTime)
+    this.context.sources.add(this)
+  }
+
+  stop(when = 0): void {
+    if (this.startedAt === null) throw new Error('InvalidStateError: stopped before the start')
+    if (!this.hasEnded) this.endsAt = Math.max(when, this.context.currentTime)
+  }
+}
+
+class FakeOscillator extends FakeSource {
+  type: OscillatorType = 'sine'
+  readonly frequency: FakeParam
+  readonly detune: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.frequency = new FakeParam(ctx, 440)
+    this.detune = new FakeParam(ctx, 0)
+    this.configure(options)
+  }
+}
+
+class FakeConstant extends FakeSource {
+  readonly offset: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.offset = new FakeParam(ctx, 1)
+    this.configure(options)
+  }
+}
+
+export class FakeBuffer {
+  readonly length: number
+  readonly numberOfChannels: number
+  readonly sampleRate: number
+  private readonly channels: Float32Array[]
+
+  constructor({ length, numberOfChannels = 1, sampleRate }: { length: number; numberOfChannels?: number; sampleRate: number }) {
+    this.length = length
+    this.numberOfChannels = numberOfChannels
+    this.sampleRate = sampleRate
+    this.channels = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+  }
+
+  get duration(): number {
+    return this.length / this.sampleRate
+  }
+
+  getChannelData(channel: number): Float32Array {
+    return this.channels[channel]
+  }
+
+  copyToChannel(samples: Float32Array, channel: number): void {
+    this.channels[channel].set(samples.subarray(0, this.length))
+  }
+}
+
+export class FakeBufferSource extends FakeSource {
+  buffer: FakeBuffer | null = null
+  loop = false
+  readonly playbackRate: FakeParam
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.playbackRate = new FakeParam(ctx, 1)
+    this.configure(options)
+  }
+
+  override start(when = 0, offset = 0): void {
+    super.start(when)
+    if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset)
+  }
+}
+
+/** Shared by the audio of a media element and of the microphone: what they play comes from outside. */
+export class FakeExternalSource extends FakeNode {}
+
+export class FakeAudioContext {
+  static created = 0
+  readonly sampleRate = 8000
+  readonly destination: FakeNode
+  /** Every node ever made, oldest first. */
+  readonly nodes: FakeNode[] = []
+  /** Started and not ended, including the ones scheduled ahead. */
+  readonly sources = new Set<FakeSource>()
+  currentTime = 0
+  state: AudioContextState = 'running'
+
+  constructor() {
+    FakeAudioContext.created++
+    this.destination = new FakeNode(this)
+  }
+
+  resume(): Promise<void> {
+    this.state = 'running'
+    return Promise.resolve()
+  }
+
+  /** Moves the clock and ends the sources whose time has come. */
+  advance(seconds: number): void {
+    this.currentTime += seconds
+    for (const source of [...this.sources]) {
+      if (source.endsAt > this.currentTime) continue
+      source.hasEnded = true
+      this.sources.delete(source)
+      source.onended?.()
+    }
+  }
+
+  createGain = () => new FakeGain(this)
+  createOscillator = () => new FakeOscillator(this)
+  createBiquadFilter = () => new FakeFilter(this)
+  createDelay = () => new FakeDelay(this)
+  createWaveShaper = () => new FakeShaper(this)
+  createStereoPanner = () => new FakePanner(this)
+  createDynamicsCompressor = () => new FakeCompressor(this)
+  createBufferSource = () => new FakeBufferSource(this)
+  createMediaElementSource = () => new FakeExternalSource(this)
+  createMediaStreamSource = () => new FakeExternalSource(this)
+  createBuffer = (numberOfChannels: number, length: number, sampleRate: number) =>
+    new FakeBuffer({ length, numberOfChannels, sampleRate })
+}
+
+/** The global names of the browser, for `vi.stubGlobal`. */
+export const WEB_AUDIO_GLOBALS = {
+  AudioContext: FakeAudioContext,
+  // Only compared with instanceof: nothing here renders offline
+  OfflineAudioContext: class {},
+  AudioBuffer: FakeBuffer,
+  AudioBufferSourceNode: FakeBufferSource,
+  BiquadFilterNode: FakeFilter,
+  ChannelSplitterNode: FakeShaper,
+  ConstantSourceNode: FakeConstant,
+  DelayNode: FakeDelay,
+  GainNode: FakeGain,
+  OscillatorNode: FakeOscillator,
+  StereoPannerNode: FakePanner,
+  WaveShaperNode: FakeShaper
+}
+
+/** Every way from one node to another, without going around a feedback loop. */
+export function pathsBetween(from: FakeNode, to: FakeNode): FakeNode[][] {
+  const walk = (node: FakeNode, path: FakeNode[]): FakeNode[][] => {
+    if (node === to) return [[...path, node]]
+    if (path.includes(node)) return []
+    return [...node.outputs].flatMap((next) => (next instanceof FakeNode ? walk(next, [...path, node]) : []))
+  }
+  return walk(from, [])
+}
+
+/** How loud `from` arrives at `to`: the gains of each way multiplied, and the ways added up. */
+export function levelBetween(from: FakeNode, to: FakeNode): number {
+  return pathsBetween(from, to)
+    .map((path) => path.reduce((level, node) => (node instanceof FakeGain ? level * node.gain.value : level), 1))
+    .reduce((sum, level) => sum + level, 0)
+}
+
+/** The lowest low-pass, in Hz, that every sound from `from` goes through until `to`. */
+export function cutoffBetween(from: FakeNode, to: FakeNode): number {
+  const cutoffs = pathsBetween(from, to).map((path) =>
+    Math.min(...path.map((node) => (node instanceof FakeFilter && node.type === 'lowpass' ? node.frequency.value : Infinity)))
+  )
+  return Math.max(...cutoffs)
+}
