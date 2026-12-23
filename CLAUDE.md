@@ -1,0 +1,80 @@
+# Tenebrisona
+
+App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 19, TypeScript, Web Audio API, Zustand e SQLite (`better-sqlite3`). O ambiente principal é o Windows 11 nativo. Responda e documente em português; código e commits em inglês.
+
+## Onde está o quê
+
+- `docs/status.md`: o que funciona, o que está quebrado e a próxima tarefa. **Leia antes de começar.**
+- `docs/product/`: requisitos dos módulos 1.1 a 2.5 e regras do jogo.
+- `docs/adr/`: decisões de arquitetura e seus motivos.
+- `docs/archive/`: originais. Não edite e não use como referência atual.
+
+```text
+electron/
+  main/         janela, ciclo de vida e handlers IPC (main/ipc/)
+  preload/      implementa o contrato TenebrisonaAPI
+  services/     SQLite (services/db/), yt-dlp, análise de áudio, login do Spotify
+src/
+  audio/        AudioEngine, barramentos e efeitos
+  spotify/      integração com o Spotify
+  state/        estado do jogo e stores compartilhados
+  features/     um diretório por módulo do produto
+  shared/       types/, ui/, assets/
+```
+
+## Comandos
+
+```text
+npm run dev                  Vite (porta 6767) e Electron juntos
+npm run typecheck            tipos do renderer, do Vite e do Electron
+npm run lint                 ESLint
+npm run test                 Vitest, uma execução
+npm run build                tipos e bundle do renderer
+npm run transpile:electron   compila electron/ para dist-electron/
+npm run dist:win             instalador para Windows
+```
+
+Rode um teste só com `npx vitest run caminho/do/arquivo.test.ts`.
+
+Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `build` sozinho não checa os tipos de `electron/`.
+
+## Invariantes
+
+1. **Um só `AudioContext`.** Apenas `src/audio/AudioEngine.ts` o cria. O áudio local passa por `ambientBus`, `sfxBus`, `voiceBus` ou `madnessBus`.
+2. **Regras do jogo ficam em `src/state/`.** Componentes não comparam valores de sanidade, nível do Mythos ou surtos.
+3. **Spotify e áudio local nunca tocam juntos.** É exigência da política do Spotify (ADR 0003).
+4. **Disco, SQLite e processos externos só em `electron/`.** O renderer usa `window.api`.
+5. **O IPC tem um contrato.** Um canal novo exige, no mesmo commit: tipo em `src/shared/types/ipc.ts`, implementação no preload e handler em `electron/main/ipc/`.
+6. **Dados do renderer não são confiáveis.** Valide no handler. Nunca monte SQL com chaves recebidas.
+7. **Arquivos de áudio originais nunca são alterados.** Corte, volume, BPM e tom são metadados.
+8. **Tokens ficam no processo principal.** Nada de segredos no renderer ou no Git.
+
+## Convenções
+
+- Uma feature pode importar de `audio/`, `state/`, `spotify/` e `shared/`. Entre features, evite; a exceção atual é `useSessionLog`.
+- `shared/` não importa de nenhuma outra pasta de `src/`.
+- Em `electron/`, imports relativos terminam em `.js` (ESM com `nodenext`), e `__dirname` não existe. O preload é CommonJS (`.cts`).
+- Tipos usados pelos dois lados ficam em `src/shared/types/` e também importam com `.js`.
+- Não crie pastas ou abstrações para código que ainda não existe.
+- O nome do arquivo no import deve ter a mesma caixa do disco. O Windows aceita diferenças; o build em Linux não.
+
+## Ambiente
+
+- O terminal pode ser PowerShell. Use comandos `npm` e `git` simples, sem `jq`, `sed` ou sintaxe de Bash nos scripts do projeto.
+- `npm ci` recompila o `better-sqlite3` para o Electron. Por isso ele não carrega no Node puro: testes do Vitest não podem abrir o banco.
+- `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
+- O banco fica em `app.getPath('userData')`, fora do repositório.
+
+## Git
+
+- Conventional Commits: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`. Escopos comuns: `audio`, `state`, `ipc`, `db`, `spotify`, `ui`.
+- Um commit, um assunto. Mover arquivos e mudar comportamento são commits separados.
+- Trabalhe em branch e abra PR para `main`.
+- O repositório é público. Não versione PDFs de livros, áudios, bancos ou `.env`.
+
+## Trabalho em paralelo
+
+- Defina primeiro os contratos em `src/shared/types/`, a API do `AudioEngine` e os eventos da FSM. Depois, `src/audio/`, `src/state/` e `electron/services/` podem avançar em worktrees separados.
+- `claude --worktree <nome>` parte da `main` remota. Faça merge do que o worktree precisa antes de criá-lo e rode `npm ci` dentro dele.
+- Use `repo-explorer` para procurar e `qa-reviewer` antes de commitar áudio, estado ou IPC.
+- Ao terminar um bloco de trabalho, atualize `docs/status.md`.

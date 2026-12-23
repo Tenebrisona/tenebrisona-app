@@ -1,0 +1,51 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
+
+const api: TenebrisonaAPI = {
+  // --- Investigations ---
+  getInvestigations: () => ipcRenderer.invoke('investigation:getAll'),
+  createInvestigation: (data) =>
+    ipcRenderer.invoke('investigation:create', data),
+  updateInvestigation: (id, data) =>
+    ipcRenderer.invoke('investigation:update', id, data),
+  archiveInvestigation: (id) => ipcRenderer.invoke('investigation:archive', id),
+
+  // --- Investigators ---
+  getInvestigators: (investigationId) =>
+    ipcRenderer.invoke('investigator:getByInvestigation', investigationId),
+  upsertInvestigator: (data) => ipcRenderer.invoke('investigator:upsert', data),
+
+  // --- Assets (Library) ---
+  importAsset: (data) => ipcRenderer.invoke('asset:import', data),
+  getAllAssets: () => ipcRenderer.invoke('asset:getAll'),
+  updateAsset: (id, data) => ipcRenderer.invoke('asset:update', id, data),
+  deleteAsset: (id) => ipcRenderer.invoke('asset:delete', id),
+
+  // --- Playlists ---
+  createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
+  getPlaylists: (investigationId) =>
+    ipcRenderer.invoke('playlist:getByInvestigation', investigationId),
+  addPlaylistItem: (data) => ipcRenderer.invoke('playlist:addItem', data),
+  removePlaylistItem: (itemId) => ipcRenderer.invoke('playlist:removeItem', itemId),
+
+  // --- Files ---
+  getPathForFile: (file) => webUtils.getPathForFile(file),
+
+  // --- Audio ---
+  analyzeAudio: (filePath) => ipcRenderer.invoke('audio:analyze', filePath),
+  downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
+
+  // --- Spotify ---
+  loginSpotify: () => ipcRenderer.invoke('spotify:login'),
+  searchSpotify: (query) => ipcRenderer.invoke('spotify:search', query),
+  onSpotifyToken: (cb) => {
+    ipcRenderer.on('spotify:token', (_event, token: string) => cb(token))
+  },
+
+  // --- Session Log ---
+  logEvent: (batch) => ipcRenderer.invoke('session:log', batch),
+  getSessionLog: (investigationId) =>
+    ipcRenderer.invoke('session:getLog', investigationId)
+}
+
+contextBridge.exposeInMainWorld('api', api)
