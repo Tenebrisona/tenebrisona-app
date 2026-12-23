@@ -80,8 +80,7 @@
   box-sizing: border-box;
   overflow: hidden;
   padding-left: 0.4rem;
-  border-right: 2px solid #1d1814;
-  border-radius: 4px 4px 0 0;
+  clip-path: inset(0 2px 0 0 round 4px 4px 0 0);
   background: #5c4a33;
   color: var(--color-bone-bright);
   font-size: 0.875rem;
