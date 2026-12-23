@@ -15,7 +15,7 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
     mind
   }
 }
-const updateInvestigator = vi.fn(async () => {})
+const updateInvestigator = vi.fn<(id: number, data: object) => Promise<void>>(async () => {})
 
 const store = () => useInvestigatorsStore.getState()
 const investigator = (id: number) => store().investigators.find((i) => i.id === id)!
@@ -111,6 +111,40 @@ describe('investigators store', () => {
 
     store().setGroupMode('average')
     expect(store()).toMatchObject({ groupSanity: 38, groupThreshold: 'stressed' })
+  })
+
+  it('shows that a change is not saved, until the newest one is', async () => {
+    vi.useFakeTimers()
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
+      store().setInvestigators([row(1)])
+      store().dispatchSanity(1, { type: 'sanity_lost', amount: 1 })
+      store().dispatchSanity(1, { type: 'sanity_lost', amount: 2 })
+      expect(await flushInvestigators()).toBe(false)
+      expect(store().saveError).toContain('ainda não foi salva')
+      expect(investigator(1).sanity).toBe(57)
+
+      await vi.advanceTimersByTimeAsync(1000)
+      expect(store().saveError).toBeNull()
+      expect(updateInvestigator.mock.lastCall).toMatchObject([1, { mind: { sanity: 57, dayLoss: 3 } }])
+    } finally {
+      log.mockRestore()
+      vi.useRealTimers()
+    }
+  })
+
+  it('never saves an investigator that was removed with a change waiting', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+    updateInvestigator.mockRejectedValueOnce(new Error('disk full'))
+    store().setInvestigators([row(1), row(2)])
+    store().dispatchSanity(1, { type: 'sanity_lost', amount: 1 })
+    await flushInvestigators()
+    store().removeInvestigator(1)
+    expect(await flushInvestigators()).toBe(true)
+    expect(updateInvestigator).toHaveBeenCalledTimes(1)
+    expect(store()).toMatchObject({ groupSanity: 60, investigators: [{ id: 2 }] })
+    log.mockRestore()
   })
 
   it('keeps the state when an event has no effect', () => {

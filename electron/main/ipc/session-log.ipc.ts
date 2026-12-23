@@ -17,7 +17,9 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
 
 /** Returns the time as SQLite writes it, with milliseconds: `YYYY-MM-DD HH:MM:SS.SSS`. */
 function asSqliteDate(value: unknown, name: string): string {
-  if (typeof value !== 'string' || !ISO_DATE.test(value) || Number.isNaN(Date.parse(value))) {
+  const time = typeof value === 'string' && ISO_DATE.test(value) ? Date.parse(value) : NaN
+  // The parser takes February 30 for March 2, so the text has to survive the way back
+  if (typeof value !== 'string' || Number.isNaN(time) || new Date(time).toISOString() !== value) {
     throw new TypeError(`${name} must be a UTC date in ISO 8601`)
   }
   return value.slice(0, -1).replace('T', ' ')

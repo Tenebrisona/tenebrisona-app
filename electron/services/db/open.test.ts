@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -93,6 +93,35 @@ describe('openDatabase', () => {
     const db = openDatabase(path)
     expect(titles(db)).toEqual(['Máscaras'])
     expect(appliedVersion(db)).toBe(LATEST_VERSION)
+    db.close()
+  })
+
+  it('does not migrate when the copy cannot be made', () => {
+    createOldDatabase()
+    // A folder in the place of the copy, as a full disk or a locked file would do
+    mkdirSync(join(backupPath(path, OLD_VERSION), 'x'), { recursive: true })
+    expect(() => openDatabase(path)).toThrow(DatabaseError)
+    expect(check()).toMatchObject({ reason: 'backup', backup: null })
+
+    const db = new Database(path)
+    expect(appliedVersion(db)).toBe(OLD_VERSION)
+    expect(titles(db)).toEqual(['Máscaras'])
+    db.close()
+  })
+
+  it('makes the copy again when the last one was interrupted', () => {
+    createOldDatabase()
+    writeFileSync(`${backupPath(path, OLD_VERSION)}.partial`, 'half of a copy')
+    openDatabase(path).close()
+    const copy = new Database(backupPath(path, OLD_VERSION), { readonly: true })
+    expect(titles(copy)).toEqual(['Máscaras'])
+    copy.close()
+    expect(existsSync(`${backupPath(path, OLD_VERSION)}.partial`)).toBe(false)
+  })
+
+  it('enforces the links between tables', () => {
+    const db = openDatabase(path)
+    expect(() => db.exec("INSERT INTO playlists (investigation_id, name) VALUES (99, 'x')")).toThrow('FOREIGN KEY')
     db.close()
   })
 
