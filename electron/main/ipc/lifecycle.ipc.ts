@@ -1,5 +1,6 @@
 import { dialog, ipcMain } from 'electron'
 import type { BrowserWindow } from 'electron'
+import { t } from '../../../src/shared/i18n/index.js'
 
 /** A page that hung or never loaded cannot answer, and must not block the exit. */
 const ANSWER_TIMEOUT_MS = 3000
@@ -27,9 +28,9 @@ export function guardWindowClose(window: BrowserWindow): void {
     }
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
-      message: 'As últimas mudanças da sessão não foram salvas.',
-      detail: 'Se fechar agora, elas serão perdidas.',
-      buttons: ['Tentar de novo', 'Voltar ao app', 'Fechar assim mesmo'],
+      message: t('system.unsavedMessage'),
+      detail: t('system.unsavedDetail'),
+      buttons: [t('system.unsavedRetry'), t('system.unsavedBack'), t('system.unsavedClose')],
       defaultId: 0,
       cancelId: 1,
       noLink: true

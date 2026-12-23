@@ -14,6 +14,8 @@ import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 import {
   DATA_FOLDER, LEGACY_DATA_FOLDER, migrateUserData, migrationFailureText, UserDataMigrationError,
 } from '../services/user-data-migration.js';
+import { setLocale, t } from '../../src/shared/i18n/index.js';
+import { localeForSystem } from '../../src/shared/i18n/system-locale.js';
 
 // A folder chosen in the command line is used as it is, and never receives the real data
 const usesOwnFolder = !app.commandLine.hasSwitch('user-data-dir');
@@ -33,8 +35,12 @@ function bringLegacyData(): boolean {
     return true;
   } catch (error) {
     if (!(error instanceof UserDataMigrationError)) throw error;
-    dialog.showErrorBox('O Tenebrisona não conseguiu trazer os seus dados', migrationFailureText(error, legacyDir, dataDir));
-    app.exit(1);
+    // Windows only tells its language once the app is ready
+    void app.whenReady().then(() => {
+      setLocale(localeForSystem(app.getLocale()));
+      dialog.showErrorBox(t('system.migrationTitle'), migrationFailureText(error, legacyDir, dataDir));
+      app.exit(1);
+    });
     return false;
   }
 }
@@ -121,6 +127,8 @@ app.on('second-instance', () => {
 if (canStart) app.whenReady().then(() => {
   // Define o ID do app no Windows (o mesmo appId do electron-builder.json)
   electronApp.setAppUserModelId('com.tenebrisona.app');
+  // Until the settings are read, which the page asks for, and always when the database does not open
+  setLocale(localeForSystem(app.getLocale()));
 
   // F12 para DevTools e Ctrl+R para recarregar a janela
   app.on('browser-window-created', (_, window) => {

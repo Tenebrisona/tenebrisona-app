@@ -9,6 +9,7 @@ import type { SessionLog } from '../../../src/shared/types/investigation.types.j
 import { EXPORT_FORMATS } from '../../../src/shared/types/ipc.js'
 import type { ExportFormat, SessionLogInput } from '../../../src/shared/types/ipc.js'
 import { asId, asOneOf, asRecord, asText } from './validate.js'
+import { t } from '../../../src/shared/i18n/index.js'
 
 const MAX_BATCH = 500
 const MAX_PAYLOAD_LENGTH = 10_000
@@ -43,7 +44,7 @@ export function parseSessionLogBatch(value: unknown): SessionLogInput[] {
 /** Windows refuses these characters in file names, and a dot or a space at the end. */
 function asFileName(title: string): string {
   const name = Array.from(title, (char) => (char < ' ' || '<>:"/\\|?*'.includes(char) ? '-' : char)).join('')
-  return name.slice(0, 100).replace(/[. ]+$/, '') || 'investigação'
+  return name.slice(0, 100).replace(/[. ]+$/, '') || t('timeline.fileFallback')
 }
 
 const FILE_TYPES = {
@@ -56,8 +57,8 @@ async function exportSession(window: BrowserWindow | null, id: number, format: E
   if (!investigation) throw new Error(`investigation ${id} not found`)
   const fileType = FILE_TYPES[format]
   const options = {
-    title: 'Exportar a linha do tempo',
-    defaultPath: join(app.getPath('documents'), `Linha do tempo - ${asFileName(investigation.title)}.${fileType.extensions[0]}`),
+    title: t('timeline.exportTitle'),
+    defaultPath: join(app.getPath('documents'), `${t('timeline.fileName', { title: asFileName(investigation.title) })}.${fileType.extensions[0]}`),
     filters: [fileType]
   }
   const { canceled, filePath } = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options))
