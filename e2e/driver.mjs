@@ -15,7 +15,7 @@ const electronPath = createRequire(import.meta.url)('electron')
 const OPEN_TIMEOUT = 45_000
 /** What the app does to close takes less than 1 s, even on a busy computer. */
 const CLOSE_TIMEOUT = 8000
-/** Then Chromium ends its processes: 0.5 s on a free computer, up to 20 s measured on a busy one. */
+/** Then Chromium ends its processes: 0.5 s on a free computer, up to 27 s measured on a busy one. */
 const EXIT_TIMEOUT = 40_000
 const BASE_URL = `http://localhost:${Number(process.env.TENEBRISONA_PORT ?? 6767)}`
 
@@ -58,7 +58,8 @@ export async function waitFor(check, message, timeout = 10_000) {
   let last
   while (Date.now() < deadline) {
     try {
-      const value = await within(deadline - Date.now(), 'no answer', check())
+      // At least 1 s, or the last try would blame a page that is only a little slow
+      const value = await within(Math.max(deadline - Date.now(), 1000), 'no answer', check())
       if (value) return value
     } catch (error) {
       last = error
@@ -185,6 +186,8 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
       // During the opening the console is inert, and a click on it is lost
       if (!node || node.disabled || node.closest('[inert]')) return null
       node.scrollIntoView({ block: 'center' })
+      window.isClickOnTarget = false
+      node.addEventListener('click', () => (window.isClickOnTarget = true), { once: true, capture: true })
       const { x, y, width, height } = node.getBoundingClientRect()
       return width > 0 ? { x: x + width / 2, y: y + height / 2 } : null
     }, name, within)
@@ -227,7 +230,13 @@ async function connect(child, { width = 1280, height = 720 } = {}) {
     waitForText: (text, timeout) =>
       waitFor(() => evaluate((text) => document.body.innerText.toLowerCase().includes(text.toLowerCase()), text), `text "${text}"`, timeout),
     clickAt,
-    click: async (name, within) => clickAt(await waitFor(() => locateStill(name, within), `control "${name}"`)),
+    /** Content that loads late can move the control before the button is released: a click that misses is tried again. */
+    click: (name, within) => waitFor(async () => {
+      const point = await locateStill(name, within)
+      if (!point) return false
+      await clickAt(point)
+      return evaluate(() => window.isClickOnTarget)
+    }, `control "${name}"`),
     press: async (key, code = key, keyCode = 0) => {
       // Without its text, Enter does not click the focused button
       const text = key === 'Enter' ? '\r' : key.length === 1 ? key : undefined
