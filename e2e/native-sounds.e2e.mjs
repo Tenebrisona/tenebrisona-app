@@ -32,7 +32,7 @@ before(async () => {
       return [id, meter]
     }))
     const samples = new Float32Array(32768)
-    const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
+    const calm = { threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null }
     window.lab = {
       enter: () => SessionAudio.enter(calm),
       set: (change) => SessionAudio.apply({ ...calm, ...change }),

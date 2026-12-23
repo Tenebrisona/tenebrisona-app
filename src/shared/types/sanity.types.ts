@@ -67,4 +67,5 @@ export type SanityEvent =
   | { type: 'indefinite_insanity_cured' }
 
 /** Which value drives the soundtrack. */
-export type GroupSanityMode = 'average' | 'worst'
+export const GROUP_SANITY_MODES = ['average', 'worst'] as const
+export type GroupSanityMode = (typeof GROUP_SANITY_MODES)[number]

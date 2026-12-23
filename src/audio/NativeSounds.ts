@@ -53,6 +53,9 @@ interface Slot {
 /** Changes when the slot must read another file, or another part of it. */
 const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${start_ms}-${end_ms}|${file_path}`
 
+/** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
+const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
+
 const peaks = new WeakMap<AudioBuffer, number>()
 function peakOf(clip: AudioBuffer): number {
   const known = peaks.get(clip)
@@ -87,7 +90,7 @@ class NativeSoundsClass {
   )
   private readonly clips = { loop: new ClipCache(), once: new ClipCache(SHORT_CACHE_BYTES) }
   private readonly loading = new Map<string, Promise<AudioBuffer>>()
-  /** By file and cut, so that another file has another chance. */
+  /** By `clipKey`, so that another file has another chance. */
   private readonly failed = new Map<string, FileProblem>()
   private readonly playing = new Set<NativeSound>()
   private readonly changeListeners = new Set<(id: NativeSoundId) => void>()
@@ -114,7 +117,7 @@ class NativeSoundsClass {
       if (old.config === config && old.asset === asset) continue
       if (old.asset && asset?.id === old.asset.id) {
         if (asset.file_path !== old.asset.file_path) for (const cache of Object.values(this.clips)) cache.delete(asset.id)
-        if (asset.missing_flag !== old.asset.missing_flag) this.failed.delete(fileKey(asset))
+        if (asset.missing_flag !== old.asset.missing_flag) for (const isLoop of [true, false]) this.failed.delete(clipKey(isLoop, asset))
       }
       this.slots.set(config.slot_id, { config, asset })
       changed.push(config.slot_id)
@@ -160,7 +163,7 @@ class NativeSoundsClass {
   /** Reads the file of a slot again after a problem. */
   retry(id: NativeSoundId): void {
     const { asset } = this.slots.get(id)!
-    if (asset && this.failed.delete(fileKey(asset))) this.announce([id])
+    if (asset && this.failed.delete(clipKey(NATIVE_SOUND_RULES[id].isLoop, asset))) this.announce([id])
   }
 
   getProblems = (): ReadonlyMap<NativeSoundId, FileProblem> => this.problems
@@ -190,7 +193,7 @@ class NativeSoundsClass {
   private problemOf(id: NativeSoundId): FileProblem | null {
     const { config, asset } = this.slots.get(id)!
     if (config.mode !== 'custom' || !asset) return null
-    return asset.missing_flag === 1 ? 'missing' : (this.failed.get(fileKey(asset)) ?? null)
+    return asset.missing_flag === 1 ? 'missing' : (this.failed.get(clipKey(NATIVE_SOUND_RULES[id].isLoop, asset)) ?? null)
   }
 
   private announce(ids: readonly NativeSoundId[]): void {
@@ -207,7 +210,7 @@ class NativeSoundsClass {
   private load(id: NativeSoundId, asset: Asset): Promise<AudioBuffer> {
     const { isLoop } = NATIVE_SOUND_RULES[id]
     const file = fileKey(asset)
-    const key = `${isLoop}|${file}`
+    const key = clipKey(isLoop, asset)
     const loading = this.loading.get(key) ?? this.read(asset, isLoop).then(
       (clip) => {
         // The asset may point to another file by now, and the cache only knows its id
@@ -221,7 +224,7 @@ class NativeSoundsClass {
     ).catch(
       (error: unknown) => {
         console.warn(`[NativeSounds] asset ${asset.id} cannot be used`, error)
-        this.failed.set(file, error instanceof EffectTooLongError ? 'too_long' : 'unreadable')
+        this.failed.set(key, error instanceof EffectTooLongError ? 'too_long' : 'unreadable')
         this.announce(NATIVE_SOUND_IDS.filter((other) => this.slots.get(other)!.asset?.id === asset.id))
         throw error
       }
@@ -350,6 +353,9 @@ class NativeSound implements SoundHandle {
         level.disconnect()
         if (this.run !== run) return
         this.run = null
+        // A change that was about to be heard would start it again
+        clearTimeout(this.settling)
+        this.turn++
         this.onOver()
         this.options.onEnded?.()
       })

@@ -6,7 +6,7 @@ import type { BusName } from './AudioEngine'
 
 const BUSES: BusName[] = ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus']
 const CALM: SessionSoundState = {
-  threshold: 'normal', isScarred: false, bouts: new Map(), level: 1, isVacuum: false, isPushing: false, lastPush: null
+  threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
 const bouts = (...ids: number[]): SessionSoundState['bouts'] =>
   new Map(ids.map((id) => [id, { kind: 'paranoia', rounds: 5 }]))
@@ -121,6 +121,23 @@ describe('bouts', () => {
     expectClean()
   })
 
+  it('does not start over when the dead come back in the same bout', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(30)
+    expectClean()
+    session.apply({ ...CALM, silentBouts: new Set([1]) })
+    audio.advance(1)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expectClean()
+    // The next bout is another one
+    session.apply(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+  })
+
   it('does not start over when something else changes', () => {
     session.enter(CALM)
     session.apply({ ...CALM, bouts: bouts(1) })
@@ -145,6 +162,18 @@ it('keeps the effects apart: ending one does not undo the others', () => {
   expect(audio.level('ambientBus')).toBeCloseTo(0.2)
   session.apply(CALM)
   audio.advance(5)
+  expectClean()
+})
+
+it('comes back from an undone loss at once: nobody recovered', () => {
+  session.enter(CALM)
+  session.apply({ ...CALM, threshold: 'abyss' })
+  audio.advance(3)
+  expect(audio.cutoff('ambientBus')).toBeCloseTo(200)
+  session.apply(CALM, { isUndo: true })
+  audio.advance(1.6)
+  expect(audio.cutoff('ambientBus')).toBeCloseTo(20000)
+  audio.advance(1)
   expectClean()
 })
 

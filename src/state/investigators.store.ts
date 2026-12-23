@@ -4,6 +4,7 @@ import { groupSanity, isInPlay } from './group-sanity'
 import { createInvestigatorSaver } from './investigator-saver'
 import { forgetLosses, mindWithoutLoss, trackEvent } from './loss-history'
 import type { SanityLoss } from './loss-history'
+import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { GroupSanityMode, Mind, SanityEvent } from '../shared/types/sanity.types'
@@ -26,6 +27,8 @@ export interface UndoneLoss {
 interface InvestigatorsState {
   investigators: Investigator[]
   groupMode: GroupSanityMode
+  /** False until it is read or chosen. */
+  isGroupModeKnown: boolean
   /** Null when nobody counts. */
   groupSanity: number | null
   groupThreshold: SanityThreshold
@@ -67,8 +70,25 @@ export const flushInvestigators = saver.flush
  */
 export async function openInvestigators(investigationId: number): Promise<boolean> {
   if (!(await flushInvestigators())) return false
-  useInvestigatorsStore.getState().setInvestigators(await window.api.getInvestigators(investigationId))
+  const [investigators] = await Promise.all([window.api.getInvestigators(investigationId), loadGroupMode()])
+  useInvestigatorsStore.getState().setInvestigators(investigators)
   return true
+}
+
+/** Only once: a mode that could not be saved is still the one in use. */
+async function loadGroupMode(): Promise<void> {
+  if (useInvestigatorsStore.getState().isGroupModeKnown) return
+  try {
+    useInvestigatorsStore.getState().setGroupMode((await window.api.getSettings()).groupSanityMode)
+  } catch (error) {
+    console.error('Could not load what the sound follows', error)
+  }
+}
+
+/** It is heard at once, and stays in use even if it cannot be saved. */
+export async function saveGroupMode(mode: GroupSanityMode): Promise<void> {
+  useInvestigatorsStore.getState().setGroupMode(mode)
+  await window.api.updateSettings({ groupSanityMode: mode })
 }
 
 /**
@@ -111,7 +131,8 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
 
   return {
     investigators: [],
-    groupMode: 'average',
+    groupMode: DEFAULT_SETTINGS.groupSanityMode,
+    isGroupModeKnown: false,
     groupSanity: null,
     groupThreshold: 'normal',
     chosenIds: {},
@@ -132,7 +153,7 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
       }))
     },
 
-    setGroupMode: (mode) => set((state) => withGroup(state.investigators, mode)),
+    setGroupMode: (mode) => set((state) => ({ ...withGroup(state.investigators, mode), isGroupModeKnown: true })),
 
     chooseInvestigator: (id) => {
       const investigator = get().investigators.find((i) => i.id === id)

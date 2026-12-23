@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMind, statusOf } from './sanity-rules'
-import { chosenInvestigator, flushInvestigators, openInvestigators, useInvestigatorsStore } from './investigators.store'
+import { chosenInvestigator, flushInvestigators, openInvestigators, saveGroupMode, useInvestigatorsStore } from './investigators.store'
+import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
 import type { Investigator } from '../shared/types/investigation.types'
 
 const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => {
@@ -18,16 +19,19 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
 const updateInvestigator = vi.fn<(id: number, data: object) => Promise<void>>(async () => {})
 
 const getInvestigators = vi.fn<(id: number) => Promise<Investigator[]>>()
+const getSettings = vi.fn()
+const updateSettings = vi.fn()
 
 const store = () => useInvestigatorsStore.getState()
 const investigator = (id: number) => store().investigators.find((i) => i.id === id)!
 
 describe('investigators store', () => {
   beforeEach(() => {
-    vi.stubGlobal('window', { api: { updateInvestigator, getInvestigators } })
+    vi.stubGlobal('window', { api: { updateInvestigator, getInvestigators, getSettings, updateSettings } })
     updateInvestigator.mockClear()
-    store().setInvestigators([])
-    store().setGroupMode('average')
+    getSettings.mockReset().mockResolvedValue(DEFAULT_SETTINGS)
+    updateSettings.mockReset().mockResolvedValue(undefined)
+    useInvestigatorsStore.setState(useInvestigatorsStore.getInitialState(), true)
   })
   afterEach(() => vi.unstubAllGlobals())
 
@@ -128,6 +132,45 @@ describe('investigators store', () => {
 
     store().setGroupMode('average')
     expect(store()).toMatchObject({ groupSanity: 38, groupThreshold: 'stressed' })
+  })
+
+  describe('what the sound follows', () => {
+    beforeEach(() => void getInvestigators.mockReset().mockResolvedValue([row(1), row(2, { sanity: 16 })]))
+
+    it('is read before the group is there', async () => {
+      getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, groupSanityMode: 'worst' })
+      const seen: string[] = []
+      const unsubscribe = useInvestigatorsStore.subscribe((state) => seen.push(state.groupThreshold))
+      await openInvestigators(1)
+      unsubscribe()
+      expect(store()).toMatchObject({ groupMode: 'worst', groupSanity: 16 })
+      expect(seen).not.toContain('stressed')
+    })
+
+    it('is saved, and stays in use when it cannot be', async () => {
+      await openInvestigators(1)
+      await saveGroupMode('worst')
+      expect(updateSettings).toHaveBeenLastCalledWith({ groupSanityMode: 'worst' })
+      await saveGroupMode('average')
+
+      updateSettings.mockRejectedValueOnce(new Error('disk'))
+      await expect(saveGroupMode('worst')).rejects.toThrow('disk')
+      expect(store().groupSanity).toBe(16)
+      // The settings still have the old one
+      await openInvestigators(1)
+      expect(store().groupMode).toBe('worst')
+    })
+
+    it('does not keep the group closed when it cannot be read, and is read the next time', async () => {
+      const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+      getSettings.mockRejectedValueOnce(new Error('disk'))
+      expect(await openInvestigators(1)).toBe(true)
+      expect(store()).toMatchObject({ groupMode: 'average', groupSanity: 38 })
+      getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, groupSanityMode: 'worst' })
+      await openInvestigators(1)
+      expect(store().groupMode).toBe('worst')
+      log.mockRestore()
+    })
   })
 
   it('shows that a change is not saved, until the newest one is', async () => {
