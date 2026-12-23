@@ -62,6 +62,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 - O terminal pode ser PowerShell. Use comandos `npm` e `git` simples, sem `jq`, `sed` ou sintaxe de Bash nos scripts do projeto.
 - O `better-sqlite3` 13 traz binários N-API que servem para o Electron e para o Node. Não precisa de recompilação, e os testes podem abrir um banco `:memory:`.
+- O `.npmrc` desliga os scripts de instalação. Sem isso, o npm tenta compilar o `better-sqlite3` e exige Visual Studio, mesmo com o binário pronto no pacote. Se uma dependência nova precisar de script, rode `npm rebuild <pacote> --ignore-scripts=false`.
 - O Electron baixa o próprio binário na primeira execução, não no `npm ci`.
 - `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
 - O banco fica em `app.getPath('userData')`, fora do repositório.
