@@ -12,7 +12,7 @@
 }
 
 .modal::backdrop {
-  background: rgba(6, 12, 13, 0.75);
+  background: var(--veil);
 }
 
 .modal h3 {

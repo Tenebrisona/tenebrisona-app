@@ -8,6 +8,11 @@
   --surface-raised: #26201a;
   --surface-selected: #3b2f22;
 
+  /* Sem conteúdo: o fundo atrás de tudo, o véu sob um modal e o realce ao passar o cursor */
+  --backdrop: #04090a;
+  --veil: rgba(6, 12, 13, 0.75);
+  --tint: rgba(192, 160, 128, 0.12);
+
   /* Texto */
   --color-bone-bright: #ece2d0;
   --color-bone: #d8cbb8;
