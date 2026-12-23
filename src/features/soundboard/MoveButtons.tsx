@@ -1,5 +1,6 @@
 import type { MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
+import { PiArrowDownBold, PiArrowUpBold } from 'react-icons/pi'
 
 type MoveButtonsProps = {
   /** What moves, for screen readers: "passo 2", for example. */
@@ -21,11 +22,11 @@ export default function MoveButtons({ name, index, count, onMove }: MoveButtonsP
 
   return (
     <>
-      <button type="button" aria-label={`Subir ${name}`} aria-disabled={index === 0} onClick={(e) => move(e, -1)}>
-        <span aria-hidden="true">↑</span>
+      <button type="button" className="is-icon" aria-label={`Subir ${name}`} aria-disabled={index === 0} onClick={(e) => move(e, -1)}>
+        <PiArrowUpBold aria-hidden="true" />
       </button>
-      <button type="button" aria-label={`Descer ${name}`} aria-disabled={index === count - 1} onClick={(e) => move(e, 1)}>
-        <span aria-hidden="true">↓</span>
+      <button type="button" className="is-icon" aria-label={`Descer ${name}`} aria-disabled={index === count - 1} onClick={(e) => move(e, 1)}>
+        <PiArrowDownBold aria-hidden="true" />
       </button>
     </>
   )

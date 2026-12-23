@@ -131,3 +131,8 @@ export function canLoseSanity(mind: Mind): boolean {
 export function hasSonicScar(mind: Mind): boolean {
   return insanityOf(mind.phase)?.type === 'indefinite'
 }
+
+/** The Keeper has something to decide: the INT roll, or the bout that has not started. */
+export function needsDecision(mind: Mind): boolean {
+  return mind.phase.name === 'int_check' || mind.phase.name === 'bout_due'
+}

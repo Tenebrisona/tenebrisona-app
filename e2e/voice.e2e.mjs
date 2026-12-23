@@ -169,6 +169,8 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
     location.reload()
   })
   await sleep(2500)
+  // On a busy computer the opening takes longer, and a click only hurries it
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console')?.inert === false), 'the opening to end', 30_000)
   // A tone in the place of the microphone
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
@@ -205,7 +207,7 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
   await app.click('Abrir Innsmouth')
   await app.click('Voz', '.session-tabs')
   await app.click('Abrir o microfone')
-  await app.waitForText('Fechar o microfone')
+  await app.waitForText('Microfone aberto')
   assert.deepEqual(await app.evaluate(() => window.constraints.audio),
     { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 })
   for (const { name, params } of presets) {
@@ -227,7 +229,7 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
   assert.equal(await tone(), -2)
 
   await app.click('Ao Vivo', '.session-modes')
-  await app.waitForText('Fechar o microfone')
+  await app.waitForText('Microfone aberto')
   assert.deepEqual(await knobs(), [])
   const overflow = await app.evaluate(() => {
     const column = document.querySelector('.session-tension')
@@ -236,7 +238,7 @@ test('the microphone goes through the panel, the knobs and the voiceBus', async 
   assert.ok(overflow <= 0, `the right column scrolls ${overflow}px`)
   await shot('voice-live')
 
-  await app.click('Fechar o microfone')
+  await app.click('Microfone aberto', '.voice-panel')
   for (const { name } of presets) {
     await app.click(name, '.voice-presets')
     const { peak } = await listen()

@@ -1,48 +1,75 @@
-.voice-panel {
+.voice-panel,
+.voice-zone {
   display: grid;
-  gap: 0.4rem;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
 }
 
-.feature-session .voice-mic {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-  min-height: 2.75rem;
+/* Preparo: o microfone de um lado, a voz da entidade do outro */
+.voice-panel.is-prep {
+  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+  gap: var(--space-5);
+  max-width: 60rem;
 }
 
-.voice-light {
-  flex: none;
-  width: 0.75rem;
-  height: 0.75rem;
-  border: 1px solid var(--color-brass-dim);
-  border-radius: 50%;
+.is-prep .voice-zone {
+  gap: var(--space-2);
 }
 
-.voice-light.is-on {
-  border-color: var(--danger-text);
+.voice-mic {
+  min-height: 3rem;
+  padding: 0 var(--space-2);
+  line-height: 1.2;
+}
+
+.voice-mic svg {
+  font-size: var(--text-xl);
+}
+
+.voice-mic-help {
+  display: block;
+  font-size: var(--text-s);
+}
+
+/* O único vermelho destes no app: há uma voz no ar */
+.voice-mic.is-on,
+.voice-mic.is-on:hover:not(:disabled) {
+  border-color: var(--live-text);
   background: var(--live);
+  box-shadow: inset 0 0 0 1px var(--live-text);
+  color: var(--live-text);
+  font-weight: 600;
 }
 
 .voice-presets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(6.5rem, 1fr));
-  gap: 0.4rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
 }
 
-.feature-session .voice-presets button {
-  padding: 0.4rem 0.5rem;
+.voice-presets button {
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
+}
+
+.voice-select {
+  display: none;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--space-2);
 }
 
 .voice-knobs {
   display: grid;
-  gap: 0.75rem;
-  margin-top: 0.6rem;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
 }
 
 .voice-knob {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: 0.1rem 0.75rem;
+  gap: 0 var(--space-3);
 }
 
 .voice-knob output {
@@ -53,12 +80,20 @@
 .voice-knob input {
   grid-column: 1 / -1;
   width: 100%;
-  min-height: 1.5rem;
+  min-height: 2.5rem;
   margin: 0;
-  accent-color: var(--color-brass);
 }
 
-.voice-knob input:focus-visible {
-  outline: 2px solid var(--color-lamp);
-  outline-offset: 2px;
+@media (max-width: 75rem), (max-height: 43rem) {
+  .is-live .voice-mic {
+    min-height: 2.75rem;
+  }
+
+  .is-live :is(.voice-mic-help, .voice-presets) {
+    display: none;
+  }
+
+  .is-live .voice-select {
+    display: block;
+  }
 }

@@ -630,8 +630,27 @@ async function capturePrep() {
     await openSession(MASKS, 'Voz')
     await shot('prep', 'voice-closed')
     await app.click('Abrir o microfone')
-    await app.waitForText('Fechar o microfone')
+    await app.waitForText('Microfone aberto')
     await shot('prep', 'voice-open')
+  })
+  await step('prep signals', async () => {
+    await openSession(MASKS, 'Voz')
+    await app.press('e', 'KeyE', 69)
+    await app.press('v', 'KeyV', 86)
+    await app.click('Abrir o microfone')
+    await app.waitForText('Microfone aberto')
+    await app.click('Cenas')
+    await shot('prep', 'signals')
+  })
+  await step('prep sanity modals', async () => {
+    await openSession(MASKS, 'Investigadores')
+    await app.click('Encerrar o dia de jogo')
+    await app.waitForText('A conta do dia recomeça')
+    await shot('prep', 'modal-end-day')
+    await app.click('Cancelar')
+    await app.click('Curar')
+    await app.waitForText('Não dá para desfazer')
+    await shot('prep', 'modal-cure')
   })
   await step('prep investigator modals', async () => {
     await openSession(MASKS, 'Investigadores')
@@ -696,7 +715,7 @@ async function captureLive() {
     enter: async () => {
       held = await find('Forçar a Rolagem')
       await mouse('mousePressed', held, true)
-      await app.waitForText('Desistir da rolagem')
+      await app.waitForText('solte')
     },
     leave: async () => {
       await mouse('mouseReleased', held)
@@ -709,7 +728,7 @@ async function captureLive() {
   await liveStep('scar', SCAR)
   await liveStep('mic-open', CALM, async () => {
     await app.click('Abrir o microfone')
-    await app.waitForText('Fechar o microfone')
+    await app.waitForText('Microfone aberto')
   })
   const play = async () => {
     await app.click(PLAYLISTS[0][0])

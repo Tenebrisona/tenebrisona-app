@@ -10,8 +10,8 @@ describe('tag filter', () => {
   })
 
   it('offers "Sem tag" only when tagged and untagged sounds coexist', () => {
-    expect(tagFilters([shot]).map((f) => f.label)).toEqual(['Todos', 'Tiros'])
-    expect(tagFilters([shot, door]).map((f) => f.label)).toEqual(['Todos', 'Tiros', 'Sem tag'])
+    expect(tagFilters([shot]).map((f) => f.label)).toEqual(['Todas as tags', 'Tiros'])
+    expect(tagFilters([shot, door]).map((f) => f.label)).toEqual(['Todas as tags', 'Tiros', 'Sem tag'])
   })
 
   it('filters by the selected button', () => {

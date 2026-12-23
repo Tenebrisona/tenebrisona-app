@@ -1,25 +1,29 @@
-import { useState } from 'react'
+import { PiSpeakerHighFill } from 'react-icons/pi'
 import { saveMasterVolume, useVolumeStore } from '../../state/volume.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 
-export default function MasterVolume() {
+/** `onSaved` says if the volume, which changes anyway, will be there the next time. */
+export default function MasterVolume({ onSaved }: { onSaved: (isSaved: boolean) => void }) {
   const master = useVolumeStore((s) => s.master)
-  const [failed, setFailed] = useState(false)
 
   const change = (volume: number) => {
     saveMasterVolume(volume).then(
-      () => setFailed(false),
+      () => onSaved(true),
       (cause: unknown) => {
         console.error('[Soundboard]', cause)
-        setFailed(true)
+        onSaved(false)
       }
     )
   }
 
   return (
     <div className="master-volume">
-      <VolumeSlider label="Volume geral" caption="Volume geral" value={master} onChange={change} />
-      {failed && <p role="alert">Mudou, mas não foi salvo para a próxima vez.</p>}
+      <VolumeSlider
+        label="Volume geral"
+        caption={<><PiSpeakerHighFill aria-hidden="true" /><span className="master-caption">Volume geral</span></>}
+        value={master}
+        onChange={change}
+      />
     </div>
   )
 }

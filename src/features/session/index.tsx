@@ -4,7 +4,6 @@ import { useAudioStore } from '../../state/audio.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
-import { THRESHOLD_LABELS } from '../../shared/game-labels'
 import type { Investigation } from '../../shared/types/investigation.types'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
@@ -18,9 +17,11 @@ import Soundboard from '../soundboard'
 import PlaylistsPanel from '../soundboard/PlaylistsPanel'
 import ScenesPanel from '../soundboard/ScenesPanel'
 import { cancelScene } from '../soundboard/scene-player'
-import MasterVolume from '../soundboard/MasterVolume'
+import Notices from '../soundboard/Notices'
+import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
-import { changeSessionMode } from './session-mode'
+import { MIC_FAILED, useVoice } from '../voice-modulator/voice'
+import SessionHeader from './SessionHeader'
 import { useSession } from './useSession'
 import './session.css'
 
@@ -40,11 +41,11 @@ type SessionProps = {
  */
 export default function Session({ investigation, onClose, onExit, onOpenLibrary }: SessionProps) {
   const mode = useAudioStore((s) => s.sessionMode)
-  const groupSanity = useInvestigatorsStore((s) => s.groupSanity)
-  const groupThreshold = useInvestigatorsStore((s) => s.groupThreshold)
-  const groupMode = useInvestigatorsStore((s) => s.groupMode)
   const investigatorError = useInvestigatorsStore((s) => s.saveError)
   const logError = useSessionLogStore((s) => s.saveError)
+  const [isVolumeSaved, setIsVolumeSaved] = useState(true)
+  const [tab, setTab] = useState<TabId>('investigators')
+  const { mic } = useVoice()
 
   // Before useSession, whose cleanup calms the tension and saves the timeline
   useEffect(() => cancelScene, [investigation.id])
@@ -56,36 +57,40 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     void useScenesStore.getState().load(investigation.id)
   }, [investigation.id])
 
+  const notices = [
+    investigatorError,
+    logError,
+    isVolumeSaved ? null : 'O volume geral mudou, mas não foi salvo para a próxima vez.',
+    // The tab of the voice says it next to the button
+    mic === 'failed' && (mode === 'live' || tab !== 'voice') ? MIC_FAILED : null
+  ].flatMap((text) => (text ? [{ text }] : []))
+
   return (
     <div className={`feature-session is-${mode}`}>
-      <header className="session-header">
-        <button type="button" className="session-back" onClick={onClose}>← Investigações</button>
-        <h2 title={investigation.title}>{investigation.title}</h2>
-        <div className="session-modes" role="group" aria-label="Modo da sessão">
-          <button type="button" aria-pressed={mode === 'prep'} onClick={() => changeSessionMode('prep')}>Preparo</button>
-          <button type="button" aria-pressed={mode === 'live'} onClick={() => changeSessionMode('live')}>Ao Vivo</button>
-        </div>
-        {groupSanity !== null && (
-          <p className={`session-group is-${groupThreshold}`} role="status">
-            {groupMode === 'worst' ? 'Pior' : 'Média'} <strong>{groupSanity}</strong>, {THRESHOLD_LABELS[groupThreshold]}
-          </p>
-        )}
-        <MasterVolume />
-        <button type="button" onClick={onExit}>Menu principal</button>
-      </header>
-      {[investigatorError, logError].map((message) => message && (
-        <p key={message} className="message is-error" role="alert">{message}</p>
-      ))}
-      {mode === 'live' ? <LiveView /> : <PrepView investigationId={investigation.id} onOpenLibrary={onOpenLibrary} />}
+      <SessionHeader
+        title={investigation.title}
+        onClose={onClose}
+        onExit={onExit}
+        onOpenTension={() => setTab('tension')}
+        onVolumeSaved={setIsVolumeSaved}
+      />
+      {mode === 'live' ? (
+        <LiveView notices={notices} />
+      ) : (
+        <>
+          <Notices notices={notices} />
+          <PrepView tab={tab} onTab={setTab} investigationId={investigation.id} onOpenLibrary={onOpenLibrary} />
+        </>
+      )}
     </div>
   )
 }
 
-function LiveView() {
+function LiveView({ notices }: { notices: Notice[] }) {
   return (
     <div className="session-live">
       <SanityRail />
-      <Soundboard mode="live" />
+      <Soundboard mode="live" notices={notices} />
       <div className="session-tension">
         <MythosMeter mode="live" />
         <PushRoll />
@@ -106,14 +111,19 @@ const TABS = [
 ] as const
 type TabId = (typeof TABS)[number]['id']
 
-function PrepView({ investigationId, onOpenLibrary }: { investigationId: number; onOpenLibrary: () => void }) {
-  const [tab, setTab] = useState<TabId>('investigators')
+type PrepViewProps = {
+  tab: TabId
+  onTab: (tab: TabId) => void
+  investigationId: number
+  onOpenLibrary: () => void
+}
 
+function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps) {
   const moveTab = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
     if (!step) return
     const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length].id
-    setTab(next)
+    onTab(next)
     document.getElementById(`session-tab-${next}`)?.focus()
   }
 
@@ -129,7 +139,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
             aria-selected={tab === id}
             aria-controls="session-tabpanel"
             tabIndex={tab === id ? 0 : -1}
-            onClick={() => setTab(id)}
+            onClick={() => onTab(id)}
           >
             {label}
           </button>
@@ -140,10 +150,10 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
         {tab === 'timeline' && <Timeline investigationId={investigationId} />}
         {tab === 'sounds' && (
           <>
-            <p className="hint session-library">
-              Tipos, cortes e tags ficam no Liber Azathoth.{' '}
+            <div className="session-library">
+              <p className="hint">Tipos, cortes e tags ficam no Liber Azathoth.</p>
               <button type="button" onClick={onOpenLibrary}>Abrir o Liber Azathoth</button>
-            </p>
+            </div>
             <Soundboard mode="prep" />
           </>
         )}
@@ -155,15 +165,7 @@ function PrepView({ investigationId, onOpenLibrary }: { investigationId: number;
             <PushRoll />
           </div>
         )}
-        {tab === 'voice' && (
-          <div className="session-columns">
-            <VoicePanel mode="prep" />
-            <p className="hint">
-              A voz sai transformada pelas caixas de som. Use fones ou afaste o microfone delas para não apitar. O
-              microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
-            </p>
-          </div>
-        )}
+        {tab === 'voice' && <VoicePanel mode="prep" />}
       </div>
     </div>
   )

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
@@ -7,6 +8,7 @@ import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
+import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -15,18 +17,31 @@ import type { TagFilter } from './tag-filter'
 import PlaylistStrip from './PlaylistStrip'
 import SceneStrip from './SceneStrip'
 import { useScenePlayer } from './scene-player'
+import DeckTabs from './DeckTabs'
+import type { DeckId } from './DeckTabs'
+import Notices from './Notices'
+import type { Notice } from './Notices'
 import { usePlaylistState } from './playlist-playback'
 import './soundboard.css'
 import './decks.css'
 
+const HOTKEYS = SESSION_SHORTCUTS.effects.keys
+
+type SoundboardProps = {
+  mode: SessionMode
+  /** From the rest of the session, to show with its own. Only in Ao Vivo. */
+  notices?: Notice[]
+}
+
 /**
  * Soundboard — Playlists e Soundboard Imersivo (Dentro da Investigação)
  *
- * Loops (music and ambience) on one side, one-shots on the other. Each one-shot
- * ducks the loops while it plays. Ao Vivo has bigger buttons, and the number
- * keys fire the first nine effects in sight.
+ * Loops (music and ambience) and one-shots, which duck the loops while they play.
+ * The number keys fire the first nine effects in sight. Ao Vivo adds scenes and
+ * playlists: in a small window only one of these decks is in sight, but all of
+ * them stay in the page, because their shortcuts live in them.
  */
-export default function Soundboard({ mode }: { mode: SessionMode }) {
+export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const assets = useAudioStore((s) => s.assets)
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
@@ -35,9 +50,12 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
   const { skipped } = usePlaylistState()
   const playlistsStatus = usePlaylistsStore((s) => s.status)
   const scenesStatus = useScenesStore((s) => s.status)
+  const hasScenes = useScenesStore((s) => s.scenes.length > 0)
+  const hasPlaylists = usePlaylistsStore((s) => s.playlists.length > 0)
   const sceneError = useScenePlayer((s) => s.error)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
+  const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
 
   useEffect(() => {
     void AssetPlayer.preload(assets.filter((asset) => asset.type === 'sfx' || asset.type === 'voice'))
@@ -90,86 +108,112 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)
-  useHotkeys(Object.fromEntries(visible.slice(0, 9).map((asset, i) => [String(i + 1), () => fire(asset)])))
+  useHotkeys(Object.fromEntries(visible.slice(0, HOTKEYS.length).map((asset, i) => [HOTKEYS[i], () => fire(asset)])))
 
-  const loopGroup = (title: string, type: Asset['type']) => {
-    const group = assets.filter((asset) => asset.type === type)
-    if (group.length === 0) return null
+  const isLive = mode === 'live'
+  const loops = (['music', 'ambience'] as const)
+    .map((type) => ({ type, group: assets.filter((asset) => asset.type === type) }))
+    .filter(({ group }) => group.length > 0)
+  const loopsOn = loops.flatMap(({ group }) => group).filter(({ id }) => playingIds.has(id)).length
+  const deck = chosenDeck ?? (hasScenes ? 'scenes' : hasPlaylists ? 'playlists' : 'loops')
+
+  const problems: Notice[] = [
+    ...(error ? [{ text: error }] : []),
+    ...(assetsStatus === 'error' ? [{ text: 'Não foi possível ler os sons do Liber Azathoth.', onRetry: () => void loadAssets() }] : []),
+    ...(isLive && sceneError ? [{ text: sceneError }] : []),
+    ...(isLive && skipped !== null ? [{ text: `Não foi possível tocar "${skipped}" na playlist.` }] : []),
+    ...(isLive && (playlistsStatus === 'error' || scenesStatus === 'error')
+      ? [{ text: 'Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.' }]
+      : []),
+    ...notices
+  ]
+
+  const loopRow = (asset: Asset) => {
+    const playing = playingIds.has(asset.id)
     return (
-      <>
-        <h4>{title}</h4>
-        {group.map((asset) => {
-          const playing = playingIds.has(asset.id)
-          return (
-            <div key={asset.id} className="loop-row">
-              <button className="loop-button" aria-pressed={playing} onClick={() => toggleLoop(asset)}>
-                <span aria-hidden="true">{playing ? '■' : '▶'}</span>
-                {asset.title}
-              </button>
-              <VolumeSlider
-                label={`Volume de ${asset.title}`}
-                value={asset.volume}
-                onChange={(volume) => void changeVolume(asset, volume)}
-              />
-            </div>
-          )
-        })}
-      </>
+      <div key={asset.id} className="loop-row">
+        <button type="button" className="loop-button" aria-pressed={playing} title={asset.title} onClick={() => toggleLoop(asset)}>
+          {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+          <span className="loop-title">{asset.title}</span>
+        </button>
+        <VolumeSlider
+          label={`Volume de ${asset.title}`}
+          value={asset.volume}
+          onChange={(volume) => void changeVolume(asset, volume)}
+        />
+      </div>
     )
   }
+  const loopList = (
+    <section className="soundboard-loops" aria-label="Loops">
+      {loops.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum loop. Importe músicas ou ambientes no Liber Azathoth.</p>}
+      {loops.map(({ type, group }) => (
+        isLive ? group.map(loopRow) : (
+          <div key={type} className="loop-group">
+            <h3>{type === 'music' ? 'Música' : 'Ambiente'}</h3>
+            {group.map(loopRow)}
+          </div>
+        )
+      ))}
+    </section>
+  )
 
   return (
     <div className={`feature-soundboard is-${mode}`}>
-      {error && <p className="message is-error" role="alert">{error}</p>}
-      {assetsStatus === 'error' && (
-        <div className="message is-error" role="alert">
-          <p>Não foi possível ler os sons do Liber Azathoth.</p>
-          <button type="button" onClick={() => void loadAssets()}>Tentar de novo</button>
-        </div>
+      {isLive ? (
+        <>
+          <DeckTabs
+            open={deck}
+            playingLoops={loopsOn}
+            onOpen={setChosenDeck}
+          />
+          <div className="live-decks" data-open={deck}>
+            <div className="live-deck is-scenes"><SceneStrip /></div>
+            <div className="live-deck is-playlists"><PlaylistStrip /></div>
+            <div className="live-deck is-loops">{loopList}</div>
+            <Notices notices={problems} />
+          </div>
+        </>
+      ) : (
+        <>
+          <Notices notices={problems} />
+          {loopList}
+        </>
       )}
-      {assetsStatus === 'ready' && assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
-      {mode === 'live' && skipped !== null && (
-        <p className="message is-error" role="alert">Não foi possível tocar "{skipped}" na playlist.</p>
-      )}
-      {mode === 'live' && sceneError && <p className="message is-error" role="alert">{sceneError}</p>}
-      {mode === 'live' && (playlistsStatus === 'error' || scenesStatus === 'error') && (
-        <p className="message is-error" role="alert">Não foi possível ler as playlists ou as cenas. Tente de novo pelo Preparo.</p>
-      )}
-      {mode === 'live' && (
-        <div className="live-strip">
-          <SceneStrip />
-          <PlaylistStrip />
-        </div>
-      )}
-      <div className="soundboard-columns">
-        <section className="soundboard-loops" aria-label="Loops">
-          {loopGroup('Música', 'music')}
-          {loopGroup('Ambiente', 'ambience')}
-        </section>
-        <div>
+      <div className="soundboard-effects">
+        <div className="soundboard-bar">
           {filters.length > 0 && (
-            <div className="soundboard-filters" role="group" aria-label="Filtrar efeitos por tag">
+            <select
+              className="soundboard-filter"
+              aria-label="Filtrar efeitos por tag"
+              data-hotkeys=""
+              value={filter}
+              onChange={(e) => setSelected(e.target.value as TagFilter)}
+            >
               {filters.map(({ value, label }) => (
-                <button key={value} aria-pressed={filter === value} onClick={() => setSelected(value)}>
-                  {label}
-                </button>
+                <option key={value} value={value}>{label} ({filterByTag(oneShots, value).length})</option>
               ))}
-            </div>
+            </select>
           )}
-          <section className="soundboard-grid" aria-label="Efeitos">
-            {visible.map((asset, i) => (
-              <button
-                key={asset.id}
-                className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
-                aria-keyshortcuts={i < 9 ? String(i + 1) : undefined}
-                onClick={() => fire(asset)}
-              >
-                <span>{asset.title}</span>
-                {i < 9 && <kbd aria-hidden="true">{i + 1}</kbd>}
-              </button>
-            ))}
-          </section>
+          {/* In a wide window the loops scroll, and one that plays may be out of sight */}
+          {isLive && <p className="loops-on">{loopsOn > 0 && <><PiPlayFill aria-hidden="true" />{loopsOn} {loopsOn === 1 ? 'loop tocando' : 'loops tocando'}</>}</p>}
         </div>
+        <section className="soundboard-grid" aria-label="Efeitos">
+          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>Nenhum efeito. Importe no Liber Azathoth.</p>}
+          {visible.map((asset, i) => (
+            <button
+              key={asset.id}
+              type="button"
+              className={`sfx-button ${playingIds.has(asset.id) ? 'is-playing' : ''}`}
+              title={asset.title}
+              aria-keyshortcuts={HOTKEYS[i]}
+              onClick={() => fire(asset)}
+            >
+              <span className="sfx-title">{asset.title}</span>
+              {HOTKEYS[i] && <kbd aria-hidden="true">{HOTKEYS[i]}</kbd>}
+            </button>
+          ))}
+        </section>
       </div>
     </div>
   )

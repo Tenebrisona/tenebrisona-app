@@ -4,12 +4,12 @@ export type TagFilter = 'all' | 'untagged' | `tag:${string}`
 
 type Tagged = { tags: readonly string[] }
 
-/** The filter buttons; none when nothing is tagged. */
+/** The filters; none when nothing is tagged. */
 export function tagFilters(assets: readonly Tagged[]): { value: TagFilter; label: string }[] {
   const tags = listTags(assets)
   if (tags.length === 0) return []
   return [
-    { value: 'all', label: 'Todos' },
+    { value: 'all', label: 'Todas as tags' },
     ...tags.map((tag) => ({ value: `tag:${tag}` as const, label: tag })),
     ...(assets.some((asset) => asset.tags.length === 0) ? [{ value: 'untagged' as const, label: 'Sem tag' }] : [])
   ]
