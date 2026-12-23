@@ -10,6 +10,10 @@
 type ParamEvent =
   | { type: 'set' | 'linear' | 'exponential'; value: number; time: number }
   | { type: 'target'; value: number; time: number; constant: number }
+  | { type: 'curve'; value: number; time: number; curve: Float32Array; duration: number }
+
+/** When a curve ends. Nothing else may happen inside it. */
+const endOf = (event: ParamEvent) => (event.type === 'curve' ? event.time + event.duration : event.time)
 
 export class FakeParam {
   private readonly ctx: FakeAudioContext
@@ -53,9 +57,15 @@ export class FakeParam {
     return this.insert({ type: 'target', value, time, constant })
   }
 
+  setValueCurveAtTime(curve: Float32Array, time: number, duration: number): this {
+    if (curve.length < 2 || !(duration > 0)) throw new RangeError('A curve needs two values and a duration')
+    return this.insert({ type: 'curve', value: curve[curve.length - 1], time, curve, duration })
+  }
+
   cancelScheduledValues(time: number): this {
     const current = this.value
-    this.events = this.events.filter((event) => event.time < time)
+    // A curve under way goes too
+    this.events = this.events.filter((event) => event.time < time && (event.type !== 'curve' || endOf(event) <= time))
     if (this.events.length === 0) this.base = current
     return this
   }
@@ -71,6 +81,10 @@ export class FakeParam {
       void this.value
     }
     const time = Math.max(event.time, currentTime)
+    const isInside = (at: number, curve: ParamEvent) => curve.type === 'curve' && at >= curve.time && at < endOf(curve) - 1e-9
+    if (this.events.some((other) => isInside(time, other) || (other.time > time && isInside(other.time, { ...event, time })))) {
+      throw new Error('NotSupportedError: an event overlaps a curve')
+    }
     const index = this.events.findIndex((other) => other.time > time)
     this.events.splice(index < 0 ? this.events.length : index, 0, { ...event, time })
     return this
@@ -91,6 +105,11 @@ export class FakeParam {
         const until = Math.min(time, this.events[i + 1]?.time ?? time)
         value = event.value + (value - event.value) * Math.exp((event.time - until) / event.constant)
         from = until
+      } else if (event.type === 'curve') {
+        const place = Math.min(1, (time - event.time) / event.duration) * (event.curve.length - 1)
+        const index = Math.min(event.curve.length - 2, Math.floor(place))
+        value = event.curve[index] + (event.curve[index + 1] - event.curve[index]) * (place - index)
+        from = endOf(event)
       } else {
         value = event.value
         from = event.time
@@ -317,7 +336,7 @@ export class FakeWorkletNode extends FakeNode {
 /** Shared by the audio of a media element and of the microphone: what they play comes from outside. */
 export class FakeExternalSource extends FakeNode {}
 
-export class FakeAudioContext {
+export class FakeAudioContext extends EventTarget {
   static created = 0
   readonly sampleRate = 8000
   readonly destination: FakeNode
@@ -328,14 +347,19 @@ export class FakeAudioContext {
   readonly audioWorklet = { addModule: () => Promise.resolve() }
   currentTime = 0
   state: AudioContextState = 'running'
+  /** As before the first gesture: a resume waits instead of failing. */
+  isBlocked = false
 
   constructor() {
+    super()
     FakeAudioContext.created++
     this.destination = new FakeNode(this)
   }
 
   resume(): Promise<void> {
+    if (this.isBlocked) return new Promise(() => {})
     this.state = 'running'
+    this.dispatchEvent(new Event('statechange'))
     return Promise.resolve()
   }
 
