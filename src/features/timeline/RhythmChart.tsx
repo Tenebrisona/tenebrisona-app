@@ -41,7 +41,7 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
     observer.observe(node)
     return () => observer.disconnect()
   }, [])
-  const labels = useMemo(() => (plot.width > 0 ? layoutLabels(levels, plot.width, plot.height) : []), [levels, plot])
+  const labels = useMemo(() => (plot.width > 0 ? layoutLabels(levels, plot.width, plot.height, breaks) : []), [levels, breaks, plot])
   const ticks = useMemo(() => timeTicks(sitting), [sitting])
   const steps = useMemo(() => stepsOf(levels), [levels])
   const marks = useMemo(
@@ -168,6 +168,7 @@ export default function RhythmChart({ sitting, rhythm, events, eventsLabel }: Rh
         {ticks.map(({ at, time }) => <span key={at} style={{ left: percent(at) }}>{formatClock(time)}</span>)}
         <span>{formatClock(sitting.end)}</span>
       </div>
+      {breaks.length > 0 && <figcaption className="rhythm-key"><i aria-hidden="true" />Pausa ou tempo fora do Ao Vivo</figcaption>}
     </figure>
   )
 }

@@ -53,6 +53,7 @@ export function readRhythm(sitting: Sitting): Rhythm {
   for (const event of sitting.events) {
     const at = positionOf(sitting, event.at)
     const { from, to } = event.payload
+    if (event.isUndone) continue
     if (event.type === 'session_start') lastStart = at
     else if (event.type === 'mythos_level_change' && typeof from === 'number' && typeof to === 'number') {
       const known = span as LevelSpan | null
@@ -104,9 +105,10 @@ function labelAt(center: number, levels: number[], hasWord: boolean, plotWidth: 
 /**
  * Where the numerals of the levels go. A short peak has its numeral centered above
  * it, and peaks too close for that share one label that counts them, so that none
- * goes without. A stretch wide enough holds its own, out of the way of the peaks.
+ * goes without. A stretch wide enough holds its own, out of the way of the peaks
+ * and of the ends of a break, whose lines would cut it.
  */
-export function layoutLabels(levels: LevelSpan[], width: number, height: number): LevelLabel[] {
+export function layoutLabels(levels: LevelSpan[], width: number, height: number, breaks: Rhythm['breaks'] = []): LevelLabel[] {
   const placed: LevelLabel[] = []
   const blocker = (label: LevelLabel) => placed.find((other) =>
     label.x < other.x + other.width + GAP_PX && other.x < label.x + label.width + GAP_PX &&
@@ -121,11 +123,23 @@ export function layoutLabels(levels: LevelSpan[], width: number, height: number)
     placed.push(label)
   }
   /** The label of a stretch, as far left in it as it can be without touching another. */
-  const fit = ({ from, to, level }: LevelSpan, hasWord: boolean): LevelLabel | null => {
+  const fitIn = (from: number, to: number, level: number, hasWord: boolean): LevelLabel | null => {
     const label = labelAt(0, [level], hasWord, width)
     label.x = from * width + GAP_PX
     for (let other = blocker(label); other; other = blocker(label)) label.x = other.x + other.width + GAP_PX
     return label.x + label.width <= to * width ? label : null
+  }
+  const edges = breaks.flatMap(({ from, to }) => [from, to])
+  const isBreak = (at: number) => breaks.some(({ from, to }) => at >= from && at < to)
+  /** Whole in one part of the stretch, and in a part that was played if there is room. */
+  const fit = ({ from, to, level }: LevelSpan, hasWord: boolean): LevelLabel | null => {
+    const starts = [from, ...edges.filter((at) => at > from && at < to)]
+    const parts = starts.map((start, i) => ({ from: start, to: starts[i + 1] ?? to }))
+    for (const part of [...parts.filter((part) => !isBreak(part.from)), ...parts.filter((part) => isBreak(part.from))]) {
+      const label = fitIn(part.from, part.to, level, hasWord)
+      if (label) return label
+    }
+    return null
   }
 
   const roomOf = ({ from, to }: LevelSpan) => (to - from) * width
