@@ -36,6 +36,9 @@ const api: TenebrisonaAPI = {
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
   getPlaylists: (investigationId) =>
     ipcRenderer.invoke('playlist:getByInvestigation', investigationId),
+  updatePlaylist: (id, data) => ipcRenderer.invoke('playlist:update', id, data),
+  deletePlaylist: (id) => ipcRenderer.invoke('playlist:delete', id),
+  reorderPlaylist: (id, itemIds) => ipcRenderer.invoke('playlist:reorder', id, itemIds),
   addPlaylistItem: (data) => ipcRenderer.invoke('playlist:addItem', data),
   removePlaylistItem: (itemId) => ipcRenderer.invoke('playlist:removeItem', itemId),
 

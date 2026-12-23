@@ -57,11 +57,17 @@ export interface Asset {
   tags: string[]
 }
 
+export const PLAYLIST_MODES = ['loop', 'oneshot'] as const
+export type PlaylistMode = (typeof PLAYLIST_MODES)[number]
+
 export interface Playlist {
   id: number
   investigation_id: number
   name: string
-  mode: 'loop' | 'oneshot'
+  /** What happens after the last track: 'loop' starts again and 'oneshot' stops. */
+  mode: PlaylistMode
+  /** In order of play. */
+  items: PlaylistItem[]
 }
 
 export interface PlaylistItem {

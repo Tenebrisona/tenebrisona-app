@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
+import type { Playlist, PlaylistItem } from '../../../src/shared/types/investigation.types.js'
 import type { ImportResult } from '../../../src/shared/types/ipc.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
@@ -121,6 +122,52 @@ describe('asset channels', () => {
   it('does not import a file that is not audio', async () => {
     await expect(invoke('asset:import', { title: 'x', type: 'sfx', file_path: import.meta.filename })).rejects.toThrow()
     expect(AssetRepo.getAll()).toEqual([])
+  })
+})
+
+describe('playlist channels', () => {
+  const setUp = () => {
+    const { id: investigation_id } = invoke('investigation:create', { title: 'A', type: 'oneshot', notes: '' }) as { id: number }
+    const assets = ['A', 'B', 'C'].map((title) => AssetRepo.create({ title, type: 'music', file_path: `/${title}.mp3` }))
+    const playlist = invoke('playlist:create', { investigation_id, name: 'Noite', mode: 'loop' }) as Playlist
+    const items = assets.map(({ id: asset_id }, position) =>
+      invoke('playlist:addItem', { playlist_id: playlist.id, asset_id, position }) as PlaylistItem)
+    const read = () => invoke('playlist:getByInvestigation', investigation_id) as Playlist[]
+    return { assets, playlist, ids: items.map(({ id }) => id), read }
+  }
+  const order = (playlist: Playlist) => playlist.items.map(({ id }) => id)
+
+  it('returns a playlist with its items in order, and follows the library', () => {
+    const { playlist, assets, ids, read } = setUp()
+    expect(playlist.items).toEqual([])
+    expect(order(read()[0])).toEqual(ids)
+    invoke('asset:delete', assets[1].id)
+    expect(order(read()[0])).toEqual([ids[0], ids[2]])
+  })
+
+  it('changes the name and the mode, and deletes with the items', () => {
+    const { playlist, read } = setUp()
+    invoke('playlist:update', playlist.id, { name: ' Dia ', mode: 'oneshot' })
+    expect(read()[0]).toMatchObject({ name: 'Dia', mode: 'oneshot' })
+    expect(() => invoke('playlist:update', playlist.id, { name: '', mode: 'loop' })).toThrow('name')
+    expect(() => invoke('playlist:update', playlist.id, { name: 'x', mode: 'shuffle' })).toThrow('mode')
+    expect(() => invoke('playlist:update', 99, { name: 'x', mode: 'loop' })).toThrow('not found')
+    invoke('playlist:delete', playlist.id)
+    expect(read()).toEqual([])
+    expect(connection.db.prepare('SELECT * FROM playlist_items').all()).toEqual([])
+    expect(() => invoke('playlist:delete', playlist.id)).toThrow('not found')
+  })
+
+  it('changes the order only with the complete list of its own items', () => {
+    const { playlist, ids: [a, b, c], read } = setUp()
+    invoke('playlist:reorder', playlist.id, [c, a, b])
+    expect(order(read()[0])).toEqual([c, a, b])
+    for (const wrong of [[a, b], [a, a, b], [a, b, 99], [a, b, c, 99]]) {
+      expect(() => invoke('playlist:reorder', playlist.id, wrong)).toThrow('does not match')
+    }
+    expect(() => invoke('playlist:reorder', playlist.id, 'x')).toThrow('itemIds')
+    expect(() => invoke('playlist:reorder', playlist.id, ['1 OR 1=1'])).toThrow('itemId')
+    expect(order(read()[0])).toEqual([c, a, b])
   })
 })
 

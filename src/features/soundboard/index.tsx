@@ -3,6 +3,7 @@ import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { usePlaylistsStore } from '../../state/playlists.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
@@ -10,7 +11,10 @@ import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
 import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
+import PlaylistStrip from './PlaylistStrip'
+import { usePlaylistState } from './playlist-playback'
 import './soundboard.css'
+import './decks.css'
 
 /**
  * Soundboard — Playlists e Soundboard Imersivo (Dentro da Investigação)
@@ -25,6 +29,8 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
   const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
   const { log } = useSessionLog()
+  const { skipped } = usePlaylistState()
+  const playlistsStatus = usePlaylistsStore((s) => s.status)
   const [error, setError] = useState<string | null>(null)
   const [selected, setSelected] = useState<TagFilter>('all')
 
@@ -117,6 +123,17 @@ export default function Soundboard({ mode }: { mode: SessionMode }) {
         </div>
       )}
       {assetsStatus === 'ready' && assets.length === 0 && <p>Nenhum som ainda. Importe seus arquivos no Liber Azathoth.</p>}
+      {mode === 'live' && skipped !== null && (
+        <p className="soundboard-error" role="alert">Não foi possível tocar "{skipped}" na playlist.</p>
+      )}
+      {mode === 'live' && playlistsStatus === 'error' && (
+        <p className="soundboard-error" role="alert">Não foi possível ler as playlists. Tente de novo pelo Preparo.</p>
+      )}
+      {mode === 'live' && (
+        <div className="live-strip">
+          <PlaylistStrip />
+        </div>
+      )}
       <div className="soundboard-columns">
         <section className="soundboard-loops" aria-label="Loops">
           {loopGroup('Música', 'music')}

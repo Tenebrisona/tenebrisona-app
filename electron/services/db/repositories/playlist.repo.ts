@@ -1,53 +1,67 @@
 import { getDb } from '../connection.js'
+import type { Playlist, PlaylistItem } from '../../../../src/shared/types/investigation.types.js'
+import type { PlaylistInput, PlaylistItemInput, PlaylistUpdate } from '../../../../src/shared/types/ipc.js'
 
-export interface PlaylistRow {
-  id: number
-  investigation_id: number
-  name: string
-  mode: 'loop' | 'oneshot'
+type PlaylistRow = Omit<Playlist, 'items'>
+
+function getItems(playlistId: number): PlaylistItem[] {
+  return getDb()
+    .prepare('SELECT * FROM playlist_items WHERE playlist_id = ? ORDER BY position ASC, id ASC')
+    .all(playlistId) as PlaylistItem[]
 }
 
-export interface PlaylistItemRow {
-  id: number
-  playlist_id: number
-  asset_id: number
-  position: number
+function assertFound(changes: number, id: number): void {
+  if (changes === 0) throw new Error(`playlist ${id} not found`)
 }
 
 export const PlaylistRepo = {
-  getByInvestigation(investigationId: number): PlaylistRow[] {
-    return getDb()
-      .prepare('SELECT * FROM playlists WHERE investigation_id = ? ORDER BY name ASC')
+  getByInvestigation(investigationId: number): Playlist[] {
+    const rows = getDb()
+      .prepare('SELECT * FROM playlists WHERE investigation_id = ? ORDER BY id ASC')
       .all(investigationId) as PlaylistRow[]
+    return rows.map((row) => ({ ...row, items: getItems(row.id) }))
   },
 
-  getItems(playlistId: number): PlaylistItemRow[] {
-    return getDb()
-      .prepare('SELECT * FROM playlist_items WHERE playlist_id = ? ORDER BY position ASC')
-      .all(playlistId) as PlaylistItemRow[]
-  },
-
-  create(data: Omit<PlaylistRow, 'id'>): PlaylistRow {
+  create(data: PlaylistInput): Playlist {
     const db = getDb()
     const result = db
       .prepare('INSERT INTO playlists (investigation_id, name, mode) VALUES (?, ?, ?)')
       .run(data.investigation_id, data.name, data.mode)
-    return db.prepare('SELECT * FROM playlists WHERE id = ?').get(result.lastInsertRowid) as PlaylistRow
+    const row = db.prepare('SELECT * FROM playlists WHERE id = ?').get(result.lastInsertRowid) as PlaylistRow
+    return { ...row, items: [] }
   },
 
-  addItem(data: Omit<PlaylistItemRow, 'id'>): PlaylistItemRow {
+  update(id: number, { name, mode }: PlaylistUpdate): void {
+    assertFound(getDb().prepare('UPDATE playlists SET name = ?, mode = ? WHERE id = ?').run(name, mode, id).changes, id)
+  },
+
+  remove(id: number): void {
+    assertFound(getDb().prepare('DELETE FROM playlists WHERE id = ?').run(id).changes, id)
+  },
+
+  addItem(data: PlaylistItemInput): PlaylistItem {
     const db = getDb()
     const result = db
       .prepare('INSERT INTO playlist_items (playlist_id, asset_id, position) VALUES (?, ?, ?)')
       .run(data.playlist_id, data.asset_id, data.position)
-    return db.prepare('SELECT * FROM playlist_items WHERE id = ?').get(result.lastInsertRowid) as PlaylistItemRow
+    return db.prepare('SELECT * FROM playlist_items WHERE id = ?').get(result.lastInsertRowid) as PlaylistItem
   },
 
   removeItem(itemId: number): void {
     getDb().prepare('DELETE FROM playlist_items WHERE id = ?').run(itemId)
   },
 
-  remove(id: number): void {
-    getDb().prepare('DELETE FROM playlists WHERE id = ?').run(id)
+  /** All or nothing: a list that does not match the items of the playlist changes nothing. */
+  reorder(id: number, itemIds: number[]): void {
+    const db = getDb()
+    db.transaction(() => {
+      const current = new Set(getItems(id).map((item) => item.id))
+      const isComplete = itemIds.length === current.size && new Set(itemIds).size === current.size
+      if (!isComplete || !itemIds.every((itemId) => current.has(itemId))) {
+        throw new Error(`the new order does not match the items of playlist ${id}`)
+      }
+      const move = db.prepare('UPDATE playlist_items SET position = ? WHERE id = ?')
+      itemIds.forEach((itemId, position) => move.run(position, itemId))
+    })()
   }
 }

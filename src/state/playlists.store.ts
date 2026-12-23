@@ -1,0 +1,100 @@
+import { create } from 'zustand'
+import type { Playlist } from '../shared/types/investigation.types'
+import type { PlaylistUpdate } from '../shared/types/ipc'
+
+interface PlaylistsState {
+  /** Whose playlists these are; null before the first one is opened. */
+  investigationId: number | null
+  status: 'loading' | 'ready' | 'error'
+  playlists: Playlist[]
+
+  load: (investigationId: number) => Promise<void>
+  /** The changes below reject if they could not be saved. */
+  add: (data: PlaylistUpdate) => Promise<void>
+  update: (id: number, data: PlaylistUpdate) => Promise<void>
+  remove: (id: number) => Promise<void>
+  addItem: (playlistId: number, assetId: number) => Promise<void>
+  removeItem: (playlistId: number, itemId: number) => Promise<void>
+  /** Changes the order at once, and takes it back if it could not be saved. */
+  moveItem: (playlistId: number, itemId: number, step: -1 | 1) => Promise<void>
+}
+
+/** The list with one item swapped with its neighbour, or null when there is none. */
+export function swapWithNeighbour<T>(items: readonly T[], index: number, step: -1 | 1): T[] | null {
+  const other = index + step
+  if (index < 0 || other < 0 || other >= items.length) return null
+  const moved = [...items]
+  ;[moved[index], moved[other]] = [moved[other], moved[index]]
+  return moved
+}
+
+export const usePlaylistsStore = create<PlaylistsState>((set, get) => {
+  const change = (id: number, edit: (playlist: Playlist) => Playlist) =>
+    set((state) => ({ playlists: state.playlists.map((playlist) => (playlist.id === id ? edit(playlist) : playlist)) }))
+
+  return {
+    investigationId: null,
+    status: 'loading',
+    playlists: [],
+
+    load: async (investigationId) => {
+      set((state) => ({
+        investigationId,
+        status: 'loading',
+        playlists: state.investigationId === investigationId ? state.playlists : []
+      }))
+      try {
+        const playlists = await window.api.getPlaylists(investigationId)
+        if (get().investigationId === investigationId) set({ playlists, status: 'ready' })
+      } catch (error) {
+        console.error('Could not load the playlists', error)
+        if (get().investigationId === investigationId) set({ status: 'error' })
+      }
+    },
+
+    add: async (data) => {
+      const { investigationId } = get()
+      if (investigationId === null) return
+      const playlist = await window.api.createPlaylist({ investigation_id: investigationId, ...data })
+      set((state) => ({ playlists: [...state.playlists, playlist] }))
+    },
+
+    update: async (id, data) => {
+      await window.api.updatePlaylist(id, data)
+      change(id, (playlist) => ({ ...playlist, ...data }))
+    },
+
+    remove: async (id) => {
+      await window.api.deletePlaylist(id)
+      set((state) => ({ playlists: state.playlists.filter((playlist) => playlist.id !== id) }))
+    },
+
+    addItem: async (playlistId, assetId) => {
+      const last = get().playlists.find(({ id }) => id === playlistId)?.items.at(-1)
+      const item = await window.api.addPlaylistItem({
+        playlist_id: playlistId,
+        asset_id: assetId,
+        position: last ? last.position + 1 : 0
+      })
+      change(playlistId, (playlist) => ({ ...playlist, items: [...playlist.items, item] }))
+    },
+
+    removeItem: async (playlistId, itemId) => {
+      await window.api.removePlaylistItem(itemId)
+      change(playlistId, (playlist) => ({ ...playlist, items: playlist.items.filter(({ id }) => id !== itemId) }))
+    },
+
+    moveItem: async (playlistId, itemId, step) => {
+      const previous = get().playlists.find(({ id }) => id === playlistId)?.items ?? []
+      const items = swapWithNeighbour(previous, previous.findIndex(({ id }) => id === itemId), step)
+      if (!items) return
+      change(playlistId, (playlist) => ({ ...playlist, items: items.map((item, position) => ({ ...item, position })) }))
+      try {
+        await window.api.reorderPlaylist(playlistId, items.map(({ id }) => id))
+      } catch (error) {
+        change(playlistId, (playlist) => ({ ...playlist, items: previous }))
+        throw error
+      }
+    }
+  }
+})

@@ -16,6 +16,8 @@ export interface SourceOptions {
   signal: AbortSignal
   /** The file became unreadable after it started. */
   onError: () => void
+  /** Plays a music or an ambience only once. */
+  once?: boolean
   /** The end of a sound that does not loop. */
   onEnded?: () => void
   /** The whole decoded file, when the caller already has it. */
@@ -31,14 +33,16 @@ export function isLooped(type: AssetType): boolean {
   return type === 'music' || type === 'ambience'
 }
 
+const shouldLoop = (asset: Asset, { once = false }: SourceOptions) => isLooped(asset.type) && !once
+
 export function busFor(type: AssetType): GainNode {
   if (isLooped(type)) return AudioEngine.bus.ambientBus
   return type === 'voice' ? AudioEngine.bus.voiceBus : AudioEngine.bus.sfxBus
 }
 
 /**
- * Starts an asset inside its cut points; music and ambience loop. An uncut loop
- * is streamed. Otherwise the clip is decoded, unless the file is too long.
+ * Starts an asset inside its cut points; music and ambience loop, unless `once`.
+ * Without a cut, they are streamed. Otherwise the clip is decoded, unless the file is too long.
  */
 export async function startSource(
   asset: Asset,
@@ -58,7 +62,7 @@ export async function startSource(
     signal.throwIfAborted()
   }
   const trim = resolveTrim(asset, buffer.duration)
-  const clip = clipBuffer(AudioEngine.ctx, buffer, trim, isLooped(asset.type) ? 'loop' : 'oneshot')
+  const clip = clipBuffer(AudioEngine.ctx, buffer, trim, shouldLoop(asset, options) ? 'loop' : 'oneshot')
   return playClip(asset, clip, trim.start, destination, options)
 }
 
@@ -100,9 +104,10 @@ function playClip(
   clip: AudioBuffer,
   clipStart: number,
   destination: AudioNode,
-  { signal, from = clipStart, onEnded }: SourceOptions
+  options: SourceOptions
 ): ReadPosition {
-  const loops = isLooped(asset.type)
+  const { signal, from = clipStart, onEnded } = options
+  const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
   source.loop = loops
   source.connect(destination)
@@ -124,11 +129,13 @@ function playClip(
 async function streamWhole(
   asset: Asset,
   destination: AudioNode,
-  { signal, from = 0, onError }: SourceOptions
+  options: SourceOptions
 ): Promise<ReadPosition> {
+  const { signal, from = 0, onError, onEnded } = options
   signal.throwIfAborted()
   const element = createMedia(asset.id, signal)
-  element.loop = true
+  element.loop = shouldLoop(asset, options)
+  if (onEnded) element.addEventListener('ended', onEnded, { signal })
   // Before the metadata arrives, this sets where playback will start.
   if (from > 0) element.currentTime = from
   const source = AudioEngine.ctx.createMediaElementSource(element)
@@ -145,8 +152,9 @@ async function streamClip(
   asset: Asset,
   element: HTMLAudioElement,
   destination: AudioNode,
-  { signal, from, onError, onEnded }: SourceOptions
+  options: SourceOptions
 ): Promise<ReadPosition> {
+  const { signal, from, onError, onEnded } = options
   const source = AudioEngine.ctx.createMediaElementSource(element)
   const seam = AudioEngine.ctx.createGain()
   source.connect(seam).connect(destination)
@@ -165,7 +173,7 @@ async function streamClip(
   )
 
   const finish = () => {
-    if (isLooped(asset.type)) {
+    if (shouldLoop(asset, options)) {
       element.currentTime = start
     } else {
       element.pause()

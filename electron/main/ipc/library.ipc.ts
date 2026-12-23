@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
-import { ASSET_TYPES } from '../../../src/shared/types/investigation.types.js'
+import { ASSET_TYPES, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
 import type { AssetUpdate, ImportResult } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
@@ -64,12 +64,29 @@ export function registerLibraryHandlers(): void {
     return PlaylistRepo.create({
       investigation_id: asId(data.investigation_id, 'investigation_id'),
       name: asText(data.name, 'name'),
-      mode: asOneOf(data.mode, 'mode', ['loop', 'oneshot'])
+      mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES)
     })
   })
 
   ipcMain.handle('playlist:getByInvestigation', (_event, investigationId: unknown) => {
     return PlaylistRepo.getByInvestigation(asId(investigationId))
+  })
+
+  ipcMain.handle('playlist:update', (_event, id: unknown, value: unknown) => {
+    const data = asRecord(value, 'playlist')
+    return PlaylistRepo.update(asId(id), {
+      name: asText(data.name, 'name'),
+      mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES)
+    })
+  })
+
+  ipcMain.handle('playlist:delete', (_event, id: unknown) => {
+    return PlaylistRepo.remove(asId(id))
+  })
+
+  ipcMain.handle('playlist:reorder', (_event, id: unknown, itemIds: unknown) => {
+    if (!Array.isArray(itemIds)) throw new TypeError('itemIds must be a list')
+    return PlaylistRepo.reorder(asId(id), itemIds.map((itemId) => asId(itemId, 'itemId')))
   })
 
   ipcMain.handle('playlist:addItem', (_event, value: unknown) => {
