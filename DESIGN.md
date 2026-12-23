@@ -124,7 +124,6 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 ### Neutral
 - **Superfícies**: `--surface-sunken` (campos, trilhas), `--color-leather` (modais, recados), `--surface` (painel), `--surface-raised` (botões, fichas), `--surface-selected` (escolhido).
 - **Texto**: `--color-bone-bright` (títulos e valores), `--color-bone` (corpo), `--color-bone-dim` (apoio; não usar sobre `--danger-surface` nem `--live`).
-- **Camadas sem conteúdo**: `--backdrop` (atrás de tudo), `--veil` (sob um modal), `--tint` (realce ao passar o cursor).
 - **Linhas**: `--line-soft` e `--line` separam conteúdo; `--line-control` desenha botões e campos (3:1).
 
 ### Estados do jogo
@@ -184,7 +183,7 @@ Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 
 
 Classes em `components.css`, com especificidade zero (`:where`).
 
-- **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`, com fundo aceso e borda de espessura dobrada.
+- **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`.
 - **Escolha única**: `.segments` com `aria-pressed`.
 - **Campo**: `.field` com `label`; erro com `aria-invalid` e texto ligado por `aria-describedby`.
 - **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom).
