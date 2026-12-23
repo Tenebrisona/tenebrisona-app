@@ -55,11 +55,7 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
   rmSync(file)
   await app.click('Tentar de novo', '.database-alert')
   await app.evaluate(() => window.api.getAllAssets())
-  const isGone = await app.evaluate(async () => {
-    await new Promise((resolve) => setTimeout(resolve, 300))
-    return document.querySelector('.database-alert') === null
-  })
-  assert.ok(isGone)
+  await waitFor(() => app.evaluate(() => document.querySelector('.database-alert') === null), 'the alert to go away')
   await waitFor(async () => (await app.evaluate(() => window.api.getSettings())).masterVolume === 0.4, 'the volume chosen meanwhile to be saved')
   await waitFor(() => app.evaluate(() => document.activeElement.tagName === 'MAIN'), 'the focus to stay on the screen')
   await app.close()

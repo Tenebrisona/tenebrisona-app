@@ -33,15 +33,9 @@ const renderer = {
 
 let api: TenebrisonaAPI
 beforeAll(async () => {
-  const modules = [
-    await import('./audio.ipc.js'), await import('./database.ipc.js'), await import('./investigation.ipc.js'),
-    await import('./investigator.ipc.js'), await import('./library.ipc.js'), await import('./library-files.ipc.js'), await import('./native-sound.ipc.js'),
-    await import('./session-log.ipc.js'),
-    await import('./scene.ipc.js'), await import('./settings.ipc.js'), await import('./voice-preset.ipc.js')
-  ]
-  for (const module of modules) {
-    for (const [name, register] of Object.entries(module)) if (/^register\w+Handlers$/.test(name)) (register as () => void)()
-  }
+  // The same registration as the app: a module left out of it would leave its channels without an answer
+  const { registerIpcHandlers } = await import('./register.js')
+  registerIpcHandlers()
   // The preload is CommonJS, which Vitest does not load from TypeScript
   const source = readFileSync(join(import.meta.dirname, '../../preload/index.cts'), 'utf8')
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } })

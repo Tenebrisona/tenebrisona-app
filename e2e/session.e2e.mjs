@@ -295,10 +295,27 @@ test('everything is there after the app is opened again', async () => {
     const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
     useInvestigatorsStore.getState().dispatchSanity(1, { type: 'sanity_corrected', sanity: 42 })
   })
+  // What only the closing of the window saves: an event that waits for others, and a voice changed a moment ago
+  const unsaved = await app.evaluate(async () => {
+    const { useSessionLogStore } = await import('/src/features/investigations/session-log.store.ts')
+    const { useVoicesStore } = await import('/src/state/voices.store.ts')
+    const { newVoice } = await import('/src/audio/voice-presets.ts')
+    await useSessionLogStore.getState().flush()
+    useSessionLogStore.getState().addEntry(1, 'mythos_level_change', { from: 1, to: 3, isLast: true })
+    const { id } = await useVoicesStore.getState().add({ ...newVoice([]), name: 'Antes' })
+    const { setTimeout } = window
+    window.setTimeout = () => 0
+    useVoicesStore.getState().change(id, { name: 'Coisa no poço' })
+    window.setTimeout = setTimeout
+    return { events: useSessionLogStore.getState().pending.length, voice: (await window.api.getVoicePresets())[0].name }
+  })
+  assert.deepEqual(unsaved, { events: 1, voice: 'Antes' })
   await app.close()
   app = await launchApp(join(dir, 'data'))
   assert.equal((await investigators())[0].sanity, 42)
   const log = await app.evaluate(() => window.api.getSessionLog(1))
+  assert.ok(log.some(({ payload_json }) => payload_json?.includes('"isLast":true')), 'the event that was waiting is missing')
+  assert.equal((await app.evaluate(() => window.api.getVoicePresets()))[0].name, 'Coisa no poço')
   const types = new Set(log.map(({ event_type }) => event_type))
   for (const type of ['session_start', 'session_end', 'sanity_change', 'threshold_crossed', 'madness_triggered', 'mythos_level_change']) {
     assert.ok(types.has(type), `${type} is missing`)

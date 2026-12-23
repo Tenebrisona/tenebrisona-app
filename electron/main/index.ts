@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, session } from 'electron';
+import { app, BrowserWindow, dialog, Menu, session } from 'electron';
 import path, { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -6,18 +6,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
-import { registerDatabaseHandlers } from './ipc/database.ipc.js';
+import { registerIpcHandlers } from './ipc/register.js';
 import { closeDb } from '../services/db/connection.js';
-import { registerInvestigationHandlers } from './ipc/investigation.ipc.js';
-import { registerInvestigatorHandlers } from './ipc/investigator.ipc.js';
-import { registerLibraryHandlers } from './ipc/library.ipc.js';
-import { registerLibraryFileHandlers } from './ipc/library-files.ipc.js';
-import { registerNativeSoundHandlers } from './ipc/native-sound.ipc.js';
-import { registerSceneHandlers } from './ipc/scene.ipc.js';
-import { registerAudioHandlers } from './ipc/audio.ipc.js';
-import { registerSessionLogHandlers } from './ipc/session-log.ipc.js';
-import { registerSettingsHandlers } from './ipc/settings.ipc.js';
-import { registerVoicePresetHandlers } from './ipc/voice-preset.ipc.js';
 import { guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -138,19 +128,11 @@ if (canStart) app.whenReady().then(() => {
   });
 
   // Registra todos os manipuladores (Handlers) IPC do Back-end
-  registerDatabaseHandlers();
-  registerInvestigationHandlers();
-  registerInvestigatorHandlers();
-  registerLibraryHandlers();
-  registerLibraryFileHandlers();
-  registerNativeSoundHandlers();
-  registerSceneHandlers();
-  registerAudioHandlers();
-  registerSessionLogHandlers();
-  registerSettingsHandlers();
-  registerVoicePresetHandlers();
+  registerIpcHandlers();
   handleAssetProtocol();
 
+  // Alt would show the default menu, whose reload skips saving
+  Menu.setApplicationMenu(null);
   configureSession();
   createWindow();
 
