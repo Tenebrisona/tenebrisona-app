@@ -212,6 +212,7 @@ class VoiceModulatorClass {
   /** The voices that the Keeper created, each time they change. One in use that is gone gives its place to a native voice. */
   setCustomVoices(voices: readonly CustomVoicePreset[]): void {
     this.customVoices = voices
+    void this.measure()
     const { preset } = this.state
     if (!preset.custom) return
     const saved = this.findVoice(preset.id) ?? NATIVE[0]
@@ -270,13 +271,25 @@ class VoiceModulatorClass {
     return { ...this.heard.params, level: this.level }
   }
 
-  /** One at a time: while a slider moves, only where it rests matters. */
+  /**
+   * One at a time: while a slider moves, only where it rests matters. Then come the
+   * other voices of the Keeper, so that choosing one starts at its own level.
+   */
   private async measure(): Promise<void> {
     if (this.isMeasuring) return
     this.isMeasuring = true
-    try {
+    const measureHeard = async () => {
+      if (levelOf(this.heard) !== null) return
       while (levelOf(this.heard) === null) await measureVoice(this.heard)
       this.applyVoice()
+    }
+    try {
+      await measureHeard()
+      for (const { id } of this.customVoices) {
+        const voice = this.findVoice(customVoiceId(id))
+        if (voice && levelOf(voice) === null) await measureVoice(voice)
+        await measureHeard()
+      }
     } catch (error) {
       console.error('[VoiceModulator]', error)
     } finally {

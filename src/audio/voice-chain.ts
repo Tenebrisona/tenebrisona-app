@@ -4,7 +4,9 @@ import {
 import { NATIVE_BUBBLE_DEPTH } from './voice-presets'
 import type { ChainParams } from './voice-presets'
 
-const RAMP_SECONDS = 0.03
+const VOLUME_SECONDS = 0.03
+/** From one voice to another. */
+const GLIDE_SECONDS = 0.1
 const FADE_SECONDS = 0.008
 /** Five times the fade: what is left is below -40 dB. */
 export const RELEASE_SECONDS = 0.04
@@ -18,6 +20,9 @@ const BUBBLE_DEPTH = 0.4
 /** A second, unrelated speed keeps the bubbles from sounding like a machine. */
 const BUBBLE_DRIFT = 1.618
 const MAX_ECHO_SECONDS = 1
+/** A delay that slides changes the pitch of what is in it. Past this, the echo goes silent and jumps. */
+const MAX_ECHO_SLIDE_SECONDS = 0.03
+const ECHO_JUMP = { fadeOut: 0.02, silence: 0.01, fadeIn: 0.05 }
 const FORMANT_Q = 1.4
 const TILT_HZ = 1000
 const EQ = { lowHz: 200, midHz: 1000, midQ: 0.7, highHz: 3500 }
@@ -46,7 +51,12 @@ export interface VoiceChain {
   close: () => void
 }
 
-type SetParam = (param: AudioParam, value: number) => void
+/**
+ * 'ratio' is for what is heard in ratios. A gain that makes up for another one, or
+ * for a filter in dB, must move in step with it: in a straight line, the one that
+ * rises gets there before the other falls, and the change bursts.
+ */
+type SetParam = (param: AudioParam, value: number, shape?: 'linear' | 'ratio') => void
 
 /**
  * One voice, from the microphone to the voiceBus:
@@ -92,9 +102,9 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
 
   const set = (setParam: SetParam, next: ChainParams) => {
     for (const stage of [pitch, throat, distortion, bubbles, eq, echo, reverb]) stage.set(setParam, next)
-    setParam(level.gain, next.level ?? 1)
+    setParam(level.gain, next.level ?? 1, 'ratio')
   }
-  const ramp: SetParam = (param, value) => rampParam(ctx, param, value, RAMP_SECONDS)
+  const glide: SetParam = (param, value, shape) => glideParam(ctx, param, value, shape)
 
   set((param, value) => { param.value = value }, params)
   rampParam(ctx, output.gain, 1, FADE_SECONDS)
@@ -103,8 +113,8 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
     input,
     output,
     tap: level,
-    apply: (next) => set(ramp, next),
-    setVolume: (next) => ramp(volume.gain, next),
+    apply: (next) => set(glide, next),
+    setVolume: (next) => rampParam(ctx, volume.gain, next, VOLUME_SECONDS),
     close: () => {
       rampParam(ctx, output.gain, 0, FADE_SECONDS)
       awake.onended = () => {
@@ -122,6 +132,22 @@ export function createVoiceChain(ctx: BaseAudioContext, params: ChainParams, ini
 function rampParam(ctx: BaseAudioContext, param: AudioParam, value: number, timeConstant: number): void {
   param.cancelScheduledValues(ctx.currentTime)
   param.setTargetAtTime(value, ctx.currentTime, timeConstant)
+}
+
+/** All of them take the same time, so what cancels out at both ends also does on the way. */
+function glideParam(ctx: BaseAudioContext, param: AudioParam, value: number, shape: 'linear' | 'ratio' = 'linear'): void {
+  const from = holdParam(ctx, param)
+  const end = ctx.currentTime + GLIDE_SECONDS
+  if (shape === 'ratio' && from * value > 0) param.exponentialRampToValueAtTime(value, end)
+  else param.linearRampToValueAtTime(value, end)
+}
+
+/** Drops what was scheduled and starts from where the parameter is. */
+function holdParam(ctx: BaseAudioContext, param: AudioParam): number {
+  const { value } = param
+  param.cancelScheduledValues(ctx.currentTime)
+  param.setValueAtTime(value, ctx.currentTime)
+  return value
 }
 
 /** Brings any voice to the same level, and leaves the hiss of the pauses where it was. */
@@ -207,7 +233,7 @@ function createThroat(ctx: BaseAudioContext) {
       for (const { frequency, from, to } of pairs) {
         setParam(from.gain, -resonanceDb)
         setParam(to.gain, resonanceDb)
-        setParam(to.frequency, frequency * ratio)
+        setParam(to.frequency, frequency * ratio, 'ratio')
       }
     }
   }
@@ -241,8 +267,8 @@ function createDistortion(ctx: BaseAudioContext) {
     output,
     set: (setParam: SetParam, { distortion }: ChainParams) => {
       const { drive, makeup } = distortionGains(distortion)
-      setParam(input.gain, drive)
-      setParam(output.gain, makeup)
+      setParam(input.gain, drive, 'ratio')
+      setParam(output.gain, makeup, 'ratio')
     }
   }
 }
@@ -270,7 +296,7 @@ function createBubbles(ctx: BaseAudioContext) {
       const depth = bubbleRate === undefined ? 0 : bubbleDepth / NATIVE_BUBBLE_DEPTH
       // A shallow bubble is also less far under the water
       const submerged = Math.min(1, depth)
-      setParam(filter.frequency, OPEN_HZ * (SUBMERGED_HZ / OPEN_HZ) ** submerged)
+      setParam(filter.frequency, OPEN_HZ * (SUBMERGED_HZ / OPEN_HZ) ** submerged, 'ratio')
       setParam(filter.Q, submerged)
       // Two oscillators add up here, so each has half of the depth
       setParam(cents.gain, (depth * BUBBLE_CENTS) / 2)
@@ -296,15 +322,39 @@ function createEcho(ctx: BaseAudioContext) {
   input.connect(left.delay)
   left.feedback.connect(right.delay)
   right.feedback.connect(left.delay)
+
+  /** The feedback is silent too, or the jump itself would echo. */
+  const jump = (seconds: number, volume: number, feedback: number) => {
+    const silent = ctx.currentTime + ECHO_JUMP.fadeOut
+    const back = silent + ECHO_JUMP.silence
+    for (const [param, value] of [[output.gain, volume], [left.feedback.gain, feedback], [right.feedback.gain, feedback]] as const) {
+      holdParam(ctx, param)
+      param.linearRampToValueAtTime(0, silent)
+      param.setValueAtTime(0, back)
+      param.linearRampToValueAtTime(value, back + ECHO_JUMP.fadeIn)
+    }
+    for (const { delay } of [left, right]) {
+      holdParam(ctx, delay.delayTime)
+      delay.delayTime.setValueAtTime(seconds, silent)
+    }
+  }
+  let isNew = true
   return {
     input,
     output,
     set: (setParam: SetParam, { reverbAmount, echoDelay, echoSpread = 0, echoFeedback: feedbackLevel = echoFeedback(reverbAmount) }: ChainParams) => {
+      for (const { side, pan } of [left, right]) setParam(pan.pan, side * echoSpread)
+      // Without echoes, their time stays where it is while they fade
+      const seconds = reverbAmount > 0 || isNew ? echoDelay : left.delay.delayTime.value
+      if (!isNew && Math.abs(seconds - left.delay.delayTime.value) > MAX_ECHO_SLIDE_SECONDS) {
+        jump(seconds, reverbAmount, feedbackLevel)
+        return
+      }
+      isNew = false
       setParam(output.gain, reverbAmount)
-      for (const { side, delay, feedback, pan } of [left, right]) {
-        setParam(delay.delayTime, echoDelay)
+      for (const { delay, feedback } of [left, right]) {
+        setParam(delay.delayTime, seconds)
         setParam(feedback.gain, feedbackLevel)
-        setParam(pan.pan, side * echoSpread)
       }
     }
   }
@@ -342,7 +392,7 @@ function createReverb(ctx: BaseAudioContext) {
     output,
     set: (setParam: SetParam, { reverbMix = 0 }: ChainParams) => {
       if (reverbMix > 0 && !hasRoom) addRoom()
-      setParam(direct.gain, 1 - REVERB_DISTANCE * reverbMix)
+      setParam(direct.gain, 1 - REVERB_DISTANCE * reverbMix, 'ratio')
       setParam(wet.gain, reverbMix)
     }
   }
