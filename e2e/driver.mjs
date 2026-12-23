@@ -99,6 +99,8 @@ function spawnApp(dataDir, { saveTo, openFrom, preload, isInstalled }) {
       cwd: root,
       env: {
         ...process.env, NODE_ENV: isInstalled ? 'production' : 'development',
+        // The music of the menu would be in what the tests measure. One that wants it gives a file
+        TENEBRISONA_MENU_MUSIC: process.env.TENEBRISONA_MENU_MUSIC ?? 'none',
         ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }), ...(openFrom && { TENEBRISONA_E2E_OPEN_FROM: openFrom })
       },
       stdio: ['ignore', 'pipe', 'pipe']

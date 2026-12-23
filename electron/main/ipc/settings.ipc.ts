@@ -4,8 +4,9 @@ import {
   DEFAULT_SETTINGS, DUCKING_REDUCTION_DB, DUCKING_THRESHOLD_DB, MAX_VOICE_VOLUME, MOTION_PREFERENCES, SHORTCUT_MODES
 } from '../../../src/shared/types/settings.types.js'
 import { GROUP_SANITY_MODES } from '../../../src/shared/types/sanity.types.js'
+import { LOCALES, setLocale } from '../../../src/shared/i18n/index.js'
 import type { AppSettings } from '../../../src/shared/types/settings.types.js'
-import { asBoolean, asNumber, asOneOf, asRecord } from './validate.js'
+import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
 
 interface Field<T> {
   /** In the settings table. */
@@ -21,6 +22,11 @@ const number = (key: string, min: number, max: number): Field<number> =>
   ({ key, read: (stored) => (stored.trim() === '' ? NaN : Number(stored)), check: (value, name) => asNumber(value, name, min, max) })
 const boolean = (key: string): Field<boolean> =>
   ({ key, read: (stored) => (stored === 'true' ? true : stored === 'false' ? false : stored), check: asBoolean })
+const optionalId = (key: string): Field<number | null> => ({
+  key,
+  read: (stored) => (stored === 'null' ? null : Number(stored)),
+  check: (value, name) => (value === null ? null : asId(value, name))
+})
 
 const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   motion: oneOf('motion', MOTION_PREFERENCES),
@@ -31,7 +37,13 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   voiceDuckingThresholdDb: number('voice_ducking_threshold_db', DUCKING_THRESHOLD_DB.min, DUCKING_THRESHOLD_DB.max),
   voiceDuckingReductionDb: number('voice_ducking_reduction_db', DUCKING_REDUCTION_DB.min, DUCKING_REDUCTION_DB.max),
   copyImportsToLibrary: boolean('copy_imports_to_library'),
-  groupSanityMode: oneOf('group_sanity_mode', GROUP_SANITY_MODES)
+  groupSanityMode: oneOf('group_sanity_mode', GROUP_SANITY_MODES),
+  locale: oneOf('locale', LOCALES),
+  menuMusicEnabled: boolean('menu_music_enabled'),
+  menuMusicVolume: number('menu_music_volume', 0, 1),
+  uiSoundsEnabled: boolean('ui_sounds_enabled'),
+  analogGrainEnabled: boolean('analog_grain_enabled'),
+  lastInvestigationId: optionalId('last_investigation_id')
 }
 const NAMES = Object.keys(FIELDS) as (keyof AppSettings)[]
 
@@ -51,7 +63,12 @@ export const readSettings = (): AppSettings =>
   Object.fromEntries(NAMES.map((name) => [name, readField(name)])) as unknown as AppSettings
 
 export function registerSettingsHandlers(): void {
-  ipcMain.handle('settings:get', () => readSettings())
+  ipcMain.handle('settings:get', () => {
+    const settings = readSettings()
+    // The dialogs and the exported files follow the interface
+    setLocale(settings.locale)
+    return settings
+  })
 
   ipcMain.handle('settings:update', (_event, value: unknown) => {
     const data = asRecord(value, 'settings')
@@ -59,5 +76,6 @@ export function registerSettingsHandlers(): void {
       .filter((name) => data[name] !== undefined)
       .map((name): [string, string] => [FIELDS[name].key, String(FIELDS[name].check(data[name], name))])
     SettingsRepo.setAll(changes)
+    if (data.locale !== undefined) setLocale(FIELDS.locale.check(data.locale, 'locale'))
   })
 }

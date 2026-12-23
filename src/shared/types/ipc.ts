@@ -2,6 +2,7 @@
  * Contract between the renderer and the main process. The preload script
  * implements it and the IPC handlers use its data types.
  */
+import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
 import type { Investigation, InvestigationSummary, Investigator, Asset, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
@@ -73,6 +74,8 @@ export interface DatabaseFailure {
   /** Copy made before the migration that failed. */
   backup: string | null
 }
+
+export type { AppVersionInfo, ChangelogSection, UpdateCheckResult } from './app.types.js'
 
 export interface TenebrisonaAPI {
   // Database
@@ -153,7 +156,19 @@ export interface TenebrisonaAPI {
   // Audio
   downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
 
+  /** If the music of the menu came with this copy of the app: it is not in the repository. Its URL is MENU_MUSIC_URL. */
+  hasMenuMusic: () => Promise<boolean>
+
+  // App
+  getVersionInfo: () => Promise<AppVersionInfo>
+  /** Never rejects for the network: without an answer it is `offline_or_unavailable`. */
+  checkUpdates: () => Promise<UpdateCheckResult>
+  /** In the browser. Rejects for what is not in EXTERNAL_LINKS. */
+  openExternalUrl: (url: string) => Promise<void>
+
   // Lifecycle
+  /** Closes the window as its own button does: what is not saved is saved first. */
+  quitApp: () => Promise<void>
   /** Runs `save` before the window closes. False means that something was not saved. */
   onBeforeClose: (save: () => Promise<boolean>) => () => void
 

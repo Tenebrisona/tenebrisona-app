@@ -1,9 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { runMigrations } from '../services/db/migrations/index.js'
+import { MENU_MUSIC_URL } from '../../src/shared/local-audio.js'
 
 type Handler = (request: Request) => Promise<Response>
 const { protocol, connection } = vi.hoisted(() => ({
@@ -11,6 +12,7 @@ const { protocol, connection } = vi.hoisted(() => ({
   connection: {} as { db: Database.Database }
 }))
 vi.mock('electron', () => ({
+  app: { isPackaged: false, getAppPath: () => dir },
   protocol: { handle: (_scheme: string, handler: Handler) => { protocol.handler = handler } }
 }))
 vi.mock('../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -46,6 +48,18 @@ it('finds nothing by a path, by an unknown id, or for an asset without a file', 
   for (const path of [`asset/${file}`, `asset/../${id}`, 'asset/99', `asset/${id}`, `other/${id}`, 'asset/']) {
     expect((await get(`tenebris-asset://${path}`)).status, path).toBe(404)
   }
+})
+
+it('serves the music of the menu when this copy has it', async () => {
+  expect((await get(MENU_MUSIC_URL)).status).toBe(404)
+  mkdirSync(join(dir, 'resources/audio'), { recursive: true })
+  writeFileSync(join(dir, 'resources/audio/menu-theme.ogg'), 'theme')
+  const response = await get(MENU_MUSIC_URL)
+  expect([response.status, await response.text()]).toEqual([200, 'theme'])
+  expect((await get('tenebris-asset://theme/other')).status).toBe(404)
+  vi.stubEnv('TENEBRISONA_MENU_MUSIC', join(dir, 'none.ogg'))
+  expect((await get(MENU_MUSIC_URL)).status).toBe(404)
+  vi.unstubAllEnvs()
 })
 
 it('does not serve a file that was replaced by something that is not audio', async () => {

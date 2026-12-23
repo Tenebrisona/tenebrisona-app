@@ -1,4 +1,5 @@
 import type { GroupSanityMode } from './sanity.types.js'
+import type { Locale } from '../i18n/locales.js'
 
 export const MOTION_PREFERENCES = ['auto', 'full', 'reduced'] as const
 export type MotionPreference = (typeof MOTION_PREFERENCES)[number]
@@ -31,6 +32,16 @@ export interface AppSettings {
   copyImportsToLibrary: boolean
   /** What the sound of the session follows. */
   groupSanityMode: GroupSanityMode
+  locale: Locale
+  menuMusicEnabled: boolean
+  /** From 0 to 1, before the general volume. */
+  menuMusicVolume: number
+  /** The clicks of the menu. Never heard in Ao Vivo. */
+  uiSoundsEnabled: boolean
+  /** The film grain and the vignette of the menu. */
+  analogGrainEnabled: boolean
+  /** The one that "Continuar" opens. It may have been deleted or archived since. */
+  lastInvestigationId: number | null
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -42,5 +53,11 @@ export const DEFAULT_SETTINGS: AppSettings = {
   voiceDuckingThresholdDb: -45,
   voiceDuckingReductionDb: 9,
   copyImportsToLibrary: false,
-  groupSanityMode: 'average'
+  groupSanityMode: 'average',
+  locale: 'pt-BR',
+  menuMusicEnabled: true,
+  menuMusicVolume: 0.6,
+  uiSoundsEnabled: true,
+  analogGrainEnabled: true,
+  lastInvestigationId: null
 }

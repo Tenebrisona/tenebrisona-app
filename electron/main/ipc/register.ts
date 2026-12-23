@@ -1,3 +1,4 @@
+import { registerAppHandlers } from './app.ipc.js'
 import { registerDatabaseHandlers } from './database.ipc.js'
 import { registerInvestigationHandlers } from './investigation.ipc.js'
 import { registerInvestigatorHandlers } from './investigator.ipc.js'
@@ -12,6 +13,7 @@ import { registerVoicePresetHandlers } from './voice-preset.ipc.js'
 
 /** Every channel of the contract in src/shared/types/ipc.ts. */
 export function registerIpcHandlers(): void {
+  registerAppHandlers()
   registerDatabaseHandlers()
   registerInvestigationHandlers()
   registerInvestigatorHandlers()

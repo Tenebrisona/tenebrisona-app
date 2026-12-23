@@ -69,7 +69,15 @@ const api: TenebrisonaAPI = {
   // --- Audio ---
   downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
 
+  hasMenuMusic: () => ipcRenderer.invoke('audio:hasMenuMusic'),
+
+  // --- App ---
+  getVersionInfo: () => ipcRenderer.invoke('app:getVersionInfo'),
+  checkUpdates: () => ipcRenderer.invoke('app:checkUpdates'),
+  openExternalUrl: (url) => ipcRenderer.invoke('app:openExternalUrl', url),
+
   // --- Lifecycle ---
+  quitApp: () => ipcRenderer.invoke('app:quit'),
   onBeforeClose: (save) => {
     const listener = () => {
       save().then(
