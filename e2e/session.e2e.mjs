@@ -171,7 +171,8 @@ test('there is only one microphone, and none after leaving', async () => {
 
   // Closed before the system finishes opening it
   await app.click('Microfone aberto', '.voice-panel')
-  assert.equal(await live(), 0)
+  // The voice fades out for 50 ms first, so that it does not click
+  await waitFor(async () => (await live()) === 0, 'the microphone to close', 1000)
   await app.evaluate(async () => {
     const { VoiceModulator } = await import('/src/audio/VoiceModulator.ts')
     const opening = VoiceModulator.start()
