@@ -26,6 +26,8 @@ const LOOP_SECONDS = 0.005
 const BLOCK_SAMPLES = 128
 /** Slower than most instruments die out, to cover the delay of the speakers and the echo of the room. */
 const MUSIC_FALL_DB = 40
+/** In a sound that has just begun, the microphone has not heard it yet: the leak is learned as if it came up at this speed. */
+const LEARN_RISE_DB = 30
 
 /** From the sound that the app plays to the same sound in the microphone. Under the minimum, it never reaches the threshold. */
 const LEAK_DB = { min: -50, max: -20 }
@@ -56,7 +58,7 @@ export interface DuckingSidechain {
   microphone: AudioNode
   /** What the ducking lowers, taken before it. */
   music: AudioNode
-  /** Everything else that comes out of the speakers, except the voice of the Keeper. */
+  /** Everything else that comes out of the speakers, except the voice of the Keeper. Part of it may be lowered too. */
   others: AudioNode
   /** For the AudioParam of a gain worth 1: from 0, untouched, down to the reduction. */
   output: AudioNode
@@ -141,6 +143,15 @@ export function createDuckingSidechain(ctx: BaseAudioContext): DuckingSidechain 
     return { output, before }
   }
 
+  /** Goes down with the input, and up no faster than this. */
+  const lag = (input: AudioNode, risePerSecond: number) => {
+    const before = delay()
+    const excess = clamp(sum(input, scale(before, -1), constant(-risePerSecond * period)))
+    const output = sum(input, scale(excess, -1))
+    output.connect(before)
+    return output
+  }
+
   const microphone = monoInput()
   const music = monoInput()
   const others = monoInput()
@@ -151,19 +162,25 @@ export function createDuckingSidechain(ctx: BaseAudioContext): DuckingSidechain 
   reduction.connect(reductionBefore)
 
   const voiceLevel = levelOf(microphone)
-  const musicLevel = sum(
-    follow(levelOf(music), MUSIC_FALL_DB * DB).output,
-    scale(reductionBefore, -DUCKING_REDUCTION_DB.max * DB)
-  )
-  const played = max(follow(levelOf(others), MUSIC_FALL_DB * DB).output, musicLevel)
+  const minusReduction = scale(reductionBefore, -DUCKING_REDUCTION_DB.max * DB)
+  const musicNow = levelOf(music)
+  const musicLevel = sum(follow(musicNow, MUSIC_FALL_DB * DB).output, minusReduction)
+  // What the ducking lowers in here must not look like a sound that dies out: the leak would be
+  // learned wrong, and the way back up taken for a voice. So the reduction is added before and taken after.
+  const othersNow = levelOf(others)
+  const othersLevel = sum(follow(sum(othersNow, scale(minusReduction, -1)), MUSIC_FALL_DB * DB).output, minusReduction)
+  const played = max(othersLevel, musicLevel)
   const distance = sum(voiceLevel, scale(played, -1))
+  // The leak is learned from what plays right now. In the gap between two beats, `played` still holds
+  // the last one: the leak would look small, and the next beat would pass for a voice.
+  const heardNow = lag(max(othersNow, sum(musicNow, minusReduction)), LEARN_RISE_DB * DB)
 
   const leakBefore = delay()
   const minusLeak = scale(leakBefore, -1)
   const speed = new GainNode(ctx)
   const isAudible = new GainNode(ctx, { gain: 0 })
-  isPositive(sum(played, constant(-toSignal(AUDIBLE_DB)))).connect(isAudible.gain)
-  shape(sum(distance, minusLeak), leakStepCurve(period)).connect(speed).connect(isAudible)
+  isPositive(sum(heardNow, constant(-toSignal(AUDIBLE_DB)))).connect(isAudible.gain)
+  shape(sum(voiceLevel, scale(heardNow, -1), minusLeak), leakStepCurve(period)).connect(speed).connect(isAudible)
   // While the microphone is closed, this keeps the leak at its maximum
   const reset = constant(1)
   shape(sum(leakBefore, isAudible, reset), leakRangeCurve()).connect(leakBefore)

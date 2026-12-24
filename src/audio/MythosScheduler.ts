@@ -1,5 +1,6 @@
 import { AudioEngine } from './AudioEngine'
 import { BusGate } from './BusGate'
+import { mythosLayers } from './MythosLayers'
 import { NativeSounds } from './NativeSounds'
 import { rampTo } from './ramp'
 import { recordedVoice } from './RecordedVoice'
@@ -37,7 +38,7 @@ class Layer {
   constructor(slot: (typeof SLOTS)[LayerId]) {
     this.slot = slot
     this.gain.gain.value = 0
-    this.gain.connect(AudioEngine.bus.sfxBus)
+    this.gain.connect(mythosLayers)
   }
 
   rise(): void {

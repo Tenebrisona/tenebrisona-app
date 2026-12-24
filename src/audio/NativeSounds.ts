@@ -1,6 +1,7 @@
 import { AudioEngine } from './AudioEngine'
 import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
+import { levelsOf } from './clip-levels'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
 import { slotOf } from './native-sound-slots'
 import { NATIVE_SYNTHS } from './native-synths'
@@ -62,18 +63,6 @@ const soundKey = (asset: Asset) =>
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
-
-const peaks = new WeakMap<AudioBuffer, number>()
-function peakOf(clip: AudioBuffer): number {
-  const known = peaks.get(clip)
-  if (known !== undefined) return known
-  let peak = 0
-  for (let channel = 0; channel < clip.numberOfChannels; channel++) {
-    for (const sample of clip.getChannelData(channel)) peak = Math.max(peak, Math.abs(sample))
-  }
-  peaks.set(clip, peak)
-  return peak
-}
 
 function cut(file: AudioBuffer, asset: Asset, isLoop: boolean): AudioBuffer {
   if (!isLoop && !isTrimmed(asset)) return file
@@ -194,13 +183,15 @@ class NativeSoundsClass {
     return () => this.changeListeners.delete(listener)
   }
 
-  /** The volume that the file has in the library, held down in the slots that must stay quiet. */
+  /** The volume that the file has in the library, held down in the slots that must stay quiet or level with others. */
   private gainOf(id: NativeSoundId, asset: Asset, clip: AudioBuffer): number {
-    const { peak } = slotOf(id)
-    if (peak === null) return asset.volume
+    const limits = slotOf(id)
+    if (limits.peak === null && limits.rms === null) return asset.volume
+    const { peak, rms } = levelsOf(clip)
+    const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
     // The radio lifts what it lets through, which could pass the ceiling
     const lift = asset.filter_type === 'bandpass' ? RADIO_GAIN : 1
-    return Math.min(1, asset.volume) * Math.min(1, peak / Math.max(peakOf(clip) * lift, 1e-6))
+    return Math.min(1, asset.volume) * Math.min(1, room / lift)
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {
@@ -236,6 +227,8 @@ class NativeSoundsClass {
         if (![...this.slots.values()].some((slot) => slot.asset && fileKey(slot.asset) === file)) return clip
         const cache = this.cacheOf(id)
         cache.set(asset.id, asset, clip)
+        // Measured now, and not when a scene starts it
+        this.gainOf(id, asset, clip)
         // It would be read again at every start
         if (!cache.get(asset.id, asset)) throw new EffectTooLongError()
         return clip
