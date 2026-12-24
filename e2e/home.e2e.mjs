@@ -50,6 +50,41 @@ after(async () => {
   await removeDir(dir)
 })
 
+/** Runs in the page before the app: keeps what is in sight as soon as the home screen is there. */
+function watchFirstPaint() {
+  window.firstPaint = null
+  const read = () => {
+    const parts = ['.app-console', '.home-corner', '.title-logo'].map((selector) => [selector, document.querySelector(selector)])
+    if (parts.some(([, node]) => !node)) return
+    window.firstPaint = Object.fromEntries(parts.map(([selector, node]) => [selector, getComputedStyle(node).opacity]))
+  }
+  // It answers after the layout effects and before the paint: what it reads is what the first paint shows
+  new MutationObserver((_, observer) => {
+    read()
+    if (window.firstPaint) observer.disconnect()
+  }).observe(document, { childList: true, subtree: true })
+}
+
+for (const isQuick of [false, true]) {
+  test(`the ${isQuick ? 'quick' : 'whole'} opening starts with nothing in sight`, async () => {
+    const { identifier } = await app.send('Page.addScriptToEvaluateOnNewDocument', { source: `(${watchFirstPaint})()` })
+    await app.evaluate((isQuick) => {
+      if (isQuick) sessionStorage.setItem('intro-seen', '1')
+      else sessionStorage.removeItem('intro-seen')
+      window.isOldPage = true
+    }, isQuick)
+    await app.send('Page.reload')
+    const first = await waitFor(() => app.evaluate(() => !window.isOldPage && window.firstPaint), 'the first frame', 45_000)
+    await app.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
+    assert.deepEqual(first, { '.app-console': '0', '.home-corner': '0', '.title-logo': '0' })
+    await app.evaluate(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })))
+    // And everything is there when it ends, with nothing of it left on the stage
+    await waitFor(() => app.evaluate(() => !document.querySelector('.app-console').inert), 'the opening to end', 45_000)
+    assert.deepEqual(await app.evaluate(() => ['.app-console', '.home-corner', '.title-logo'].map((selector) => getComputedStyle(document.querySelector(selector)).opacity)), ['1', '1', '1'])
+    assert.equal(await app.evaluate(() => document.querySelector('.app-stage').style.length), 0)
+  })
+}
+
 test('with nothing to continue, the corner is empty, and Esc gives the focus back to the seal', async () => {
   await waitFor(() => app.evaluate(() => document.getElementById('home-version') !== null), 'the corners')
   assert.equal(await textOf('#home-continue'), null)

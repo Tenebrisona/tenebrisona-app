@@ -50,8 +50,8 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   return (
     <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
       <div className="session-modes segments" role="group" aria-label={t('session.modeGroup')}>
-        <button type="button" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>{t('session.prep')}</button>
-        <button type="button" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>{t('session.live')}</button>
+        <button type="button" data-ui-sound="small" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>{t('session.prep')}</button>
+        <button type="button" data-ui-sound="small" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>{t('session.live')}</button>
       </div>
       <div className="session-title">
         <h2 className={isLive && isVacuum ? 'visually-hidden' : ''} title={title}>{title}</h2>
@@ -61,10 +61,10 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
           double click on Preparo does not land on it */}
       {!isLive && (
         <div className="session-exits">
-          <button type="button" className="session-back" onClick={onClose}>
+          <button type="button" className="session-back" data-ui-sound="small" onClick={onClose}>
             <PiCaretLeftBold aria-hidden="true" />{t('session.investigations')}
           </button>
-          <button type="button" onClick={onExit}>{t('common.mainMenu')}</button>
+          <button type="button" data-ui-sound="small" onClick={onExit}>{t('common.mainMenu')}</button>
         </div>
       )}
       <p className="visually-hidden" role="status">

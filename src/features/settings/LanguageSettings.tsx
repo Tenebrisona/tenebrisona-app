@@ -24,7 +24,7 @@ export default function LanguageSettings() {
       <h3 id="settings-language">{t('settings.language')}</h3>
       <div className="segments" role="group" aria-labelledby="settings-language">
         {LOCALES.map((item) => (
-          <button key={item} type="button" lang={item} aria-pressed={item === locale} onClick={() => change(item)}>{NAMES[item]}</button>
+          <button key={item} type="button" data-ui-sound="small" lang={item} aria-pressed={item === locale} onClick={() => change(item)}>{NAMES[item]}</button>
         ))}
       </div>
       {failed && <p className="message is-error" role="alert">{t('settings.choiceNotSaved')}</p>}

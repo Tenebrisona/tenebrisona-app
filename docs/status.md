@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/psychological-audio-and-liber-pro`, a partir da `main` em `7d0a4b6`. Commits: `git log 7d0a4b6..`.
+**Branch:** `fix/keeper-console-and-grimoire-style`, a partir da `main` em `da95ecb`. Commits: `git log da95ecb..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -89,6 +89,13 @@
 - [x] Seção "Som" no editor: fades, tom, filtro, pan, variação por disparo e disparo repetido, também nos arquivos dos efeitos (`e2e/sound-shaping.e2e.mjs`)
 - [x] Voz "Rádio 1920" e comparação "Voz limpa / Modulada" no teste gravado, com a tecla `C` (`e2e/voice-studio.e2e.mjs`)
 
+## Fase 10 (acabamento)
+
+- [x] A abertura começa sem nada na tela: console, cantos e título não aparecem antes da hora, na versão inteira e na rápida (`e2e/home.e2e.mjs`)
+- [x] O console vai do menu para a barra e volta sem salto, sem selo aceso debaixo do cursor parado e sem anel de foco para quem usa o mouse; o olho só segue o que foi apontado (`e2e/console.e2e.mjs`)
+- [x] Telas internas com o acabamento da tela inicial: placas na barra de baixo, filetes, abas de índice e controles com luz e sombra discretas. O painel do Ao Vivo não mudou: nas capturas de 800x600, 1280x720 e 1920x1080, só o fio de luz de 1 px na moldura é novo
+- [x] Sons da interface também em abas, segmentos, voltar e modais
+
 ## Decisões
 
 - A busca automática de capas manda à internet só o título limpo de efeitos e ambientes. `TENEBRISONA_COVER_SEARCH=off` a desliga; não há opção na tela. `OPENVERSE_TOKEN` é opcional: sem ele, o Openverse informa 10 buscas por dia. Se um dos dois sites falha, o outro continua até o app reabrir.
@@ -121,7 +128,7 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade: em ritmos que não serviram de ajuste, a oitava sai certa em 50 de 61. O editor corrige com um clique (½ e ×2). Um critério novo, pela resposta entre bumbo e caixa, acertou os casos conhecidos, mas foi revertido: nesses 61 ficou em 48 e errou valsas e músicas sem bateria que hoje saem certas. Uma nova tentativa precisa de outros ritmos para a avaliação.
-- E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Em 24/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 11 de 31 suítes falharam na rodada cheia: `covers` e `menu-music` passaram sozinhas, `sound-shaping` falha de vez em quando também na `main`, e `cockpit`, `undo`, `database`, `upgrade`, `waveform`, `horror`, `voice-studio` e `loops` falham igual na `main`. Docker, CI e release: [devops.md](devops.md).
 - Um loop em Ogg perdeu cerca de 5 ms na emenda em 3 de 48 execuções, com o computador carregado. A causa não foi achada.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.

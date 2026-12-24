@@ -125,8 +125,8 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
         </button>
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.problem}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="is-primary" disabled={saving}>{t(scene ? 'sounds.save' : 'sounds.createScene')}</button>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving}>{t(scene ? 'sounds.save' : 'sounds.createScene')}</button>
         </div>
       </form>
     </Modal>
