@@ -86,13 +86,29 @@ it('gives the slot back to the synthesizer when its file is removed from the lib
   expect(native.getProblems().size).toBe(0)
 })
 
+it('resets the slots of one screen and leaves the others, even with a change on its way', async () => {
+  await audioStore.getState().loadAssets()
+  await settle()
+  const HEART = 'mythos.level3_heartbeat'
+  await store.getState().update('madness.phobia_sting', { volume: 0.3 })
+  let answer = () => {}
+  api.updateNativeSound.mockImplementation(() => new Promise((resolve) => { answer = () => resolve({ ...defaultNativeSound(HEART), volume: 0.2 }) }))
+  const late = store.getState().update(HEART, { volume: 0.2 })
+  await store.getState().reset([DRONE, HEART])
+  answer()
+  await late
+  expect(api.resetNativeSounds).toHaveBeenCalledWith([DRONE, HEART])
+  const volumeOf = (id: NativeSoundId) => store.getState().configs.find(({ slot_id }) => slot_id === id)!.volume
+  expect([volumeOf(HEART), volumeOf('madness.phobia_sting')]).toEqual([1, 0.3])
+})
+
 it('brings a pack to the library and to the slots, with a file of two slots only once', async () => {
   await audioStore.getState().loadAssets()
   await settle()
   const credit = { pack_name: 'Noite', license: 'CC0', source_url: 'https://a.b', author: 'Ana' }
   api.importNativeSoundPack.mockImplementation(async () => {
     saved = saved.map((config, i) => (i === 1 || i === 2 ? { ...config, mode: 'custom', custom_asset_id: 2 } : config))
-    const added = { ...asset(2), credit }
+    const added: Asset = { ...asset(2), credit, is_native_only: 1 }
     return {
       pack_name: 'Noite', refused: [], synthetic: [],
       mapped: [
@@ -102,6 +118,6 @@ it('brings a pack to the library and to the slots, with a file of two slots only
     }
   })
   await store.getState().importPack()
-  expect(audioStore.getState().assets.map(({ id, credit }) => [id, credit?.author])).toEqual([[1, 'Ana'], [2, 'Ana']])
+  expect(audioStore.getState().assets.map(({ id, credit, is_native_only }) => [id, credit?.author, is_native_only])).toEqual([[1, 'Ana', 0], [2, 'Ana', 1]])
   expect(drone()).toMatchObject({ mode: 'custom', custom_asset_id: 2 })
 })

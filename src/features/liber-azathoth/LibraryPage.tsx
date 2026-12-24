@@ -8,7 +8,7 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { listTags } from '../../shared/tags'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
-import { currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { currentVolume, saveAssetVolume, selectLibrary, useAudioStore } from '../../state/audio.store'
 import AssetEditorModal from './AssetEditorModal'
 import ImportBar from './ImportBar'
 import ImportNotices from './ImportNotices'
@@ -35,7 +35,8 @@ const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
  */
 export default function LibraryPage({ status }: { status: HTMLElement | null }) {
   const locale = useLocale()
-  const { assets, assetsStatus, loadAssets, checkFiles, removeAsset } = useAudioStore()
+  const { assets: allAssets, assetsStatus, loadAssets, checkFiles, removeAsset } = useAudioStore()
+  const assets = useMemo(() => selectLibrary(allAssets), [allAssets])
   const { busy, summary, error: relinkError, relinkOne, relinkFolder, closeSummary, dismissError } = useRelinkStore()
   const analyzing = useAnalysisStore(
     ({ states }) => Object.values(states).filter(({ status }) => status === 'queued' || status === 'analyzing').length

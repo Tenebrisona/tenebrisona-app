@@ -1,6 +1,6 @@
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { findCompatibleMusic, harmonyLabel } from '../../shared/harmony'
-import { useAudioStore } from '../../state/audio.store'
+import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 
@@ -18,7 +18,7 @@ export default function CompatibleMusic() {
     .at(-1)
   if (!playing?.key) return null
 
-  const matches = findCompatibleMusic(playing, assets)
+  const matches = findCompatibleMusic(playing, selectLibrary(assets))
   const rest = matches.length - SHOWN
   return (
     <p className="mythos-compatible">

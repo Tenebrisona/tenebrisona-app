@@ -1,14 +1,26 @@
 import type { FileProblem } from '../../audio/NativeSounds'
+import { slotOf } from '../../audio/native-sound-slots'
 import { formatNumber, t, tn } from '../../shared/i18n'
-import { NATIVE_SOUND_RULES } from '../../shared/native-sounds'
+import { NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundParam } from '../../shared/native-sounds'
 
-/** What is wrong with the file of a slot, and what plays meanwhile. */
-export function problemText(id: NativeSoundId, problem: FileProblem): string {
-  const limit = problem !== 'too_long' ? ''
-    : t(NATIVE_SOUND_RULES[id].isLoop ? 'nativeSounds.loopLimit' : 'nativeSounds.onceLimit')
-  return `${t(`nativeSounds.problem.${problem}`)}${limit}${t('nativeSounds.meanwhile')}`
+/** What Efeitos Nativos shows. The rest is in Efeitos Psicológicos. */
+export const NATIVE_TAB_MODULES = ['mythos', 'push'] as const
+const isInNativeTab = (id: NativeSoundId) => (NATIVE_TAB_MODULES as readonly string[]).includes(slotOf(id).module)
+export const NATIVE_TAB_SLOTS = NATIVE_SOUND_IDS.filter(isInNativeTab)
+export const PSYCHOLOGICAL_TAB_SLOTS = NATIVE_SOUND_IDS.filter((id) => !isInNativeTab(id))
+/** The name of the tab where the slot is. */
+export const tabOf = (id: NativeSoundId): string => t(isInNativeTab(id) ? 'library.tabNative' : 'psychological.title')
+
+/** What is wrong with a file, whatever plays it. */
+export function fileProblemText(problem: FileProblem, isLoop: boolean): string {
+  const limit = problem !== 'too_long' ? '' : t(isLoop ? 'nativeSounds.loopLimit' : 'nativeSounds.onceLimit')
+  return `${t(`nativeSounds.problem.${problem}`)}${limit}`
 }
+
+/** What is wrong with the file of a slot, and what plays meanwhile. */
+export const problemText = (id: NativeSoundId, problem: FileProblem): string =>
+  `${fileProblemText(problem, NATIVE_SOUND_RULES[id].isLoop)}${t('nativeSounds.meanwhile')}`
 
 export function paramText({ unit, step }: NativeSoundParam, value: number): string {
   const digits = step >= 1 ? 0 : step >= 0.1 ? 1 : 2

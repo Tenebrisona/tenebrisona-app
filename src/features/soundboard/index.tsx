@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { clipsKey, currentVolume, saveAssetVolume, selectEffects, useAudioStore } from '../../state/audio.store'
+import { clipsKey, currentVolume, saveAssetVolume, selectEffects, selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
@@ -48,6 +48,7 @@ type SoundboardProps = {
 export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
+  const library = useMemo(() => selectLibrary(assets), [assets])
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
@@ -69,9 +70,9 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
 
   // Not on every change of the assets: dragging a volume would start it over at each step
-  const clips = clipsKey(assets)
+  const clips = clipsKey(library)
   useEffect(() => {
-    void AssetPlayer.preload(selectEffects(useAudioStore.getState().assets))
+    void AssetPlayer.preload(selectEffects(selectLibrary(useAudioStore.getState().assets)))
     return () => AssetPlayer.cancelPreload()
   }, [clips])
 
@@ -127,7 +128,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     }
   }
 
-  const oneShots = selectEffects(assets)
+  const oneShots = selectEffects(library)
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)
@@ -138,7 +139,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
 
   const isLive = mode === 'live'
   const loops = (['music', 'ambience'] as const)
-    .map((type) => ({ type, group: assets.filter((asset) => asset.type === type) }))
+    .map((type) => ({ type, group: library.filter((asset) => asset.type === type) }))
     .filter(({ group }) => group.length > 0)
   const loopsOn = loops.flatMap(({ group }) => group).filter(({ id }) => playingIds.has(id)).length
   const deck = chosenDeck ?? (hasScenes ? 'scenes' : hasPlaylists ? 'playlists' : 'loops')
