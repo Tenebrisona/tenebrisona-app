@@ -19,8 +19,8 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Arquivos movidos aparecem com aviso e podem ser localizados de novo, um a um ou por pasta.
 
 ### Aplicativo
-- Tela inicial com teclas físicas, continuar a última investigação, música e idioma à mão.
+- Tela inicial com uma abertura de terror cósmico, selos rúnicos, continuar a última investigação, música e tradução à mão.
 - Interface em português e inglês.
-- Música no menu, sons das teclas e textura de época, cada um com o seu controle.
+- Música no menu, sons dos botões e textura de época, cada um com o seu controle.
 - Atalhos de teclado que podem pedir Alt ou ser desligados.
 - Cópia de segurança do banco antes de cada atualização dele.
