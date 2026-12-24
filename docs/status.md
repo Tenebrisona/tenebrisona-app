@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/psychological-audio-and-liber-pro`, a partir da `main` em `7d0a4b6`. Commits: `git log 7d0a4b6..`.
+**Branch:** `fix/keeper-console-and-grimoire-style`, a partir da `main` em `da95ecb`. Commits: `git log da95ecb..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -88,6 +88,13 @@
 - [x] Capas: do próprio arquivo, da pasta ou da internet (Openverse e Wikimedia Commons), com busca, envio e remoção no editor (`e2e/covers.e2e.mjs`)
 - [x] Seção "Som" no editor: fades, tom, filtro, pan, variação por disparo e disparo repetido, também nos arquivos dos efeitos (`e2e/sound-shaping.e2e.mjs`)
 - [x] Voz "Rádio 1920" e comparação "Voz limpa / Modulada" no teste gravado, com a tecla `C` (`e2e/voice-studio.e2e.mjs`)
+
+## Fase 10 (acabamento)
+
+- [x] A abertura começa sem nada na tela: console, cantos e título não aparecem antes da hora, na versão inteira e na rápida (`e2e/home.e2e.mjs`)
+- [x] O console vai do menu para a barra e volta sem salto, sem selo aceso debaixo do cursor parado e sem anel de foco para quem usa o mouse; o olho só segue o que foi apontado (`e2e/console.e2e.mjs`)
+- [x] Telas internas com o acabamento da tela inicial: placas na barra de baixo, filetes, abas de índice e controles com luz e sombra discretas. O painel do Ao Vivo não mudou: nas capturas de 800x600, 1280x720 e 1920x1080, só o fio de luz de 1 px na moldura é novo
+- [x] Sons da interface também em abas, segmentos, voltar e modais
 
 ## Decisões
 
