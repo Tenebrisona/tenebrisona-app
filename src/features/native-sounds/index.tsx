@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { PiPackageFill } from 'react-icons/pi'
+import { PiExportFill, PiPackageFill } from 'react-icons/pi'
 import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
 import type { NativeSoundId } from '../../shared/native-sounds'
-import type { PackImportResult } from '../../shared/types/ipc'
+import type { PackExportResult, PackImportResult } from '../../shared/types/ipc'
 import { t } from '../../shared/i18n'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import type { EffectsPageProps } from './file-actions'
+import ExportNotice from './ExportNotice'
 import PackSummaryModal from './PackSummaryModal'
 import ResetModal from './ResetModal'
 import SlotRow from './SlotRow'
@@ -24,7 +25,9 @@ export default function NativeSoundsPage({ status: statusPlace, notice, fileActi
   const { configs, status, load, reset, files, problems, playing, error, setError, change, listen } = useSlots()
   const importPack = useNativeSoundsStore((s) => s.importPack)
   const [open, setOpen] = useState<NativeSoundId | null>(null)
-  const [isImporting, setIsImporting] = useState(false)
+  const exportPack = useNativeSoundsStore((s) => s.exportPack)
+  const [busy, setBusy] = useState<'import' | 'export' | null>(null)
+  const [exported, setExported] = useState<PackExportResult | null>(null)
   const [isResetting, setIsResetting] = useState(false)
   const [pack, setPack] = useState<PackImportResult | null>(null)
 
@@ -42,21 +45,36 @@ export default function NativeSoundsPage({ status: statusPlace, notice, fileActi
   }, [reset, setError])
 
   const bringPack = async () => {
-    setIsImporting(true)
+    setBusy('import')
     setError(null)
+    setExported(null)
     try {
       setPack(await importPack())
     } catch (cause) {
       console.error('[NativeSounds]', cause)
       setError(t('nativeSounds.packFailed'))
     } finally {
-      setIsImporting(false)
+      setBusy(null)
+    }
+  }
+
+  const savePack = async () => {
+    setBusy('export')
+    setError(null)
+    setExported(null)
+    try {
+      setExported(await exportPack())
+    } catch (cause) {
+      console.error('[NativeSounds]', cause)
+      setError(t('nativeSounds.exportFailed'))
+    } finally {
+      setBusy(null)
     }
   }
 
   const total = NATIVE_TAB_SLOTS.length
   const changed = configs.filter((config) => NATIVE_TAB_SLOTS.includes(config.slot_id) && !isDefault(config)).length
-  const canImport = !isImporting && status === 'ready'
+  const canUsePacks = busy === null && status === 'ready'
   const canReset = changed > 0 && status === 'ready'
 
   return (
@@ -66,10 +84,14 @@ export default function NativeSoundsPage({ status: statusPlace, notice, fileActi
         statusPlace
       )}
       <div className="native-tools">
-        {/* Neither is disabled: the focus comes back to them, from the work or from a dialog */}
-        <button type="button" aria-disabled={!canImport} onClick={() => canImport && void bringPack()}>
+        {/* None is disabled: the focus comes back to them, from the work or from a dialog */}
+        <button type="button" aria-disabled={!canUsePacks} onClick={() => canUsePacks && void bringPack()}>
           <PiPackageFill aria-hidden="true" />
-          {isImporting ? t('nativeSounds.importing') : t('nativeSounds.importPack')}
+          {busy === 'import' ? t('nativeSounds.importing') : t('nativeSounds.importPack')}
+        </button>
+        <button type="button" title={t('nativeSounds.exportHint')} aria-disabled={!canUsePacks} onClick={() => canUsePacks && void savePack()}>
+          <PiExportFill aria-hidden="true" />
+          {busy === 'export' ? t('nativeSounds.exporting') : t('nativeSounds.exportPack')}
         </button>
         <p className="hint">{t('nativeSounds.packHintBefore')} <code>manifest.json</code>{t('nativeSounds.packHintAfter')}</p>
         <button type="button" className="is-quiet is-danger" aria-disabled={!canReset} onClick={() => canReset && setIsResetting(true)}>
@@ -79,6 +101,7 @@ export default function NativeSoundsPage({ status: statusPlace, notice, fileActi
 
       {notice}
       {error && <p className="message is-error" role="alert">{error}</p>}
+      {exported && <ExportNotice result={exported} />}
       {status === 'error' && (
         <div className="message is-error native-failed" role="alert">
           <p>{t('nativeSounds.loadFailed')}</p>

@@ -1,4 +1,5 @@
 import { t } from './i18n/index.js'
+import type { AssetCredit } from './types/investigation.types.js'
 import { AUDIO_MIME_TYPES } from './local-audio.js'
 import { isValidTrim, MAX_TRIM_MS } from './trim.js'
 
@@ -203,10 +204,15 @@ export interface PackEntry {
   author: string
 }
 
+/** What a manifest of version 2 has. */
+export type PackList = 'files' | 'slots' | 'bouts' | 'stingers' | 'voices'
+
 export interface PackProblem {
-  /** Position in `entries`, from 0. Null when the problem is in the manifest itself. */
+  /** Only in version 2. */
+  list?: PackList
+  /** Position in `entries`, or in `list`, from 0. Null when the problem is in the manifest itself. */
   index: number | null
-  /** As written in the manifest, when it is a text. */
+  /** As written in the manifest, when it is a text. In the other lists, what names the item there. */
   slot_id: string | null
   /** For the screen, in the language of when it was checked. */
   reason: string
@@ -228,8 +234,8 @@ const MAX_TEXT = 300
 const MAX_URL = 2000
 const MAX_FILE = 500
 
-/** What is wrong with one entry. */
-class EntryError extends Error {}
+/** What is wrong with one entry, for the screen. */
+export class EntryError extends Error {}
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -251,7 +257,7 @@ function readNumber(value: unknown, name: string, min: number, max: number, unit
 const hasControlCharacter = (text: string) => Array.from(text).some((char) => char < ' ')
 
 /** The path cannot leave the folder on any system, whichever one wrote the manifest. */
-function readFile(value: unknown): string {
+export function readPackFile(value: unknown): string {
   const file = readText(value, 'file', MAX_FILE)
   // The colon is a drive letter, or a hidden stream of a file on Windows
   if (/^[\\/]/.test(file) || file.includes(':')) throw new EntryError(t('nativeSounds.manifest.relativePath'))
@@ -274,6 +280,15 @@ function readUrl(value: unknown): string {
   return url
 }
 
+export const readPackName = (value: unknown): string => readText(value, 'pack_name')
+
+const readSource = (value: Record<string, unknown>): Omit<AssetCredit, 'pack_name'> => ({
+  license: readText(value.license, 'license'),
+  source_url: readUrl(value.source_url),
+  author: readText(value.author, 'author')
+})
+export const readCredit = (value: Record<string, unknown>): AssetCredit => ({ pack_name: readPackName(value.pack_name), ...readSource(value) })
+
 function readCut(data: Record<string, unknown>): Pick<PackEntry, 'start_ms' | 'end_ms'> {
   const read = (key: 'trim_start' | 'trim_end') =>
     data[key] === undefined ? null : Math.round(readNumber(data[key], key, 0, MAX_TRIM_MS / 1000, t('nativeSounds.manifest.seconds')) * 1000)
@@ -290,13 +305,11 @@ function readEntry(value: unknown, index: number): PackEntry {
   return {
     index,
     slot_id,
-    file: readFile(value.file),
+    file: readPackFile(value.file),
     gain_db: value.gain_db === undefined ? 0 : readNumber(value.gain_db, 'gain_db', MIN_GAIN_DB, MAX_GAIN_DB, 'dB'),
     loop: value.loop ?? NATIVE_SOUND_RULES[slot_id].isLoop,
     ...readCut(value),
-    license: readText(value.license, 'license'),
-    source_url: readUrl(value.source_url),
-    author: readText(value.author, 'author')
+    ...readSource(value)
   }
 }
 
@@ -314,7 +327,7 @@ export function checkManifest(value: unknown): CheckedManifest {
   if (value.entries.length > MAX_MANIFEST_ENTRIES) return refuse(t('nativeSounds.manifest.tooMany', { max: MAX_MANIFEST_ENTRIES }))
   let pack_name: string
   try {
-    pack_name = readText(value.pack_name, 'pack_name')
+    pack_name = readPackName(value.pack_name)
   } catch (error) {
     return refuse((error as Error).message)
   }

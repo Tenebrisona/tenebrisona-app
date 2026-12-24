@@ -28,7 +28,9 @@ beforeEach(async () => {
       return saved.find(({ slot_id }) => slot_id === id)
     }),
     resetNativeSounds: vi.fn(async () => (saved = NATIVE_SOUND_IDS.map(defaultNativeSound))),
-    importNativeSoundPack: vi.fn(async () => null),
+    importPack: vi.fn(async () => null),
+    getPsychologicalConfig: vi.fn(async () => ({ bouts: [], stingers: [{ id: 1, pool_id: 'violence', asset_id: 2, enabled: true, volume: 1 }] })),
+    getVoicePresets: vi.fn(async () => []),
     getAllAssets: vi.fn(async () => [asset(1)]),
     checkAssetFiles: vi.fn(async () => [asset(1)]),
     onCoverFound: vi.fn()
@@ -107,18 +109,22 @@ it('brings a pack to the library and to the slots, with a file of two slots only
   await audioStore.getState().loadAssets()
   await settle()
   const credit = { pack_name: 'Noite', license: 'CC0', source_url: 'https://a.b', author: 'Ana' }
-  api.importNativeSoundPack.mockImplementation(async () => {
+  api.importPack.mockImplementation(async () => {
     saved = saved.map((config, i) => (i === 1 || i === 2 ? { ...config, mode: 'custom', custom_asset_id: 2 } : config))
     const added: Asset = { ...asset(2), credit, is_native_only: 1 }
     return {
-      pack_name: 'Noite', refused: [], synthetic: [],
+      pack_name: 'Noite', refused: [], synthetic: [], assets: [added, added, { ...asset(1), credit }],
       mapped: [
         { slot_id: DRONE, asset: added, isNew: true }, { slot_id: 'mythos.level3_heartbeat', asset: added, isNew: false },
         { slot_id: 'mythos.level1_bed', asset: { ...asset(1), credit }, isNew: false }
       ]
     }
   })
+  const { usePsychologicalStore } = await import('./psychological.store')
+  api.getVoicePresets.mockClear()
   await store.getState().importPack()
+  expect(usePsychologicalStore.getState().stingers).toHaveLength(1)
+  expect(api.getVoicePresets).toHaveBeenCalledTimes(1)
   expect(audioStore.getState().assets.map(({ id, credit, is_native_only }) => [id, credit?.author, is_native_only])).toEqual([[1, 'Ana', 0], [2, 'Ana', 1]])
   expect(drone()).toMatchObject({ mode: 'custom', custom_asset_id: 2 })
 })

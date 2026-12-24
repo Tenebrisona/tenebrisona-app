@@ -10,6 +10,16 @@
   flex: none;
 }
 
+.native-exported {
+  max-height: 10rem;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.native-exported p {
+  margin: 0;
+}
+
 .native-tools,
 .native-failed {
   display: flex;
@@ -19,7 +29,8 @@
 
 .native-tools p,
 .native-failed p {
-  flex: 1;
+  /* Under the buttons when little is left beside them */
+  flex: 1 1 12rem;
   min-width: 0;
   margin: 0;
 }
