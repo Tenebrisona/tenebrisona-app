@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { PiPlusBold, PiTrashFill } from 'react-icons/pi'
 import { COLLECTION_NAME_MAX_LENGTH } from '../../shared/asset-metadata'
@@ -28,7 +28,12 @@ function InvestigationSelect({ value, investigations, onChange }: {
   )
 }
 
-function CollectionItem({ collection, investigations, run }: { collection: Collection; investigations: Investigation[]; run: Run }) {
+function CollectionItem({ collection, investigations, run, onRemoved }: {
+  collection: Collection
+  investigations: Investigation[]
+  run: Run
+  onRemoved: () => void
+}) {
   const [name, setName] = useState(collection.name)
   const [investigationId, setInvestigationId] = useState(collection.investigation_id)
   const [isDeleting, setDeleting] = useState(false)
@@ -48,11 +53,11 @@ function CollectionItem({ collection, investigations, run }: { collection: Colle
           <input type="text" value={name} maxLength={COLLECTION_NAME_MAX_LENGTH} onChange={(e) => setName(e.target.value)} />
         </label>
         <InvestigationSelect value={investigationId} investigations={investigations} onChange={setInvestigationId} />
-        <button type="submit" disabled={!isChanged || name.trim() === ''} aria-label={t('library.collection.saveOf', { name: collection.name })}>
+        <button type="submit" aria-disabled={!isChanged || name.trim() === ''} aria-label={t('library.collection.saveOf', { name: collection.name })}>
           {t('library.collection.save')}
         </button>
         {isDeleting ? (
-          <button type="button" autoFocus className="is-danger" onClick={() => void run(() => remove(collection.id))}>
+          <button type="button" autoFocus className="is-danger" onClick={() => void run(() => remove(collection.id)).then((isDone) => isDone && onRemoved())}>
             {t('library.collection.confirmDelete')}
           </button>
         ) : (
@@ -79,6 +84,7 @@ export default function CollectionsModal({ onClose }: { onClose: () => void }) {
   const [name, setName] = useState('')
   const [investigationId, setInvestigationId] = useState<number | null>(null)
   const [hasFailed, setFailed] = useState(false)
+  const nameField = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     window.api.getInvestigations().then(setInvestigations, (cause: unknown) => console.error('[Library]', cause))
@@ -109,10 +115,10 @@ export default function CollectionsModal({ onClose }: { onClose: () => void }) {
         <form className="collection-form" onSubmit={(e) => void create(e)}>
           <label className="field">
             {t('library.collection.newName')}
-            <input type="text" value={name} maxLength={COLLECTION_NAME_MAX_LENGTH} onChange={(e) => setName(e.target.value)} />
+            <input ref={nameField} type="text" value={name} maxLength={COLLECTION_NAME_MAX_LENGTH} onChange={(e) => setName(e.target.value)} />
           </label>
           <InvestigationSelect value={investigationId} investigations={investigations} onChange={setInvestigationId} />
-          <button type="submit" disabled={name.trim() === ''}>
+          <button type="submit" aria-disabled={name.trim() === ''}>
             <PiPlusBold aria-hidden="true" />
             {t('library.collection.create')}
           </button>
@@ -123,7 +129,7 @@ export default function CollectionsModal({ onClose }: { onClose: () => void }) {
         ) : (
           <ul>
             {collections.map((collection) => (
-              <CollectionItem key={collection.id} collection={collection} investigations={investigations} run={run} />
+              <CollectionItem key={collection.id} collection={collection} investigations={investigations} run={run} onRemoved={() => nameField.current?.focus()} />
             ))}
           </ul>
         )}

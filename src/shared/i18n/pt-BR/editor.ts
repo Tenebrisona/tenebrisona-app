@@ -58,7 +58,7 @@ export const editor = {
   coverUploadButton: 'Enviar imagem',
   coverRemove: 'Remover imagem',
   coverQuery: 'O que procurar',
-  coverQueryHint: 'Só este texto vai para a internet: Openverse e Wikimedia Commons. Em inglês costuma haver mais resultados.',
+  coverQueryHint: 'Só este texto vai para a internet: acervos livres, museus e os sites das chaves que você pôs em Configurações. Em inglês costuma haver mais resultados.',
   coverGo: 'Buscar',
   coverSearching: 'Buscando imagens…',
   coverResults: 'Imagens encontradas',
@@ -176,6 +176,7 @@ export const editor = {
   'coverV2.searchingMore': 'Buscando mais…',
   'coverV2.hint': 'Solte uma imagem aqui ou cole com Ctrl+V. A troca só fica ao salvar o editor.',
   'coverV2.changed': 'Imagem trocada.',
+  'coverV2.publicDomain': 'Domínio público',
   'coverV2.badType': 'Use uma imagem JPG, PNG ou WebP.',
   'coverV2.tooBig': 'A imagem passa de 10 MB.'
 } as const

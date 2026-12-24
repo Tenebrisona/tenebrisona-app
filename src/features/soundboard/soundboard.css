@@ -154,7 +154,7 @@
 }
 
 /* Cor de marcador, no Preparo. Quem está tocando mantém a cor do lampião */
-.is-prep :is(.loop-button, .sfx-button)[data-accent] {
+.is-prep :is(.loop-button, .sfx-button)[data-accent]:not([aria-pressed='true'], .is-playing) {
   border-color: var(--accent);
 }
 

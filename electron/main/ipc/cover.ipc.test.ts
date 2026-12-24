@@ -32,7 +32,7 @@ vi.mock('../../services/web-request.js', () => ({ requestWithoutRedirect: fetch 
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 
 const { AssetRepo } = await import('../../services/db/repositories/asset.repo.js')
-const { startCoverQueue, queueMissingCovers, queueNewCover } = await import('../../services/cover-art.service.js')
+const { cancelCoverEdits, startCoverQueue, queueMissingCovers, queueNewCover } = await import('../../services/cover-art.service.js')
 const { registerCoverHandlers } = await import('./cover.ipc.js')
 const { registerLibraryHandlers } = await import('./library.ipc.js')
 registerCoverHandlers()
@@ -438,6 +438,33 @@ describe('while the editor is open', () => {
     expect(await invoke('cover:endEdit', id, false)).toMatchObject({ cover_source: 'folder' })
     expect(await invoke('cover:endEdit', 99, false)).toBeNull()
     await expect(invoke('cover:beginEdit', 99)).rejects.toThrow('not found')
+  })
+
+  it('goes back to what the app found, when the Keeper changed that', async () => {
+    const id = add('Trovão')
+    write('Trovão/cover.png', png(7))
+    await invoke('cover:beginEdit', id)
+    start()
+    queueMissingCovers()
+    await eventually(() => expect(sourceOf(id)).toBe('folder'))
+    const found = AssetRepo.getById(id)
+    await set(id, 2)
+    await invoke('cover:endEdit', id, false)
+    expect(AssetRepo.getById(id)).toEqual(found)
+    expect(covers()).toEqual([found!.cover_file])
+  })
+
+  it('gives back the cover when the app closes over the editor', async () => {
+    const [changed, untouched] = [add('Trovão'), add('Sino')]
+    await set(changed, 1)
+    const before = AssetRepo.getById(changed)
+    await invoke('cover:beginEdit', changed)
+    await invoke('cover:beginEdit', untouched)
+    await invoke('cover:remove', changed)
+    cancelCoverEdits()
+    expect(AssetRepo.getById(changed)).toEqual(before)
+    expect(sourceOf(untouched)).toBeNull()
+    expect(covers()).toEqual([before!.cover_file])
   })
 
   it('refuses bytes that are not an image', async () => {
