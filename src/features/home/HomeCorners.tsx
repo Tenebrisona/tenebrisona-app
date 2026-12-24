@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
-import { GiMusicalNotes, GiOldLantern, GiWaxSeal } from 'react-icons/gi'
-import { PiTranslateBold } from 'react-icons/pi'
+import { GiGlobe, GiMusicalNotes, GiOldLantern, GiWaxSeal } from 'react-icons/gi'
 import { saveLocale } from '../../state/locale.store'
 import { useMenuStore } from '../../state/menu.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
@@ -110,13 +109,15 @@ export default function HomeCorners({
           aria-keyshortcuts={isMusicMissing ? undefined : keyLabel('M', mode)}
           onClick={toggleMusic}
           tip={isMusicMissing ? t('home.musicUnavailable') : t('home.musicLabel')}
-        />
+        >
+          <span key={locale} className="home-seal-label">{t('home.music')}</span>
+        </CornerSeal>
         {isMusicMissing && <span id="home-music-missing" className="visually-hidden">{t('home.musicUnavailable')}</span>}
         <CornerSeal
           id="home-translate"
           className="is-astral"
           figure="square"
-          icon={<PiTranslateBold />}
+          icon={<GiGlobe />}
           aria-label={translateLabel}
           onClick={() => void attempt(() => saveLocale(nextLocale), () => t('home.languageNotSaved'))}
         >
@@ -147,7 +148,7 @@ export default function HomeCorners({
 type CornerSealProps = Omit<ComponentProps<'button'>, 'type'> & {
   figure: SealFigure
   icon: ReactNode
-  /** What it does, when there is no label. */
+  /** What it does, when the label does not say it all. */
   tip?: string
 }
 
@@ -155,7 +156,7 @@ function CornerSeal({ figure, icon, tip, className = '', children, ...button }: 
   return (
     <button type="button" className={`seal-button home-seal ${className}`} data-ui-sound="small" {...button}>
       <Seal figure={figure} icon={icon} isSmall />
-      {children}
+      {children && <span className="home-plaque">{children}</span>}
       {tip && <span className="home-tip" aria-hidden="true">{tip}</span>}
     </button>
   )

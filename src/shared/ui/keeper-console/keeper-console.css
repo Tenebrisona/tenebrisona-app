@@ -1,4 +1,4 @@
-/* Os selos flutuam sobre a cena, sem bandeja: um é a porta de cada módulo */
+/* Os selos ficam presos num arco de latão sobre a cena, sem bandeja: um é a porta de cada módulo */
 .console-panel {
   position: relative;
   display: flex;
@@ -19,9 +19,10 @@
   transform: scale(calc(0.55 + 0.45 * var(--item-in))) rotate(calc((1 - var(--item-in)) * -70deg));
 }
 
-/* Com um selo desperto, os irmãos recuam. O texto continua inteiro */
+/* Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o arco. O texto continua inteiro */
 .is-main:has(.console-item:is(:hover, :focus-visible)) .console-item:not(:hover, :focus-visible) .seal {
-  scale: 0.94;
+  scale: 0.95;
+  filter: brightness(0.68) saturate(0.8);
 }
 
 .console-icon {
@@ -109,6 +110,48 @@
 /* Menu principal */
 .is-main {
   gap: clamp(0.25rem, 1.5vw, 2rem);
+  isolation: isolate;
+}
+
+/* Um chão de sombra, sem borda: o texto se lê sobre qualquer nuvem */
+.is-main::before {
+  content: '';
+  position: absolute;
+  inset: 0 -5rem -1.5rem;
+  z-index: -1;
+  background: radial-gradient(ellipse closest-side at 50% 58%, rgba(2, 5, 6, 0.72) 30%, rgba(2, 5, 6, 0.42) 66%, transparent);
+  opacity: var(--console-item-0, 1);
+}
+
+/* O arco passa por trás dos selos e some nas pontas */
+.console-arc {
+  position: absolute;
+  top: 2rem;
+  left: -4rem;
+  z-index: -1;
+  width: calc(100% + 8rem);
+  height: 3.25rem;
+  fill: none;
+  stroke: var(--color-brass);
+  opacity: var(--console-item-0, 1);
+  mask-image: linear-gradient(to right, transparent, #000 16% 84%, transparent);
+  pointer-events: none;
+}
+
+.console-arc path {
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.console-arc .is-degrees {
+  stroke: var(--color-brass-dim);
+  stroke-width: 5;
+  stroke-dasharray: 1 7;
+}
+
+.console-arc .is-thin {
+  stroke: var(--color-brass-dim);
+  stroke-width: 1;
 }
 
 .is-main .console-item {
@@ -249,6 +292,11 @@
     --seal-size: 8.5rem;
   }
 
+  .console-arc {
+    top: 2.75rem;
+    height: 4rem;
+  }
+
   .is-main .console-item {
     width: 15rem;
   }
@@ -269,6 +317,10 @@
 @media (max-height: 43rem) {
   .is-main .seal {
     --seal-size: 5.5rem;
+  }
+
+  .console-arc {
+    top: 1.5rem;
   }
 }
 
