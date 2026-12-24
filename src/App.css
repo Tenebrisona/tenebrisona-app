@@ -94,6 +94,7 @@
 /* Clicar fora do painel não fecha nada: a saída é sempre por aqui */
 .back-to-menu {
   left: 2rem;
+  animation: stage-arrive 260ms 180ms ease-out backwards;
 }
 
 .stop-all {
@@ -126,8 +127,17 @@
   padding-bottom: 0.75rem;
 }
 
+/* O que só existe de um lado da troca espera o outro lado sair */
+@keyframes stage-arrive {
+  from { opacity: 0; }
+}
+
 :root[data-motion='reduced'] .app-dim {
   transition: none;
+}
+
+:root[data-motion='reduced'] .back-to-menu {
+  animation: none;
 }
 
 /* O foco chega aqui ao abrir um módulo */
