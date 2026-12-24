@@ -196,9 +196,6 @@
   gap: 2px var(--space-3);
   padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--line-soft);
-  /* With hundreds of sounds, only the rows in view are laid out */
-  content-visibility: auto;
-  contain-intrinsic-height: auto 3.5rem;
 }
 
 .library-list > li:hover {
@@ -621,6 +618,18 @@
   flex-wrap: wrap;
   align-items: end;
   gap: var(--space-2) var(--space-3);
+}
+
+/* They belong to the tempo, so they stay closer to it */
+.library-scales {
+  display: flex;
+  gap: var(--space-1);
+  margin-inline-start: calc(var(--space-1) - var(--space-3));
+}
+
+/* Without a border, the room around the text can overlap the gaps, and everything fits in one row */
+.library-harmony > button {
+  margin-inline: calc(-1 * var(--space-2)) calc(-1 * var(--space-3));
 }
 
 .library-harmony p {

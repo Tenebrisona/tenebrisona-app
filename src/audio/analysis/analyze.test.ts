@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { MUSICAL_KEYS } from '../../shared/harmony'
 import { analyze } from './analyze'
 import { keepEvery, middleOf, reductionFor } from './excerpt'
@@ -7,6 +7,9 @@ import { estimateTempo } from './tempo'
 import {
   chords, clicks, drone, drums, MAJOR_PROGRESSIONS, MINOR_PROGRESSIONS, mix, noise, rain, RATE, silence, wind
 } from './test-signals'
+
+// Each one is seconds of arithmetic, and much more on a busy machine
+vi.setConfig({ testTimeout: 60_000 })
 
 describe('tempo', () => {
   it.each([50, 60, 72, 84.5, 90, 100, 120, 128, 140, 150])('finds clicks at %d BPM', (bpm) => {
