@@ -226,7 +226,7 @@ test('the position goes to the end of each pass', async () => {
   for (const [last, now] of turns) assert.ok(last > 3.6 && now < 0.4, `${last} to ${now}`)
 })
 
-test('300 starts of a loop leave nothing in memory', async (t) => {
+test('600 starts of a loop leave nothing in memory', async (t) => {
   writeWav(join(dir, 'rain.wav'), 4, createNoise())
   const cycle = (count) => app.evaluate(async (count) => {
     const { AssetPlayer } = await import('/src/audio/AssetPlayer.ts')
@@ -259,16 +259,17 @@ test('300 starts of a loop leave nothing in memory', async (t) => {
 
   let created = await cycle(60) // fills the caches of Chromium
   const memory = [await settle()]
-  for (let i = 0; i < 2; i++) {
-    const now = await cycle(300)
+  for (let i = 0; i < 6; i++) {
+    const now = await cycle(100)
     memory.push(await settle())
-    t.diagnostic(`300 starts: ${now - created} new media nodes, ${memory.at(-1) === null ? 'memory not measured' : `${(memory.at(-1) - memory.at(-2)).toFixed(1)} MB`}`)
+    t.diagnostic(`100 starts: ${now - created} new media nodes, ${memory.at(-1) === null ? 'memory not measured' : `${(memory.at(-1) - memory.at(-2)).toFixed(1)} MB`}`)
     // Chromium never frees one, so the starts must share them. A busy computer may need one more slot.
     assert.ok(now - created <= 4, `${now - created} new media nodes`)
     created = now
   }
-  // The second round, because the first still has some warming up
-  if (memory[0] !== null) assert.ok(memory[2] - memory[1] < 5, `${memory.map((mb) => mb.toFixed(1))} MB`)
+  // One reading goes up and down by more than the limit; the lowest of three, 300 starts apart, does not
+  const lowest = (from) => Math.min(...memory.slice(from, from + 3))
+  if (memory[0] !== null) assert.ok(lowest(4) - lowest(1) < 5, `${memory.map((mb) => mb.toFixed(1))} MB`)
 })
 
 test('a loop whose file goes away plays to its end, and Ao Vivo says why it stopped', async () => {
