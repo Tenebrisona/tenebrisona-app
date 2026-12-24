@@ -190,7 +190,16 @@ test('with 2000 sounds, the check does not hold the screen', async (t) => {
   await waitForIn('.feature-library > header', '2004 sons')
   t.diagnostic(`library open with every file in place: ${Date.now() - start} ms`)
   await app.click('Menu principal')
-  renameSync(path('muitos'), path('outros'))
+  // Windows refuses while anything still has one of the files open, as an antivirus does
+  await waitFor(() => {
+    try {
+      renameSync(path('muitos'), path('outros'))
+      return true
+    } catch (error) {
+      if (error.code !== 'EPERM' && error.code !== 'EBUSY') throw error
+      return false
+    }
+  }, 'the folder to be free', 30_000)
   const gone = await measure()
   t.diagnostic(`2000 sounds, check: ${JSON.stringify(present)} ms with the files, ${JSON.stringify(gone)} ms without`)
   assert.ok(present.longest < 500 && gone.longest < 500, 'the page froze')
