@@ -5,6 +5,7 @@ import { Scene } from './shared/ui/abyss/scene.ts';
 import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
+import { useAppInfo } from './features/home/useAppInfo.ts';
 import Investigations from './features/investigations/index.tsx'; 
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
 import { useSessionLogStore } from './features/investigations/session-log.store.ts';
@@ -58,6 +59,7 @@ function App() {
     useInvestigationStore.getState().setActive(null);
   };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
+  const { hasMenuMusic } = useAppInfo();
   const loadAssets = useAudioStore((s) => s.loadAssets);
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
@@ -288,7 +290,7 @@ function App() {
                 <Investigations />
               ))}
               {activeModule === 'library' && <Library />}
-              {activeModule === 'settings' && <Settings databaseFailure={databaseFailure} />}
+              {activeModule === 'settings' && <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} focus={null} />}
             </main>
           </motion.div>
         )}

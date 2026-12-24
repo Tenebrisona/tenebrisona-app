@@ -1,7 +1,10 @@
 import { useEffect, useState } from 'react'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { useLibrarySettingsStore } from '../../state/library-settings.store'
 
 export default function LibrarySettings() {
+  useLocale()
   const { copyImports, load, setCopyImports } = useLibrarySettingsStore()
   const [failed, setFailed] = useState(false)
   useEffect(() => void load(), [load])
@@ -16,7 +19,7 @@ export default function LibrarySettings() {
 
   return (
     <section aria-labelledby="settings-library">
-      <h3 id="settings-library">Biblioteca</h3>
+      <h3 id="settings-library">{t('settings.library')}</h3>
       <label className="settings-check">
         <input
           type="checkbox"
@@ -27,15 +30,12 @@ export default function LibrarySettings() {
           onChange={(e) => change(e.target.checked)}
         />
         <span>
-          <span id="settings-copy">Copiar arquivos importados para a pasta do app</span>
-          <small id="settings-copy-description">
-            Mover ou apagar o arquivo de onde ele veio não deixa o som mudo. A cópia ocupa espaço no disco, e o original não
-            muda. Vale para o que você importar daqui em diante.
-          </small>
+          <span id="settings-copy">{t('settings.copyImports')}</span>
+          <small id="settings-copy-description">{t('settings.copyImportsHint')}</small>
         </span>
       </label>
       {failed && (
-        <p className="message is-error" role="alert">Não foi possível salvar a escolha, e a anterior continua valendo. Tente de novo.</p>
+        <p className="message is-error" role="alert">{t('settings.choiceNotSaved')}</p>
       )}
     </section>
   )

@@ -74,14 +74,16 @@
   margin-bottom: var(--space-4);
 }
 
-.settings-check {
+.settings-check,
+.settings-toggle {
   display: flex;
   gap: var(--space-3);
   padding: var(--space-1) var(--space-3);
   cursor: pointer;
 }
 
-.settings-check input {
+.settings-check input,
+.settings-toggle input {
   margin-top: 0.15rem;
 }
 
@@ -173,4 +175,80 @@
 .feature-settings details p {
   overflow-wrap: anywhere;
   user-select: text;
+}
+
+.settings-group {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+}
+
+.settings-group .volume-slider {
+  flex-wrap: wrap;
+  padding-left: calc(var(--space-3) * 2 + 1.125rem);
+}
+
+/* Na coluna estreita, a trilha desce para a linha de baixo em vez de encolher */
+.settings-group .volume-slider input {
+  flex-basis: 10rem;
+}
+
+.settings-toggle:has(:disabled) {
+  cursor: default;
+}
+
+.settings-credits h3 {
+  scroll-margin-top: var(--space-5);
+}
+
+.settings-credits dl,
+.settings-credits ul,
+.settings-credits p {
+  margin: 0;
+}
+
+.settings-credits dl {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.settings-credits dl > div {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.settings-credits dt {
+  color: var(--color-bone-dim);
+}
+
+.settings-credits dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.settings-credits cite {
+  color: var(--color-bone-bright);
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+}
+
+.settings-credits ul {
+  padding: 0;
+  list-style: none;
+}
+
+.settings-credits dd > button {
+  margin-top: var(--space-2);
+}
+
+.settings-links {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: calc(var(--space-3) * -1);
+}
+
+.settings-credits h3:focus-visible {
+  outline: 2px solid var(--color-lamp);
+  outline-offset: 4px;
 }
