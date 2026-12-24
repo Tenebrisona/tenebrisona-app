@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, net } from 'electron'
+import { app, BrowserWindow, ipcMain } from 'electron'
 import {
-  beginCoverEdit, chooseCover, endCoverEdit, removeCover, retryMissingCovers, searchCovers, setCoverFromBytes, setCoverFromFile, startCoverQueue
+  beginCoverEdit, changeCoverKey, chooseCover, endCoverEdit, removeCover, retryMissingCovers, searchCovers, setCoverFromBytes, setCoverFromFile, startCoverQueue
 } from '../../services/cover-art.service.js'
-import { hasCoverKeys, setCoverKey } from '../../services/cover-keys.js'
+import { hasCoverKeys } from '../../services/cover-keys.js'
+import { requestWithoutRedirect } from '../../services/web-request.js'
 import { MAX_IMAGE_BYTES } from '../../services/cover-image.js'
 import { MAX_BATCH } from '../../../src/shared/asset-metadata.js'
 import { t } from '../../../src/shared/i18n/index.js'
@@ -13,8 +14,6 @@ import type { CoverSearchOptions, CoverUploadResult } from '../../../src/shared/
 import { choosePath } from './dialogs.js'
 import { asBoolean, asId, asIds, asInteger, asOneOf, asRecord, asText } from './validate.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
-
-const request = ((url: string, options: RequestInit) => net.fetch(url, options)) as typeof fetch
 
 function asSearchOptions(value: unknown): CoverSearchOptions {
   if (value === undefined) return {}
@@ -34,7 +33,7 @@ function asBytes(value: unknown): Buffer {
 
 export function registerCoverHandlers(): void {
   const stop = startCoverQueue({
-    request,
+    request: requestWithoutRedirect,
     onFound: (found) => {
       for (const window of BrowserWindow.getAllWindows()) window.webContents.send('cover:found', found)
     }
@@ -43,7 +42,7 @@ export function registerCoverHandlers(): void {
   app.once('will-quit', stop)
 
   ipcMain.handle('cover:search', (_event, query: unknown, options: unknown) =>
-    searchCovers(request, asText(query, 'query', COVER_QUERY_MAX_LENGTH), asSearchOptions(options)))
+    searchCovers(requestWithoutRedirect, asText(query, 'query', COVER_QUERY_MAX_LENGTH), asSearchOptions(options)))
 
   ipcMain.handle('cover:choose', (_event, id: unknown, candidateId: unknown) => chooseCover(asId(id), asText(candidateId, 'candidateId', 36)))
 
@@ -79,7 +78,7 @@ export function registerCoverHandlers(): void {
   ipcMain.handle('cover:getKeys', () => hasCoverKeys())
 
   ipcMain.handle('cover:setKey', (_event, provider: unknown, key: unknown) => {
-    setCoverKey(asOneOf(provider, 'provider', COVER_KEY_PROVIDERS), key === null ? null : asText(key, 'key', COVER_KEY_MAX_LENGTH))
+    changeCoverKey(asOneOf(provider, 'provider', COVER_KEY_PROVIDERS), key === null ? null : asText(key, 'key', COVER_KEY_MAX_LENGTH))
     return hasCoverKeys()
   })
 

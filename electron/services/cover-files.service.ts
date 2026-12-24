@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { access, mkdir, open, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { basename, dirname, extname, join } from 'node:path'
+import { basename, dirname, extname, join, parse } from 'node:path'
 import { app, nativeImage } from 'electron'
 import { MAX_IMAGE_BYTES, readImageInfo } from './cover-image.js'
 import { readEmbeddedCover } from './embedded-cover.js'
@@ -29,7 +29,22 @@ export async function createCoverResponse(file: string): Promise<Response> {
 
 /** Enough for the largest place that shows one, on a screen with a scale of 200%. */
 const MAX_SIDE = 512
-const FOLDER_COVERS = ['cover', 'folder', 'front'].flatMap((name) => ['.jpg', '.jpeg', '.png', '.webp'].map((extension) => name + extension))
+/** An image that the system cannot make smaller is kept as it is only up to here: a list may show hundreds of them. */
+const MAX_KEPT_BYTES = 1024 * 1024
+const FOLDER_COVERS = ['cover', 'folder', 'front', 'artwork', 'album', 'thumb']
+const EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp']
+
+const isLarge = ({ width, height }: { width: number; height: number }): boolean => Math.max(width, height) > MAX_SIDE
+
+/**
+ * Whether these bytes can be a cover. Electron only promises to decode PNG and JPEG, so a large WebP may have to
+ * stay with its own size.
+ */
+export function canBeCover(image: Buffer): boolean {
+  const info = readImageInfo(image)
+  if (!info) return false
+  return !isLarge(info) || image.length <= MAX_KEPT_BYTES || !nativeImage.createFromBuffer(image).isEmpty()
+}
 
 /** Null when it is not an accepted image, or is too big. */
 export async function readImageFile(path: string): Promise<Buffer | null> {
@@ -38,17 +53,18 @@ export async function readImageFile(path: string): Promise<Buffer | null> {
     const found = await file.stat()
     if (!found.isFile() || found.size > MAX_IMAGE_BYTES) return null
     const image = await file.readFile()
-    return readImageInfo(image) ? image : null
+    return canBeCover(image) ? image : null
   } finally {
     await file.close()
   }
 }
 
-/** The image that programs leave beside the sounds of an album. Links are not followed. */
-async function readFolderCover(folder: string): Promise<Buffer | null> {
+/** The image with the name of the sound, or the one that programs leave for the whole album. Links are not followed. */
+async function readFolderCover(folder: string, sound: string): Promise<Buffer | null> {
   const items = await readdir(folder, { withFileTypes: true }).catch(() => [])
   const files = new Map(items.filter((item) => item.isFile()).map(({ name }) => [name.toLowerCase(), name]))
-  for (const name of FOLDER_COVERS) {
+  const names = [parse(sound).name.toLowerCase(), ...FOLDER_COVERS]
+  for (const name of names.flatMap((base) => EXTENSIONS.map((extension) => base + extension))) {
     const found = files.get(name)
     const image = found === undefined ? null : await readImageFile(join(folder, found)).catch(() => null)
     if (image) return image
@@ -59,16 +75,16 @@ async function readFolderCover(folder: string): Promise<Buffer | null> {
 /** `original` is where the sound came from, which is not where the library keeps its copy. Rejects when the sound cannot be read. */
 export async function findLocalCover(path: string, original: string): Promise<{ image: Buffer; source: 'embedded' | 'folder' } | null> {
   const embedded = await readEmbeddedCover(path)
-  if (embedded) return { image: embedded, source: 'embedded' }
-  const beside = await readFolderCover(dirname(original))
+  if (embedded && canBeCover(embedded)) return { image: embedded, source: 'embedded' }
+  const beside = await readFolderCover(dirname(original), basename(original))
   return beside && { image: beside, source: 'folder' }
 }
 
-/** Smaller, when the system can read the format: Electron does not decode every WebP. */
+/** Smaller, when the system can read the format. */
 function shrink(image: Buffer): Buffer {
   const info = readImageInfo(image)
   if (!info) throw new TypeError('This is not an accepted image')
-  if (Math.max(info.width, info.height) <= MAX_SIDE) return image
+  if (!isLarge(info)) return image
   const full = nativeImage.createFromBuffer(image)
   if (full.isEmpty()) return image
   const small = full.resize({ ...(info.width >= info.height ? { width: MAX_SIDE } : { height: MAX_SIDE }), quality: 'best' })

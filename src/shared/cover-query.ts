@@ -127,3 +127,14 @@ export function coverQueries(title: string, { style = 'all', mood = null }: Cove
   const queries = [expanded || (mood ? MOOD_IMAGES[mood] : ''), clean, relaxed.slice(0, 2).join(' '), clean && mood ? MOOD_IMAGES[mood] : '']
   return queries.filter((query, index) => query !== '' && queries.findIndex((other) => other.toLowerCase() === query.toLowerCase()) === index)
 }
+
+/**
+ * The same, for what the Keeper wrote: their own words come first, unless the dictionary knows all of them and they
+ * are in Portuguese, because the providers answer in English.
+ */
+export function typedQueries(text: string, style: CoverStyle): string[] {
+  const queries = coverQueries(text, { style })
+  const terms = readTerms(text.trim().replace(/\s+/g, ' '))
+  const isTranslated = terms.length > 0 && terms.every(({ term }) => term) && terms.some(({ word, term }) => !singularsOf(termKey(word)).includes(term![1]))
+  return [...new Set(isTranslated ? [...queries, text] : [text, ...queries])]
+}

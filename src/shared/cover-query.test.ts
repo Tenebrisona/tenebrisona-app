@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { coverQueries, coverQuery } from './cover-query'
+import { coverQueries, coverQuery, typedQueries } from './cover-query'
 
 it.each([
   ['Chuva forte', 'Chuva forte'],
@@ -64,4 +64,11 @@ it('uses plain words for a museum, and the mood when the title says nothing', ()
   expect(coverQueries('Porta', { style: 'art' })).toEqual(['door', 'Porta'])
   expect(coverQueries('Track 05', { style: 'art', mood: 'tense' })).toEqual(['dark storm'])
   expect(coverQueries('Zyx', { mood: 'sacred' })).toEqual(['cathedral', 'Zyx'])
+})
+
+it('respects what the Keeper wrote, and translates only what it knows by heart', () => {
+  expect(typedQueries('red door', 'all')[0]).toBe('red door')
+  expect(typedQueries('doors', 'all')[0]).toBe('doors')
+  expect(typedQueries('porta vermelha', 'all')[0]).toBe('porta vermelha')
+  expect(typedQueries('Porta rangendo', 'photo')).toEqual(['old wooden door', 'Porta rangendo', 'door'])
 })
