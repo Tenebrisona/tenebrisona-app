@@ -8,7 +8,7 @@
         "CHANGELOG.en.md"
     ],
     "extraResources": [
-        { "from": "resources/audio", "to": "audio", "filter": ["menu-theme.*"] }
+        { "from": "resources/audio", "to": "audio", "filter": ["menu-theme.*", "native/*.ogg"] }
     ],
     "mac": {
         "target": "dmg",

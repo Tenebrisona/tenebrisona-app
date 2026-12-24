@@ -3,7 +3,7 @@ import type { SoundHandle } from './types'
 
 const FADE_IN = 1.5
 const PITCH = 38
-/** Under the encounter, which adds a heart and a machine to it, and over the room of level 1. */
+/** Under the encounter, which adds a heart to it, and over the room of level 1. */
 const LEVEL = 0.3
 
 export interface DroneOptions {

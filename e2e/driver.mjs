@@ -162,6 +162,7 @@ function spawnApp(dataDir, { saveTo, openFrom, preload, isInstalled }) {
         ...(process.platform === 'linux' && { LANGUAGE: 'pt_BR', LC_ALL: 'pt_BR.UTF-8' }),
         // The music of the menu would be in what the tests measure. One that wants it gives a file
         TENEBRISONA_MENU_MUSIC: process.env.TENEBRISONA_MENU_MUSIC ?? 'none',
+        TENEBRISONA_NATIVE_SOUNDS: process.env.TENEBRISONA_NATIVE_SOUNDS ?? 'none',
         // No test talks to the internet. The suite of the covers turns the search on, with answers of its own
         TENEBRISONA_COVER_SEARCH: process.env.TENEBRISONA_COVER_SEARCH ?? 'off',
         ...(saveTo && { TENEBRISONA_E2E_SAVE_TO: saveTo }), ...(openFrom && { TENEBRISONA_E2E_OPEN_FROM: openFrom })

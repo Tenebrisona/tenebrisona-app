@@ -43,8 +43,8 @@ const RIPPLE_SPACING_DISTANCE = 0.09
 export const PULSE_STRENGTH = 2.6
 /** What answers a click by itself, or is text over the scene. */
 const NOT_BACKGROUND = 'button, a, input, select, textarea, label, summary, nav, section, dialog'
-/** The scene goes on for a moment while the panel comes in over it. */
-const COVER_SECONDS = 1
+/** Seen again, the picture stays still while the panel leaves: the change of screens has the GPU for itself. */
+const RETURN_MS = 600
 /** From time to time the eclipse opens an eye, for a few seconds. It looks around first, and then at the pointer. */
 const GLANCE_SECONDS = 6.5
 const WANDER_SECONDS = 3.4
@@ -142,8 +142,8 @@ export class Scene {
   private saccade = { x: 0, y: 0, until: 0 }
   private isIntroDone = false
   private isAttached = false
-  /** Seconds since something covered the scene; null while it is visible. */
-  private coveredFor: number | null = null
+  private isCovered = false
+  private returning = 0
   private framesSeen = 0
   private lastRipple = { x: 0, y: 0, time: 0 }
   private fpsWindow = { frames: 0, elapsed: 0 }
@@ -169,6 +169,7 @@ export class Scene {
     if (!this.isResting()) this.loop.start()
     return () => {
       this.isAttached = false
+      window.clearTimeout(this.returning)
       this.loop.stop()
       window.removeEventListener('pointermove', this.handlePointerMove)
       window.removeEventListener('pointerdown', this.handlePointerDown)
@@ -185,16 +186,20 @@ export class Scene {
 
   /** Stops drawing while the scene is covered, to leave the GPU and the CPU free. */
   setCovered(isCovered: boolean): void {
+    if (isCovered === this.isCovered) return
+    this.isCovered = isCovered
+    window.clearTimeout(this.returning)
     if (isCovered) {
-      this.coveredFor ??= 0
-      return
+      if (this.isResting()) this.loop.stop()
+    } else {
+      this.returning = window.setTimeout(() => {
+        if (this.isAttached) this.loop.start()
+      }, RETURN_MS)
     }
-    this.coveredFor = null
-    if (this.isAttached) this.loop.start()
   }
 
   private isResting(): boolean {
-    return this.isIntroDone && this.coveredFor !== null && this.coveredFor >= COVER_SECONDS
+    return this.isIntroDone && this.isCovered
   }
 
   setMood(mood: Mood): void {
@@ -266,8 +271,6 @@ export class Scene {
     this.emit()
     if (this.introTime >= INTRO_SECONDS) this.finishIntro()
 
-    // In real time: on a slow GPU the clock of the scene falls behind, and it is the one that needs the rest
-    if (this.coveredFor !== null) this.coveredFor += interval / 1000
     if (this.isResting()) this.loop.stop()
   }
 
@@ -348,7 +351,7 @@ export class Scene {
   private measureFps(interval: number): void {
     const { fpsWindow } = this
     // The opening compiles the shader, and a module coming in competes for the frame
-    if (interval === 0 || !this.isIntroDone || this.coveredFor !== null) {
+    if (interval === 0 || !this.isIntroDone || this.isCovered) {
       this.fpsWindow = { frames: 0, elapsed: 0 }
       return
     }
@@ -366,7 +369,7 @@ export class Scene {
 
   /** During the opening, a click only hurries it. */
   private handlePointerDown = (e: PointerEvent) => {
-    if (e.button !== 0 || !this.isIntroDone || this.coveredFor !== null) return
+    if (e.button !== 0 || !this.isIntroDone || this.isCovered) return
     if ((e.target as Element | null)?.closest?.(NOT_BACKGROUND)) return
     this.handlePointerMove(e)
     const { x, y } = toSpace(this.target)

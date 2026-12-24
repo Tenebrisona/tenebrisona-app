@@ -111,21 +111,6 @@
   transition: opacity 260ms ease-out;
 }
 
-.seal-cardinals {
-  fill: var(--color-brass-bright);
-  stroke: #1c140c;
-  stroke-width: 0.7;
-}
-
-.is-lead .seal-marks {
-  opacity: 1;
-}
-
-.is-lead:not(.is-small) .seal-rim {
-  outline: 1px solid color-mix(in srgb, var(--color-brass-bright) 70%, transparent);
-  outline-offset: 2px;
-}
-
 /* O que afunda ao clicar */
 .seal-core {
   display: grid;

@@ -18,7 +18,8 @@ const MAX_HOLE_SECONDS = 2
  *
  * The synthesizer repeats a short piece of the music, by closing a delay on itself.
  * A file of the Keeper takes the place of that repetition: at each skip the music
- * stops, the file plays once, and the music comes back.
+ * stops, the file plays once, and the music comes back. The recording of the app is only
+ * the needle, heard over the repetition.
  */
 export class RecordSkips {
   readonly input: GainNode
@@ -70,9 +71,12 @@ export class RecordSkips {
       now: () => AudioEngine.currentTime,
       first: AudioEngine.currentTime + 1,
       next: (time) => {
+        const isCustom = NativeSounds.fileOf(SLOT) !== null && !NativeSounds.playsRecording(SLOT)
         // Still being read: looks again soon
-        if (NativeSounds.fileOf(SLOT) && !NativeSounds.clipOf(SLOT)) return time + 0.5
-        const seconds = this.scratch(time) ?? this.repeat(time, skip_seconds)
+        if (isCustom && !NativeSounds.clipOf(SLOT)) return time + 0.5
+        const scratch = this.scratch(time)
+        const seconds = isCustom && scratch !== null ? scratch : this.repeat(time, skip_seconds)
+        if (isCustom) flip(this.dry, 1, 0, time, Math.min(seconds, MAX_HOLE_SECONDS))
         return time + seconds + between(Math.random, 1.5, max_pause_seconds)
       }
     })
@@ -103,7 +107,7 @@ export class RecordSkips {
     return seconds
   }
 
-  /** Plays the file of the Keeper. Null when the slot has none. */
+  /** Plays the file of the slot, and tells how long it takes. Null when there is none. */
   private scratch(time: number): number | null {
     const file = NativeSounds.clipOf(SLOT)
     const sound = NativeSounds.fileOf(SLOT)
@@ -120,7 +124,6 @@ export class RecordSkips {
         this.scratches.delete(scratch)
       }
     })
-    flip(this.dry, 1, 0, time, Math.min(playing.seconds, MAX_HOLE_SECONDS))
     const scratch: SoundHandle = {
       stop: (fadeSeconds = CUT_SECONDS) => {
         playing.stop(fadeSeconds)

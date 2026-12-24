@@ -5,6 +5,7 @@ import { getDb } from '../../services/db/connection.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { NativeSoundRepo } from '../../services/db/repositories/native-sound.repo.js'
 import { resolveAudioFile } from '../../services/audio-file.service.js'
+import { listNativeRecordings } from '../../services/native-recordings.js'
 import { discardFreshCopies, isInside, prepareFile } from '../../services/library-files.service.js'
 import type { PreparedFile } from '../../services/library-files.service.js'
 import {
@@ -114,6 +115,8 @@ async function importPack(manifestPath: string): Promise<PackImportResult> {
 
 export function registerNativeSoundHandlers(): void {
   ipcMain.handle('nativeSound:getAll', () => NativeSoundRepo.getAll())
+
+  ipcMain.handle('nativeSound:getRecordings', () => listNativeRecordings())
 
   ipcMain.handle('nativeSound:update', (_event, slotId: unknown, data: unknown) => {
     const slot = asSlot(slotId)
