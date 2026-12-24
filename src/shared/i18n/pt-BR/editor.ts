@@ -16,7 +16,7 @@ export const editor = {
   endHere: 'Fim aqui',
   wholeAudio: 'Usar o áudio inteiro',
   playFailed: 'Não foi possível tocar o arquivo.',
-  originalHint: 'O arquivo original não é alterado: corte e volume valem só no aplicativo.',
+  originalHint: 'O arquivo original não é alterado: corte, volume e som valem só no aplicativo.',
   type: 'Tipo',
   effectTooLong: 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes.',
   effectTooLongChoose: 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes. Escolha Música ou Ambiente.',
