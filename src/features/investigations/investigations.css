@@ -10,6 +10,7 @@
   justify-content: space-between;
   gap: var(--space-3) var(--space-5);
   margin-bottom: var(--space-3);
+  padding-bottom: var(--space-2);
 }
 
 .inv-header h2:focus-visible {
@@ -50,7 +51,7 @@
   grid-template-rows: auto 1fr;
   gap: var(--space-1) var(--space-3);
   padding: var(--space-1) var(--space-2);
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--line-soft);
   transition: background-color var(--time-fast) ease-out;
 }
 
@@ -70,7 +71,12 @@
 
 /* Vence o tamanho de h3 do painel */
 .inv-row .inv-info h3 {
-  font-size: var(--text-l);
+  font-size: 1.25rem;
+  transition: color var(--time-fast) ease-out;
+}
+
+.inv-row:hover h3 {
+  color: var(--color-brass-bright);
 }
 
 .inv-row .inv-meta {
@@ -105,6 +111,13 @@
 
 .inv-people {
   grid-area: people;
+}
+
+.inv-conditions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
 }
 
 .inv-sanity {
@@ -258,6 +271,6 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-motion='reduced'] .inv-row {
+:root[data-motion='reduced'] :is(.inv-row, .inv-row h3) {
   transition: none;
 }

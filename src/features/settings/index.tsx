@@ -22,7 +22,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
   useLocale()
   return (
     <div className="feature-settings">
-      <h2>{t('settings.title')}</h2>
+      <h2 className="has-rule">{t('settings.title')}</h2>
       <div className="settings-columns">
         <div className="settings-choices">
           <SoundSettings hasMenuMusic={hasMenuMusic} />
