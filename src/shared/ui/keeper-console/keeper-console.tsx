@@ -11,8 +11,6 @@ export type ConsoleItemData = {
   icon: ReactNode;
   /** Movimento do ícone quando a opção é apontada. */
   iconEffect: 'lens' | 'cover' | 'dial' | 'vortex';
-  /** A principal: o aro dela é mais nobre, do mesmo tamanho dos outros. */
-  isLead?: boolean;
   /** A luz do selo. */
   aura: Mood;
   label: string;
@@ -79,7 +77,6 @@ export default function KeeperConsole({ items, activeId, isReduced, onHighlight 
               icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
               seed={index * 3}
               isSmall={!isMain}
-              isLead={item.isLead}
               badge={item.alert && <span className="console-alert">!</span>}
             />
             {/* Outro idioma é outro texto: ele se desfaz e volta escrito de novo */}
