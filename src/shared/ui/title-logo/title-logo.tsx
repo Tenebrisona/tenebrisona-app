@@ -124,8 +124,7 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
       </svg>
       <span className="title-shadow" aria-hidden="true">{TITLE}</span>
       <span ref={heatRef} className="title-heat" aria-hidden="true">{TITLE}</span>
-      <span className="title-ink" aria-hidden="true">{TITLE}</span>
-      <span className="title-cast" aria-hidden="true">{TITLE}</span>
+      {/* Atrás das letras: é o contorno do "o" que recorta o olho */}
       <span className="title-orbit" aria-hidden="true">
         {BEFORE_EYE}
         <span className="title-eye-place">
@@ -134,6 +133,8 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
         </span>
         {AFTER_EYE}
       </span>
+      <span className="title-ink" aria-hidden="true">{TITLE}</span>
+      <span className="title-cast" aria-hidden="true">{TITLE}</span>
       <span ref={gleamRef} className="title-gleam" aria-hidden="true">{TITLE}</span>
     </h1>
   );

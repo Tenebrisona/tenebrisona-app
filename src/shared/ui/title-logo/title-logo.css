@@ -99,11 +99,11 @@
 
 .title-eye {
   position: absolute;
-  /* O meio da letra fica abaixo do meio da linha */
-  top: calc(50% + 0.155em);
-  left: 50%;
-  width: 0.39em;
-  height: 0.39em;
+  /* O meio do vão da letra, medido na fonte: o vão tem 0,40em, e o contorno de fora passa a 0,213em do meio */
+  top: 0.8795em;
+  left: 0.301em;
+  width: 0.425em;
+  height: 0.425em;
   overflow: visible;
   transform: translate(-50%, -50%);
 }
