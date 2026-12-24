@@ -521,6 +521,8 @@ test('a file found again from its row, far down, keeps the focus there', async (
 
 test('with a large zoom the panel scrolls instead of the list, and the rows still follow', async () => {
   await app.fill('input[type=search]', 'som')
+  // The list follows the search a moment later, and more so on a busy computer
+  await app.waitForText(`${COUNT - 1} de ${COUNT} sons`)
   await app.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 480, deviceScaleFactor: 1, mobile: false })
   await settle()
   for (const part of [0.5, 1, 0.2]) {
@@ -537,6 +539,8 @@ test('with a large zoom the panel scrolls instead of the list, and the rows stil
   await run((label) => document.querySelector(`.library-list [aria-label="${label}"]`)?.focus(), await run(() =>
     document.elementFromPoint(320, 200).closest('[data-sound]').querySelector('[data-control=edit]').getAttribute('aria-label')))
   const top = () => run(() => document.activeElement.closest('[data-sound]').getBoundingClientRect().top + document.querySelector('.module-panel').scrollTop)
+  const label = () => run(() => document.activeElement.getAttribute('aria-label'))
+  const left = await label()
   const from = await top()
   await key('PageDown')
   await settle()
@@ -547,7 +551,7 @@ test('with a large zoom the panel scrolls instead of the list, and the rows stil
     const row = document.activeElement.closest('[data-sound]').getBoundingClientRect()
     return { height: panel.height, isInView: row.top >= panel.top - 1 && row.bottom <= panel.bottom + 1 }
   })
-  assert.ok(page > 0 && page < height, `${page} px of ${height} px`)
+  assert.ok(page > 0 && page < height, `${page} px of ${height} px, from ${left} to ${await label()}`)
   assert.equal(isInView, true)
   assert.deepEqual(app.problems, [])
 })
