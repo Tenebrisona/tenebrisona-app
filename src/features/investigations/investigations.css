@@ -71,7 +71,7 @@
 
 /* Vence o tamanho de h3 do painel */
 .inv-row .inv-info h3 {
-  font-size: 1.25rem;
+  font-size: var(--text-l);
   transition: color var(--time-fast) ease-out;
 }
 
