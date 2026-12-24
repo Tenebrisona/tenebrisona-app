@@ -41,5 +41,8 @@ export const system = {
   dbError: 'Error',
   dbUnreadable: 'The file where the app keeps everything is damaged or in use by another program. It was not changed. Close the other programs and try again. If that does not work, close Tenebrisona, open the folder of the file and put in its place a copy ending in ".bak", with the same name. Without a copy, rename the file to start from scratch.',
   dbBackupFailed: 'The file needs to be updated, but the backup could not be made first. Nothing was changed. Free some disk space and try again.',
-  dbMigrationFailed: 'The update of the file failed halfway, and the app will not use it like that. Try again.'
+  dbMigrationFailed: 'The update of the file failed halfway, and the app will not use it like that. Try again.',
+  imageFilter: 'Image',
+  chooseCover: 'Choose the image of “{title}”',
+  badImage: 'The app cannot use this file. Choose a JPEG, PNG or WebP image of up to 10 MB.'
 } as const satisfies MessagesLike<typeof base>

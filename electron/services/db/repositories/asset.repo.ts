@@ -2,7 +2,7 @@ import { getDb } from '../connection.js'
 import { ASSET_SOUND_RANGES } from '../../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../../src/shared/asset-sound.js'
 import type { Asset, AssetCredit, CoverCredit } from '../../../../src/shared/types/investigation.types.js'
-import type { AssetUpdate } from '../../../../src/shared/types/ipc.js'
+import type { AssetCover, AssetUpdate } from '../../../../src/shared/types/ipc.js'
 
 type AssetRow = Omit<Asset, 'tags' | 'credit' | 'cover_credit'> & { tags: string; credit: string | null; cover_credit_json: string | null }
 
@@ -125,6 +125,25 @@ export const AssetRepo = {
     getDb()
       .prepare('INSERT OR REPLACE INTO asset_credits (asset_id, pack_name, license, source_url, author) VALUES (?, ?, ?, ?, ?)')
       .run(id, pack_name, license, source_url, author)
+  },
+
+  /** The sounds of the library whose cover nobody has looked for yet. */
+  getWithoutCover(): Pick<Asset, 'id' | 'file_path'>[] {
+    return getDb()
+      .prepare('SELECT id, file_path FROM assets WHERE cover_source IS NULL AND is_native_only = 0 AND missing_flag = 0 AND file_path IS NOT NULL ORDER BY id')
+      .all() as Pick<Asset, 'id' | 'file_path'>[]
+  },
+
+  /** False when nothing changed: the sound is gone or, with `onlyIfNew`, the Keeper has already decided its cover. */
+  setCover(id: number, { cover_file, cover_source, cover_credit }: AssetCover, { onlyIfNew = false } = {}): boolean {
+    const { changes } = getDb()
+      .prepare(`UPDATE assets SET cover_file = ?, cover_source = ?, cover_credit_json = ? WHERE id = ?${onlyIfNew ? ' AND cover_source IS NULL' : ''}`)
+      .run(cover_file, cover_source, cover_credit && JSON.stringify(cover_credit), id)
+    return changes > 0
+  },
+
+  isCoverUsed(file: string): boolean {
+    return getDb().prepare('SELECT 1 FROM assets WHERE cover_file = ? LIMIT 1').get(file) !== undefined
   },
 
   remove(id: number): void {
