@@ -1,54 +1,35 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { PiPackageFill } from 'react-icons/pi'
-import { NATIVE_SOUND_MODULES, NATIVE_SOUND_SLOTS } from '../../audio/native-sound-slots'
+import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
-import { NativeSounds } from '../../audio/NativeSounds'
-import type { NativeSoundId, NativeSoundUpdate } from '../../shared/native-sounds'
+import type { NativeSoundId } from '../../shared/native-sounds'
 import type { PackImportResult } from '../../shared/types/ipc'
 import { t } from '../../shared/i18n'
-import { useLocale } from '../../shared/i18n/use-locale'
-import { useAudioStore } from '../../state/audio.store'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
+import type { EffectsPageProps } from './file-actions'
 import PackSummaryModal from './PackSummaryModal'
-import ResetAllModal from './ResetAllModal'
+import ResetModal from './ResetModal'
 import SlotRow from './SlotRow'
-import { isDefault } from './labels'
+import { isDefault, NATIVE_TAB_MODULES, NATIVE_TAB_SLOTS } from './labels'
+import { useSlots } from './useSlots'
 import './native-sounds.css'
 
 /**
- * NativeSoundsPage — Efeitos Nativos: every sound that the app makes by itself. The
- * Keeper hears it, changes it or puts a file in its place, and the session follows.
+ * NativeSoundsPage — Efeitos Nativos: the sounds that the app makes for the Mythos Meter
+ * and for a pushed roll. The Keeper hears each one, changes it or puts a file in its place,
+ * and the session follows. The rows are also used by Efeitos Psicológicos.
  */
-export default function NativeSoundsPage({ status: statusPlace }: { status: HTMLElement | null }) {
-  const locale = useLocale()
-  const { configs, status, load, update, reset, importPack } = useNativeSoundsStore()
-  const assets = useAudioStore((s) => s.assets)
-  const problems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
-  const playing = useSyncExternalStore(NativeSoundPreview.subscribe, NativeSoundPreview.getPlaying)
+export default function NativeSoundsPage({ status: statusPlace, notice, fileActions }: EffectsPageProps) {
+  const { configs, status, load, reset, files, problems, playing, error, setError, change, listen } = useSlots()
+  const importPack = useNativeSoundsStore((s) => s.importPack)
   const [open, setOpen] = useState<NativeSoundId | null>(null)
-  const [error, setError] = useState<string | null>(null)
   const [isImporting, setIsImporting] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [pack, setPack] = useState<PackImportResult | null>(null)
 
   // A preview belongs to this page: it must not go on into the session
   useEffect(() => () => NativeSoundPreview.stop(), [])
-
-  const files = useMemo(() => {
-    const collator = new Intl.Collator(locale, { numeric: true, sensitivity: 'base' })
-    return assets.filter(({ file_path }) => file_path !== null).sort((a, b) => collator.compare(a.title, b.title) || a.id - b.id)
-  }, [assets, locale])
-
-  const change = useCallback(async (id: NativeSoundId, data: NativeSoundUpdate) => {
-    try {
-      await update(id, data)
-      setError(null)
-    } catch (cause) {
-      console.error('[NativeSounds]', cause)
-      setError(t('nativeSounds.saveFailed'))
-    }
-  }, [update])
 
   const restore = useCallback(async (id: NativeSoundId) => {
     try {
@@ -58,12 +39,7 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
       console.error('[NativeSounds]', cause)
       setError(t('nativeSounds.resetOneFailed'))
     }
-  }, [reset])
-
-  const listen = useCallback((id: NativeSoundId) => {
-    if (NativeSoundPreview.getPlaying() === id) NativeSoundPreview.stop()
-    else void NativeSoundPreview.play(id)
-  }, [])
+  }, [reset, setError])
 
   const bringPack = async () => {
     setIsImporting(true)
@@ -78,14 +54,15 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
     }
   }
 
-  const changed = configs.filter((config) => !isDefault(config)).length
+  const total = NATIVE_TAB_SLOTS.length
+  const changed = configs.filter((config) => NATIVE_TAB_SLOTS.includes(config.slot_id) && !isDefault(config)).length
   const canImport = !isImporting && status === 'ready'
   const canReset = changed > 0 && status === 'ready'
 
   return (
     <div className="native-sounds">
       {statusPlace && createPortal(
-        <p className="hint numeric" role="status">{changed === 0 ? t('nativeSounds.allDefault') : t('nativeSounds.changed', { changed, total: configs.length })}</p>,
+        <p className="hint numeric" role="status">{changed === 0 ? t('nativeSounds.allDefault') : t('nativeSounds.changed', { changed, total })}</p>,
         statusPlace
       )}
       <div className="native-tools">
@@ -100,6 +77,7 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
         </button>
       </div>
 
+      {notice}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {status === 'error' && (
         <div className="message is-error native-failed" role="alert">
@@ -109,19 +87,20 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
       )}
 
       <div className="native-list">
-        {NATIVE_SOUND_MODULES.map((module) => (
+        {NATIVE_TAB_MODULES.map((module) => (
           <section key={module} aria-labelledby={`native-${module}`}>
             <h3 id={`native-${module}`}>{t(`nativeSounds.module.${module}`)}</h3>
             <ul>
-              {NATIVE_SOUND_SLOTS.map((slot, i) => slot.module === module && (
+              {configs.map((config) => slotOf(config.slot_id).module === module && (
                 <SlotRow
-                  key={slot.id}
-                  slot={slot}
-                  config={configs[i]}
+                  key={config.slot_id}
+                  slot={slotOf(config.slot_id)}
+                  config={config}
                   files={files}
-                  problem={problems.get(slot.id) ?? null}
-                  isPlaying={playing === slot.id}
-                  isOpen={open === slot.id}
+                  fileActions={fileActions}
+                  problem={problems.get(config.slot_id) ?? null}
+                  isPlaying={playing === config.slot_id}
+                  isOpen={open === config.slot_id}
                   isLocked={status !== 'ready'}
                   onListen={listen}
                   onToggle={setOpen}
@@ -135,7 +114,11 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
       </div>
 
       {pack && <PackSummaryModal result={pack} problems={problems} onClose={() => setPack(null)} />}
-      {isResetting && <ResetAllModal count={configs.length} onConfirm={() => reset('all')} onClose={() => setIsResetting(false)} />}
+      {isResetting && (
+        <ResetModal title={t('nativeSounds.resetAllTitle')} action={t('nativeSounds.resetAll')} onConfirm={() => reset(NATIVE_TAB_SLOTS)} onClose={() => setIsResetting(false)}>
+          <p>{t('nativeSounds.resetAllBody', { count: total })}</p>
+        </ResetModal>
+      )}
     </div>
   )
 }

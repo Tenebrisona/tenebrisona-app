@@ -1,5 +1,6 @@
 import { memo } from 'react'
-import { PiCaretDownBold, PiPlayFill, PiStopFill, PiWarningFill } from 'react-icons/pi'
+import type { ReactNode } from 'react'
+import { PiCaretDownBold, PiPlayFill, PiStopFill } from 'react-icons/pi'
 import type { FileProblem } from '../../audio/NativeSounds'
 import type { NativeSoundSlot } from '../../audio/native-sound-slots'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../../shared/native-sounds'
@@ -7,14 +8,17 @@ import type { Asset } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
+import type { FileActions } from './file-actions'
+import FileProblemNote from './FileProblemNote'
 import SlotDetails from './SlotDetails'
 import { problemText } from './labels'
 
 export type SlotRowProps = {
   slot: NativeSoundSlot
   config: NativeSoundConfig
-  /** The library, by title. */
+  /** What the slot can use, by title. */
   files: Asset[]
+  fileActions: FileActions
   problem: FileProblem | null
   isPlaying: boolean
   isOpen: boolean
@@ -23,12 +27,19 @@ export type SlotRowProps = {
   onListen: (id: NativeSoundId) => void
   onToggle: (id: NativeSoundId | null) => void
   onChange: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
-  onReset: (id: NativeSoundId) => Promise<void>
+  /** Left out when the row belongs to something that resets everything at once. */
+  onReset?: (id: NativeSoundId) => Promise<void>
+  /** In place of the source of the sound, when something else plays instead of it. */
+  summary?: ReactNode
+  /** Something else here is not in its default. */
+  isChanged?: boolean
+  /** More settings, before the ones of the slot. */
+  children?: ReactNode
 }
 
 /** One line with what is used the most. The rest opens under it. */
 export default memo(function SlotRow(props: SlotRowProps) {
-  const { slot: { id, name, maxVolume }, config, files, problem, isPlaying, isOpen, isLocked, onListen, onToggle, onChange } = props
+  const { slot: { id, name, maxVolume }, config, files, fileActions, problem, isPlaying, isOpen, isLocked, summary, onListen, onToggle, onChange } = props
   useLocale()
   const file = config.mode === 'custom' ? files.find((asset) => asset.id === config.custom_asset_id) : undefined
 
@@ -48,7 +59,7 @@ export default memo(function SlotRow(props: SlotRowProps) {
           <span>{name}</span>
           <span className="hint">
             {!config.enabled && t('nativeSounds.offPrefix')}
-            {problem ? t('nativeSounds.appInstead') : file ? t('nativeSounds.usingFile', { title: file.title }) : t('nativeSounds.appSound')}
+            {summary ?? (problem ? t('nativeSounds.appInstead') : file ? t('nativeSounds.usingFile', { title: file.title }) : t('nativeSounds.appSound'))}
           </span>
         </p>
         <VolumeSlider
@@ -80,10 +91,7 @@ export default memo(function SlotRow(props: SlotRowProps) {
         </button>
       </div>
       {problem && (
-        <p className="message is-warning native-problem" role="status">
-          <PiWarningFill aria-hidden="true" />
-          <span>{problemText(id, problem)}</span>
-        </p>
+        <FileProblemNote problem={problem} text={problemText(id, problem)} asset={file} fileActions={fileActions} />
       )}
       {isOpen && <SlotDetails {...props} file={file} />}
     </li>

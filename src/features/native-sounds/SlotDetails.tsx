@@ -1,20 +1,23 @@
 import { useEffect, useRef, useState } from 'react'
-import { PiFolderOpenFill } from 'react-icons/pi'
-import type { NativeSoundParam } from '../../shared/native-sounds'
+import { PiFolderOpenFill, PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
 import type { Asset } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import Credit from './Credit'
+import FileOptions from './FileOptions'
+import ParamSlider from './ParamSlider'
 import type { SlotRowProps } from './SlotRow'
+import { isLastUse } from './file-actions'
 import { ACCEPT, importFile, ImportError } from './import-file'
 import { isDefault, paramText } from './labels'
+import { revealRow } from './reveal'
 
 type SlotDetailsProps = SlotRowProps & {
   /** The one in use. */
   file: Asset | undefined
 }
 
-export default function SlotDetails({ slot, config, files, file, isLocked, onChange, onReset }: SlotDetailsProps) {
+export default function SlotDetails({ slot, config, files, file, fileActions, isLocked, isChanged = false, children, onChange, onReset }: SlotDetailsProps) {
   useLocale()
   const { id, name, params } = slot
   /** The Keeper asked for a file, and still has to say which. */
@@ -22,10 +25,9 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
   const [importing, setImporting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const panel = useRef<HTMLDivElement>(null)
+  const appSoundButton = useRef<HTMLButtonElement>(null)
   // Under the last visible row, it would open out of sight
-  useEffect(() => {
-    void panel.current?.scrollIntoView({ block: 'nearest' })
-  }, [])
+  useEffect(() => revealRow(panel.current), [])
   const isCustom = config.mode === 'custom' || isChoosing
   const shown = config.mode === 'custom' ? params.filter(({ worksWithFile }) => worksWithFile) : params
   // The last file stays saved, so that the two can be compared
@@ -41,7 +43,7 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
     setImporting(true)
     setError(null)
     try {
-      await choose(await importFile(id, chosen))
+      await choose(await importFile(slot.isLoop ? 'ambience' : 'sfx', chosen))
     } catch (cause) {
       if (!(cause instanceof ImportError)) console.error('[NativeSounds]', cause)
       setError(cause instanceof ImportError ? cause.message : t('nativeSounds.importFailed'))
@@ -50,13 +52,23 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
     }
   }
 
+  const letGo = (asset: Asset) => {
+    const focus = () => appSoundButton.current?.focus()
+    if (isLastUse(asset)) fileActions.onRemove(asset, focus)
+    else void onChange(id, { mode: 'synthetic', custom_asset_id: null }).then(focus)
+  }
+
+  const canReset = !isLocked && (isChanged || !isDefault(config))
+
   return (
     <div ref={panel} className="native-details" id={`native-details-${id}`} role="group" aria-label={t('nativeSounds.settingsOf', { name })}>
       <p className="hint">{t(`nativeSounds.description.${id}`)}</p>
+      {children}
 
       <div className="native-source">
         <div className="segments" role="group" aria-label={t('nativeSounds.sourceOf', { name })}>
           <button
+            ref={appSoundButton}
             type="button"
             aria-pressed={!isCustom}
             disabled={isLocked}
@@ -89,10 +101,8 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
               disabled={isLocked || importing}
               onChange={(e) => void choose(Number(e.target.value))}
             >
-              {config.mode !== 'custom' && <option value="" disabled>{files.length > 0 ? t('nativeSounds.chooseFromLibrary') : t('nativeSounds.libraryEmpty')}</option>}
-              {files.map((asset) => (
-                <option key={asset.id} value={asset.id}>{asset.missing_flag === 1 ? t('nativeSounds.notFoundSuffix', { title: asset.title }) : asset.title}</option>
-              ))}
+              {config.mode !== 'custom' && <option value="" disabled>{files.length > 0 ? t('nativeSounds.chooseFile') : t('nativeSounds.noFiles')}</option>}
+              <FileOptions files={files} />
             </select>
             <label className={`library-file ${importing ? 'is-busy' : ''}`}>
               <PiFolderOpenFill aria-hidden="true" />
@@ -114,6 +124,16 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
           </>
         )}
       </div>
+      {file && (
+        <div className="native-file-actions">
+          <button type="button" className="is-quiet" aria-label={t('library.editOf', { title: file.title })} onClick={() => fileActions.onEdit(file)}>
+            <PiPencilSimpleFill aria-hidden="true" />{t('library.edit')}
+          </button>
+          <button type="button" className="is-quiet is-danger" aria-label={t('library.removeOf', { title: file.title })} aria-disabled={isLocked} onClick={() => !isLocked && letGo(file)}>
+            <PiTrashFill aria-hidden="true" />{t('library.remove')}
+          </button>
+        </div>
+      )}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {file?.credit && <Credit credit={file.credit} />}
 
@@ -122,8 +142,12 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
           {shown.map((param) => (
             <ParamSlider
               key={param.id}
-              param={param}
+              label={t(`nativeSounds.param.${param.labelKey}`)}
+              min={param.min}
+              max={param.max}
+              step={param.step}
               value={config.dsp_params[param.id]}
+              text={paramText(param, config.dsp_params[param.id])}
               isLocked={isLocked}
               onChange={(value) => void onChange(id, { dsp_params: { [param.id]: value } })}
             />
@@ -134,46 +158,14 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
         <p className="hint">{t('nativeSounds.onlyAppSound')}</p>
       )}
 
-      <div className="actions">
-        {/* Not disabled: the focus would be lost on the button that was just pressed */}
-        <button
-          type="button"
-          aria-disabled={isLocked || isDefault(config)}
-          onClick={() => !isLocked && !isDefault(config) && void onReset(id).then(() => setIsChoosing(false))}
-        >
-          {t('nativeSounds.reset')}
-        </button>
-      </div>
+      {onReset && (
+        <div className="actions">
+          {/* Not disabled: the focus would be lost on the button that was just pressed */}
+          <button type="button" aria-disabled={!canReset} onClick={() => canReset && void onReset(id).then(() => setIsChoosing(false))}>
+            {t('nativeSounds.reset')}
+          </button>
+        </div>
+      )}
     </div>
-  )
-}
-
-type ParamSliderProps = {
-  param: NativeSoundParam
-  value: number
-  isLocked: boolean
-  onChange: (value: number) => void
-}
-
-function ParamSlider({ param, value, isLocked, onChange }: ParamSliderProps) {
-  useLocale()
-  const text = paramText(param, value)
-  const label = t(`nativeSounds.param.${param.labelKey}`)
-  return (
-    <label className="native-param">
-      <span>{label}</span>
-      <output className="numeric" aria-hidden="true">{text}</output>
-      <input
-        type="range"
-        min={param.min}
-        max={param.max}
-        step={param.step}
-        value={value}
-        disabled={isLocked}
-        aria-label={label}
-        aria-valuetext={text}
-        onChange={(e) => onChange(Number(e.target.value))}
-      />
-    </label>
   )
 }
