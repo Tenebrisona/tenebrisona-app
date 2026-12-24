@@ -42,8 +42,8 @@ import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/m
 import {
   GiEvilBook,
   GiGearHammer,
-  GiMagicPortal,
-  GiMagnifyingGlass
+  GiMagnifyingGlass,
+  GiPortal
 } from 'react-icons/gi';
 import { PiStopFill } from 'react-icons/pi';
 import './App.css';
@@ -270,7 +270,7 @@ function App() {
     {
       id: 'quit',
       aura: MOODS.quit,
-      icon: <GiMagicPortal />,
+      icon: <GiPortal />,
       iconEffect: 'vortex',
       label: t('home.quit'),
       isHomeOnly: true,
