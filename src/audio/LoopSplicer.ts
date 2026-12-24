@@ -20,7 +20,7 @@ export interface PassOptions {
   tolerance: number
   /** What comes before the pass and is not heard: after a seek, a decoder needs some frames to be right. */
   preroll: number
-  /** Starts at the start of the loop, and not in the middle of it. */
+  /** Starts where the loop repeats from, and not in its introduction or in the middle of it. */
   fromStart: boolean
   /** Ends where the file ends, and not at a cut. */
   toFileEnd: boolean

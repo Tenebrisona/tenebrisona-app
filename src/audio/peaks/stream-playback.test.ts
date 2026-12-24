@@ -9,7 +9,7 @@ const RATE = 8000
 type Handlers = Parameters<FileScan['play']>[3]
 
 /** A file whose pieces of half a second come when they are asked for. `sampleAt` gives the sound. */
-async function start({ from = 0, end = 2, loop = true, speed = 1, sampleAt = (time: number) => time / 100 } = {}) {
+async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, sampleAt = (time: number) => time / 100 } = {}) {
   const audio = await loadAudio()
   const { playStream } = await import('./stream-playback')
   const passes: number[] = []
@@ -38,7 +38,7 @@ async function start({ from = 0, end = 2, loop = true, speed = 1, sampleAt = (ti
     }
   } as unknown as FileScan
   const callbacks = { onStart: vi.fn(), onEndsAt: vi.fn<(time: number) => void>(), onEnded: vi.fn(), onError: vi.fn() }
-  const stream = playStream(scan, { from, start: 0, end, loop, speed }, audio.ctx.destination as unknown as AudioNode, callbacks)
+  const stream = playStream(scan, { from, repeat, end, loop, speed }, audio.ctx.destination as unknown as AudioNode, callbacks)
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds * 20; i++) {
       await Promise.resolve()
@@ -60,6 +60,18 @@ it('starts the next pass right after the last sample, and turns only the jump in
   expect(first.samples[0]).toBeCloseTo(last.samples.at(-1)!, 4)
   expect(first.samples[40]).toBeCloseTo(40 / RATE / 100, 6)
   expect(last.samples.at(-1)).toBeCloseTo(2 / 100, 4)
+})
+
+it('plays the introduction once, and joins the end to where it ends', async () => {
+  const { stream, passes, wait, pieces } = await start({ repeat: 1.5, end: 3 })
+  await wait(5)
+  expect(passes.slice(0, 4)).toEqual([0, 1.5, 1.5, 1.5])
+  const [last, again] = pieces().slice(5, 7)
+  expect(again.at).toBeCloseTo(last.at + 0.5, 9)
+  expect(again.samples[0]).toBeCloseTo(last.samples.at(-1)!, 4)
+  expect(again.samples[100]).toBeCloseTo((1.5 + 100 / RATE) / 100, 6)
+  expect(stream.position()).toBeGreaterThan(1.5)
+  expect(stream.position()).toBeLessThan(3)
 })
 
 it('leaves the attack of a drum as it is', async () => {

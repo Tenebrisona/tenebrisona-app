@@ -144,6 +144,34 @@ describe('cut loops', () => {
     expect(library.open.size).toBe(0)
   })
 
+  it('plays the introduction once, and repeats the rest from memory', async () => {
+    await player.startLoop({ ...cut(asset(1, 'music'), 2000, 10_000), intro_end_ms: 5000 })
+    const [source] = buffers()
+    expect(source).toMatchObject({ loop: true, loopStart: 3, loopEnd: 8 })
+    expect(source.buffer!.duration).toBe(8)
+  })
+
+  it('leaves the introduction out of a track of a playlist', async () => {
+    await player.playTrack({ ...cut(asset(1, 'music'), 2000, 10_000), intro_end_ms: 5000 }, () => {})
+    expect(buffers()[0]).toMatchObject({ loop: false, loopStart: 0 })
+  })
+
+  it('goes on from where it is when only the introduction changes', async () => {
+    const music = cut(asset(1, 'music'), 2000, 10_000)
+    await player.startLoop({ ...music, intro_end_ms: 5000 })
+    audio.advance(12) // the first pass, and 4 of the 5 s after the introduction
+    const starts = vi.spyOn(FakeBufferSource.prototype, 'start')
+    player.applyTrim({ ...music, intro_end_ms: 4000 })
+    await settle()
+    expect(starts.mock.calls).toEqual([[0, expect.closeTo(7, 5)]])
+    wait()
+    expect(buffers()).toHaveLength(1)
+    expect(buffers()[0]).toMatchObject({ loopStart: 2 })
+    player.applyTrim({ ...music, start_ms: 1000, intro_end_ms: 4000 })
+    await settle()
+    expect(starts.mock.lastCall).toEqual([0, 0])
+  })
+
   it('crossfades into a new cut, and the old one goes on until the new one is ready', async () => {
     const music = asset(1, 'music')
     await player.startLoop(music)

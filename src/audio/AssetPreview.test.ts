@@ -4,7 +4,7 @@ import type { Asset } from '../shared/types/investigation.types'
 import { NEW_ASSET } from '../shared/testing/new-asset'
 
 /** A long file whose pieces are read by the test. */
-const stream = vi.hoisted(() => ({ callbacks: null as { onStart: () => void; onError: () => void } | null }))
+const stream = vi.hoisted(() => ({ callbacks: null as { onStart: () => void; onError: () => void } | null, range: null as object | null }))
 vi.mock('./peaks/FileScan', () => ({
   FileScan: class {
     duration = 700
@@ -14,8 +14,8 @@ vi.mock('./peaks/FileScan', () => ({
   }
 }))
 vi.mock('./peaks/stream-playback', () => ({
-  playStream: (_scan: unknown, _range: unknown, _destination: unknown, callbacks: NonNullable<typeof stream.callbacks>) => {
-    stream.callbacks = callbacks
+  playStream: (_scan: unknown, range: object, _destination: unknown, callbacks: NonNullable<typeof stream.callbacks>) => {
+    Object.assign(stream, { callbacks, range })
     return { position: () => 5, stop: () => {} }
   }
 }))
@@ -86,4 +86,25 @@ it('does not start a stream again after it is stopped', async () => {
   AssetPreview.stop()
   await vi.advanceTimersByTimeAsync(500)
   expect(stream.callbacks).toBe(callbacks)
+})
+
+it('goes on from where it is with another introduction, and ignores it in a sound that plays once', async () => {
+  const { AssetPreview, playing, callbacks } = await play()
+  callbacks.onStart()
+  await playing
+  expect(stream.range).toMatchObject({ from: 0, repeat: 0 })
+  AssetPreview.update({ ...LONG, intro_end_ms: 30_000 })
+  await vi.advanceTimersByTimeAsync(200)
+  expect(stream.range).toMatchObject({ from: 5, repeat: 30, end: 700, loop: true })
+  AssetPreview.stop()
+  void AssetPreview.play({ ...LONG, type: 'sfx', intro_end_ms: 30_000 })
+  await vi.waitFor(() => expect(stream.range).toMatchObject({ from: 0, repeat: 0, loop: false }))
+})
+
+it('goes back to the end of the introduction when the seam is heard', async () => {
+  await loadAudio()
+  const { AssetPreview } = await import('./AssetPreview')
+  await AssetPreview.open(LONG, () => {})
+  void AssetPreview.play({ ...LONG, end_ms: 600_000, intro_end_ms: 30_000 }, 598)
+  await vi.waitFor(() => expect(stream.range).toMatchObject({ from: 598, repeat: 30, end: 600 }))
 })

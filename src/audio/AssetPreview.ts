@@ -12,7 +12,7 @@ import type { Asset } from '../shared/types/investigation.types'
 const PEAK_COUNT = 600
 const FADE_IN = 0.005
 const STOP_FADE = 0.03
-/** A stream starts again at another speed once the slider rests this long. */
+/** What cannot change while it plays starts again once the slider rests this long. */
 const RESTART_DELAY_MS = 150
 /** The browser and our own reading may disagree this much about the duration. */
 const DURATION_TOLERANCE = 1
@@ -35,6 +35,8 @@ type Opened =
 interface Playback {
   /** The draft as it is heard. */
   asset: Asset
+  /** The draft as it was when this started. */
+  started: Asset
   draw: Draw
   abort: AbortController
   volume: GainNode
@@ -130,7 +132,7 @@ class AssetPreviewClass {
     await this.launch(asset, draw, { from, fadeIn: from === undefined ? asset.fade_in_ms / 1000 : 0, replaces: null })
   }
 
-  /** Changes the sound of the draft while it plays. Another cut or type needs another `play`. */
+  /** Changes the sound or the introduction of the draft while it plays. Another cut or type needs another `play`. */
   update(asset: Asset): void {
     const { playback } = this
     if (!playback) return
@@ -141,17 +143,16 @@ class AssetPreviewClass {
     rampTo(playback.volume.gain, volumeOf(asset, playback.draw), STOP_FADE)
     clearTimeout(this.restarting)
     const speed = speedOf(asset, playback.draw)
-    if (speed !== playback.speed) {
-      if (playback.read.setSpeed) {
-        playback.speed = speed
-        playback.read.setSpeed(speed)
-      } else {
-        this.restarting = setTimeout(() => {
-          if (this.playback !== playback) return
-          this.launch(playback.asset, playback.draw, { from: playback.read?.(), fadeIn: 0, replaces: playback })
-            .catch((error: unknown) => console.error('[AssetPreview]', error))
-        }, RESTART_DELAY_MS)
-      }
+    if (speed !== playback.speed && playback.read.setSpeed) {
+      playback.speed = speed
+      playback.read.setSpeed(speed)
+    }
+    if (speed !== playback.speed || needsRestart(playback.started, asset)) {
+      this.restarting = setTimeout(() => {
+        if (this.playback !== playback) return
+        this.launch(playback.asset, playback.draw, { from: playback.read?.(), fadeIn: 0, replaces: playback })
+          .catch((error: unknown) => console.error('[AssetPreview]', error))
+      }, RESTART_DELAY_MS)
     }
     scheduleFades(playback)
   }
@@ -170,7 +171,7 @@ class AssetPreviewClass {
     const chain = new AssetChain(volume, fade, placed(asset, draw))
     fade.connect(busFor(asset.type))
     const playback: Playback = {
-      asset, draw, abort, volume, chain, fade, speed: speedOf(asset, draw),
+      asset, started: asset, draw, abort, volume, chain, fade, speed: speedOf(asset, draw),
       read: null, startedAt: 0, endsAt: Infinity, fadeIn, replaces
     }
     this.playback = playback
@@ -265,6 +266,8 @@ class AssetPreviewClass {
     return startSource(asset, volume, { ...options, buffer: opened?.kind === 'memory' ? opened.buffer : null })
   }
 }
+
+const needsRestart = (started: Asset, asset: Asset) => isLooped(asset.type) && started.intro_end_ms !== asset.intro_end_ms
 
 function scheduleFades({ chain, asset, startedAt, endsAt, fadeIn }: Playback): void {
   chain.setFades({ start: startedAt, end: endsAt, fadeIn, fadeOut: asset.fade_out_ms / 1000 })

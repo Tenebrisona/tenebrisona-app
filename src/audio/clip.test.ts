@@ -72,6 +72,21 @@ describe('cutLoop', () => {
     expect(Math.min(...clip.subarray(10, 40).map(Math.abs))).toBeGreaterThan(0.5)
   })
 
+  it('leads into the end of the introduction, and leaves the way from it to the loop as it is', () => {
+    const clip = cutLoop(ramp(200), 40, 160, 10, 80)
+    expect(clip).toHaveLength(120)
+    expect([...clip.subarray(0, 110)]).toEqual([...ramp(200).subarray(40, 150)])
+    // After the last sample comes the one at 80
+    expect(clip[119]).toBe(79)
+  })
+
+  it('turns the jump to the end of the introduction into a slope when they cannot be blended', () => {
+    const wave = Float32Array.from({ length: 200 }, (_, i) => (i < 100 ? 1 : -1) * (0.5 + 0.1 * Math.sin(i)))
+    const clip = cutLoop(wave, 0, 200, 20, 50)
+    expect(clip[199]).toBeCloseTo(clip[50], 5)
+    expect([...clip.subarray(0, 180)]).toEqual([...wave.subarray(0, 180)])
+  })
+
   it('bounds the blend by the clip length', () => {
     const clip = cutLoop(ramp(100), 50, 54, 10)
     expect(clip).toHaveLength(4)
