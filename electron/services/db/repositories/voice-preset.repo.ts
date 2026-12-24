@@ -1,5 +1,5 @@
 import { getDb } from '../connection.js'
-import { VOICE_PARAM_IDS } from '../../../../src/shared/voice-presets.js'
+import { VOICE_PARAM_IDS, VOICE_TEXT_IDS } from '../../../../src/shared/voice-presets.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../../../../src/shared/voice-presets.js'
 
 type PresetRow = Omit<CustomVoicePreset, 'quick_knobs'> & { quick_knobs: string }
@@ -14,7 +14,7 @@ function toPreset(row: PresetRow): CustomVoicePreset {
 }
 
 /** Column names come from this list, never from the caller. */
-const COLUMNS = ['name', 'quick_knobs', ...VOICE_PARAM_IDS] as const
+const COLUMNS = ['name', 'quick_knobs', ...VOICE_TEXT_IDS, ...VOICE_PARAM_IDS] as const
 const valuesOf = (data: CustomVoiceData) =>
   COLUMNS.map((column) => (column === 'quick_knobs' ? JSON.stringify(data.quick_knobs) : data[column]))
 
@@ -26,6 +26,9 @@ function getById(id: number): CustomVoicePreset {
 
 /** Only the voices that the Keeper created: the native ones are in src/audio/voice-presets.ts. */
 export const VoicePresetRepo = {
+  /** Throws when it does not exist. */
+  get: getById,
+
   /** Oldest first. */
   getAll(): CustomVoicePreset[] {
     return (getDb().prepare('SELECT * FROM voice_presets ORDER BY id ASC').all() as PresetRow[]).map(toPreset)

@@ -1,8 +1,8 @@
 import { ipcMain } from 'electron'
 import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
-import { QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../../../src/shared/voice-presets.js'
+import { NO_VOICE_TEXTS, QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES, VOICE_TEXT_IDS, VOICE_TEXTS } from '../../../src/shared/voice-presets.js'
 import type { CustomVoiceData, VoiceParamId } from '../../../src/shared/voice-presets.js'
-import { asId, asNumber, asOneOf, asRecord, asText } from './validate.js'
+import { asId, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 function asQuickKnobs(value: unknown): VoiceParamId[] {
   const { min, max } = QUICK_KNOBS
@@ -18,6 +18,9 @@ function parseVoice(value: unknown, wants: (field: unknown) => boolean): Partial
   const voice: Partial<CustomVoiceData> = {}
   if (wants(data.name)) voice.name = asText(data.name, 'name', VOICE_NAME_MAX_LENGTH)
   if (wants(data.quick_knobs)) voice.quick_knobs = asQuickKnobs(data.quick_knobs)
+  for (const id of VOICE_TEXT_IDS) {
+    if (wants(data[id])) voice[id] = asOptionalText(data[id], id, VOICE_TEXTS[id])
+  }
   for (const id of VOICE_PARAM_IDS) {
     if (wants(data[id])) voice[id] = asNumber(data[id], id, VOICE_PARAM_RANGES[id].min, VOICE_PARAM_RANGES[id].max)
   }
@@ -28,7 +31,7 @@ export function registerVoicePresetHandlers(): void {
   ipcMain.handle('voicePreset:getAll', () => VoicePresetRepo.getAll())
 
   ipcMain.handle('voicePreset:create', (_event, value: unknown) => {
-    return VoicePresetRepo.create(parseVoice(value, () => true) as CustomVoiceData)
+    return VoicePresetRepo.create(parseVoice({ ...NO_VOICE_TEXTS, ...asRecord(value, 'voice preset') }, () => true) as CustomVoiceData)
   })
 
   ipcMain.handle('voicePreset:update', (_event, id: unknown, value: unknown) => {
