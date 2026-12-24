@@ -1,9 +1,12 @@
 import { create } from 'zustand'
-import { assertEffectLength, EffectTooLongError } from '../../audio/effect-limit'
+import { MAX_DECODED_SECONDS } from '../../audio/AssetSource'
+import { EffectTooLongError, readDuration } from '../../audio/effect-limit'
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
-import type { Asset, AssetType } from '../../shared/types/investigation.types'
+import type { Asset } from '../../shared/types/investigation.types'
 import { useAudioStore } from '../../state/audio.store'
 import { useAnalysisStore } from './analysis.store'
+import { isShortOnly } from './import-type'
+import type { ImportType } from './import-type'
 import { isEffect } from './sounds'
 
 export interface ImportReport {
@@ -20,76 +23,136 @@ export interface ImportReport {
 interface ImportStore {
   progress: { current: number; total: number } | null
   report: ImportReport
+  link: 'idle' | 'downloading' | 'missing_tool' | 'failed'
   /** One file at a time. It goes on when the library closes, and the report waits for the Keeper. */
-  importFiles: (files: File[], type: AssetType) => Promise<void>
+  importFiles: (files: File[], type: ImportType) => Promise<void>
+  /** Downloads, and then imports as any other file. False when nothing was downloaded. */
+  importLink: (uri: string, type: ImportType) => Promise<boolean>
   dismiss: (part: keyof ImportReport) => void
+}
+
+/** A file to import, wherever it came from. */
+interface Source {
+  /** With its extension, for the messages. */
+  name: string
+  title: string
+  path: () => string
+  /** In milliseconds. Rejects when nobody can tell. */
+  measure: () => Promise<number>
 }
 
 const empty = (): ImportReport => ({ added: [], repeated: [], tooLong: [], unsupported: [], failed: [] })
 
 const isSupported = (name: string) => (/\.[^.]+$/.exec(name)?.[0].toLowerCase() ?? '') in AUDIO_MIME_TYPES
 
-async function assertFileFits(file: File): Promise<void> {
+async function measureFile(file: File): Promise<number> {
   const url = URL.createObjectURL(file)
   try {
-    await assertEffectLength(url)
+    return Math.round((await readDuration(url)) * 1000)
   } finally {
     URL.revokeObjectURL(url)
   }
 }
 
-export const useImportStore = create<ImportStore>((set, get) => ({
-  progress: null,
-  report: empty(),
+const sourceOf = (file: File): Source =>
+  ({ name: file.name, title: file.name.replace(/\.[^.]+$/, ''), path: () => window.api.getPathForFile(file), measure: () => measureFile(file) })
 
-  importFiles: async (files, type) => {
-    if (get().progress || files.length === 0) return
+async function importOne({ title, path, measure }: Source, type: ImportType): Promise<{ part: 'added' | 'repeated'; asset: Asset }> {
+  const duration_ms = await measure().catch((cause: unknown) => {
+    // Without it the app cannot tell that the file fits in the memory
+    if (isShortOnly(type)) throw cause
+    return null
+  })
+  if (isShortOnly(type) && duration_ms! > MAX_DECODED_SECONDS * 1000) throw new EffectTooLongError()
+  const { asset, isNew } = await window.api.importAsset({ title, type, duration_ms, file_path: path() })
+  const { assets, addAsset, updateAsset } = useAudioStore.getState()
+  // What the file says of itself, or the Keeper wrote, is better than a guess
+  const analyze = () => {
+    if (!isEffect(asset.type) && asset.bpm === null && asset.key === null) useAnalysisStore.getState().enqueue(asset.id)
+  }
+  if (isNew) {
+    addAsset(asset)
+    analyze()
+    return { part: 'added', asset }
+  }
+  const wasNativeOnly = assets.some(({ id, is_native_only }) => id === asset.id && is_native_only === 1)
+  // Importing a missing sound again from where it was brings it back
+  const { file_path, file_size, missing_flag, is_native_only } = asset
+  updateAsset(asset.id, { file_path, file_size, missing_flag, is_native_only, ...(wasNativeOnly && { type: asset.type }) })
+  if (!wasNativeOnly) return { part: 'repeated', asset }
+  analyze()
+  return { part: 'added', asset }
+}
+
+export const useImportStore = create<ImportStore>((set, get) => {
+  const importAll = async (sources: Source[], type: ImportType) => {
     const report = empty()
-    for (const [index, file] of files.entries()) {
-      set({ progress: { current: index + 1, total: files.length }, report: empty() })
-      if (!isSupported(file.name)) {
-        report.unsupported.push(file.name)
+    for (const [index, source] of sources.entries()) {
+      set({ progress: { current: index + 1, total: sources.length }, report: empty() })
+      if (!isSupported(source.name)) {
+        report.unsupported.push(source.name)
         continue
       }
       try {
-        if (isEffect(type)) await assertFileFits(file)
-        const { asset, isNew } = await window.api.importAsset({
-          title: file.name.replace(/\.[^.]+$/, ''),
-          type,
-          file_path: window.api.getPathForFile(file)
-        })
-        const { assets, addAsset, updateAsset } = useAudioStore.getState()
-        if (isNew) {
-          report.added.push(asset)
-          addAsset(asset)
-          if (!isEffect(asset.type)) useAnalysisStore.getState().enqueue(asset.id)
-          continue
-        }
-        const wasNativeOnly = assets.some(({ id, is_native_only }) => id === asset.id && is_native_only === 1)
-        // Importing a missing sound again from where it was brings it back
-        const { file_path, file_size, missing_flag, is_native_only } = asset
-        updateAsset(asset.id, { file_path, file_size, missing_flag, is_native_only })
-        if (!wasNativeOnly) {
-          report.repeated.push(asset)
-          continue
-        }
-        // Until now it had the type that its slot asked for, and not one that the Keeper chose
-        if (asset.type !== type) {
-          await window.api.updateAsset(asset.id, { type })
-          updateAsset(asset.id, { type })
-        }
-        report.added.push({ ...asset, type })
-        if (!isEffect(type) && asset.bpm === null && asset.key === null) useAnalysisStore.getState().enqueue(asset.id)
+        const { part, asset } = await importOne(source, type)
+        report[part].push(asset)
       } catch (cause) {
-        if (cause instanceof EffectTooLongError) report.tooLong.push(file.name)
+        if (cause instanceof EffectTooLongError) report.tooLong.push(source.name)
         else {
           console.error('[Library]', cause)
-          report.failed.push(file.name)
+          report.failed.push(source.name)
         }
       }
     }
     set({ progress: null, report })
-  },
+  }
 
-  dismiss: (part) => set(({ report }) => ({ report: { ...report, [part]: [] } }))
-}))
+  /** A download may end in the middle of another import. */
+  const whenIdle = () => new Promise<void>((resolve) => {
+    if (!get().progress) return resolve()
+    const stop = useImportStore.subscribe(({ progress }) => {
+      if (progress) return
+      stop()
+      resolve()
+    })
+  })
+
+  return {
+    progress: null,
+    report: empty(),
+    link: 'idle',
+
+    importFiles: async (files, type) => {
+      if (get().progress || files.length === 0) return
+      await importAll(files.map(sourceOf), type)
+    },
+
+    importLink: async (uri, type) => {
+      if (get().link === 'downloading') return false
+      set({ link: 'downloading' })
+      const result = await window.api.downloadAudio(uri).catch((cause: unknown) => {
+        console.error('[Library]', cause)
+        return { status: 'failed' } as const
+      })
+      if (result.status !== 'downloaded') {
+        set({ link: result.status })
+        return false
+      }
+      const { filePath, title, duration_ms } = result
+      await whenIdle()
+      set({ link: 'idle' })
+      await importAll([{
+        name: filePath.split(/[\\/]/).at(-1)!,
+        title,
+        path: () => filePath,
+        measure: async () => {
+          if (duration_ms === null) throw new Error('The site did not tell the duration')
+          return duration_ms
+        }
+      }], type)
+      return true
+    },
+
+    dismiss: (part) => set(({ report }) => ({ report: { ...report, [part]: [] } }))
+  }
+})

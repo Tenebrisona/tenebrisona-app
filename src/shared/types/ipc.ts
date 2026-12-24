@@ -3,7 +3,7 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
-import type { Investigation, InvestigationSummary, Investigator, Asset, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
+import type { Investigation, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
@@ -15,8 +15,12 @@ import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
-export type AssetImport = Pick<Asset, 'title' | 'type'> & {
+export type AssetImport = Pick<Asset, 'title'> & {
+  /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */
+  type: AssetType | 'auto'
   file_path: string
+  /** What the page measured. A file without it is never taken for an effect. */
+  duration_ms?: number | null
   /**
    * For a sound of the app, and not for the library. A file that is already in the
    * library stays there; without this, one that was only for the app joins it.
@@ -28,6 +32,12 @@ export interface ImportResult {
   asset: Asset
   isNew: boolean
 }
+export type DownloadResult =
+  /** `duration_ms` is null when the site does not tell. */
+  | { status: 'downloaded'; filePath: string; title: string; duration_ms: number | null }
+  /** yt-dlp is not installed. */
+  | { status: 'missing_tool' }
+  | { status: 'failed' }
 export type RelinkResult =
   | { status: 'relinked'; asset: Asset }
   | { status: 'canceled' }
@@ -180,7 +190,7 @@ export interface TenebrisonaAPI {
   deleteInvestigator: (id: number) => Promise<void>
 
   // Assets
-  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. */
+  /** With `copyImportsToLibrary`, the asset uses a copy in the folder of the app. What the file says of itself is better than its name. */
   importAsset: (data: AssetImport) => Promise<ImportResult>
   getAllAssets: () => Promise<Asset[]>
   updateAsset: (id: number, data: AssetUpdate) => Promise<void>
@@ -280,7 +290,8 @@ export interface TenebrisonaAPI {
   getPathForFile: (file: File) => string
 
   // Audio
-  downloadAudio: (uri: string) => Promise<{ filePath: string; title: string }>
+  /** Downloads with the yt-dlp of the computer, without importing. The image of the page goes beside the file. */
+  downloadAudio: (uri: string) => Promise<DownloadResult>
 
   /** If the music of the menu came with this copy of the app: it is not in the repository. Its URL is MENU_MUSIC_URL. */
   hasMenuMusic: () => Promise<boolean>

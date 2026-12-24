@@ -16,7 +16,8 @@ export async function assertEffectLength(url: string): Promise<void> {
   if (duration > MAX_DECODED_SECONDS) throw new EffectTooLongError()
 }
 
-function readDuration(url: string): Promise<number> {
+/** In seconds. Reads only the metadata. */
+export function readDuration(url: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const element = new Audio()
     const listeners = new AbortController()
