@@ -378,7 +378,7 @@ test('the editor plays the draft as it changes, saves it, and gives it up', asyn
     })
     assert.ok(fits, `at ${width}x${height} something is wider than the editor, or the page scrolls`)
     if (process.env.E2E_SHOTS) {
-      for (const [name, selector, block] of [['top', '.library-cut', 'start'], ['sound', '.sound-shaping', 'start'], ['end', '.sound-shaping-actions', 'end']]) {
+      for (const [name, selector, block] of [['top', '.library-cut', 'start'], ['sound', '.sound-shaping', 'start'], ['end', '.sound-shaping-actions button', 'end']]) {
         await app.evaluate((selector, block) => document.querySelector(`dialog[open] ${selector}`).scrollIntoView({ block }), selector, block)
         await sleep(150)
         await app.screenshot(join(process.env.E2E_SHOTS, `sound-${name}-${width}.png`))
