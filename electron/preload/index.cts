@@ -31,14 +31,31 @@ const api: TenebrisonaAPI = {
   getAllAssets: () => ipcRenderer.invoke('asset:getAll'),
   updateAsset: (id, data) => ipcRenderer.invoke('asset:update', id, data),
   deleteAsset: (id) => ipcRenderer.invoke('asset:delete', id),
+  getAssetUsage: (id) => ipcRenderer.invoke('asset:getUsage', id),
+  getUsedAssetIds: () => ipcRenderer.invoke('asset:getUsedIds'),
+  batchUpdateAssets: (ids, patch) => ipcRenderer.invoke('asset:batchUpdate', ids, patch),
+  batchDeleteAssets: (ids) => ipcRenderer.invoke('asset:batchDelete', ids),
   checkAssetFiles: () => ipcRenderer.invoke('asset:checkFiles'),
   relinkAsset: (id) => ipcRenderer.invoke('asset:relink', id),
   relinkAssetFolder: () => ipcRenderer.invoke('asset:relinkFolder'),
 
+  // --- Collections ---
+  getCollections: () => ipcRenderer.invoke('collection:list'),
+  createCollection: (data) => ipcRenderer.invoke('collection:create', data),
+  updateCollection: (id, data) => ipcRenderer.invoke('collection:update', id, data),
+  deleteCollection: (id) => ipcRenderer.invoke('collection:delete', id),
+  setCollectionAssets: (id, assetIds) => ipcRenderer.invoke('collection:setAssets', id, assetIds),
+
   // --- Covers ---
-  searchCovers: (query) => ipcRenderer.invoke('cover:search', query),
+  searchCovers: (query, options) => ipcRenderer.invoke('cover:search', query, options),
   chooseCover: (assetId, candidateId) => ipcRenderer.invoke('cover:choose', assetId, candidateId),
   uploadCover: (assetId) => ipcRenderer.invoke('cover:upload', assetId),
+  setCoverFromBytes: (assetId, bytes) => ipcRenderer.invoke('cover:setFromBytes', assetId, bytes),
+  retryMissingCovers: (assetIds) => ipcRenderer.invoke('cover:retryMissing', assetIds),
+  beginCoverEdit: (assetId) => ipcRenderer.invoke('cover:beginEdit', assetId),
+  endCoverEdit: (assetId, keep) => ipcRenderer.invoke('cover:endEdit', assetId, keep),
+  getCoverKeys: () => ipcRenderer.invoke('cover:getKeys'),
+  setCoverKey: (provider, key) => ipcRenderer.invoke('cover:setKey', provider, key),
   removeCover: (assetId) => ipcRenderer.invoke('cover:remove', assetId),
   onCoverFound: (listener) => {
     const receive = (_event: unknown, found: CoverFound) => listener(found)

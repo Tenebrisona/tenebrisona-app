@@ -14,6 +14,12 @@ export function asId(value: unknown, name = 'id'): number {
   return value as number
 }
 
+/** Different ids, up to `max` of them. */
+export function asIds(value: unknown, name: string, max: number): number[] {
+  if (!Array.isArray(value) || value.length > max) throw new TypeError(`${name} must be a list with up to ${max} ids`)
+  return [...new Set(value.map((id) => asId(id, name)))]
+}
+
 export function asNumber(value: unknown, name: string, min: number, max: number): number {
   if (typeof value !== 'number' || !(value >= min && value <= max)) {
     throw new TypeError(`${name} must be a number from ${min} to ${max}`)

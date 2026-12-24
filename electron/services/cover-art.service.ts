@@ -5,7 +5,7 @@ import { areAllOut, findWebCover, SearchBusy, SearchUnavailable, searchWebCovers
 import type { DownloadedImage, Provider } from './cover-search.js'
 import { AssetRepo } from './db/repositories/asset.repo.js'
 import { coverQuery } from '../../src/shared/cover-query.js'
-import type { AssetCover, CoverFound, CoverSearchResult } from '../../src/shared/types/ipc.js'
+import type { AssetCover, CoverFound, CoverSearchOptions, CoverSearchResult } from '../../src/shared/types/ipc.js'
 
 /** Between two sounds, so that the search never takes the disk from an import or from what is playing. */
 const LOCAL_INTERVAL_MS = 50
@@ -20,6 +20,9 @@ const MIME = { '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp' 
 
 export const isWebSearchOn = (): boolean => process.env.TENEBRISONA_COVER_SEARCH !== 'off'
 
+/** The cover that each sound had when its editor was opened. Its image stays until the editor closes. */
+const editing = new Map<number, AssetCover & { isChanged?: true }>()
+
 let last: Promise<unknown> = Promise.resolve()
 /** One change at a time: an image that nobody uses must not be deleted while another sound starts to use it. */
 function exclusively<T>(change: () => Promise<T>): Promise<T> {
@@ -29,7 +32,7 @@ function exclusively<T>(change: () => Promise<T>): Promise<T> {
 }
 
 async function deleteIfUnused(file: string | null | undefined): Promise<void> {
-  if (!file || AssetRepo.isCoverUsed(file)) return
+  if (!file || AssetRepo.isCoverUsed(file) || [...editing.values()].some(({ cover_file }) => cover_file === file)) return
   // An image left behind only takes room
   await deleteCover(file).catch((error) => console.error('Could not delete a cover', error))
 }
@@ -63,7 +66,8 @@ let out = new Set<Provider>()
 let candidates = new Map<string, DownloadedImage>()
 let searches = 0
 
-export async function searchCovers(request: typeof fetch, query: string): Promise<CoverSearchResult> {
+export async function searchCovers(request: typeof fetch, query: string, options: CoverSearchOptions = {}): Promise<CoverSearchResult> {
+  void options
   const turn = ++searches
   if (!isWebSearchOn()) return { status: 'unavailable' }
   let images: DownloadedImage[]
@@ -84,8 +88,15 @@ export async function searchCovers(request: typeof fetch, query: string): Promis
   }
 }
 
+/** Cancelling the editor only takes back what the Keeper did, and not what the app found meanwhile. */
+function markChanged(id: number): void {
+  const before = editing.get(id)
+  if (before) before.isChanged = true
+}
+
 async function storeOrFail(id: number, image: Buffer, rest: Omit<AssetCover, 'cover_file'>): Promise<AssetCover> {
   const cover = await store(id, image, rest)
+  markChanged(id)
   if (!cover) throw new Error(`asset ${id} not found`)
   return cover
 }
@@ -102,11 +113,45 @@ export async function setCoverFromFile(id: number, path: string): Promise<AssetC
   return image && storeOrFail(id, image, { cover_source: 'upload', cover_credit: null })
 }
 
+/** Null when the bytes are not an accepted image. */
+export async function setCoverFromBytes(id: number, image: Buffer): Promise<AssetCover | null> {
+  return readImageInfo(image) && storeOrFail(id, image, { cover_source: 'upload', cover_credit: null })
+}
+
+const coverOf = (id: number): AssetCover | null => {
+  const asset = AssetRepo.getById(id)
+  return asset ? { cover_file: asset.cover_file, cover_source: asset.cover_source, cover_credit: asset.cover_credit } : null
+}
+
+export function beginCoverEdit(id: number): Promise<void> {
+  return exclusively(async () => {
+    const cover = coverOf(id)
+    if (!cover) throw new Error(`asset ${id} not found`)
+    // One that was never closed, as after the page is loaded again, was kept
+    const forgotten = editing.get(id)
+    editing.set(id, cover)
+    await deleteIfUnused(forgotten?.cover_file)
+  })
+}
+
+/** Without `keep`, the sound gets back the cover from before the Keeper changed it. */
+export function endCoverEdit(id: number, keep: boolean): Promise<AssetCover | null> {
+  return exclusively(async () => {
+    const before = editing.get(id)
+    const now = coverOf(id)
+    editing.delete(id)
+    if (before?.isChanged && now && !keep) AssetRepo.setCover(id, before)
+    for (const file of new Set([before?.cover_file, now?.cover_file])) await deleteIfUnused(file)
+    return coverOf(id)
+  })
+}
+
 export function removeCover(id: number): Promise<AssetCover> {
   return exclusively(async () => {
     const before = AssetRepo.getById(id)?.cover_file
     const cover: AssetCover = { ...NO_IMAGE, cover_source: 'removed' }
     if (!AssetRepo.setCover(id, cover)) throw new Error(`asset ${id} not found`)
+    markChanged(id)
     await deleteIfUnused(before)
     return cover
   })
@@ -250,6 +295,14 @@ export function queueMissingCovers(): void {
   const jobs = AssetRepo.getWithoutCover().filter(({ id }) => !tried.has(id))
   for (const { id } of jobs) tried.add(id)
   queue(jobs.map(({ id, file_path }) => ({ id, original: file_path! })))
+}
+
+/** For the sounds that nobody found a cover for. Without a list, for the whole library. Returns how many will be looked for. */
+export function retryMissingCovers(ids?: readonly number[]): number {
+  const cleared = AssetRepo.clearMissingCovers(ids)
+  for (const id of cleared) tried.delete(id)
+  queueMissingCovers()
+  return cleared.length
 }
 
 /** Until it is called, nothing is looked for. Returns how to stop. */
