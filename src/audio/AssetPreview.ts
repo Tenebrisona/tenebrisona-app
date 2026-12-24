@@ -6,6 +6,8 @@ import type { ReadPosition } from './AssetSource'
 import { computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
+import { fadeOutOf, openLinkedVoice, readLinkedVoice } from './linked-voice'
+import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
 import type { Asset } from '../shared/types/investigation.types'
 
@@ -42,6 +44,8 @@ interface Playback {
   volume: GainNode
   chain: AssetChain
   fade: GainNode
+  /** Before the volume. Null for a draft that plays clean. */
+  voice: LinkedVoice | null
   speed: number
   /** Null until it is heard. */
   read: ReadPosition | null
@@ -64,6 +68,8 @@ class AssetPreviewClass {
   private scan: FileScan | null = null
   private opened: Opened | null = null
   private playback: Playback | null = null
+  /** Ended, with the echo of their voices still heard. */
+  private readonly ringing = new Map<Playback, ReturnType<typeof setTimeout>>()
   private restarting: ReturnType<typeof setTimeout> | undefined
 
   private constructor() {}
@@ -132,7 +138,7 @@ class AssetPreviewClass {
     await this.launch(asset, draw, { from, fadeIn: from === undefined ? asset.fade_in_ms / 1000 : 0, replaces: null })
   }
 
-  /** Changes the sound or the introduction of the draft while it plays. Another cut or type needs another `play`. */
+  /** Changes the sound, the introduction or the voice of the draft while it plays. Another cut or type needs another `play`. */
   update(asset: Asset): void {
     const { playback } = this
     if (!playback) return
@@ -171,7 +177,7 @@ class AssetPreviewClass {
     const chain = new AssetChain(volume, fade, placed(asset, draw))
     fade.connect(busFor(asset.type))
     const playback: Playback = {
-      asset, started: asset, draw, abort, volume, chain, fade, speed: speedOf(asset, draw),
+      asset, started: asset, draw, abort, volume, chain, fade, voice: null, speed: speedOf(asset, draw),
       read: null, startedAt: 0, endsAt: Infinity, fadeIn, replaces
     }
     this.playback = playback
@@ -180,10 +186,22 @@ class AssetPreviewClass {
       if (this.playback === playback) this.playback = null
       this.dispose(playback)
     }
+    /** The file ended, and the echo of its voice did not. */
+    const ringOut = () => {
+      if (!playback.voice || this.playback !== playback) return finish()
+      this.playback = null
+      this.ringing.set(playback, setTimeout(() => {
+        this.ringing.delete(playback)
+        this.dispose(playback)
+      }, playback.voice.tail * 1000 + 50))
+    }
     try {
       await AudioEngine.resume()
       if (this.playback !== playback) return
-      const read = await this.start(playback, finish, from)
+      const voiceParams = await readLinkedVoice(asset)
+      if (this.playback !== playback) return
+      if (voiceParams) playback.voice = openLinkedVoice(voiceParams, asset, volume)
+      const read = await this.start(playback, finish, ringOut, from)
       if (this.playback !== playback) return
       playback.startedAt = AudioEngine.currentTime
       playback.read = read
@@ -203,6 +221,11 @@ class AssetPreviewClass {
   stop(): void {
     const playback = this.playback
     clearTimeout(this.restarting)
+    for (const [ended, timer] of this.ringing) {
+      clearTimeout(timer)
+      this.retire(ended)
+    }
+    this.ringing.clear()
     if (!playback) return
     this.playback = null
     this.retire(playback)
@@ -229,10 +252,14 @@ class AssetPreviewClass {
     setTimeout(() => this.dispose(playback), STOP_FADE * 1000 + 50)
   }
 
-  private dispose({ abort, chain, fade, replaces }: Playback): void {
+  private dispose({ abort, chain, fade, voice, replaces }: Playback): void {
     abort.abort()
-    chain.disconnect()
-    fade.disconnect()
+    const disconnect = () => {
+      chain.disconnect()
+      fade.disconnect()
+    }
+    if (voice) voice.close(disconnect)
+    else disconnect()
     if (replaces) this.dispose(replaces)
   }
 
@@ -252,25 +279,28 @@ class AssetPreviewClass {
     update({ progress: 1, duration: buffer.duration, peaks: peaksOf(buffer) })
   }
 
-  private async start(playback: Playback, finish: () => void, from?: number): Promise<ReadPosition> {
-    const { asset, volume, speed, abort: { signal } } = playback
+  private async start(playback: Playback, onError: () => void, onEnded: () => void, from?: number): Promise<ReadPosition> {
+    const { asset, volume, voice, speed, abort: { signal } } = playback
+    const to = voice?.input ?? volume
     const onEndsAt = (time: number) => {
       playback.endsAt = time
       if (playback.read) scheduleFades(playback)
     }
-    const options = { signal, from, speed, onError: finish, onEnded: finish, onEndsAt }
+    const options = { signal, from, speed, onError, onEnded, onEndsAt }
     const opened = this.opened?.id === asset.id ? this.opened : null
     if (opened?.kind === 'stream') {
-      return playScan(opened.scan, asset, volume, { ...options, loops: isLooped(asset.type) })
+      return playScan(opened.scan, asset, to, { ...options, loops: isLooped(asset.type) })
     }
-    return startSource(asset, volume, { ...options, buffer: opened?.kind === 'memory' ? opened.buffer : null })
+    return startSource(asset, to, { ...options, buffer: opened?.kind === 'memory' ? opened.buffer : null })
   }
 }
 
-const needsRestart = (started: Asset, asset: Asset) => isLooped(asset.type) && started.intro_end_ms !== asset.intro_end_ms
+const needsRestart = (started: Asset, asset: Asset) => isLooped(asset.type)
+  ? started.intro_end_ms !== asset.intro_end_ms
+  : started.linked_voice_preset_id !== asset.linked_voice_preset_id
 
-function scheduleFades({ chain, asset, startedAt, endsAt, fadeIn }: Playback): void {
-  chain.setFades({ start: startedAt, end: endsAt, fadeIn, fadeOut: asset.fade_out_ms / 1000 })
+function scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Playback): void {
+  chain.setFades({ start: startedAt, end: endsAt + (voice?.tail ?? 0), fadeIn, fadeOut: fadeOutOf(asset, voice) })
 }
 
 function peaksOf(buffer: AudioBuffer): Float32Array {
