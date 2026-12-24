@@ -4,15 +4,11 @@ import type { home as base } from '../pt-BR/home.js'
 export const home = {
   console: 'Keeper’s console',
   investigations: 'Investigations',
-  investigationsHint: 'Campaigns and one-shots',
   library: 'Liber Azathoth',
-  libraryHint: 'Your sound library',
   libraryMissing: 'Attention: the file of a sound was not found.',
   libraryProblem: 'Attention: a native effect has a problem with its file.',
   settings: 'Settings',
-  settingsHint: 'App preferences',
   quit: 'Quit',
-  quitHint: 'Close the app',
   continue: 'Continue',
   openFailed: 'Could not open "{title}". Try again; if it keeps failing, restart the app.',
   openPending:

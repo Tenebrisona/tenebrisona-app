@@ -249,7 +249,6 @@ function App() {
       figure: 'heptagram',
       isLead: true,
       label: t('home.investigations'),
-      description: t('home.investigationsHint'),
       onClick: () => openModule('investigations'),
     },
     {
@@ -259,7 +258,6 @@ function App() {
       iconEffect: 'cover',
       figure: 'octagram',
       label: t('home.library'),
-      description: t('home.libraryHint'),
       alert: isSoundMissing ? t('home.libraryMissing') : hasNativeProblem ? t('home.libraryProblem') : null,
       onClick: () => openModule('library'),
     },
@@ -270,7 +268,6 @@ function App() {
       iconEffect: 'dial',
       figure: 'orbits',
       label: t('home.settings'),
-      description: t('home.settingsHint'),
       onClick: () => openModule('settings'),
     },
     {
@@ -280,7 +277,6 @@ function App() {
       iconEffect: 'vortex',
       figure: 'gate',
       label: t('home.quit'),
-      description: t('home.quitHint'),
       isHomeOnly: true,
       onClick: () => void window.api.quitApp(),
     },
@@ -415,7 +411,6 @@ function App() {
             items={consoleItems}
             activeId={activeModule}
             isReduced={isReduced}
-            isSlack={isIntroPlaying}
             onHighlight={setHighlight}
           />
         </div>

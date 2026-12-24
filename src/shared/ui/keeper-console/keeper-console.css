@@ -85,7 +85,7 @@
 }
 
 .console-item:is(:hover, :focus-visible) .is-vortex svg {
-  transform: rotate(-10deg) scale(1.14);
+  transform: scale(1.14);
 }
 
 /* O que pede atenção lá dentro. O "!" é o sinal; a cor só ajuda */
@@ -126,7 +126,7 @@
 /* O arco passa por trás dos selos e some nas pontas */
 .console-arc {
   position: absolute;
-  top: 2rem;
+  top: 2.5rem;
   left: -4rem;
   z-index: -1;
   width: calc(100% + 8rem);
@@ -152,6 +152,10 @@
 .console-arc .is-thin {
   stroke: var(--color-brass-dim);
   stroke-width: 1;
+}
+
+.is-main .seal {
+  --seal-size: 7.5rem;
 }
 
 .is-main .console-item {
@@ -181,18 +185,13 @@
   color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
-.console-description {
-  font-family: var(--font-display);
-  font-size: var(--text-m);
-  line-height: 1.3;
-}
-
 /* Barra dos módulos: os mesmos selos, sem as runas */
 .is-dock {
   gap: 0.5rem;
 }
 
 .is-dock .console-item {
+  justify-content: center;
   /* Ao lado da barra, e não acima dela: ali a dica cobriria o conteúdo do módulo */
   position: static;
   width: 60px;
@@ -239,48 +238,6 @@
   opacity: 0;
 }
 
-/* Onda sonora sob cada opção: --wave-glow acompanha o volume dela. A altura é a do desenho, e as margens a devolvem */
-.console-wave {
-  flex: none;
-  width: 8.5rem;
-  height: 32px;
-  margin: -0.375rem 0 -0.5rem;
-  overflow: visible;
-}
-
-.is-dock .console-wave {
-  width: 36px;
-  margin: -0.625rem 0 0;
-}
-
-.console-wave path {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  vector-effect: non-scaling-stroke;
-}
-
-.wave-line {
-  stroke: var(--color-brass);
-  stroke-width: 1.5;
-  transition: stroke 220ms ease-out;
-}
-
-.wave-halo {
-  stroke: var(--aura);
-  stroke-width: 4;
-  opacity: calc(var(--wave-glow, 0) * 0.28);
-}
-
-.wave-halo.is-wide {
-  stroke-width: 9;
-  opacity: calc(var(--wave-glow, 0) * 0.1);
-}
-
-.console-item:is(:hover, :focus-visible, [aria-current]) .wave-line {
-  stroke: var(--aura);
-}
-
 /* O texto se condensa da névoa, ao voltar ao menu e ao trocar de idioma */
 @keyframes text-appear {
   from { opacity: 0; filter: blur(7px); letter-spacing: 0.08em; }
@@ -289,11 +246,11 @@
 /* Com altura de sobra, os selos crescem com a cena */
 @media (min-width: 90rem) and (min-height: 52rem) {
   .is-main .seal {
-    --seal-size: 8.5rem;
+    --seal-size: 9.5rem;
   }
 
   .console-arc {
-    top: 2.75rem;
+    top: 3.25rem;
     height: 4rem;
   }
 
@@ -305,22 +262,15 @@
     font-size: 1.875rem;
   }
 
-  .is-main .console-description {
-    font-size: var(--text-l);
-  }
-
-  .is-main .console-wave {
-    width: 11rem;
-  }
 }
 
 @media (max-height: 43rem) {
   .is-main .seal {
-    --seal-size: 5.5rem;
+    --seal-size: 6.25rem;
   }
 
   .console-arc {
-    top: 1.5rem;
+    top: 1.875rem;
   }
 }
 

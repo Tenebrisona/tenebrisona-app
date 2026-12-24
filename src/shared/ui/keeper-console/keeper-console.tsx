@@ -5,7 +5,6 @@ import { useLocale } from '../../i18n/use-locale';
 import type { Mood } from '../abyss/scene';
 import Seal from '../seal/seal';
 import type { SealFigure } from '../seal/seal';
-import SoundWave from './sound-wave';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
@@ -20,7 +19,6 @@ export type ConsoleItemData = {
   /** A luz do selo. */
   aura: Mood;
   label: string;
-  description: string;
   /** O que pede atenção lá dentro; mostra o selo "!". */
   alert?: string | null;
   /** Só no menu principal. */
@@ -33,8 +31,6 @@ type KeeperConsoleProps = {
   /** null no menu principal; nos módulos, o console vira uma barra de ícones. */
   activeId: string | null;
   isReduced: boolean;
-  /** As linhas ficam frouxas até a abertura terminar. */
-  isSlack: boolean;
   /** Opção apontada pelo cursor ou pelo foco, ou null. */
   onHighlight: (id: string | null) => void;
 };
@@ -50,7 +46,7 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
   keys[(at + step + keys.length) % keys.length].focus();
 }
 
-export default function KeeperConsole({ items, activeId, isReduced, isSlack, onHighlight }: KeeperConsoleProps) {
+export default function KeeperConsole({ items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
   const locale = useLocale();
   const isMain = activeId === null;
   const transition = isReduced
@@ -105,11 +101,9 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
           {isMain && (
             // Outro idioma é outro texto: ele se desfaz e volta escrito de novo
             <span key={locale} className="console-text">
-              <span className="console-label">{item.label}</span>{' '}
-              <span className="console-description">{item.description}</span>
+              <span className="console-label">{item.label}</span>
             </span>
           )}
-          <SoundWave isReduced={isReduced} isSlack={isSlack} />
           {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
           {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
         </motion.button>

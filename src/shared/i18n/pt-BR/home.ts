@@ -1,15 +1,11 @@
 export const home = {
   console: 'Console do Guardião',
   investigations: 'Investigações',
-  investigationsHint: 'Campanhas e one-shots',
   library: 'Liber Azathoth',
-  libraryHint: 'Sua biblioteca de sons',
   libraryMissing: 'Atenção: há som com o arquivo não encontrado.',
   libraryProblem: 'Atenção: há efeito nativo com problema no arquivo.',
   settings: 'Configurações',
-  settingsHint: 'Ajustes do aplicativo',
   quit: 'Sair',
-  quitHint: 'Fechar o aplicativo',
   continue: 'Continuar',
   openFailed: 'Não foi possível abrir "{title}". Tente de novo; se continuar, reinicie o app.',
   openPending:
