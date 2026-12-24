@@ -50,7 +50,7 @@
   transition: border-color 260ms ease-out;
 }
 
-.home-seal:is(:hover, :focus-visible) .home-plaque {
+.home-seal:is(:hover:not(:where([data-still] *)), :focus-visible) .home-plaque {
   border-color: color-mix(in srgb, var(--aura) 55%, var(--color-brass-dim));
 }
 
@@ -71,7 +71,7 @@
   animation: text-appear 460ms ease-out backwards;
 }
 
-.home-seal:is(:hover, :focus-visible) .home-seal-label {
+.home-seal:is(:hover:not(:where([data-still] *)), :focus-visible) .home-seal-label {
   color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
@@ -132,7 +132,7 @@
   font-size: var(--text-m);
 }
 
-.home-seal:is(:hover, :focus-visible) .home-tip {
+.home-seal:is(:hover:not(:where([data-still] *)), :focus-visible) .home-tip {
   display: block;
 }
 

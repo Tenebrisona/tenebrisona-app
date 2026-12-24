@@ -7,7 +7,7 @@ type SealProps = {
   icon: ReactNode;
   /** Onde o anel de runas começa no alfabeto, para dois selos vizinhos não serem iguais. */
   seed?: number;
-  /** Sem a faixa de runas, que não se lê em tamanho pequeno. */
+  /** Sem a faixa de runas nem os graus, que não se leem em tamanho pequeno. Continuam na página, para aparecer aos poucos quando o selo cresce. */
   isSmall?: boolean;
   /** Um aro mais nobre, com os pontos cardeais para fora dele. */
   isLead?: boolean;
@@ -51,14 +51,14 @@ export default function Seal({ icon, seed = 0, isSmall = false, isLead = false, 
       <span className="seal-aura" />
       <span className="seal-rim" />
       <svg className="seal-marks" viewBox="-50 -50 100 100">
-        {!isSmall && <path d={DEGREES} />}
-        {isLead && !isSmall && <path className="seal-cardinals" d={CARDINALS} />}
+        <path d={DEGREES} />
+        {isLead && <path className="seal-cardinals" d={CARDINALS} />}
       </svg>
       <span className="seal-core">
         <span className="seal-plate" />
-        {!isSmall && <svg className="seal-runes" viewBox="-50 -50 100 100"><path d={runePath(RUNE_COUNT, seed)} /></svg>}
+        <svg className="seal-runes" viewBox="-50 -50 100 100"><path d={runePath(RUNE_COUNT, seed)} /></svg>
         <svg className="seal-lines" viewBox="-50 -50 100 100">
-          <circle className="seal-circle" r={isSmall ? 38 : 34} />
+          <circle className="seal-circle" />
         </svg>
         <span className="seal-icon">{icon}</span>
       </span>
