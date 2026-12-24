@@ -121,11 +121,6 @@ export function createFallbackRenderer(): BackgroundRenderer {
         light(gaze.x * radius * 0.07 - radius * 0.27, gaze.y * radius * 0.07 - radius * 0.3, 0, radius * 0.1, [[0, 'rgba(255, 255, 255, 0.75)'], [0.5, 'rgba(255, 255, 255, 0.4)'], [1, 'rgba(255, 255, 255, 0)']])
         context.restore()
 
-        context.globalAlpha = iris * (1 - lid * lid)
-        lids(0)
-        context.strokeStyle = rgba(palette.rim, 0.5)
-        context.lineWidth = 0.003
-        context.stroke()
         context.globalAlpha = 1
       }
       context.restore()

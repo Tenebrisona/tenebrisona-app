@@ -112,33 +112,27 @@
   stop-color: #020303;
 }
 
-/* As pálpebras são do osso da letra, no escuro da cavidade */
+/* As pálpebras são o escuro da cavidade, com pouca forma: a luz é da íris */
 .title-eye-skin-light {
-  stop-color: color-mix(in srgb, var(--color-brass-bright) 72%, var(--color-leather));
+  stop-color: color-mix(in srgb, var(--color-brass-dim) 45%, var(--color-ink));
 }
 
 .title-eye-skin {
-  stop-color: color-mix(in srgb, var(--color-brass-dim) 80%, var(--color-leather));
+  stop-color: color-mix(in srgb, var(--color-brass-dim) 16%, var(--color-ink));
 }
 
 .title-eye-skin-dark {
   stop-color: #080504;
 }
 
-.title-eye :is(.title-eye-crease, .title-eye-upper, .title-eye-lower, .title-eye-fibres, .title-eye-limbus, .title-eye-shadow) {
+.title-eye :is(.title-eye-upper, .title-eye-lower, .title-eye-fibres, .title-eye-limbus, .title-eye-shadow) {
   fill: none;
 }
 
-.title-eye-crease {
-  stroke: #080504;
-  stroke-width: 1;
-  opacity: 0.7;
-}
-
-/* A borda de cada pálpebra tem espessura, e a de cima pega a luz */
+/* Um fio de luz na borda das pálpebras, mais forte na de cima */
 .title-eye-upper {
-  stroke: var(--color-brass-bright);
-  stroke-width: 0.9;
+  stroke: var(--color-brass);
+  stroke-width: 0.7;
 }
 
 .title-eye-lower {

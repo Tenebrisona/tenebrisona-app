@@ -123,7 +123,8 @@ vec3 drawEye(vec2 q, float r) {
   float almond = mix(side, sqrt(side), uLid * uLid);
   float top = almond * uLid;
   float bottom = -almond * uLid * mix(0.72, 1.0, uLid * uLid);
-  float soft = uPixel / FULL_R + 0.004;
+  // They fade into the disc, softer as they open
+  float soft = uPixel / FULL_R + 0.004 + 0.05 * uLid * (1.0 - uLid * uLid * 0.8);
   float under = top - q.y;
   float over = q.y - bottom;
   float open = smoothstep(-soft, soft, under) * smoothstep(-soft, soft, over);
@@ -140,14 +141,8 @@ vec3 drawEye(vec2 q, float r) {
   float bounce = exp(-square((r - 0.8) * 13.0)) * smoothstep(0.25, 0.95, dot(q / (r + 1e-4), vec2(0.5, -0.866)));
   color += (mix(uRim, vec3(1.0), 0.72) * wet * 1.25 + uGlow * bounce * 0.12) * smoothstep(0.0, 0.12, under);
 
-  // The lids: a wet margin that catches the light, and folds behind it, seen only near the eye
-  float margin = min(abs(under), abs(over));
-  float closed = 1.0 - open;
-  float inside = smoothstep(1.0, 0.8, r) * side;
-  float away = max(-under, -over);
-  vec3 lids = uRim * exp(-margin * 85.0) * 0.6 * inside * (1.0 - uLid * uLid);
-  lids += uGlow * (exp(-square((away - 0.085) * 42.0)) * 0.16 + exp(-square((away - 0.19) * 30.0)) * 0.07) * closed * inside;
-  lids += uGlow * 0.05 * exp(-away * 7.0) * closed * inside;
+  // The lids are the dark itself: no skin and no folds, only a trace of light on the upper edge while it is narrow
+  vec3 lids = uRim * exp(-abs(under) * 60.0) * 0.4 * smoothstep(1.0, 0.7, r) * side * (1.0 - smoothstep(0.1, 0.6, uLid));
   return color * open + lids * smoothstep(0.0, 0.05, uLid);
 }
 
@@ -227,13 +222,15 @@ void main() {
     float inside = smoothstep(width + uPixel, width - uPixel, abs(side));
     if (inside <= 0.0) continue;
     float skin = 1.0 - abs(side) / width;
-    // Wet edges, brighter near the light and broken by the skin, and a row of suckers on one side
-    float grain = texture2D(uNoise, vec2(along * 0.9 + seed, side / width * 0.05 + seed)).r;
-    float wet = pow(1.0 - clamp(skin, 0.0, 1.0), 3.0) * (0.45 + 1.1 * grain) + 0.35 * exp(-square((skin - 0.62) * 9.0)) * smoothstep(0.52, 0.7, grain);
-    float row = side / width - 0.42;
-    float cup = fract(pow(along, 0.8) * 15.0) - 0.5;
-    float suckers = smoothstep(0.34, 0.2, length(vec2(row * 1.1, cup))) - smoothstep(0.2, 0.08, length(vec2(row * 1.1, cup)));
-    vec3 lit = (uGlow * (wet * 0.42 + suckers * 0.16) + uRim * wet * (0.08 + 0.5 * exp(-beyond * 14.0))) * exp(-beyond * 3.6) * power;
+    // A dark round body against the light: a thin wet line along each edge, one stronger, and a faint curve inside
+    float deep = width - abs(side);
+    float line = exp(-deep / (0.0022 + uPixel)) * (side > 0.0 ? 0.6 : 1.15);
+    float curve = pow(clamp(abs(side) / width, 0.0, 1.0), 2.5) * 0.1;
+    // Suckers in a row that narrows with the arm: only the lower lip of each catches the light
+    vec2 cup = vec2((side / width - 0.45) * 1.15, fract(pow(along, 0.8) * 15.0) - 0.5);
+    float lip = smoothstep(0.32, 0.25, length(cup)) * smoothstep(0.15, 0.23, length(cup)) * (0.35 + 0.65 * smoothstep(0.2, -0.25, cup.y));
+    float near = exp(-beyond * 4.2);
+    vec3 lit = (mix(uGlow, uRim, 0.35 * near) * line * 0.75 + uGlow * (curve + lip * 0.14 * smoothstep(1.0, 0.7, along))) * (0.16 + near) * power;
     edge = mix(edge, lit, inside);
     shade = max(shade, inside);
   }

@@ -1,8 +1,8 @@
 /** The jewel in the "o" of the title, in units of its drawing: center 0,0, and the hole of the letter about 20 on each side. */
-const CORNER = 16.6
+const CORNER = 20
 /** How far the edge of each eyelid is from the middle when it is wide open. */
-const UPPER = 13.5
-const LOWER = 10.5
+const UPPER = 17
+const LOWER = 15
 /** Even closed, the lids leave a line of light. */
 const CLOSED = 0.4
 
@@ -14,8 +14,6 @@ export interface EyelidPaths {
   /** Edge of each one, for the light that runs along it. */
   upper: string
   lower: string
-  /** Fold behind each edge, which the skin makes as it opens. */
-  crease: string
 }
 
 /** The eyelids at an opening from 0 to 1. They are curves that move, and not a drawing squashed: they keep their thickness. */
@@ -29,8 +27,7 @@ export function eyelids(open: number): EyelidPaths {
   return {
     opening: `${upper(0)}${lower(0)}Z`,
     upper: upper(0),
-    lower: `M${CORNER} 0${lower(0)}`,
-    crease: `M-15 ${n(-1.6 - open)}C-9 ${n(top * 0.72 - 3.2)} 6 ${n(top * 0.68 - 3.2)} 15 ${n(-1.6 - open)}`
+    lower: `M${CORNER} 0${lower(0)}`
   }
 }
 
