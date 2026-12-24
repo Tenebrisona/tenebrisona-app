@@ -44,5 +44,10 @@ export const system = {
   dbMigrationFailed: 'The update of the file failed halfway, and the app will not use it like that. Try again.',
   imageFilter: 'Image',
   chooseCover: 'Choose the image of “{title}”',
-  badImage: 'The app cannot use this file. Choose a JPEG, PNG or WebP image of up to 10 MB.'
+  badImage: 'The app cannot use this file. Choose a JPEG, PNG or WebP image of up to 10 MB.',
+  exportVoice: 'Export the voice “{name}”',
+  chooseVoice: 'Choose the file of a voice',
+  voiceFilter: 'Tenebrisona voice',
+  voiceRefused: 'This file is not a Tenebrisona voice, or it is damaged. Nothing was imported.',
+  voiceVersion: 'This voice is from a newer version of Tenebrisona. Update the app to import it.'
 } as const satisfies MessagesLike<typeof base>

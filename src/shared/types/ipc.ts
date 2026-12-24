@@ -72,6 +72,11 @@ export interface PackImportResult {
   synthetic: NativeSoundId[]
 }
 
+export type VoiceImportResult =
+  | { status: 'imported'; voice: CustomVoicePreset }
+  | { status: 'canceled' }
+  | { status: 'refused'; message: string }
+
 export type AssetCover = Pick<Asset, 'cover_file' | 'cover_source' | 'cover_credit'>
 /** An image that a search found. The page never sees its address: it chooses by `id`. */
 export interface CoverCandidate {
@@ -268,6 +273,10 @@ export interface TenebrisonaAPI {
   /** Omitted fields keep their value. */
   updateVoicePreset: (id: number, data: Partial<CustomVoiceData>) => Promise<CustomVoicePreset>
   deleteVoicePreset: (id: number) => Promise<void>
+  /** Asks where to save the voice, as JSON. Returns the path, or null if the Keeper gave up. */
+  exportVoicePreset: (id: number) => Promise<string | null>
+  /** Asks for the file of a voice, and always creates a new one. */
+  importVoicePreset: () => Promise<VoiceImportResult>
 
   // Playlists
   createPlaylist: (data: PlaylistInput) => Promise<Playlist>
