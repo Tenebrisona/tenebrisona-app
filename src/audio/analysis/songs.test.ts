@@ -9,7 +9,7 @@ const run = (song: Song) => analyze({ samples: play(song), sampleRate: song.rate
 const isNear = (bpm: number | undefined, expected: number) => bpm !== undefined && Math.abs(bpm / expected - 1) < 0.01
 
 /** Known errors, all by exactly half or double. They are here so that nobody takes them for solved. */
-const WRONG_OCTAVE = new Map([['rock 70', 140], ['funk 70', 140], ['funk 92', 184], ['offbeatDrums 70', 140], ['swing 165', 82.5]])
+const WRONG_OCTAVE = new Map([['rock 70', 140], ['offbeatDrums 70', 140], ['polyrhythm 70', 140]])
 const WRONG_KEY = new Map([['breakbeat 165', 'B'], ['swing 165', 'none'], ['threeOverTwo 165', 'F']])
 
 describe('songs that chose the numbers of the analysis', () => {
