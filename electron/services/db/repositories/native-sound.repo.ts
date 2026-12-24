@@ -53,10 +53,6 @@ export const NativeSoundRepo = {
     return toConfig(slotId, row)
   },
 
-  isCustomized(slotId: NativeSoundId): boolean {
-    return getDb().prepare('SELECT 1 FROM native_sound_configs WHERE slot_id = ?').get(slotId) !== undefined
-  },
-
   update(slotId: NativeSoundId, data: NativeSoundUpdate): NativeSoundConfig {
     const current = NativeSoundRepo.get(slotId)
     const next = { ...current, ...data, dsp_params: { ...current.dsp_params, ...data.dsp_params } }
@@ -67,8 +63,10 @@ export const NativeSoundRepo = {
     return NativeSoundRepo.get(slotId)
   },
 
-  reset(slotId: NativeSoundId): void {
-    getDb().prepare('DELETE FROM native_sound_configs WHERE slot_id = ?').run(slotId)
+  reset(slotIds: readonly NativeSoundId[]): void {
+    const db = getDb()
+    const remove = db.prepare('DELETE FROM native_sound_configs WHERE slot_id = ?')
+    db.transaction(() => slotIds.forEach((slotId) => remove.run(slotId)))()
   },
 
   resetAll(): void {

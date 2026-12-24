@@ -5,6 +5,8 @@ import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../sha
 import type { Asset } from '../shared/types/investigation.types'
 import type { PackImportResult } from '../shared/types/ipc'
 import { useAudioStore } from './audio.store'
+// The app only opens this store, and both read their configuration with the library
+import './psychological.store'
 
 interface NativeSoundsState {
   /** Every slot, in the order of the screens. */
@@ -14,7 +16,7 @@ interface NativeSoundsState {
   load: () => Promise<void>
   /** Heard at once. If it cannot be saved, goes back to what is saved, and rejects. */
   update: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
-  reset: (id: NativeSoundId | 'all') => Promise<void>
+  reset: (ids: NativeSoundId | readonly NativeSoundId[]) => Promise<void>
   /** Null if the Keeper gave up. */
   importPack: () => Promise<PackImportResult | null>
 }
@@ -34,7 +36,7 @@ function addToLibrary(mapped: PackImportResult['mapped']): void {
   for (const { asset } of mapped) {
     // One file may be in two slots
     if (!known.has(asset.id)) addAsset(asset)
-    else updateAsset(asset.id, { credit: asset.credit, file_path: asset.file_path, file_size: asset.file_size, missing_flag: asset.missing_flag })
+    else updateAsset(asset.id, { credit: asset.credit, file_path: asset.file_path, file_size: asset.file_size, missing_flag: asset.missing_flag, is_native_only: asset.is_native_only })
     known.add(asset.id)
   }
 }
@@ -69,12 +71,14 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
       }
     },
 
-    reset: async (id) => {
+    reset: async (ids) => {
+      const slots = new Set(typeof ids === 'string' ? [ids] : ids)
       // What was asked before and is still on its way must not come back over the defaults
-      for (const slot of id === 'all' ? NATIVE_SOUND_IDS : [id]) saving.set(slot, (saving.get(slot) ?? 0) + 1)
-      const configs = await window.api.resetNativeSounds(id)
-      if (id === 'all') set({ configs })
-      else put(configs.find(({ slot_id }) => slot_id === id)!)
+      for (const slot of slots) saving.set(slot, (saving.get(slot) ?? 0) + 1)
+      const saved = await window.api.resetNativeSounds([...slots])
+      set(({ configs }) => ({
+        configs: configs.map((old) => (slots.has(old.slot_id) ? saved.find(({ slot_id }) => slot_id === old.slot_id)! : old))
+      }))
     },
 
     importPack: async () => {

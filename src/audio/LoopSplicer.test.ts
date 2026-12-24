@@ -190,3 +190,33 @@ it('ends a sound that plays once, without a click', () => {
   expect(Math.abs(sound()[5001] - 0.5)).toBeLessThan(0.1)
   expect(sound()[5100]).toBe(0)
 })
+
+describe('at another speed', () => {
+  const RING = 1e-4
+  /** Zeros of the encoder before the sound, which rings a little on both sides. */
+  const rung = () => {
+    const file = new Float32Array(LENGTH).fill(0.5)
+    file.fill(RING, 0, 100)
+    return file
+  }
+
+  it('leaves the ringing out of the joint', () => {
+    const file = rung()
+    play(0, file, { padding: 128, tolerance: 200, speed: 0.5 })
+    run(LENGTH - 5000)
+    play(1, file, { padding: 128, tolerance: 200, speed: 0.5 })
+    run(10_000)
+    expect(types()).toEqual(['pass', 'pass'])
+    const from = heard.findIndex((sample) => sample > 0.4)
+    expect(Math.min(...heard.slice(from, from + LENGTH + 2000))).toBeGreaterThan(0.4)
+  })
+
+  it('waits longer for the tail of a slow decoder', () => {
+    const file = new Float32Array(LENGTH + 4500).fill(0.5)
+    play(0, file, { length: LENGTH, speed: 0.5 })
+    run(LENGTH - 5000)
+    play(1, file, { length: LENGTH, speed: 0.5 })
+    run(14_000)
+    expect(types()).toEqual(['pass', 'pass'])
+  })
+})

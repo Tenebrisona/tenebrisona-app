@@ -6,16 +6,19 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 
 ### Na mesa
 - Investigações com os seus investigadores, em dois modos: Preparo, para montar a noite, e Ao Vivo, com tudo o que a cena usa em uma tela só.
-- Sanidade do grupo, surtos e cicatrizes que mudam o som, com desfazer a última perda.
+- Sanidade do grupo, surtos que duram até o Guardião encerrar e cicatrizes que mudam o som, com desfazer a última perda.
 - Medidor do Mito em três níveis, Vácuo e suspense ao forçar uma rolagem.
-- Voz do Guardião transformada ao vivo, com a música baixando enquanto ele fala.
+- Voz do Guardião transformada ao vivo em cinco vozes, entre elas um rádio de 1920, com a música baixando enquanto ele fala.
 - Linha do tempo da sessão, com exportação em Markdown e JSON.
 
 ### Liber Azathoth
 - Biblioteca de sons com corte, volume, marcadores, BPM e tom; os arquivos originais nunca mudam.
 - Playlists e cenas, para tocar vários passos com um só botão.
-- Efeitos Nativos: os 18 sons do app aceitam ajustes, arquivos próprios ou um pacote inteiro.
-- Criador de Vozes, com gravação de teste e nivelamento do volume.
+- Efeitos Nativos: os sons do app aceitam ajustes, arquivos próprios ou um pacote inteiro, e ficam fora da biblioteca da campanha.
+- Efeitos Psicológicos: choques de Sanidade e os 10 surtos, cada um com vários sons, intervalo sorteado e deformação da trilha, com prévia.
+- Capas para os sons: do próprio arquivo, da pasta ou da internet, com troca pelo editor.
+- Fades, tom, filtro, posição e variação por disparo, sem mudar o arquivo.
+- Criador de Vozes, com gravação de teste, comparação com a voz limpa e nivelamento do volume.
 - Arquivos movidos aparecem com aviso e podem ser localizados de novo, um a um ou por pasta.
 
 ### Aplicativo

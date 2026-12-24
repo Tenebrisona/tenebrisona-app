@@ -3,9 +3,11 @@ import { loadAudio, settle, unloadAudio } from '../audio/testing/load-audio'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 const DRONE = 'mythos.level2_drone'
 const asset = (id: number): Asset => ({
+  ...NEW_ASSET,
   id, type: 'ambience', title: `File ${id}`, file_path: `${id}.wav`, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null,
   bpm: null, key: null, tags: [], missing_flag: 1, file_size: null, credit: null
 })
@@ -28,7 +30,8 @@ beforeEach(async () => {
     resetNativeSounds: vi.fn(async () => (saved = NATIVE_SOUND_IDS.map(defaultNativeSound))),
     importNativeSoundPack: vi.fn(async () => null),
     getAllAssets: vi.fn(async () => [asset(1)]),
-    checkAssetFiles: vi.fn(async () => [asset(1)])
+    checkAssetFiles: vi.fn(async () => [asset(1)]),
+    onCoverFound: vi.fn()
   }
   vi.stubGlobal('window', { api })
   store = (await import('./native-sounds.store')).useNativeSoundsStore
@@ -84,13 +87,29 @@ it('gives the slot back to the synthesizer when its file is removed from the lib
   expect(native.getProblems().size).toBe(0)
 })
 
+it('resets the slots of one screen and leaves the others, even with a change on its way', async () => {
+  await audioStore.getState().loadAssets()
+  await settle()
+  const HEART = 'mythos.level3_heartbeat'
+  await store.getState().update('madness.phobia_sting', { volume: 0.3 })
+  let answer = () => {}
+  api.updateNativeSound.mockImplementation(() => new Promise((resolve) => { answer = () => resolve({ ...defaultNativeSound(HEART), volume: 0.2 }) }))
+  const late = store.getState().update(HEART, { volume: 0.2 })
+  await store.getState().reset([DRONE, HEART])
+  answer()
+  await late
+  expect(api.resetNativeSounds).toHaveBeenCalledWith([DRONE, HEART])
+  const volumeOf = (id: NativeSoundId) => store.getState().configs.find(({ slot_id }) => slot_id === id)!.volume
+  expect([volumeOf(HEART), volumeOf('madness.phobia_sting')]).toEqual([1, 0.3])
+})
+
 it('brings a pack to the library and to the slots, with a file of two slots only once', async () => {
   await audioStore.getState().loadAssets()
   await settle()
   const credit = { pack_name: 'Noite', license: 'CC0', source_url: 'https://a.b', author: 'Ana' }
   api.importNativeSoundPack.mockImplementation(async () => {
     saved = saved.map((config, i) => (i === 1 || i === 2 ? { ...config, mode: 'custom', custom_asset_id: 2 } : config))
-    const added = { ...asset(2), credit }
+    const added: Asset = { ...asset(2), credit, is_native_only: 1 }
     return {
       pack_name: 'Noite', refused: [], synthetic: [],
       mapped: [
@@ -100,6 +119,6 @@ it('brings a pack to the library and to the slots, with a file of two slots only
     }
   })
   await store.getState().importPack()
-  expect(audioStore.getState().assets.map(({ id, credit }) => [id, credit?.author])).toEqual([[1, 'Ana'], [2, 'Ana']])
+  expect(audioStore.getState().assets.map(({ id, credit, is_native_only }) => [id, credit?.author, is_native_only])).toEqual([[1, 'Ana', 0], [2, 'Ana', 1]])
   expect(drone()).toMatchObject({ mode: 'custom', custom_asset_id: 2 })
 })

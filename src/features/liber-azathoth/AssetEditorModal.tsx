@@ -12,14 +12,17 @@ import { useLocale } from '../../shared/i18n/use-locale'
 import { assetUrl } from '../../shared/local-audio'
 import { listTags } from '../../shared/tags'
 import { isTrimmed } from '../../shared/trim'
+import type { AssetSound } from '../../shared/asset-sound'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import CutTrack from './CutTrack'
+import CoverEditor from './CoverEditor'
 import HarmonyEditor from './HarmonyEditor'
+import SoundShaping from './SoundShaping'
 import TagEditor from './TagEditor'
 import { useAnalysisStore } from './analysis.store'
-import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
+import { addTags, changedSound, formatTime, moveHandle, parseBpm, parseTime, soundOf, toCut, toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
 import { ASSET_TYPES, isEffect, typeLabel } from './sounds'
 
@@ -53,6 +56,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const [badBpm, setBadBpm] = useState(false)
   const [musicalKey, setMusicalKey] = useState(asset.key)
   const [type, setType] = useState(asset.type)
+  const [sound, setSound] = useState<AssetSound>(() => soundOf(asset))
   const [playing, setPlaying] = useState(false)
   const [position, setPosition] = useState<number | null>(null)
   const [playFailed, setPlayFailed] = useState(false)
@@ -76,8 +80,10 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const trim = edited ? toTrim(edited, duration) : { start_ms: asset.start_ms, end_ms: asset.end_ms }
   const known = listTags(assets)
   const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
+  const soundChange = changedSound(asset, sound)
+  const soundChanged = Object.keys(soundChange).length > 0
   const isDirty =
-    cutChanged || Object.keys(typed).length > 0 || type !== asset.type || tagText.trim() !== '' ||
+    cutChanged || soundChanged || Object.keys(typed).length > 0 || type !== asset.type || tagText.trim() !== '' ||
     JSON.stringify(tags) !== JSON.stringify(asset.tags) || bpmText !== savedBpm || musicalKey !== asset.key
 
   useEffect(() => {
@@ -121,12 +127,19 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     setPosition(null)
   }
 
+  const draftWith = (nextSound: AssetSound): Asset => ({ ...asset, ...trim, ...nextSound, type: isTooLong ? asset.type : type })
+
+  const changeSound = (next: AssetSound) => {
+    setSound(next)
+    AssetPreview.update(draftWith(next))
+  }
+
   const play = async (from?: number) => {
     const request = ++playRequest.current
     setPlayFailed(false)
     setPlaying(false)
     try {
-      await AssetPreview.play({ ...asset, ...trim, type: isTooLong ? asset.type : type }, from === undefined ? undefined : from / 1000)
+      await AssetPreview.play(draftWith(sound), from === undefined ? undefined : from / 1000)
       if (request === playRequest.current) setPlaying(true)
     } catch (cause) {
       if (request !== playRequest.current) return
@@ -134,6 +147,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       setPlayFailed(true)
     }
   }
+
+  const togglePlay = () => (playing ? stop() : void play())
 
   const changeCut = (next: Cut) => {
     setTyped({})
@@ -195,11 +210,11 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     const harmonyChanged = bpm !== asset.bpm || musicalKey !== asset.key
     const typeChanged = type !== asset.type
     const tagsChanged = JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
-    if (!cutChanged && !tagsChanged && !harmonyChanged && !typeChanged) {
+    if (!cutChanged && !soundChanged && !tagsChanged && !harmonyChanged && !typeChanged) {
       onClose()
       return
     }
-    const change: AssetUpdate = cutChanged ? { ...trim } : {}
+    const change: AssetUpdate = cutChanged ? { ...soundChange, ...trim } : { ...soundChange }
     if (tagsChanged) change.tags = added.tags
     if (bpm !== asset.bpm) change.bpm = bpm
     if (musicalKey !== asset.key) change.key = musicalKey
@@ -229,7 +244,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       updateAsset(asset.id, change)
       // Loops and one-shots have different controls and buses
       if (typeChanged) AssetPlayer.forget(asset.id)
-      else if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...trim, tags: added.tags })
+      else if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...sound, ...trim, tags: added.tags })
+      else if (soundChanged) AssetPlayer.applySound({ ...asset, ...sound, tags: added.tags })
       onClose()
     } catch (cause) {
       console.error('[Library]', cause)
@@ -306,7 +322,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                 </p>
               )}
               <div className="library-transport">
-                <button ref={playButton} type="button" onClick={() => (playing ? stop() : void play())}>
+                <button ref={playButton} type="button" onClick={togglePlay}>
                   {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
                   {playing ? t('editor.stop') : t('editor.listen')}
                 </button>
@@ -379,6 +395,15 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
             />
           )}
         </div>
+
+        <CoverEditor asset={asset} />
+        <SoundShaping
+          sound={sound}
+          isEffect={!loops}
+          isPlaying={playing}
+          onListen={read ? togglePlay : null}
+          onChange={changeSound}
+        />
 
         <div className="library-footer">
           {changesKind && !isLeaving && (

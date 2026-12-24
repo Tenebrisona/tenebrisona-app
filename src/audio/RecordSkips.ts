@@ -2,11 +2,14 @@ import { AudioEngine } from './AudioEngine'
 import { NativeSounds } from './NativeSounds'
 import { slotOf } from './native-sound-slots'
 import { rampTo } from './ramp'
-import { between, playClip, startLookAhead } from './sounds'
+import { playShapedClip } from './shaped-clip'
+import { between, startLookAhead } from './sounds'
 import type { LookAhead, SoundHandle } from './sounds'
 
 const SLOT = 'sanity.vinyl_glitch'
 const EDGE = 0.004
+/** Without a click, when the skips are given up. */
+const CUT_SECONDS = 0.03
 /** A long file goes on over the music, which comes back after this. */
 const MAX_HOLE_SECONDS = 2
 
@@ -79,7 +82,7 @@ export class RecordSkips {
   private drop(): void {
     this.schedule?.stop()
     this.schedule = null
-    for (const scratch of this.scratches) scratch.stop(0.03)
+    for (const scratch of this.scratches) scratch.stop(CUT_SECONDS)
     this.scratches.clear()
     rampTo(this.dry.gain, 1, 0.01)
     rampTo(this.feed.gain, 1, 0.01)
@@ -103,12 +106,13 @@ export class RecordSkips {
   /** Plays the file of the Keeper. Null when the slot has none. */
   private scratch(time: number): number | null {
     const file = NativeSounds.clipOf(SLOT)
-    if (!file) return null
-    flip(this.dry, 1, 0, time, Math.min(file.clip.duration, MAX_HOLE_SECONDS))
+    const sound = NativeSounds.fileOf(SLOT)
+    if (!file || !sound) return null
     const level = new GainNode(AudioEngine.ctx, { gain: this.volume * file.gain })
     level.connect(this.output)
-    const scratch = playClip(AudioEngine.ctx, level, {
+    const playing = playShapedClip(level, {
       clip: file.clip,
+      sound,
       loop: false,
       at: time,
       onEnded: () => {
@@ -116,8 +120,15 @@ export class RecordSkips {
         this.scratches.delete(scratch)
       }
     })
+    flip(this.dry, 1, 0, time, Math.min(playing.seconds, MAX_HOLE_SECONDS))
+    const scratch: SoundHandle = {
+      stop: (fadeSeconds = CUT_SECONDS) => {
+        playing.stop(fadeSeconds)
+        setTimeout(() => level.disconnect(), fadeSeconds * 1000 + 500)
+      }
+    }
     this.scratches.add(scratch)
-    return file.clip.duration
+    return playing.seconds
   }
 }
 

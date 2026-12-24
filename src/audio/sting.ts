@@ -1,0 +1,87 @@
+import { AudioEngine } from './AudioEngine'
+import { NativeSounds } from './NativeSounds'
+import { rampTo } from './ramp'
+import { playShapedClip } from './shaped-clip'
+import type { SoundHandle } from './sounds'
+import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
+import type { DrawnStinger } from './StingerPools'
+import { BOUT_SLOTS, SHOCK_SLOTS } from '../shared/psychological'
+import type { StingerPoolId } from '../shared/psychological'
+
+/** What the Keeper takes back or stops goes away at once. */
+export const CUT_SECONDS = 0.04
+
+const SLOTS = { ...BOUT_SLOTS, ...SHOCK_SLOTS }
+/** The end of a sound that is longer than its time. */
+const FADE_SECONDS = 1
+
+export interface StingOptions {
+  /** How long the sound of the app plays: some of them never end. A file has its own limit. */
+  seconds: number
+  /** Called once, when it ends by itself. */
+  onEnded: () => void
+  /** For the Keeper to hear a slot that is turned off. */
+  evenIfOff?: boolean
+}
+
+/** The next file of a pool or, without one, a burst of its slot. Null when both are off. */
+export function playSting(poolId: StingerPoolId, to: AudioNode, { seconds, onEnded, evenIfOff = false }: StingOptions): SoundHandle | null {
+  const file = StingerPools.draw(poolId)
+  if (file) return playStinger(file, to, onEnded)
+  const slot = SLOTS[poolId]
+  if (!evenIfOff && !NativeSounds.config(slot).enabled) return null
+  return limited(to, seconds, (input, onEnded) => NativeSounds.start(slot, input, { seconds, evenIfOff, onEnded }), onEnded)
+}
+
+/** One file of a pool. It follows its volume while it plays. */
+export function playStinger({ id, clip }: DrawnStinger, to: AudioNode, onEnded: () => void): SoundHandle {
+  const level = new GainNode(AudioEngine.ctx, { gain: StingerPools.volumeOf(id) })
+  const unfollow = StingerPools.onChange(() => rampTo(level.gain, StingerPools.volumeOf(id), 0.05))
+  return limited(to, MAX_STING_SECONDS, (input, onEnded) => {
+    level.connect(input)
+    return playShapedClip(level, { clip, sound: StingerPools.soundOf(id), loop: false, random: StingerPools.random, onEnded })
+  }, onEnded, () => {
+    unfollow()
+    level.disconnect()
+  })
+}
+
+/** Fades a sound out at the end of its time, by the clock of the sound, and lets everything go after it. */
+function limited(
+  to: AudioNode, seconds: number, start: (input: AudioNode, onEnded: () => void) => SoundHandle, onEnded: () => void, onDispose?: () => void
+): SoundHandle {
+  const envelope = new GainNode(AudioEngine.ctx)
+  envelope.connect(to)
+  const end = AudioEngine.currentTime + seconds
+  envelope.gain.setValueAtTime(1, end - Math.min(FADE_SECONDS, seconds / 2))
+  envelope.gain.linearRampToValueAtTime(0, end)
+
+  let isOver = false
+  const finish = () => {
+    isOver = true
+    clearTimeout(timer)
+    onDispose?.()
+    envelope.disconnect()
+  }
+  const sound = start(envelope, () => {
+    if (isOver) return
+    finish()
+    onEnded()
+  })
+  // Late on purpose: the clock of the sound falls behind on a busy computer
+  const timer = setTimeout(() => {
+    sound.stop(0)
+    finish()
+    onEnded()
+  }, seconds * 1000 + 500)
+
+  return {
+    stop(fadeSeconds = 0.4) {
+      if (isOver) return
+      isOver = true
+      clearTimeout(timer)
+      sound.stop(fadeSeconds)
+      setTimeout(finish, fadeSeconds * 1000 + 600)
+    }
+  }
+}

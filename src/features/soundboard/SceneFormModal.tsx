@@ -12,7 +12,7 @@ import type { SceneData } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import AssetOptions from './AssetOptions'
 import MoveButtons from './MoveButtons'
-import { needsAsset, readDrafts, stepLabel, toDraft } from './scene-form'
+import { needsAsset, offeredSounds, readDrafts, stepLabel, toDraft } from './scene-form'
 import type { DraftProblem, StepDraft } from './scene-form'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -31,6 +31,7 @@ const emptyStep = (key: number): StepDraft => ({ key, delay: '0', kind: 'effect'
 export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModalProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
+  const offered = offeredSounds(assets, scene)
   const [name, setName] = useState(scene?.name ?? '')
   const [drafts, setDrafts] = useState<StepDraft[]>(() =>
     scene && scene.steps.length > 0 ? scene.steps.map((step, key) => toDraft(step, key, assets)) : [emptyStep(0)]
@@ -101,7 +102,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
               draft={draft}
               index={index}
               count={drafts.length}
-              assets={assets}
+              assets={offered}
               idOf={(field) => stepId(index, field)}
               invalid={problem?.at?.step === index ? { field: problem.at.field, describedBy: `${id}-problem` } : null}
               onEdit={(change) => edit(draft.key, change)}

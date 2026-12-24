@@ -87,6 +87,11 @@ Decisões do app, onde o livro não define:
 - "Abaixo de 50" exclui o 50: 50 ainda é normal. O mesmo vale para 20 e 10.
 - Mortos e permanentemente insanos não entram no valor do grupo.
 - Uma correção de valor pelo Guardião não causa surto e recomeça a contagem do dia.
+- O som de um surto dura até o Guardião encerrá-lo, e não 1D10 rodadas: abre com um golpe, deforma a trilha e repete golpes curtos, com espera sorteada entre os dois limites do surto. Com vários surtos, o mais novo decide a trilha, e a mesa nunca ouve mais de dois golpes ao mesmo tempo.
+- Entrar na sessão no meio de um surto, ou desmarcar "Morto", devolve a deformação e os golpes seguintes, sem o golpe de abertura.
+- "Parar tudo" cala os surtos e a tensão daquele momento até haver um novo, também quando é o passo de uma cena. Sair da sessão e voltar os traz de volta.
+- O Vácuo segura os golpes; a pausa da sessão não muda o som.
+- Um abalo é a perda de 1 a 4 pontos. Um trauma é a de 5 ou mais de uma vez, a que completa um quinto do dia ou a que leva à insanidade permanente. Depois que o quinto já foi atingido, uma perda pequena no mesmo dia volta a ser um abalo.
 
 | 1D10 | Acesso em tempo real (Tabela VII) |
 |---|---|

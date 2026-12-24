@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { activeBouts, groupSanity, hasGroupScar, isInPlay, silentBouts, startedBouts, thresholdFromSanity, worstOff } from './group-sanity'
+import { activeBouts, groupSanity, hasGroupScar, isInPlay, silentBouts, startedBouts, thresholdFromSanity, undecidedMinds, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -130,5 +130,19 @@ describe('hasGroupScar', () => {
     expect(hasGroupScar([{ status: 'alive', mind: mind(60) }, { status: 'dead', mind: scarred }])).toBe(false)
     expect(hasGroupScar([{ status: 'insane', mind: mind(40, { name: 'latent', insanity: { type: 'temporary', hours: 2 } }) }])).toBe(false)
     expect(hasGroupScar([])).toBe(false)
+  })
+})
+
+describe('undecidedMinds', () => {
+  it('has the living who wait for the INT roll or for the bout', () => {
+    const insanity = { type: 'indefinite' } as const
+    const group = [
+      { id: 1, status: 'alive', mind: mind(60, { name: 'int_check' }) },
+      { id: 2, status: 'insane', mind: mind(40, { name: 'bout_due', insanity }) },
+      { id: 3, status: 'dead', mind: mind(40, { name: 'bout_due', insanity }) },
+      { id: 4, status: 'insane', mind: mind(40, { name: 'latent', insanity }) },
+      { id: 5, status: 'alive', mind: mind(60) }
+    ]
+    expect([...undecidedMinds(group)]).toEqual([1, 2])
   })
 })

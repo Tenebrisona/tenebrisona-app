@@ -1,21 +1,23 @@
 import { useEffect, useRef } from 'react'
-import type { FileProblem } from '../../audio/NativeSounds'
+import type { FileProblem, ProblemKey } from '../../audio/NativeSounds'
 import { slotOf } from '../../audio/native-sound-slots'
 import { isNativeSoundId } from '../../shared/native-sounds'
-import type { NativeSoundId } from '../../shared/native-sounds'
 import type { PackImportResult } from '../../shared/types/ipc'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import Modal from '../../shared/ui/modal/modal'
 import Credit from './Credit'
-import { problemText } from './labels'
+import { NATIVE_TAB_SLOTS, problemText, PSYCHOLOGICAL_TAB_SLOTS, tabOf } from './labels'
 
 type PackSummaryModalProps = {
   result: PackImportResult
   /** Found when the files are read, a moment after the import. */
-  problems: ReadonlyMap<NativeSoundId, FileProblem>
+  problems: ReadonlyMap<ProblemKey, FileProblem>
   onClose: () => void
 }
+
+/** Each tab has its own slots, so a long list says where to look for each one. */
+const TABS = [NATIVE_TAB_SLOTS, PSYCHOLOGICAL_TAB_SLOTS]
 
 const nameOf = (id: string) => (isNativeSoundId(id) ? slotOf(id).name : id)
 
@@ -60,7 +62,7 @@ export default function PackSummaryModal({ result: { pack_name, mapped, refused,
                 const problem = problems.get(slot_id)
                 return (
                   <li key={slot_id}>
-                    <strong>{nameOf(slot_id)}</strong>: {asset.title}
+                    <strong>{nameOf(slot_id)}</strong>: {asset.title} <span className="badge">{tabOf(slot_id)}</span>
                     {!isNew && ` ${t('nativeSounds.alreadyThere')}`}
                     {problem && <p className="message is-warning">{problemText(slot_id, problem)}</p>}
                     {asset.credit && <Credit credit={asset.credit} />}
@@ -73,7 +75,10 @@ export default function PackSummaryModal({ result: { pack_name, mapped, refused,
 
         <section>
           <h4>{t('nativeSounds.syntheticTitle')}</h4>
-          <p>{synthetic.length === 0 ? t('nativeSounds.none') : `${synthetic.map(nameOf).join(', ')}.`}</p>
+          {synthetic.length === 0 && <p>{t('nativeSounds.none')}</p>}
+          {TABS.map((slots) => slots.filter((id) => synthetic.includes(id))).map((slots) => slots.length > 0 && (
+            <p key={slots[0]}><strong>{tabOf(slots[0])}</strong>: {slots.map(nameOf).join(', ')}.</p>
+          ))}
         </section>
 
         <div className="actions">

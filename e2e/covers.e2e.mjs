@@ -1,0 +1,228 @@
+/**
+ * The images of the sounds: found in the file, beside it and in a search, chosen and removed by the Keeper.
+ * The answers of the internet are made here, in the main process. Each test goes on from the one before.
+ */
+import assert from 'node:assert/strict'
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { after, before, test } from 'node:test'
+import { writeVbrMp3 } from './audio-files.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
+
+const ICON = join(import.meta.dirname, '..', 'icon.png')
+let dir, vite, app
+const path = (...parts) => join(dir, ...parts)
+const run = (fn, ...args) => app.evaluate(fn, ...args)
+
+/** What the providers say from now on: 'found', 'nothing' or 'offline'. */
+const answerWith = (mode) => writeFileSync(path('mode.txt'), mode)
+/** The words of each search since the last call. */
+const takeSearches = () => {
+  const lines = existsSync(path('asked.txt')) ? readFileSync(path('asked.txt'), 'utf8').split('\n').filter(Boolean) : []
+  writeFileSync(path('asked.txt'), '')
+  return lines.map((line) => new URL(line)).filter(({ pathname }) => !pathname.endsWith('/thumb/'))
+    .map(({ searchParams }) => searchParams.get('q') ?? searchParams.get('gsrsearch'))
+}
+const preloadSource = () => `
+  const { app, net } = require('electron')
+  const { appendFileSync, readFileSync } = require('node:fs')
+  const icon = readFileSync(${JSON.stringify(ICON)})
+  app.whenReady().then(() => {
+    net.fetch = async (url) => {
+      appendFileSync(${JSON.stringify(path('asked.txt'))}, url + '\\n')
+      const mode = readFileSync(${JSON.stringify(path('mode.txt'))}, 'utf8')
+      if (mode === 'offline') throw new TypeError('net::ERR_INTERNET_DISCONNECTED')
+      if (url.endsWith('/thumb/')) return new Response(icon)
+      if (!url.startsWith('https://api.openverse.org/')) return Response.json({ batchcomplete: true })
+      const results = mode === 'nothing' ? [] : Array.from({ length: 6 }, (_, i) => ({
+        id: '0000000' + i + '-0000-4000-8000-000000000000', title: 'Storm ' + (i + 1), creator: 'Ana Prado',
+        license: 'by', license_version: '4.0', foreign_landing_url: 'https://example.org/storm/' + i, mature: false, tags: []
+      }))
+      return Response.json({ results })
+    }
+  })
+`
+
+/** Puts an image inside an MP3, as a player that writes tags does. */
+function tagWithCover(file, image) {
+  const body = Buffer.concat([Buffer.from('\0image/png\0\x03\0', 'latin1'), image])
+  const frame = Buffer.concat([Buffer.from('APIC'), Buffer.alloc(6), body])
+  frame.writeUInt32BE(body.length, 4)
+  const head = Buffer.from([0x49, 0x44, 0x33, 3, 0, 0, ...[21, 14, 7, 0].map((bits) => (frame.length >> bits) & 127)])
+  writeFileSync(file, Buffer.concat([head, frame, readFileSync(file)]))
+}
+
+/** The image in the row of a sound: its width in pixels, 0 for the icon, null without the row. */
+const coverOf = (title) => run((title) => {
+  const row = [...document.querySelectorAll('.library-list > li')].find((item) => item.querySelector('.library-title span').textContent === title)
+  if (!row) return null
+  const image = row.querySelector('.sound-cover img')
+  return image ? image.naturalWidth : 0
+}, title)
+const waitForCover = (title) => waitFor(async () => (await coverOf(title)) > 0, `the cover of ${title}`)
+const inEditor = () => run(() => {
+  const editor = document.querySelector('dialog[open] .cover-editor')
+  return { text: editor?.innerText ?? '', image: editor?.querySelector('.sound-cover img')?.naturalWidth ?? 0 }
+})
+const waitForEditor = (text) => waitFor(async () => (await inEditor()).text.includes(text), `"${text}" in the editor`)
+const focused = () => run(() => document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent)
+const importAs = async (type, ...files) => {
+  await run((type) => {
+    const select = document.querySelector('.library-import select')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, type)
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+  }, type)
+  await app.chooseFiles('.library-import input[type=file]', files)
+}
+const saved = () => readdirSync(path('data', 'covers'))
+const shot = async (name) => {
+  if (!process.env.E2E_SHOTS) return
+  for (const [width, height] of [[800, 600], [1280, 720]]) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await run(() => (document.querySelector('.cover-search') ?? document.querySelector('.cover-facts'))?.scrollIntoView({ block: 'nearest' }))
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    await app.screenshot(join(process.env.E2E_SHOTS, `covers-${name}-${width}.png`))
+  }
+}
+
+before(async () => {
+  dir = createDataDir()
+  answerWith('found')
+  writeFileSync(path('internet.cjs'), preloadSource())
+  mkdirSync(path('album'))
+  mkdirSync(path('sons'))
+  writeVbrMp3(path('sons', 'Hino.mp3'), { seconds: 3 })
+  tagWithCover(path('sons', 'Hino.mp3'), readFileSync(ICON))
+  writeTone(path('album', 'Valsa.wav'), { seconds: 2 })
+  copyFileSync(ICON, path('album', 'Folder.PNG'))
+  for (const name of ['Marcha', '01 - Trovao_final']) writeTone(path('sons', `${name}.wav`), { seconds: 1 })
+  process.env.TENEBRISONA_COVER_SEARCH = 'on'
+  vite = await startVite()
+  app = await launchApp(path('data'), { preload: path('internet.cjs'), openFrom: path('choices.json') })
+  await app.click('Liber Azathoth')
+  await app.waitForText('Importar como')
+})
+after(async () => {
+  await app?.kill()
+  await vite?.close()
+  await removeDir(dir)
+})
+
+test('music gets the image of its file or of its folder, and nothing is asked to the internet', async () => {
+  await importAs('music', path('sons', 'Hino.mp3'), path('album', 'Valsa.wav'), path('sons', 'Marcha.wav'))
+  await waitForCover('Hino')
+  await waitForCover('Valsa')
+  assert.equal(await coverOf('Marcha'), 0)
+  // The same image is kept once, and no larger than it needs to be
+  assert.equal(saved().length, 1)
+  assert.ok((await coverOf('Hino')) <= 512)
+  assert.deepEqual(takeSearches(), [])
+})
+
+test('an effect gets the image of a search, which only has its clean title', async () => {
+  await importAs('sfx', path('sons', '01 - Trovao_final.wav'))
+  await waitForCover('01 - Trovao_final')
+  assert.deepEqual(takeSearches(), ['Trovao'])
+  assert.deepEqual(app.problems, [])
+})
+
+test('the image takes no height from the rows, and no width from the titles of a small window', async () => {
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 600, deviceScaleFactor: 1, mobile: false })
+  const { now, without } = await run(async () => {
+    const measure = () => [...document.querySelectorAll('.library-list > li')].map((row) => ({
+      height: row.getBoundingClientRect().height, title: row.querySelector('.library-title').getBoundingClientRect().width
+    }))
+    const now = measure()
+    // The row as it was before the images
+    const style = document.createElement('style')
+    style.textContent = `.library-list > li { grid-template-columns: minmax(0, 1fr) 9.5rem auto !important; column-gap: .75rem !important; padding-inline: .5rem !important }
+      .library-list .sound-cover { display: none !important }`
+    document.head.append(style)
+    const without = measure()
+    style.remove()
+    return { now, without }
+  })
+  assert.equal(now.length, 4)
+  now.forEach(({ height, title }, i) => {
+    assert.equal(height, without[i].height)
+    assert.ok(title >= without[i].title, `${title} px for the title, and it had ${without[i].title}`)
+  })
+  await shot('list')
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
+})
+
+test('the Keeper searches and chooses with the keyboard alone', async () => {
+  await app.click('Editar Marcha')
+  await waitForEditor('Sem imagem.')
+  await app.click('Buscar imagem')
+  await waitFor(() => run(() => document.activeElement.value === 'Marcha'), 'the field with the title')
+  await app.fill('.cover-query input', 'thunder')
+  await app.press('Enter', 'Enter', 13)
+  await waitForEditor('6 imagens')
+  assert.deepEqual(takeSearches(), ['thunder'])
+  await shot('results')
+  // The page never has an address of the internet
+  assert.ok(await run(() => [...document.querySelectorAll('.cover-results img')].every(({ src }) => src.startsWith('data:image/png;base64,'))))
+  await app.press('Tab', 'Tab', 9)
+  await app.press('Tab', 'Tab', 9)
+  await app.press('Tab', 'Tab', 9)
+  assert.match(await focused(), /^Storm 2, de Ana Prado/)
+  await app.press('Enter', 'Enter', 13)
+  await waitForEditor('Storm 2, de Ana Prado. Licença: CC BY 4.0.')
+  await waitFor(async () => (await inEditor()).image > 0, 'the image in the editor')
+  await waitFor(async () => (await focused()) === 'Buscar imagem', 'the focus back on the button')
+  assert.ok((await coverOf('Marcha')) > 0)
+  await shot('credit')
+})
+
+test('it says when there is nothing, and when there is no internet', async () => {
+  await app.click('Buscar imagem')
+  answerWith('nothing')
+  await app.fill('.cover-query input', 'xyzzy')
+  await app.press('Enter', 'Enter', 13)
+  await waitForEditor('Nenhuma imagem para “xyzzy”')
+  await shot('nothing')
+  answerWith('offline')
+  await app.press('Enter', 'Enter', 13)
+  await waitForEditor('A busca não respondeu')
+  assert.ok(await run(() => document.querySelector('.cover-status').getBoundingClientRect().bottom <=
+    document.querySelector('.library-footer').getBoundingClientRect().top), 'the answer is behind the buttons')
+  await shot('offline')
+})
+
+test('an image of the computer replaces it, a file that is not one is refused, and removing asks for no other', async () => {
+  writeFileSync(path('falsa.png'), '<svg onload="alert(1)"/>')
+  writeFileSync(path('choices.json'), JSON.stringify([path('falsa.png'), path('grande.png')]))
+  await app.screenshot(path('grande.png'))
+  await app.click('Enviar imagem')
+  await waitForEditor('O app não consegue usar este arquivo')
+  assert.match((await inEditor()).text, /Storm 2/)
+  await app.click('Enviar imagem')
+  await waitForEditor('Escolhida por você no computador.')
+  await waitFor(async () => (await inEditor()).image === 512, 'a smaller copy of the image')
+  await app.click('Remover imagem')
+  await waitForEditor('Sem imagem.')
+  await waitFor(async () => (await focused()) === 'Buscar imagem', 'the focus on a button that is still there')
+  await app.click('Cancelar')
+  assert.equal(await coverOf('Marcha'), 0)
+
+  answerWith('found')
+  takeSearches()
+  await app.reload()
+  await app.click('Liber Azathoth')
+  await waitForCover('Hino')
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  assert.equal(await coverOf('Marcha'), 0)
+  assert.deepEqual(takeSearches(), [])
+})
+
+test('the image of a removed sound goes away when no other uses it', async () => {
+  assert.equal(saved().length, 1)
+  for (const title of ['Hino', 'Valsa', '01 - Trovao_final']) {
+    await app.click(`Remover ${title}`)
+    await app.click('Remover som')
+    await waitFor(async () => (await coverOf(title)) === null, `${title} to go away`)
+  }
+  await waitFor(async () => saved().length === 0, 'the folder of covers to be empty')
+  assert.deepEqual(app.problems, [])
+})

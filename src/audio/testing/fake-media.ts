@@ -16,6 +16,8 @@ class FakeAudioElement extends EventTarget {
   paused = true
   currentTime = 0
   duration = NaN
+  defaultPlaybackRate = 1
+  preservesPitch = true
   crossOrigin = ''
   preload = ''
   private url = ''

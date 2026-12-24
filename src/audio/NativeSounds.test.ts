@@ -3,12 +3,14 @@ import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { FakeBuffer, FakeBufferSource, FakeDelay, levelBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
+import { levelsOf } from './clip-levels'
 import { slotOf } from './native-sound-slots'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
 import type { SessionSoundState } from './SessionAudio'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 const CALM: SessionSoundState = {
   threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
@@ -44,10 +46,7 @@ async function change(id: NativeSoundId, { dsp_params, ...data }: NativeSoundUpd
 }
 function addFile(id: number, duration: number, data: Partial<Asset> = {}): void {
   library.files.set(id, { duration })
-  assets = [...assets, {
-    id, type: 'sfx', title: `File ${id}`, file_path: `${id}.wav`, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null,
-    bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, ...data
-  }]
+  assets = [...assets, { ...NEW_ASSET, id, type: 'sfx', title: `File ${id}`, file_path: `${id}.wav`, ...data }]
 }
 const useFile = (slot: NativeSoundId, id: number) => change(slot, { mode: 'custom', custom_asset_id: id, enabled: true })
 
@@ -245,14 +244,14 @@ it('keeps the loop of a file that is too long only for a sound that plays once',
 })
 
 describe('the quiet slots', () => {
-  const loud = (id: number, peak: number) => {
+  const loud = (id: number, peak: number, data: Partial<Asset> = {}) => {
     const decode = Reflect.get(audio.ctx, 'decodeAudioData') as (duration: number) => Promise<{ getChannelData: (i: number) => Float32Array }>
     Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) => {
       const buffer = await decode(duration)
       buffer.getChannelData(0).fill(peak)
       return buffer
     })
-    addFile(id, 20)
+    addFile(id, 20, data)
   }
 
   it.each(['madness.sensory_tinnitus', 'mythos.vacuum_hum'] as const)('%s never passes its limit with a loud file', async (id) => {
@@ -271,12 +270,79 @@ describe('the quiet slots', () => {
     sound.stop()
   })
 
+  it.each([
+    ['the radio filter', { filter_type: 'bandpass' }, 2], ['a pan to one side', { pan: -1 }, 2 ** 0.75]
+  ] as const)('leaves room for what %s lifts', async (_name, sound, lift) => {
+    loud(1, 1, sound)
+    await useFile('madness.sensory_tinnitus', 1)
+    expect(native.clipOf('madness.sensory_tinnitus')!.gain).toBeCloseTo(slotOf('madness.sensory_tinnitus').peak! / lift)
+  })
+
   it('also holds the synthesizer of the tinnitus under 0.12', async () => {
     await change('madness.sensory_tinnitus', { volume: 2 })
     native.start('madness.sensory_tinnitus', audio.AudioEngine.bus.madnessBus)
     audio.advance(2)
     const sum = audio.playingOn('madnessBus').reduce((total, source) => total + levelBetween(source, audio.bus.madnessBus), 0)
     expect(sum).toBeCloseTo(0.12)
+  })
+})
+
+describe('files mastered loud', () => {
+  const RATE = 8000
+  const dense = (time: number) => Math.sin(2 * Math.PI * 100 * time)
+  /** Hits that die out, with the same peak as the tone and much less in between. */
+  const hits = (time: number) => Math.cos(2 * Math.PI * 100 * time) * Math.exp(-(time % 0.7) * 12)
+  const db = (level: number) => 20 * Math.log10(level)
+
+  /** What a slot plays with a file normalized to 0 dBFS, or to `gain`: the volume, and the loudness and the peak it gives. */
+  async function heard(id: NativeSoundId, sampleAt: (time: number) => number, gain = 1) {
+    Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) => {
+      const buffer = new FakeBuffer({ length: duration * RATE, sampleRate: RATE })
+      buffer.getChannelData(0).forEach((_, i, samples) => (samples[i] = sampleAt(i / RATE) * gain))
+      return buffer
+    })
+    const asset = assets.length + 1
+    addFile(asset, 20)
+    await change(id, { mode: 'custom', custom_asset_id: asset, enabled: true })
+    const { clip, gain: level } = native.clipOf(id)!
+    const { peak, rms } = levelsOf(clip)
+    const volume = level * native.config(id).volume
+    return { level, loudness: db(rms * volume), peak: peak * volume }
+  }
+
+  it.each([['a tone', dense], ['hits', hits]])('keeps the endings of a pushed roll level with the top of the tension: %s', async (_name, sampleAt) => {
+    const top = await heard('push.tension_loop', sampleAt)
+    for (const id of ['push.success_chord', 'push.fail_impact'] as const) {
+      const ending = await heard(id, sampleAt)
+      expect(Math.abs(ending.loudness - top.loudness), id).toBeLessThan(1)
+      // -3 dBFS, where the limiter starts
+      expect(ending.peak, id).toBeLessThan(0.7)
+    }
+    expect(top.peak).toBeLessThan(0.7)
+    // The first second, at the volume where the tension begins
+    expect(db(native.param('push.tension_loop', 'start_volume'))).toBeGreaterThan(-3.5)
+  })
+
+  it.each([['a tone', dense], ['hits', hits]])('goes up by steps in the levels of the Mythos, under the limiter: %s', async (_name, sampleAt) => {
+    const bed = await heard('mythos.level1_bed', sampleAt)
+    const drone = await heard('mythos.level2_drone', sampleAt)
+    const encounter = [drone, await heard('mythos.level3_heartbeat', sampleAt), await heard('mythos.level3_industrial', sampleAt)]
+    const together = 10 * Math.log10(encounter.reduce((sum, { loudness }) => sum + 10 ** (loudness / 10), 0))
+    expect(drone.loudness - bed.loudness).toBeGreaterThan(3)
+    expect(together - drone.loudness).toBeGreaterThan(3)
+    // Even if the three peaks meet
+    expect(encounter.reduce((sum, { peak }) => sum + peak, 0)).toBeLessThan(0.7)
+  })
+
+  it('never makes a quiet file louder, and keeps the volume it has in the library', async () => {
+    expect((await heard('push.fail_impact', dense, 0.05)).level).toBe(1)
+    assets = assets.map((asset) => ({ ...asset, volume: 0.5 }))
+    send()
+    expect(native.clipOf('push.fail_impact')!.gain).toBe(0.5)
+  })
+
+  it('leaves the other slots as they are', async () => {
+    expect((await heard('madness.phobia_sting', dense)).level).toBe(1)
   })
 })
 
@@ -300,7 +366,7 @@ describe('sounds that play once', () => {
     expect(audio.level('ambientBus')).toBe(1)
   })
 
-  it('cuts a file at the end of the bout, and gives the music back', async () => {
+  it('limits a long file that opens a bout, and gives the music back when the bout ends', async () => {
     addFile(1, 60)
     await useFile('madness.phobia_sting', 1)
     session.enter(CALM)
@@ -308,8 +374,10 @@ describe('sounds that play once', () => {
     audio.advance(2)
     expect(files('madnessBus')).toHaveLength(1)
     expect(synths('madnessBus')).toEqual([])
-    audio.advance(10)
+    audio.advance(8)
     expect(audio.playingOn('madnessBus')).toEqual([])
+    session.apply(CALM)
+    audio.advance(4)
     expect(audio.level('ambientBus')).toBe(1)
   })
 })
@@ -347,12 +415,12 @@ it('raises the tension of a file as it does with the heart, and keeps the place 
   await useFile('push.tension_loop', 1)
   session.enter(CALM)
   session.apply({ ...CALM, isPushing: true })
-  audio.advance(12.5)
+  audio.advance(6.5)
   const level = () => levelBetween(files('madnessBus')[0], audio.bus.madnessBus)
-  expect(level()).toBeCloseTo(0.675, 2)
+  expect(level()).toBeCloseTo(0.85, 2)
   await change('push.tension_loop', { volume: 0.5 })
   audio.advance(0.1)
-  expect(level()).toBeCloseTo(0.34, 2)
+  expect(level()).toBeCloseTo(0.426, 2)
   audio.advance(13)
   expect(level()).toBeCloseTo(0.5)
 })
@@ -424,5 +492,44 @@ describe('preview', () => {
     expect(preview.getPlaying()).toBeNull()
     audio.advance(1)
     expect(audio.playingOn('sfxBus')).toEqual([])
+  })
+})
+
+describe('what the editor does to a file', () => {
+  const shape = async (data: Partial<Asset>) => {
+    assets = assets.map((asset) => ({ ...asset, ...data }))
+    send()
+    await settle()
+  }
+
+  it('is heard in the slot, and changes the sound that is playing', async () => {
+    addFile(1, 20, { pitch_semitones: 12 })
+    await useFile('mythos.level2_drone', 1)
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(3)
+    expect(files('sfxBus').map(({ playbackRate }) => playbackRate.value)).toEqual([2])
+    await shape({ pitch_semitones: -12, volume_jitter_db: 12, pitch_jitter_cents: 300 })
+    audio.advance(1)
+    // A loop is not a shot: nothing is drawn
+    expect(files('sfxBus').map(({ playbackRate }) => playbackRate.value)).toEqual([0.5])
+    // The same file again is not another sound
+    const [playing] = files('sfxBus')
+    await shape({ title: 'Other' })
+    audio.advance(1)
+    expect(files('sfxBus')).toEqual([playing])
+  })
+
+  it('fades a sound that plays once by its real length', async () => {
+    addFile(1, 20, { pitch_semitones: 12, fade_out_ms: 4000 })
+    await useFile('push.success_chord', 1)
+    session.enter({ ...CALM, isPushing: true })
+    session.apply({ ...CALM, lastPush: 'success' })
+    audio.advance(5)
+    const [file] = files('madnessBus')
+    const before = levelBetween(file, audio.bus.madnessBus)
+    audio.advance(3)
+    expect(levelBetween(file, audio.bus.madnessBus)).toBeCloseTo(before / 2)
+    audio.advance(2.1)
+    expect(audio.playingOn('madnessBus')).toEqual([])
   })
 })

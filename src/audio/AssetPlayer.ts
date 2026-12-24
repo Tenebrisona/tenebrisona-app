@@ -2,7 +2,11 @@ import { AudioEngine } from './AudioEngine'
 import { DuckingController } from './DuckingController'
 import { AssetPreview } from './AssetPreview'
 import { busFor, startSource } from './AssetSource'
+import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
+import { SpeedClock } from './SpeedClock'
+import { AssetChain, NO_DRAW, drawShot, fadeOr, speedOf, volumeOf } from './asset-chain'
+import type { Draw } from './asset-chain'
 import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
 import { rampTo } from './ramp'
@@ -10,6 +14,7 @@ import { assetUrl } from '../shared/local-audio'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
+/** For a loop without fades of its own, or that must be gone soon. */
 const FADE_IN = 0.5
 const FADE_OUT = 0.8
 const STOP_FADE = 0.03 // short enough to feel immediate, long enough not to click
@@ -22,25 +27,56 @@ interface Loop {
   asset: Asset
   abort: AbortController
   volume: GainNode
+  chain: AssetChain
   fade: GainNode
+  speed: number
+  /** Null until it is heard. */
+  read: ReadPosition | null
+  startedAt: number
+  /** Time of the AudioContext; Infinity for a loop, or while it is not known. */
+  endsAt: number
+  /** Seconds of the fade that belongs to the sound. A crossfade has none. */
+  fadeIn: number
+  /** When its last fade is over, and what will clean it up then. */
+  goneAt: number
+  disposal?: ReturnType<typeof setTimeout>
   /** The same asset with its old cut, heard until this loop is ready. */
   replaces?: Loop
   onDone?: (end: TrackEnd) => void
 }
 
 interface OneShot {
-  assetId: number
+  asset: Asset
+  draw: Draw
   source: AudioBufferSourceNode
   gain: GainNode
-  /** Time of the AudioContext. */
+  chain: AssetChain
+  clock: SpeedClock
+  /** Times of the AudioContext. */
+  startsAt: number
   endsAt: number
+  /** In its last fade: it does not count as playing anymore. */
+  isStopping: boolean
+}
+
+interface PendingShot {
+  assetId: number
+  isScene: boolean
+  cancelled: boolean
+  /** The file or its cut changed: what is being decoded is of no use. */
+  isStale: boolean
 }
 
 export interface FireOptions {
-  /** Time of the AudioContext. In the past, or left out, it plays as soon as it is ready. */
+  /**
+   * Time of the AudioContext, for a scene. In the past, or left out, it plays as soon as it is ready.
+   * A scene always fires: there, an effect that would stop on the second shot starts again.
+   */
   at?: number
   /** Aborting it before the effect is heard gives the effect up. */
   signal?: AbortSignal
+  /** From 0 to 1, for the pitch and then for the volume of this shot. */
+  random?: () => number
 }
 
 export type PlayingIds = ReadonlySet<number>
@@ -56,6 +92,8 @@ export type PlayingIds = ReadonlySet<number>
 class AssetPlayerClass {
   private static instance: AssetPlayerClass
   private loops = new Map<number, Loop>()
+  /** Stopped, and still heard in their last fade. */
+  private retiring = new Set<Loop>()
   private oneShots = new Set<OneShot>()
   private clips = new ClipCache()
   private preloading: AbortController | null = null
@@ -64,7 +102,7 @@ class AssetPlayerClass {
   private loopFailedListeners = new Set<(asset: Asset) => void>()
   private playingIds: PlayingIds = new Set()
   /** Effects still loading; a cancelled one never plays. */
-  private pending = new Set<{ assetId: number; cancelled: boolean }>()
+  private pending = new Set<PendingShot>()
 
   private constructor() {}
 
@@ -115,25 +153,36 @@ class AssetPlayerClass {
   /** Call after new cut points are saved. A playing loop crossfades into them. */
   applyTrim(asset: Asset): void {
     this.clips.delete(asset.id)
+    this.applyToShots(asset)
     const current = this.loops.get(asset.id)
-    if (!current) return
-    // A replacement that is still loading is dropped; the audible loop stays.
-    if (current.replaces) this.retireLoop(current)
-    const { onDone } = current
-    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone }).catch((error: unknown) => {
-      console.error('[AssetPlayer]', error)
-      if (!this.loops.has(asset.id)) onDone?.('failed')
-    })
+    if (current) this.relaunch(current, asset)
   }
 
+  /**
+   * Call after the fades, pitch, filter, pan or the way to fire are saved. What plays changes at once,
+   * in a short ramp. Only a stream whose speed changed crossfades into another, from where it is.
+   */
+  applySound(asset: Asset): void {
+    this.applyToShots(asset)
+    const loop = this.loops.get(asset.id)
+    if (!loop) return
+    const speed = speedOf(asset)
+    if (speed !== loop.speed) {
+      const heard = loop.read ?? loop.replaces?.read
+      if (!loop.read?.setSpeed) return this.relaunch(loop, asset, heard?.())
+      loop.speed = speed
+      loop.read.setSpeed(speed)
+    }
+    loop.asset = asset
+    loop.chain.update(asset)
+    loop.replaces?.chain.update(asset)
+    this.scheduleFades(loop)
+  }
+
+  /** Fades out in the time of the sound. */
   stopLoop(id: number): void {
     const loop = this.loops.get(id)
-    if (!loop) return
-    this.loops.delete(id)
-    this.retireLoop(loop)
-    if (loop.replaces) this.retireLoop(loop.replaces)
-    loop.onDone?.('stopped')
-    this.notify()
+    if (loop) this.endLoop(loop, fadeOr(loop.asset.fade_out_ms, FADE_OUT))
   }
 
   /** Decodes effects ahead, one at a time, until the cache is full. A new call replaces the last one. */
@@ -171,9 +220,13 @@ class AssetPlayerClass {
     }
   }
 
-  /** Fires an effect. Returns false if it was stopped while it loaded. */
-  async fire(asset: Asset, { at = 0, signal }: FireOptions = {}): Promise<boolean> {
-    const request = { assetId: asset.id, cancelled: false }
+  /** Fires an effect. Returns false if it was stopped while it loaded, or if this shot was the one that stops it. */
+  async fire(asset: Asset, { at, signal, random = Math.random }: FireOptions = {}): Promise<boolean> {
+    const isScene = at !== undefined
+    if (asset.retrigger_mode === 'toggle' && !isScene && this.toggleOff(asset)) return false
+    // The last shot asked for is the one that is heard, whichever loads first
+    if (asset.retrigger_mode === 'restart') this.cancelPending(asset.id)
+    const request: PendingShot = { assetId: asset.id, isScene, cancelled: false, isStale: false }
     this.pending.add(request)
     let buffer: AudioBuffer
     try {
@@ -182,34 +235,42 @@ class AssetPlayerClass {
     } finally {
       this.pending.delete(request)
     }
-    if (request.cancelled) {
-      this.clips.delete(asset.id)
-      return false
-    }
-
-    if (signal?.aborted) return false
+    if (request.isStale) this.clips.delete(asset.id)
+    if (request.cancelled || signal?.aborted) return false
+    if (asset.retrigger_mode !== 'overlap') this.stopOneShots((other) => other.asset.id === asset.id)
 
     const source = AudioEngine.createBufferSource(buffer)
     const gain = AudioEngine.ctx.createGain()
-    gain.gain.value = asset.volume
-    source.connect(gain).connect(busFor(asset.type))
+    const hasJitter = asset.pitch_jitter_cents > 0 || asset.volume_jitter_db > 0
+    const draw = hasJitter ? drawShot(random) : NO_DRAW
+    const speed = speedOf(asset, draw)
+    if (speed !== 1) source.playbackRate.value = speed
+    gain.gain.value = volumeOf(asset, draw)
+    source.connect(gain)
 
     const now = AudioEngine.currentTime
-    const endsAt = Math.max(at, now) + buffer.duration
-    const oneShot: OneShot = { assetId: asset.id, source, gain, endsAt }
+    const startsAt = Math.max(at ?? 0, now)
+    const clock = new SpeedClock(0, speed, startsAt)
+    const oneShot: OneShot = {
+      asset, draw, source, gain, clock, startsAt,
+      chain: new AssetChain(gain, busFor(asset.type), asset),
+      endsAt: clock.timeOf(buffer.duration),
+      isStopping: false
+    }
+    fadeShot(oneShot)
     source.onended = () => {
       source.disconnect()
-      gain.disconnect()
+      oneShot.chain.disconnect()
       this.oneShots.delete(oneShot)
       this.notify()
     }
 
-    DuckingController.duck(endsAt - now)
-    source.start(at)
+    if (asset.duck_ambient) DuckingController.duck(oneShot.endsAt - now)
+    source.start(startsAt)
     this.oneShots.add(oneShot)
     // Once it is heard, it plays to the end
     signal?.addEventListener('abort', () => {
-      if (AudioEngine.currentTime < at) this.stopOneShots((other) => other === oneShot)
+      if (AudioEngine.currentTime < startsAt) this.stopOneShots((other) => other === oneShot)
     }, { once: true })
     this.notify()
     return true
@@ -221,39 +282,88 @@ class AssetPlayerClass {
     loop?.volume.gain.setTargetAtTime(value, now, 0.05)
     loop?.replaces?.volume.gain.setTargetAtTime(value, now, 0.05)
     for (const oneShot of this.oneShots) {
-      if (oneShot.assetId === id) oneShot.gain.gain.setTargetAtTime(value, now, 0.05)
+      if (oneShot.asset.id !== id || oneShot.isStopping) continue
+      oneShot.asset = { ...oneShot.asset, volume: value }
+      oneShot.gain.gain.setTargetAtTime(volumeOf(oneShot.asset, oneShot.draw), now, 0.05)
     }
   }
 
   /** Stops an asset and drops its decoded audio, before it is edited or removed. */
   forget(id: number): void {
-    this.stopLoop(id)
-    for (const request of this.pending) if (request.assetId === id) request.cancelled = true
-    this.stopOneShots((oneShot) => oneShot.assetId === id)
+    const loop = this.loops.get(id)
+    if (loop) this.endLoop(loop)
+    this.hurryRetiring(id)
+    for (const request of this.pending) if (request.assetId === id) request.cancelled = request.isStale = true
+    this.stopOneShots((oneShot) => oneShot.asset.id === id)
     this.clips.delete(id)
   }
 
+  /** Fast, however long the sounds take to fade out. */
   stopAll(): void {
     for (const request of this.pending) request.cancelled = true
-    for (const id of [...this.loops.keys()]) this.stopLoop(id)
+    for (const loop of [...this.loops.values()]) this.endLoop(loop)
+    this.hurryRetiring()
     this.stopOneShots(() => true)
     AssetPreview.stop()
     this.stopAllListeners.forEach((listener) => listener())
   }
 
-  private stopOneShots(matches: (oneShot: OneShot) => boolean): void {
-    const end = AudioEngine.currentTime + STOP_FADE
-    const stopped = [...this.oneShots].filter(matches)
+  private stopOneShots(matches: (oneShot: OneShot) => boolean, seconds = STOP_FADE): void {
+    const end = AudioEngine.currentTime + seconds
+    const stopped = [...this.oneShots].filter((oneShot) => matches(oneShot) && !(oneShot.isStopping && oneShot.endsAt <= end))
     if (stopped.length === 0) return
+    const wereDucking = stopped.some(isDucking)
     for (const oneShot of stopped) {
-      rampTo(oneShot.gain.gain, 0, STOP_FADE)
+      rampTo(oneShot.gain.gain, 0, seconds)
       oneShot.source.stop(end)
-      oneShot.endsAt = end
+      oneShot.endsAt = Math.min(oneShot.endsAt, end)
+      oneShot.isStopping = true
     }
-    // The ones stopped just before are still in the set, in their fade
-    const lastEnd = Math.max(...[...this.oneShots].map((oneShot) => oneShot.endsAt))
-    if (lastEnd > end) DuckingController.holdOnlyUntil(lastEnd)
+    if (wereDucking) this.holdDucking()
+    this.notify()
+  }
+
+  /** The music is down only until the last effect that lowers it. */
+  private holdDucking(): void {
+    const ends = [...this.oneShots].filter(isDucking).map((oneShot) => oneShot.endsAt)
+    if (ends.length > 0) DuckingController.holdOnlyUntil(Math.max(...ends))
     else DuckingController.release()
+  }
+
+  /** What the Keeper hears or waits for goes away. False when there is nothing, and the effect must play. */
+  private toggleOff(asset: Asset): boolean {
+    const wasPending = this.cancelPending(asset.id)
+    const isOn = [...this.oneShots].some((oneShot) => oneShot.asset.id === asset.id && !oneShot.isStopping)
+    if (isOn) {
+      this.stopOneShots((oneShot) => oneShot.asset.id === asset.id && !oneShot.isStopping, fadeOr(asset.fade_out_ms, STOP_FADE))
+    }
+    return wasPending || isOn
+  }
+
+  /** Gives up the shots still loading, but never the ones of a scene. */
+  private cancelPending(id: number): boolean {
+    const waiting = [...this.pending].filter((request) => request.assetId === id && !request.isScene && !request.cancelled)
+    for (const request of waiting) request.cancelled = true
+    return waiting.length > 0
+  }
+
+  private applyToShots(asset: Asset): void {
+    const shots = [...this.oneShots].filter((oneShot) => oneShot.asset.id === asset.id && !oneShot.isStopping)
+    if (shots.length === 0) return
+    const wasDucking = shots.some(isDucking)
+    for (const oneShot of shots) {
+      const speed = speedOf(asset, oneShot.draw)
+      const hasNewSpeed = speed !== speedOf(oneShot.asset, oneShot.draw)
+      oneShot.asset = asset
+      if (hasNewSpeed) {
+        oneShot.clock.change(oneShot.source.playbackRate, speed)
+        oneShot.endsAt = oneShot.clock.timeOf(oneShot.source.buffer!.duration)
+      }
+      rampTo(oneShot.gain.gain, volumeOf(asset, oneShot.draw), STOP_FADE)
+      oneShot.chain.update(asset)
+      fadeShot(oneShot)
+    }
+    if (wasDucking || asset.duck_ambient) this.holdDucking()
   }
 
   private async loadClip(asset: Asset): Promise<AudioBuffer> {
@@ -302,27 +412,55 @@ class AssetPlayerClass {
     this.notify()
   }
 
-  private async launchLoop(asset: Asset, { replaces, onDone }: Pick<Loop, 'replaces' | 'onDone'>): Promise<boolean> {
+  /** Crossfades a loop into the same asset with other settings. `from` is in seconds of the file. */
+  private relaunch(current: Loop, asset: Asset, from?: number): void {
+    // A replacement that is still loading is dropped; the audible loop stays.
+    if (current.replaces) this.retireLoop(current)
+    const { onDone } = current
+    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, from }).catch((error: unknown) => {
+      console.error('[AssetPlayer]', error)
+      if (!this.loops.has(asset.id)) onDone?.('failed')
+    })
+  }
+
+  private async launchLoop(
+    asset: Asset,
+    { replaces, onDone, from }: Pick<Loop, 'replaces' | 'onDone'> & { from?: number }
+  ): Promise<boolean> {
+    // The same sound in a long fade would be heard under this one
+    this.hurryRetiring(asset.id)
     const ctx = AudioEngine.ctx
     const volume = ctx.createGain()
     const fade = ctx.createGain()
     volume.gain.value = asset.volume
     fade.gain.value = 0
-    volume.connect(fade).connect(busFor(asset.type))
+    const chain = new AssetChain(volume, fade, asset)
+    fade.connect(busFor(asset.type))
 
-    const loop: Loop = { asset, abort: new AbortController(), volume, fade, replaces, onDone }
+    const loop: Loop = {
+      asset, abort: new AbortController(), volume, chain, fade, speed: speedOf(asset), read: null,
+      startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
+    }
     // Replacing a loop keeps its place in the map.
     this.loops.set(asset.id, loop)
     this.notify()
 
     try {
       await AudioEngine.resume()
-      await startSource(asset, volume, {
+      const read = await startSource(asset, volume, {
         signal: loop.abort.signal,
         once: onDone !== undefined,
+        from,
+        speed: loop.speed,
+        onEndsAt: (time) => {
+          loop.endsAt = time
+          if (loop.read) this.scheduleFades(loop)
+        },
         onError: () => this.finishLoop(loop, 'failed'),
         onEnded: () => this.finishLoop(loop, 'ended')
       })
+      loop.startedAt = AudioEngine.currentTime
+      loop.read = read
     } catch (error) {
       // Stopped or replaced while loading: whoever did it cleans up.
       if (this.loops.get(asset.id) !== loop) return false
@@ -338,7 +476,8 @@ class AssetPlayerClass {
     }
 
     if (this.loops.get(asset.id) !== loop) return false
-    rampTo(loop.fade.gain, 1, FADE_IN)
+    this.scheduleFades(loop)
+    rampTo(loop.fade.gain, 1, loop.fadeIn > 0 ? STOP_FADE : FADE_IN)
     if (loop.replaces) {
       this.retireLoop(loop.replaces)
       loop.replaces = undefined
@@ -353,21 +492,53 @@ class AssetPlayerClass {
     return true
   }
 
-  private retireLoop(loop: Loop): void {
-    rampTo(loop.fade.gain, 0, FADE_OUT)
-    setTimeout(() => this.disposeLoop(loop), FADE_OUT * 1000 + 100)
+  /** Only a track has an end to fade before. A loop fades out when it is stopped. */
+  private scheduleFades({ chain, asset, startedAt, endsAt, fadeIn }: Loop): void {
+    chain.setFades({ start: startedAt, end: endsAt, fadeIn, fadeOut: asset.fade_out_ms / 1000 })
+  }
+
+  private endLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
+    this.loops.delete(loop.asset.id)
+    this.retireLoop(loop, seconds)
+    if (loop.replaces) this.retireLoop(loop.replaces, seconds)
+    loop.onDone?.('stopped')
+    this.notify()
+  }
+
+  private hurryRetiring(id?: number): void {
+    for (const loop of this.retiring) if (id === undefined || loop.asset.id === id) this.retireLoop(loop)
+  }
+
+  private retireLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
+    const goneAt = AudioEngine.currentTime + seconds
+    if (goneAt >= loop.goneAt) return
+    loop.goneAt = goneAt
+    clearTimeout(loop.disposal)
+    this.retiring.add(loop)
+    rampTo(loop.fade.gain, 0, seconds)
+    loop.disposal = setTimeout(() => this.disposeLoop(loop), seconds * 1000 + 100)
   }
 
   private disposeLoop(loop: Loop): void {
+    clearTimeout(loop.disposal)
+    this.retiring.delete(loop)
     loop.abort.abort()
-    loop.volume.disconnect()
+    loop.chain.disconnect()
     loop.fade.disconnect()
   }
 
   private notify(): void {
-    this.playingIds = new Set([...this.loops.keys(), ...[...this.oneShots].map((oneShot) => oneShot.assetId)])
+    const sounding = [...this.oneShots].filter((oneShot) => !oneShot.isStopping)
+    this.playingIds = new Set([...this.loops.keys(), ...sounding.map((oneShot) => oneShot.asset.id)])
     this.listeners.forEach((listener) => listener())
   }
+}
+
+const isDucking = ({ asset, isStopping }: OneShot) => asset.duck_ambient === 1 && !isStopping
+const quickFadeOf = ({ asset }: Loop) => Math.min(FADE_OUT, fadeOr(asset.fade_out_ms, FADE_OUT))
+
+function fadeShot({ chain, asset, startsAt, endsAt }: OneShot): void {
+  chain.setFades({ start: startsAt, end: endsAt, fadeIn: asset.fade_in_ms / 1000, fadeOut: asset.fade_out_ms / 1000 })
 }
 
 export const AssetPlayer = AssetPlayerClass.getInstance()

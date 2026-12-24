@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiXBold } from 'react-icons/pi'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
-import { useAudioStore } from '../../state/audio.store'
+import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import type { Playlist } from '../../shared/types/investigation.types'
 import { missingFileMessage } from '../../shared/missing-file'
@@ -121,6 +121,7 @@ type PlaylistCardProps = {
 function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
+  const library = useMemo(() => selectLibrary(assets), [assets])
   const { addItem, removeItem, moveItem } = usePlaylistsStore()
   const { playback } = usePlaylistState()
   const [chosen, setChosen] = useState('')
@@ -171,7 +172,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
           })}
         </ol>
       )}
-      {assets.length === 0 ? (
+      {library.length === 0 ? (
         <p className="hint">{t('sounds.importToBuild')}</p>
       ) : (
         <form
@@ -183,7 +184,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
         >
           <select aria-label={t('sounds.soundFor', { name })} value={chosen} onChange={(e) => setChosen(e.target.value)}>
             <option value="">{t('sounds.chooseSound')}</option>
-            <AssetOptions assets={assets} />
+            <AssetOptions assets={library} />
           </select>
           <button type="submit" aria-label={t('sounds.addTo', { name })} disabled={chosen === ''}>{t('sounds.add')}</button>
         </form>

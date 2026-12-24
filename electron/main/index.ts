@@ -71,7 +71,7 @@ function configureSession(): void {
         responseHeaders: {
           ...details.responseHeaders,
           'Content-Security-Policy': [
-            `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${ASSET_SCHEME}:; media-src 'self' blob: ${ASSET_SCHEME}:`,
+            `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ${ASSET_SCHEME}:; media-src 'self' blob: ${ASSET_SCHEME}:; img-src 'self' data: blob: ${ASSET_SCHEME}:`,
           ],
         },
       });

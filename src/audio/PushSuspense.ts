@@ -8,6 +8,8 @@ type EndingId = 'push.success_chord' | 'push.fail_impact'
 type Resolution = 'success' | 'fail' | null
 
 const AFTERMATH_MS = 5000
+/** The heart is heard from its first beat, and not only when the music is gone. */
+const HOLD_SECONDS = 0.4
 
 /** PushSuspense — Forçar a Rolagem: a heart that speeds up until the dice stop. */
 class PushSuspenseClass {
@@ -59,7 +61,7 @@ class PushSuspenseClass {
   private hold(): void {
     this.clear()
     this.heart = NativeSounds.start('push.tension_loop', AudioEngine.bus.madnessBus)
-    this.music.to(0.2, 1.5)
+    this.music.to(0.2, HOLD_SECONDS)
   }
 
   private resolve(result: Resolution): void {

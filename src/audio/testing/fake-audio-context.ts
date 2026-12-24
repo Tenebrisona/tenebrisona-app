@@ -311,7 +311,7 @@ export class FakeBufferSource extends FakeSource {
 
   override start(when = 0, offset = 0): void {
     super.start(when)
-    if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset)
+    if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset) / this.playbackRate.value
   }
 }
 
@@ -411,9 +411,21 @@ export const WEB_AUDIO_GLOBALS = {
 
 /** Every way from one node to another, without going around a feedback loop. */
 export function pathsBetween(from: FakeNode, to: FakeNode): FakeNode[][] {
+  // The detector of the voice has many ways inside, and none out of it: walking them all is slow
+  const sources = new Map<FakeNode, FakeNode[]>([[from, []]])
+  for (const node of sources.keys()) {
+    for (const next of node.outputs) {
+      if (!(next instanceof FakeNode)) continue
+      if (sources.has(next)) sources.get(next)!.push(node)
+      else sources.set(next, [node])
+    }
+  }
+  const arrives = new Set([to])
+  for (const node of arrives) sources.get(node)?.forEach((source) => arrives.add(source))
+
   const walk = (node: FakeNode, path: FakeNode[]): FakeNode[][] => {
     if (node === to) return [[...path, node]]
-    if (path.includes(node)) return []
+    if (path.includes(node) || !arrives.has(node)) return []
     return [...node.outputs].flatMap((next) => (next instanceof FakeNode ? walk(next, [...path, node]) : []))
   }
   return walk(from, [])
