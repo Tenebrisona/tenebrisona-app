@@ -1,30 +1,50 @@
 import { AssetPlayer } from './AssetPlayer'
+import { AssetPreview } from './AssetPreview'
 import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
+import { MusicWobble } from './MusicWobble'
 import { NativeSoundPreview } from './NativeSoundPreview'
+import { SanityDistortion } from './SanityDistortion'
+import { wobbleOf } from './ShockSounds'
 import { startOldRecord } from './sounds'
 import type { SoundHandle } from './sounds'
 import { playSting, playStinger } from './sting'
 import { StingerPools } from './StingerPools'
+import type { ShockKind } from '../shared/psychological'
+import type { SanityThreshold } from '../shared/types/audio.types'
+import type { Asset } from '../shared/types/investigation.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 
 export type PsychologicalPreviewTarget =
-  /** The deformation, over what is playing or over an old record, and one sting. */
+  /** The deformation of the music, and one sting. */
   | { type: 'bout'; kind: BoutKind }
+  /** One sting, and the music that loses its footing. */
+  | { type: 'shock'; kind: ShockKind }
+  /** What the Sanity of the group does to the music, with its whispers. */
+  | { type: 'threshold'; threshold: Exclude<SanityThreshold, 'normal'> }
   /** One file of a pool. */
   | { type: 'stinger'; id: number }
 
 const PREVIEW_SECONDS = 10
+/** The skips and the whispers only come now and then. */
+const THRESHOLD_SECONDS = 20
 /** The music is heard changing before the sting. */
 const STING_AFTER_SECONDS = 1.5
 const STOP_SECONDS = 0.3
 
-/** PsychologicalPreview — lets the Keeper hear a bout or one file of a pool, outside the session. */
+/**
+ * PsychologicalPreview — lets the Keeper hear what the losses of Sanity do to the sound, outside the
+ * session and through the same effects. They act on a track of the library, on what is playing or, in
+ * silence, on an old record.
+ */
 class PsychologicalPreviewClass {
   private static instance: PsychologicalPreviewClass
   private current: PsychologicalPreviewTarget | null = null
   private sounds: SoundHandle[] = []
   private timers: ReturnType<typeof setTimeout>[] = []
+  /** A track of the library plays, or is being read, for this preview. */
+  private hasTrack = false
+  private isDistorting = false
   /** Changes when what is about to play is no longer wanted. */
   private turn = 0
   private readonly listeners = new Set<() => void>()
@@ -51,8 +71,11 @@ class PsychologicalPreviewClass {
   /** The same object until it changes. */
   getPlaying = (): PsychologicalPreviewTarget | null => this.current
 
-  /** A file that cannot be read ends the preview, and is in `StingerPools.getProblems`. */
-  async play(target: PsychologicalPreviewTarget): Promise<void> {
+  /**
+   * A sting that cannot be read ends the preview, and is in `StingerPools.getProblems`. Rejects when the track
+   * cannot be read. One file of a pool is always heard alone.
+   */
+  async play(target: PsychologicalPreviewTarget, track: Asset | null = null): Promise<void> {
     this.stop()
     NativeSoundPreview.stop()
     const { turn } = this
@@ -60,8 +83,10 @@ class PsychologicalPreviewClass {
     this.set(target)
     await AudioEngine.resume()
     if (turn !== this.turn) return
-    if (target.type === 'bout') {
-      this.playBout(target.kind)
+    if (target.type !== 'stinger') {
+      if (track && !(await this.startTrack(track, turn))) return
+      if (!track && AssetPlayer.getPlayingIds().size === 0) this.sounds.push(startOldRecord(AudioEngine.ctx, AudioEngine.bus.ambientBus))
+      this.deform(target)
       return
     }
     try {
@@ -76,19 +101,47 @@ class PsychologicalPreviewClass {
     this.turn++
     this.timers.splice(0).forEach(clearTimeout)
     this.sounds.splice(0).forEach((sound) => sound.stop(STOP_SECONDS))
+    if (this.hasTrack) AssetPreview.stop()
+    this.hasTrack = false
     BoutMix.release('preview', STOP_SECONDS)
+    if (this.current?.type === 'shock') MusicWobble.stop(STOP_SECONDS)
+    if (this.isDistorting) SanityDistortion.suspend(STOP_SECONDS)
+    this.isDistorting = false
     if (this.current) this.set(null)
   }
 
-  private playBout(kind: BoutKind): void {
-    if (AssetPlayer.getPlayingIds().size === 0) this.sounds.push(startOldRecord(AudioEngine.ctx, AudioEngine.bus.ambientBus))
-    BoutMix.hold('preview', kind, STING_AFTER_SECONDS / 2)
+  /** False when the preview was stopped while the track was read. */
+  private async startTrack(track: Asset, turn: number): Promise<boolean> {
+    this.hasTrack = true
+    try {
+      // A slow start would leave nothing to deform
+      await AssetPreview.play({ ...track, fade_in_ms: 0 })
+    } catch (error) {
+      if (turn !== this.turn) return false
+      this.stop()
+      throw error
+    }
+    return turn === this.turn
+  }
+
+  private deform(target: Exclude<PsychologicalPreviewTarget, { type: 'stinger' }>): void {
+    if (target.type === 'threshold') {
+      this.isDistorting = true
+      SanityDistortion.applyThreshold(target.threshold)
+      this.timers = [setTimeout(() => this.stop(), THRESHOLD_SECONDS * 1000)]
+      return
+    }
+    const { type, kind } = target
+    if (type === 'bout') BoutMix.hold('preview', kind, STING_AFTER_SECONDS / 2)
     this.timers = [
       setTimeout(() => {
         const sting = playSting(kind, AudioEngine.bus.madnessBus, {
           seconds: PREVIEW_SECONDS - STING_AFTER_SECONDS, evenIfOff: true, onEnded: () => {}
         })
         if (sting) this.sounds.push(sting)
+        if (type !== 'shock') return
+        const { seconds, strength } = wobbleOf({ kind, amount: 1 })
+        MusicWobble.start(seconds, strength)
       }, STING_AFTER_SECONDS * 1000),
       setTimeout(() => this.stop(), PREVIEW_SECONDS * 1000)
     ]
