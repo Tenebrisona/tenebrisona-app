@@ -5,7 +5,7 @@ import { busFor, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
 import { SpeedClock } from './SpeedClock'
-import { AssetChain, NO_DRAW, drawShot, fadeOr, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, NO_DRAW, drawShot, fadeOr, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
@@ -75,7 +75,7 @@ export interface FireOptions {
   at?: number
   /** Aborting it before the effect is heard gives the effect up. */
   signal?: AbortSignal
-  /** From 0 to 1, for the pitch and then for the volume of this shot. */
+  /** From 0 to 1, for the pitch, then the volume and then the side of this shot. */
   random?: () => number
 }
 
@@ -241,7 +241,7 @@ class AssetPlayerClass {
 
     const source = AudioEngine.createBufferSource(buffer)
     const gain = AudioEngine.ctx.createGain()
-    const hasJitter = asset.pitch_jitter_cents > 0 || asset.volume_jitter_db > 0
+    const hasJitter = asset.pitch_jitter_cents > 0 || asset.volume_jitter_db > 0 || asset.pan_jitter > 0
     const draw = hasJitter ? drawShot(random) : NO_DRAW
     const speed = speedOf(asset, draw)
     if (speed !== 1) source.playbackRate.value = speed
@@ -253,7 +253,7 @@ class AssetPlayerClass {
     const clock = new SpeedClock(0, speed, startsAt)
     const oneShot: OneShot = {
       asset, draw, source, gain, clock, startsAt,
-      chain: new AssetChain(gain, busFor(asset.type), asset),
+      chain: new AssetChain(gain, busFor(asset.type), placed(asset, draw)),
       endsAt: clock.timeOf(buffer.duration),
       isStopping: false
     }
@@ -360,7 +360,7 @@ class AssetPlayerClass {
         oneShot.endsAt = oneShot.clock.timeOf(oneShot.source.buffer!.duration)
       }
       rampTo(oneShot.gain.gain, volumeOf(asset, oneShot.draw), STOP_FADE)
-      oneShot.chain.update(asset)
+      oneShot.chain.update(placed(asset, oneShot.draw))
       fadeShot(oneShot)
     }
     if (wasDucking || asset.duck_ambient) this.holdDucking()

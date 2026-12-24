@@ -1,5 +1,5 @@
 import { AudioEngine } from './AudioEngine'
-import { AssetChain, drawShot, NO_DRAW, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, drawShot, NO_DRAW, placed, speedOf, volumeOf } from './asset-chain'
 import { playClip } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { AssetSound } from '../shared/asset-sound'
@@ -28,7 +28,7 @@ export function playShapedClip(
   const seconds = clip.duration / speed
   const start = Math.max(at, AudioEngine.currentTime)
   const input = new GainNode(ctx, { gain: volumeOf({ volume: 1, volume_jitter_db: sound.volume_jitter_db }, draw) })
-  const chain = new AssetChain(input, to, sound)
+  const chain = new AssetChain(input, to, placed(sound, draw))
   chain.setFades({ start, end: loop ? Infinity : start + seconds, fadeIn: sound.fade_in_ms / 1000, fadeOut: sound.fade_out_ms / 1000 })
   const playing = playClip(ctx, input, {
     clip, loop, at, speed,

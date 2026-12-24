@@ -59,7 +59,7 @@ export const fileKey = ({ id, file_path, start_ms, end_ms }: Asset) => `${id}|${
 
 /** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
 const soundKey = (asset: Asset) =>
-  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db].join()
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
