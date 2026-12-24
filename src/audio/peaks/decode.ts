@@ -7,6 +7,20 @@ export type Sink = (time: number, planes: Float32Array[], sampleRate: number) =>
 const QUEUE = 64
 
 /**
+ * Where each output of the decoder is, when what the decoder says of it is only right from the start of
+ * the file: it leaves something out wherever it starts, and counts on as if it had not.
+ */
+function outputTimes({ codec, description }: AudioDecoderConfig): (times: number[], output: number) => number | undefined {
+  // A block is heard only with the next one, so the first packet gives nothing
+  if (codec === 'vorbis') return (times, output) => times[output + 1]
+  if (codec === 'opus' && description instanceof Uint8Array && description.length >= 12) {
+    const skipped = (description[10] | (description[11] << 8)) / 48_000
+    return (times, output) => (output === 0 ? times[0] + skipped : times[output])
+  }
+  return () => undefined
+}
+
+/**
  * Decodes from `from` to the end, a packet at a time, so memory does not grow
  * with the file. `pause` holds the reading back; returning false ends it.
  */
@@ -25,6 +39,9 @@ export async function decodeTrack(
     return
   }
 
+  const timeOf = outputTimes(codec)
+  /** Of the packets, in order. */
+  const times: number[] = []
   let failure: Error | null = null
   let decoded = 0
   let wake = () => {}
@@ -36,7 +53,7 @@ export async function decodeTrack(
         return plane
       })
       decoded++
-      sink(audio.timestamp / 1e6, planes, audio.sampleRate)
+      sink(timeOf(times, decoded - 1) ?? audio.timestamp / 1e6, planes, audio.sampleRate)
       audio.close()
       wake()
     },
@@ -53,6 +70,7 @@ export async function decodeTrack(
         await new Promise<void>((resolve) => (wake = resolve))
       }
       if (failure) break
+      times.push(time)
       decoder.decode(new EncodedAudioChunk({ type: 'key', timestamp: Math.round(time * 1e6), data }))
       if (!(await pause())) return
     }

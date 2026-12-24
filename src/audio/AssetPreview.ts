@@ -3,7 +3,7 @@ import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSo
 import type { ReadPosition } from './AssetSource'
 import { clipBuffer, computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
-import { playStream } from './peaks/stream-playback'
+import { playScan } from './peaks/play-scan'
 import { rampTo } from './ramp'
 import { resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
@@ -203,7 +203,9 @@ class AssetPreviewClass {
     from?: number
   ): Promise<ReadPosition> {
     const opened = this.opened?.id === asset.id ? this.opened : null
-    if (opened?.kind === 'stream') return this.startStream(opened.scan, asset, destination, signal, finish, from)
+    if (opened?.kind === 'stream') {
+      return playScan(opened.scan, asset, destination, { signal, loops: isLooped(asset.type), from, onError: finish, onEnded: finish })
+    }
     // The element cannot be trusted to seek in this file, so the loop is played from memory too
     if (opened?.kind === 'memory' && opened.canStream && isLooped(asset.type)) {
       return startFromMemory(opened.buffer, asset, destination, signal, from)
@@ -214,45 +216,6 @@ class AssetPreviewClass {
       from,
       onError: finish,
       onEnded: finish
-    })
-  }
-
-  private startStream(
-    scan: FileScan,
-    asset: Asset,
-    destination: AudioNode,
-    signal: AbortSignal,
-    finish: () => void,
-    from?: number
-  ): Promise<ReadPosition> {
-    const { start, end } = resolveTrim(asset, asset.end_ms === null ? Number.MAX_SAFE_INTEGER : asset.end_ms / 1000)
-    return new Promise((resolve, reject) => {
-      let hasStarted = false
-      const stream = playStream(
-        scan,
-        { start, end, from: Math.min(Math.max(from ?? start, start), end), loop: isLooped(asset.type) },
-        destination,
-        {
-          onStart: () => {
-            hasStarted = true
-            resolve(stream.position)
-          },
-          onEnded: finish,
-          onError: () => {
-            // Before that, whoever waits for the start must hear of it: `finish` would look like a stop
-            if (hasStarted) finish()
-            else reject(new Error(`Asset ${asset.id} cannot be played`))
-          }
-        }
-      )
-      signal.addEventListener(
-        'abort',
-        () => {
-          stream.stop()
-          reject(signal.reason)
-        },
-        { once: true }
-      )
     })
   }
 }

@@ -1,3 +1,5 @@
+import { declickLength, declickWeight, followStep, jumpAt, STEP_WINDOW } from './joint'
+
 /** What the page tells the splicer about one of its two inputs. All times are frames of the AudioContext. */
 export type SplicerCommand =
   | { type: 'reset'; run: number }
@@ -47,7 +49,6 @@ export type SplicerEvent = { run: number } & (
 export const RECORDED_SECONDS = 2.5
 /** The first pass is heard this late, to see the end of the file before it is played. */
 const LOOKAHEAD = 512
-const DECLICK_SECONDS = 0.005
 /** Decoders add up to this much after the end of a file. */
 const MAX_DECODER_TAIL = 3000
 const OVERRUN_CHECK = 512
@@ -56,7 +57,6 @@ const SILENCE = 1e-3
 /** In declicks: 0.5 s. */
 const MAX_LATENESS = 100
 const MIN_PADDING = 32
-const STEP_WINDOW = 64
 
 class Recording {
   readonly channels: [Float32Array, Float32Array]
@@ -146,7 +146,7 @@ export class LoopSplicer {
   constructor(sampleRate: number, emit: (event: SplicerEvent) => void) {
     this.size = 2 ** Math.ceil(Math.log2(RECORDED_SECONDS * sampleRate))
     this.tracks = [new Recording(this.size), new Recording(this.size)]
-    this.declickLength = Math.round(DECLICK_SECONDS * sampleRate)
+    this.declickLength = declickLength(sampleRate)
     this.declickAt = this.declickLength
     this.emit = emit
   }
@@ -248,10 +248,10 @@ export class LoopSplicer {
 
     const track = this.current < 0 ? null : this.tracks[this.current]
     const isDeclicking = this.declickAt < this.declickLength
-    const weight = isDeclicking ? (1 - this.declickAt / this.declickLength) ** 2 : 0
+    const weight = declickWeight(this.declickAt, this.declickLength)
     for (let channel = 0; channel < 2; channel++) {
       const sample = (track ? track.read(channel, frame - this.delay) : 0) + this.offset[channel] * weight
-      this.step[channel] = Math.max(Math.abs(sample - this.last[channel]), this.step[channel] * 0.98)
+      this.step[channel] = followStep(this.step[channel], sample - this.last[channel])
       this.last[channel] = sample
       if (output[channel]) output[channel][i] = sample
     }
@@ -354,20 +354,13 @@ export class LoopSplicer {
     if (zeros >= MIN_PADDING && zeros <= padding) this.end = Math.max(this.end - zeros, frame)
   }
 
-  /** Leaves a joint alone when its step is one that the sound itself makes, as in a file cut to loop. */
+  /** Hides the jump to `first`, or to silence. */
   private declick(track: Recording | null, first: number): void {
     let needed = false
     for (let channel = 0; channel < 2; channel++) {
-      let natural = this.step[channel]
-      if (track) {
-        for (let i = 1; i < STEP_WINDOW; i++) {
-          natural = Math.max(natural, Math.abs(track.read(channel, first + i) - track.read(channel, first + i - 1)))
-        }
-      }
-      const jump = this.last[channel] - (track ? track.read(channel, first) : 0)
-      const isJump = Math.abs(jump) > (track ? natural * 1.5 : 0)
-      this.offset[channel] = isJump ? jump : 0
-      needed ||= isJump
+      const last = this.last[channel]
+      this.offset[channel] = track ? jumpAt(last, this.step[channel], (i) => track.read(channel, first + i)) : last
+      needed ||= this.offset[channel] !== 0
     }
     this.declickAt = needed ? 0 : this.declickLength
   }

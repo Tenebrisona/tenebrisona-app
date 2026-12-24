@@ -15,6 +15,11 @@ export interface Track {
   codec: AudioDecoderConfig | { pcm: (data: Uint8Array) => Float32Array[] }
   /** Packets in order, starting a little before `from`. */
   packets(from: number): AsyncGenerator<Packet>
+  /**
+   * The bytes of at least [from, to), starting a little before, for the formats where any
+   * stretch is a file by itself.
+   */
+  stretch?(from: number, to: number): Promise<Packet>
 }
 
 export interface Frame extends Packet {
@@ -25,13 +30,26 @@ export interface Frame extends Packet {
 
 /** Decoders need some packets before the point asked for to sound right. */
 export const PREROLL = 0.3
-const INDEX_STEP = 1
+/** Seconds between two points of an index. */
+export const INDEX_STEP = 1
 
 export class InvalidAudioError extends Error {
   constructor(message = 'The file has no audio that can be read') {
     super(message)
     this.name = 'InvalidAudioError'
   }
+}
+
+/** The last point of the index that leaves room for the preroll. */
+export function seekIn(index: readonly Frame['resume'][], from: number): Frame['resume'] {
+  let low = 0
+  let high = index.length - 1
+  while (low < high) {
+    const middle = Math.ceil((low + high) / 2)
+    if (index[middle].time <= from - PREROLL) low = middle
+    else high = middle - 1
+  }
+  return index[low]
 }
 
 /**
@@ -56,14 +74,8 @@ export async function indexFrames(
   return {
     duration,
     packets(from) {
-      let low = 0
-      let high = index.length - 1
-      while (low < high) {
-        const middle = Math.ceil((low + high) / 2)
-        if (index[middle].time <= from - PREROLL) low = middle
-        else high = middle - 1
-      }
-      return frames(index[low].offset, index[low].time)
+      const { offset, time } = seekIn(index, from)
+      return frames(offset, time)
     }
   }
 }
