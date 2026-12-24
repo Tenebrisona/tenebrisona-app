@@ -1,5 +1,7 @@
 import { useId, useState } from 'react'
 import { PiLightningFill } from 'react-icons/pi'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { VOICE_CONTROLS } from '../../shared/voice-controls'
 import { QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../../shared/voice-presets'
 import type { CustomVoiceData, VoiceParamId } from '../../shared/voice-presets'
@@ -12,6 +14,7 @@ type VoiceEditorProps = {
 
 /** Mount it again for another voice: it remembers how this one was when it was opened. */
 export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
+  useLocale()
   const id = useId()
   const [opened] = useState(voice)
   const [name, setName] = useState(voice.name)
@@ -28,7 +31,7 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
     <div className="studio-editor">
       <div className="studio-name">
         <div className="field">
-          <label htmlFor={`${id}-name`}>Nome</label>
+          <label htmlFor={`${id}-name`}>{t('voiceStudio.name')}</label>
           <input
             id={`${id}-name`}
             type="text"
@@ -44,17 +47,16 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
           />
         </div>
         {/* Not disabled: the focus would be lost on the button that was just pressed */}
-        <button type="button" aria-disabled={!isChanged} onClick={() => isChanged && undo()}>Desfazer ajustes</button>
-        {isNameEmpty && <p id={`${id}-error`} className="studio-problem">Dê um nome à voz. Até lá, vale o último.</p>}
+        <button type="button" aria-disabled={!isChanged} onClick={() => isChanged && undo()}>{t('voiceStudio.undo')}</button>
+        {isNameEmpty && <p id={`${id}-error`} className="studio-problem">{t('voiceStudio.needName')}</p>}
       </div>
       <p className="hint">
-        Cada mudança é salva sozinha. O raio leva o controle para a aba Voz da sessão: {knobs.length} de {QUICK_KNOBS.max} escolhidos,
-        no mínimo {QUICK_KNOBS.min}.
+        {t('voiceStudio.editorHint', { chosen: knobs.length, max: QUICK_KNOBS.max, min: QUICK_KNOBS.min })}
       </p>
       <div className="studio-groups">
-        {CONTROL_GROUPS.map(({ title, params, master, hint }) => (
-          <fieldset key={title}>
-            <legend>{title}</legend>
+        {CONTROL_GROUPS.map(({ id: group, params, master, hint }) => (
+          <fieldset key={group}>
+            <legend>{t(`voiceStudio.group.${group}`)}</legend>
             {params.map((param) => (
               <Control
                 key={param}
@@ -63,13 +65,13 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
                 isOff={master !== undefined && param !== master && voice[master] === 0}
                 isQuick={knobs.includes(param)}
                 limit={knobs.includes(param)
-                  ? knobs.length > QUICK_KNOBS.min ? null : `o mínimo é ${QUICK_KNOBS.min}`
-                  : knobs.length < QUICK_KNOBS.max ? null : `já há ${QUICK_KNOBS.max}, o máximo`}
+                  ? knobs.length > QUICK_KNOBS.min ? null : t('voiceStudio.atMin', { min: QUICK_KNOBS.min })
+                  : knobs.length < QUICK_KNOBS.max ? null : t('voiceStudio.atMax', { max: QUICK_KNOBS.max })}
                 onValue={(value) => onChange({ [param]: value })}
                 onQuick={() => onChange({ quick_knobs: knobs.includes(param) ? knobs.filter((knob) => knob !== param) : [...knobs, param] })}
               />
             ))}
-            {hint && <p className="hint">{hint}</p>}
+            {hint && <p className="hint">{t(hint)}</p>}
           </fieldset>
         ))}
       </div>
@@ -89,9 +91,10 @@ type ControlProps = {
 }
 
 function Control({ param, value, isOff, isQuick, limit, onValue, onQuick }: ControlProps) {
+  useLocale()
   const { label, format } = VOICE_CONTROLS[param]
   const { min, max, step } = VOICE_PARAM_RANGES[param]
-  const quickLabel = `${label}: controle rápido na sessão${limit ? ` (${limit})` : ''}`
+  const quickLabel = limit ? t('voiceStudio.quickLimit', { label, limit }) : t('voiceStudio.quick', { label })
   return (
     <div className="studio-control">
       <label className={isOff ? 'is-off' : ''}>

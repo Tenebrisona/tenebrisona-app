@@ -1,4 +1,5 @@
 import { assertEffectLength, EffectTooLongError } from '../../audio/effect-limit'
+import { t } from '../../shared/i18n'
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
 import { NATIVE_SOUND_RULES } from '../../shared/native-sounds'
 import type { NativeSoundId } from '../../shared/native-sounds'
@@ -6,7 +7,7 @@ import { useAudioStore } from '../../state/audio.store'
 
 export const ACCEPT = Object.keys(AUDIO_MIME_TYPES).join(',')
 
-/** The reason, in Portuguese, why a file was not imported. */
+/** The reason, for the screen, why a file was not imported. */
 export class ImportError extends Error {}
 
 async function assertFits(file: File): Promise<void> {
@@ -15,8 +16,8 @@ async function assertFits(file: File): Promise<void> {
     await assertEffectLength(url)
   } catch (error) {
     throw new ImportError(error instanceof EffectTooLongError
-      ? `“${file.name}” passa de 10 minutos.`
-      : `“${file.name}” não pôde ser aberto como áudio.`)
+      ? t('nativeSounds.fileTooLong', { name: file.name })
+      : t('nativeSounds.fileNotAudio', { name: file.name }))
   } finally {
     URL.revokeObjectURL(url)
   }
@@ -25,7 +26,7 @@ async function assertFits(file: File): Promise<void> {
 /** Brings a file to the library, as what the slot does with it, and returns its id. The original is not changed. */
 export async function importFile(slot: NativeSoundId, file: File): Promise<number> {
   const extension = /\.[^.]+$/.exec(file.name)?.[0].toLowerCase() ?? ''
-  if (!Object.hasOwn(AUDIO_MIME_TYPES, extension)) throw new ImportError(`O app não abre este tipo de arquivo. Use ${ACCEPT.replaceAll(',', ', ')}.`)
+  if (!Object.hasOwn(AUDIO_MIME_TYPES, extension)) throw new ImportError(t('nativeSounds.fileType', { types: ACCEPT.replaceAll(',', ', ') }))
   await assertFits(file)
   const { asset, isNew } = await window.api.importAsset({
     title: file.name.replace(/\.[^.]+$/, ''),

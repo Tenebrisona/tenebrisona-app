@@ -1,7 +1,9 @@
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
 import type { Asset } from '../../shared/types/investigation.types'
 import Notice from './Notice'
-import { TYPE_LABELS, listNames } from './sounds'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
+import { listNames, typeLabel } from './sounds'
 import type { ImportReport } from './import.store'
 
 const FORMATS = Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1).toUpperCase()).join(', ')
@@ -14,16 +16,17 @@ type ImportNoticesProps = {
 }
 
 export default function ImportNotices({ report, onDismiss, onShow }: ImportNoticesProps) {
+  useLocale()
   const { added, repeated, tooLong, unsupported, failed } = report
   const titles = (assets: Asset[]) => listNames(assets.map(({ title }) => title))
   const show = (part: 'added' | 'repeated', asset: Asset) => (
     <button
       type="button"
       className="is-quiet"
-      aria-label={`Mostrar ${asset.title} na lista`}
+      aria-label={t('library.showOf', { title: asset.title })}
       onClick={() => onShow(part, asset)}
     >
-      Mostrar na lista
+      {t('library.show')}
     </button>
   )
 
@@ -33,31 +36,31 @@ export default function ImportNotices({ report, onDismiss, onShow }: ImportNotic
       <div className="library-notices" role="status">
         {added.length > 0 && (
           <Notice tone="is-success" onClose={() => onDismiss('added')}>
-            {added.length === 1 ? 'Importado' : `${added.length} sons importados`} como {TYPE_LABELS[added[0].type]}:{' '}
-            {titles(added)}. {show('added', added[0])}
+            {t(added.length === 1 ? 'library.imported_one' : 'library.imported_other', {
+              count: added.length, type: typeLabel(added[0].type), names: titles(added)
+            })}{' '}
+            {show('added', added[0])}
           </Notice>
         )}
         {repeated.length > 0 && (
           <Notice onClose={() => onDismiss('repeated')}>
-            Já na biblioteca, nada mudou: {titles(repeated)}. {show('repeated', repeated[0])}
+            {t('library.repeated', { names: titles(repeated) })} {show('repeated', repeated[0])}
           </Notice>
         )}
       </div>
       {tooLong.length > 0 && (
         <Notice tone="is-error" onClose={() => onDismiss('tooLong')}>
-          Passa de 10 minutos: {listNames(tooLong)}. Efeitos e vozes ficam na memória para tocar na hora. Importe como
-          Música ou Ambiente, que não têm limite.
+          {t('library.tooLong', { names: listNames(tooLong) })}
         </Notice>
       )}
       {unsupported.length > 0 && (
         <Notice tone="is-error" onClose={() => onDismiss('unsupported')}>
-          Não foi possível importar: {listNames(unsupported)}. Formatos aceitos: {FORMATS}.
+          {t('library.unsupported', { names: listNames(unsupported), formats: FORMATS })}
         </Notice>
       )}
       {failed.length > 0 && (
         <Notice tone="is-error" onClose={() => onDismiss('failed')}>
-          A importação falhou: {listNames(failed)}. Confira se os arquivos ainda estão no lugar e abrem em outro programa, e
-          tente de novo.
+          {t('library.importFailed', { names: listNames(failed) })}
         </Notice>
       )}
     </>

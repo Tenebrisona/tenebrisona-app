@@ -1,3 +1,4 @@
+import { t } from './i18n/index.js'
 import { AUDIO_MIME_TYPES } from './local-audio.js'
 import { isValidTrim, MAX_TRIM_MS } from './trim.js'
 
@@ -29,11 +30,15 @@ export const isNativeSoundId = (value: unknown): value is NativeSoundId => NATIV
 export const NATIVE_SOUND_MODES = ['synthetic', 'custom'] as const
 export type NativeSoundMode = (typeof NATIVE_SOUND_MODES)[number]
 
+type ParamLabelKey =
+  | 'echo' | 'bpm' | 'drive' | 'droneHz' | 'humHz' | 'mouths' | 'maxSilence' | 'skipLength' | 'skipPause' | 'walk' | 'run'
+  | 'orbit' | 'startBpm' | 'topBpm' | 'rise' | 'startVolume' | 'transpose' | 'length' | 'silence'
+
 /** A number that the synthesizer of the slot obeys. */
 export interface NativeSoundParam {
   id: string
-  /** In Portuguese, for the screen. */
-  label: string
+  /** Its name on the screen is `nativeSounds.param.<labelKey>`. */
+  labelKey: ParamLabelKey
   min: number
   max: number
   step: number
@@ -58,18 +63,18 @@ export interface NativeSoundRules {
 export const MAX_NATIVE_VOLUME = 2
 
 /** Eco do Mito: how long a layer takes to go away when its level is left. */
-const echo: NativeSoundParam = { id: 'echo_seconds', label: 'Eco do Mito', min: 0.2, max: 90, step: 0.1, default: 3, unit: 's', worksWithFile: true }
+const echo: NativeSoundParam = { id: 'echo_seconds', labelKey: 'echo', min: 0.2, max: 90, step: 0.1, default: 3, unit: 's', worksWithFile: true }
 const bpm = (value: number): NativeSoundParam =>
-  ({ id: 'bpm', label: 'Batidas por minuto', min: 30, max: 240, step: 1, default: value, unit: 'bpm' })
+  ({ id: 'bpm', labelKey: 'bpm', min: 30, max: 240, step: 1, default: value, unit: 'bpm' })
 const drive = (value: number): NativeSoundParam =>
-  ({ id: 'drive', label: 'Distorção', min: 0, max: 1, step: 0.05, default: value, unit: '' })
+  ({ id: 'drive', labelKey: 'drive', min: 0, max: 1, step: 0.05, default: value, unit: '' })
 
-const hertz = (label: string, min: number, max: number, value: number, step = 1): NativeSoundParam =>
-  ({ id: 'pitch_hz', label, min, max, step, default: value, unit: 'Hz' })
+const hertz = (labelKey: ParamLabelKey, min: number, max: number, value: number, step = 1): NativeSoundParam =>
+  ({ id: 'pitch_hz', labelKey, min, max, step, default: value, unit: 'Hz' })
 /** The two that make whispers more or less intense. */
 const whispers = (mouths: number, minPause: number, maxPause: number, pause: number): NativeSoundParam[] => [
-  { id: 'mouths', label: 'Vozes ao mesmo tempo', min: 1, max: 5, step: 1, default: mouths, unit: '' },
-  { id: 'max_pause_seconds', label: 'Maior silêncio entre frases', min: minPause, max: maxPause, step: 0.1, default: pause, unit: 's' }
+  { id: 'mouths', labelKey: 'mouths', min: 1, max: 5, step: 1, default: mouths, unit: '' },
+  { id: 'max_pause_seconds', labelKey: 'maxSilence', min: minPause, max: maxPause, step: 0.1, default: pause, unit: 's' }
 ]
 
 const loop = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ isLoop: true, volume: 1, enabled: true, params })
@@ -79,41 +84,41 @@ const once = (params: readonly NativeSoundParam[] = []): NativeSoundRules => ({ 
 export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules>> = {
   // Level 1 was always silent, so its sound only plays after the Keeper turns it on
   'mythos.level1_bed': { ...loop([echo]), enabled: false },
-  'mythos.level2_drone': loop([hertz('Frequência do drone', 25, 80, 38), echo]),
+  'mythos.level2_drone': loop([hertz('droneHz', 25, 80, 38), echo]),
   'mythos.level3_heartbeat': loop([bpm(84), drive(0), echo]),
   'mythos.level3_industrial': loop([bpm(84), echo]),
-  'mythos.vacuum_hum': loop([hertz('Frequência do zumbido', 40, 120, 60)]),
+  'mythos.vacuum_hum': loop([hertz('humHz', 40, 120, 60)]),
   'sanity.whispers_mid': loop(whispers(1, 4.5, 30, 12)),
   'sanity.whispers_panic': loop(whispers(2, 0.2, 10, 0.9)),
   'sanity.vinyl_glitch': once([
-    { id: 'skip_seconds', label: 'Trecho repetido', min: 0.05, max: 0.3, step: 0.01, default: 0.11, unit: 's' },
-    { id: 'max_pause_seconds', label: 'Maior intervalo entre saltos', min: 2, max: 30, step: 0.5, default: 6, unit: 's', worksWithFile: true }
+    { id: 'skip_seconds', labelKey: 'skipLength', min: 0.05, max: 0.3, step: 0.01, default: 0.11, unit: 's' },
+    { id: 'max_pause_seconds', labelKey: 'skipPause', min: 2, max: 30, step: 0.5, default: 6, unit: 's', worksWithFile: true }
   ]),
   'madness.paranoia_steps': loop([
-    { id: 'walk_seconds', label: 'Tempo entre passos no início', min: 0.2, max: 0.8, step: 0.01, default: 0.3, unit: 's' },
-    { id: 'run_seconds', label: 'Tempo entre passos no fim', min: 0.12, max: 0.2, step: 0.01, default: 0.17, unit: 's' },
-    { id: 'orbit_seconds', label: 'Tempo de uma volta na mesa', min: 1.5, max: 12, step: 0.1, default: 3.6, unit: 's' }
+    { id: 'walk_seconds', labelKey: 'walk', min: 0.2, max: 0.8, step: 0.01, default: 0.3, unit: 's' },
+    { id: 'run_seconds', labelKey: 'run', min: 0.12, max: 0.2, step: 0.01, default: 0.17, unit: 's' },
+    { id: 'orbit_seconds', labelKey: 'orbit', min: 1.5, max: 12, step: 0.1, default: 3.6, unit: 's' }
   ]),
-  'madness.sensory_tinnitus': loop([hertz('Frequência do zumbido', 3000, 9000, 6730, 10)]),
+  'madness.sensory_tinnitus': loop([hertz('humHz', 3000, 9000, 6730, 10)]),
   'madness.violence_heartbeat': loop([bpm(180), drive(1)]),
-  'madness.amnesia_void': loop([hertz('Frequência do zumbido', 40, 120, 60), ...whispers(1, 4.5, 30, 12)]),
+  'madness.amnesia_void': loop([hertz('humHz', 40, 120, 60), ...whispers(1, 4.5, 30, 12)]),
   'madness.phobia_sting': once([bpm(140)]),
   'madness.hysteria_voices': loop(whispers(2, 0.2, 10, 0.9)),
   // Cicatriz Sonora: whispers at 1%
   'madness.scar_whisper': { ...loop(whispers(2, 0.2, 10, 0.9)), volume: 0.01 },
   // The two ranges of speed do not meet, so the heart always speeds up
   'push.tension_loop': loop([
-    { id: 'start_bpm', label: 'Batidas no início', min: 40, max: 100, step: 1, default: 62, unit: 'bpm' },
-    { id: 'top_bpm', label: 'Batidas no auge', min: 110, max: 240, step: 1, default: 170, unit: 'bpm' },
-    { id: 'rise_seconds', label: 'Tempo até o auge', min: 3, max: 120, step: 1, default: 25, unit: 's', worksWithFile: true },
-    { id: 'start_volume', label: 'Volume no início', min: 0, max: 1, step: 0.05, default: 0.35, unit: '', worksWithFile: true }
+    { id: 'start_bpm', labelKey: 'startBpm', min: 40, max: 100, step: 1, default: 62, unit: 'bpm' },
+    { id: 'top_bpm', labelKey: 'topBpm', min: 110, max: 240, step: 1, default: 170, unit: 'bpm' },
+    { id: 'rise_seconds', labelKey: 'rise', min: 3, max: 120, step: 1, default: 25, unit: 's', worksWithFile: true },
+    { id: 'start_volume', labelKey: 'startVolume', min: 0, max: 1, step: 0.05, default: 0.35, unit: '', worksWithFile: true }
   ]),
   'push.success_chord': once([
-    { id: 'transpose', label: 'Transposição', min: -12, max: 12, step: 1, default: 0, unit: 'st' },
-    { id: 'length_seconds', label: 'Duração', min: 2, max: 12, step: 0.5, default: 5, unit: 's' }
+    { id: 'transpose', labelKey: 'transpose', min: -12, max: 12, step: 1, default: 0, unit: 'st' },
+    { id: 'length_seconds', labelKey: 'length', min: 2, max: 12, step: 0.5, default: 5, unit: 's' }
   ]),
   'push.fail_impact': once([
-    { id: 'silence_seconds', label: 'Silêncio antes do impacto', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's', worksWithFile: true }
+    { id: 'silence_seconds', labelKey: 'silence', min: 0, max: 5, step: 0.1, default: 0.9, unit: 's', worksWithFile: true }
   ])
 }
 
@@ -184,7 +189,7 @@ export interface PackProblem {
   index: number | null
   /** As written in the manifest, when it is a text. */
   slot_id: string | null
-  /** In Portuguese, for the screen. */
+  /** For the screen, in the language of when it was checked. */
   reason: string
 }
 
@@ -212,14 +217,14 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 
 function readText(value: unknown, name: string, maxLength = MAX_TEXT): string {
   const text = typeof value === 'string' ? value.trim() : ''
-  if (text === '') throw new EntryError(`Falta preencher ${name}.`)
-  if (text.length > maxLength) throw new EntryError(`O texto em ${name} passa de ${maxLength} caracteres.`)
+  if (text === '') throw new EntryError(t('nativeSounds.manifest.missingField', { field: name }))
+  if (text.length > maxLength) throw new EntryError(t('nativeSounds.manifest.textTooLong', { field: name, max: maxLength }))
   return text
 }
 
 function readNumber(value: unknown, name: string, min: number, max: number, unit: string): number {
   if (typeof value !== 'number' || !(value >= min && value <= max)) {
-    throw new EntryError(`${name} deve ser um número de ${min} a ${max} ${unit}.`)
+    throw new EntryError(t('nativeSounds.manifest.number', { field: name, min, max, unit }))
   }
   return value
 }
@@ -230,14 +235,14 @@ const hasControlCharacter = (text: string) => Array.from(text).some((char) => ch
 function readFile(value: unknown): string {
   const file = readText(value, 'file', MAX_FILE)
   // The colon is a drive letter, or a hidden stream of a file on Windows
-  if (/^[\\/]/.test(file) || file.includes(':')) throw new EntryError('O arquivo deve ter um caminho relativo à pasta do manifesto.')
+  if (/^[\\/]/.test(file) || file.includes(':')) throw new EntryError(t('nativeSounds.manifest.relativePath'))
   const parts = file.split(/[\\/]+/).filter((part) => part !== '.' && part !== '')
-  if (parts.some((part) => /^\.\.[. ]*$/.test(part))) throw new EntryError('O caminho do arquivo sai da pasta do manifesto.')
+  if (parts.some((part) => /^\.\.[. ]*$/.test(part))) throw new EntryError(t('nativeSounds.manifest.outside'))
   // Windows drops dots and spaces at the end of a name, and would open another file
-  if (hasControlCharacter(file) || parts.some((part) => /[. ]$/.test(part))) throw new EntryError('O nome do arquivo não é válido.')
+  if (hasControlCharacter(file) || parts.some((part) => /[. ]$/.test(part))) throw new EntryError(t('nativeSounds.manifest.badName'))
   const extension = /\.[^.]+$/.exec(parts.at(-1) ?? '')?.[0].toLowerCase() ?? ''
   if (!Object.hasOwn(AUDIO_MIME_TYPES, extension)) {
-    throw new EntryError(`O app não abre este tipo de arquivo. Use ${Object.keys(AUDIO_MIME_TYPES).join(', ')}.`)
+    throw new EntryError(t('nativeSounds.fileType', { types: Object.keys(AUDIO_MIME_TYPES).join(', ') }))
   }
   return parts.join('/')
 }
@@ -245,24 +250,24 @@ function readFile(value: unknown): string {
 function readUrl(value: unknown): string {
   const url = readText(value, 'source_url', MAX_URL)
   if (!URL.canParse(url) || !['http:', 'https:'].includes(new URL(url).protocol)) {
-    throw new EntryError('source_url deve ser um endereço http ou https.')
+    throw new EntryError(t('nativeSounds.manifest.url'))
   }
   return url
 }
 
 function readCut(data: Record<string, unknown>): Pick<PackEntry, 'start_ms' | 'end_ms'> {
   const read = (key: 'trim_start' | 'trim_end') =>
-    data[key] === undefined ? null : Math.round(readNumber(data[key], key, 0, MAX_TRIM_MS / 1000, 'segundos') * 1000)
+    data[key] === undefined ? null : Math.round(readNumber(data[key], key, 0, MAX_TRIM_MS / 1000, t('nativeSounds.manifest.seconds')) * 1000)
   const cut = { start_ms: read('trim_start') ?? 0, end_ms: read('trim_end') }
-  if (!isValidTrim(cut)) throw new EntryError('trim_end deve ficar pelo menos 0,1 s depois de trim_start.')
+  if (!isValidTrim(cut)) throw new EntryError(t('nativeSounds.manifest.cut'))
   return cut
 }
 
 function readEntry(value: unknown, index: number): PackEntry {
-  if (!isRecord(value)) throw new EntryError('A entrada deve ser um objeto.')
+  if (!isRecord(value)) throw new EntryError(t('nativeSounds.manifest.entryObject'))
   const { slot_id } = value
-  if (!isNativeSoundId(slot_id)) throw new EntryError('Este slot não existe no app.')
-  if (value.loop !== undefined && typeof value.loop !== 'boolean') throw new EntryError('loop deve ser true ou false.')
+  if (!isNativeSoundId(slot_id)) throw new EntryError(t('nativeSounds.manifest.noSlot'))
+  if (value.loop !== undefined && typeof value.loop !== 'boolean') throw new EntryError(t('nativeSounds.manifest.loop'))
   return {
     index,
     slot_id,
@@ -284,10 +289,10 @@ const refuse = (reason: string): CheckedManifest => ({ pack_name: null, entries:
 
 /** Takes what JSON.parse returned. One bad entry does not refuse the others. */
 export function checkManifest(value: unknown): CheckedManifest {
-  if (!isRecord(value)) return refuse('O manifesto deve ser um objeto JSON.')
-  if (value.version !== 1) return refuse('Esta versão do manifesto não é aceita. Use version: 1.')
-  if (!Array.isArray(value.entries)) return refuse('Falta a lista entries.')
-  if (value.entries.length > MAX_MANIFEST_ENTRIES) return refuse(`O manifesto passa de ${MAX_MANIFEST_ENTRIES} entradas.`)
+  if (!isRecord(value)) return refuse(t('nativeSounds.manifest.object'))
+  if (value.version !== 1) return refuse(t('nativeSounds.manifest.version'))
+  if (!Array.isArray(value.entries)) return refuse(t('nativeSounds.manifest.entries'))
+  if (value.entries.length > MAX_MANIFEST_ENTRIES) return refuse(t('nativeSounds.manifest.tooMany', { max: MAX_MANIFEST_ENTRIES }))
   let pack_name: string
   try {
     pack_name = readText(value.pack_name, 'pack_name')
@@ -300,10 +305,10 @@ export function checkManifest(value: unknown): CheckedManifest {
   value.entries.forEach((item: unknown, index) => {
     try {
       const entry = readEntry(item, index)
-      if (entries.some(({ slot_id }) => slot_id === entry.slot_id)) throw new EntryError('Este slot já recebeu outro arquivo do pacote.')
+      if (entries.some(({ slot_id }) => slot_id === entry.slot_id)) throw new EntryError(t('nativeSounds.manifest.slotTaken'))
       const sameFile = entries.find(({ file }) => file.toLowerCase() === entry.file.toLowerCase())
       if (sameFile && !isSameUse(sameFile, entry)) {
-        throw new EntryError(`O mesmo arquivo já está em ${sameFile.slot_id} com outro corte, loop ou crédito.`)
+        throw new EntryError(t('nativeSounds.manifest.sameFile', { slot: sameFile.slot_id }))
       }
       entries.push(entry)
     } catch (error) {
@@ -317,13 +322,13 @@ export function checkManifest(value: unknown): CheckedManifest {
 
 /** Takes the text of the file. Never throws. */
 export function parseManifest(text: string): CheckedManifest {
-  if (text.length > MAX_MANIFEST_LENGTH) return refuse('O manifesto é grande demais.')
+  if (text.length > MAX_MANIFEST_LENGTH) return refuse(t('nativeSounds.manifest.tooLarge'))
   let value: unknown
   try {
     // Some Windows editors put a mark at the start of the file
     value = JSON.parse(text.replace(/^\uFEFF/, ''))
   } catch {
-    return refuse('O arquivo não é um JSON válido.')
+    return refuse(t('nativeSounds.manifest.invalidJson'))
   }
   return checkManifest(value)
 }

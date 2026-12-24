@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { AssetPlayer } from '../../audio/AssetPlayer'
+import { t } from '../../shared/i18n'
 import type { RelinkFolderResult } from '../../shared/types/ipc'
 import type { Asset } from '../../shared/types/investigation.types'
 import { useAudioStore } from '../../state/audio.store'
@@ -48,7 +49,7 @@ export const useRelinkStore = create<RelinkStore>((set, get) => ({
       else if (result.status === 'refused') set({ error: result.message })
     } catch (cause) {
       console.error('[Library]', cause)
-      set({ error: 'Não foi possível localizar o arquivo. Tente de novo.' })
+      set({ error: t('library.relinkFailed') })
     } finally {
       set({ busy: null })
     }
@@ -67,9 +68,10 @@ export const useRelinkStore = create<RelinkStore>((set, get) => ({
     } catch (cause) {
       console.error('[Library]', cause)
       set({
-        error: String(cause).includes('arquivos demais')
-          ? 'A pasta tem arquivos demais. Escolha uma pasta menor.'
-          : 'Não foi possível procurar nesta pasta. Tente de novo.'
+        // The message of the main process, in either language
+        error: /arquivos demais|too many files/i.test(String(cause))
+          ? t('library.folderTooBig')
+          : t('library.folderFailed')
       })
     } finally {
       set({ busy: null })

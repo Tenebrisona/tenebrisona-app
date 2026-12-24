@@ -6,6 +6,8 @@ import { VoiceModulator } from '../../audio/VoiceModulator'
 import { copyVoice, customVoiceId, newVoice, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { Voice } from '../../audio/voice-presets'
 import type { CustomVoiceData } from '../../shared/voice-presets'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { useVoicesStore } from '../../state/voices.store'
 import DeleteVoiceModal from './DeleteVoiceModal'
 import VoiceEditor from './VoiceEditor'
@@ -20,6 +22,7 @@ const NATIVE: readonly Voice[] = VOICE_PRESETS
  * voice chosen for the session is still the same.
  */
 export default function VoiceStudio() {
+  useLocale()
   const own = useVoiceLibrary()
   const { status, voices, broken, hasSaveError, load, add, change, flush, remove } = useVoicesStore()
   const [selectedId, setSelectedId] = useState(NATIVE[0].id)
@@ -69,23 +72,23 @@ export default function VoiceStudio() {
       <div className="studio-voices" ref={listRef}>
         <button type="button" className="is-primary" disabled={isAdding || status !== 'ready'} onClick={() => void create(newVoice)}>
           <PiPlusBold aria-hidden="true" />
-          Nova voz
+          {t('voiceStudio.newVoice')}
         </button>
         <div className="studio-list" role="group" aria-labelledby="studio-own">
-          <h3 id="studio-own">Suas vozes</h3>
+          <h3 id="studio-own">{t('voiceStudio.yours')}</h3>
           {own.map(choice)}
-          {status === 'ready' && own.length === 0 && <p className="hint">Nenhuma ainda. Comece do zero ou duplique uma nativa.</p>}
+          {status === 'ready' && own.length === 0 && <p className="hint">{t('voiceStudio.noneYet')}</p>}
           {broken.map(({ id, name }) => (
             <div key={id} className="studio-broken">
-              <span>{name}: ajustes inválidos</span>
-              <button type="button" className="is-icon is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={() => setDeleting({ id, name })}>
+              <span>{t('voiceStudio.brokenSettings', { name })}</span>
+              <button type="button" className="is-icon is-quiet is-danger" aria-label={t('voiceStudio.deleteOf', { name })} onClick={() => setDeleting({ id, name })}>
                 <PiTrashFill aria-hidden="true" />
               </button>
             </div>
           ))}
         </div>
         <div className="studio-list" role="group" aria-labelledby="studio-native">
-          <h3 id="studio-native">Nativas</h3>
+          <h3 id="studio-native">{t('voiceStudio.natives')}</h3>
           {NATIVE.map(choice)}
         </div>
       </div>
@@ -95,12 +98,12 @@ export default function VoiceStudio() {
           <h3>{selected.name}</h3>
           <button type="button" disabled={isAdding || status !== 'ready'} onClick={() => void create((taken) => copyVoice(selected, taken))}>
             <PiCopyFill aria-hidden="true" />
-            Duplicar
+            {t('voiceStudio.duplicate')}
           </button>
           {saved && (
             <button type="button" className="is-quiet is-danger" onClick={() => setDeleting({ id: saved.id, name: saved.name })}>
               <PiTrashFill aria-hidden="true" />
-              Excluir
+              {t('voiceStudio.delete')}
             </button>
           )}
         </div>
@@ -108,20 +111,20 @@ export default function VoiceStudio() {
         <div className="studio-scroll">
           {status === 'error' && (
             <div className="message is-error studio-notice" role="alert">
-              <p>Não foi possível ler as suas vozes. As nativas continuam funcionando.</p>
-              <button type="button" onClick={() => void load()}>Tentar de novo</button>
+              <p>{t('voiceStudio.loadFailed')}</p>
+              <button type="button" onClick={() => void load()}>{t('common.retry')}</button>
             </div>
           )}
-          {failed && <p className="message is-error" role="alert">Não foi possível criar a voz. Tente de novo.</p>}
+          {failed && <p className="message is-error" role="alert">{t('voiceStudio.createFailed')}</p>}
           {hasSaveError && (
             <div className="message is-error studio-notice" role="alert">
-              <p>As últimas mudanças estão valendo, mas não foram salvas.</p>
-              <button type="button" onClick={() => void flush()}>Salvar de novo</button>
+              <p>{t('voiceStudio.unsaved')}</p>
+              <button type="button" onClick={() => void flush()}>{t('voiceStudio.saveAgain')}</button>
             </div>
           )}
           {saved
             ? <VoiceEditor key={saved.id} voice={saved} onChange={(next) => change(saved.id, next)} />
-            : <p className="hint">Uma voz nativa não muda. Duplique-a para ter uma cópia com o mesmo som e todos os controles.</p>}
+            : <p className="hint">{t('voiceStudio.nativeFixed')}</p>}
         </div>
       </div>
 

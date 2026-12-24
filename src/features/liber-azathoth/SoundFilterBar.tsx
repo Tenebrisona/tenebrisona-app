@@ -1,10 +1,12 @@
 import type { RefObject } from 'react'
 import { PiMagnifyingGlassBold, PiXBold } from 'react-icons/pi'
 import type { AssetType } from '../../shared/types/investigation.types'
-import { NO_FILTERS, TYPE_LABELS } from './sounds'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
+import { ASSET_TYPES, NO_FILTERS, typeLabel } from './sounds'
 import type { SoundFilters } from './sounds'
 
-const TYPES = [['all', 'Todos'], ...Object.entries(TYPE_LABELS)] as [AssetType | 'all', string][]
+const TYPES: readonly (AssetType | 'all')[] = ['all', ...ASSET_TYPES]
 
 type SoundFilterBarProps = {
   filters: SoundFilters
@@ -15,6 +17,7 @@ type SoundFilterBarProps = {
 }
 
 export default function SoundFilterBar({ filters, tags, searchRef, onChange }: SoundFilterBarProps) {
+  useLocale()
   const clear = () => {
     onChange({ ...filters, query: NO_FILTERS.query })
     searchRef.current?.focus()
@@ -27,8 +30,8 @@ export default function SoundFilterBar({ filters, tags, searchRef, onChange }: S
         <input
           ref={searchRef}
           type="search"
-          aria-label="Buscar por nome ou tag"
-          placeholder="Nome ou tag"
+          aria-label={t('library.searchLabel')}
+          placeholder={t('library.searchPlaceholder')}
           autoComplete="off"
           spellCheck={false}
           value={filters.query}
@@ -42,31 +45,31 @@ export default function SoundFilterBar({ filters, tags, searchRef, onChange }: S
           }}
         />
         {filters.query !== '' && (
-          <button type="button" className="is-quiet is-icon" aria-label="Limpar busca" onClick={clear}>
+          <button type="button" className="is-quiet is-icon" aria-label={t('library.clearSearch')} onClick={clear}>
             <PiXBold aria-hidden="true" />
           </button>
         )}
       </div>
-      <div className="segments" role="group" aria-label="Tipo de som">
-        {TYPES.map(([value, label]) => (
+      <div className="segments" role="group" aria-label={t('library.soundType')}>
+        {TYPES.map((value) => (
           <button
             key={value}
             type="button"
             aria-pressed={filters.type === value}
             onClick={() => onChange({ ...filters, type: value })}
           >
-            {label}
+            {value === 'all' ? t('library.all') : typeLabel(value)}
           </button>
         ))}
       </div>
       {tags.length > 0 && (
         <select
           className="library-tag-filter"
-          aria-label="Filtrar por tag"
+          aria-label={t('library.filterByTag')}
           value={filters.tag ?? ''}
           onChange={(e) => onChange({ ...filters, tag: e.target.value || null })}
         >
-          <option value="">Todas as tags</option>
+          <option value="">{t('library.allTags')}</option>
           {tags.map((tag) => <option key={tag} value={tag}>{tag}</option>)}
         </select>
       )}
