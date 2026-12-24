@@ -13,15 +13,19 @@ const MOST_JOBS = 10
  * After that, the measured times take their place.
  */
 export const KNOWN_SECONDS = {
-  horror: 320, loops: 190, 'native-sounds': 115, 'voice-studio': 115, psychological: 80, ducking: 70, session: 50, voice: 46, relink: 45,
+  horror: 320, 'long-loops': 330, loops: 150, 'native-sounds': 115, 'voice-studio': 115, psychological: 80, ducking: 70, session: 50, voice: 46, relink: 45,
   undo: 44, waveform: 43, scenes: 43, navigation: 36, cockpit: 26, 'single-instance': 24, flow: 23, shortcuts: 20,
   upgrade: 20, analysis: 16, database: 14, 'undo-ctrl-z': 12, installed: 11, limiter: 11, files: 10
 }
 /** A suite that is not known yet goes early: at the end, a long one would run alone. */
 const UNKNOWN_SECONDS = 60
 
-/** Places that a suite takes. These count frames, or already use every core by themselves. */
-const WEIGHTS = { navigation: 2, analysis: 2 }
+/**
+ * Places that a suite takes. The first two count frames, or already use every core by themselves. The others
+ * measure joints of a few samples as they are heard, or the longest frame, and a processor full of other suites
+ * leaves real gaps in them.
+ */
+const WEIGHTS = { navigation: 2, analysis: 2, 'long-loops': MOST_JOBS, loops: MOST_JOBS, 'sound-shaping': MOST_JOBS, relink: MOST_JOBS }
 
 /**
  * Suites at the same time. Memory is rarely the limit: the sound is made in real time, and a

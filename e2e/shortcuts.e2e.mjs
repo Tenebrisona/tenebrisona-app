@@ -270,7 +270,7 @@ test('off leaves no letter or number, and keeps F keys and Esc', async () => {
   await toSettings()
   await chooseMode('off')
   const list = await listed()
-  assert.deepEqual(list, ['Esc', 'Ctrl+Z', 'Setas', 'F1 a F8', 'Esc'])
+  assert.deepEqual(list, ['Esc', 'Setas', 'Page Up Page Down', 'Home End', 'Ctrl+Z', 'Setas', 'F1 a F8', 'Esc'])
   await shot('settings-off')
   await toSession()
 

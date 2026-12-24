@@ -16,6 +16,9 @@ class FakeAudioElement extends EventTarget {
   paused = true
   currentTime = 0
   duration = NaN
+  readyState = 0
+  readonly HAVE_ENOUGH_DATA = 4
+  error: { code: number } | null = null
   defaultPlaybackRate = 1
   preservesPitch = true
   crossOrigin = ''
@@ -28,17 +31,29 @@ class FakeAudioElement extends EventTarget {
 
   set src(url: string) {
     this.url = url
+    this.readyState = 0
+    this.error = null
     FakeAudioElement.library.open.add(this)
     void FakeAudioElement.library.read(url).then(
       ({ duration }) => {
         if (this.url !== url) return
         this.duration = duration
         this.dispatchEvent(new Event('loadedmetadata'))
+        if (FakeAudioElement.library.isSlowToDecode) return
+        this.decodeEnough()
       },
       () => {
-        if (this.url === url) this.dispatchEvent(new Event('error'))
+        if (this.url !== url) return
+        this.error = { code: 4 }
+        this.dispatchEvent(new Event('error'))
       }
     )
+  }
+
+  /** It has decoded enough to play without a stop. */
+  decodeEnough(): void {
+    this.readyState = this.HAVE_ENOUGH_DATA
+    this.dispatchEvent(new Event('canplaythrough'))
   }
 
   async play(): Promise<void> {
@@ -68,6 +83,8 @@ export class FakeLibrary {
   readonly open = new Set<FakeAudioElement>()
   /** Ids in the order they were decoded. */
   readonly decoded: number[] = []
+  /** Files open, but nothing is ready to be heard before `decodeEnough`. */
+  isSlowToDecode = false
 
   constructor(ctx: FakeAudioContext) {
     FakeAudioElement.library = this

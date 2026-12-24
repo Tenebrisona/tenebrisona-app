@@ -16,6 +16,10 @@ export const shortcuts = {
   arrows: 'Esquerda e direita trocam a aba em foco no Preparo',
   range: '{first} a {last}',
   groupEverywhere: 'Em todo o app',
+  groupLibrary: 'Na lista de sons do Liber, com o foco em um botão',
+  libraryArrows: 'Para cima e para baixo vão ao mesmo botão do som anterior ou do seguinte',
+  libraryPage: 'Uma tela de sons para cima ou para baixo',
+  libraryEnds: 'Primeiro ou último som da lista',
   groupInvestigation: 'Na investigação',
   groupLive: 'Só no Ao Vivo'
 } as const

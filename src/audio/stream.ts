@@ -34,8 +34,17 @@ const PREROLL = 0.1
 const PADDING = 256
 /** After a seek, MP3 and Vorbis are this many seconds ahead of the clock, at most. */
 const SEEK_ERROR = 0.05
+/** One reading of the clock of an element may be 10 ms wrong, so the start of a loop takes the middle one of these. */
+const CLOCK_READINGS = 9
+const READING_INTERVAL_MS = 50
+/** Fewer do not tell which one is wrong. */
+const MIN_READINGS = 3
 /** A shorter stop is an error of the clock. */
 const MIN_STALL = 0.02
+/** A start waits for about 0.05 s, and for more than 1 s when something else takes the whole computer. */
+const READY_TIMEOUT_MS = 2000
+/** The next pass has only LEAD to start, and was opened long before it. */
+const NEXT_READY_TIMEOUT_MS = 800
 /** The end of a file is known this late. If it is further from the declared one, the file was wrong. */
 const DURATION_ERROR = 0.3
 /** A sound that is still heard this long after its end is longer than its file declared. */
@@ -45,6 +54,8 @@ const PADDED = /\.(ogg|oga|opus|webm)$/i
 interface Pass {
   /** Position in the file of the first sample that is heard. */
   from: number
+  /** Counts the times it was asked to play: one that was given up must not go on with a newer one. */
+  turn: number
   /** Asked to play, for the timer and the gap not to start it twice. */
   isOn: boolean
   isReady: boolean
@@ -84,8 +95,9 @@ export async function streamAsset(
   /** The last pass is over and nothing follows it. */
   let isGap = false
   let timer: ReturnType<typeof setTimeout> | undefined
+  let hasStarted = false
 
-  const newPass = (): Pass => ({ from: 0, isOn: false, isReady: false, isStalled: false, arrival: 0, onArmed: null })
+  const newPass = (): Pass => ({ from: 0, turn: 0, isOn: false, isReady: false, isStalled: false, arrival: 0, onArmed: null })
   const passes: [Pass, Pass] = [newPass(), newPass()]
   const slot = takeSlot(destination, handle)
   const { elements } = slot
@@ -138,10 +150,16 @@ export async function streamAsset(
     pass.from = position
     pass.isOn = true
     pass.isReady = pass.isStalled = false
+    const turn = ++pass.turn
+    const isGivenUp = () => !pass.isOn || pass.turn !== turn
+    await untilReady(element, signal, hasStarted ? NEXT_READY_TIMEOUT_MS : READY_TIMEOUT_MS)
+    signal.throwIfAborted()
+    if (isGivenUp()) return
     const armed = new Promise<void>((resolve) => (pass.onArmed = resolve))
     command(slot, { type: 'arm', input })
     await armed
     signal.throwIfAborted()
+    if (isGivenUp()) return
     await element.play()
     signal.throwIfAborted()
     pass.isReady = true
@@ -162,6 +180,25 @@ export async function streamAsset(
       once: !loops,
       speed
     })
+    if (loops && isFromStart) void correctArrival(input, preroll)
+  }
+
+  /** The splicer has until the next joint to know whether the file starts with silence. */
+  async function correctArrival(input: number, preroll: number): Promise<void> {
+    const pass = passes[input]
+    const { turn, arrival } = pass
+    const readings = [arrival]
+    while (readings.length < CLOCK_READINGS) {
+      await new Promise((resolve) => setTimeout(resolve, READING_INTERVAL_MS))
+      // After a stall, the splicer already has another arrival
+      if (signal.aborted || pass.turn !== turn || pass.isStalled || pass.arrival !== arrival) return
+      // A short loop is over before all the readings, and repeats what the splicer recorded
+      if (held || elements[input].paused) break
+      readings.push(arrivalOf(input))
+    }
+    if (readings.length < MIN_READINGS) return
+    pass.arrival = readings.sort((a, b) => a - b)[readings.length >> 1]
+    command(slot, { type: 'arrival', input, frame: pass.arrival - preroll })
   }
 
   const stopPass = (input: number) => Object.assign(passes[input], { isOn: false, isReady: false })
@@ -320,7 +357,6 @@ export async function streamAsset(
     )
   }
 
-  let hasStarted = false
   open(0)
   if (isTrimmed(asset)) await metadataOf(elements[0], signal)
   const position = isTrimmed(asset) ? Math.min(Math.max(from ?? 0, cut(0).start), cut(0).end) : (from ?? 0)
@@ -340,6 +376,27 @@ export async function streamAsset(
       : end - (endsAt - AudioEngine.currentTime) * speed
     return Math.min(Math.max(position, start), end)
   }
+}
+
+/**
+ * An element may start with a few milliseconds decoded and then give silence until its decoder catches up. That
+ * falls in the preroll, where nobody hears it, but the pass is counted from the wrong sample and its joint loses
+ * as much sound. After the timeout it starts anyway: a late sound is better than none.
+ */
+function untilReady(element: HTMLAudioElement, signal: AbortSignal, timeout: number): Promise<void> {
+  if (element.error || element.readyState >= element.HAVE_ENOUGH_DATA) return Promise.resolve()
+  return new Promise((resolve) => {
+    const done = new AbortController()
+    const finish = () => {
+      clearTimeout(timer)
+      done.abort()
+      resolve()
+    }
+    const timer = setTimeout(finish, timeout)
+    // `play` tells what went wrong
+    for (const type of ['canplaythrough', 'error']) element.addEventListener(type, finish, { signal: done.signal })
+    signal.addEventListener('abort', finish, { signal: done.signal })
+  })
 }
 
 export function metadataOf(element: HTMLAudioElement, signal: AbortSignal): Promise<void> {

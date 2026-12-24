@@ -70,6 +70,63 @@ const inView = () => run(() => {
     mounted: list.children.length
   }
 })
+/** What the keyboard moves with, by the names that the DevTools protocol wants. */
+const KEY_CODES = { PageUp: 33, PageDown: 34, End: 35, Home: 36, ArrowUp: 38, ArrowRight: 39, ArrowDown: 40 }
+const CTRL = 2
+const key = async (name, { modifiers = 0, times = 1 } = {}) => {
+  const event = { key: name, code: name, windowsVirtualKeyCode: KEY_CODES[name], modifiers }
+  // Held down, the system repeats the press and lets go once
+  for (let i = 0; i < times; i++) await app.send('Input.dispatchKeyEvent', { ...event, type: 'rawKeyDown', autoRepeat: i > 0 })
+  await app.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' })
+}
+/** Where the list stopped, and whether the row with the focus is whole in view. */
+const atRest = async () => {
+  let last = null
+  await waitFor(async () => {
+    const before = last
+    last = await run(() => document.querySelector('.library-list').scrollTop)
+    if (before === last) return true
+    await new Promise((resolve) => setTimeout(resolve, 150))
+    return false
+  }, 'the list to stop')
+  return run(() => {
+    const list = document.querySelector('.library-list')
+    const box = list.getBoundingClientRect()
+    const row = document.activeElement.closest('[data-sound]')?.getBoundingClientRect()
+    return { top: list.scrollTop, isInView: !!row && row.top >= box.top - 1 && row.bottom <= box.bottom + 1, mounted: list.children.length }
+  })
+}
+/** Focuses a control of a sound, going first to where its row should be. */
+const focusOn = (label) => waitFor(() => run((label, count) => {
+  const list = document.querySelector('.library-list')
+  const node = list.querySelector(`[aria-label="${label}"]`)
+  if (!node) list.scrollTop = list.scrollHeight * Number(/Som (\d{4})/.exec(label)[1]) / count
+  node?.focus()
+  node?.closest('li').scrollIntoView({ block: 'nearest' })
+  return node !== null
+}, label, COUNT), `the control "${label}"`)
+/** Counts each time that the focus goes to nothing, and the most rows ever in the page. */
+const watchList = () => run(() => {
+  window.listWatch?.stop()
+  const list = document.querySelector('.library-list')
+  const seen = { lost: 0, most: list.children.length }
+  const onFocusOut = (event) => { if (!event.relatedTarget) seen.lost++ }
+  const observer = new MutationObserver(() => {
+    seen.most = Math.max(seen.most, list.children.length)
+    if (document.activeElement === document.body) seen.lost++
+  })
+  document.addEventListener('focusout', onFocusOut)
+  observer.observe(list, { childList: true })
+  window.listWatch = { seen, stop: () => { observer.disconnect(); document.removeEventListener('focusout', onFocusOut) } }
+})
+const assertWatched = async () => {
+  const { lost, most } = await run(() => {
+    window.listWatch.stop()
+    return window.listWatch.seen
+  })
+  assert.equal(lost, 0, 'the focus went to nothing')
+  assert.ok(most < 80, `${most} rows in the page`)
+}
 const shot = async (name) => {
   if (!process.env.E2E_SHOTS) return
   for (const [width, height] of [[800, 600], [1280, 720]]) {
@@ -165,6 +222,222 @@ test('Tab goes through the rows in order, also far down and after scrolling away
   assert.notEqual((await focused()).position, null)
 })
 
+test('the row with the focus stays in the page while the wheel goes to the far end and back', async () => {
+  await scrollList(0)
+  await focusOn(`Remover ${title(5)}`)
+  await watchList()
+  const here = await focused()
+  const { x, y } = await run(() => {
+    const { left, top, width, height } = document.querySelector('.library-list').getBoundingClientRect()
+    return { x: left + width / 2, y: top + height / 2 }
+  })
+  for (const [deltaY, part] of [[400_000, 1], [-400_000, 0], [30_000, null], [-30_000, 0]]) {
+    await app.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY })
+    await waitFor(() => run((part) => {
+      const { scrollTop, scrollHeight, clientHeight } = document.querySelector('.library-list')
+      return part === null ? scrollTop > 10_000 : Math.abs(scrollTop - (scrollHeight - clientHeight) * part) < 100
+    }, part), 'the wheel to scroll')
+    await settle()
+    assert.deepEqual(await focused(), here)
+  }
+  await assertWatched()
+})
+
+test('the arrows, Page Down, Page Up, Home and End move the focus between rows that were not in the page', async () => {
+  await focusOn(`Editar ${title(0)}`)
+  await watchList()
+  const at = async (sound, label = `Editar ${title(sound)}`) => {
+    const { isInView, mounted } = await atRest()
+    assert.deepEqual(await focused(), { label, sound, position: sound + 1 })
+    assert.ok(isInView, `the sound ${sound} is out of view`)
+    assert.ok(mounted < 80, `${mounted} rows in the page`)
+  }
+  await key('ArrowUp')
+  await at(0)
+  await key('ArrowDown')
+  await at(1)
+  await key('End')
+  await at(COUNT - 1)
+  await key('ArrowDown')
+  await at(COUNT - 1)
+  await key('ArrowUp')
+  await at(COUNT - 2)
+  await key('Home')
+  await at(0)
+
+  const perView = (await inView()).sounds.length
+  let last = 0
+  for (let i = 0; i < 5; i++) {
+    await key('PageDown')
+    const { sound } = await focused()
+    assert.ok(sound - last >= perView / 2 && sound - last <= perView + 1, `${sound - last} rows, and ${perView} in view`)
+    await at(sound)
+    last = sound
+  }
+  await key('PageUp')
+  const { sound } = await focused()
+  assert.ok(last - sound >= perView / 2 && last - sound <= perView + 1, `${last - sound} rows back`)
+  await at(sound)
+
+  // From a row left far behind, the list comes back to its neighbour
+  await scrollList(1)
+  await key('ArrowDown')
+  await at(sound + 1)
+  // And Tab goes on from there
+  await key('End')
+  await at(COUNT - 1)
+  await shiftTab()
+  assert.equal((await focused()).position, COUNT)
+  await assertWatched()
+})
+
+test('a key keeps to the same button, and to Edit in a row without it', async () => {
+  await focusOn(`Remover ${title(8)}`)
+  await key('ArrowDown')
+  assert.equal((await focused()).label, `Remover ${title(9)}`)
+  // Only a music has the button of its matches
+  const matches = await run(() => {
+    const button = document.activeElement.closest('li').querySelector('[data-control=matches]')
+    button.focus()
+    return button.getAttribute('aria-label')
+  })
+  assert.match(matches, /Som 0009/)
+  await key('ArrowDown')
+  assert.equal((await focused()).label, `Editar ${title(10)}`)
+})
+
+test('a key held down goes row by row without losing the focus or the view', async (t) => {
+  await focusOn(`Editar ${title(0)}`)
+  await atRest()
+  await watchList()
+  const started = Date.now()
+  await key('ArrowDown', { times: 120 })
+  t.diagnostic(`120 repeated presses: ${Date.now() - started} ms`)
+  assert.equal((await focused()).sound, 120)
+  assert.equal((await atRest()).isInView, true)
+  await key('PageDown', { times: 40 })
+  assert.ok((await focused()).sound > 250)
+  assert.equal((await atRest()).isInView, true)
+  await key('ArrowUp', { times: 30 })
+  assert.equal((await atRest()).isInView, true)
+  await assertWatched()
+})
+
+test('the list glides after the focus, and jumps with reduced motion', async () => {
+  const setMotion = (motion) => run(async (motion) => {
+    const { useMotionStore } = await import('/src/state/motion.store.ts')
+    const before = useMotionStore.getState().preference
+    useMotionStore.getState().setPreference(motion)
+    return before
+  }, motion)
+  /** How many places the list is drawn at after a page down. */
+  const steps = async () => {
+    await focusOn(`Editar ${title(200)}`)
+    await key('PageDown')
+    await atRest()
+    await run(() => {
+      const list = document.querySelector('.library-list')
+      const places = new Set([list.scrollTop])
+      window.listPlaces = places
+      list.addEventListener('scroll', () => places.add(list.scrollTop))
+    })
+    await key('PageDown')
+    assert.equal((await atRest()).isInView, true)
+    return run(() => window.listPlaces.size - 1)
+  }
+  const before = await setMotion('full')
+  try {
+    const glide = await steps()
+    assert.ok(glide > 3, `${glide} steps`)
+    // To the ends, only the last rows glide by
+    for (const name of ['End', 'Home']) {
+      await run(() => window.listPlaces.clear())
+      await key(name)
+      assert.equal((await atRest()).isInView, true)
+      const middle = await run(() => {
+        const { scrollHeight } = document.querySelector('.library-list')
+        return [...window.listPlaces].filter((top) => top > scrollHeight * 0.05 && top < scrollHeight * 0.95).length
+      })
+      // Where it left from
+      assert.ok(middle <= 1, `${name} drew the list at ${middle} places on the way`)
+    }
+    await setMotion('reduced')
+    const jump = await steps()
+    // One more when a row on the way was not as tall as expected
+    assert.ok(jump >= 1 && jump <= 2, `${jump} steps`)
+  } finally {
+    await setMotion(before)
+  }
+})
+
+test('the slider, the search, a dialog and the keys with Ctrl keep their own meaning', async () => {
+  const slider = `Volume de ${title(12)}`
+  await focusOn(slider)
+  const volume = () => run(() => Number(document.activeElement.value))
+  await key('Home')
+  assert.equal(await volume(), 0)
+  await key('ArrowUp')
+  assert.equal(await volume(), 0.01)
+  await key('PageUp')
+  assert.ok(await volume() > 0.05)
+  await key('End')
+  assert.equal(await volume(), 1)
+  assert.equal((await focused()).label, slider)
+
+  await focusOn(`Editar ${title(12)}`)
+  for (const name of ['ArrowDown', 'PageDown', 'End']) await key(name, { modifiers: CTRL })
+  await key('ArrowRight')
+  assert.equal((await focused()).label, `Editar ${title(12)}`)
+
+  await app.click(`Remover ${title(12)}`)
+  await app.waitForText('Remover da biblioteca?')
+  for (const name of ['ArrowDown', 'End']) await key(name)
+  assert.equal(await run(() => document.activeElement.closest('dialog[open]') !== null), true)
+  await app.click('Cancelar')
+  await waitForFocus(`Remover ${title(12)}`)
+
+  await run(() => document.querySelector('input[type=search]').focus())
+  await key('ArrowDown')
+  assert.equal(await run(() => document.activeElement.type), 'search')
+})
+
+test('a screen reader gets one list with the place of each row, and the tags in lists of their own', async () => {
+  await focusOn(`Editar ${title(0)}`)
+  await key('End')
+  await atRest()
+  await app.send('Accessibility.enable')
+  const { nodes } = await app.send('Accessibility.getFullAXTree')
+  await app.send('Accessibility.disable')
+  const byId = new Map(nodes.map((node) => [node.nodeId, node]))
+  const role = (node) => (node.ignored ? null : node.role.value)
+  /** Through what only groups. */
+  const childrenOf = (node) => node.childIds.map((id) => byId.get(id)).filter(Boolean).flatMap((child) => (child.ignored ? childrenOf(child) : [child]))
+  const lists = nodes.filter((node) => role(node) === 'list')
+  const named = (name) => lists.filter((node) => node.name?.value === name)
+
+  assert.equal(named('Sons').length, 1)
+  const rows = childrenOf(named('Sons')[0])
+  assert.deepEqual([...new Set(rows.map(role))], ['listitem'])
+  // The protocol leaves the position out of the tree, so it comes from the element behind each item
+  const places = []
+  for (const { backendDOMNodeId } of rows) {
+    const { object } = await app.send('DOM.resolveNode', { backendNodeId: backendDOMNodeId })
+    const { result } = await app.send('Runtime.callFunctionOn', {
+      objectId: object.objectId, returnByValue: true,
+      functionDeclaration: 'function () { return [this.ariaPosInSet, this.ariaSetSize, /Som (\\d{4})/.exec(this.textContent)[1]].map(Number) }'
+    })
+    places.push(result.value)
+  }
+  assert.equal(places.length, await run(() => document.querySelector('.library-list').children.length))
+  for (const [position, size, sound] of places) assert.deepEqual([position, size], [sound + 1, COUNT])
+  assert.deepEqual([places[0][0], places.at(-1)[0]], [1, COUNT])
+
+  // The first sound has a tag, and is always in the page
+  assert.ok(named('Tags').length >= 1)
+  for (const tags of named('Tags')) assert.deepEqual(childrenOf(tags).map(role), ['listitem'])
+  assert.deepEqual(app.problems, [])
+})
+
 test('Tab comes into the list at its first sound, wherever it was scrolled', async () => {
   await scrollList(0.6)
   await run(() => document.querySelector('.library-tag-filter').focus())
@@ -248,6 +521,8 @@ test('a file found again from its row, far down, keeps the focus there', async (
 
 test('with a large zoom the panel scrolls instead of the list, and the rows still follow', async () => {
   await app.fill('input[type=search]', 'som')
+  // The list follows the search a moment later, and more so on a busy computer
+  await app.waitForText(`${COUNT - 1} de ${COUNT} sons`)
   await app.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 480, deviceScaleFactor: 1, mobile: false })
   await settle()
   for (const part of [0.5, 1, 0.2]) {
@@ -260,5 +535,23 @@ test('with a large zoom the panel scrolls instead of the list, and the rows stil
     assert.equal(await run(() => document.elementFromPoint(320, 200)?.closest('[data-sound], .library-list')?.matches('li')), true, `at ${part}`)
     assert.ok((await run(() => document.querySelectorAll('.library-list > li').length)) < 80)
   }
+  // A page is what the panel shows: both rows would fit in it
+  await run((label) => document.querySelector(`.library-list [aria-label="${label}"]`)?.focus(), await run(() =>
+    document.elementFromPoint(320, 200).closest('[data-sound]').querySelector('[data-control=edit]').getAttribute('aria-label')))
+  const top = () => run(() => document.activeElement.closest('[data-sound]').getBoundingClientRect().top + document.querySelector('.module-panel').scrollTop)
+  const label = () => run(() => document.activeElement.getAttribute('aria-label'))
+  const left = await label()
+  const from = await top()
+  await key('PageDown')
+  await settle()
+  await new Promise((resolve) => setTimeout(resolve, 1000))
+  const page = (await top()) - from
+  const { height, isInView } = await run(() => {
+    const panel = document.querySelector('.module-panel').getBoundingClientRect()
+    const row = document.activeElement.closest('[data-sound]').getBoundingClientRect()
+    return { height: panel.height, isInView: row.top >= panel.top - 1 && row.bottom <= panel.bottom + 1 }
+  })
+  assert.ok(page > 0 && page < height, `${page} px of ${height} px, from ${left} to ${await label()}`)
+  assert.equal(isInView, true)
   assert.deepEqual(app.problems, [])
 })
