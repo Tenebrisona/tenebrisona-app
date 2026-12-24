@@ -11,6 +11,8 @@ const HOP = 128
 const MIN_SECONDS = 6
 const SLOWEST = 50
 const FASTEST = 200
+/** Only swing is played past `FASTEST`. */
+const FASTEST_SWING = 270
 /** The speed most people tap to; it only finds a first candidate, which can still be halved or doubled. */
 const PREFERRED = 110
 const PRIOR_WIDTH = 1.2
@@ -83,12 +85,18 @@ interface BeatEvidence {
   backbeat: number
   /** How much the snares repeat halfway between the beats. */
   snaresBetween: number
+  /** How much more the rhythm repeats after sixths of a beat than after quarters: swing heard at half its speed. */
+  swing: number
+  /** How much more the accents repeat after four beats than after two, as when four beats make the bar. */
+  bar: number
 }
 
 function compareBeats({ all, accents, snares }: Onsets, frameRate: number): (bpm: number) => BeatEvidence {
   const longest = Math.ceil(((60 * frameRate) / SLOWEST) * 4.1)
   const [every, strong, back] = [all, accents, snares].map((values) => correlate(values, longest))
   return (bpm) => {
+    // A short sound has no four beats to compare, and that says nothing about the bar
+    const hasBar = (4 * 60 * frameRate) / bpm < strong.length - 1
     const after = (values: Float32Array, ...beats: number[]) =>
       beats.reduce((sum, beat) => sum + valueAt(values, (beat * 60 * frameRate) / bpm), 0) / beats.length
     return {
@@ -97,7 +105,9 @@ function compareBeats({ all, accents, snares }: Onsets, frameRate: number): (bpm
       onHalf: after(every, 0.5) - after(every, 0.25, 0.75),
       accentsBetween: after(strong, 0.5, 1.5),
       backbeat: after(back, 2, 4) - after(back, 1, 3),
-      snaresBetween: after(back, 0.5, 1.5)
+      snaresBetween: after(back, 0.5, 1.5),
+      swing: Math.max(0, after(every, 1 / 6, 5 / 6) - after(every, 0.25, 0.75)),
+      bar: hasBar ? after(strong, 4) - after(strong, 2) : 0
     }
   }
 }
@@ -107,8 +117,10 @@ function chooseOctave(candidate: number, evidenceAt: (bpm: number) => BeatEviden
   let bpm = candidate
   while (bpm / 2 >= SLOWEST) bpm /= 2
   let [best, total, highest] = [bpm, 0, 0]
-  for (; bpm * 2 <= FASTEST * 1.01; bpm *= 2) {
-    total += oddsOfDouble(evidenceAt(bpm))
+  for (; bpm * 2 <= FASTEST_SWING * 1.01; bpm *= 2) {
+    const evidence = evidenceAt(bpm)
+    if (bpm * 2 > FASTEST * 1.01 && evidence.swing === 0) break
+    total += oddsOfDouble(evidence)
     if (total > highest) [best, highest] = [bpm * 2, total]
   }
   return best
@@ -116,10 +128,13 @@ function chooseOctave(candidate: number, evidenceAt: (bpm: number) => BeatEviden
 
 /**
  * Above zero when twice the speed is the better reading. The numbers come from a
- * logistic regression over the CALIBRATION songs of test-songs.ts.
+ * logistic regression over the CALIBRATION songs of test-songs.ts, except the last two:
+ * they were added later, and chosen with WIDE_TUNING and OCTAVE_TRAINING too.
  */
-function oddsOfDouble({ speed, onBeat, onHalf, accentsBetween, backbeat, snaresBetween }: BeatEvidence): number {
+function oddsOfDouble(evidence: BeatEvidence): number {
+  const { speed, onBeat, onHalf, accentsBetween, backbeat, snaresBetween, swing, bar } = evidence
   return 4.6 - 1.55 * speed - 10.3 * onBeat - 3.75 * onHalf + 5.95 * accentsBetween - 6.2 * backbeat - 7.4 * snaresBetween
+    + 8 * swing - 5 * bar
 }
 
 /** Onset strength over time, around zero: how much the spectrum rises in each frame. */
