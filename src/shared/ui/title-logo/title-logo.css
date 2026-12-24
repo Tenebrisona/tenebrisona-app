@@ -6,12 +6,20 @@
   padding: 0.35em 0.4em;
   color: var(--color-bone-bright);
   font-family: var(--font-title);
-  font-size: clamp(3rem, min(13vw, 32vh), 15rem);
+  /* Do palco, e não da janela: com o alerta do banco aberto, sobra menos altura */
+  --title-size: clamp(3rem, min(13cqw, 27cqh), 15rem);
+  font-size: var(--title-size);
   font-weight: normal;
   letter-spacing: 0.04em;
   line-height: 1;
   white-space: nowrap;
   user-select: none;
+}
+
+/* Flutuando, o texto tem o dobro do tamanho e uma escala de 0.5 no transform */
+.title-logo.is-afloat {
+  font-size: calc(var(--title-size) * 2);
+  will-change: transform;
 }
 
 .title-logo > span {
