@@ -213,7 +213,7 @@ Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shar
 
 **A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde: uma fresta de luz, um olho que se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
 
-O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; e um brilho úmido, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: curvas que se movem e fazem sombra no globo, sem pele, dobra nem contorno forte.
+O olho do eclipse tem pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; e um brilho úmido, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: curvas que se movem e fazem sombra no globo, sem dobra nem contorno forte. Em volta dele não há anel nem borda: a carne dos tentáculos desce até a órbita e cobre a beira do globo.
 
 Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se estica entre elas sem nenhum canto, e a mesma lâmpada sombreia tudo. A luz que escapa por trás segue esse contorno, com um fio aceso na borda.
 
@@ -234,6 +234,6 @@ Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se es
 - O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
-**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. No "o" mora um olho, numa cavidade escura: atrás da letra, que o recorta com o próprio contorno. Entreaberto em repouso, ele segue o cursor e se abre com o do eclipse. De tempos em tempos, um clarão passa pelas letras.
+**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. As letras são só letras: o único olho da tela é o do eclipse. De tempos em tempos, um clarão passa pelas letras.
 
 As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
