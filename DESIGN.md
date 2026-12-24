@@ -201,6 +201,10 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
 - **Capa**: `SoundCover`, só na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
+- **Linha da Biblioteca** (`rows.css`): colunas fixas, na mesma ordem para todos os sons: seleção, capa que toca a prévia, título, fatos, volume, favorito e ações. A partir de `75rem`, uma linha só; abaixo disso, duas. Tag é botão que filtra, com o alvo mais alto que o desenho.
+- **Barra de lote**: só existe com sons selecionados, acima da lista, e diz quantos deles os filtros escondem. Remover fica por último e abre a confirmação com os usos e o que se perde.
+- **Filtros**: a busca e os tipos sempre à vista; o resto num painel que o botão "Filtros (n)" abre. Cada tag escolhida vira uma peça que se tira com um clique.
+- **Ficha do Grimório**: uma gaveta (`<details>`) fechada no editor, só com os campos do tipo do som. A cor do marcador (`data-accent`) sempre vem com o nome dela, e no Preparo aparece como um quadrado pequeno, nunca como faixa.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 

@@ -14,10 +14,16 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 
 ### Liber Azathoth
 - Biblioteca de sons com corte, volume, marcadores, BPM e tom; os arquivos originais nunca mudam.
+- Busca que acha pelo título, tags, notas, andamento e tom, em português ou inglês, com o título primeiro; filtros, ordenação e Ctrl+F.
+- Prévia de cada som na própria lista, seleção de vários sons e mudanças em lote: tipo, época, tags, coleção, favorito, volume e capas.
+- Ficha do Grimório: título, notas, época, intensidade e campos próprios de músicas, ambientes, efeitos e falas, além de coleções.
+- Importação que detecta o tipo, lê artista, álbum, andamento e tom do arquivo, e baixa de um link com o yt-dlp do computador.
+- Nivelamento de volume por LUFS, introdução que não se repete no loop e cinco acústicas prontas, como "Atrás da Porta" e "Gramofone 1925".
+- Pacote de Sistema: leva para outro computador os efeitos, os surtos, os áudios e as vozes.
 - Playlists e cenas, para tocar vários passos com um só botão.
 - Efeitos Nativos: os sons do app aceitam ajustes, arquivos próprios ou um pacote inteiro, e ficam fora da biblioteca da campanha.
 - Efeitos Psicológicos: choques de Sanidade e os 10 surtos, cada um com vários sons, intervalo sorteado e deformação da trilha, com prévia.
-- Capas para os sons: do próprio arquivo, da pasta ou da internet, com troca pelo editor.
+- Capas para os sons: do próprio arquivo, da pasta, da internet (acervos livres e museus), arrastadas ou coladas no editor.
 - Fades, tom, filtro, posição e variação por disparo, sem mudar o arquivo.
 - Criador de Vozes, com gravação de teste, comparação com a voz limpa e nivelamento do volume.
 - Arquivos movidos aparecem com aviso e podem ser localizados de novo, um a um ou por pasta.
