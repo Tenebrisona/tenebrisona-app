@@ -42,8 +42,13 @@ export const releaseCover = (file: string): Promise<void> => exclusively(() => d
  */
 function store(id: number, image: Buffer, rest: Omit<AssetCover, 'cover_file'>, isWanted?: () => boolean): Promise<AssetCover | null> {
   return exclusively(async () => {
-    const cover = { cover_file: await saveCover(image), ...rest }
     if (isWanted?.() === false) return null
+    const cover = { cover_file: await saveCover(image), ...rest }
+    // Sounds can share a file. With the database closed nobody can tell, and it stays
+    if (isWanted?.() === false) {
+      await deleteIfUnused(cover.cover_file).catch(() => {})
+      return null
+    }
     const before = AssetRepo.getById(id)?.cover_file
     const isStored = AssetRepo.setCover(id, cover, { onlyIfNew: isWanted !== undefined })
     await deleteIfUnused(isStored ? before : cover.cover_file)

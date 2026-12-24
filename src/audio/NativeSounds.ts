@@ -7,7 +7,7 @@ import { slotOf } from './native-sound-slots'
 import { NATIVE_SYNTHS } from './native-synths'
 import type { SoundSlotId } from './native-synths'
 import { rampTo } from './ramp'
-import { RADIO_GAIN } from './asset-chain'
+import { highestLift } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
 import type { SoundHandle } from './sounds'
 import { assetUrl } from '../shared/local-audio'
@@ -189,9 +189,7 @@ class NativeSoundsClass {
     if (limits.peak === null && limits.rms === null) return asset.volume
     const { peak, rms } = levelsOf(clip)
     const room = Math.min((limits.peak ?? Infinity) / Math.max(peak, 1e-6), (limits.rms ?? Infinity) / Math.max(rms, 1e-6))
-    // The radio lifts what it lets through, which could pass the ceiling
-    const lift = asset.filter_type === 'bandpass' ? RADIO_GAIN : 1
-    return Math.min(1, asset.volume) * Math.min(1, room / lift)
+    return Math.min(1, asset.volume) * Math.min(1, room / highestLift(asset))
   }
 
   private cacheOf(id: NativeSoundId): ClipCache {
@@ -265,7 +263,11 @@ class NativeSoundsClass {
 
   /** For NativeSound: calls back when the file is in the cache. Failures come by `refresh`. */
   whenLoaded(id: NativeSoundId, asset: Asset, action: (ready: SlotClip) => void): void {
-    this.load(id, asset).then((clip) => action({ clip, gain: this.gainOf(id, asset, clip) }), () => {})
+    this.load(id, asset).then((clip) => {
+      // Its volume may have changed while it was being read
+      const current = this.fileOf(id)
+      action({ clip, gain: this.gainOf(id, current?.id === asset.id ? current : asset, clip) })
+    }, () => {})
   }
 }
 
