@@ -8,6 +8,9 @@
   font-family: var(--font-title);
   /* Do palco, e não da janela: com o alerta do banco aberto, sobra menos altura */
   --title-size: clamp(3rem, min(13cqw, 27cqh), 15rem);
+  /* Raio do eclipse, atrás das letras: 23,5% da altura (ECLIPSE, em scene.ts) */
+  --eclipse: 23.5cqh;
+  --eclipse-light: #e6cfa0;
   font-size: var(--title-size);
   font-weight: normal;
   letter-spacing: 0.04em;
@@ -18,6 +21,7 @@
 
 /* Flutuando, o texto tem o dobro do tamanho e uma escala de 0.5 no transform */
 .title-logo.is-afloat {
+  --eclipse: 47cqh;
   font-size: calc(var(--title-size) * 2);
   will-change: transform;
 }
@@ -38,14 +42,140 @@
     0 0.02em 0 var(--color-ink),
     0 0.04em 0.12em rgba(4, 10, 11, 0.9),
     0 0.08em 0.4em rgba(4, 10, 11, 0.7),
-    0 0 0.55em rgba(222, 164, 92, 0.16);
+    0 0.1em 0.9em rgba(4, 10, 11, 0.6);
   animation: title-breath 7.3s ease-in-out infinite;
 }
 
 /* A sombra animada cria uma camada própria: sem isto, ela cobriria as letras */
 .title-ink,
+.title-cast,
+.title-orbit,
 .title-gleam {
   z-index: 1;
+}
+
+/* Osso velho: claro onde a luz do eclipse bate, frio e esverdeado onde ela não chega */
+.title-ink {
+  background: linear-gradient(to bottom, #fff3d8 30%, var(--color-bone-bright) 46%, #c0bba6 60%, #86a69b 78%);
+  background-clip: text;
+  color: transparent;
+}
+
+/* A coroa bate nas letras por trás: forte onde elas saem da frente do disco, e mais no alto delas.
+   No meio, contra o disco, não há luz por trás */
+.title-cast {
+  background:
+    radial-gradient(
+      circle at 50% 50%,
+      transparent calc(var(--eclipse) * 0.72),
+      var(--eclipse-light) calc(var(--eclipse) * 1.02),
+      color-mix(in srgb, var(--eclipse-light) 45%, transparent) calc(var(--eclipse) * 1.45),
+      transparent calc(var(--eclipse) * 2.5)
+    );
+  background-clip: text;
+  color: transparent;
+  mask-image: linear-gradient(to bottom, #000 30%, rgba(0, 0, 0, 0.35) 62%, rgba(0, 0, 0, 0.1) 80%);
+}
+
+/* O calor do eclipse em volta das letras. Só a opacidade muda, então a camada é desenhada uma vez */
+.title-heat {
+  color: transparent;
+  text-shadow:
+    0 0 0.05em rgba(255, 214, 150, 0.9),
+    0 0 0.2em rgba(226, 158, 80, 0.6),
+    0 0 0.6em rgba(92, 190, 160, 0.5);
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* A mesma palavra, invisível, só para o olho cair dentro do "o" */
+.title-orbit {
+  color: transparent;
+}
+
+.title-eye-place {
+  position: relative;
+}
+
+.title-eye {
+  position: absolute;
+  /* O meio do vão da letra, medido na fonte: o vão tem 0,40em, e o contorno de fora passa a 0,213em do meio */
+  top: 0.8795em;
+  left: 0.301em;
+  width: 0.425em;
+  height: 0.425em;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+}
+
+.title-eye-dark {
+  stop-color: #020303;
+}
+
+/* As pálpebras são o escuro da cavidade, com pouca forma: a luz é da íris */
+.title-eye-skin-light {
+  stop-color: color-mix(in srgb, var(--color-brass-dim) 45%, var(--color-ink));
+}
+
+.title-eye-skin {
+  stop-color: color-mix(in srgb, var(--color-brass-dim) 16%, var(--color-ink));
+}
+
+.title-eye-skin-dark {
+  stop-color: #080504;
+}
+
+.title-eye :is(.title-eye-upper, .title-eye-lower, .title-eye-fibres, .title-eye-limbus, .title-eye-shadow) {
+  fill: none;
+}
+
+/* Um fio de luz na borda das pálpebras, mais forte na de cima */
+.title-eye-upper {
+  stroke: var(--color-brass);
+  stroke-width: 0.7;
+}
+
+.title-eye-lower {
+  stroke: var(--color-brass);
+  stroke-width: 0.6;
+  opacity: 0.6;
+}
+
+.title-eye-fibres {
+  stroke: #ffdf9c;
+  stroke-width: 0.32;
+  opacity: 0.75;
+}
+
+.title-eye-fibres.is-dark {
+  stroke: #2a0f05;
+  stroke-width: 0.6;
+  opacity: 0.7;
+}
+
+.title-eye-fibres.is-ember {
+  stroke: #fff3cf;
+  stroke-width: 0.4;
+}
+
+.title-eye-limbus {
+  stroke: #080302;
+  stroke-width: 1.8;
+  opacity: 0.85;
+}
+
+.title-eye-pupil {
+  fill: #020101;
+}
+
+.title-eye-shadow {
+  stroke: #020101;
+  opacity: 0.23;
+}
+
+.title-eye-glint {
+  fill: #fff8e6;
+  opacity: 0.85;
 }
 
 /* A luz: âmbar nas bordas e marfim no centro, recortada pelas letras */

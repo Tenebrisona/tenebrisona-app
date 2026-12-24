@@ -19,16 +19,13 @@
 
 .home-title {
   position: absolute;
-  inset: 0 0 13.5rem;
+  /* O meio do título é o do eclipse: 36% da altura */
+  inset: 0 0 28%;
   z-index: 5;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-}
-
-.home-title .abyss-mist-front {
-  inset: 0 -40%;
 }
 
 /* A luz se apaga para receber o painel do módulo */
@@ -78,8 +75,8 @@
 }
 
 .app-console.is-home {
-  /* Deixa livre a faixa dos cantos, com duas linhas à direita */
-  padding-bottom: 8.25rem;
+  /* Deixa livre a faixa dos cantos */
+  padding-bottom: 4.75rem;
 }
 
 /* No menu, os cantos de baixo são da investigação e dos ajustes: este fica no único livre */
@@ -87,25 +84,10 @@
   inset: 1.25rem auto auto 2rem;
 }
 
-/* Nos cantos em uma linha só, a faixa é mais baixa */
-@container stage (max-width: 75rem) or (max-height: 43rem) {
-  .app-console.is-home {
-    padding-bottom: 4.5rem;
-  }
-
-  .home-title {
-    inset-block-end: 10.5rem;
-  }
-}
-
 /* Com largura de sobra, os cantos ficam ao lado do console, e ele desce */
 @container stage (min-width: 116rem) {
   .app-console.is-home {
-    padding-bottom: 2.5rem;
-  }
-
-  .home-title {
-    inset-block-end: 8.5rem;
+    padding-bottom: 1.75rem;
   }
 }
 

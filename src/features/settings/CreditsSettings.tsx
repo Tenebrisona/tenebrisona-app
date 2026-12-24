@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { PiArrowSquareOutBold } from 'react-icons/pi'
 import { EXTERNAL_LINKS } from '../../shared/external-links'
 import { t } from '../../shared/i18n'
@@ -7,25 +7,12 @@ import { useAudioStore } from '../../state/audio.store'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import { creditsInUse } from './credits-in-use'
 
-type CreditsSettingsProps = {
-  /** Opened by "Créditos e atalhos": the focus starts here. */
-  isFocused: boolean
-}
-
-export default function CreditsSettings({ isFocused }: CreditsSettingsProps) {
+export default function CreditsSettings() {
   useLocale()
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const configs = useNativeSoundsStore((s) => s.configs)
   const assets = useAudioStore((s) => s.assets)
   const [failedLink, setFailedLink] = useState(false)
   const { packs, hasUncredited, hasSynthetic } = creditsInUse(configs, assets)
-
-  // Before the panel of the module takes the focus
-  useLayoutEffect(() => {
-    if (!isFocused) return
-    headingRef.current?.focus({ preventScroll: true })
-    headingRef.current?.scrollIntoView({ block: 'start' })
-  }, [isFocused])
 
   const open = (link: keyof typeof EXTERNAL_LINKS) => {
     setFailedLink(false)
@@ -43,7 +30,7 @@ export default function CreditsSettings({ isFocused }: CreditsSettingsProps) {
 
   return (
     <section className="settings-credits" aria-labelledby="settings-credits">
-      <h3 id="settings-credits" ref={headingRef} tabIndex={-1}>{t('credits.title')}</h3>
+      <h3 id="settings-credits">{t('credits.title')}</h3>
       {failedLink && <p className="message is-error" role="alert">{t('credits.openFailed')}</p>}
       <dl>
         <div>

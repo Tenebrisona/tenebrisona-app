@@ -16,11 +16,9 @@ type SettingsProps = {
   databaseFailure: DatabaseFailure | null
   /** If the file of the music came with the app. Null until it is known. */
   hasMenuMusic: boolean | null
-  /** Where the focus starts, when it is not at the top. */
-  focus: 'credits' | null
 }
 
-export default function Settings({ databaseFailure, hasMenuMusic, focus }: SettingsProps) {
+export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProps) {
   useLocale()
   return (
     <div className="feature-settings">
@@ -36,7 +34,7 @@ export default function Settings({ databaseFailure, hasMenuMusic, focus }: Setti
         </div>
         <div className="settings-choices">
           <ShortcutSettings />
-          <CreditsSettings isFocused={focus === 'credits'} />
+          <CreditsSettings />
         </div>
       </div>
     </div>

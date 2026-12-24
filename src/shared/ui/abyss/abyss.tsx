@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { createDustRenderer } from './dust-renderer';
+import { createDrawQuality } from './draw-quality';
 import { createFallbackRenderer } from './fallback-renderer';
-import { createFluidRenderer } from './fluid-renderer';
-import type { BackgroundRenderer } from './fluid-renderer';
 import type { Scene } from './scene';
+import { createStarsRenderer } from './stars-renderer';
+import { createVoidRenderer } from './void-renderer';
+import type { BackgroundRenderer } from './void-renderer';
 import './abyss.css';
 
 /** Por que o fundo completo não está em uso. A tela que mostra isso escreve o texto, no idioma do momento. */
@@ -17,29 +18,31 @@ type AbyssProps = {
   onEngineChange: (engine: 'webgl' | 'canvas2d', detail: string) => void;
 };
 
-/** Fundo da tela: fluido em WebGL (ou o reserva em Canvas 2D), poeira e véus. */
+/** Fundo da tela: o vazio e o eclipse em WebGL (ou o reserva em Canvas 2D), as estrelas e os véus. */
 export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) {
-  const fluidRef = useRef<HTMLDivElement>(null);
-  const dustRef = useRef<HTMLDivElement>(null);
-  // Muda quando o contexto WebGL volta, para montar o fluido de novo
+  const voidRef = useRef<HTMLDivElement>(null);
+  const starsRef = useRef<HTMLDivElement>(null);
+  // Muda quando o contexto WebGL volta, para montar o vazio de novo
   const [contextVersion, setContextVersion] = useState(0);
+  // Fica aqui para o que já se sabe da placa valer também depois de o contexto voltar
+  const [watchFrames] = useState(createDrawQuality);
 
   useEffect(() => {
-    const container = fluidRef.current;
+    const container = voidRef.current;
     if (!container) return;
 
-    let fluid: ReturnType<typeof createFluidRenderer>;
+    let abyss: ReturnType<typeof createVoidRenderer>;
     try {
-      fluid = createFluidRenderer();
+      abyss = createVoidRenderer(watchFrames);
     } catch (error) {
       console.warn('WebGL unavailable, using the 2D background', error);
       onEngineChange('canvas2d', 'refused' satisfies WebglProblem);
       return mountRenderer(container, scene, createFallbackRenderer());
     }
 
-    onEngineChange('webgl', fluid.gpuName);
-    const { canvas } = fluid;
-    let unmount = mountRenderer(container, scene, fluid);
+    onEngineChange('webgl', abyss.gpuName);
+    const { canvas } = abyss;
+    let unmount = mountRenderer(container, scene, abyss);
 
     // O fundo reserva fica até o contexto voltar. O canvas perdido sai da página, mas não é destruído.
     const handleContextLost = (e: Event) => {
@@ -57,19 +60,19 @@ export default function Abyss({ scene, isCovered, onEngineChange }: AbyssProps) 
       canvas.removeEventListener('webglcontextlost', handleContextLost);
       canvas.removeEventListener('webglcontextrestored', handleContextRestored);
       unmount();
-      fluid.destroy();
+      abyss.destroy();
     };
-  }, [scene, onEngineChange, contextVersion]);
+  }, [scene, onEngineChange, contextVersion, watchFrames]);
 
   useEffect(() => {
-    if (dustRef.current) return mountRenderer(dustRef.current, scene, createDustRenderer());
+    if (starsRef.current) return mountRenderer(starsRef.current, scene, createStarsRenderer());
   }, [scene]);
 
   return (
     <div className={`abyss ${isCovered ? 'is-covered' : ''}`} aria-hidden="true">
-      <div ref={fluidRef} className="abyss-layer" />
+      <div ref={voidRef} className="abyss-layer" />
       <div className="abyss-mist" />
-      <div ref={dustRef} className="abyss-layer" />
+      <div ref={starsRef} className="abyss-layer" />
       <div className="abyss-shade" />
       <div className="abyss-vignette" />
     </div>

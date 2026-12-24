@@ -22,8 +22,8 @@
 - Moved files are flagged and can be located again, one by one or by folder.
 
 ### Application
-- Home screen with physical keys, continue the last investigation, and music and language at hand.
+- Home screen with a cosmic horror opening, rune seals, continue the last investigation, and music and translation at hand.
 - Interface in Portuguese and English.
-- Menu music, key sounds and period texture, each with its own control.
+- Menu music, button sounds and period texture, each with its own control.
 - Keyboard shortcuts that can ask for Alt or be turned off.
 - Backup of the database before each of its updates.

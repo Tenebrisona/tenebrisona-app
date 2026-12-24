@@ -2,20 +2,20 @@ import { motion } from 'motion/react';
 import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
 import { t } from '../../i18n';
 import { useLocale } from '../../i18n/use-locale';
-import KeyCap from './key-cap';
-import SoundWave from './sound-wave';
+import type { Mood } from '../abyss/scene';
+import Seal from '../seal/seal';
 import './keeper-console.css';
 
 export type ConsoleItemData = {
   id: string;
   icon: ReactNode;
   /** Movimento do ícone quando a opção é apontada. */
-  iconEffect: 'lens' | 'clasp' | 'gear' | 'door';
-  /** Material da tecla. */
-  tone: 'hero' | 'depths' | 'leather' | 'quit';
+  iconEffect: 'lens' | 'cover' | 'dial' | 'vortex';
+  /** A principal: o aro dela é mais nobre, do mesmo tamanho dos outros. */
+  isLead?: boolean;
+  /** A luz do selo. */
+  aura: Mood;
   label: string;
-  /** Sem ela, a tecla é compacta. */
-  description?: string;
   /** O que pede atenção lá dentro; mostra o selo "!". */
   alert?: string | null;
   /** Só no menu principal. */
@@ -28,13 +28,11 @@ type KeeperConsoleProps = {
   /** null no menu principal; nos módulos, o console vira uma barra de ícones. */
   activeId: string | null;
   isReduced: boolean;
-  /** As linhas ficam frouxas até a abertura terminar. */
-  isSlack: boolean;
   /** Opção apontada pelo cursor ou pelo foco, ou null. */
   onHighlight: (id: string | null) => void;
 };
 
-/** As setas percorrem as teclas em círculo; o Tab continua passando por todas. */
+/** As setas percorrem os selos em círculo; o Tab continua passando por todas. */
 function moveFocus(e: KeyboardEvent<HTMLElement>) {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
@@ -45,8 +43,8 @@ function moveFocus(e: KeyboardEvent<HTMLElement>) {
   keys[(at + step + keys.length) % keys.length].focus();
 }
 
-export default function KeeperConsole({ items, activeId, isReduced, isSlack, onHighlight }: KeeperConsoleProps) {
-  useLocale();
+export default function KeeperConsole({ items, activeId, isReduced, onHighlight }: KeeperConsoleProps) {
+  const locale = useLocale();
   const isMain = activeId === null;
   const transition = isReduced
     ? { duration: 0 }
@@ -56,15 +54,22 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
     if (e.currentTarget.matches(':focus-visible')) onHighlight(id);
   };
 
+  /** O cursor e o foco podem estar em selos diferentes: quando um sai, vale o outro. */
+  const release = (button: HTMLButtonElement, other: ':hover' | ':focus-visible') => {
+    const left = button.parentElement?.querySelector(`.console-item${other}`);
+    onHighlight(left ? left.id.replace('console-', '') : null);
+  };
+
   return (
-    <motion.nav
-      layout
-      transition={transition}
-      className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`}
-      style={{ borderRadius: 8 }}
-      aria-label={t('home.console')}
-      onKeyDown={moveFocus}
-    >
+    <nav className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`} aria-label={t('home.console')} onKeyDown={moveFocus}>
+      {isMain && (
+        // O arco graduado em que os selos estão presos, como num planetário de latão
+        <svg className="console-arc" viewBox="0 0 100 20" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 2Q50 22 100 2" />
+          <path className="is-degrees" d="M0 5Q50 25 100 5" />
+          <path className="is-thin" d="M0 8Q50 28 100 8" />
+        </svg>
+      )}
       {items.filter(({ isHomeOnly }) => isMain || !isHomeOnly).map((item, index) => (
         <motion.button
           key={item.id}
@@ -72,32 +77,34 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
           layout="position"
           transition={transition}
           type="button"
-          className={`console-item key-button is-${item.tone} ${item.description ? '' : 'is-compact'}`}
+          className={`console-item seal-button is-${item.aura}`}
           data-ui-sound="key"
-          style={{ '--item-in': `var(--console-item-${Math.min(index, 2)}, 1)` } as CSSProperties}
+          style={{ '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties}
           onClick={item.onClick}
           onPointerEnter={() => onHighlight(item.id)}
-          onPointerLeave={() => onHighlight(null)}
+          onPointerLeave={(e) => release(e.currentTarget, ':focus-visible')}
           onFocus={(e) => handleFocus(e, item.id)}
-          onBlur={() => onHighlight(null)}
+          onBlur={(e) => release(e.currentTarget, ':hover')}
           aria-label={isMain ? undefined : [item.label, item.alert].filter(Boolean).join('. ')}
           aria-current={item.id === activeId ? 'page' : undefined}
         >
-          <KeyCap>
-            <span className={`console-icon is-${item.iconEffect}`} aria-hidden="true">{item.icon}</span>
-            {isMain && (
-              <span className="console-text">
-                <span className="console-label">{item.label}</span>{' '}
-                {item.description && <span className="console-description">{item.description}</span>}
-              </span>
-            )}
-            <SoundWave isReduced={isReduced} isSlack={isSlack} />
-            {item.alert && <span className="console-seal" aria-hidden="true">!</span>}
-            {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
-          </KeyCap>
+          <Seal
+            icon={<span className={`console-icon is-${item.iconEffect}`}>{item.icon}</span>}
+            seed={index * 3}
+            isSmall={!isMain}
+            isLead={item.isLead}
+            badge={item.alert && <span className="console-alert">!</span>}
+          />
+          {isMain && (
+            // Outro idioma é outro texto: ele se desfaz e volta escrito de novo
+            <span key={locale} className="console-text">
+              <span className="console-label">{item.label}</span>
+            </span>
+          )}
+          {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
           {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
         </motion.button>
       ))}
-    </motion.nav>
+    </nav>
   );
 }
