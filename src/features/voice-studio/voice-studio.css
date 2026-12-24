@@ -34,8 +34,8 @@
 }
 
 .studio-list h3 {
-  margin-bottom: var(--space-1);
-  padding-bottom: var(--space-1);
+  /* As cinco vozes do app cabem sem rolagem em 800x600 */
+  padding-bottom: 1px;
   background: var(--rule-brass) bottom left / 100% 1px no-repeat;
   font-size: var(--text-l);
 }
