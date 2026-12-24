@@ -1,13 +1,15 @@
 import { useId, useRef } from 'react'
 import { keyLabel, MAX_BPM, MIN_BPM, MUSICAL_KEYS } from '../../shared/harmony'
 import type { MusicalKey } from '../../shared/harmony'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { scaleBpm } from './editor'
 
 /** The analysis may count every other beat, or two for each one. */
 const SCALES = [
-  { factor: 0.5, sign: '½', name: 'Metade do andamento' },
-  { factor: 2, sign: '×2', name: 'Dobro do andamento' }
-]
+  { factor: 0.5, sign: '½', name: 'editor.halfTempo' },
+  { factor: 2, sign: '×2', name: 'editor.doubleTempo' }
+] as const
 
 type HarmonyEditorProps = {
   bpm: string
@@ -19,13 +21,14 @@ type HarmonyEditorProps = {
 
 /** Corrects or clears what the analysis found. */
 export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, onKey }: HarmonyEditorProps) {
+  useLocale()
   const id = useId()
   const bpmRef = useRef<HTMLInputElement>(null)
 
   return (
     <div className="library-harmony">
       <div className="field">
-        <label htmlFor={`${id}-bpm`}>BPM</label>
+        <label htmlFor={`${id}-bpm`}>{t('editor.bpm')}</label>
         <input
           ref={bpmRef}
           id={`${id}-bpm`}
@@ -33,7 +36,7 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
           inputMode="decimal"
           value={bpm}
           autoComplete="off"
-          placeholder="Sem pulso"
+          placeholder={t('editor.noPulse')}
           aria-invalid={isBpmInvalid}
           aria-describedby={isBpmInvalid ? `${id}-error` : undefined}
           onChange={(e) => onBpm(e.target.value)}
@@ -47,8 +50,8 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
               key={factor}
               type="button"
               className="is-icon"
-              aria-label={name}
-              title={name}
+              aria-label={t(name)}
+              title={t(name)}
               disabled={scaled === null}
               onClick={() => {
                 if (scaled === null) return
@@ -62,16 +65,16 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
         })}
       </div>
       <div className="field">
-        <label htmlFor={`${id}-key`}>Tom</label>
+        <label htmlFor={`${id}-key`}>{t('editor.key')}</label>
         <select id={`${id}-key`} value={musicalKey ?? ''} onChange={(e) => onKey((e.target.value || null) as MusicalKey | null)}>
-          <option value="">Sem tom</option>
+          <option value="">{t('editor.noKey')}</option>
           {MUSICAL_KEYS.map((key) => <option key={key} value={key}>{keyLabel(key)}</option>)}
         </select>
       </div>
       <button
         type="button"
         className="is-quiet"
-        aria-label="Limpar BPM e tom"
+        aria-label={t('editor.clearHarmony')}
         disabled={bpm === '' && musicalKey === null}
         onClick={() => {
           onBpm('')
@@ -79,11 +82,11 @@ export default function HarmonyEditor({ bpm, musicalKey, isBpmInvalid, onBpm, on
           bpmRef.current?.focus() // this button is about to be disabled
         }}
       >
-        Limpar
+        {t('editor.clear')}
       </button>
       {isBpmInvalid && (
         <p id={`${id}-error`} className="library-field-error" role="alert">
-          BPM inválido. Use um número de {MIN_BPM} a {MAX_BPM}, ou deixe vazio.
+          {t('editor.badBpm', { min: MIN_BPM, max: MAX_BPM })}
         </p>
       )}
     </div>

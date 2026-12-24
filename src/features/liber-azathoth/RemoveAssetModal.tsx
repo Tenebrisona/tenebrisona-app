@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { Asset } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { describeLosses } from './sounds'
 
 type RemoveAssetModalProps = {
@@ -10,6 +12,7 @@ type RemoveAssetModalProps = {
 }
 
 export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAssetModalProps) {
+  useLocale()
   const [status, setStatus] = useState<'idle' | 'removing' | 'failed'>('idle')
   const losses = describeLosses(asset)
 
@@ -25,23 +28,22 @@ export default function RemoveAssetModal({ asset, onConfirm, onClose }: RemoveAs
   }
 
   return (
-    <Modal title="Remover da biblioteca?" onClose={onClose}>
+    <Modal title={t('library.removeTitle')} onClose={onClose}>
       <div className="library-editor">
         <p>
-          <strong>{asset.title}</strong> sai da biblioteca. Se estiver em playlists ou cenas, sai delas também, com os
-          passos que o usam.
+          <strong>{asset.title}</strong> {t('library.removeBody')}
         </p>
-        {losses.length > 0 && <p>Você perde de vez o que ajustou nele: {losses.join(', ')}.</p>}
+        {losses.length > 0 && <p>{t('library.removeLosses', { losses: losses.join(', ') })}</p>}
         <p className="hint">
           {asset.missing_flag === 1
-            ? 'O arquivo não foi encontrado. Se ele só mudou de lugar, use “Localizar arquivo” em vez de remover.'
-            : 'O arquivo original continua no computador.'}
+            ? t('library.removeMissing')
+            : t('library.removeKeepsFile')}
         </p>
-        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível remover. Tente de novo.</p>}
+        {status === 'failed' && <p className="message is-error" role="alert">{t('library.removeFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
           <button type="button" className="is-danger" disabled={status === 'removing'} onClick={() => void confirm()}>
-            Remover som
+            {t('library.removeSound')}
           </button>
         </div>
       </div>

@@ -7,6 +7,8 @@ import type { PreviewFile } from '../../audio/AssetPreview'
 import { MAX_DECODED_SECONDS } from '../../audio/AssetSource'
 import { assertEffectLength, EffectTooLongError } from '../../audio/effect-limit'
 import { useAudioStore } from '../../state/audio.store'
+import { formatNumber, t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import { assetUrl } from '../../shared/local-audio'
 import { listTags } from '../../shared/tags'
 import { isTrimmed } from '../../shared/trim'
@@ -19,7 +21,7 @@ import TagEditor from './TagEditor'
 import { useAnalysisStore } from './analysis.store'
 import { addTags, formatTime, moveHandle, parseBpm, parseTime, toCut, toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
-import { TYPE_LABELS, isEffect } from './sounds'
+import { ASSET_TYPES, isEffect, typeLabel } from './sounds'
 
 /** How much is played before the end, to check the loop seam or the ending. */
 const TAIL_MS = 2000
@@ -34,6 +36,7 @@ type AssetEditorModalProps = {
 }
 
 export default function AssetEditorModal({ asset, onClose }: AssetEditorModalProps) {
+  useLocale()
   const assets = useAudioStore((s) => s.assets)
   const updateAsset = useAudioStore((s) => s.updateAsset)
   const [file, setFile] = useState<FileState>({ progress: 0 })
@@ -45,7 +48,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const [tags, setTags] = useState(asset.tags)
   const [tagText, setTagText] = useState('')
   const [tagError, setTagError] = useState<string | null>(null)
-  const savedBpm = asset.bpm?.toLocaleString('pt-BR') ?? ''
+  const savedBpm = asset.bpm === null ? '' : formatNumber(asset.bpm)
   const [bpmText, setBpmText] = useState(savedBpm)
   const [badBpm, setBadBpm] = useState(false)
   const [musicalKey, setMusicalKey] = useState(asset.key)
@@ -212,8 +215,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
         console.error('[Library]', cause)
         setSaveError(
           cause instanceof EffectTooLongError
-            ? 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes.'
-            : 'Não foi possível ler o arquivo para conferir a duração, então o tipo não pode mudar.'
+            ? t('editor.effectTooLong')
+            : t('editor.typeUnchecked')
         )
         setSaving(false)
         return
@@ -230,7 +233,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       onClose()
     } catch (cause) {
       console.error('[Library]', cause)
-      setSaveError('Não foi possível salvar. Tente de novo.')
+      setSaveError(t('editor.saveFailed'))
       setSaving(false)
     }
   }
@@ -267,19 +270,18 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   )
 
   return (
-    <Modal title={`Editar “${asset.title}”`} onClose={close}>
+    <Modal title={t('editor.title', { title: asset.title })} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
-        <section className="library-cut" aria-label="Corte">
+        <section className="library-cut" aria-label={t('editor.cut')}>
           {file !== 'unreadable' && !read && (
             <div className="hint library-loading">
-              <p role="status">Lendo o arquivo…</p>
+              <p role="status">{t('editor.reading')}</p>
               {file.progress > 0 && <p aria-hidden="true">{percentage(file.progress)}</p>}
             </div>
           )}
           {file === 'unreadable' && (
             <p className="message is-error" role="alert">
-              Não foi possível ler o arquivo, então não dá para cortar. Ele pode ter sido movido, estar vazio ou
-              corrompido, ou usar um formato não suportado.
+              {t('editor.unreadable')}
             </p>
           )}
           {read && cut && (
@@ -293,26 +295,26 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                 onListenFrom={(ms) => void play(ms)}
               />
               <div className="library-times">
-                {timeField('start', 'Início', cut)}
-                {timeField('end', 'Fim', cut)}
-                <p className="hint">Arquivo: {formatTime(duration)}</p>
-                {isDrawing && <p className="hint library-drawing">Desenhando a onda… {percentage(read.progress)}</p>}
+                {timeField('start', t('editor.start'), cut)}
+                {timeField('end', t('editor.end'), cut)}
+                <p className="hint">{t('editor.fileLength', { time: formatTime(duration) })}</p>
+                {isDrawing && <p className="hint library-drawing">{t('editor.drawing', { percent: percentage(read.progress) })}</p>}
               </div>
               {badTime && (
                 <p id={`${id}-time-error`} className="library-field-error" role="alert">
-                  Tempo inválido. Use minutos:segundos, como 1:02,500.
+                  {t('editor.badTime')}
                 </p>
               )}
               <div className="library-transport">
                 <button ref={playButton} type="button" onClick={() => (playing ? stop() : void play())}>
                   {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-                  {playing ? 'Parar' : 'Ouvir'}
+                  {playing ? t('editor.stop') : t('editor.listen')}
                 </button>
                 <button type="button" onClick={() => void play(Math.max(cut.start, cut.end - TAIL_MS))}>
-                  {loops ? 'Ouvir a emenda' : 'Ouvir o final'}
+                  {loops ? t('editor.listenSeam') : t('editor.listenEnd')}
                 </button>
-                <button type="button" disabled={!playing} onClick={() => setHere('start')}>Início aqui</button>
-                <button type="button" disabled={!playing} onClick={() => setHere('end')}>Fim aqui</button>
+                <button type="button" disabled={!playing} onClick={() => setHere('start')}>{t('editor.startHere')}</button>
+                <button type="button" disabled={!playing} onClick={() => setHere('end')}>{t('editor.endHere')}</button>
                 <button
                   type="button"
                   disabled={!isTrimmed(trim)}
@@ -321,18 +323,18 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                     playButton.current?.focus()
                   }}
                 >
-                  Usar o áudio inteiro
+                  {t('editor.wholeAudio')}
                 </button>
               </div>
-              {playFailed && <p className="message is-error" role="alert">Não foi possível tocar o arquivo.</p>}
+              {playFailed && <p className="message is-error" role="alert">{t('editor.playFailed')}</p>}
             </>
           )}
-          <p className="hint">O arquivo original não é alterado: corte e volume valem só no aplicativo.</p>
+          <p className="hint">{t('editor.originalHint')}</p>
         </section>
 
         <div className="library-details">
           <div className="field">
-            <label htmlFor={`${id}-type`}>Tipo</label>
+            <label htmlFor={`${id}-type`}>{t('editor.type')}</label>
             <select
               id={`${id}-type`}
               value={type}
@@ -343,7 +345,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                 setType(e.target.value as AssetType)
               }}
             >
-              {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              {ASSET_TYPES.map((value) => <option key={value} value={value}>{typeLabel(value)}</option>)}
             </select>
           </div>
           {loops && (
@@ -382,15 +384,15 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
           {changesKind && !isLeaving && (
             <p id={`${id}-type-note`} className={isTooLong ? 'library-field-error' : 'hint'} role={isTooLong ? 'alert' : 'status'}>
               {isTooLong
-                ? 'Este arquivo passa de 10 minutos, o limite de efeitos e vozes. Escolha Música ou Ambiente.'
-                : 'Se este som estiver em cenas, os passos que o usam deixam de tocar.'}
+                ? t('editor.effectTooLongChoose')
+                : t('editor.typeInScenes')}
             </p>
           )}
           {saveError && <p className="message is-error" role="alert">{saveError}</p>}
           {isLeaving ? (
             // The key keeps React from turning the clicked button into the submit one, which would save
             <div key="leaving" className="actions" role="alert">
-              <p>Descartar as alterações? Elas ainda não foram salvas.</p>
+              <p>{t('editor.discardQuestion')}</p>
               <button
                 type="button"
                 autoFocus
@@ -399,14 +401,14 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                   requestAnimationFrame(() => cancelButton.current?.focus())
                 }}
               >
-                Continuar editando
+                {t('editor.keepEditing')}
               </button>
-              <button type="button" className="is-danger" onClick={onClose}>Descartar</button>
+              <button type="button" className="is-danger" onClick={onClose}>{t('editor.discard')}</button>
             </div>
           ) : (
             <div key="editing" className="actions">
-              <button ref={cancelButton} type="button" onClick={close} disabled={saving}>Cancelar</button>
-              <button type="submit" className="is-primary" disabled={saving || isTooLong}>Salvar</button>
+              <button ref={cancelButton} type="button" onClick={close} disabled={saving}>{t('common.cancel')}</button>
+              <button type="submit" className="is-primary" disabled={saving || isTooLong}>{t('editor.save')}</button>
             </div>
           )}
         </div>

@@ -1,3 +1,6 @@
+import { getLocale } from './i18n/index.js'
+import type { Locale } from './i18n/index.js'
+
 export const TAG_MAX_LENGTH = 30
 export const MAX_TAGS = 12
 
@@ -21,8 +24,8 @@ export function normalizeTags(tags: readonly string[], known: readonly string[] 
 }
 
 /** Every tag in use, once each, in alphabetical order. */
-export function listTags(assets: readonly { tags: readonly string[] }[]): string[] {
-  return normalizeTags(assets.flatMap((asset) => asset.tags)).sort((a, b) => a.localeCompare(b, 'pt-BR'))
+export function listTags(assets: readonly { tags: readonly string[] }[], locale: Locale = getLocale()): string[] {
+  return normalizeTags(assets.flatMap((asset) => asset.tags)).sort((a, b) => a.localeCompare(b, locale))
 }
 
 export function hasTag(asset: { tags: readonly string[] }, tag: string): boolean {
