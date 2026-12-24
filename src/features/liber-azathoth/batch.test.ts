@@ -21,7 +21,8 @@ describe('splitByEffectLength', () => {
 })
 
 describe('levelAssets', () => {
-  const meter = (): Meter => ({
+  const meter = (sounds: Asset[]): Meter => ({
+    current: (id) => sounds.find((asset) => asset.id === id),
     measure: vi.fn(async ({ id }) => {
       if (id === 3) throw new Error('unreadable')
       return { duration_ms: 1000, measured_lufs: -20, peak_db: -3 }
@@ -32,8 +33,8 @@ describe('levelAssets', () => {
   })
 
   it('measures only what was not measured, and goes on after a failure', async () => {
-    const tools = meter()
     const sounds = [sound(1), sound(2, { measured_lufs: -10, peak_db: 0 }), sound(3), sound(4, { measured_lufs: -100, peak_db: -100 })]
+    const tools = meter(sounds)
     const { leveled, failed } = await levelAssets(sounds, tools, run())
     expect(leveled).toBe(2)
     expect(ids(failed)).toEqual([3, 4])
@@ -42,11 +43,24 @@ describe('levelAssets', () => {
   })
 
   it('stops where it is canceled', async () => {
-    const tools = meter()
+    const sounds = [sound(1), sound(2)]
+    const tools = meter(sounds)
     const stop = new AbortController()
     vi.mocked(tools.saveVolume).mockImplementation(async () => stop.abort())
-    expect((await levelAssets([sound(1), sound(2)], tools, run(stop.signal))).leveled).toBe(1)
+    expect((await levelAssets(sounds, tools, run(stop.signal))).leveled).toBe(1)
     expect(tools.measure).toHaveBeenCalledTimes(1)
+  })
+
+  it('measures again a sound that was cut meanwhile, and skips one that was removed', async () => {
+    const sounds = [sound(1), sound(2)]
+    const tools = meter(sounds)
+    vi.mocked(tools.measure).mockImplementationOnce(async () => {
+      sounds.splice(0, 2, sound(1, { start_ms: 500, end_ms: 900 }))
+      return { duration_ms: 1000, measured_lufs: -5, peak_db: 0 }
+    })
+    expect(await levelAssets([sound(1), sound(2)], tools, run())).toEqual({ leveled: 1, failed: [] })
+    expect(tools.saveMeasures).toHaveBeenCalledTimes(1)
+    expect(tools.saveMeasures).toHaveBeenCalledWith(expect.objectContaining({ start_ms: 500 }), expect.objectContaining({ measured_lufs: -20 }))
   })
 })
 

@@ -61,7 +61,7 @@ export const editor = {
   coverUploadButton: 'Upload an image',
   coverRemove: 'Remove image',
   coverQuery: 'What to look for',
-  coverQueryHint: 'Only this text goes to the internet: Openverse and Wikimedia Commons. English words usually find more.',
+  coverQueryHint: 'Only this text goes to the internet: free collections, museums and the sites of the keys that you added in Settings. English words usually find more.',
   coverGo: 'Search',
   coverSearching: 'Looking for images…',
   coverResults: 'Images found',
@@ -179,6 +179,7 @@ export const editor = {
   'coverV2.searchingMore': 'Looking for more…',
   'coverV2.hint': 'Drop an image here or paste with Ctrl+V. The change is kept only when you save the editor.',
   'coverV2.changed': 'Image changed.',
+  'coverV2.publicDomain': 'Public domain',
   'coverV2.badType': 'Use a JPG, PNG or WebP image.',
   'coverV2.tooBig': 'The image is over 10 MB.'
 } as const satisfies MessagesLike<typeof base>

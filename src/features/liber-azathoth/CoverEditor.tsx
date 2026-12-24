@@ -12,6 +12,9 @@ import { COVER_IMAGE_TYPES, COVER_MOOD_WORDS, addCandidates, coverSearchText, im
 const describe = ({ title, author }: CoverCredit) =>
   t('editor.coverBy', { title: title || t('editor.coverUntitled'), author: author || t('editor.coverUnknownAuthor') })
 
+/** The museums say it in English. The names of the other licenses are the same in every language. */
+const licenseOf = ({ license }: CoverCredit) => (license === 'Public domain' ? t('editor.coverV2.publicDomain') : license)
+
 const STYLE_LABELS = { all: 'editor.coverV2.all', photo: 'editor.coverV2.photo', art: 'editor.coverV2.art' } as const
 
 type Search =
@@ -188,7 +191,7 @@ export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverE
         <h4 id={`${id}-title`}>{t('editor.cover')}</h4>
         {source === 'web' && credit ? (
           <p className="cover-credit">
-            {describe(credit)}. {credit.license && `${t('editor.coverLicense', { license: credit.license })}. `}
+            {describe(credit)}. {credit.license && `${t('editor.coverLicense', { license: licenseOf(credit) })}. `}
             <span className="hint">{credit.source_url}</span>
           </p>
         ) : (
@@ -275,7 +278,7 @@ export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverE
           {search.status === 'found' && (
             <ul className="cover-results" aria-label={t('editor.coverResults')}>
               {search.candidates.map((candidate) => {
-                const name = [describe(candidate.credit), candidate.credit.license].filter(Boolean).join('. ')
+                const name = [describe(candidate.credit), licenseOf(candidate.credit)].filter(Boolean).join('. ')
                 return (
                   <li key={candidate.id}>
                     <button type="button" aria-label={name} title={name} aria-disabled={isBusy} onClick={() => void choose(candidate)}>
