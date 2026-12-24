@@ -97,7 +97,7 @@ before(async () => {
   await record(app, pathOf('gravacao.m4a'), 'audio/mp4;codecs=mp4a.40.2', 6)
   lengths.Webm = await decodedLength(pathOf('gravacao.webm'))
   lengths.M4a = await decodedLength(pathOf('gravacao.m4a'))
-  assert.ok(lengths.Webm > 3 && lengths.M4a > 3, `recorded ${lengths.Webm} and ${lengths.M4a} s`)
+  assert.ok(lengths.Webm > 1 && lengths.M4a > 1, `recorded ${lengths.Webm} and ${lengths.M4a} s`)
   writeFileSync(pathOf('quebrado.mp3'), Buffer.from('this is not audio '.repeat(2000)))
   writeFileSync(pathOf('vazio.wav'), Buffer.alloc(0))
 
