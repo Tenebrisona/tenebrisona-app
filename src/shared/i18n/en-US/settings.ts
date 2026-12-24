@@ -30,6 +30,18 @@ export const settings = {
   copyImportsHint:
     'Moving or deleting the source file will not silence the sound. The copy takes disk space, and the original does not change. Applies to what you import from now on.',
 
+  coverKeys: 'Photos for covers',
+  coverKeysSummary: 'Also use Pexels and Pixabay (optional)',
+  coverKeysHint: 'The cover search already works without this. With a free key of your own, it also looks on these sites. They get the key and the words of the search, taken from the title of the sound. No file leaves the computer.',
+  coverKeyOf: '{name} key',
+  coverKeySaved: 'Key saved.',
+  coverKeyNone: 'No key.',
+  coverKeySave: 'Save',
+  coverKeySaveOf: 'Save the {name} key',
+  coverKeyRemove: 'Remove',
+  coverKeyRemoveOf: 'Remove the {name} key',
+  coverKeyNotSaved: 'The key could not be changed. Check that all of it was copied, and try again.',
+
   language: 'Language',
 
   motion: 'Animations',
