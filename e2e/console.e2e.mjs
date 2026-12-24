@@ -112,6 +112,8 @@ for (const [width, height] of SIZES) {
           left.slice(1).forEach((distance, i) => assert.ok(distance <= left[i] + 0.5, `${name}: ${part} goes back, ${left.map(Math.round)}`))
           near(path.at(-1)[part].box, end[part].box, `${name}: ${part} jumps at the end`)
         }
+        // The arc and its shadow only fade: scaled, their thin lines would thicken
+        for (const part of ['arc', 'floor']) for (const places of path) near(places[part].box.slice(2), before[part].box.slice(2), `${name}: ${part} is scaled`)
         // What is clicked, and what the eye of the eclipse measures, is in its place from the first frame
         assert.deepEqual(targetsAtStart, targetsAtEnd, name)
         // A transform on the button would hold its tip
@@ -126,6 +128,31 @@ for (const [width, height] of SIZES) {
     }
   })
 }
+
+test('"Sair" and the title are kept through the change, and the panel leaves with its size', async () => {
+  const seen = await app.evaluate(async () => {
+    const quit = document.getElementById('console-quit')
+    const title = document.querySelector('.title-logo')
+    const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+    document.getElementById('console-library').click()
+    await wait(1200)
+    const isKept = quit === document.getElementById('console-quit') && title === document.querySelector('.title-logo')
+    const isTitleHidden = getComputedStyle(title).visibility === 'hidden'
+    const isInert = quit.inert
+    const frame = document.querySelector('.module-frame')
+    const { width } = frame.getBoundingClientRect()
+    document.querySelector('.back-to-menu').click()
+    let smallest = width
+    while (frame.isConnected) {
+      smallest = Math.min(smallest, frame.getBoundingClientRect().width || width)
+      await new Promise(requestAnimationFrame)
+    }
+    return { isKept, isTitleHidden, isInert, share: smallest / width, isInertAtHome: document.getElementById('console-quit').inert }
+  })
+  assert.ok(seen.share > 0.95, `the panel shrinks to ${seen.share}`)
+  assert.deepEqual({ ...seen, share: 1 }, { isKept: true, isTitleHidden: true, isInert: true, share: 1, isInertAtHome: false })
+  await isInMenu(true)
+})
 
 test('a change in the middle of the way goes on from where it is', async () => {
   const { middle, after } = await app.evaluate(async () => {
