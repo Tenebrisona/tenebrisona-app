@@ -23,7 +23,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 
 ### Aplicativo
 - Tela inicial com uma abertura de terror cósmico, selos rúnicos, continuar a última investigação, música e tradução à mão.
-- Telas internas com o mesmo latão e couro da tela inicial, e o console passa do menu para a barra sem saltos.
+- Telas internas com o mesmo latão e couro da tela inicial, e o console passa do menu para a barra sem saltos nem travar.
 - Interface em português e inglês.
 - Música no menu, sons dos botões e textura de época, cada um com o seu controle.
 - Atalhos de teclado que podem pedir Alt ou ser desligados.
