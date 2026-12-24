@@ -16,6 +16,8 @@ export default defineConfig({
     watch: { ignored: ['**/.claude/**'] },
   },
   test: {
+    // No test talks to the internet
+    env: { TENEBRISONA_COVER_SEARCH: 'off' },
     exclude: [...configDefaults.exclude, '.claude/**'],
   },
 })
