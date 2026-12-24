@@ -24,6 +24,7 @@ import { useRowWindow } from './useRowWindow'
 import { NO_FILTERS, countSounds, filterSounds, isEffect, sortByTitle, tagsOf, typeLabel } from './sounds'
 import './library.css'
 import './relink.css'
+import './covers.css'
 
 const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files')
 

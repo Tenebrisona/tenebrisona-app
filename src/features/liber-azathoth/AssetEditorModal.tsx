@@ -16,6 +16,7 @@ import type { Asset, AssetType } from '../../shared/types/investigation.types'
 import type { AssetUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
 import CutTrack from './CutTrack'
+import CoverEditor from './CoverEditor'
 import HarmonyEditor from './HarmonyEditor'
 import TagEditor from './TagEditor'
 import { useAnalysisStore } from './analysis.store'
@@ -379,6 +380,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
             />
           )}
         </div>
+
+        <CoverEditor asset={asset} />
 
         <div className="library-footer">
           {changesKind && !isLeaving && (
