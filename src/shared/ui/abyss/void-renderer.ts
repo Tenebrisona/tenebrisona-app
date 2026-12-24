@@ -75,6 +75,8 @@ float hash(float n) {
 
 // How tight the skin is between two arms: the higher, the sharper the corner
 const float WEB = 48.0;
+// Where the skin around the eye begins, in radii of the eclipse
+const float SOCKET = 0.8;
 
 // The eye, in radii from its center: the whole ball is 1. Fibres run in true polar coordinates,
 // whose turn repeats a whole number of times across the noise, so there is no seam behind them.
@@ -207,15 +209,19 @@ void main() {
   float rim = exp(-beyond * 130.0) * (0.55 + 0.75 * streamers) + exp(-beyond * 38.0) * 0.25;
   color += uRim * rim * power;
 
+  // The light of the eye on the clouds, while there is no other. The skin goes over it
+  color += uGlow * uIris * exp(-beyond * 9.0) * 0.22 * uLid * (1.0 - uCorona);
+
   // What has the eclipse for a head: arms, seen only because they hide the light
-  // The skin of the body, a ball with the lamp above it, from which the arms grow
-  vec3 flesh = uGlow * (0.022 + 0.085 * max(0.0, dot(dir, vec2(-0.35, 0.94)))) * power;
   float shade = 0.0;
+  float covered = 0.0;
+  // How much of the skin around the eye is the root of an arm, and not the hollow between two
+  float roots = 0.0;
   // Distance to the whole outline, body and arms, with every inner corner rounded: a sum of exponentials
   float blend = exp(-beyond * WEB);
   vec3 edge = vec3(0.0);
   for (float i = 0.0; i < ARMS; i++) {
-    if (uArms <= 0.0 || r < R - uPixel) break;
+    if (uArms <= 0.0 || r < R * SOCKET) break;
     float seed = hash(i + 3.0);
     float reach = (0.3 + 0.62 * hash(i + 17.0)) * uArms;
     float along = beyond / max(reach, 1e-3);
@@ -227,6 +233,8 @@ void main() {
     float side = away * r;
     // Broad where it leaves the body, like a root
     float width = (0.036 + 0.022 * seed) * pow(1.0 - along, 0.75) + 0.0015 + 0.022 * exp(-beyond * 22.0) * uArms;
+    roots += exp(-square(side / 0.075));
+    if (r < R - uPixel) continue;
     float inside = smoothstep(width + uPixel, width - uPixel, abs(side));
     blend += exp(-(abs(side) - width) * WEB);
     if (inside <= 0.0) continue;
@@ -245,35 +253,39 @@ void main() {
     vec3 lit = (mix(uGlow, uRim, 0.35 * near) * line * 0.75
       + uGlow * (halfway + 0.13 * lamp * skin + lip * 0.13 * smoothstep(1.0, 0.7, along))) * (0.16 + near) * power;
     // At the root it is still the skin of the body, and there is no line where one becomes the other
-    float free = smoothstep(0.0, 0.085, beyond);
-    lit = mix(flesh, lit, free);
+    float free = smoothstep(0.0, 0.12, beyond);
     // Where one passes over another, it leaves its shadow
     edge *= 1.0 - 0.75 * free * smoothstep(width * 1.5, width, abs(side));
     edge = mix(edge, lit, inside);
-    shade = max(shade, inside);
+    shade = max(shade, inside * free);
+    covered = max(covered, inside);
   }
+  // The skin of the body: a ring of muscle around the eye. Its inner slope falls into the socket, and its outer one becomes the arms
+  float slope = smoothstep(SOCKET, 1.22, r / R) * 2.0 - 1.0;
+  float lamplight = max(0.0, dot(dir, vec2(-0.35, 0.94)) * slope) + 0.4 * (1.0 - slope * slope);
+  // Strands that run from the eye to the arms. Their turn repeats a whole number of times across the noise
+  float strand = texture2D(uNoise, vec2(angle / PI, r * 0.35 + 0.4)).g;
+  vec3 flesh = uGlow * (0.022 + 0.2 * lamplight * (0.35 + 1.3 * strand)) * (0.35 + 0.75 * min(roots, 1.2)) * power + uDeep * 0.025;
   // The outline: skin between the roots, and the thin wet line that the eclipse behind lights along all of it
   if (uArms > 0.0 && r >= R - uPixel) {
     float outside = -log(blend) / WEB;
     // The light that escapes hugs this outline, and not only the round body
     float close = max(outside, 0.0);
     color += (uRim * 0.75 * exp(-close * 55.0) + uGlow * 0.55 * exp(-close * 17.0)) * exp(-beyond * 9.0) * (0.55 + 0.75 * streamers) * power;
-    float solid = max(shade, smoothstep(uPixel, -uPixel, outside));
+    float solid = max(covered, smoothstep(uPixel, -uPixel, outside));
     vec3 skin = mix(flesh, edge, shade);
     skin += mix(uGlow, uRim, 0.4) * exp(min(outside, 0.0) / (0.0024 + uPixel)) * (0.14 + 0.8 * exp(-beyond * 4.2)) * 0.75 * power;
-    color = mix(color, skin + uDeep * 0.025, solid);
+    color = mix(color, skin, solid);
   }
 
   // The body of the eclipse, and the eye in it
   if (disc > 0.0) {
-    // The skin turns into the dark that surrounds the eye
-    float fold = smoothstep(0.7, 1.0, r / R);
-    vec3 inner = (flesh + uDeep * 0.025) * fold * fold;
-    if (uIris > 0.0) inner += drawEye(p / R, r / R) * uIris;
+    // The skin goes on into the socket, and hides the edge of the ball
+    float socket = smoothstep(SOCKET, 0.95, r / R) * min(1.0, uArms * 4.0);
+    vec3 inner = flesh * socket;
+    if (uIris > 0.0) inner += drawEye(p / R, r / R) * uIris * (1.0 - socket);
     color = mix(color, inner, disc);
   }
-  // Its light on the clouds, while there is no other
-  color += uGlow * uIris * exp(-beyond * 9.0) * (1.0 - disc) * 0.22 * uLid * (1.0 - uCorona);
   color += (uRim * 0.35 + uGlow * 0.5) * shock;
 
   color = 1.0 - exp(-color * 1.5);
