@@ -5,6 +5,7 @@ import {
   realpathSync, renameSync, rmSync, statSync, writeSync
 } from 'fs'
 import { basename, dirname, extname, isAbsolute, join, relative } from 'path'
+import { t } from '../../src/shared/i18n/index.js'
 
 /** The folder of the data, in development and in the installed app. */
 export const DATA_FOLDER = 'Tenebrisona'
@@ -308,19 +309,19 @@ function log(dataDir: string, entry: Record<string, unknown>): void {
   }
 }
 
-const ADVICE: Record<MigrationFailureReason, string> = {
-  'in-use': 'Os dados estão em uso, provavelmente pela versão antiga do app. Feche-a, espere alguns segundos e abra o Tenebrisona de novo.',
-  'disk-full': 'Não há espaço livre no disco para a cópia. Libere espaço e abra o Tenebrisona de novo.',
-  damaged: 'O banco de dados antigo está danificado. Se houver na pasta antiga uma cópia "tenebrisona.db.vN.bak", feche o app, guarde o "tenebrisona.db" e os arquivos "-wal" e "-shm" em outro lugar e renomeie a cópia para "tenebrisona.db". Para começar do zero, renomeie a pasta antiga.',
-  other: 'Confira se você tem acesso às duas pastas e abra o Tenebrisona de novo.'
-}
+const ADVICE = {
+  'in-use': 'system.migrationInUse',
+  'disk-full': 'system.migrationDiskFull',
+  damaged: 'system.migrationDamaged',
+  other: 'system.migrationOther'
+} as const satisfies Record<MigrationFailureReason, string>
 
 /** What the user reads when the app cannot start with the old data. */
 export function migrationFailureText({ reason, message }: UserDataMigrationError, legacyDir: string, dataDir: string): string {
   return [
-    'O app vai fechar para não abrir sem as suas investigações. Os dados antigos continuam intactos.',
-    ADVICE[reason],
-    `Pasta antiga: ${legacyDir}\nPasta nova: ${dataDir}`,
-    `Detalhe técnico: ${message}`
+    t('system.migrationIntro'),
+    t(ADVICE[reason]),
+    t('system.migrationFolders', { legacy: legacyDir, data: dataDir }),
+    t('system.migrationDetail', { message })
   ].join('\n\n')
 }

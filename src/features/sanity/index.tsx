@@ -8,6 +8,8 @@ import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import BoutControls from '../madness'
 import UndoLoss from './UndoLoss'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './sanity.css'
 
 const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
@@ -18,6 +20,7 @@ const QUICK_LOSSES = [1, 2, 3, 4, 5, 6, 8, 10]
  * below, so that nothing in the list ever moves.
  */
 export default function SanityRail() {
+  useLocale()
   const investigators = useInvestigatorsStore((s) => s.investigators)
   const chosen = useInvestigatorsStore(chosenInvestigator)
   const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
@@ -25,39 +28,39 @@ export default function SanityRail() {
 
   if (investigators.length === 0) {
     return (
-      <section className="sanity-rail" aria-label="Sanidade">
-        <p className="hint">Nenhum investigador. Cadastre o grupo no Preparo.</p>
+      <section className="sanity-rail" aria-label={t('sanity.rail')}>
+        <p className="hint">{t('sanity.noInvestigator')}</p>
       </section>
     )
   }
 
   return (
-    <section className="sanity-rail" aria-label="Sanidade">
+    <section className="sanity-rail" aria-label={t('sanity.rail')}>
       <ul className="sanity-list">
         {investigators.map((investigator) => {
           const { id, character_name: name, sanity, status, mind } = investigator
           const isDead = status === 'dead'
           const isWorst = worst.includes(id)
           const isUrgent = !isDead && needsDecision(mind)
-          const phase = isDead ? 'Morto' : describePhase(mind.phase)
+          const phase = isDead ? t('game.dead') : describePhase(mind.phase)
           return (
             <li key={id}>
               <button
                 type="button"
                 className={`sanity-pick ${isWorst ? 'is-worst' : ''} ${isUrgent ? 'is-urgent' : ''}`}
                 title={`${name}: ${phase}`}
-                aria-label={`${name}, Sanidade ${sanity}${isWorst ? ', pior do grupo' : ''}. ${phase}`}
+                aria-label={t(isWorst ? 'sanity.pickWorst' : 'sanity.pick', { name, sanity, phase })}
                 aria-pressed={id === chosen?.id}
                 disabled={!isInPlay(investigator)}
                 onClick={() => choose(id)}
               >
                 <span className="sanity-name">{name}</span>
                 <span className="sanity-value numeric">{sanity}</span>
-                {isWorst && <span className="sanity-worst"><PiTrendDownBold aria-hidden="true" />pior</span>}
+                {isWorst && <span className="sanity-worst"><PiTrendDownBold aria-hidden="true" />{t('sanity.worst')}</span>}
                 <span className="sanity-phase">
                   {isUrgent && <PiWarningFill aria-hidden="true" />}
                   {isDead && <PiSkullFill aria-hidden="true" />}
-                  {isDead ? 'Morto' : describePhaseBriefly(mind.phase)}
+                  {isDead ? t('game.dead') : describePhaseBriefly(mind.phase)}
                 </span>
               </button>
             </li>
@@ -70,6 +73,7 @@ export default function SanityRail() {
 }
 
 function LossPad({ investigator }: { investigator: Investigator }) {
+  useLocale()
   const dispatch = useInvestigatorsStore((s) => s.dispatchSanity)
   const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
   const [text, setText] = useState('')
@@ -93,11 +97,11 @@ function LossPad({ investigator }: { investigator: Investigator }) {
   }
 
   return (
-    <div ref={pad} className="loss-pad" role="group" aria-label={`Perda de Sanidade de ${name}`} tabIndex={-1}>
+    <div ref={pad} className="loss-pad" role="group" aria-label={t('sanity.lossPad', { name })} tabIndex={-1}>
       <p className="loss-title" title={name}>
-        {canLose && <><strong>{name}</strong> perde</>}
-        {!canLose && isPlaying && 'Não perde Sanidade agora'}
-        {!isPlaying && <>Fora de jogo: <strong>{name}</strong></>}
+        {canLose && <><strong>{name}</strong> {t('sanity.loses')}</>}
+        {!canLose && isPlaying && t('sanity.cannotLose')}
+        {!isPlaying && <>{t('sanity.outOfPlay')} <strong>{name}</strong></>}
       </p>
       <div className="loss-grid">
         {QUICK_LOSSES.map((amount) => (
@@ -106,7 +110,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
             type="button"
             className="numeric"
             disabled={!canLose}
-            aria-label={`Perder ${amount}`}
+            aria-label={t('sanity.loseAmount', { amount })}
             onClick={() => change('sanity_lost', amount)}
           >
             {amount}
@@ -118,14 +122,14 @@ function LossPad({ investigator }: { investigator: Investigator }) {
           type="text"
           inputMode="numeric"
           maxLength={2}
-          placeholder="Outro"
-          aria-label={`Outro valor para ${name}`}
+          placeholder={t('sanity.other')}
+          aria-label={t('sanity.otherFor', { name })}
           data-hotkeys=""
           value={text}
           onChange={(e) => setText(e.target.value.trim())}
         />
-        <button type="submit" disabled={!canLose || points === 0}>Perder</button>
-        <button type="button" disabled={!isPlaying || points === 0} onClick={() => change('sanity_gained', points)}>Ganhar</button>
+        <button type="submit" disabled={!canLose || points === 0}>{t('sanity.lose')}</button>
+        <button type="button" disabled={!isPlaying || points === 0} onClick={() => change('sanity_gained', points)}>{t('sanity.gain')}</button>
         <UndoLoss mode="live" />
       </form>
       <BoutControls investigator={investigator} mode="live" />

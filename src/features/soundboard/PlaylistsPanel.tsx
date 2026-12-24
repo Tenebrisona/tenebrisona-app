@@ -11,12 +11,15 @@ import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import PlaylistFormModal from './PlaylistFormModal'
 import { togglePlaylist, toPlayable, usePlaylistState } from './playlist-playback'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './decks.css'
 
 type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; playlist: Playlist }
 
 /** PlaylistsPanel — as playlists da investigação, no modo Preparo. */
 export default function PlaylistsPanel() {
+  useLocale()
   const { investigationId, status, playlists, load, add, update, remove } = usePlaylistsStore()
   const { skipped } = usePlaylistState()
   const checkFiles = useAudioStore((s) => s.checkFiles)
@@ -31,7 +34,7 @@ export default function PlaylistsPanel() {
   const isEmpty = status === 'ready' && playlists.length === 0
   const addPlaylistButton = (
     <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
-      <PiPlusBold aria-hidden="true" />Nova playlist
+      <PiPlusBold aria-hidden="true" />{t('sounds.newPlaylist')}
     </button>
   )
 
@@ -41,15 +44,15 @@ export default function PlaylistsPanel() {
       await change
     } catch (cause) {
       console.error('[Playlists]', cause)
-      setError('Não foi possível salvar a mudança na playlist. Tente de novo.')
+      setError(t('sounds.playlistSaveFailed'))
     }
   }
 
   if (status === 'error') {
     return (
       <div className="message is-error" role="alert">
-        <p>Não foi possível ler as playlists. Isso não quer dizer que foram apagadas.</p>
-        <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>Tentar de novo</button>
+        <p>{t('sounds.playlistsFailed')}</p>
+        <button type="button" onClick={() => investigationId !== null && void load(investigationId)}>{t('common.retry')}</button>
       </div>
     )
   }
@@ -59,18 +62,18 @@ export default function PlaylistsPanel() {
       {!isEmpty && (
         <div className="decks-bar">
           {addPlaylistButton}
-          <p className="hint">Cada faixa toca com o volume e o corte que tem no Liber Azathoth.</p>
+          <p className="hint">{t('sounds.trackHint')}</p>
         </div>
       )}
       {error && <p className="message is-error" role="alert">{error}</p>}
       {skipped !== null && (
         <p className="message is-error" role="alert">
-          {isSkippedMissing ? missingFileMessage(skipped) : `Não foi possível tocar "${skipped}". O arquivo pode ter sido movido.`}
+          {isSkippedMissing ? missingFileMessage(skipped) : t('sounds.playFailedMoved', { title: skipped })}
         </p>
       )}
       {isEmpty && (
         <div className="empty-state">
-          <p>Nenhuma playlist ainda. Crie uma para encadear músicas e ambientes no Ao Vivo.</p>
+          <p>{t('sounds.noPlaylistsPrep')}</p>
           {addPlaylistButton}
         </div>
       )}
@@ -92,7 +95,7 @@ export default function PlaylistsPanel() {
       )}
       {modal?.kind === 'delete' && (
         <ConfirmDeleteModal
-          title="Excluir playlist?"
+          title={t('sounds.deletePlaylistTitle')}
           onConfirm={async () => {
             const { id } = modal.playlist
             await remove(id)
@@ -101,7 +104,7 @@ export default function PlaylistsPanel() {
           onDeleted={() => addButton.current?.focus()}
           onClose={close}
         >
-          A playlist <strong>{modal.playlist.name}</strong> será apagada de vez. Os sons continuam no Liber Azathoth.
+          {t('sounds.deletePlaylist')}<strong>{modal.playlist.name}</strong>{t('sounds.deleteSoundsStay')}
         </ConfirmDeleteModal>
       )}
     </div>
@@ -116,6 +119,7 @@ type PlaylistCardProps = {
 }
 
 function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProps) {
+  useLocale()
   const assets = useAudioStore((s) => s.assets)
   const { addItem, removeItem, moveItem } = usePlaylistsStore()
   const { playback } = usePlaylistState()
@@ -140,14 +144,14 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
     <li ref={card} className="deck">
       <div className="deck-heading">
         <h3>{name}</h3>
-        <p className="hint">{mode === 'loop' ? 'Recomeça no fim' : 'Toca uma vez'}</p>
+        <p className="hint">{t(mode === 'loop' ? 'sounds.restartsAtEnd' : 'sounds.playsOnce')}</p>
       </div>
       {tracks.length === 0 ? (
-        <p className="hint">Sem faixas. Adicione a primeira abaixo.</p>
+        <p className="hint">{t('sounds.noTracks')}</p>
       ) : (
         <ol className="deck-items">
           {tracks.map(({ itemId, asset }, index) => {
-            const label = `faixa ${index + 1}, ${asset.title}`
+            const label = t('sounds.trackLabel', { number: index + 1, title: asset.title })
             return (
               <li key={itemId} aria-current={current?.itemId === itemId || undefined}>
                 <span className="deck-item-name">
@@ -159,7 +163,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
                   count={tracks.length}
                   onMove={(step) => void onChange(moveItem(id, itemId, step))}
                 />
-                <button type="button" className="deck-remove is-icon" aria-label={`Tirar ${label}`} onClick={() => void removeTrack(itemId, index)}>
+                <button type="button" className="deck-remove is-icon" aria-label={t('sounds.removeNamed', { name: label })} onClick={() => void removeTrack(itemId, index)}>
                   <PiXBold aria-hidden="true" />
                 </button>
               </li>
@@ -168,7 +172,7 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
         </ol>
       )}
       {assets.length === 0 ? (
-        <p className="hint">Importe sons no Liber Azathoth para montar a playlist.</p>
+        <p className="hint">{t('sounds.importToBuild')}</p>
       ) : (
         <form
           className="deck-add"
@@ -177,33 +181,33 @@ function PlaylistCard({ playlist, onChange, onEdit, onDelete }: PlaylistCardProp
             if (chosen !== '') void onChange(addItem(id, Number(chosen)))
           }}
         >
-          <select aria-label={`Som para ${name}`} value={chosen} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">Escolha um som</option>
+          <select aria-label={t('sounds.soundFor', { name })} value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            <option value="">{t('sounds.chooseSound')}</option>
             <AssetOptions assets={assets} />
           </select>
-          <button type="submit" aria-label={`Adicionar a ${name}`} disabled={chosen === ''}>Adicionar</button>
+          <button type="submit" aria-label={t('sounds.addTo', { name })} disabled={chosen === ''}>{t('sounds.add')}</button>
         </form>
       )}
       <div className="deck-buttons">
         <button
           type="button"
-          aria-label={`${current ? 'Parar' : 'Tocar'} ${name}`}
+          aria-label={t(current ? 'sounds.stopNamed' : 'sounds.playNamed', { name })}
           disabled={tracks.length === 0 && !current}
           onClick={() => togglePlaylist(id)}
         >
           {current ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-          {current ? 'Parar' : 'Tocar'}
+          {t(current ? 'sounds.stop' : 'sounds.play')}
         </button>
         <button
           type="button"
-          aria-label={`Próxima faixa de ${name}`}
+          aria-label={t('sounds.nextTrackOf', { name })}
           disabled={!current || tracks.length === 0}
           onClick={() => PlaylistPlayer.next()}
         >
-          <PiSkipForwardFill aria-hidden="true" />Próxima
+          <PiSkipForwardFill aria-hidden="true" />{t('sounds.next')}
         </button>
-        <button type="button" aria-label={`Editar ${name}`} onClick={onEdit}>Editar</button>
-        <button type="button" className="is-quiet is-danger" aria-label={`Excluir ${name}`} onClick={onDelete}>Excluir</button>
+        <button type="button" aria-label={t('sounds.editNamed', { name })} onClick={onEdit}>{t('sounds.edit')}</button>
+        <button type="button" className="is-quiet is-danger" aria-label={t('sounds.deleteNamed', { name })} onClick={onDelete}>{t('sounds.delete')}</button>
       </div>
     </li>
   )

@@ -10,18 +10,19 @@ import { stepAccepts } from '../../state/scene-rules'
 import type { Asset, Scene, SceneStep } from '../../shared/types/investigation.types'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
+import { t } from '../../shared/i18n'
 
 interface ScenePlayerState {
   running: RunningScene | null
   /** What went wrong in the last scene. The other steps go on. Read it with `sceneError`. */
-  error: { investigationId: number; text: string } | null
+  error: { investigationId: number; text: () => string } | null
 }
 
 export const useScenePlayer = create<ScenePlayerState>(() => ({ running: null, error: null }))
 
 /** A sound may fail after another investigation was opened, and there it means nothing. */
 export function sceneError({ error }: ScenePlayerState, investigationId: number | undefined): string | null {
-  return error && error.investigationId === investigationId ? error.text : null
+  return error && error.investigationId === investigationId ? error.text() : null
 }
 
 export function useSceneError(): string | null {
@@ -29,8 +30,8 @@ export function useSceneError(): string | null {
   return useScenePlayer((s) => sceneError(s, investigationId))
 }
 
-function fail(scene: Scene, text: string, cause?: unknown): void {
-  console.error('[ScenePlayer]', text, cause)
+function fail(scene: Scene, text: () => string, cause?: unknown): void {
+  console.error('[ScenePlayer]', text(), cause)
   useScenePlayer.setState({ error: { investigationId: scene.investigation_id, text } })
 }
 
@@ -45,10 +46,8 @@ function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTimin
   const playing = kind === 'effect' ? AssetPlayer.fire(asset, timing) : AssetPlayer.startLoop(asset)
   playing.catch(async (cause: unknown) => {
     await useAudioStore.getState().checkFiles()
-    const text = findAsset(asset.id)?.missing_flag === 1
-      ? missingFileMessage(asset.title)
-      : `A cena não conseguiu tocar "${asset.title}". O arquivo pode ter sido movido.`
-    fail(scene, text, cause)
+    const isMissing = findAsset(asset.id)?.missing_flag === 1
+    fail(scene, () => (isMissing ? missingFileMessage(asset.title) : t('sounds.sceneFailed', { title: asset.title })), cause)
   })
 }
 
@@ -59,9 +58,9 @@ function perform(step: SceneStep, timing: StepTiming, scene: Scene): void {
     case 'loop_start':
     case 'loop_stop': {
       const asset = findAsset(step.asset_id)
-      if (!asset) return fail(scene, 'Um dos sons da cena não está mais na biblioteca.')
+      if (!asset) return fail(scene, () => t('sounds.sceneSoundGone'))
       if (!stepAccepts(step.kind, asset.type)) {
-        return fail(scene, `"${asset.title}" mudou de tipo na biblioteca. Edite a cena no Preparo.`)
+        return fail(scene, () => t('sounds.sceneTypeChanged', { title: asset.title }))
       }
       return performOnAsset(step.kind, asset, timing, scene)
     }
@@ -109,7 +108,7 @@ export const cancelScene = runner.cancel
 /** Starts a scene, or cancels it if it is already running. */
 export function toggleScene(scene: Scene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id) return cancelScene()
-  runner.start(scene).catch((cause: unknown) => fail(scene, `Não foi possível iniciar a cena "${scene.name}".`, cause))
+  runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
 }
 
 // The button that stops every sound must not leave a scene that starts others

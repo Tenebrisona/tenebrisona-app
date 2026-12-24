@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
-import { EVENT_GROUP_LABELS, EVENT_KIND_LABELS, EVENT_GROUPS, formatClock, formatDay, formatTime, readTimeline, splitSittings } from '../../shared/timeline'
+import { eventGroupLabel, eventKindLabel, EVENT_GROUPS, formatClock, formatDay, formatTime, readTimeline, splitSittings } from '../../shared/timeline'
 import type { EventGroup, Sitting, TimelineEvent } from '../../shared/timeline'
+import type { SessionLog } from '../../shared/types/investigation.types'
 import type { ExportFormat } from '../../shared/types/ipc'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { exportTimeline } from './export-timeline'
 import type { ExportNotice } from './export-timeline'
 import { hasChart, readRhythm, summarize } from './rhythm'
 import RhythmChart from './RhythmChart'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './timeline.css'
 
 /** Long campaigns have thousands of events: older ones are listed on request. */
@@ -14,7 +17,8 @@ const PAGE_SIZE = 300
 
 /** Timeline — leitura do que aconteceu na investigação, da sessão mais nova para a mais antiga. */
 export default function Timeline({ investigationId }: { investigationId: number }) {
-  const [events, setEvents] = useState<TimelineEvent[] | null>(null)
+  const locale = useLocale()
+  const [log, setLog] = useState<SessionLog[] | null>(null)
   const [hasFailed, setHasFailed] = useState(false)
   const [attempt, setAttempt] = useState(0)
   const [group, setGroup] = useState<EventGroup | 'all'>('all')
@@ -27,9 +31,9 @@ export default function Timeline({ investigationId }: { investigationId: number 
     const load = async () => {
       // Saving empties the queue, which runs this effect again: reading waits for that
       if (pendingCount > 0 && (await useSessionLogStore.getState().flush())) return
-      const log = await window.api.getSessionLog(investigationId)
+      const rows = await window.api.getSessionLog(investigationId)
       if (!isCurrent) return
-      setEvents(readTimeline(log))
+      setLog(rows)
       setHasFailed(false)
     }
     load().catch((cause: unknown) => {
@@ -42,6 +46,9 @@ export default function Timeline({ investigationId }: { investigationId: number 
     // Something that happens while this is open is saved and read right away
   }, [investigationId, attempt, pendingCount])
 
+  // The texts are made from the rows: another language reads them again
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const events = useMemo(() => log && readTimeline(log), [log, locale])
   const sittings = useMemo(() => splitSittings(events ?? []).reverse(), [events])
 
   const save = async (format: ExportFormat) => {
@@ -52,24 +59,21 @@ export default function Timeline({ investigationId }: { investigationId: number 
   if (hasFailed) {
     return (
       <div className="timeline">
-        <p className="message is-error" role="alert">Não foi possível ler a linha do tempo no banco de dados.</p>
+        <p className="message is-error" role="alert">{t('timeline.readFailed')}</p>
         <button type="button" onClick={() => {
             // Back to "reading", so that a second failure is noticed too
             setHasFailed(false)
             setAttempt((n) => n + 1)
-          }}>Tentar de novo</button>
+          }}>{t('common.retry')}</button>
       </div>
     )
   }
-  if (events === null) return <p className="hint" role="status">Lendo a linha do tempo…</p>
+  if (events === null) return <p className="hint" role="status">{t('timeline.reading')}</p>
   if (events.length === 0) {
     return (
       <div className="empty-state">
-        <h3>Nada registrado ainda</h3>
-        <p>
-          Passe para o Ao Vivo quando a sessão começar. Sons, perdas de Sanidade, surtos e mudanças de tensão aparecem
-          aqui, com o horário de cada um.
-        </p>
+        <h3>{t('timeline.emptyTitle')}</h3>
+        <p>{t('timeline.emptyText')}</p>
       </div>
     )
   }
@@ -81,9 +85,9 @@ export default function Timeline({ investigationId }: { investigationId: number 
   return (
     <div className="timeline">
       <div className="timeline-bar">
-        <div className="segments timeline-filters" role="group" aria-label="Mostrar eventos de">
+        <div className="segments timeline-filters" role="group" aria-label={t('timeline.show')}>
           <button type="button" aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
-            Tudo <span className="numeric">{events.length}</span>
+            {t('timeline.everything')} <span className="numeric">{events.length}</span>
           </button>
           {EVENT_GROUPS.map((value) => (
             <button
@@ -93,12 +97,12 @@ export default function Timeline({ investigationId }: { investigationId: number 
               disabled={count(value) === 0}
               onClick={() => setGroup(value)}
             >
-              {EVENT_GROUP_LABELS[value]} <span className="numeric">{count(value)}</span>
+              {eventGroupLabel(value)} <span className="numeric">{count(value)}</span>
             </button>
           ))}
         </div>
         <div className="timeline-export" role="group" aria-labelledby="timeline-export-label">
-          <span id="timeline-export-label">Exportar tudo</span>
+          <span id="timeline-export-label">{t('timeline.exportAll')}</span>
           <button type="button" onClick={() => void save('markdown')}>Markdown</button>
           <button type="button" onClick={() => void save('json')}>JSON</button>
         </div>
@@ -112,12 +116,12 @@ export default function Timeline({ investigationId }: { investigationId: number 
           sitting={sitting}
           matching={matching}
           events={events}
-          eventsLabel={group === 'all' ? 'Todos os eventos' : EVENT_GROUP_LABELS[group]}
+          eventsLabel={group === 'all' ? t('timeline.allEvents') : eventGroupLabel(group)}
         />
       ))}
       {total > limit && (
         <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
-          Mostrar mais antigos ({total - limit})
+          {t('timeline.showOlder', { count: total - limit })}
         </button>
       )}
     </div>
@@ -147,6 +151,7 @@ interface SittingSectionProps {
 }
 
 function SittingSection({ sitting, matching, events, eventsLabel }: SittingSectionProps) {
+  useLocale()
   const rhythm = useMemo(() => readRhythm(sitting), [sitting])
   const day = formatDay(sitting.start)
   return (
@@ -156,10 +161,10 @@ function SittingSection({ sitting, matching, events, eventsLabel }: SittingSecti
       {hasChart(sitting, rhythm) && (
         <RhythmChart sitting={sitting} rhythm={rhythm} events={matching} eventsLabel={eventsLabel} />
       )}
-      <table className="timeline-events" aria-label={`Eventos de ${day}, ${formatClock(sitting.start)}`}>
+      <table className="timeline-events" aria-label={t('timeline.table', { day, time: formatClock(sitting.start) })}>
         <thead>
           <tr>
-            {['Hora', 'Tipo', 'O que aconteceu'].map((name) => (
+            {[t('timeline.colTime'), t('timeline.colType'), t('timeline.colWhat')].map((name) => (
               <th key={name} scope="col"><span className="visually-hidden">{name}</span></th>
             ))}
           </tr>
@@ -168,7 +173,7 @@ function SittingSection({ sitting, matching, events, eventsLabel }: SittingSecti
           {events.map((event) => (
             <tr key={event.id} className={`is-${event.group} ${event.isUndone ? 'is-undone' : ''}`}>
               <td className="numeric"><time dateTime={event.at.toISOString()}>{formatTime(event.at)}</time></td>
-              <td>{EVENT_KIND_LABELS[event.group]}</td>
+              <td>{eventKindLabel(event.group)}</td>
               <td>{event.text}</td>
             </tr>
           ))}

@@ -4,6 +4,8 @@ import type { Playlist, PlaylistMode } from '../../shared/types/investigation.ty
 import { TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
 import type { PlaylistUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type PlaylistFormModalProps = {
   /** Leave it out to create a new one. */
@@ -13,6 +15,7 @@ type PlaylistFormModalProps = {
 }
 
 export default function PlaylistFormModal({ playlist, onSave, onClose }: PlaylistFormModalProps) {
+  useLocale()
   const [name, setName] = useState(playlist?.name ?? '')
   const [mode, setMode] = useState<PlaylistMode>(playlist?.mode ?? 'loop')
   const [problem, setProblem] = useState<{ text: string; isName?: boolean } | null>(null)
@@ -23,7 +26,7 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
     e.preventDefault()
     if (saving) return
     if (name.trim() === '') {
-      setProblem({ text: 'Dê um nome para a playlist.', isName: true })
+      setProblem({ text: t('sounds.playlistNameMissing'), isName: true })
       document.getElementById(`${id}-name`)?.focus()
       return
     }
@@ -34,16 +37,16 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
       onClose()
     } catch (cause) {
       console.error('[Playlists]', cause)
-      setProblem({ text: 'Não foi possível salvar no banco de dados. Tente de novo.' })
+      setProblem({ text: t('sounds.saveFailed') })
       setSaving(false)
     }
   }
 
   return (
-    <Modal title={playlist ? 'Editar playlist' : 'Nova playlist'} onClose={onClose}>
+    <Modal title={t(playlist ? 'sounds.editPlaylist' : 'sounds.newPlaylist')} onClose={onClose}>
       <form className="deck-form" onSubmit={(e) => void submit(e)} noValidate>
         <div className="field">
-          <label htmlFor={`${id}-name`}>Nome</label>
+          <label htmlFor={`${id}-name`}>{t('sounds.name')}</label>
           <input
             id={`${id}-name`}
             type="text"
@@ -56,16 +59,16 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
           />
         </div>
         <div className="field">
-          <label htmlFor={`${id}-mode`}>Depois da última faixa</label>
+          <label htmlFor={`${id}-mode`}>{t('sounds.afterLast')}</label>
           <select id={`${id}-mode`} value={mode} onChange={(e) => setMode(e.target.value as PlaylistMode)}>
-            <option value="loop">Recomeçar do início</option>
-            <option value="oneshot">Parar</option>
+            <option value="loop">{t('sounds.restart')}</option>
+            <option value="oneshot">{t('sounds.stop')}</option>
           </select>
         </div>
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.text}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
-          <button type="submit" className="is-primary" disabled={saving}>{playlist ? 'Salvar' : 'Criar playlist'}</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" className="is-primary" disabled={saving}>{t(playlist ? 'sounds.save' : 'sounds.createPlaylist')}</button>
         </div>
       </form>
     </Modal>

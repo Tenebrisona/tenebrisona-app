@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import Modal from '../../shared/ui/modal/modal'
-
-const LIST_FORMAT = new Intl.ListFormat('pt-BR')
+import { getLocale, t, tn } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type DeleteInvestigationModalProps = {
   investigation: InvestigationSummary
@@ -11,6 +11,7 @@ type DeleteInvestigationModalProps = {
 }
 
 export default function DeleteInvestigationModal({ investigation, onConfirm, onClose }: DeleteInvestigationModalProps) {
+  useLocale()
   const [failed, setFailed] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const {
@@ -19,10 +20,10 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
   } = investigation
 
   const related = [
-    people > 0 && `${people} ${people === 1 ? 'investigador' : 'investigadores'}`,
-    playlists > 0 && `${playlists} ${playlists === 1 ? 'playlist' : 'playlists'}`,
-    scenes > 0 && `${scenes} ${scenes === 1 ? 'cena' : 'cenas'}`,
-    events > 0 && `${events} ${events === 1 ? 'evento' : 'eventos'} da Linha do tempo`
+    people > 0 && tn('investigations.investigators', people),
+    playlists > 0 && tn('investigations.playlists', playlists),
+    scenes > 0 && tn('investigations.scenes', scenes),
+    events > 0 && tn('investigations.events', events)
   ].filter((part) => part !== false)
 
   const confirm = async () => {
@@ -39,17 +40,18 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
   }
 
   return (
-    <Modal title="Excluir investigação?" onClose={onClose}>
+    <Modal title={t('investigations.deleteTitle')} onClose={onClose}>
       <p className="inv-delete-text">
-        <strong>{title}</strong> será apagada de vez{related.length > 0 && `, junto com ${LIST_FORMAT.format(related)}`}. Os
-        sons do Liber Azathoth não mudam.
+        <strong>{title}</strong>{t('investigations.deleteWill')}
+        {related.length > 0 && t('investigations.deleteAlong', { list: new Intl.ListFormat(getLocale()).format(related) })}
+        {t('investigations.deleteSounds')}
       </p>
-      {!archived && <p className="inv-delete-text">Para só tirar da lista, use Arquivar.</p>}
-      {failed && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+      {!archived && <p className="inv-delete-text">{t('investigations.deleteHint')}</p>}
+      {failed && <p className="message is-error" role="alert">{t('investigations.deleteFailed')}</p>}
       <div className="actions">
-        <button type="button" onClick={onClose}>Cancelar</button>
+        <button type="button" onClick={onClose}>{t('common.cancel')}</button>
         <button type="button" className="is-danger" disabled={deleting} onClick={() => void confirm()}>
-          Excluir de vez
+          {t('investigations.deleteForGood')}
         </button>
       </div>
     </Modal>

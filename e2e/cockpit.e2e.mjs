@@ -198,7 +198,7 @@ for (const [width, height] of SIZES) {
     await check('scene')
     await app.evaluate(async () => {
       const { useScenePlayer } = await import('/src/features/soundboard/scene-player.ts')
-      useScenePlayer.setState({ error: { investigationId: 1, text: 'A cena não conseguiu tocar "Porta rangendo". O arquivo pode ter sido movido.' } })
+      useScenePlayer.setState({ error: { investigationId: 1, text: () => 'A cena não conseguiu tocar "Porta rangendo". O arquivo pode ter sido movido.' } })
     })
     await app.waitForText('A cena não conseguiu tocar')
     await check('error')

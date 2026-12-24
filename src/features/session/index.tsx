@@ -24,10 +24,12 @@ import { cancelScene } from '../soundboard/scene-player'
 import Notices from '../soundboard/Notices'
 import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
-import { DUCKING_NOT_SAVED, MIC_FAILED, useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
+import { useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
 import SessionHeader from './SessionHeader'
 import { useFailedLoop } from './useFailedLoop'
 import { useSession } from './useSession'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './session.css'
 
 type SessionProps = {
@@ -45,6 +47,7 @@ type SessionProps = {
  * in one screen.
  */
 export default function Session({ investigation, onClose, onExit, onOpenLibrary }: SessionProps) {
+  useLocale()
   const mode = useAudioStore((s) => s.sessionMode)
   const investigatorError = useInvestigatorsStore((s) => s.saveError)
   const logError = useSessionLogStore((s) => s.saveError)
@@ -71,12 +74,12 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
 
   const notices = [
     failedLoop,
-    investigatorError,
-    logError,
-    isVolumeSaved ? null : 'O volume geral mudou, mas não foi salvo para a próxima vez.',
+    investigatorError?.(),
+    logError?.(),
+    isVolumeSaved ? null : t('session.volumeNotSaved'),
     // The tab of the voice says it next to the button
-    mic === 'failed' && (mode === 'live' || tab !== 'voice') ? MIC_FAILED : null,
-    isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? DUCKING_NOT_SAVED : null,
+    mic === 'failed' && (mode === 'live' || tab !== 'voice') ? t('voice.micFailed') : null,
+    isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? t('voice.duckingNotSaved') : null,
     describeProblems([...nativeProblems.keys()].map((id) => slotOf(id).name))
   ].flatMap((text) => (text ? [{ text }] : []))
 
@@ -104,8 +107,9 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
 /** The table hears the sound of the app where the Keeper expects a file. */
 function describeProblems(names: string[]): string | null {
   if (names.length === 0) return null
-  const what = names.length === 1 ? `O arquivo de “${names[0]}” não abriu` : `Os arquivos de ${names.length} efeitos nativos não abriram`
-  return `${what}: toca o som do app. Veja em Efeitos Nativos, no Liber Azathoth.`
+  return names.length === 1
+    ? t('session.nativeFileFailed', { name: names[0] })
+    : t('session.nativeFilesFailed', { count: names.length })
 }
 
 function LiveView({ notices }: { notices: Notice[] }) {
@@ -124,16 +128,8 @@ function LiveView({ notices }: { notices: Notice[] }) {
   )
 }
 
-const TABS = [
-  { id: 'investigators', label: 'Investigadores' },
-  { id: 'sounds', label: 'Sons' },
-  { id: 'playlists', label: 'Playlists' },
-  { id: 'scenes', label: 'Cenas' },
-  { id: 'tension', label: 'Tensão' },
-  { id: 'voice', label: 'Voz' },
-  { id: 'timeline', label: 'Linha do tempo' }
-] as const
-type TabId = (typeof TABS)[number]['id']
+const TABS = ['investigators', 'sounds', 'playlists', 'scenes', 'tension', 'voice', 'timeline'] as const
+type TabId = (typeof TABS)[number]
 
 type PrepViewProps = {
   tab: TabId
@@ -143,18 +139,19 @@ type PrepViewProps = {
 }
 
 function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps) {
+  useLocale()
   const moveTab = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
     if (!step) return
-    const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length].id
+    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]
     onTab(next)
     document.getElementById(`session-tab-${next}`)?.focus()
   }
 
   return (
     <div className="session-prep">
-      <div className="session-tabs" role="tablist" aria-label="Preparo" onKeyDown={moveTab}>
-        {TABS.map(({ id, label }) => (
+      <div className="session-tabs" role="tablist" aria-label={t('session.tabs')} onKeyDown={moveTab}>
+        {TABS.map((id) => (
           <button
             key={id}
             id={`session-tab-${id}`}
@@ -165,7 +162,7 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
             tabIndex={tab === id ? 0 : -1}
             onClick={() => onTab(id)}
           >
-            {label}
+            {t(`session.tab_${id}`)}
           </button>
         ))}
       </div>
@@ -175,8 +172,8 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
         {tab === 'sounds' && (
           <>
             <div className="session-library">
-              <p className="hint">Tipos, cortes e tags ficam no Liber Azathoth.</p>
-              <button type="button" onClick={onOpenLibrary}>Abrir o Liber Azathoth</button>
+              <p className="hint">{t('session.libraryHint')}</p>
+              <button type="button" onClick={onOpenLibrary}>{t('session.openLibrary')}</button>
             </div>
             <Soundboard mode="prep" />
           </>

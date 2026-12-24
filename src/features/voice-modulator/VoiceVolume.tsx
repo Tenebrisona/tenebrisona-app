@@ -2,8 +2,11 @@ import { useState } from 'react'
 import { MAX_VOICE_VOLUME } from '../../shared/types/settings.types'
 import { saveVoiceVolume, useVolumeStore } from '../../state/volume.store'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 export default function VoiceVolume() {
+  useLocale()
   const voice = useVolumeStore((s) => s.voice)
   const [failed, setFailed] = useState(false)
 
@@ -19,9 +22,9 @@ export default function VoiceVolume() {
 
   return (
     <>
-      <VolumeSlider label="Volume da voz" caption="Volume da voz" value={voice} max={MAX_VOICE_VOLUME} onChange={change} />
+      <VolumeSlider label={t('voice.volume')} caption={t('voice.volume')} value={voice} max={MAX_VOICE_VOLUME} onChange={change} />
       {failed && (
-        <p className="message is-error" role="alert">O volume mudou, mas não foi salvo. Ao reabrir o app, volta o anterior.</p>
+        <p className="message is-error" role="alert">{t('voice.volumeNotSaved')}</p>
       )}
     </>
   )

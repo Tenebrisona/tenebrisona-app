@@ -14,10 +14,11 @@ import type { ImportResult, RelinkFolderResult, RelinkResult, UnresolvedReason }
 import { choosePath } from './dialogs.js'
 import { readSettings } from './settings.ipc.js'
 import { asId, asOneOf, asRecord, asText } from './validate.js'
+import { t } from '../../../src/shared/i18n/index.js'
 
 export const libraryFolder = (): string => join(app.getPath('userData'), 'library')
 
-const AUDIO_FILTER = { name: 'Áudio', extensions: Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1)) }
+const audioFilter = () => ({ name: t('system.audioFilter'), extensions: Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1)) })
 
 async function importAsset(value: unknown): Promise<ImportResult> {
   const data = asRecord(value, 'asset')
@@ -49,11 +50,11 @@ async function relinkTo(id: number, chosen: string): Promise<RelinkResult> {
     const path = await resolveAudioFile(chosen)
     file = { path, size: (await stat(path)).size }
   } catch {
-    return { status: 'refused', message: 'O app não consegue abrir este arquivo como áudio.' }
+    return { status: 'refused', message: t('system.cannotOpenAudio') }
   }
   // No await between the check and the change
   const owner = AssetRepo.getByPath(file.path, id)
-  if (owner) return { status: 'refused', message: `Este arquivo já está na biblioteca, como “${owner.title}”.` }
+  if (owner) return { status: 'refused', message: t('system.alreadyInLibrary', { title: owner.title }) }
   AssetRepo.relink(id, file.path, file.size)
   return { status: 'relinked', asset: getAsset(id) }
 }
@@ -109,12 +110,12 @@ export function registerLibraryFileHandlers(): void {
 
   ipcMain.handle('asset:relink', async (event, value: unknown): Promise<RelinkResult> => {
     const { id, title } = getAsset(asId(value))
-    const chosen = await choosePath(event, { title: `Localizar “${title}”`, properties: ['openFile'], filters: [AUDIO_FILTER] })
+    const chosen = await choosePath(event, { title: t('system.locate', { title }), properties: ['openFile'], filters: [audioFilter()] })
     return chosen === null ? { status: 'canceled' } : relinkTo(id, chosen)
   })
 
   ipcMain.handle('asset:relinkFolder', async (event) => {
-    const folder = await choosePath(event, { title: 'Onde estão os sons que faltam?', properties: ['openDirectory'] })
+    const folder = await choosePath(event, { title: t('system.missingFolder'), properties: ['openDirectory'] })
     return folder === null ? null : relinkFolder(folder)
   })
 }

@@ -4,11 +4,13 @@ import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
 import { useMythosStore } from '../../state/mythos.store'
-import { MYTHOS_LABELS, THRESHOLD_LABELS } from '../../shared/game-labels'
+import { MYTHOS_NUMERALS, thresholdLabel } from '../../shared/game-labels'
 import { toggleVacuum } from '../mythos-meter/levels'
 import MasterVolume from '../soundboard/MasterVolume'
 import { toggleMicrophone, useVoice } from '../voice-modulator/voice'
 import { changeSessionMode, togglePause, usePauseStore } from './session-mode'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type SessionHeaderProps = {
   title: string
@@ -36,6 +38,7 @@ function turnOff(action: () => void) {
  * what Ao Vivo shows in its columns.
  */
 export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved }: SessionHeaderProps) {
+  useLocale()
   const mode = useAudioStore((s) => s.sessionMode)
   const level = useMythosStore((s) => s.level)
   const isVacuum = useMythosStore((s) => s.isVacuum)
@@ -46,37 +49,40 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
 
   return (
     <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
-      <div className="session-modes segments" role="group" aria-label="Modo da sessão">
-        <button type="button" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>Preparo</button>
-        <button type="button" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>Ao Vivo</button>
+      <div className="session-modes segments" role="group" aria-label={t('session.modeGroup')}>
+        <button type="button" aria-pressed={!isLive} onClick={() => changeSessionMode('prep')}>{t('session.prep')}</button>
+        <button type="button" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>{t('session.live')}</button>
       </div>
       <div className="session-title">
         <h2 className={isLive && isVacuum ? 'visually-hidden' : ''} title={title}>{title}</h2>
-        {isLive && isVacuum && <p className="session-vacuum" aria-hidden="true"><PiSpeakerSlashFill />Vácuo ativo</p>}
+        {isLive && isVacuum && <p className="session-vacuum" aria-hidden="true"><PiSpeakerSlashFill />{t('session.vacuumOn')}</p>}
       </div>
       {/* Not in Ao Vivo, where a stray click would end the session. After the modes, so that a
           double click on Preparo does not land on it */}
       {!isLive && (
         <div className="session-exits">
           <button type="button" className="session-back" onClick={onClose}>
-            <PiCaretLeftBold aria-hidden="true" />Investigações
+            <PiCaretLeftBold aria-hidden="true" />{t('session.investigations')}
           </button>
-          <button type="button" onClick={onExit}>Menu principal</button>
+          <button type="button" onClick={onExit}>{t('common.mainMenu')}</button>
         </div>
       )}
       <p className="visually-hidden" role="status">
-        {[isLive && isPaused && 'Sessão pausada.', isVacuum && 'Vácuo ativo.', isPushing && 'Rolagem ativa.', isMicOpen && 'Microfone aberto.'].filter(Boolean).join(' ')}
+        {[
+          isLive && isPaused && t('session.pausedStatus'), isVacuum && t('session.vacuumStatus'),
+          isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus')
+        ].filter(Boolean).join(' ')}
       </p>
       {/* Fixed width, so that nothing beside it moves. Away from the modes, where a stray click ends the session */}
       {isLive && (
         <button
           type="button"
           className={`session-pause ${isPaused ? 'is-paused' : ''}`}
-          title={isPaused ? 'Retomar a contagem do tempo de jogo' : 'Pausar a contagem do tempo de jogo; o som continua'}
+          title={t(isPaused ? 'session.resumeTitle' : 'session.pauseTitle')}
           onClick={togglePause}
         >
           {isPaused ? <PiPlayFill aria-hidden="true" /> : <PiPauseFill aria-hidden="true" />}
-          {isPaused ? 'Retomar' : 'Pausar'}
+          {t(isPaused ? 'session.resume' : 'session.pause')}
         </button>
       )}
       <div className="session-state">
@@ -84,24 +90,24 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         {!isLive && (
           <div className="session-signals">
             {isVacuum && (
-              <button type="button" className="signal-vacuum" title="Desligar o Vácuo" aria-label="Vácuo ativo: desligar" onClick={() => turnOff(toggleVacuum)}>
-                <PiSpeakerSlashFill aria-hidden="true" />Vácuo ativo
+              <button type="button" className="signal-vacuum" title={t('session.vacuumOffTitle')} aria-label={t('session.vacuumOffLabel')} onClick={() => turnOff(toggleVacuum)}>
+                <PiSpeakerSlashFill aria-hidden="true" />{t('session.vacuumOn')}
               </button>
             )}
             {/* Never with the Vácuo, whose place it takes */}
             {isPushing && (
-              <button type="button" className="signal-push" title="Desistir da rolagem" aria-label="Rolagem ativa: desistir" onClick={() => turnOff(giveUpRoll)}>
-                <PiDiceFiveFill aria-hidden="true" />Rolagem ativa
+              <button type="button" className="signal-push" title={t('session.giveUpRoll')} aria-label={t('session.giveUpRollLabel')} onClick={() => turnOff(giveUpRoll)}>
+                <PiDiceFiveFill aria-hidden="true" />{t('session.pushActive')}
               </button>
             )}
             {isTense({ level }) && (
-              <button type="button" className={`signal-level is-${level}`} title="Abrir a aba Tensão" aria-label={`Nível ${MYTHOS_LABELS[level].numeral}: abrir a aba Tensão`} onClick={onOpenTension}>
-                <PiGaugeFill aria-hidden="true" />Nível {MYTHOS_LABELS[level].numeral}
+              <button type="button" className={`signal-level is-${level}`} title={t('session.openTension')} aria-label={t('session.levelSignalLabel', { numeral: MYTHOS_NUMERALS[level] })} onClick={onOpenTension}>
+                <PiGaugeFill aria-hidden="true" />{t('session.levelSignal', { numeral: MYTHOS_NUMERALS[level] })}
               </button>
             )}
             {isMicOpen && (
-              <button type="button" className="signal-mic" title="Fechar o microfone" aria-label="Microfone aberto: fechar" onClick={() => turnOff(toggleMicrophone)}>
-                <PiMicrophoneFill aria-hidden="true" />Microfone aberto
+              <button type="button" className="signal-mic" title={t('session.closeMic')} aria-label={t('session.closeMicLabel')} onClick={() => turnOff(toggleMicrophone)}>
+                <PiMicrophoneFill aria-hidden="true" />{t('session.micOpen')}
               </button>
             )}
           </div>
@@ -113,6 +119,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
 }
 
 function GroupSanity() {
+  useLocale()
   const sanity = useInvestigatorsStore((s) => s.groupSanity)
   const threshold = useInvestigatorsStore((s) => s.groupThreshold)
   const mode = useInvestigatorsStore((s) => s.groupMode)
@@ -121,11 +128,11 @@ function GroupSanity() {
   return (
     <div className={`session-group is-${threshold}`} role="status">
       <p>
-        {sanity === null ? 'Ninguém em jogo' : (
-          <>{mode === 'worst' ? 'Pior' : 'Média'} <strong className="numeric">{sanity}</strong>, {THRESHOLD_LABELS[threshold]}</>
+        {sanity === null ? t('session.nobody') : (
+          <>{t(mode === 'worst' ? 'session.worst' : 'session.average')} <strong className="numeric">{sanity}</strong>, {thresholdLabel(threshold)}</>
         )}
       </p>
-      <p className="session-scar">{isScarred && <><PiEarFill aria-hidden="true" />Cicatriz sonora</>}</p>
+      <p className="session-scar">{isScarred && <><PiEarFill aria-hidden="true" />{t('session.scar')}</>}</p>
     </div>
   )
 }

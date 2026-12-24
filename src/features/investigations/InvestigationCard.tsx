@@ -1,7 +1,9 @@
 import { PiCaretRightBold } from 'react-icons/pi'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
-import { formatSqliteDate, parseSqliteDate } from '../../shared/sqlite-date'
-import { TYPE_LABELS } from './investigation-list'
+import { parseSqliteDate } from '../../shared/sqlite-date'
+import { typeLabel } from './investigation-list'
+import { formatDate, t, tn } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type InvestigationCardProps = {
   investigation: InvestigationSummary
@@ -20,6 +22,7 @@ const reveal = (node: HTMLElement | null) => node?.scrollIntoView({ block: 'near
 export default function InvestigationCard({
   investigation, error, onOpen, onEdit, onToggleArchived, onDelete
 }: InvestigationCardProps) {
+  useLocale()
   const {
     id, title, type, notes, archived, created_at,
     investigator_count: count, insane_count: insane, dead_count: dead,
@@ -27,8 +30,8 @@ export default function InvestigationCard({
   } = investigation
   const createdAt = parseSqliteDate(created_at)
   const conditions = [
-    insane > 0 && `${insane} ${insane === 1 ? 'insano' : 'insanos'}`,
-    dead > 0 && `${dead} ${dead === 1 ? 'morto' : 'mortos'}`
+    insane > 0 && tn('investigations.insane', insane),
+    dead > 0 && tn('investigations.dead', dead)
   ].filter((part) => part !== false)
 
   return (
@@ -36,54 +39,55 @@ export default function InvestigationCard({
       <div className="inv-info">
         <h3>{title}</h3>
         <p className="inv-meta">
-          <span className={`badge inv-type is-${type}`}>{TYPE_LABELS[type]}</span>
+          <span className={`badge inv-type is-${type}`}>{typeLabel(type)}</span>
           <span>
-            Criada em <time className="numeric" dateTime={createdAt.toISOString()}>{formatSqliteDate(created_at)}</time>
+            {t('investigations.createdOn')}{' '}
+            <time className="numeric" dateTime={createdAt.toISOString()}>{formatDate(createdAt, { dateStyle: 'medium', timeStyle: 'short' })}</time>
           </span>
         </p>
         {notes && <p className="inv-notes">{notes}</p>}
       </div>
 
       <div className="inv-people numeric">
-        <p>{count === 0 ? 'Nenhum investigador' : `${count} ${count === 1 ? 'investigador' : 'investigadores'}`}</p>
+        <p>{count === 0 ? t('investigations.noInvestigators') : tn('investigations.investigators', count)}</p>
         {conditions.length > 0 && <p className="inv-detail">{conditions.join(', ')}</p>}
       </div>
 
       <dl className="inv-sanity numeric">
-        <dt>Pior sanidade</dt>
+        <dt>{t('investigations.worstSanity')}</dt>
         <dd className="inv-lowest">
           {lowest ?? (
             <>
               <span aria-hidden>—</span>
-              <span className="visually-hidden">sem valor</span>
+              <span className="visually-hidden">{t('investigations.noValue')}</span>
             </>
           )}
         </dd>
         {average !== null && count > 1 && (
           <>
-            <dt className="visually-hidden">Sanidade média</dt>
-            <dd className="inv-detail"><span aria-hidden>média </span>{average}</dd>
+            <dt className="visually-hidden">{t('investigations.averageSanity')}</dt>
+            <dd className="inv-detail"><span aria-hidden>{t('investigations.average')}</span>{average}</dd>
           </>
         )}
       </dl>
 
       <div className="inv-support">
-        <button type="button" className="is-quiet" onClick={onEdit} aria-label={`Editar ${title}`}>Editar</button>
+        <button type="button" className="is-quiet" onClick={onEdit} aria-label={t('investigations.editNamed', { name: title })}>{t('investigations.edit')}</button>
         <button
           type="button"
           className="is-quiet"
           onClick={onToggleArchived}
-          aria-label={`${archived ? 'Desarquivar' : 'Arquivar'} ${title}`}
+          aria-label={t(archived ? 'investigations.unarchiveNamed' : 'investigations.archiveNamed', { name: title })}
         >
-          {archived ? 'Desarquivar' : 'Arquivar'}
+          {t(archived ? 'investigations.unarchive' : 'investigations.archive')}
         </button>
-        <button type="button" className="is-quiet is-danger" onClick={onDelete} aria-label={`Excluir ${title}`}>
-          Excluir
+        <button type="button" className="is-quiet is-danger" onClick={onDelete} aria-label={t('investigations.deleteNamed', { name: title })}>
+          {t('investigations.delete')}
         </button>
       </div>
 
-      <button type="button" className="inv-open" onClick={onOpen} aria-label={`Abrir ${title}`}>
-        Abrir
+      <button type="button" className="inv-open" onClick={onOpen} aria-label={t('investigations.openNamed', { name: title })}>
+        {t('investigations.open')}
         <PiCaretRightBold aria-hidden />
       </button>
 

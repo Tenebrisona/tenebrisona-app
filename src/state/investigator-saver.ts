@@ -1,11 +1,14 @@
+import { t } from '../shared/i18n'
 import type { Investigator } from '../shared/types/investigation.types'
 
 const RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
 
+const notSaved = () => t('investigations.investigatorsNotSaved')
+
 type SaverOptions = {
   save: (investigator: Investigator) => Promise<void>
-  /** Null when everything is saved again. */
-  onError: (message: string | null) => void
+  /** Null when everything is saved again. The message is called when shown, in the language of then. */
+  onError: (message: (() => string) | null) => void
 }
 
 /**
@@ -20,7 +23,7 @@ export function createInvestigatorSaver({ save, onError }: SaverOptions) {
   let failures = 0
 
   const saveAll = async (): Promise<boolean> => {
-    let gone: string | null = null
+    let gone: (() => string) | null = null
     while (unsaved.size > 0) {
       const [id, version] = unsaved.entries().next().value!
       try {
@@ -31,13 +34,13 @@ export function createInvestigatorSaver({ save, onError }: SaverOptions) {
         console.error('[Investigators] could not save', cause)
         if (String(cause).includes('not found')) {
           unsaved.delete(id)
-          gone = `${version.character_name} não existe mais no banco de dados, e a mudança não foi salva.`
+          gone = () => t('investigations.investigatorGone', { name: version.character_name })
           continue
         }
         const delay = RETRY_DELAYS_MS[Math.min(failures, RETRY_DELAYS_MS.length - 1)]
         failures++
         retryTimer = setTimeout(() => void flush(), delay)
-        onError('A última mudança nos investigadores ainda não foi salva. O app vai tentar de novo.')
+        onError(notSaved)
         return false
       }
       if (unsaved.get(id) === version) unsaved.delete(id)

@@ -4,29 +4,31 @@ import { useVoiceLibrary } from '../../audio/useVoiceLibrary'
 import { knobsOf, knobValue, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { VoiceKnobId } from '../../shared/types/audio.types'
 import { VOICE_CONTROLS } from '../../shared/voice-controls'
-import { MIC_FAILED, toggleMicrophone, useVoice } from './voice'
+import { toggleMicrophone, useVoice } from './voice'
 import DuckingToggle from './DuckingToggle'
 import MicMeter from './MicMeter'
 import VoiceVolume from './VoiceVolume'
+import { formatNumber, t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import './voice.css'
 
 /** The open microphone says its state, not the action: it is the one that must be seen. */
 const MIC_LABELS = {
-  off: 'Abrir o microfone',
-  starting: 'Abrindo…',
-  on: 'Microfone aberto',
-  failed: 'Abrir o microfone'
-}
-
-const decimal = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 1 })
+  off: 'voice.micOff',
+  starting: 'voice.micStarting',
+  on: 'voice.micOn',
+  failed: 'voice.micOff'
+} as const
 
 /** The native voices have their own scale for these; the others use the one of the studio. */
-const NATIVE_KNOBS: Record<VoiceKnobId, { label: string; format: (value: number) => string }> = {
+const nativeKnobs = (): Record<VoiceKnobId, { label: string; format: (value: number) => string }> => ({
   pitchShift: VOICE_CONTROLS.pitch_semitones,
-  reverbAmount: { label: 'Profundidade do eco', format: (value) => `${Math.round(value * 100)}%` },
-  bubbleRate: { label: 'Velocidade do borbulho', format: (value) => `${decimal.format(value)} por segundo` }
-}
-const KNOBS = { ...NATIVE_KNOBS, ...VOICE_CONTROLS }
+  reverbAmount: { label: t('voice.echoDepth'), format: (value) => `${Math.round(value * 100)}%` },
+  bubbleRate: {
+    label: t('voice.bubbleSpeed'),
+    format: (value) => t('voice.perSecond', { value: formatNumber(value, { minimumFractionDigits: 1 }) })
+  }
+})
 
 type VoicePanelProps = {
   /** Ao Vivo has no knobs. */
@@ -39,13 +41,15 @@ type VoicePanelProps = {
  * the screen changes between Preparo and Ao Vivo.
  */
 export default function VoicePanel({ mode }: VoicePanelProps) {
+  useLocale()
   const { mic, preset, current } = useVoice()
   const own = useVoiceLibrary()
   const hasOwn = own.length > 0
   const isOpen = mic === 'on' || mic === 'starting'
+  const knobs = { ...nativeKnobs(), ...VOICE_CONTROLS }
 
   return (
-    <section className={`voice-panel is-${mode} ${hasOwn ? 'has-own' : ''}`} aria-label="Voz do Guardião">
+    <section className={`voice-panel is-${mode} ${hasOwn ? 'has-own' : ''}`} aria-label={t('voice.panel')}>
       <div className="voice-zone">
         <button
           type="button"
@@ -55,23 +59,20 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
         >
           {mic === 'on' ? <PiMicrophoneFill aria-hidden="true" /> : <PiMicrophoneSlashFill aria-hidden="true" />}
           <span>
-            {MIC_LABELS[mic]}
-            {mic === 'on' && <span className="voice-mic-help"> aperte para fechar</span>}
+            {t(MIC_LABELS[mic])}
+            {mic === 'on' && <span className="voice-mic-help">{t('voice.pressToClose')}</span>}
           </span>
         </button>
         {mode === 'prep' && <MicMeter isOpen={mic === 'on'} />}
         {mode === 'prep' && <VoiceVolume />}
         <DuckingToggle mode={mode} />
         {mode === 'prep' && (
-          <p className="hint">
-            A voz sai transformada pelas caixas de som. Se apitar, use fones, afaste o microfone das caixas ou baixe o
-            volume da voz. O microfone continua aberto ao mudar para o Ao Vivo e fecha quando você sai da investigação.
-          </p>
+          <p className="hint">{t('voice.hint')}</p>
         )}
-        {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{MIC_FAILED}</p>}
+        {mode === 'prep' && mic === 'failed' && <p className="message is-error" role="alert">{t('voice.micFailed')}</p>}
       </div>
       <div className="voice-zone">
-        <div className="voice-presets" role="group" aria-label="Entidade">
+        <div className="voice-presets" role="group" aria-label={t('voice.entity')}>
           {VOICE_PRESETS.map(({ id, name }) => (
             <button key={id} type="button" aria-pressed={preset.id === id} onClick={() => VoiceModulator.applyPreset(id)}>
               {name}
@@ -86,23 +87,23 @@ export default function VoicePanel({ mode }: VoicePanelProps) {
         {mode === 'live' && (
           <select
             className="voice-select"
-            aria-label="Entidade"
+            aria-label={t('voice.entity')}
             data-hotkeys=""
             value={preset.id}
             onChange={(e) => VoiceModulator.applyPreset(e.target.value)}
           >
-            {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+            {VOICE_PRESETS.map(({ id, name }) => <option key={id} value={id}>{t('voice.voiceOption', { name })}</option>)}
             {hasOwn && (
-              <optgroup label="Suas vozes">
-                {own.map(({ id, name }) => <option key={id} value={id}>Voz: {name}</option>)}
+              <optgroup label={t('voice.yourVoices')}>
+                {own.map(({ id, name }) => <option key={id} value={id}>{t('voice.voiceOption', { name })}</option>)}
               </optgroup>
             )}
           </select>
         )}
         {mode === 'prep' && (
-          <div className="voice-knobs" role="group" aria-label={`Ajustes de ${preset.name}`}>
+          <div className="voice-knobs" role="group" aria-label={t('voice.adjust', { name: preset.name })}>
             {knobsOf(preset).map(({ id, min, max, step }) => {
-              const { label, format } = KNOBS[id]
+              const { label, format } = knobs[id]
               const value = knobValue(current, id) ?? min
               return (
                 <label key={id} className="voice-knob">

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import Modal from '../../shared/ui/modal/modal'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 
 type ConfirmDeleteModalProps = {
   title: string
@@ -12,6 +14,7 @@ type ConfirmDeleteModalProps = {
 }
 
 export default function ConfirmDeleteModal({ title, children, onConfirm, onDeleted, onClose }: ConfirmDeleteModalProps) {
+  useLocale()
   const [status, setStatus] = useState<'idle' | 'deleting' | 'failed'>('idle')
 
   const confirm = async () => {
@@ -30,11 +33,11 @@ export default function ConfirmDeleteModal({ title, children, onConfirm, onDelet
     <Modal title={title} onClose={onClose}>
       <div className="deck-form">
         <p>{children}</p>
-        {status === 'failed' && <p className="message is-error" role="alert">Não foi possível excluir. Tente de novo.</p>}
+        {status === 'failed' && <p className="message is-error" role="alert">{t('sounds.deleteFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>Cancelar</button>
+          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
           <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>
-            Excluir de vez
+            {t('sounds.deleteForGood')}
           </button>
         </div>
       </div>
