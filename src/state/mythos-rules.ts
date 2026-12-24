@@ -1,3 +1,4 @@
+import type { MythosAffinity } from '../shared/asset-metadata'
 import type { MythosLevel } from '../shared/types/audio.types'
 
 export interface Tension {
@@ -28,6 +29,15 @@ export const CALM: Tension = { level: 1, isVacuum: false, isPushing: false, last
 
 /** The tension changes the sound: above the level where a session starts. */
 export const isTense = ({ level }: Pick<Tension, 'level'>): boolean => level !== CALM.level
+
+/** The music that goes with a level of the Meter. 'refuge' is the relief, and belongs to none. */
+export const affinityOf = (level: MythosLevel): MythosAffinity => `level${level}`
+
+/** The sounds that go with the level first; the others keep their order. */
+export function byAffinity<T extends { mythos_affinity: MythosAffinity | null }>(sounds: readonly T[], level: MythosLevel): T[] {
+  const goes = (sound: T) => sound.mythos_affinity === affinityOf(level)
+  return [...sounds.filter(goes), ...sounds.filter((sound) => !goes(sound))]
+}
 
 export function tensionReducer(state: Tension, event: TensionEvent): Tension {
   switch (event.type) {

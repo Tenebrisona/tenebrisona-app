@@ -52,6 +52,13 @@
   --mythos-3: #6e2f20;
   --vacuum: #050403;
 
+  /* Cores de marcador que o Guardião dá a um som, com 3:1 sobre os botões. Só no Preparo e no Liber */
+  --accent-amber: #dd9a3a;
+  --accent-crimson: #d06a62;
+  --accent-verdigris: #5faf9b;
+  --accent-abyss: #8590d0;
+  --accent-sepia: #b0906c;
+
   /* Só o microfone aberto usa este vermelho */
   --live: #b8321f;
   --live-text: #fff4ec;
