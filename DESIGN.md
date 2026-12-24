@@ -194,7 +194,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
-- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos usam Game Icons (`react-icons/gi`), a 40% do tamanho do selo; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
+- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 ### Movimento
 De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
@@ -210,9 +210,11 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 ### Exceções aprovadas da tela inicial
 Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` e `src/features/home`. Nunca dentro de um módulo.
 
-**A cena.** Uma queda entre estrelas até algo enorme que as esconde: um olho se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando e com uma opção apontada, e a luz acompanha o volume da música do menu.
+**A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde: uma fresta de luz, um olho que se abre, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
 
-**Selos** (`seal.tsx`), no lugar de botões comuns: um portal escuro num círculo de runas inventadas, cada opção com a sua figura e a sua luz. O eclipse toma a mesma cor.
+O olho do eclipse e o do título são o mesmo bicho: pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; um anel escuro na borda da íris; pálpebras com espessura, que fazem sombra no globo; e um brilho úmido, que anda menos do que a pupila. As pálpebras são curvas que se movem, nunca um desenho achatado.
+
+**Selos** (`seal.tsx`), no lugar de botões comuns: um medalhão, com aro de latão fundido, graduado e iluminado de cima, e um prato côncavo de obsidiana com runas inventadas. Cada opção tem a sua figura e a sua luz. O eclipse toma a mesma cor.
 
 | Selo | Figura | Luz |
 |---|---|---|
@@ -221,11 +223,15 @@ Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shar
 | Configurações | três órbitas | violeta, `--aura-astral` |
 | Sair | dois arcos que não se tocam | brasa, `--aura-dusk`; nunca `--live` |
 
-- Adormecido, o selo é traço de latão. Com o cursor, o foco, ligado ou aberto, a figura se traça de luz; ao clicar, ele cede e solta um anel.
+- Adormecido, a figura é traço de latão. Com o cursor, o foco, ligado ou aberto, ela se traça de luz, as pontas acendem, e as runas giram contra ela. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
+- Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
+- Investigações é a principal: o aro dela tem um segundo filete e quatro pontas, sem ser maior que os outros.
+- Os quatro ficam presos num arco graduado de latão, que some nas pontas. Uma sombra sem borda atrás deles garante a leitura do texto.
+- Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo.
 - O alvo é o botão inteiro, com nome escrito embaixo, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
 - O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
 
-**O título** é osso com luz do eclipse em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. No "o" mora um olho, que segue o cursor. De tempos em tempos, um clarão passa pelas letras.
+**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. No "o" mora um olho, numa cavidade escura: entreaberto em repouso, ele segue o cursor e se abre com o do eclipse. De tempos em tempos, um clarão passa pelas letras.
 
 **A onda sonora** sob cada opção é uma corda reta em silêncio, que soa com o cursor e com o foco.
 
