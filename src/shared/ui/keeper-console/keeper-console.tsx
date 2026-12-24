@@ -34,8 +34,8 @@ type KeeperConsoleProps = {
 function moveFocus(e: KeyboardEvent<HTMLElement>) {
   const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  const keys = [...e.currentTarget.querySelectorAll('button')];
-  const at = keys.indexOf(document.activeElement as HTMLButtonElement);
+  const keys = [...e.currentTarget.querySelectorAll<HTMLElement>('button:not([inert])')];
+  const at = keys.indexOf(document.activeElement as HTMLElement);
   if (at === -1) return;
   e.preventDefault();
   keys[(at + step + keys.length) % keys.length].focus();
@@ -65,11 +65,7 @@ export default function KeeperConsole({ items, activeId, isReduced, onHighlight 
         <path className="is-thin" d="M0 8Q50 28 100 8" />
       </svg>
       {items.map((item, index) => {
-        const isAway = !isMain && item.isHomeOnly;
-        const look = {
-          className: `console-item seal-button is-${item.aura}`,
-          style: { '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties,
-        };
+        const isAway = !isMain && item.isHomeOnly === true;
         // Selo e nome num corpo só: os dois encolhem e crescem juntos, e o botão nunca tem transform
         const body = (
           <span className="console-body" data-morph={item.id}>
@@ -85,14 +81,16 @@ export default function KeeperConsole({ items, activeId, isReduced, onHighlight 
             </span>
           </span>
         );
-        // Nos módulos não há saída a um clique perdido: fica só o lugar de onde o selo sai e para onde volta
-        if (isAway) return <span key={item.id} {...look} className={`${look.className} is-away`} aria-hidden="true">{body}</span>;
         return (
           <button
             key={item.id}
             id={`console-${item.id}`}
             type="button"
-            {...look}
+            // Nos módulos não há saída a um clique perdido: fica só o lugar de onde o selo sai e para onde volta.
+            // O botão é o mesmo, e não outro elemento: recriado, o selo e o nome dele piscariam na troca
+            inert={isAway}
+            className={`console-item seal-button is-${item.aura} ${isAway ? 'is-away' : ''}`}
+            style={{ '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties}
             data-ui-sound="key"
             onClick={item.onClick}
             // E não ao entrar: uma tela nova debaixo do cursor parado também dispara a entrada

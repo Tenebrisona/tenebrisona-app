@@ -6,6 +6,10 @@
   --main-label: 1.5rem;
   --arc-top: 2.5rem;
   --arc-height: 3.25rem;
+  --item-width: 11.5rem;
+  --item-gap: clamp(0.25rem, 1.5vw, 2rem);
+  /* A fila dos quatro selos no menu. O arco e o chão têm sempre esta medida, também apagados na dock */
+  --row: calc(4 * var(--item-width) + 3 * var(--item-gap));
   --k: 1;
   --console-seal: calc(var(--main-seal) * var(--k));
 
@@ -135,27 +139,31 @@
 
 /* Menu principal */
 .is-main {
-  gap: clamp(0.25rem, 1.5vw, 2rem);
+  gap: var(--item-gap);
 }
 
 /* Um chão de sombra, sem borda: o texto se lê sobre qualquer nuvem */
 .console-floor {
   position: absolute;
-  inset: 0 calc(var(--k) * -5rem) calc(var(--k) * -1.5rem);
+  top: 0;
+  left: calc(50% - var(--row) / 2 - 5rem);
   z-index: -1;
+  width: calc(var(--row) + 10rem);
+  height: calc(1.75rem + var(--main-seal) + var(--main-label) * 1.5);
   background: radial-gradient(ellipse closest-side at 50% 58%, rgba(2, 5, 6, 0.72) 30%, rgba(2, 5, 6, 0.42) 66%, transparent);
   opacity: var(--console-item-0, 1);
   pointer-events: none;
 }
 
-/* O arco passa por trás dos selos e some nas pontas */
+/* O arco passa por trás dos selos e some nas pontas. Não encolhe com eles: em escala, os graus
+   finos viram uma escada. Ele se apaga enquanto os selos se soltam, e volta quando chegam */
 .console-arc {
   position: absolute;
   top: calc(var(--k) * var(--arc-top));
-  left: calc(var(--k) * -4rem);
+  left: calc(50% - var(--row) / 2 - 4rem);
   z-index: -1;
-  width: calc(100% + var(--k) * 8rem);
-  height: calc(var(--k) * var(--arc-height));
+  width: calc(var(--row) + 8rem);
+  height: var(--arc-height);
   fill: none;
   stroke: var(--color-brass);
   opacity: var(--console-item-0, 1);
@@ -180,7 +188,7 @@
 }
 
 .is-main .console-item {
-  width: 11.5rem;
+  width: var(--item-width);
   height: calc(0.25rem + var(--console-seal) + var(--main-label) * 1.5);
   padding-top: 0.25rem;
 }
@@ -287,7 +295,7 @@
 
 /* O texto se condensa da névoa, ao voltar ao menu e ao trocar de idioma */
 @keyframes text-appear {
-  from { opacity: 0; filter: blur(7px); letter-spacing: 0.08em; }
+  from { opacity: 0; filter: blur(7px); }
 }
 
 /* Com altura de sobra, os selos crescem com a cena */
@@ -297,14 +305,11 @@
     --main-label: 1.875rem;
     --arc-top: 3.25rem;
     --arc-height: 4rem;
+    --item-width: 15rem;
   }
 
   .is-dock {
     --k: calc(2.75 / 9.5);
-  }
-
-  .is-main .console-item {
-    width: 15rem;
   }
 }
 
