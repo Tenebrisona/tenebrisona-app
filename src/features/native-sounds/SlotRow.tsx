@@ -4,6 +4,8 @@ import type { FileProblem } from '../../audio/NativeSounds'
 import type { NativeSoundSlot } from '../../audio/native-sound-slots'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../../shared/native-sounds'
 import type { Asset } from '../../shared/types/investigation.types'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import SlotDetails from './SlotDetails'
 import { problemText } from './labels'
@@ -27,6 +29,7 @@ export type SlotRowProps = {
 /** One line with what is used the most. The rest opens under it. */
 export default memo(function SlotRow(props: SlotRowProps) {
   const { slot: { id, name, maxVolume }, config, files, problem, isPlaying, isOpen, isLocked, onListen, onToggle, onChange } = props
+  useLocale()
   const file = config.mode === 'custom' ? files.find((asset) => asset.id === config.custom_asset_id) : undefined
 
   return (
@@ -35,7 +38,7 @@ export default memo(function SlotRow(props: SlotRowProps) {
         <button
           type="button"
           className="is-icon"
-          aria-label={isPlaying ? `Parar ${name}` : `Ouvir ${name}`}
+          aria-label={isPlaying ? t('nativeSounds.stopOf', { name }) : t('nativeSounds.listenOf', { name })}
           aria-pressed={isPlaying}
           onClick={() => onListen(id)}
         >
@@ -44,12 +47,12 @@ export default memo(function SlotRow(props: SlotRowProps) {
         <p className="native-name">
           <span>{name}</span>
           <span className="hint">
-            {!config.enabled && 'Desligado. '}
-            {problem ? 'Som do app no lugar do arquivo' : file ? `Arquivo: ${file.title}` : 'Som do app'}
+            {!config.enabled && t('nativeSounds.offPrefix')}
+            {problem ? t('nativeSounds.appInstead') : file ? t('nativeSounds.usingFile', { title: file.title }) : t('nativeSounds.appSound')}
           </span>
         </p>
         <VolumeSlider
-          label={`Volume de ${name}`}
+          label={t('nativeSounds.volumeOf', { name })}
           value={Math.min(config.volume, maxVolume)}
           max={maxVolume}
           disabled={isLocked}
@@ -60,15 +63,15 @@ export default memo(function SlotRow(props: SlotRowProps) {
             type="checkbox"
             checked={config.enabled}
             disabled={isLocked}
-            aria-label={`${name}: ligado`}
+            aria-label={t('nativeSounds.enabledOf', { name })}
             onChange={(e) => void onChange(id, { enabled: e.target.checked })}
           />
-          Ligado
+          {t('nativeSounds.enabled')}
         </label>
         <button
           type="button"
           className={`is-quiet is-icon native-more ${isOpen ? 'is-open' : ''}`}
-          aria-label={`Ajustes de ${name}`}
+          aria-label={t('nativeSounds.settingsOf', { name })}
           aria-expanded={isOpen}
           aria-controls={`native-details-${id}`}
           onClick={() => onToggle(isOpen ? null : id)}

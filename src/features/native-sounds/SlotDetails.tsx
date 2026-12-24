@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { PiFolderOpenFill } from 'react-icons/pi'
 import type { NativeSoundParam } from '../../shared/native-sounds'
 import type { Asset } from '../../shared/types/investigation.types'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
 import Credit from './Credit'
 import type { SlotRowProps } from './SlotRow'
 import { ACCEPT, importFile, ImportError } from './import-file'
-import { DESCRIPTIONS, isDefault, paramText } from './labels'
+import { isDefault, paramText } from './labels'
 
 type SlotDetailsProps = SlotRowProps & {
   /** The one in use. */
@@ -13,6 +15,7 @@ type SlotDetailsProps = SlotRowProps & {
 }
 
 export default function SlotDetails({ slot, config, files, file, isLocked, onChange, onReset }: SlotDetailsProps) {
+  useLocale()
   const { id, name, params } = slot
   /** The Keeper asked for a file, and still has to say which. */
   const [isChoosing, setIsChoosing] = useState(false)
@@ -41,18 +44,18 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
       await choose(await importFile(id, chosen))
     } catch (cause) {
       if (!(cause instanceof ImportError)) console.error('[NativeSounds]', cause)
-      setError(cause instanceof ImportError ? cause.message : 'Não foi possível importar o arquivo. Tente de novo.')
+      setError(cause instanceof ImportError ? cause.message : t('nativeSounds.importFailed'))
     } finally {
       setImporting(false)
     }
   }
 
   return (
-    <div ref={panel} className="native-details" id={`native-details-${id}`} role="group" aria-label={`Ajustes de ${name}`}>
-      <p className="hint">{DESCRIPTIONS[id]}</p>
+    <div ref={panel} className="native-details" id={`native-details-${id}`} role="group" aria-label={t('nativeSounds.settingsOf', { name })}>
+      <p className="hint">{t(`nativeSounds.description.${id}`)}</p>
 
       <div className="native-source">
-        <div className="segments" role="group" aria-label={`Origem de ${name}`}>
+        <div className="segments" role="group" aria-label={t('nativeSounds.sourceOf', { name })}>
           <button
             type="button"
             aria-pressed={!isCustom}
@@ -63,7 +66,7 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
               if (config.mode === 'custom') void onChange(id, { mode: 'synthetic' })
             }}
           >
-            Som do app
+            {t('nativeSounds.appSound')}
           </button>
           <button
             type="button"
@@ -75,30 +78,30 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
               else setIsChoosing(true)
             }}
           >
-            Meu arquivo
+            {t('nativeSounds.myFile')}
           </button>
         </div>
         {isCustom && (
           <>
             <select
-              aria-label={`Arquivo de ${name}`}
+              aria-label={t('nativeSounds.fileOf', { name })}
               value={config.mode === 'custom' ? String(config.custom_asset_id) : ''}
               disabled={isLocked || importing}
               onChange={(e) => void choose(Number(e.target.value))}
             >
-              {config.mode !== 'custom' && <option value="" disabled>{files.length > 0 ? 'Escolher da biblioteca' : 'A biblioteca está vazia'}</option>}
+              {config.mode !== 'custom' && <option value="" disabled>{files.length > 0 ? t('nativeSounds.chooseFromLibrary') : t('nativeSounds.libraryEmpty')}</option>}
               {files.map((asset) => (
-                <option key={asset.id} value={asset.id}>{asset.title}{asset.missing_flag === 1 ? ' (não encontrado)' : ''}</option>
+                <option key={asset.id} value={asset.id}>{asset.missing_flag === 1 ? t('nativeSounds.notFoundSuffix', { title: asset.title }) : asset.title}</option>
               ))}
             </select>
             <label className={`library-file ${importing ? 'is-busy' : ''}`}>
               <PiFolderOpenFill aria-hidden="true" />
-              {importing ? 'Importando…' : 'Importar arquivo'}
+              {importing ? t('nativeSounds.importing') : t('nativeSounds.importFile')}
               <input
                 className="visually-hidden"
                 type="file"
                 accept={ACCEPT}
-                aria-label={`Importar arquivo para ${name}`}
+                aria-label={t('nativeSounds.importFileFor', { name })}
                 aria-disabled={importing || isLocked}
                 onClick={(e) => (importing || isLocked) && e.preventDefault()}
                 onChange={(e) => {
@@ -128,7 +131,7 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
         </div>
       )}
       {config.mode === 'custom' && shown.length < params.length && (
-        <p className="hint">Os outros ajustes deste som só valem para o som do app.</p>
+        <p className="hint">{t('nativeSounds.onlyAppSound')}</p>
       )}
 
       <div className="actions">
@@ -138,7 +141,7 @@ export default function SlotDetails({ slot, config, files, file, isLocked, onCha
           aria-disabled={isLocked || isDefault(config)}
           onClick={() => !isLocked && !isDefault(config) && void onReset(id).then(() => setIsChoosing(false))}
         >
-          Restaurar padrão
+          {t('nativeSounds.reset')}
         </button>
       </div>
     </div>
@@ -153,10 +156,12 @@ type ParamSliderProps = {
 }
 
 function ParamSlider({ param, value, isLocked, onChange }: ParamSliderProps) {
+  useLocale()
   const text = paramText(param, value)
+  const label = t(`nativeSounds.param.${param.labelKey}`)
   return (
     <label className="native-param">
-      <span>{param.label}</span>
+      <span>{label}</span>
       <output className="numeric" aria-hidden="true">{text}</output>
       <input
         type="range"
@@ -165,7 +170,7 @@ function ParamSlider({ param, value, isLocked, onChange }: ParamSliderProps) {
         step={param.step}
         value={value}
         disabled={isLocked}
-        aria-label={param.label}
+        aria-label={label}
         aria-valuetext={text}
         onChange={(e) => onChange(Number(e.target.value))}
       />
