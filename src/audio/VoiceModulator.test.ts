@@ -324,6 +324,45 @@ describe('the take of the studio', () => {
     expect(take()).toBe('none')
   })
 
+  it('goes from the modulated voice to the clean one in the same turn of the recording', async () => {
+    voice.applyPreset('radio-1920')
+    await record()
+    voice.finishTake()
+    await settle()
+    await read()
+    const loops = () => audio.playingOn('voiceBus').filter((source) => source instanceof FakeBufferSource && source.buffer?.duration === 5)
+    const [loop] = loops()
+    // Only the radio has a record
+    const record78 = () => {
+      const source = audio.playingOn('voiceBus').find((source) => source instanceof FakeBufferSource && Math.abs(source.buffer!.duration - 180 / 78) < 0.01)!
+      return levelBetween(source, audio.bus.voiceBus)
+    }
+    const spy = vi.spyOn(FakeSource.prototype, 'start')
+    voice.setTakeClean(true)
+    audio.advance(0.2)
+    expect(voice.getState()).toMatchObject({ take: 'playing', isTakeClean: true, preset: { id: 'radio-1920' } })
+    expect(record78()).toBe(0)
+    voice.setTakeClean(false)
+    audio.advance(0.2)
+    expect(loops()).toEqual([loop])
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('compares only the recording: the microphone stays modulated, and a new recording starts modulated', async () => {
+    const heard = () => (voice as unknown as { heard: { id: string } }).heard.id
+    await record()
+    voice.finishTake()
+    await settle()
+    await read()
+    voice.setTakeClean(true)
+    expect(heard()).toBe('clean')
+    await open()
+    expect(heard()).toBe('deep-one')
+    voice.stop()
+    await record()
+    expect(voice.getState().isTakeClean).toBe(false)
+  })
+
   it('closes the microphone and forgets the sound when the studio is left in the middle', async () => {
     await record()
     voice.stop()
