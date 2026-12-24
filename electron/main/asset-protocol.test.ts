@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { runMigrations } from '../services/db/migrations/index.js'
-import { MENU_MUSIC_URL } from '../../src/shared/local-audio.js'
+import { MENU_MUSIC_URL, nativeRecordingUrl } from '../../src/shared/local-audio.js'
 
 type Handler = (request: Request) => Promise<Response>
 const { protocol, connection } = vi.hoisted(() => ({
@@ -18,6 +18,7 @@ vi.mock('electron', () => ({
 vi.mock('../services/db/connection.js', () => ({ getDb: () => connection.db }))
 
 const { AssetRepo } = await import('../services/db/repositories/asset.repo.js')
+const { listNativeRecordings } = await import('../services/native-recordings.js')
 const { handleAssetProtocol } = await import('./asset-protocol.js')
 handleAssetProtocol()
 
@@ -78,4 +79,22 @@ it('does not serve a file that was replaced by something that is not audio', asy
   connection.db.prepare('UPDATE assets SET file_path = ? WHERE id = ?').run(join(dir, 'secret.txt'), id)
   writeFileSync(join(dir, 'secret.txt'), 'secret')
   expect((await get(`tenebris-asset://asset/${id}`)).status).toBe(404)
+})
+
+it('serves the recordings of the app that this copy has, and only for a slot', async () => {
+  const url = nativeRecordingUrl('mythos.level2_drone')
+  expect((await get(url)).status).toBe(404)
+  const folder = join(dir, 'resources/audio/native')
+  mkdirSync(folder, { recursive: true })
+  for (const name of ['mythos.level2_drone', 'madness.mania_pulse', 'other']) writeFileSync(join(folder, `${name}.ogg`), 'drone')
+  const response = await get(url)
+  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'audio/ogg', 'drone'])
+  // The last two are not recordings of the app, although there is a file
+  for (const path of ['other', '../native/mythos.level2_drone', 'mythos.level2_drone.ogg', 'mythos.level3_heartbeat', 'madness.mania_pulse']) {
+    expect((await get(`tenebris-asset://native/${path}`)).status, path).toBe(404)
+  }
+  expect(listNativeRecordings()).toEqual(['mythos.level2_drone'])
+  vi.stubEnv('TENEBRISONA_NATIVE_SOUNDS', join(dir, 'none'))
+  expect(listNativeRecordings()).toEqual([])
+  vi.unstubAllEnvs()
 })

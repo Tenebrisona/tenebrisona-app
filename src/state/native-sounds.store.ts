@@ -13,6 +13,8 @@ interface NativeSoundsState {
   configs: NativeSoundConfig[]
   /** Until it is ready, every slot has its default. */
   status: 'loading' | 'ready' | 'error'
+  /** The slots whose sound of the app is a recording. */
+  recordings: readonly NativeSoundId[]
   load: () => Promise<void>
   /** Heard at once. If it cannot be saved, goes back to what is saved, and rejects. */
   update: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
@@ -48,10 +50,20 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
   return {
     configs: NATIVE_SOUND_IDS.map(defaultNativeSound),
     status: 'loading',
+    recordings: [],
 
     load: async () => {
       try {
-        set({ configs: await window.api.getNativeSounds(), status: 'ready' })
+        const [configs, recordings] = await Promise.all([
+          window.api.getNativeSounds(),
+          // Without them there is still the synthesizer
+          window.api.getNativeRecordings().catch((error: unknown) => {
+            console.error('Could not list the recordings of the app', error)
+            return []
+          })
+        ])
+        NativeSounds.setRecordings(recordings)
+        set({ configs, recordings, status: 'ready' })
       } catch (error) {
         console.error('Could not load the native sounds', error)
         set({ status: 'error' })
@@ -91,7 +103,7 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
   }
 })
 
-/** A sound removed from the library gives its slots back to the synthesizer, as in the database. */
+/** A sound removed from the library gives its slots back to the app, as in the database. */
 function withoutRemoved(configs: NativeSoundConfig[], assets: readonly Asset[]): NativeSoundConfig[] {
   const ids = new Set(assets.map(({ id }) => id))
   const isRemoved = ({ custom_asset_id }: NativeSoundConfig) => custom_asset_id !== null && !ids.has(custom_asset_id)

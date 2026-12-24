@@ -33,19 +33,19 @@ const whispers = (param: SynthOptions['param']) => ({ mouths: param('mouths'), m
 /** The slots that are a sound of their own. The scratched record is an effect on the music: see RecordSkips. */
 export type SoundSlotId = Exclude<NativeSoundId, 'sanity.vinyl_glitch'>
 
-/** The heart and the machine strike together over the drone: with this, their sum stays under the limiter. */
-const ENCOUNTER = 0.55
+/** The heart over the drone: with this, their sum stays under the limiter. */
+const ENCOUNTER = 0.75
 /** Brings the blow of a failed roll to the top of the tension. */
 const BLOW = 0.6
 /** A little drive gives the strokes a body that small speakers play too, and the panting is heard from the first breath. */
 const SUSPENSE = { drive: 0.2, level: 0.82, breath: true, breathLevel: 2 }
 
-/** What each slot plays without a file. */
+/** What each slot plays without a file nor a recording. */
 export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
   'mythos.level1_bed': startRoomTone,
   'mythos.level2_drone': (ctx, to, { param }) => startDrone(ctx, to, { pitch: param('pitch_hz') }),
+  'mythos.level3_ambience': (ctx, to, { param }) => startDrone(ctx, to, { pitch: param('pitch_hz') }),
   'mythos.level3_heartbeat': (ctx, to, { param }) => startHeartbeat(ctx, to, { bpm: param('bpm'), drive: param('drive'), level: ENCOUNTER }),
-  'mythos.level3_industrial': (ctx, to, { param }) => startIndustrialPulse(ctx, to, { bpm: param('bpm'), level: ENCOUNTER }),
   'mythos.vacuum_hum': (ctx, to, { param }) => startResidualHum(ctx, to, { pitch: param('pitch_hz') }),
   'sanity.whispers_mid': (ctx, to, { param }) => startWhispers(ctx, to, { sparse: true, ...whispers(param) }),
   'sanity.whispers_panic': (ctx, to, { param }) => startWhispers(ctx, to, { sharp: true, ...whispers(param) }),

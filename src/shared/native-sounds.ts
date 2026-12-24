@@ -2,12 +2,12 @@ import { t } from './i18n/index.js'
 import { AUDIO_MIME_TYPES } from './local-audio.js'
 import { isValidTrim, MAX_TRIM_MS } from './trim.js'
 
-/** Every sound that the app makes by itself. A file of the Keeper can take the place of each one. */
+/** Every sound that comes with the app. A file of the Keeper can take the place of each one. */
 export const NATIVE_SOUND_IDS = [
   'mythos.level1_bed',
   'mythos.level2_drone',
+  'mythos.level3_ambience',
   'mythos.level3_heartbeat',
-  'mythos.level3_industrial',
   'mythos.vacuum_hum',
   'sanity.whispers_mid',
   'sanity.whispers_panic',
@@ -54,6 +54,8 @@ export interface NativeSoundParam {
   unit: 's' | 'bpm' | 'Hz' | 'st' | ''
   /** The slot obeys it with a file too. The others only change the synthesizer. */
   worksWithFile?: true
+  /** The same for the recording that comes with the app. What works with a file works with it too. */
+  worksWithRecording?: true
 }
 
 /** What the main process needs to check a configuration. The rest is in src/audio/native-sound-slots.ts. */
@@ -95,13 +97,13 @@ export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules
   // Level 1 was always silent, so its sound only plays after the Keeper turns it on
   'mythos.level1_bed': { ...loop([echo]), enabled: false },
   'mythos.level2_drone': loop([hertz('droneHz', 25, 80, 38), echo]),
+  'mythos.level3_ambience': loop([hertz('droneHz', 25, 80, 38), echo]),
   'mythos.level3_heartbeat': loop([bpm(84), drive(0), echo]),
-  'mythos.level3_industrial': loop([bpm(84), echo]),
   'mythos.vacuum_hum': loop([hertz('humHz', 40, 120, 60)]),
   'sanity.whispers_mid': loop(whispers(1, 4.5, 30, 12)),
   'sanity.whispers_panic': loop(whispers(2, 0.2, 10, 0.9)),
   'sanity.vinyl_glitch': once([
-    { id: 'skip_seconds', labelKey: 'skipLength', min: 0.05, max: 0.3, step: 0.01, default: 0.11, unit: 's' },
+    { id: 'skip_seconds', labelKey: 'skipLength', min: 0.05, max: 0.3, step: 0.01, default: 0.11, unit: 's', worksWithRecording: true },
     { id: 'max_pause_seconds', labelKey: 'skipPause', min: 2, max: 30, step: 0.5, default: 6, unit: 's', worksWithFile: true }
   ]),
   'madness.paranoia_steps': loop([
@@ -144,7 +146,10 @@ export const NATIVE_SOUND_RULES: Readonly<Record<NativeSoundId, NativeSoundRules
 /** The configuration in use, with the defaults already filled in. */
 export interface NativeSoundConfig {
   slot_id: NativeSoundId
-  /** Only 'custom' while its file is in the library: a removed one gives the slot back to the synthesizer. */
+  /**
+   * 'synthetic' is the sound of the app: its recording or, in a copy without it, the synthesizer.
+   * Only 'custom' while its file is in the library: a removed one gives the slot back to the app.
+   */
   mode: NativeSoundMode
   /** Kept in 'synthetic' too, so that the Keeper can compare the two. */
   custom_asset_id: number | null
