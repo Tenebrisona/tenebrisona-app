@@ -68,8 +68,6 @@ export const editor = {
   coverUnavailable: 'A busca não respondeu. Confira a internet e tente de novo, ou envie uma imagem do computador.',
   coverFailed: 'Não foi possível trocar a imagem. Tente de novo.',
   coverRemoved: 'Imagem removida.',
-  coverSaved: 'Imagem salva.',
-  coverHint: 'A imagem é salva na hora, sem precisar de “Salvar”.',
   sound: 'Som',
   soundOriginal: 'Original',
   soundCustom: 'Personalizado',

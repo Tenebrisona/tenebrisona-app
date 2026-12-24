@@ -1,6 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { AssetPreview } from '../../audio/AssetPreview'
 import type { PreviewFile } from '../../audio/AssetPreview'
@@ -11,27 +10,41 @@ import { formatNumber, t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { assetUrl } from '../../shared/local-audio'
 import { listTags } from '../../shared/tags'
-import { isTrimmed } from '../../shared/trim'
 import type { AssetSound } from '../../shared/asset-sound'
 import type { Asset, AssetType } from '../../shared/types/investigation.types'
-import type { AssetUpdate } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
-import CutTrack from './CutTrack'
 import CoverEditor from './CoverEditor'
+import CutSection from './CutSection'
+import type { TimeField } from './CutSection'
+import EditorIdentity from './EditorIdentity'
+import GrimoireCard from './GrimoireCard'
 import HarmonyEditor from './HarmonyEditor'
 import SoundShaping from './SoundShaping'
 import TagEditor from './TagEditor'
+import VolumeLevel from './VolumeLevel'
+import type { Measured } from './VolumeLevel'
 import { useAnalysisStore } from './analysis.store'
-import { addTags, changedSound, formatTime, moveHandle, parseBpm, parseTime, soundOf, toCut, toTrim } from './editor'
+import { buildUpdate, cardOf, clampIntro, keptIntro } from './card-draft'
+import type { CardDraft } from './card-draft'
+import { addTags, moveHandle, parseBpm, parseTime, soundOf, toCut, toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
 import { ASSET_TYPES, isEffect, typeLabel } from './sounds'
-
-/** How much is played before the end, to check the loop seam or the ending. */
-const TAIL_MS = 2000
+import { useAssetCollections } from './useAssetCollections'
+import { useCoverEdit } from './useCoverEdit'
+import './grimoire-card.css'
 
 type FileState = PreviewFile | 'unreadable'
 
-const percentage = (progress: number) => `${Math.floor(progress * 100)}%`
+/** Brings what already sounds up to what was saved. */
+function applyToPlayer(asset: Asset, change: ReturnType<typeof buildUpdate>): void {
+  const next: Asset = { ...asset, ...change }
+  // Loops and one-shots have different controls and buses
+  if (next.type !== asset.type) return AssetPlayer.forget(asset.id)
+  const restarts = ['start_ms', 'intro_end_ms', 'linked_voice_preset_id'] as const
+  if (restarts.some((key) => key in change)) AssetPlayer.applyTrim(next)
+  else if (Object.keys(soundOf(asset)).some((key) => key in change)) AssetPlayer.applySound(next)
+  if (change.volume !== undefined) AssetPlayer.setVolume(asset.id, change.volume)
+}
 
 type AssetEditorModalProps = {
   asset: Asset
@@ -46,8 +59,17 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   /** Null until the user changes the cut. */
   const [edited, setEdited] = useState<Cut | null>(null)
   /** What is being typed in the time fields; kept while it is not a valid time. */
-  const [typed, setTyped] = useState<Partial<Record<CutSide, string>>>({})
-  const [badTime, setBadTime] = useState(false)
+  const [typed, setTyped] = useState<Partial<Record<TimeField, string>>>({})
+  const [timeError, setTimeError] = useState<'time' | 'intro' | null>(null)
+  const [card, setCard] = useState<CardDraft>(() => cardOf(asset))
+  const [isTitleMissing, setIsTitleMissing] = useState(false)
+  /** As chosen; it only counts while the cut has room for it. */
+  const [intro, setIntro] = useState(asset.intro_end_ms)
+  const [measured, setMeasured] = useState<Measured | null>(null)
+  const [isCoverChanged, setIsCoverChanged] = useState(false)
+  const [isCoverBusy, setIsCoverBusy] = useState(false)
+  const collections = useAssetCollections(asset.id)
+  const keepCover = useCoverEdit(asset.id)
   const [tags, setTags] = useState(asset.tags)
   const [tagText, setTagText] = useState('')
   const [tagError, setTagError] = useState<string | null>(null)
@@ -66,7 +88,6 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const [isLeaving, setIsLeaving] = useState(false)
   /** Tells a late `play` that it was stopped or replaced. */
   const playRequest = useRef(0)
-  const playButton = useRef<HTMLButtonElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const id = useId()
 
@@ -76,15 +97,14 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   const isTooLong = changesKind && !loops && read !== null && read.duration > MAX_DECODED_SECONDS
   const duration = read ? Math.round(read.duration * 1000) : 0
   const cut = read ? (edited ?? toCut(asset, duration)) : null
-  const isDrawing = read !== null && read.peaks !== null && read.progress < 1
   const trim = edited ? toTrim(edited, duration) : { start_ms: asset.start_ms, end_ms: asset.end_ms }
   const known = listTags(assets)
-  const cutChanged = trim.start_ms !== asset.start_ms || trim.end_ms !== asset.end_ms
-  const soundChange = changedSound(asset, sound)
-  const soundChanged = Object.keys(soundChange).length > 0
+  const keptEnd = keptIntro(trim, intro)
+  const levelled = measured && measured.start_ms === trim.start_ms && measured.end_ms === trim.end_ms ? measured : null
+  const current = { card, trim, sound, type, tags, key: musicalKey, intro: keptEnd, levelled }
   const isDirty =
-    cutChanged || soundChanged || Object.keys(typed).length > 0 || type !== asset.type || tagText.trim() !== '' ||
-    JSON.stringify(tags) !== JSON.stringify(asset.tags) || bpmText !== savedBpm || musicalKey !== asset.key
+    Object.keys(buildUpdate(asset, { ...current, bpm: asset.bpm })).length > 0 || Object.keys(typed).length > 0 || tagText.trim() !== '' ||
+    bpmText !== savedBpm || isCoverChanged || collections.isDirty
 
   useEffect(() => {
     let cancelled = false
@@ -127,11 +147,21 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     setPosition(null)
   }
 
-  const draftWith = (nextSound: AssetSound): Asset => ({ ...asset, ...trim, ...nextSound, type: isTooLong ? asset.type : type })
+  /** The sound as it would be saved, to be heard and measured. */
+  const draftWith = (change: Partial<Asset> = {}): Asset => ({
+    ...asset, ...trim, ...sound, type: isTooLong ? asset.type : type, intro_end_ms: keptEnd,
+    linked_voice_preset_id: card.linked_voice_preset_id, volume: levelled?.volume ?? asset.volume, ...change
+  })
 
   const changeSound = (next: AssetSound) => {
     setSound(next)
     AssetPreview.update(draftWith(next))
+  }
+
+  const changeCard = (change: Partial<CardDraft>) => {
+    setCard({ ...card, ...change })
+    if (change.title !== undefined) setIsTitleMissing(false)
+    if (change.linked_voice_preset_id !== undefined) AssetPreview.update(draftWith({ linked_voice_preset_id: change.linked_voice_preset_id }))
   }
 
   const play = async (from?: number) => {
@@ -139,7 +169,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     setPlayFailed(false)
     setPlaying(false)
     try {
-      await AssetPreview.play(draftWith(sound), from === undefined ? undefined : from / 1000)
+      await AssetPreview.play(draftWith(), from === undefined ? undefined : from / 1000)
       if (request === playRequest.current) setPlaying(true)
     } catch (cause) {
       if (request !== playRequest.current) return
@@ -150,20 +180,34 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
 
   const togglePlay = () => (playing ? stop() : void play())
 
-  const changeCut = (next: Cut) => {
+  const clearTyped = () => {
     setTyped({})
-    setBadTime(false)
+    setTimeError(null)
+  }
+
+  const changeCut = (next: Cut) => {
+    clearTyped()
     if (cut && next.start === cut.start && next.end === cut.end) return
     stop()
     setEdited(next)
   }
 
-  const commitTime = (side: CutSide) => {
-    const text = typed[side]
+  const changeIntro = (ms: number | null) => {
+    clearTyped()
+    setIntro(ms)
+    AssetPreview.update(draftWith({ intro_end_ms: ms }))
+  }
+
+  const commitTime = (field: TimeField) => {
+    const text = typed[field]
     if (text === undefined || !cut) return
+    if (field === 'intro' && text.trim() === '') return changeIntro(null)
     const value = parseTime(text)
-    if (value === null) setBadTime(true)
-    else changeCut(moveHandle(cut, side, value, duration))
+    if (value === null) setTimeError('time')
+    else if (field !== 'intro') changeCut(moveHandle(cut, field, value, duration))
+    // Not moved to fit: the Keeper typed a time, and another one would be a guess
+    else if (value !== clampIntro(cut, value)) setTimeError('intro')
+    else changeIntro(value)
   }
 
   const setHere = (side: CutSide) => {
@@ -171,7 +215,6 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
     if (seconds === null || !cut) return
     changeCut(moveHandle(cut, side, seconds * 1000, duration))
     stop()
-    playButton.current?.focus() // this button is about to be disabled
   }
 
   const addTag = (text: string) => {
@@ -188,13 +231,18 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (saving || isTooLong) return
+    if (saving || isCoverBusy || isTooLong) return
     if (Object.keys(typed).length > 0) {
-      setBadTime(true)
+      setTimeError(typed.intro === undefined ? 'time' : 'intro')
       return
     }
-    // Text still in the field counts, unless the field is out of sight
-    const added = loops ? { tags } : addTags(tags, tagText, known)
+    if (card.title.trim() === '') {
+      setIsTitleMissing(true)
+      document.getElementById(`${id}-title`)?.focus()
+      return
+    }
+    // Text still in the field counts
+    const added = addTags(tags, tagText, known)
     if ('error' in added) {
       setTagError(added.error)
       return
@@ -207,18 +255,13 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       return
     }
 
-    const harmonyChanged = bpm !== asset.bpm || musicalKey !== asset.key
-    const typeChanged = type !== asset.type
-    const tagsChanged = JSON.stringify(added.tags) !== JSON.stringify(asset.tags)
-    if (!cutChanged && !soundChanged && !tagsChanged && !harmonyChanged && !typeChanged) {
+    const change = buildUpdate(asset, { ...current, tags: added.tags, bpm })
+    const hasChange = Object.keys(change).length > 0
+    if (!hasChange && !collections.isDirty) {
+      await keepCover()
       onClose()
       return
     }
-    const change: AssetUpdate = cutChanged ? { ...soundChange, ...trim } : { ...soundChange }
-    if (tagsChanged) change.tags = added.tags
-    if (bpm !== asset.bpm) change.bpm = bpm
-    if (musicalKey !== asset.key) change.key = musicalKey
-    if (typeChanged) change.type = type
 
     stop()
     setSaveError(null)
@@ -238,14 +281,15 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
       }
     }
     // What the Keeper writes wins over an analysis that is still running
-    if (harmonyChanged) useAnalysisStore.getState().cancel(asset.id)
+    if (change.bpm !== undefined || change.key !== undefined) useAnalysisStore.getState().cancel(asset.id)
     try {
-      await window.api.updateAsset(asset.id, change)
-      updateAsset(asset.id, change)
-      // Loops and one-shots have different controls and buses
-      if (typeChanged) AssetPlayer.forget(asset.id)
-      else if (cutChanged) AssetPlayer.applyTrim({ ...asset, ...sound, ...trim, tags: added.tags })
-      else if (soundChanged) AssetPlayer.applySound({ ...asset, ...sound, tags: added.tags })
+      if (hasChange) {
+        await window.api.updateAsset(asset.id, change)
+        updateAsset(asset.id, change)
+        applyToPlayer(asset, change)
+      }
+      await collections.save()
+      await keepCover()
       onClose()
     } catch (cause) {
       console.error('[Library]', cause)
@@ -255,99 +299,51 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
   }
 
   const close = () => {
-    if (saving) return
+    if (saving || isCoverBusy) return
     // The browser closes the dialog on a second Esc no matter what, so that one means yes
     if (isDirty && !isLeaving) setIsLeaving(true)
     else onClose()
   }
 
-  const timeField = (side: CutSide, label: string, current: Cut) => (
-    <div className="field">
-      <label htmlFor={`${id}-${side}`}>{label}</label>
-      <input
-        id={`${id}-${side}`}
-        type="text"
-        value={typed[side] ?? formatTime(current[side])}
-        autoComplete="off"
-        aria-invalid={badTime && typed[side] !== undefined}
-        aria-describedby={badTime ? `${id}-time-error` : undefined}
-        onChange={(e) => {
-          setTyped({ ...typed, [side]: e.target.value })
-          setBadTime(false)
-        }}
-        onBlur={() => commitTime(side)}
-        onKeyDown={(e) => {
-          if (e.key !== 'Enter') return
-          e.preventDefault()
-          commitTime(side)
-        }}
-      />
-    </div>
-  )
-
   return (
     <Modal title={t('editor.title', { title: asset.title })} onClose={close}>
       <form className="library-editor" onSubmit={(e) => void submit(e)} noValidate>
-        <section className="library-cut" aria-label={t('editor.cut')}>
-          {file !== 'unreadable' && !read && (
-            <div className="hint library-loading">
-              <p role="status">{t('editor.reading')}</p>
-              {file.progress > 0 && <p aria-hidden="true">{percentage(file.progress)}</p>}
-            </div>
-          )}
-          {file === 'unreadable' && (
-            <p className="message is-error" role="alert">
-              {t('editor.unreadable')}
-            </p>
-          )}
-          {read && cut && (
-            <>
-              <CutTrack
-                peaks={read.peaks ?? null}
-                duration={duration}
-                cut={cut}
-                position={position}
-                onChange={changeCut}
-                onListenFrom={(ms) => void play(ms)}
-              />
-              <div className="library-times">
-                {timeField('start', t('editor.start'), cut)}
-                {timeField('end', t('editor.end'), cut)}
-                <p className="hint">{t('editor.fileLength', { time: formatTime(duration) })}</p>
-                {isDrawing && <p className="hint library-drawing">{t('editor.drawing', { percent: percentage(read.progress) })}</p>}
-              </div>
-              {badTime && (
-                <p id={`${id}-time-error`} className="library-field-error" role="alert">
-                  {t('editor.badTime')}
-                </p>
-              )}
-              <div className="library-transport">
-                <button ref={playButton} type="button" onClick={togglePlay}>
-                  {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-                  {playing ? t('editor.stop') : t('editor.listen')}
-                </button>
-                <button type="button" onClick={() => void play(Math.max(cut.start, cut.end - TAIL_MS))}>
-                  {loops ? t('editor.listenSeam') : t('editor.listenEnd')}
-                </button>
-                <button type="button" disabled={!playing} onClick={() => setHere('start')}>{t('editor.startHere')}</button>
-                <button type="button" disabled={!playing} onClick={() => setHere('end')}>{t('editor.endHere')}</button>
-                <button
-                  type="button"
-                  disabled={!isTrimmed(trim)}
-                  onClick={() => {
-                    changeCut({ start: 0, end: duration })
-                    playButton.current?.focus()
-                  }}
-                >
-                  {t('editor.wholeAudio')}
-                </button>
-              </div>
-              {playFailed && <p className="message is-error" role="alert">{t('editor.playFailed')}</p>}
-            </>
-          )}
-          <p className="hint">{t('editor.originalHint')}</p>
-        </section>
-
+        <EditorIdentity
+          card={card}
+          originalName={asset.original_filename}
+          isTitleMissing={isTitleMissing}
+          titleId={`${id}-title`}
+          onChange={changeCard}
+        />
+        <CutSection
+          read={read}
+          isUnreadable={file === 'unreadable'}
+          progress={file === 'unreadable' ? 0 : file.progress}
+          duration={duration}
+          cut={cut}
+          intro={keptEnd}
+          isIntroLost={intro !== null && keptEnd === null}
+          loops={loops}
+          playing={playing}
+          playFailed={playFailed}
+          position={position}
+          typed={typed}
+          error={timeError}
+          onType={(field, text) => {
+            setTyped({ ...typed, [field]: text })
+            setTimeError(null)
+          }}
+          onCommit={commitTime}
+          onCut={changeCut}
+          onIntro={changeIntro}
+          onPlay={(from) => void play(from)}
+          onStop={stop}
+          onHere={setHere}
+          heard={() => {
+            const seconds = AssetPreview.position()
+            return seconds === null ? null : seconds * 1000
+          }}
+        />
         <div className="library-details">
           <div className="field">
             <label htmlFor={`${id}-type`}>{t('editor.type')}</label>
@@ -377,7 +373,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
             />
           )}
 
-          {!loops && (
+          <div className={`editor-tags${loops ? ' is-wide' : ''}`}>
             <TagEditor
               tags={tags}
               known={known}
@@ -393,10 +389,10 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
                 setTagError(null)
               }}
             />
-          )}
+          </div>
         </div>
 
-        <CoverEditor asset={asset} />
+        <CoverEditor asset={asset} onChanged={() => setIsCoverChanged(true)} onBusy={setIsCoverBusy} />
         <SoundShaping
           sound={sound}
           isEffect={!loops}
@@ -404,6 +400,11 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
           onListen={read ? togglePlay : null}
           onChange={changeSound}
         />
+        {read && <VolumeLevel draft={draftWith()} savedVolume={asset.volume} measured={measured} onMeasured={(next) => {
+          setMeasured(next)
+          AssetPreview.update(draftWith({ volume: next.volume }))
+        }} />}
+        <GrimoireCard assetId={asset.id} type={type} card={card} credit={asset.credit} collections={collections} onChange={changeCard} />
 
         <div className="library-footer">
           {changesKind && !isLeaving && (
@@ -433,8 +434,8 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
             </div>
           ) : (
             <div key="editing" className="actions">
-              <button ref={cancelButton} type="button" data-ui-sound="small" onClick={close} disabled={saving}>{t('common.cancel')}</button>
-              <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving || isTooLong}>{t('editor.save')}</button>
+              <button ref={cancelButton} type="button" data-ui-sound="small" onClick={close} disabled={saving || isCoverBusy}>{t('common.cancel')}</button>
+              <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving || isCoverBusy || isTooLong}>{t('editor.save')}</button>
             </div>
           )}
         </div>
