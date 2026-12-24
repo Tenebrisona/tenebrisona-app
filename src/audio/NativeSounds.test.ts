@@ -45,11 +45,7 @@ async function change(id: NativeSoundId, { dsp_params, ...data }: NativeSoundUpd
 }
 function addFile(id: number, duration: number, data: Partial<Asset> = {}): void {
   library.files.set(id, { duration })
-  assets = [...assets, {
-  ...NEW_ASSET,
-    id, type: 'sfx', title: `File ${id}`, file_path: `${id}.wav`, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null,
-    bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, ...data
-  }]
+  assets = [...assets, { ...NEW_ASSET, id, type: 'sfx', title: `File ${id}`, file_path: `${id}.wav`, ...data }]
 }
 const useFile = (slot: NativeSoundId, id: number) => change(slot, { mode: 'custom', custom_asset_id: id, enabled: true })
 
@@ -247,14 +243,14 @@ it('keeps the loop of a file that is too long only for a sound that plays once',
 })
 
 describe('the quiet slots', () => {
-  const loud = (id: number, peak: number) => {
+  const loud = (id: number, peak: number, data: Partial<Asset> = {}) => {
     const decode = Reflect.get(audio.ctx, 'decodeAudioData') as (duration: number) => Promise<{ getChannelData: (i: number) => Float32Array }>
     Reflect.set(audio.ctx, 'decodeAudioData', async (duration: number) => {
       const buffer = await decode(duration)
       buffer.getChannelData(0).fill(peak)
       return buffer
     })
-    addFile(id, 20)
+    addFile(id, 20, data)
   }
 
   it.each(['madness.sensory_tinnitus', 'mythos.vacuum_hum'] as const)('%s never passes its limit with a loud file', async (id) => {
@@ -271,6 +267,12 @@ describe('the quiet slots', () => {
     expect(limit).toBeCloseTo(peak! * maxVolume)
     if (id === 'madness.sensory_tinnitus') expect(limit).toBeLessThanOrEqual(0.12 + 1e-9)
     sound.stop()
+  })
+
+  it('leaves room for what the radio filter lifts', async () => {
+    loud(1, 1, { filter_type: 'bandpass' })
+    await useFile('madness.sensory_tinnitus', 1)
+    expect(native.clipOf('madness.sensory_tinnitus')!.gain).toBeCloseTo(slotOf('madness.sensory_tinnitus').peak! / 2)
   })
 
   it('also holds the synthesizer of the tinnitus under 0.12', async () => {
@@ -428,5 +430,44 @@ describe('preview', () => {
     expect(preview.getPlaying()).toBeNull()
     audio.advance(1)
     expect(audio.playingOn('sfxBus')).toEqual([])
+  })
+})
+
+describe('what the editor does to a file', () => {
+  const shape = async (data: Partial<Asset>) => {
+    assets = assets.map((asset) => ({ ...asset, ...data }))
+    send()
+    await settle()
+  }
+
+  it('is heard in the slot, and changes the sound that is playing', async () => {
+    addFile(1, 20, { pitch_semitones: 12 })
+    await useFile('mythos.level2_drone', 1)
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(3)
+    expect(files('sfxBus').map(({ playbackRate }) => playbackRate.value)).toEqual([2])
+    await shape({ pitch_semitones: -12, volume_jitter_db: 12, pitch_jitter_cents: 300 })
+    audio.advance(1)
+    // A loop is not a shot: nothing is drawn
+    expect(files('sfxBus').map(({ playbackRate }) => playbackRate.value)).toEqual([0.5])
+    // The same file again is not another sound
+    const [playing] = files('sfxBus')
+    await shape({ title: 'Other' })
+    audio.advance(1)
+    expect(files('sfxBus')).toEqual([playing])
+  })
+
+  it('fades a sound that plays once by its real length', async () => {
+    addFile(1, 20, { pitch_semitones: 12, fade_out_ms: 4000 })
+    await useFile('push.success_chord', 1)
+    session.enter({ ...CALM, isPushing: true })
+    session.apply({ ...CALM, lastPush: 'success' })
+    audio.advance(5)
+    const [file] = files('madnessBus')
+    const before = levelBetween(file, audio.bus.madnessBus)
+    audio.advance(3)
+    expect(levelBetween(file, audio.bus.madnessBus)).toBeCloseTo(before / 2)
+    audio.advance(2.1)
+    expect(audio.playingOn('madnessBus')).toEqual([])
   })
 })

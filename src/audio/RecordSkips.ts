@@ -2,7 +2,8 @@ import { AudioEngine } from './AudioEngine'
 import { NativeSounds } from './NativeSounds'
 import { slotOf } from './native-sound-slots'
 import { rampTo } from './ramp'
-import { between, playClip, startLookAhead } from './sounds'
+import { playShapedClip } from './shaped-clip'
+import { between, startLookAhead } from './sounds'
 import type { LookAhead, SoundHandle } from './sounds'
 
 const SLOT = 'sanity.vinyl_glitch'
@@ -103,12 +104,13 @@ export class RecordSkips {
   /** Plays the file of the Keeper. Null when the slot has none. */
   private scratch(time: number): number | null {
     const file = NativeSounds.clipOf(SLOT)
-    if (!file) return null
-    flip(this.dry, 1, 0, time, Math.min(file.clip.duration, MAX_HOLE_SECONDS))
+    const sound = NativeSounds.fileOf(SLOT)
+    if (!file || !sound) return null
     const level = new GainNode(AudioEngine.ctx, { gain: this.volume * file.gain })
     level.connect(this.output)
-    const scratch = playClip(AudioEngine.ctx, level, {
+    const scratch = playShapedClip(level, {
       clip: file.clip,
+      sound,
       loop: false,
       at: time,
       onEnded: () => {
@@ -116,8 +118,9 @@ export class RecordSkips {
         this.scratches.delete(scratch)
       }
     })
+    flip(this.dry, 1, 0, time, Math.min(scratch.seconds, MAX_HOLE_SECONDS))
     this.scratches.add(scratch)
-    return file.clip.duration
+    return scratch.seconds
   }
 }
 
