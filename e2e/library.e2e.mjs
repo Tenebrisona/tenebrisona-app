@@ -506,18 +506,20 @@ test('a sound just imported is brought into view and takes the focus', async () 
 })
 
 test('a file found again from its row, far down, keeps the focus there', async () => {
-  const sound = 1500
+  const sound = 1550
   renameSync(file(sound), path('outro.wav'))
   await app.click('Menu principal')
   await app.click('Liber Azathoth')
   await app.waitForText('1 som com arquivo não encontrado')
   await app.fill('input[type=search]', 'som 15')
   await app.waitForText(`de ${COUNT} sons`)
+  await settle()
   writeFileSync(choices, JSON.stringify([path('outro.wav')]))
-  // Far down among the 100 and tantos that match
+  // Far down: the titles with a word that starts with 15 come first, in order
   await waitFor(async () => {
     if ((await inView()).sounds.includes(sound)) return true
-    await run(() => (document.querySelector('.library-list').scrollTop += 300))
+    await run(() => (document.querySelector('.library-list').scrollTop += 150))
+    await settle()
     return false
   }, `the row of the sound ${sound}`)
   await app.click(`Localizar arquivo de ${title(sound)}`)
