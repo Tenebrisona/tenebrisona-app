@@ -39,8 +39,8 @@ export default function DeleteInvestigatorModal({ investigator, onConfirm, onDel
         )}
         {status === 'failed' && <p className="message is-error" role="alert">{t('investigations.deleteFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" data-ui-sound="small" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>
             {t('investigations.deleteForGood')}
           </button>
         </div>

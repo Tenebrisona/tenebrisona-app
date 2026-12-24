@@ -138,6 +138,7 @@ export default function LiberAzathoth() {
               type="button"
               role="tab"
               className="index-tab"
+              data-ui-sound="small"
               aria-selected={tab === id}
               aria-controls="liber-tabpanel"
               tabIndex={tab === id ? 0 : -1}

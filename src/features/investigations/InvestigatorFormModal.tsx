@@ -107,8 +107,8 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
         )}
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.text}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="is-primary" disabled={saving}>{t(investigator ? 'investigations.save' : 'investigations.addInvestigator')}</button>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving}>{t(investigator ? 'investigations.save' : 'investigations.addInvestigator')}</button>
         </div>
       </form>
     </Modal>

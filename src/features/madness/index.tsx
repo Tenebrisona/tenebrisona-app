@@ -92,9 +92,10 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
           </p>
           <p>{t('sanity.noUndo')}</p>
           <div className="actions">
-            <button type="button" onClick={() => setIsCuring(false)}>{t('common.cancel')}</button>
+            <button type="button" data-ui-sound="small" onClick={() => setIsCuring(false)}>{t('common.cancel')}</button>
             <button
               type="button"
+              data-ui-sound="small"
               className="is-primary"
               onClick={() => {
                 setIsCuring(false)

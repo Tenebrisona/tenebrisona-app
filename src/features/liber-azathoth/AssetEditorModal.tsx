@@ -420,6 +420,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               <p>{t('editor.discardQuestion')}</p>
               <button
                 type="button"
+                data-ui-sound="small"
                 autoFocus
                 onClick={() => {
                   setIsLeaving(false)
@@ -428,12 +429,12 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
               >
                 {t('editor.keepEditing')}
               </button>
-              <button type="button" className="is-danger" onClick={onClose}>{t('editor.discard')}</button>
+              <button type="button" data-ui-sound="small" className="is-danger" onClick={onClose}>{t('editor.discard')}</button>
             </div>
           ) : (
             <div key="editing" className="actions">
-              <button ref={cancelButton} type="button" onClick={close} disabled={saving}>{t('common.cancel')}</button>
-              <button type="submit" className="is-primary" disabled={saving || isTooLong}>{t('editor.save')}</button>
+              <button ref={cancelButton} type="button" data-ui-sound="small" onClick={close} disabled={saving}>{t('common.cancel')}</button>
+              <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving || isTooLong}>{t('editor.save')}</button>
             </div>
           )}
         </div>

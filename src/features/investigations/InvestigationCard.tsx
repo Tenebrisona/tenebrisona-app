@@ -87,7 +87,7 @@ export default function InvestigationCard({
         </button>
       </div>
 
-      <button type="button" className="inv-open" onClick={onOpen} aria-label={t('investigations.openNamed', { name: title })}>
+      <button type="button" className="inv-open" data-ui-sound="small" onClick={onOpen} aria-label={t('investigations.openNamed', { name: title })}>
         {t('investigations.open')}
         <PiCaretRightBold aria-hidden />
       </button>
