@@ -120,6 +120,44 @@ it('can switch between full and reduced while running, and cleans up', () => {
   expect(requests.size + listeners.size).toBe(0)
 })
 
+it('opens its eye for an option that is pointed, looks at it, and closes again', () => {
+  const scene = new Scene({ isQuick: true })
+  attach(scene)
+  play(4)
+  expect(scene.frame.lid).toBeLessThan(0.05)
+
+  // The option is in the bottom left corner, and the pointer never moved
+  scene.setMood('lantern')
+  scene.lookAt({ x: 0, y: 600 })
+  play(3)
+  const { frame } = scene
+  expect(frame.lid).toBeGreaterThan(0.6)
+  expect(frame.lid).toBeLessThan(1)
+  expect(frame.iris).toBeGreaterThan(0.7)
+  expect(frame.pupil, 'a slit').toBe(0)
+  expect(Math.abs(frame.gaze.x + 1)).toBeLessThan(0.1)
+  expect(Math.abs(frame.gaze.y - 1)).toBeLessThan(0.1)
+
+  scene.setMood('calm')
+  scene.lookAt(null)
+  play(4)
+  expect(frame.lid).toBeLessThan(0.05)
+  expect(Math.abs(frame.gaze.x)).toBeLessThan(0.1)
+})
+
+it('goes straight to the eclipse when skipped with the eye open', () => {
+  const scene = new Scene()
+  attach(scene)
+  play(3.6)
+  expect(scene.frame.iris).toBeGreaterThan(0.5)
+  scene.skipIntro()
+  const seen: number[] = []
+  scene.subscribe(({ iris }) => seen.push(iris))
+  seen.length = 0
+  play(0.5)
+  expect(Math.max(...seen)).toBeLessThan(0.05)
+})
+
 it('bends the space where the free background is clicked, and nowhere else', () => {
   const scene = new Scene({ isQuick: true })
   const { detach } = attach(scene)

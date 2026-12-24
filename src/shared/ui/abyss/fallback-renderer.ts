@@ -31,7 +31,7 @@ export function createFallbackRenderer(): BackgroundRenderer {
       canvas.width = width
       canvas.height = HEIGHT
     },
-    draw({ flow, palette, pointer, intro, iris, gaze, pulse }) {
+    draw({ flow, palette, pointer, intro, iris, lid, pupil, gaze, pulse }) {
       if (!context) return
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.globalAlpha = 1
@@ -54,7 +54,7 @@ export function createFallbackRenderer(): BackgroundRenderer {
         light(x, y, 0, cloud.radius, [[0, rgba(palette.haze, alpha)], [0.5, rgba(palette.deep, alpha)], [1, rgba(palette.deep, 0)]])
       }
 
-      const { radius } = ECLIPSE
+      const radius = ECLIPSE.radius * intro.loom
       const power = Math.min(1, intro.corona * palette.light * (0.8 + 0.4 * pulse))
       if (power > 0) {
         light(0, 0, radius * 0.9, radius * 2.3, [[0, rgba(palette.glow, 0.6 * power)], [0.3, rgba(palette.glow, 0.2 * power)], [1, rgba(palette.glow, 0)]])
@@ -73,21 +73,60 @@ export function createFallbackRenderer(): BackgroundRenderer {
       context.save()
       context.beginPath()
       context.arc(0, 0, radius, 0, Math.PI * 2)
-      context.fillStyle = `rgba(2, 4, 5, ${Math.max(power, intro.lid)})`
+      context.fillStyle = `rgba(2, 4, 5, ${Math.max(power, Math.min(1, intro.haze * 1.6))})`
       context.fill()
       context.clip()
-      if (iris > 0.01 && intro.lid > 0) {
-        context.beginPath()
-        context.ellipse(0, 0, radius, radius * intro.lid, 0, 0, Math.PI * 2)
-        context.clip()
-        context.globalAlpha = iris
+      if (iris > 0.01 && lid > 0) {
         const x = gaze.x * radius * 0.24
         const y = gaze.y * radius * 0.24
-        light(x, y, 0, radius, [[0, rgba(palette.rim, 0.9)], [0.45, rgba(palette.glow, 0.5)], [1, rgba(palette.deep, 0)]])
-        context.beginPath()
-        context.ellipse(x, y, radius * (1 - 0.88 * Math.min(1, iris / 0.85)), radius * 0.92, 0, 0, Math.PI * 2)
+        const top = -radius * lid * 1.33
+        const bottom = radius * lid * (0.96 + 0.37 * lid * lid)
+        const lids = (shift: number) => {
+          context.beginPath()
+          context.moveTo(-radius, shift)
+          context.bezierCurveTo(-radius * lid, top + shift, radius * lid, top + shift, radius, shift)
+        }
+        context.save()
+        lids(0)
+        context.bezierCurveTo(radius * lid, bottom, -radius * lid, bottom, -radius, 0)
+        context.clip()
+        context.globalAlpha = iris
+        light(x, y, 0, radius, [[0, rgba(palette.rim, 0.9)], [0.45, rgba(palette.glow, 0.5)], [0.85, rgba(palette.deep, 0.5)], [1, rgba(palette.deep, 0)]])
+
+        // The collarette, embers around the slit, and then the slit: two curves that meet in sharp points
+        const wide = radius * (0.17 + 1.9 * pupil ** 1.6)
+        const tall = radius * (0.8 + 1.4 * pupil * pupil)
+        const slit = (grow: number) => {
+          context.beginPath()
+          context.moveTo(x, y - tall)
+          context.quadraticCurveTo(x + (wide + grow) * 2, y, x, y + tall)
+          context.quadraticCurveTo(x - (wide + grow) * 2, y, x, y - tall)
+        }
+        context.fillStyle = rgba(palette.rim, 0.22 + 0.2 * pulse)
+        for (const grow of [0.14, 0.09, 0.045]) {
+          slit(radius * grow)
+          context.fill()
+        }
+        slit(0)
         context.fillStyle = '#020405'
         context.fill()
+
+        // Shadow of the upper lid, and the lamp on the wet cornea
+        context.strokeStyle = `rgba(2, 4, 5, ${0.3 - 0.24 * lid * lid})`
+        for (const width of [0.5, 0.3, 0.14]) {
+          lids(0)
+          context.lineWidth = radius * width
+          context.stroke()
+        }
+        light(gaze.x * radius * 0.07 - radius * 0.27, gaze.y * radius * 0.07 - radius * 0.3, 0, radius * 0.1, [[0, 'rgba(255, 255, 255, 0.75)'], [0.5, 'rgba(255, 255, 255, 0.4)'], [1, 'rgba(255, 255, 255, 0)']])
+        context.restore()
+
+        context.globalAlpha = iris * (1 - lid * lid)
+        lids(0)
+        context.strokeStyle = rgba(palette.rim, 0.5)
+        context.lineWidth = 0.003
+        context.stroke()
+        context.globalAlpha = 1
       }
       context.restore()
 

@@ -288,10 +288,17 @@ function App() {
   const isMainMenu = activeModule === null;
 
   // Nos módulos, a cor do fundo acompanha o que está aberto
-  const setHighlight = (id: string | null) => scene.setMood(moodOf(id ?? activeModule));
+  const setHighlight = (id: string | null) => {
+    scene.setMood(moodOf(id ?? activeModule));
+    // O olho encara a opção, também a escolhida pelo teclado, longe do cursor
+    const box = id === null ? null : document.getElementById(`console-${id}`)?.getBoundingClientRect();
+    scene.lookAt(box ? { x: box.x + box.width / 2, y: box.y + box.height / 3 } : null);
+  };
 
-  useEffect(() => {
+  // Antes do efeito que devolve o foco: a opção que o recebe acende a luz dela por cima desta
+  useLayoutEffect(() => {
     scene.setMood(moodOf(activeModule));
+    scene.lookAt(null);
   }, [scene, activeModule]);
 
   // Todo módulo cobre o fundo, então ele para e deixa a GPU livre
