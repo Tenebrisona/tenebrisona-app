@@ -53,10 +53,9 @@ export default function VolumeLevel({ draft, savedVolume, measured, onMeasured }
       {status === 'failed' && <p className="message is-error" role="alert">{t('editor.card.levelFailed')}</p>}
       {current && (
         <p className="hint" role="status">
-          {current.volume === savedVolume
-            ? t('editor.card.levelSame')
-            : t('editor.card.levelled', { from: percent(savedVolume), to: percent(current.volume) })}
-          {current.volume >= 1 && ` ${t('editor.card.levelQuiet')}`}
+          {current.volume !== savedVolume && `${t('editor.card.levelled', { from: percent(savedVolume), to: percent(current.volume) })} `}
+          {/* The volume only goes down: at the top, the sound is still quieter than the others */}
+          {current.volume >= 1 ? t('editor.card.levelQuiet') : current.volume === savedVolume && t('editor.card.levelSame')}
         </p>
       )}
       {measured && !current && <p className="hint" role="status">{t('editor.card.levelStale')}</p>}
