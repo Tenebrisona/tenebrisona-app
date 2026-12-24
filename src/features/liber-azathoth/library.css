@@ -160,11 +160,6 @@
   padding-inline: var(--space-3);
 }
 
-.library-tag-filter {
-  width: 9.5rem;
-  padding-inline: var(--space-3);
-}
-
 .library-matched {
   flex: 1;
   min-width: 0;
@@ -189,15 +184,8 @@
   display: none;
 }
 
-/* The same fixed columns in every row, so the eye goes straight down */
+/* The columns of a row are in rows.css */
 .library-list > li {
-  --facts: 5rem 8rem minmax(0, 11.5rem);
-
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 9.5rem auto;
-  align-items: center;
-  gap: 2px var(--space-3);
-  padding: var(--space-1) var(--space-2);
   border-bottom: 1px solid var(--line-soft);
 }
 
@@ -226,7 +214,6 @@
 
 .library-facts {
   display: grid;
-  grid-row: 2;
   grid-template-columns: var(--facts);
   align-items: center;
   gap: 0 var(--space-2);
@@ -251,13 +238,8 @@
   justify-content: flex-end;
 }
 
-.library-key {
-  grid-column: 3;
-}
-
 .library-wide-cell {
   flex-wrap: wrap;
-  grid-column: 2 / -1;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -299,11 +281,6 @@
   text-overflow: ellipsis;
 }
 
-.library-list .volume-slider,
-.library-row-actions {
-  grid-row: 1 / span 2;
-}
-
 .library-list .volume-slider {
   gap: var(--space-2);
 }
@@ -331,43 +308,13 @@
   color: var(--color-bone-dim);
 }
 
-@media (min-width: 60rem) {
-  .library-list > li {
-    /* In a wide window the names stop growing, so the facts stay beside them */
-    grid-template-columns: minmax(0, 40rem) var(--facts) minmax(10rem, 1fr) auto;
-  }
-
-  .library-facts {
-    grid-row: 1;
-    grid-column: 2 / span 3;
-    grid-template-columns: subgrid;
-    gap: 0 var(--space-3);
-  }
-
-  .library-title {
-    grid-area: 1 / 1;
-  }
-
-  .library-list .volume-slider {
-    grid-area: 1 / 5;
-    justify-self: end;
-    width: min(100%, 18rem);
-  }
-
-  .library-row-actions {
-    grid-area: 1 / 6;
-  }
-
+@media (min-width: 75rem) {
   .library-row-actions button {
     padding-inline: var(--space-2);
   }
 
   .library-row-actions span {
     display: inline;
-  }
-
-  .library-tag-filter {
-    width: 13rem;
   }
 }
 
@@ -399,25 +346,6 @@
   .library-body > .library-list {
     flex: none;
     overflow: visible;
-  }
-
-  .library-list > li {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
-
-  .library-title,
-  .library-facts {
-    grid-column: 1 / -1;
-  }
-
-  .library-facts {
-    grid-template-columns: repeat(3, auto);
-    justify-content: start;
-  }
-
-  .library-list .volume-slider,
-  .library-row-actions {
-    grid-row: 3;
   }
 }
 
