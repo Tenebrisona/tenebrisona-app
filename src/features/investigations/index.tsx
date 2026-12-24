@@ -261,19 +261,19 @@ export default function Investigations() {
               <div className="empty-state">
                 <h3>{t('investigations.nothingFound')}</h3>
                 <p>{t(filters.archived ? 'investigations.noneArchivedMatches' : 'investigations.noneActiveMatches')}</p>
-                <button type="button" onClick={clearFilters}>{t('investigations.clearFilters')}</button>
+                <button type="button" data-ui-sound="small" onClick={clearFilters}>{t('investigations.clearFilters')}</button>
               </div>
             ) : filters.archived ? (
               <div className="empty-state">
                 <h3>{t('investigations.noArchivedTitle')}</h3>
                 <p>{t('investigations.noArchived')}</p>
-                <button type="button" onClick={() => changeList({ archived: false })}>{t('investigations.seeActive')}</button>
+                <button type="button" data-ui-sound="small" onClick={() => changeList({ archived: false })}>{t('investigations.seeActive')}</button>
               </div>
             ) : (
               <div className="empty-state">
                 <h3>{t('investigations.noActiveTitle')}</h3>
                 <p>{t('investigations.noActive')}</p>
-                <button type="button" onClick={() => changeList({ archived: true })}>{t('investigations.seeArchived')}</button>
+                <button type="button" data-ui-sound="small" onClick={() => changeList({ archived: true })}>{t('investigations.seeArchived')}</button>
               </div>
             )}
           </section>
