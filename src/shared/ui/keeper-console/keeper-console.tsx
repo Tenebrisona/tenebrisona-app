@@ -1,5 +1,8 @@
 import { motion } from 'motion/react';
-import type { CSSProperties, FocusEvent, ReactNode } from 'react';
+import type { CSSProperties, FocusEvent, KeyboardEvent, ReactNode } from 'react';
+import { t } from '../../i18n';
+import { useLocale } from '../../i18n/use-locale';
+import KeyCap from './key-cap';
 import SoundWave from './sound-wave';
 import './keeper-console.css';
 
@@ -7,9 +10,16 @@ export type ConsoleItemData = {
   id: string;
   icon: ReactNode;
   /** Movimento do ícone quando a opção é apontada. */
-  iconEffect: 'lens' | 'clasp' | 'gear';
+  iconEffect: 'lens' | 'clasp' | 'gear' | 'door';
+  /** Material da tecla. */
+  tone: 'hero' | 'depths' | 'leather' | 'quit';
   label: string;
-  description: string;
+  /** Sem ela, a tecla é compacta. */
+  description?: string;
+  /** O que pede atenção lá dentro; mostra o selo "!". */
+  alert?: string | null;
+  /** Só no menu principal. */
+  isHomeOnly?: boolean;
   onClick: () => void;
 };
 
@@ -24,7 +34,19 @@ type KeeperConsoleProps = {
   onHighlight: (id: string | null) => void;
 };
 
+/** As setas percorrem as teclas em círculo; o Tab continua passando por todas. */
+function moveFocus(e: KeyboardEvent<HTMLElement>) {
+  const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  const keys = [...e.currentTarget.querySelectorAll('button')];
+  const at = keys.indexOf(document.activeElement as HTMLButtonElement);
+  if (at === -1) return;
+  e.preventDefault();
+  keys[(at + step + keys.length) % keys.length].focus();
+}
+
 export default function KeeperConsole({ items, activeId, isReduced, isSlack, onHighlight }: KeeperConsoleProps) {
+  useLocale();
   const isMain = activeId === null;
   const transition = isReduced
     ? { duration: 0 }
@@ -39,38 +61,40 @@ export default function KeeperConsole({ items, activeId, isReduced, isSlack, onH
       layout
       transition={transition}
       className={`console-panel ${isMain ? 'is-main' : 'is-dock'}`}
-      style={{ borderRadius: 6 }}
-      aria-label="Console do Guardião"
+      style={{ borderRadius: 8 }}
+      aria-label={t('home.console')}
+      onKeyDown={moveFocus}
     >
-      {items.map((item, index) => (
+      {items.filter(({ isHomeOnly }) => isMain || !isHomeOnly).map((item, index) => (
         <motion.button
           key={item.id}
           id={`console-${item.id}`}
           layout="position"
           transition={transition}
           type="button"
-          className="console-item"
+          className={`console-item key-button is-${item.tone} ${item.description ? '' : 'is-compact'}`}
+          data-ui-sound="key"
+          style={{ '--item-in': `var(--console-item-${Math.min(index, 2)}, 1)` } as CSSProperties}
           onClick={item.onClick}
           onPointerEnter={() => onHighlight(item.id)}
           onPointerLeave={() => onHighlight(null)}
           onFocus={(e) => handleFocus(e, item.id)}
           onBlur={() => onHighlight(null)}
-          aria-label={isMain ? undefined : item.label}
+          aria-label={isMain ? undefined : [item.label, item.alert].filter(Boolean).join('. ')}
           aria-current={item.id === activeId ? 'page' : undefined}
         >
-          <span
-            className="console-content"
-            style={{ '--item-in': `var(--console-item-${index}, 1)` } as CSSProperties}
-          >
+          <KeyCap>
             <span className={`console-icon is-${item.iconEffect}`} aria-hidden="true">{item.icon}</span>
             {isMain && (
               <span className="console-text">
-                <span className="console-label">{item.label}</span>
-                <span className="console-description">{item.description}</span>
+                <span className="console-label">{item.label}</span>{' '}
+                {item.description && <span className="console-description">{item.description}</span>}
               </span>
             )}
             <SoundWave isReduced={isReduced} isSlack={isSlack} />
-          </span>
+            {item.alert && <span className="console-seal" aria-hidden="true">!</span>}
+            {item.alert && isMain && <span className="visually-hidden"> {item.alert}</span>}
+          </KeyCap>
           {!isMain && <span className="console-tooltip" aria-hidden="true">{item.label}</span>}
         </motion.button>
       ))}
