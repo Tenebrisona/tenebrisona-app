@@ -9,7 +9,7 @@ import { StingerPools } from '../../audio/StingerPools'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { Asset } from '../../shared/types/investigation.types'
-import { useAudioStore } from '../../state/audio.store'
+import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import { usePsychologicalStore } from '../../state/psychological.store'
 import NativeSoundsPage from '../native-sounds'
@@ -71,7 +71,10 @@ export default function LiberAzathoth() {
   const { Page } = TABS.find(({ id }) => id === tab)!
   const isEffectsTab = tab === 'psychological' || tab === 'native'
 
+  const isLibrarySoundMissing = useAudioStore((s) => selectLibrary(s.assets).some(({ missing_flag }) => missing_flag === 1))
+
   const hasProblem: Partial<Record<TabId, boolean>> = {
+    library: isLibrarySoundMissing,
     psychological: stingerProblems.size > 0 || PSYCHOLOGICAL_TAB_SLOTS.some((id) => nativeProblems.has(id)),
     native: NATIVE_TAB_SLOTS.some((id) => nativeProblems.has(id))
   }
