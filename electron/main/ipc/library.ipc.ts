@@ -1,4 +1,5 @@
 import { ipcMain } from 'electron'
+import { releaseCover } from '../../services/cover-art.service.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { ASSET_TYPES, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
@@ -62,7 +63,9 @@ export function registerLibraryHandlers(): void {
   })
 
   ipcMain.handle('asset:delete', (_event, id: unknown) => {
-    return AssetRepo.remove(asId(id))
+    const cover = AssetRepo.getById(asId(id))?.cover_file
+    AssetRepo.remove(asId(id))
+    if (cover) void releaseCover(cover)
   })
 
   ipcMain.handle('playlist:create', (_event, value: unknown) => {

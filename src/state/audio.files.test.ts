@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Asset } from '../shared/types/investigation.types'
+import type { TenebrisonaAPI } from '../shared/types/ipc'
 import { useAudioStore } from './audio.store'
 
 const asset = (id: number, missing_flag: 0 | 1 = 0) =>
   ({ id, title: `A${id}`, volume: 1, file_path: `C:/${id}.wav`, file_size: 10, missing_flag }) as Asset
 const api = {
   getAllAssets: vi.fn<() => Promise<Asset[]>>(),
-  checkAssetFiles: vi.fn<() => Promise<Asset[]>>()
+  checkAssetFiles: vi.fn<() => Promise<Asset[]>>(),
+  onCoverFound: vi.fn<TenebrisonaAPI['onCoverFound']>()
 }
 const store = () => useAudioStore.getState()
 const marks = () => store().assets.map(({ missing_flag }) => missing_flag)
@@ -21,6 +23,17 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+it('shows a cover that is found, leaving the other sounds as they were', async () => {
+  await store().loadAssets()
+  await store().loadAssets()
+  expect(api.onCoverFound).toHaveBeenCalledTimes(1)
+  const [, other] = store().assets
+  const cover = { cover_file: 'a.png', cover_source: 'folder', cover_credit: null } as const
+  api.onCoverFound.mock.calls[0][0]({ asset_id: 1, cover })
+  expect(store().assets[0]).toMatchObject({ id: 1, volume: 1, ...cover })
+  expect(store().assets[1]).toBe(other)
 })
 
 it('looks for the files after loading the library, without making the load wait', async () => {

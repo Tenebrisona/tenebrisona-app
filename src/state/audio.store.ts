@@ -23,6 +23,9 @@ interface AudioState {
 /** One look at the files at a time: with thousands of them on a slow drive, it takes a while. */
 let checking: Promise<void> | null = null
 
+/** Covers are found while any screen is open, so this one lasts as long as the page. */
+let isListening = false
+
 /** Takes from `found` only where each file is, so that a change on its way to the database survives. */
 function withFiles(assets: Asset[], found: Asset[]): Asset[] {
   const byId = new Map(found.map((asset) => [asset.id, asset]))
@@ -44,6 +47,10 @@ export const useAudioStore = create<AudioState>((set, get) => ({
 
   loadAssets: async () => {
     set({ assetsStatus: 'loading' })
+    if (!isListening) {
+      isListening = true
+      window.api.onCoverFound(({ asset_id, cover }) => get().updateAsset(asset_id, cover))
+    }
     try {
       set({ assets: await window.api.getAllAssets(), assetsStatus: 'ready' })
       void get().checkFiles()

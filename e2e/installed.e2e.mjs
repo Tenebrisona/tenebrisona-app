@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { build } from 'vite'
@@ -19,6 +19,7 @@ before(async () => {
   // The parallel runner builds it before the suites, so as not to take the processor from them
   if (process.env.TENEBRISONA_BUILT !== '1') await build({ logLevel: 'error' })
   writeTone(join(dir, 'Chuva.wav'), { seconds: 12 })
+  copyFileSync(join(import.meta.dirname, '..', 'icon.png'), join(dir, 'cover.png'))
   app = await launchApp(join(dir, 'data'), { isInstalled: true, preload })
 })
 after(async () => {
@@ -35,6 +36,8 @@ test('a sound is imported, analysed, drawn and heard', async () => {
   await app.send('DOM.setFileInputFiles', { objectId: result.objectId, files: [join(dir, 'Chuva.wav')] })
   // The analysis runs in a worker of its own
   await waitFor(() => app.evaluate(() => /Sem pulso|BPM,/.test(document.querySelector('.library-title')?.parentElement.textContent)), 'the analysis', 30_000)
+  // The rules of the page let the image of the sound in
+  await waitFor(() => app.evaluate(() => document.querySelector('.sound-cover img')?.naturalWidth > 0), 'the cover')
   await app.click('Editar Chuva')
   await waitFor(() => app.evaluate(() => {
     const text = document.querySelector('dialog[open]').textContent
