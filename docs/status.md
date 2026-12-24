@@ -57,6 +57,8 @@
 - [x] Página compilada, como no app instalado, testada com áudio, bloqueio de scripts e permissões (`e2e/installed.e2e.mjs`)
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
 - [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
+- [x] Arquivos com mais de 10 min: o corte de um MP3 começa na sessão onde o editor mostra (num VBR sem cabeçalho Xing, errava até 337 s; com ele, até 1,5 s; agora, até 0,01 s) e a prévia do editor emenda o loop como a sessão, sem baixar o som (`e2e/loops.e2e.mjs`). O início de um MP3 cortado espera a leitura do arquivo: de 0,2 a 0,3 s em 10 min, cerca de 1 s em 3 h, mais com o computador ocupado
+- [x] A onda de um MP3 de 3 h fica pronta em cerca de 13 s (eram 82 s, na mesma máquina ocupada), com picos idênticos (`e2e/waveform.e2e.mjs`). Os outros formatos comprimidos ainda são lidos um pacote por vez
 - [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
 - [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas nem confundir com fala a música que volta do Vácuo, do Forçar a Rolagem ou de um surto (`e2e/ducking.e2e.mjs`). Limite conhecido: com o microfone muito perto das caixas (retorno de -25 dB ou mais), os passos da paranoia ainda passam por fala
 - [x] Pausa da sessão no Ao Vivo; os tempos por nível descontam as pausas e o tempo fora do Ao Vivo
@@ -86,11 +88,7 @@
 
 ## Ainda quebrado
 
-- Um MP3 com mais de 10 min, em loop e iniciado no meio, tem um buraco curto na primeira emenda; as seguintes saem limpas.
-- A prévia do editor de um arquivo com mais de 10 min ainda baixa o som na emenda; o loop da sessão, não.
 - No Preparo, fora da aba Sons, um loop que falha para sem aviso. No Ao Vivo o aviso aparece.
-- A onda de um MP3 de 3 h leva cerca de 100 s para se completar; a duração aparece em 4 s e já dá para editar.
-- Na sessão, o corte de um MP3 VBR sem cabeçalho Xing e com mais de 10 min pode não cair no ponto escolhido no editor (não testado).
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - Com 2.000 sons, abrir o Liber leva de 4 a 7 s.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade.
