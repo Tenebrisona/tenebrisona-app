@@ -17,12 +17,14 @@ export interface ChainParams extends VoiceParams {
   eqLowDb?: number
   eqMidDb?: number
   eqHighDb?: number
+  /** From 0 to 1: the narrow band and the noise of a record of 1920. Only native voices have it. */
+  radio?: number
 }
 
 /** The bubbles of the native voices, in the scale of the ones that the Keeper creates. */
 export const NATIVE_BUBBLE_DEPTH = 0.5
 
-export const VOICE_PRESETS: readonly VoicePreset[] = [
+export const VOICE_PRESETS: readonly (VoicePreset & { params: ChainParams })[] = [
   {
     id: 'deep-one',
     // Getters, so that the names follow the language
@@ -47,6 +49,14 @@ export const VOICE_PRESETS: readonly VoicePreset[] = [
     id: 'shoggoth',
     name: 'Shoggoth',
     params: { pitchShift: -12, reverbAmount: 0.8, distortion: 0.9, echoDelay: 0.2, bubbleRate: 2, level: 1.9 }
+  },
+  {
+    id: 'radio-1920',
+    get name() {
+      return t('voiceStudio.preset.radio-1920')
+    },
+    // The equalizer leans the same way as the band, so that a copy, which has no band, still comes close
+    params: { pitchShift: 0, reverbAmount: 0, distortion: 0.25, echoDelay: 0.06, eqLowDb: -12, eqMidDb: 4, eqHighDb: -12, radio: 1, level: 2.8 }
   }
 ]
 
@@ -137,9 +147,12 @@ export const newVoice = (taken: readonly string[]): CustomVoiceData => ({
 })
 
 /** How loud the native voices come out, so that a copy of one is as loud as it. */
-const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -17, cultist: -17, shoggoth: -17 }
+const NATIVE_LUFS: Record<string, number> = { 'deep-one': -17.5, nyarlathotep: -17, cultist: -17, shoggoth: -17, 'radio-1920': -16 }
 
-/** The same sound, now with every control. */
+/** Whether a copy sounds the same: the controls have neither the band nor the noise of the radio. */
+export const isCopyExact = ({ params }: Voice): boolean => !params.radio
+
+/** The same sound, now with every control. See isCopyExact. */
 export function copyVoice({ id, name, params, custom }: Voice, taken: readonly string[]): CustomVoiceData {
   const copyName = freeName(t('voiceStudio.copyName', { name }), taken)
   if (custom) {
@@ -157,6 +170,9 @@ export function copyVoice({ id, name, params, custom }: Voice, taken: readonly s
     echo_delay_ms: params.echoDelay * 1000,
     echo_feedback: echoFeedback(params.reverbAmount),
     stereo_spread: params.echoSpread ?? 0,
+    eq_low_db: params.eqLowDb ?? 0,
+    eq_mid_db: params.eqMidDb ?? 0,
+    eq_high_db: params.eqHighDb ?? 0,
     target_lufs: NATIVE_LUFS[id] ?? NEUTRAL.target_lufs,
     quick_knobs: ['pitch_semitones', 'echo_feedback', ...(hasBubbles ? ['bubble_rate' as const] : [])]
   }

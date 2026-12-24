@@ -84,16 +84,20 @@ after(async () => {
 
 test('the native voices are as loud as before this studio, and a copy of one sounds like it', async () => {
   // Measured with the chain that had no studio, whose samples were the same as those of this one
-  const before = { 'deep-one': -17.4, nyarlathotep: -16.9, cultist: -17, shoggoth: -16.8 }
+  const before = { 'deep-one': -17.4, nyarlathotep: -16.9, cultist: -17, shoggoth: -16.8, 'radio-1920': -16.1 }
   const voices = await app.evaluate(async () => {
-    const { VOICE_PRESETS, copyVoice, toVoice } = await import('/src/audio/voice-presets.ts')
-    return VOICE_PRESETS.map((voice) => {
+    const { VOICE_PRESETS, copyVoice, isCopyExact, toVoice } = await import('/src/audio/voice-presets.ts')
+    const { levelOf, measureVoice } = await import('/src/audio/voice-loudness.ts')
+    return Promise.all(VOICE_PRESETS.map(async (voice) => {
       const copy = copyVoice(voice, [])
-      return { id: voice.id, native: voice.params, copy: toVoice('custom-1', copy).params, target: copy.target_lufs }
-    })
+      const own = toVoice('custom-1', copy)
+      await measureVoice(own)
+      // One that only comes close has a level of its own
+      return { level: isCopyExact(voice) ? voice.params.level : levelOf(own), id: voice.id, native: voice.params, copy: toVoice('custom-1', copy).params, target: copy.target_lufs }
+    }))
   })
-  for (const { id, native, copy, target } of voices) {
-    const [now, copied] = [await loudness(native), await loudness({ ...copy, level: native.level })]
+  for (const { id, native, copy, target, level } of voices) {
+    const [now, copied] = [await loudness(native), await loudness({ ...copy, level })]
     console.log(`  ${id}: ${now.toFixed(2)} LUFS, copy ${copied.toFixed(2)}, target of the copy ${target}`)
     assert.ok(Math.abs(now - before[id]) < 0.3, `${id}: ${now} LUFS, before ${before[id]}`)
     assert.ok(Math.abs(copied - now) < 0.7, `the copy of ${id}: ${copied}, itself ${now}`)
@@ -180,6 +184,27 @@ test('the distortion adds odd harmonics, alike on both sides of zero', async () 
   }
 })
 
+test('the radio of 1920 lets a narrow band through, and its noise is only there with the voice', async () => {
+  const at = async (voice, frequency) => level((await render({ voices: [voice], frequency, amplitude: 0.05 }))[0].slice(RATE / 2), frequency)
+  const response = {}
+  for (const frequency of [100, 500, 1000, 2000, 6000]) response[frequency] = (await at({ native: 'radio-1920' }, frequency)) - (await at({}, frequency))
+  console.log(`  against a plain voice: ${JSON.stringify(response, (_key, x) => (typeof x === 'number' ? Number(x.toFixed(1)) : x))} dB`)
+  const middle = response[1000]
+  assert.ok(response[100] < middle - 30 && response[6000] < middle - 24, 'the edges are not cut')
+  assert.ok(response[500] > middle - 10 && response[2000] > middle - 10, 'the words are cut')
+
+  // 2700 Hz is not a harmonic of the tone: what is there is the noise
+  const noise = async (voice) => {
+    const [left] = await render({ voices: [voice], until: 1, seconds: 3 })
+    const during = Math.max(...[2600, 2700, 2800].map((frequency) => level(left.slice(RATE / 2, RATE), frequency)))
+    return { during, after: db(left.slice(1.5 * RATE)) }
+  }
+  const [radio, plain] = [await noise({ native: 'radio-1920' }), await noise({})]
+  console.log(`  noise with the voice: ${radio.during.toFixed(0)} dB, ${plain.during.toFixed(0)} in a plain one; after it, ${radio.after.toFixed(0)} dB`)
+  assert.ok(radio.during > plain.during + 15 && radio.during < -40)
+  assert.ok(radio.after < -90, `the noise stays alone: ${radio.after} dB`)
+})
+
 test('the room and the echoes go on after the voice, and die out', async () => {
   const tail = async (voice) => {
     const [left] = await render({ voices: [voice], until: 0.2, seconds: 4 })
@@ -225,7 +250,7 @@ test('changing between voices, and any control from end to end, does not click',
   const clicks = []
   // Without the tails, which would hide a click
   const dry = EXTREMES.map((voice) => ({ ...voice, reverb_mix: 0, echo_delay_ms: 0, distortion_drive: 0, output_gain: 1, leveled: true }))
-  const voices = [...dry, { native: 'cultist' }]
+  const voices = [...dry, { native: 'cultist' }, { native: 'radio-1920' }]
   let worst = 0
   for (const from of voices) {
     for (const to of voices.filter((voice) => voice !== from)) {
@@ -332,6 +357,10 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
   await wire()
   await openLiber()
   await shootStudio('empty')
+  // Its copy only comes close, and the studio says so
+  await app.click('Rádio 1920', '.studio-voices')
+  await app.waitForText('uma cópia parecida')
+  await shootStudio('radio')
 
   await app.click('Nova voz')
   await waitFor(async () => (await savedVoices()).length === 1, 'the new voice to be saved')
@@ -525,7 +554,7 @@ test('many voices move nothing in Ao Vivo, and one deleted with the microphone o
     for (let i = 0; i < 40; i++) await window.api.createVoicePreset({ ...newVoice([]), name: `Sacerdote de Dagon com um nome muito comprido, ${i}` })
     await (await import('/src/state/voices.store.ts')).useVoicesStore.getState().load()
   })
-  await waitFor(() => app.evaluate(() => document.querySelector('.voice-select').options.length === 45), 'every voice in the list')
+  await waitFor(() => app.evaluate(() => document.querySelector('.voice-select').options.length === 46), 'every voice in the list')
   for (const [width, height] of SIZES) {
     await setSize(width, height)
     assert.deepEqual(await places(), few[width], `${width}x${height}`)

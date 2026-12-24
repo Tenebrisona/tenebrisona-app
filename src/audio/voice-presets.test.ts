@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { VoiceParamId } from '../shared/voice-presets'
 import { echoFeedback } from './voice-dsp'
-import { copyVoice, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
+import { copyVoice, isCopyExact, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
 
 const preset = (id: string) => VOICE_PRESETS.find((item) => item.id === id)!
 const ids = (id: string) => knobsOf(preset(id)).map((knob) => knob.id)
@@ -60,7 +60,16 @@ describe('new voices', () => {
       expect(params.bubbleRate).toBe(bubbleRate)
       expect(params.reverbAmount).toBeCloseTo(reverbAmount)
       expect(params.echoFeedback).toBeCloseTo(echoFeedback(reverbAmount))
+      const { eqLowDb = 0, eqMidDb = 0, eqHighDb = 0 } = voice.params
+      expect(params).toMatchObject({ eqLowDb, eqMidDb, eqHighDb })
     }
+  })
+
+  it('says that a copy of the radio only comes close, and that the other copies are exact', () => {
+    expect(VOICE_PRESETS.filter((voice) => !isCopyExact(voice)).map(({ id }) => id)).toEqual(['radio-1920'])
+    const copy = toVoice('custom-1', copyVoice(preset('radio-1920'), []))
+    expect(copy.params.radio).toBeUndefined()
+    expect(isCopyExact(copy)).toBe(true)
   })
 
   it('changes nothing until its controls move, and each main control turns its effect on', () => {

@@ -4,6 +4,7 @@ import type { voiceStudio as base } from '../pt-BR/voiceStudio.js'
 export const voiceStudio = {
   'preset.deep-one': 'Deep One',
   'preset.cultist': 'Cultist',
+  'preset.radio-1920': '1920 Radio',
   newVoiceName: 'New voice',
   copyName: '{name} (copy)',
   'param.pitch': 'Pitch',
@@ -50,6 +51,7 @@ export const voiceStudio = {
   unsaved: 'The latest changes are in use, but were not saved.',
   saveAgain: 'Save again',
   nativeFixed: 'A native voice does not change. Duplicate it to get a copy with the same sound and every control.',
+  nativeNear: 'A native voice does not change. Duplicate it to get a similar copy with every control: the hiss and the narrow band of the radio only exist here.',
   silence: 'silence',
   name: 'Name',
   undo: 'Undo changes',
