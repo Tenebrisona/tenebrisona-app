@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { VoiceParamId } from '../shared/voice-presets'
 import { echoFeedback } from './voice-dsp'
-import { copyVoice, isCopyExact, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
+import { cleanVoice, copyVoice, isCopyExact, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
 
 const preset = (id: string) => VOICE_PRESETS.find((item) => item.id === id)!
 const ids = (id: string) => knobsOf(preset(id)).map((knob) => knob.id)
@@ -70,6 +70,13 @@ describe('new voices', () => {
     const copy = toVoice('custom-1', copyVoice(preset('radio-1920'), []))
     expect(copy.params.radio).toBeUndefined()
     expect(isCopyExact(copy)).toBe(true)
+  })
+
+  it('compares with a clean voice that is as loud as the one it is compared to', () => {
+    const own = toVoice('custom-1', { ...newVoice([]), pitch_semitones: 5, distortion_drive: 1, target_lufs: -25, output_gain: 2 })
+    const plain = toVoice('custom-1', { ...newVoice([]), bubble_depth: 0, echo_feedback: 0 })
+    expect(cleanVoice(own)).toMatchObject({ params: plain.params, custom: { target_lufs: -25, output_gain: 2 } })
+    expect(cleanVoice(preset('cultist'))).toMatchObject({ params: plain.params, custom: { target_lufs: -17, output_gain: 1 } })
   })
 
   it('changes nothing until its controls move, and each main control turns its effect on', () => {

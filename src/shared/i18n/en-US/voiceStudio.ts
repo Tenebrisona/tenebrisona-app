@@ -66,6 +66,7 @@ export const voiceStudio = {
   micOn: 'Your voice comes out transformed through the speakers. If it feeds back, use headphones or record a clip.',
   preparing: 'Preparing the recording…',
   playing: 'The recording loops with the microphone closed. Move the controls and hear the difference.',
+  playingClean: 'Your voice without effects, about as loud. The controls are only heard in Modulated.',
   stopped: 'The recording is gone when you leave. It is not saved to disk.',
   silent: 'No sound came from the microphone. Check the input device in Windows and record again.',
   recordFailed: 'Could not record. Try again.',
@@ -77,6 +78,9 @@ export const voiceStudio = {
   record: 'Record {seconds} seconds',
   stopPlayback: 'Stop playback',
   play: 'Play recording',
+  compare: 'Compare the recording',
+  clean: 'Clean voice',
+  modulated: 'Modulated',
   input: 'Input',
   output: 'Output'
 } as const satisfies MessagesLike<typeof base>

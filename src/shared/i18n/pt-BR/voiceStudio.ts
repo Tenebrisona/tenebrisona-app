@@ -63,6 +63,7 @@ export const voiceStudio = {
   micOn: 'A voz sai transformada pelas caixas. Se apitar, use fones ou grave um trecho.',
   preparing: 'Preparando a gravação…',
   playing: 'A gravação repete com o microfone fechado. Mexa nos controles e ouça a diferença.',
+  playingClean: 'A sua voz sem efeitos, em volume parecido. Os controles só se ouvem em Modulada.',
   stopped: 'A gravação some ao sair daqui. Ela não vai para o disco.',
   silent: 'Não chegou som do microfone. Confira o dispositivo de entrada no Windows e grave de novo.',
   recordFailed: 'Não foi possível gravar. Tente de novo.',
@@ -74,6 +75,9 @@ export const voiceStudio = {
   record: 'Gravar {seconds} segundos',
   stopPlayback: 'Parar gravação',
   play: 'Ouvir gravação',
+  compare: 'Comparar a gravação',
+  clean: 'Voz limpa',
+  modulated: 'Modulada',
   input: 'Entrada',
   output: 'Saída'
 } as const
