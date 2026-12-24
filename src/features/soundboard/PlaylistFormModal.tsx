@@ -67,8 +67,8 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
         </div>
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.text}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="submit" className="is-primary" disabled={saving}>{t(playlist ? 'sounds.save' : 'sounds.createPlaylist')}</button>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="submit" data-ui-sound="small" className="is-primary" disabled={saving}>{t(playlist ? 'sounds.save' : 'sounds.createPlaylist')}</button>
         </div>
       </form>
     </Modal>

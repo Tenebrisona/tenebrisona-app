@@ -28,7 +28,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
   const addButton = useRef<HTMLButtonElement>(null)
   const close = () => setModal(null)
   const addInvestigatorButton = (
-    <button ref={addButton} type="button" className="is-primary" onClick={() => setModal({ kind: 'create' })}>
+    <button ref={addButton} type="button" className="is-primary" data-ui-sound="small" onClick={() => setModal({ kind: 'create' })}>
       <PiPlusBold aria-hidden="true" />{t('investigations.newInvestigator')}
     </button>
   )
@@ -96,9 +96,10 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           <p>{t('investigations.endDayText')}</p>
           <p>{t('investigations.endDayNoUndo')}</p>
           <div className="actions">
-            <button type="button" onClick={close}>{t('common.cancel')}</button>
+            <button type="button" data-ui-sound="small" onClick={close}>{t('common.cancel')}</button>
             <button
               type="button"
+              data-ui-sound="small"
               className="is-primary"
               onClick={() => {
                 investigators.forEach(({ id }) => dispatchSanity(id, { type: 'day_ended' }))

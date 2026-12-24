@@ -6,19 +6,26 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5) clamp(var(--space-6), 5vw, 4rem);
-  margin-top: var(--space-3);
+  margin-top: var(--space-4);
 }
 
 .settings-choices {
   display: grid;
   align-content: start;
-  gap: var(--space-4);
+  gap: var(--space-5);
+}
+
+.feature-settings h2 {
+  padding-bottom: var(--space-2);
 }
 
 .feature-settings h3,
-.settings-radios legend {
+.settings-radios legend:not(.visually-hidden) {
+  box-sizing: border-box;
+  width: 100%;
   margin: 0 0 var(--space-2);
-  padding: 0;
+  padding: 0 0 var(--space-1);
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
   color: var(--color-bone-bright);
   font-family: var(--font-display);
   font-size: var(--text-xl);
@@ -63,6 +70,7 @@
 .settings-radios label:has(:checked) {
   border-color: var(--color-brass);
   background: var(--surface-selected);
+  box-shadow: var(--key-sunk);
   color: var(--color-bone-bright);
 }
 
@@ -113,6 +121,11 @@
   grid-template-columns: 6rem minmax(0, 1fr);
   gap: var(--space-3);
   padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.settings-shortcuts dl > div:last-child {
+  border-bottom: 0;
 }
 
 .settings-shortcuts dt {
@@ -132,6 +145,9 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--line-control);
   border-radius: var(--radius-s);
+  background: var(--surface-raised);
+  /* A tecla tem luz em cima e corpo embaixo */
+  box-shadow: var(--key-light), 0 2px 0 var(--line);
   color: var(--color-bone-bright);
   line-height: 1.375rem;
   text-align: center;

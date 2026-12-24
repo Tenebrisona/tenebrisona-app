@@ -1,6 +1,6 @@
 /* The rows, the lists and the settings come from native-sounds.css */
 .native-list h3 + .hint {
-  padding: 0 var(--space-2) var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-2);
 }
 
 .bout-row {

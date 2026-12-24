@@ -53,7 +53,7 @@ export default function RelinkSummaryModal({ summary, missingIds, isBusy, error,
         ))}
         {error && <p className="message is-error" role="alert">{error}</p>}
         <div className="actions">
-          <button type="button" className="is-primary" onClick={onClose}>{t('common.close')}</button>
+          <button type="button" data-ui-sound="small" className="is-primary" onClick={onClose}>{t('common.close')}</button>
         </div>
       </div>
     </Modal>

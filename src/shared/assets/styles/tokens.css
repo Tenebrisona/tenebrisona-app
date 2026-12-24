@@ -29,6 +29,18 @@
   --color-brass-dim: #6b5842;
   --color-lamp: #e6bd7d;
 
+  /* Acabamento de latão e couro. O Ao Vivo desliga os que valem para controles (session.css) */
+  --edge-light: rgba(236, 226, 208, 0.08);
+  --frame-line: color-mix(in srgb, var(--color-brass-dim) 75%, var(--line));
+  --rule-brass: linear-gradient(to right, var(--color-brass-dim), var(--line) 55%, transparent);
+  --rule-brass-center: linear-gradient(to right, transparent, var(--color-brass-dim), transparent);
+  --brass-face: linear-gradient(to bottom, var(--color-brass-bright), var(--color-brass) 55%);
+  --tag-face: color-mix(in srgb, var(--surface-sunken) 55%, transparent);
+  --plaque-face: linear-gradient(to bottom, color-mix(in srgb, var(--color-leather) 88%, transparent), color-mix(in srgb, var(--color-ink) 90%, transparent));
+  /* A luz no alto de uma tecla, e a sombra dentro do que está apertado ou escavado */
+  --key-light: inset 0 1px 0 var(--edge-light);
+  --key-sunk: inset 0 2px 3px rgba(0, 0, 0, 0.35);
+
   /* Sanidade do grupo */
   --sanity-normal: var(--color-bone-bright);
   --sanity-stressed: var(--color-lamp);
@@ -84,6 +96,7 @@
   --radius-s: 3px;
   --radius: 6px;
   --shadow-raised: 0 1.25rem 2.5rem rgba(0, 0, 0, 0.6);
+  --shadow-plaque: 0 0.25rem 0.75rem rgba(2, 5, 6, 0.5);
   --shadow-overlay: 0 1.5rem 4rem rgba(0, 0, 0, 0.8);
 
   /* Movimento */

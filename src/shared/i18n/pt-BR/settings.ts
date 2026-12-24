@@ -12,7 +12,7 @@ export const settings = {
   menuMusicUnavailable: 'A música do menu não veio com esta cópia do app.',
   menuMusicVolume: 'Volume da música do menu',
   uiSounds: 'Sons da interface',
-  uiSoundsHint: 'Os cliques dos botões da tela inicial. Nunca tocam no Ao Vivo.',
+  uiSoundsHint: 'Os cliques do menu, das abas, dos filtros e das janelas. Nunca tocam no Ao Vivo.',
 
   ducking: 'Música e voz',
   duckingToggle: 'Baixar a música quando falo ao microfone',

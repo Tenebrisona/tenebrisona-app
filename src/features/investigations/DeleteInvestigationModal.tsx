@@ -49,8 +49,8 @@ export default function DeleteInvestigationModal({ investigation, onConfirm, onC
       {!archived && <p className="inv-delete-text">{t('investigations.deleteHint')}</p>}
       {failed && <p className="message is-error" role="alert">{t('investigations.deleteFailed')}</p>}
       <div className="actions">
-        <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-        <button type="button" className="is-danger" disabled={deleting} onClick={() => void confirm()}>
+        <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+        <button type="button" data-ui-sound="small" className="is-danger" disabled={deleting} onClick={() => void confirm()}>
           {t('investigations.deleteForGood')}
         </button>
       </div>

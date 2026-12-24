@@ -31,8 +31,8 @@ export default function DeleteVoiceModal({ name, onConfirm, onClose }: DeleteVoi
         <p className="hint">{t('voiceStudio.deleteHint')}</p>
         {status === 'failed' && <p className="message is-error" role="alert">{t('voiceStudio.deleteFailed')}</p>}
         <div className="actions">
-          <button type="button" onClick={onClose}>{t('common.cancel')}</button>
-          <button type="button" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>{t('voiceStudio.deleteConfirm')}</button>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
+          <button type="button" data-ui-sound="small" className="is-danger" disabled={status === 'deleting'} onClick={() => void confirm()}>{t('voiceStudio.deleteConfirm')}</button>
         </div>
       </div>
     </Modal>

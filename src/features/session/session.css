@@ -13,6 +13,19 @@
   line-height: 1.35;
 }
 
+/* No Ao Vivo, só o estado do jogo chama atenção: os controles ficam lisos, sem o acabamento do resto do app */
+.feature-session.is-live {
+  --key-light: 0 0 transparent;
+  --key-sunk: 0 0 transparent;
+  --brass-face: var(--color-brass);
+  --tag-face: transparent;
+}
+
+.is-live .empty-state::before,
+.is-live .empty-state::after {
+  display: none;
+}
+
 /* Cabeçalho. No Preparo de uma janela estreita, a segunda linha é do estado do som */
 .session-header {
   display: grid;
@@ -285,25 +298,12 @@
   padding-left: 0.5rem;
 }
 
-.session-tabs button {
-  position: relative;
-  bottom: -1px;
-  border-color: var(--line);
-  border-radius: var(--radius) var(--radius) 0 0;
-  background: var(--color-leather);
-}
-
-.session-tabs button[aria-selected='true'] {
-  border-color: var(--color-brass);
-  background: var(--surface-selected);
-}
-
 .session-tabpanel {
   flex: 1;
   min-height: 0;
   padding: 1.25rem;
   overflow-y: auto;
-  border: 1px solid var(--line);
+  border: 1px solid var(--frame-line);
   border-radius: var(--radius);
   background: var(--surface);
 }
