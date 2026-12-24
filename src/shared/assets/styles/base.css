@@ -81,9 +81,16 @@ body {
   font-size: var(--text-xl);
 }
 
-.stop-all {
-  position: absolute;
-  right: 2rem;
-  bottom: 1.25rem;
-  z-index: 60;
+/* Rolagem fina e sem setas, igual em todo o app */
+:where(.module-panel, .modal, .module-panel *, .modal *) {
+  scrollbar-width: thin;
+}
+
+.modal {
+  scrollbar-color: var(--color-brass-dim) transparent;
+}
+
+/* O filete sob o cabeçalho de uma tela ou seção: apaga-se para a direita e não ocupa altura própria */
+.has-rule {
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
 }

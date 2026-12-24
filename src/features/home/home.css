@@ -22,57 +22,13 @@
   gap: var(--space-3);
 }
 
-.home-seal {
-  display: flex;
-  align-items: center;
-  isolation: isolate;
-  min-width: 2.75rem;
-  height: 2.75rem;
-  text-align: left;
-  white-space: nowrap;
-}
-
-/* Uma placa de couro com filete de latão, que sai de trás do medalhão */
-.home-plaque {
-  display: flex;
-  align-items: center;
-  box-sizing: border-box;
-  z-index: -1;
-  min-width: 0;
-  height: 2.25rem;
-  margin-left: -1.375rem;
-  padding: 0 1rem 0 2rem;
-  border: 1px solid color-mix(in srgb, var(--color-brass-dim) 85%, transparent);
-  border-left: 0;
-  border-radius: 0 1.125rem 1.125rem 0;
-  background: linear-gradient(to bottom, color-mix(in srgb, var(--color-leather) 88%, transparent), color-mix(in srgb, var(--color-ink) 90%, transparent));
-  box-shadow: inset 0 1px 0 rgba(236, 226, 208, 0.08), 0 0.25rem 0.75rem rgba(2, 5, 6, 0.5);
-  transition: border-color 260ms ease-out;
-}
-
-.home-seal:is(:hover:not(:where([data-still] *)), :focus-visible) .home-plaque {
-  border-color: color-mix(in srgb, var(--aura) 55%, var(--color-brass-dim));
-}
-
 /* A mesma linha do título, para as duas caberem no meio da placa */
-.home-resume .home-seal-label {
+.home-resume .plaque-label {
   line-height: 1.05;
 }
 
-.home-seal-label {
-  color: var(--color-bone-bright);
-  font-family: var(--font-display);
-  font-size: var(--text-l);
-  line-height: 1.2;
-  transition: color 260ms ease-out;
-}
-
-.home-plaque > :is(.home-seal-label, .home-resume) {
+.home-seal .plaque > :is(.plaque-label, .home-resume) {
   animation: text-appear 460ms ease-out backwards;
-}
-
-.home-seal:is(:hover:not(:where([data-still] *)), :focus-visible) .home-seal-label {
-  color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
 /* Sem música, um risco corta as notas */
@@ -95,7 +51,7 @@
 }
 
 /* Sem placa: as duas linhas ficam soltas sobre a cena, com sombra para a leitura */
-#home-continue .home-plaque {
+#home-continue .plaque {
   height: 2.75rem;
   border: 0;
   background: none;
@@ -169,7 +125,7 @@
   }
 }
 
-:root[data-motion='reduced'] .home-seal :is(.home-plaque, .home-seal-label, .home-resume) {
+:root[data-motion='reduced'] .home-seal :is(.plaque, .plaque-label, .home-resume) {
   animation: none;
   transition: none;
 }
