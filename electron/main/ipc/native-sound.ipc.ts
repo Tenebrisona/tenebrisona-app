@@ -77,14 +77,13 @@ function linkEntry(pack_name: string, entry: PackEntry, { path, size }: Prepared
   const { slot_id, start_ms, end_ms, license, source_url, author } = entry
   const existing = AssetRepo.getByPath(path)
   // The type is how the library tells what repeats
-  const { id } = existing ?? AssetRepo.create({ title: titleOf(entry.file), type: entry.loop ? 'ambience' : 'sfx', file_path: path, file_size: size })
+  const { id } = existing ?? AssetRepo.create({ title: titleOf(entry.file), type: entry.loop ? 'ambience' : 'sfx', file_path: path, file_size: size, is_native_only: 1 })
   if (existing) AssetRepo.saveFileChecks([{ id, file_path: existing.file_path!, size }])
   else AssetRepo.update(id, { start_ms, end_ms })
   AssetRepo.setCredit(id, { pack_name, license, source_url, author })
   NativeSoundRepo.update(slot_id, {
-    mode: 'custom', custom_asset_id: id, volume: packVolume(entry),
-    // A slot that starts off, such as level 1, was only waiting for a sound. One that the Keeper turned off stays off.
-    ...(!NativeSoundRepo.isCustomized(slot_id) && { enabled: true })
+    // `enabled` stays: a slot that starts off, such as level 1, only plays if the Keeper turns it on
+    mode: 'custom', custom_asset_id: id, volume: packVolume(entry)
   })
   return { slot_id, asset: AssetRepo.getById(id)!, isNew: !existing }
 }
@@ -123,7 +122,7 @@ export function registerNativeSoundHandlers(): void {
 
   ipcMain.handle('nativeSound:reset', (_event, slotId: unknown) => {
     if (slotId === 'all') NativeSoundRepo.resetAll()
-    else NativeSoundRepo.reset(asSlot(slotId))
+    else NativeSoundRepo.reset(Array.isArray(slotId) ? slotId.map(asSlot) : [asSlot(slotId)])
     return NativeSoundRepo.getAll()
   })
 

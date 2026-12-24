@@ -52,6 +52,18 @@ function write(name: string, content = name): string {
 const add = (file_path: string, title = 'Som') => invoke('asset:import', { title, type: 'sfx', file_path }) as Promise<ImportResult>
 const check = async () => Object.fromEntries((await invoke('asset:checkFiles') as Asset[]).map(({ title, missing_flag }) => [title, missing_flag]))
 
+it('keeps the sounds of the app apart, until the Keeper brings one to the library', async () => {
+  const [mine, own] = [join(dir, 'mine.mp3'), join(dir, 'own.mp3')]
+  for (const file of [mine, own]) writeFileSync(file, file)
+  const bring = (file_path: string, native_only?: unknown) =>
+    invoke('asset:import', { title: 'Som', type: 'sfx', file_path, native_only }) as Promise<ImportResult>
+  await expect(bring(own, 1)).rejects.toThrow('native_only')
+  expect((await bring(own, true)).asset.is_native_only).toBe(1)
+  expect(await bring(own)).toMatchObject({ isNew: false, asset: { is_native_only: 0 } })
+  expect((await bring(mine)).asset.is_native_only).toBe(0)
+  expect((await bring(mine, true)).asset.is_native_only).toBe(0)
+})
+
 describe('asset:import', () => {
   it('refuses an import without a valid title, type or path', async () => {
     const valid = { title: 'x', type: 'sfx', file_path: '/x.mp3' }

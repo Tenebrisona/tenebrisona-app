@@ -3,9 +3,11 @@ import { loadAudio, settle, unloadAudio } from '../audio/testing/load-audio'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 const DRONE = 'mythos.level2_drone'
 const asset = (id: number): Asset => ({
+  ...NEW_ASSET,
   id, type: 'ambience', title: `File ${id}`, file_path: `${id}.wav`, spotify_uri: null, volume: 1, start_ms: 0, end_ms: null,
   bpm: null, key: null, tags: [], missing_flag: 1, file_size: null, credit: null
 })

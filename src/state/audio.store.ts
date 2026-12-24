@@ -78,6 +78,11 @@ export const useAudioStore = create<AudioState>((set, get) => ({
   setSessionMode: (mode) => set({ sessionMode: mode })
 }))
 
+/** What the campaigns and the library show. The rest only serves the sounds of the app. */
+export function selectLibrary(assets: readonly Asset[]): Asset[] {
+  return assets.filter(({ is_native_only }) => is_native_only === 0)
+}
+
 /** The sounds that are decoded into memory and play once. */
 export function selectEffects(assets: readonly Asset[]): Asset[] {
   return assets.filter(({ type }) => type === 'sfx' || type === 'voice')

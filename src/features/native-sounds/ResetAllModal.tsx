@@ -3,7 +3,7 @@ import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 
-export default function ResetAllModal({ onConfirm, onClose }: { onConfirm: () => Promise<void>; onClose: () => void }) {
+export default function ResetAllModal({ count, onConfirm, onClose }: { count: number; onConfirm: () => Promise<void>; onClose: () => void }) {
   useLocale()
   const [status, setStatus] = useState<'idle' | 'busy' | 'failed'>('idle')
 
@@ -21,7 +21,7 @@ export default function ResetAllModal({ onConfirm, onClose }: { onConfirm: () =>
   return (
     <Modal title={t('nativeSounds.resetAllTitle')} onClose={onClose}>
       <div className="native-summary">
-        <p>{t('nativeSounds.resetAllBody')}</p>
+        <p>{t('nativeSounds.resetAllBody', { count })}</p>
         <p className="hint">{t('nativeSounds.resetAllKeeps')}</p>
         {status === 'failed' && <p className="message is-error" role="alert">{t('nativeSounds.resetAllFailed')}</p>}
         <div className="actions">

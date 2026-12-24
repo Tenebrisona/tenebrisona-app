@@ -1,6 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { Asset } from '../shared/types/investigation.types'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 /** A long file whose pieces are read by the test. */
 const stream = vi.hoisted(() => ({ callbacks: null as { onStart: () => void; onError: () => void } | null }))
@@ -25,6 +26,7 @@ afterEach(() => {
 })
 
 const LONG: Asset = {
+  ...NEW_ASSET,
   id: 1, type: 'ambience', title: 'Long', file_path: 'long.mp3', spotify_uri: null, volume: 1,
   start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null
 }

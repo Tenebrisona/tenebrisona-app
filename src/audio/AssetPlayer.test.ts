@@ -5,6 +5,7 @@ import { FakeLibrary } from './testing/fake-media'
 import { FakeBufferSource, FakeExternalSource, levelBetween } from './testing/fake-audio-context'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 let audio: LoadedAudio
 let library: FakeLibrary
@@ -24,6 +25,7 @@ afterEach(() => {
 function asset(id: number, type: AssetType, duration = 60, changes: Partial<Asset> = {}): Asset {
   library.files.set(id, { duration })
   return {
+  ...NEW_ASSET,
     id, type, title: `Asset ${id}`, file_path: 'x', spotify_uri: null, volume: 1,
     start_ms: 0, end_ms: null, bpm: null, key: null, tags: [], missing_flag: 0, file_size: null, credit: null, ...changes
   }

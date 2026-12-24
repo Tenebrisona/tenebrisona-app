@@ -135,7 +135,7 @@ export default function NativeSoundsPage({ status: statusPlace }: { status: HTML
       </div>
 
       {pack && <PackSummaryModal result={pack} problems={problems} onClose={() => setPack(null)} />}
-      {isResetting && <ResetAllModal onConfirm={() => reset('all')} onClose={() => setIsResetting(false)} />}
+      {isResetting && <ResetAllModal count={configs.length} onConfirm={() => reset('all')} onClose={() => setIsResetting(false)} />}
     </div>
   )
 }
