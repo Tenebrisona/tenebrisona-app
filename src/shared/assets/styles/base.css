@@ -28,6 +28,8 @@
 
 :root {
   color-scheme: dark;
+  /* A cor da janela do Electron, também enquanto a página ainda lê as preferências */
+  background: var(--backdrop);
 }
 
 html, body, #root {

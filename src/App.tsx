@@ -5,6 +5,7 @@ import { Scene } from './shared/ui/abyss/scene.ts';
 import type { Mood } from './shared/ui/abyss/scene.ts';
 import KeeperConsole from './shared/ui/keeper-console/keeper-console.tsx';
 import type { ConsoleItemData } from './shared/ui/keeper-console/keeper-console.tsx';
+import { introVars } from './shared/ui/keeper-console/intro-vars.ts';
 import TitleLogo from './shared/ui/title-logo/title-logo.tsx';
 import { t } from './shared/i18n';
 import { useLocale } from './shared/i18n/use-locale.ts';
@@ -150,13 +151,13 @@ function App() {
       .catch((error: unknown) => console.error('Could not save the last investigation', error));
   }), []);
 
-  // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera
-  useEffect(() => {
+  // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera.
+  // Antes da primeira pintura: depois dela, o console piscaria inteiro. O estilo inicial vem no JSX, e sai com a abertura
+  useLayoutEffect(() => {
     if (!isIntroPlaying) return;
     const node = stageRef.current!;
     const unsubscribe = scene.subscribe(({ intro }) => {
-      node.style.setProperty('--console-in', String(intro.dock));
-      intro.dockItems.forEach((value, i) => node.style.setProperty(`--console-item-${i}`, String(value)));
+      for (const [name, value] of Object.entries(introVars(intro))) node.style.setProperty(name, value);
     });
     const skip = () => scene.skipIntro();
     window.addEventListener('pointerdown', skip);
@@ -165,7 +166,6 @@ function App() {
       unsubscribe();
       window.removeEventListener('pointerdown', skip);
       window.removeEventListener('keydown', skip);
-      node.removeAttribute('style');
     };
   }, [scene, isIntroPlaying]);
 
@@ -326,7 +326,11 @@ function App() {
         <DatabaseAlert failure={databaseFailure} isOpenByDefault={isMainMenu} onRetry={retryDatabase} />
       )}
 
-      <div ref={stageRef} className={`app-stage ${isMainMenu ? 'is-home' : ''}`}>
+      <div
+        ref={stageRef}
+        className={`app-stage ${isMainMenu ? 'is-home' : ''}`}
+        style={isIntroPlaying ? introVars(scene.frame.intro) : undefined}
+      >
       {/* O som continua ao trocar de tela, então o controle fica sempre à mão e vem antes do conteúdo no Tab */}
       {isAnythingPlaying && (
         <button
