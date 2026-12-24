@@ -42,3 +42,30 @@ export function planRows(
   })
   return slots
 }
+
+/**
+ * The row that a key goes to from `from`, or null if the key does not move between rows.
+ * A page ends with both rows inside one view, and is never less than one row.
+ */
+export function rowForKey(key: string, from: number, heights: readonly number[], viewHeight: number): number | null {
+  const last = heights.length - 1
+  const page = (step: 1 | -1) => {
+    let to = from
+    let room = viewHeight - heights[from]
+    while (heights[to + step] <= room) {
+      to += step
+      room -= heights[to]
+    }
+    return to === from ? from + step : to
+  }
+  const targets: Record<string, () => number> = {
+    ArrowDown: () => from + 1,
+    ArrowUp: () => from - 1,
+    PageDown: () => page(1),
+    PageUp: () => page(-1),
+    Home: () => 0,
+    End: () => last
+  }
+  if (from < 0 || from > last || !Object.hasOwn(targets, key)) return null
+  return Math.min(Math.max(targets[key](), 0), last)
+}

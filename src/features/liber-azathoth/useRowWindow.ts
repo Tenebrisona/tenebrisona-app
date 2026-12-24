@@ -1,20 +1,46 @@
-import { useEffect, useLayoutEffect, useState } from 'react'
-import type { FocusEvent, RefObject } from 'react'
-import { planRows } from './row-window'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import type { FocusEvent, KeyboardEvent, RefObject } from 'react'
+import { flushSync } from 'react-dom'
+import { selectIsReduced, useMotionStore } from '../../state/motion.store'
+import { planRows, rowForKey } from './row-window'
 
 /** Until a row is measured. */
 const FIRST_HEIGHT_PX = 56
 /** The view is told in steps: the overscan is far larger, and each pixel would draw again. */
 const STEP_PX = 100
+/** Longer than any smooth scroll of the browser. */
+const FOLLOW_LIMIT_MS = 1500
+/** They move by themselves with the arrows, Page Up, Page Down, Home and End. */
+const OWN_KEYS = 'input, select, textarea, [contenteditable]'
+
+/** In a very narrow window the list is as tall as its rows, and the panel shows a part of it. */
+const heightInView = (list: HTMLElement) => Math.min(list.clientHeight || window.innerHeight, window.innerHeight)
+
+/** Brings a row into view. From far away, only the last rows glide by. */
+function scrollToRow(row: HTMLElement, isSmooth: boolean) {
+  const { top, bottom } = row.getBoundingClientRect()
+  if (isSmooth && (bottom < -window.innerHeight || top > 2 * window.innerHeight)) {
+    const side = top < 0 ? 'nextElementSibling' : 'previousElementSibling'
+    const near = row[side]?.[side] ?? row[side]
+    near?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+  }
+  row.scrollIntoView({ block: 'nearest', behavior: isSmooth ? 'smooth' : 'instant' })
+}
 
 /**
  * useRowWindow — with thousands of sounds, only the rows near the view are in the page.
- * Each row needs `data-sound`, and the list, `onFocus`. The row with the focus stays
- * mounted, and so does `keptId`, however far they are.
+ * Each row needs `data-sound`, and the list, `onFocus` and `onKeyDown`. The row with the
+ * focus stays mounted, and so does `keptId`, however far they are.
+ *
+ * From a button of a row, the arrows, Page Up, Page Down, Home and End move the focus to the
+ * same button of another one, by its `data-control`, or to `edit`, which every row has.
  */
 export function useRowWindow(listRef: RefObject<HTMLUListElement | null>, ids: number[], keptId: number | null) {
   const [view, setView] = useState({ top: 0, height: window.innerHeight })
-  const [focusedId, keep] = useState<number | null>(null)
+  const [focusedId, setFocusedId] = useState<number | null>(null)
+  /** About to take the focus. Apart from the focused one, which must not leave before that. */
+  const [nextId, keep] = useState<number | null>(null)
+  const following = useRef<AbortController | null>(null)
   /** Of the rows already seen, by sound. `usual` stands for the others, and only changes with the width. */
   const [sizes, setSizes] = useState({ byId: new Map<number, number>(), usual: FIRST_HEIGHT_PX, width: 0 })
   const [observer, setObserver] = useState<ResizeObserver | null>(null)
@@ -54,7 +80,7 @@ export function useRowWindow(listRef: RefObject<HTMLUListElement | null>, ids: n
       if (!list) return
       // In a very narrow window the panel scrolls, and not the list
       const top = list.scrollTop + Math.max(0, -list.getBoundingClientRect().top)
-      const height = Math.min(list.clientHeight || window.innerHeight, window.innerHeight)
+      const height = heightInView(list)
       const next = { top: Math.floor(top / STEP_PX) * STEP_PX, height: Math.ceil(height / STEP_PX) * STEP_PX }
       setView((old) => (old.top === next.top && old.height === next.height ? old : next))
     }
@@ -70,14 +96,56 @@ export function useRowWindow(listRef: RefObject<HTMLUListElement | null>, ids: n
   }, [listRef, ids])
 
   const heights = ids.map((id) => sizes.byId.get(id) ?? sizes.usual)
-  const kept = [focusedId, keptId].map((id) => (id === null ? -1 : ids.indexOf(id)))
+  const kept = [focusedId, nextId, keptId].map((id) => (id === null ? -1 : ids.indexOf(id)))
+
+  /** The rows on the way may turn out taller than expected, so the place is checked once the list stops. */
+  const follow = (row: HTMLElement, isSmooth: boolean) => {
+    following.current?.abort()
+    const stop = new AbortController()
+    following.current = stop
+    const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(FOLLOW_LIMIT_MS)])
+    const options = { capture: true, passive: true, once: true, signal }
+    // Whoever scrolls by hand decides where the list stays
+    window.addEventListener('wheel', () => stop.abort(), options)
+    window.addEventListener('pointerdown', () => stop.abort(), options)
+    window.addEventListener('scrollend', () => {
+      // Two frames, for the new rows to be measured
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (!signal.aborted && row.contains(document.activeElement)) scrollToRow(row, false)
+      }))
+    }, options)
+    scrollToRow(row, isSmooth)
+  }
+
+  const onKeyDown = (e: KeyboardEvent<HTMLElement>) => {
+    const list = listRef.current
+    const control = e.target as HTMLElement
+    const row = control.closest<HTMLElement>('[data-sound]')
+    if (!list || !row || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || control.matches(OWN_KEYS)) return
+    const to = rowForKey(e.key, ids.indexOf(Number(row.dataset.sound)), heights, heightInView(list))
+    if (to === null) return
+    e.preventDefault()
+    const find = () => list.querySelector<HTMLElement>(`[data-sound="${ids[to]}"]`)
+    // Now, and not on the next render: with the key held down, the next press comes from the new row
+    if (!find()) flushSync(() => keep(ids[to]))
+    const next = find()
+    if (!next) return
+    const same = control.dataset.control && next.querySelector<HTMLElement>(`[data-control="${control.dataset.control}"]:not(:disabled)`)
+    const target = same || next.querySelector<HTMLElement>('[data-control="edit"]')
+    target?.focus({ preventScroll: true })
+    // A held key would always be ahead of a smooth scroll
+    follow(next, !e.repeat && !selectIsReduced(useMotionStore.getState()))
+  }
 
   return {
     slots: planRows(heights, view, kept),
     keep,
     onFocus: (e: FocusEvent) => {
       const row = e.target.closest<HTMLElement>('[data-sound]')
-      if (row) keep(Number(row.dataset.sound))
-    }
+      if (!row) return
+      setFocusedId(Number(row.dataset.sound))
+      keep(null)
+    },
+    onKeyDown
   }
 }
