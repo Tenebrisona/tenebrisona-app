@@ -1,3 +1,5 @@
+import { ASSET_SOUND_RANGES, DEFAULT_ASSET_SOUND } from '../../shared/asset-sound'
+import type { AssetFilterType, AssetSound } from '../../shared/asset-sound'
 import { MAX_BPM, MIN_BPM } from '../../shared/harmony'
 import { formatNumber, t } from '../../shared/i18n'
 import { MAX_TAGS, TAG_MAX_LENGTH, hasTag, normalizeTags } from '../../shared/tags'
@@ -71,6 +73,36 @@ export function cutRange(cut: Cut, side: CutSide, duration: number): { min: numb
 export function moveHandle(cut: Cut, side: CutSide, value: number, duration: number): Cut {
   const { min, max } = cutRange(cut, side, duration)
   return { ...cut, [side]: Math.round(Math.min(max, Math.max(min, value))) }
+}
+
+const SOUND_KEYS = Object.keys(DEFAULT_ASSET_SOUND) as (keyof AssetSound)[]
+
+/** Only the part of an asset, or of a draft, that says how it sounds. */
+export function soundOf(asset: AssetSound): AssetSound {
+  return Object.fromEntries(SOUND_KEYS.map((key) => [key, asset[key]])) as unknown as AssetSound
+}
+
+/** What to save: the settings that are not the ones in `saved`. */
+export function changedSound(saved: AssetSound, draft: AssetSound): Partial<AssetSound> {
+  return Object.fromEntries(SOUND_KEYS.filter((key) => draft[key] !== saved[key]).map((key) => [key, draft[key]]))
+}
+
+export const isOriginalSound = (sound: AssetSound) => Object.keys(changedSound(DEFAULT_ASSET_SOUND, sound)).length === 0
+
+/** Where each filter is easy to hear, when it is chosen. */
+export const FILTER_START_HZ: Record<AssetFilterType, number> = {
+  off: DEFAULT_ASSET_SOUND.filter_hz, lowpass: 800, bandpass: 1200, highpass: 1500
+}
+
+const HZ = ASSET_SOUND_RANGES.filter_hz
+
+/** Frequencies are heard in ratios, so the slider goes from 0 to 100 in equal ones. */
+export function hzToSlider(hz: number): number {
+  return (Math.log(hz / HZ.min) / Math.log(HZ.max / HZ.min)) * 100
+}
+
+export function sliderToHz(position: number): number {
+  return Math.round(Number((HZ.min * (HZ.max / HZ.min) ** (position / 100)).toPrecision(3)))
 }
 
 /** Adds the comma-separated tags in `text`, or explains why it cannot. */

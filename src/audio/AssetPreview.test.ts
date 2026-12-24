@@ -55,3 +55,35 @@ it('ends the preview when a long file fails later', async () => {
   callbacks.onError()
   expect(AssetPreview.position()).toBeNull()
 })
+
+it('changes a draft while it plays, and starts a stream again only when its speed changes', async () => {
+  const { AssetPreview, playing, callbacks } = await play()
+  callbacks.onStart()
+  await playing
+  AssetPreview.update({ ...LONG, pan: 0.5, volume: 0.3 })
+  await vi.advanceTimersByTimeAsync(500)
+  expect(stream.callbacks).toBe(callbacks)
+  AssetPreview.update({ ...LONG, pitch_semitones: 3 })
+  AssetPreview.update({ ...LONG, pitch_semitones: 5 })
+  await vi.advanceTimersByTimeAsync(100)
+  expect(stream.callbacks).toBe(callbacks)
+  await vi.advanceTimersByTimeAsync(100)
+  expect(stream.callbacks).not.toBe(callbacks)
+  // The old one is heard until the new one is ready
+  expect(AssetPreview.position()).toBe(5)
+  stream.callbacks!.onStart()
+  await vi.advanceTimersByTimeAsync(100)
+  expect(AssetPreview.position()).toBe(5)
+  AssetPreview.stop()
+  expect(AssetPreview.position()).toBeNull()
+})
+
+it('does not start a stream again after it is stopped', async () => {
+  const { AssetPreview, playing, callbacks } = await play()
+  callbacks.onStart()
+  await playing
+  AssetPreview.update({ ...LONG, pitch_semitones: 3 })
+  AssetPreview.stop()
+  await vi.advanceTimersByTimeAsync(500)
+  expect(stream.callbacks).toBe(callbacks)
+})
