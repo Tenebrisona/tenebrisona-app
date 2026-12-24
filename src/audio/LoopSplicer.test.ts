@@ -12,12 +12,15 @@ let frame: number
 let heard: number[]
 /** What each element plays: the file, and the frame at which its first sample arrives. */
 let elements: ({ file: Float32Array; at: number } | null)[]
+/** What the clock of the audio thread says, when it is wrong. */
+let clockAt: (frame: number) => number
 
 beforeEach(() => {
   events = []
   frame = 0
   heard = []
   elements = [null, null]
+  clockAt = (at) => at
   splicer = new LoopSplicer(RATE, (event) => {
     if (event.type !== 'armed') events.push(event)
   })
@@ -47,13 +50,46 @@ function run(frames: number) {
       return [block, block]
     })
     const output = [new Float32Array(BLOCK), new Float32Array(BLOCK)]
-    splicer.process(inputs, output, frame)
+    splicer.process(inputs, output, clockAt(frame))
     heard.push(...output[0])
   }
 }
 const types = () => events.map(({ type }) => type)
 /** What was heard, from the first sound on. */
 const sound = () => heard.slice(heard.findIndex((sample) => sample !== 0))
+
+describe('the clock', () => {
+  const file = counting(LENGTH)
+  /** What is heard of the first pass and of the start of the next. */
+  const hear = () => {
+    play(0, file)
+    run(LENGTH - 5000)
+    play(1, file)
+    run(10_000)
+    return sound().slice(0, LENGTH + 4000)
+  }
+
+  it('loses nothing when it gives the frame of the block before, once or for some blocks', () => {
+    const right = hear()
+    for (const isLate of [(block: number) => block % 40 === 7, (block: number) => block % 40 > 36]) {
+      frame = 0
+      heard = []
+      splicer.handle({ type: 'reset', run: 1 })
+      let last = 0
+      clockAt = (at) => (isLate(at / BLOCK) ? last : (last = at))
+      expect(hear()).toEqual(right)
+    }
+  })
+
+  it('is followed again after the splicer was not running', () => {
+    run(1024)
+    frame += 100 * BLOCK
+    play(0, file)
+    run(4096)
+    const [pass] = events
+    expect(pass.type === 'pass' && pass.frame).toBeGreaterThan(100 * BLOCK)
+  })
+})
 
 describe('the joint', () => {
   it('starts the next pass on the sample after the last one, whenever its element started', () => {

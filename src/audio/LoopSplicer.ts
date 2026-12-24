@@ -61,6 +61,8 @@ const MAX_LATENESS = 100
 const MIN_PADDING = 32
 /** A sound that takes longer than this to rise over SILENCE was ringing before it started. */
 const MAX_RISE = 8
+/** The clock of the audio thread may be wrong by this many frames. Further than that, the splicer was not running. */
+const MAX_CLOCK_ERROR = 4096
 
 class Recording {
   readonly channels: [Float32Array, Float32Array]
@@ -149,6 +151,8 @@ export class LoopSplicer {
   /** What is added to the output, less and less, to turn a jump into a slope. */
   private readonly offset = [0, 0]
   private declickAt = 0
+  /** The frame after the last one that was processed; -1 when only the clock tells. */
+  private following = -1
 
   constructor(sampleRate: number, emit: (event: SplicerEvent) => void) {
     this.size = 2 ** Math.ceil(Math.log2(RECORDED_SECONDS * sampleRate))
@@ -198,8 +202,15 @@ export class LoopSplicer {
     if (this.current === input && !this.isHeld) this.end = track.anchor + length + this.delay
   }
 
-  process(inputs: readonly (readonly Float32Array[])[], output: readonly Float32Array[], frame: number): void {
+  /**
+   * `clock` is the `currentFrame` of the worklet. While the page changes the audio graph, Chromium may give the
+   * one of the block before: believed, it would record a block over another and leave a hole after it.
+   */
+  process(inputs: readonly (readonly Float32Array[])[], output: readonly Float32Array[], clock: number): void {
     const count = output[0].length
+    const isFollowed = this.following >= 0 && Math.abs(clock - this.following) <= MAX_CLOCK_ERROR
+    const frame = isFollowed ? this.following : clock
+    this.following = frame + count
     for (let i = 0; i < 2; i++) {
       const track = this.tracks[i]
       if (!track.isOn) continue
@@ -212,6 +223,7 @@ export class LoopSplicer {
 
   private reset(run: number): void {
     this.run = run
+    this.following = -1
     for (const track of this.tracks) {
       track.arm()
       track.isOn = false
