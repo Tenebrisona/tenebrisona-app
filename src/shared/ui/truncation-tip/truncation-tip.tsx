@@ -2,10 +2,13 @@ import { useState } from 'react'
 import type { FocusEvent, KeyboardEvent, MouseEvent, ReactNode } from 'react'
 import './truncation-tip.css'
 
-type Tip = { text: string; left: number; top: number }
+type Tip = { text: string; left: number; top?: number; bottom?: number }
 
 /** Descenders alone make a box scroll a little, with nothing cut. */
 const HALF_LINE_PX = 6
+
+/** Room for a tip of three lines. With less than this below the control, it goes above. */
+const TIP_ROOM_PX = 84
 
 const isCut = (node: Element) =>
   node.scrollHeight - node.clientHeight >= HALF_LINE_PX || node.scrollWidth > node.clientWidth
@@ -26,8 +29,9 @@ export default function TruncationTip({ selector, children }: TruncationTipProps
   const show = (control: Element) => {
     const names = control.matches(':focus-visible') ? [...control.querySelectorAll(selector)] : []
     if (!names.some(isCut)) return setTip(null)
-    const { left, bottom } = control.getBoundingClientRect()
-    setTip({ text: names.map((name) => name.textContent).join('\n'), left, top: bottom })
+    const { left, top, bottom } = control.getBoundingClientRect()
+    const text = names.map((name) => name.textContent).join('\n')
+    setTip({ text, left, ...(window.innerHeight - bottom < TIP_ROOM_PX ? { bottom: window.innerHeight - top } : { top: bottom }) })
   }
 
   // Pressed with the keyboard, a control may get another text to cut
@@ -45,7 +49,7 @@ export default function TruncationTip({ selector, children }: TruncationTipProps
       {children}
       {tip && (
         // In the top layer, where no list that scrolls can cut it
-        <div ref={(node) => node?.showPopover()} popover="manual" className="truncation-tip" style={{ left: tip.left, top: tip.top }} aria-hidden="true">
+        <div ref={(node) => node?.showPopover()} popover="manual" className={`truncation-tip ${tip.bottom === undefined ? '' : 'is-above'}`} style={{ left: tip.left, top: tip.top, bottom: tip.bottom }} aria-hidden="true">
           {tip.text}
         </div>
       )}
