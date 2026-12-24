@@ -124,4 +124,12 @@ export const library = {
   relinkFailed: 'Could not find the file. Try again.',
   folderTooBig: 'The folder has too many files. Choose a smaller folder.',
   folderFailed: 'Could not search this folder. Try again.',
+  'row.usageTitle': 'Where it is used',
+  'row.usageLoading': 'Looking for where it is used…',
+  'row.usageFailed': 'Could not check where this sound is used.',
+  'row.usageNone': 'No playlist, scene or effect uses this sound.',
+  'row.usagePlaylist': 'Playlist “{name}”, in {investigation}',
+  'row.usageScene': 'Scene “{name}”, in {investigation}',
+  'row.usageSlot': 'Native effect: {name}',
+  'row.usagePool': 'Stings of {name}',
 } as const satisfies MessagesLike<typeof base>
