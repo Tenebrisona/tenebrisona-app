@@ -44,7 +44,13 @@ export function playStream(
   scan: FileScan,
   { from, start, end, loop, speed = 1 }: StreamRange,
   destination: AudioNode,
-  { onStart, onEnded, onError }: { onStart: () => void; onEnded: () => void; onError: () => void }
+  { onStart, onEndsAt, onEnded, onError }: {
+    onStart: () => void
+    /** When a sound that does not loop ends, as a time of the AudioContext. Called again after a stall. */
+    onEndsAt?: (time: number) => void
+    onEnded: () => void
+    onError: () => void
+  }
 ): { position: () => number; stop: () => void } {
   const ctx = AudioEngine.ctx
   const output = ctx.createGain()
@@ -71,6 +77,7 @@ export function playStream(
     source.connect(output)
     // After a stall the clock is ahead of the queue
     const at = Math.max(next, ctx.currentTime + LEAD)
+    if (!loop && !drained && at > next) onEndsAt?.(at + (end - time) / speed)
     const piece = { source, at, time, duration: buffer.duration / speed }
     scheduled.push(piece)
     next = at + piece.duration
