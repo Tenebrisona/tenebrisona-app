@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { findWebCover, searchWebCovers, SearchUnavailable } from './cover-search.js'
+import * as search from './cover-search.js'
+import type { Provider } from './cover-search.js'
+
+const { SearchBusy, SearchUnavailable } = search
 
 const PNG = Buffer.concat([Buffer.from('\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x0a\0\0\0\x0a', 'latin1'), Buffer.alloc(9)])
 const ID = '11111111-1111-4111-8111-111111111111'
@@ -29,10 +32,17 @@ const request = vi.fn(async (input: unknown, options?: RequestInit) => {
   return answers.image()
 })
 const fetcher = request as unknown as typeof fetch
+let out: Set<Provider>
+let empty: Set<Provider>
+const findWebCover = (request: typeof fetch, query: string) => search.findWebCover(request, query, out, empty)
+const searchWebCovers = (request: typeof fetch, query: string) => search.searchWebCovers(request, query, out)
+const BUSY = () => Response.json({ error: { code: 'cirrussearch-too-busy-error', info: 'Search is currently too busy.' } })
 const asked = () => request.mock.calls.map(([url]) => String(url))
 
 beforeEach(() => {
   request.mockClear()
+  out = new Set()
+  empty = new Set()
   answers = { openverse: () => openverse(found(ID)), commons: () => commons(page(1)), image: () => new Response(PNG) }
 })
 afterEach(() => {
@@ -53,6 +63,7 @@ it('asks Commons only when Openverse has nothing', async () => {
     image: PNG, credit: { title: 'Storm at sea', author: 'Ana & Bia', license: 'CC BY 4.0', source_url: 'https://commons.wikimedia.org/wiki/File:S.jpg' }
   })
   answers.commons = () => commons()
+  empty.clear()
   expect(await findWebCover(fetcher, 'thunder')).toBe('nothing')
 })
 
@@ -75,24 +86,51 @@ it.each([
   ['HTML', () => new Response('<html>')],
   ['an error in JSON', () => Response.json({ error: { code: 'ratelimited' } })],
   ['JSON without results', () => Response.json({})]
-] satisfies [string, Answer][])('never takes %s for an empty answer', async (_name, answer) => {
+] satisfies [string, Answer][])('takes only the provider that failed out, and never takes %s for an empty answer', async (_name, answer) => {
   answers.openverse = answer
-  await expect(findWebCover(fetcher, 'thunder')).rejects.toThrow(SearchUnavailable)
+  expect(await findWebCover(fetcher, 'thunder')).toMatchObject({ credit: { title: 'Storm at sea' } })
+  expect([...out]).toEqual(['openverse'])
+  answers.commons = () => commons()
+  request.mockClear()
+  expect(await findWebCover(fetcher, 'thunder')).toBeNull()
+  expect(asked()).toEqual([expect.stringContaining('commons.wikimedia.org')])
+
+  empty.clear()
+  answers.commons = answer
+  expect(await findWebCover(fetcher, 'thunder')).toBeNull()
+  expect(search.areAllOut(out)).toBe(true)
+})
+
+it('tells a busy provider from one that failed, and does not ask again who had nothing', async () => {
+  answers.openverse = () => openverse()
+  answers.commons = BUSY
+  await expect(findWebCover(fetcher, 'thunder')).rejects.toThrow(SearchBusy)
+  expect([out.size, ...empty]).toEqual([0, 'openverse'])
+  request.mockClear()
+  answers.commons = () => commons()
+  expect(await findWebCover(fetcher, 'thunder')).toBe('nothing')
+  expect(asked()).toHaveLength(1)
 })
 
 it('gives up after 5 s, even in the middle of an answer', async () => {
   vi.spyOn(AbortSignal, 'timeout').mockImplementationOnce((ms) => {
     expect(ms).toBe(5000)
     return AbortSignal.abort()
-  }).mockImplementationOnce(() => {
+  })
+  answers.commons = () => commons()
+  answers.openverse = () => Promise.reject(new DOMException('', 'TimeoutError'))
+  await findWebCover(fetcher, 'thunder')
+  expect([...out]).toEqual(['openverse'])
+
+  out.clear()
+  vi.mocked(AbortSignal.timeout).mockImplementationOnce(() => {
     const control = new AbortController()
     setTimeout(() => control.abort(), 20)
     return control.signal
   })
-  answers.openverse = () => Promise.reject(new DOMException('', 'TimeoutError'))
-  await expect(findWebCover(fetcher, 'thunder')).rejects.toThrow(SearchUnavailable)
   answers.openverse = () => new Response(new ReadableStream({ start: (stream) => stream.enqueue(new Uint8Array(10)) }))
-  await expect(findWebCover(fetcher, 'thunder')).rejects.toThrow('timed out')
+  await findWebCover(fetcher, 'thunder')
+  expect([...out]).toEqual(['openverse'])
   vi.restoreAllMocks()
 })
 
@@ -135,6 +173,18 @@ it('completes a search with Commons, and still answers when one provider fails',
   expect((await searchWebCovers(fetcher, 'thunder')).map(({ credit }) => credit.title)).toEqual(['Storm', 'Storm at sea'])
   answers.openverse = () => new Response('', { status: 429 })
   expect((await searchWebCovers(fetcher, 'thunder')).map(({ credit }) => credit.title)).toEqual(['Storm at sea'])
+  // Openverse is out, and only Commons is asked from now on
+  request.mockClear()
   answers.commons = () => commons()
+  expect(await searchWebCovers(fetcher, 'thunder')).toEqual([])
+  expect(asked()).toEqual([expect.stringContaining('commons.wikimedia.org')])
+
+  answers.commons = BUSY
   await expect(searchWebCovers(fetcher, 'thunder')).rejects.toThrow(SearchUnavailable)
+  expect(out.has('commons')).toBe(false)
+  answers.commons = () => Promise.reject(new TypeError('offline'))
+  await expect(searchWebCovers(fetcher, 'thunder')).rejects.toThrow(SearchUnavailable)
+  // With both out, the Keeper can still try again
+  answers.openverse = () => openverse(found(ID))
+  expect((await searchWebCovers(fetcher, 'thunder')).map(({ credit }) => credit.title)).toEqual(['Storm'])
 })

@@ -25,6 +25,8 @@ export interface DownloadedImage {
 
 /** The provider did not answer, or asked for a pause. */
 export class SearchUnavailable extends Error {}
+/** The provider works, and asked to come back later. */
+export class SearchBusy extends SearchUnavailable {}
 /** Only this address failed. */
 class Refused extends Error {}
 
@@ -87,6 +89,8 @@ async function readJson(request: Request, url: string, hosts: readonly string[])
   try {
     const data: unknown = JSON.parse((await download(request, url, hosts, MAX_JSON_BYTES)).toString('utf8'))
     if (isRecord(data) && !data.error) return data
+    // Commons says it with status 200
+    if (isRecord(data) && isRecord(data.error) && String(data.error.code).includes('too-busy')) throw new SearchBusy('too busy')
   } catch (error) {
     if (error instanceof SearchUnavailable) throw error
   }
@@ -142,6 +146,7 @@ async function searchCommons(request: Request, query: string): Promise<FoundImag
   })
   const answer = await readJson(request, `https://commons.wikimedia.org/w/api.php?${params}`, COMMONS_HOSTS)
   // Without results, there is no `query` at all
+  if (!answer.query && !answer.batchcomplete) throw new SearchUnavailable('unexpected answer')
   const pages = asRecords(isRecord(answer.query) ? answer.query.pages : [])
   return pages
     .sort((a, b) => Number(a.index) - Number(b.index))
@@ -173,32 +178,53 @@ async function fetchImage(request: Request, { url, hosts, credit }: FoundImage):
   }
 }
 
-const PROVIDERS = [searchOpenverse, searchCommons]
+const PROVIDERS = { openverse: searchOpenverse, commons: searchCommons }
+export type Provider = keyof typeof PROVIDERS
+const NAMES = Object.keys(PROVIDERS) as Provider[]
+
+export const areAllOut = (out: ReadonlySet<Provider>): boolean => NAMES.every((name) => out.has(name))
 
 /**
- * One image for a sound, without asking anybody. 'nothing' is an empty answer of both
- * providers; null means that there are results, and that none of the first could be used.
+ * One image for a sound, without asking anybody. A provider that fails joins `out`, and one
+ * that has nothing joins `empty`: neither is asked again. 'nothing' means that every provider
+ * answered, and had nothing; null, that nobody can tell. Rejects with SearchBusy when it is worth asking later.
  */
-export async function findWebCover(request: Request, query: string): Promise<DownloadedImage | 'nothing' | null> {
-  for (const search of PROVIDERS) {
-    const found = await search(request, query)
-    for (const image of found.slice(0, 3)) {
-      const downloaded = await fetchImage(request, image)
-      if (downloaded) return downloaded
+export async function findWebCover(request: Request, query: string, out: Set<Provider>, empty: Set<Provider>): Promise<DownloadedImage | 'nothing' | null> {
+  let busy: SearchBusy | null = null
+  for (const name of NAMES) {
+    if (out.has(name) || empty.has(name)) continue
+    try {
+      const found = await PROVIDERS[name](request, query)
+      for (const image of found.slice(0, 3)) {
+        const downloaded = await fetchImage(request, image)
+        if (downloaded) return downloaded
+      }
+      if (found.length > 0) return null
+      empty.add(name)
+    } catch (error) {
+      if (error instanceof SearchBusy) busy = error
+      else if (error instanceof SearchUnavailable) out.add(name)
+      else throw error
     }
-    if (found.length > 0) return null
   }
-  return 'nothing'
+  if (busy) throw busy
+  return NAMES.every((name) => empty.has(name)) ? 'nothing' : null
 }
 
-/** Images for the Keeper to choose from. One provider is enough. */
-export async function searchWebCovers(request: Request, query: string): Promise<DownloadedImage[]> {
+/**
+ * Images for the Keeper to choose from. One provider is enough. The ones in `out` are only
+ * asked when there is no other: the Keeper may be trying again after the internet came back.
+ */
+export async function searchWebCovers(request: Request, query: string, out: Set<Provider>): Promise<DownloadedImage[]> {
   const images: DownloadedImage[] = []
+  const names = areAllOut(out) ? NAMES : NAMES.filter((name) => !out.has(name))
+  let hasEmptyAnswer = false
   let failure: unknown
-  for (const search of PROVIDERS) {
+  for (const name of names) {
     if (images.length >= RESULTS / 2) break
     try {
-      const found = (await search(request, query)).slice(0, RESULTS - images.length)
+      const found = (await PROVIDERS[name](request, query)).slice(0, RESULTS - images.length)
+      if (found.length === 0) hasEmptyAnswer = true
       const answers = await Promise.allSettled(found.map((image) => fetchImage(request, image)))
       for (const answer of answers) {
         if (answer.status === 'rejected') failure = answer.reason
@@ -206,8 +232,9 @@ export async function searchWebCovers(request: Request, query: string): Promise<
       }
     } catch (error) {
       failure = error
+      if (error instanceof SearchUnavailable && !(error instanceof SearchBusy)) out.add(name)
     }
   }
-  if (images.length === 0 && failure) throw failure
+  if (images.length === 0 && failure && !hasEmptyAnswer) throw failure
   return images
 }
