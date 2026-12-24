@@ -19,6 +19,10 @@ export const shortcuts = {
   arrows: 'Left and right change the focused tab in Prep',
   range: '{first} to {last}',
   groupEverywhere: 'Anywhere in the app',
+  groupLibrary: 'In the sound list of the Liber, with the focus on a button',
+  libraryArrows: 'Up and down go to the same button of the previous or next sound',
+  libraryPage: 'One screen of sounds up or down',
+  libraryEnds: 'First or last sound of the list',
   groupInvestigation: 'In the investigation',
   groupLive: 'Only in Live'
 } as const satisfies MessagesLike<typeof base>
