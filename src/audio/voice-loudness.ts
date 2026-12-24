@@ -2,7 +2,7 @@ import { createVoiceChain } from './voice-chain'
 import type { ChainParams, Voice } from './voice-presets'
 
 /** Of a block, as ITU-R BS.1770 defines. */
-const BLOCK_SECONDS = 0.4
+export const BLOCK_SECONDS = 0.4
 const OFFSET_DB = -0.691
 /** What the reference voice has, about the level of speech in a microphone. */
 const REFERENCE_DB = -38
@@ -14,7 +14,8 @@ const MEASURED_SECONDS = 1.6
 const MAX_ECHO_SECONDS = 4
 const MAX_LEVEL = 16
 
-const toDb = (power: number): number => OFFSET_DB + 10 * Math.log10(power)
+/** From a power after the filters of `weigh`. */
+export const toDb = (power: number): number => OFFSET_DB + 10 * Math.log10(power)
 
 /** The two filters of BS.1770: what the head adds, and the lows that the ear hardly hears. */
 function weigh(ctx: BaseAudioContext, input: AudioNode): AudioNode {
