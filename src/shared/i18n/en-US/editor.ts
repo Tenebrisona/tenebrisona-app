@@ -116,8 +116,8 @@ export const editor = {
   'shaping.telephone': 'Arkham Telephone',
   'shaping.rlyeh': "Sunken in R'lyeh",
   'shaping.crypt': 'Muffled Crypt',
-  'shaping.hintEffect': 'Changes the filter, the pitch, the variations and the fades. The side and the way to fire stay as they are.',
-  'shaping.hintLoop': 'Changes the filter, the pitch and the fades. The side stays as it is.',
+  'shaping.hintEffect': 'Changes everything below, except the side and the way to fire.',
+  'shaping.hintLoop': 'Changes everything below, except the side.',
   'shaping.panJitter': 'Vary the side',
   'shaping.panUpTo': 'up to {percent}'
 } as const satisfies MessagesLike<typeof base>
