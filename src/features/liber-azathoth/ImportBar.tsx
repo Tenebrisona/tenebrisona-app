@@ -1,18 +1,21 @@
 import type { RefObject } from 'react'
 import { PiFolderOpenFill } from 'react-icons/pi'
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
-import type { AssetType } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { ASSET_TYPES, isEffect, typeLabel } from './sounds'
+import ImportLink from './ImportLink'
+import { importTypeLabel, isShortOnly } from './import-type'
+import type { ImportType } from './import-type'
+import { ASSET_TYPES } from './sounds'
+import './import.css'
 
 const ACCEPT = Object.keys(AUDIO_MIME_TYPES).join(',')
 
 type ImportBarProps = {
-  type: AssetType
+  type: ImportType
   progress: { current: number; total: number } | null
   inputRef: RefObject<HTMLInputElement | null>
-  onType: (type: AssetType) => void
+  onType: (type: ImportType) => void
   onFiles: (files: File[]) => void
 }
 
@@ -24,8 +27,8 @@ export default function ImportBar({ type, progress, inputRef, onType, onFiles }:
     <div className="library-import">
       <label>
         {t('library.importAs')}{' '}
-        <select value={type} onChange={(e) => onType(e.target.value as AssetType)}>
-          {ASSET_TYPES.map((value) => <option key={value} value={value}>{typeLabel(value)}</option>)}
+        <select value={type} onChange={(e) => onType(e.target.value as ImportType)}>
+          {(['auto', ...ASSET_TYPES] as const).map((value) => <option key={value} value={value}>{importTypeLabel(value)}</option>)}
         </select>
       </label>
       {/* The input is only out of sight: it keeps the focus, the keyboard and its name */}
@@ -54,10 +57,11 @@ export default function ImportBar({ type, progress, inputRef, onType, onFiles }:
         ) : (
           <>
             <span>{t('library.orDrag')}</span>{' '}
-            <span>{isEffect(type) ? t('library.upTo10Each') : t('library.cutKeepsOriginal')}</span>
+            <span>{isShortOnly(type) ? t('library.upTo10Each') : t('library.cutKeepsOriginal')}</span>
           </>
         )}
       </p>
+      <ImportLink type={type} />
     </div>
   )
 }

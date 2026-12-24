@@ -16,7 +16,7 @@ export async function assertEffectLength(url: string): Promise<void> {
   if (duration > MAX_DECODED_SECONDS) throw new EffectTooLongError()
 }
 
-/** How long the file at this URL is. It reads only the metadata, unless the file does not declare it. */
+/** How long the file at this URL is, in seconds. It reads only the metadata, unless the file does not declare it. */
 export function readSeconds(url: string): Promise<number> {
   return new Promise((resolve, reject) => {
     const element = new Audio()

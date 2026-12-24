@@ -1,5 +1,5 @@
 import { ipcMain } from 'electron'
-import { releaseCover } from '../../services/cover-art.service.js'
+import { releaseCover, retryMissingCovers } from '../../services/cover-art.service.js'
 import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
@@ -110,7 +110,11 @@ export function registerLibraryHandlers(): void {
     const update = parseAssetUpdate(data)
     // A clear message, instead of the one of the foreign key
     if (update.linked_voice_preset_id) VoicePresetRepo.get(update.linked_voice_preset_id)
+    const before = AssetRepo.getById(asId(id))
     AssetRepo.update(asId(id), update)
+    // What nobody found with the old words may be there with the new ones
+    const isRenamed = (['title', 'artist', 'album'] as const).some((name) => update[name] !== undefined && update[name] !== before?.[name])
+    if (isRenamed && before?.cover_source === 'none') retryMissingCovers([before.id])
   })
 
   ipcMain.handle('asset:getUsage', (_event, id: unknown) => AssetRepo.getUsage(asId(id)))

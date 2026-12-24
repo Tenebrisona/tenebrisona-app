@@ -67,7 +67,10 @@ const api: TenebrisonaAPI = {
   getNativeSounds: () => ipcRenderer.invoke('nativeSound:getAll'),
   updateNativeSound: (slotId, data) => ipcRenderer.invoke('nativeSound:update', slotId, data),
   resetNativeSounds: (slotIds) => ipcRenderer.invoke('nativeSound:reset', slotIds),
-  importNativeSoundPack: () => ipcRenderer.invoke('nativeSound:importPack'),
+
+  // --- Packs ---
+  exportPack: () => ipcRenderer.invoke('pack:exportV2'),
+  importPack: () => ipcRenderer.invoke('pack:importV2'),
 
   // --- Psychological effects ---
   getPsychologicalConfig: () => ipcRenderer.invoke('psychological:getAll'),
@@ -82,6 +85,8 @@ const api: TenebrisonaAPI = {
   createVoicePreset: (data) => ipcRenderer.invoke('voicePreset:create', data),
   updateVoicePreset: (id, data) => ipcRenderer.invoke('voicePreset:update', id, data),
   deleteVoicePreset: (id) => ipcRenderer.invoke('voicePreset:delete', id),
+  exportVoicePreset: (id) => ipcRenderer.invoke('voicePreset:export', id),
+  importVoicePreset: () => ipcRenderer.invoke('voicePreset:import'),
 
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
