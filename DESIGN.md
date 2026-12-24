@@ -219,7 +219,7 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 
 O movimento das teclas pode passar um pouco do ponto e voltar, até 300 ms. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
 
-Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss` e `src/shared/ui/keeper-console`:
+Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/keeper-console` e `src/features/home`:
 - o clarão do letreiro (`background-clip: text`) é uma luz que passa, não texto com gradiente: as letras são osso sólido;
 - a névoa que oscila é fundo sem conteúdo e para com movimento reduzido ou módulo aberto.
 - as cordas do console e o brilho discreto dos ícones respondem ao cursor e ao foco, e as cores deles (como as da névoa) ficam no próprio componente, porque não servem a mais nada.

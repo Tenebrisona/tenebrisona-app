@@ -1,4 +1,8 @@
 import { common } from './common.js'
+import { home } from './home.js'
+import { settings } from './settings.js'
+import { credits } from './credits.js'
+import { version } from './version.js'
 import { game } from './game.js'
 import { shortcuts } from './shortcuts.js'
 import { investigations } from './investigations.js'
@@ -16,6 +20,6 @@ import { voiceStudio } from './voiceStudio.js'
 import type { Messages } from '../types.js'
 
 export const enUS: Messages = {
-  common, game, shortcuts, investigations, session, sounds, sanity, mythos, voice, timeline, system,
-  library, editor, nativeSounds, voiceStudio
+  common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
+  sanity, mythos, voice, timeline, system, library, editor, nativeSounds, voiceStudio
 }

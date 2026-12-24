@@ -1,0 +1,21 @@
+export const version = {
+  badge: 'Versão {version}: ver novidades',
+  title: 'Versão e novidades',
+  current: 'Você está usando a versão {version}.',
+  development: 'Cópia de desenvolvimento, aberta a partir do código.',
+  check: 'Verificar atualizações',
+  checking: 'Verificando…',
+  upToDate: 'Você já tem a versão mais recente.',
+  unavailable: 'Não deu para verificar agora: sem internet, ou a página de versões não está pública. O app continua funcionando normalmente.',
+  available: 'A versão {version} está disponível.',
+  openReleases: 'Abrir a página de versões',
+  openFailed: 'Não foi possível abrir o navegador. Tente de novo.',
+  news: 'Novidades',
+  section: 'Versão {version}',
+  noNews: 'As notas desta versão não vieram com esta cópia do app.',
+  technical: 'Resumo técnico',
+  system: 'Sistema',
+  graphics: 'Fundo do menu',
+  webgl: 'WebGL ativo',
+  canvas2d: 'Modo simples (2D)'
+} as const

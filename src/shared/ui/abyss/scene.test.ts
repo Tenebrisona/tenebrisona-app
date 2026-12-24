@@ -1,13 +1,17 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { Scene } from './scene'
+import { PULSE_STRENGTH, Scene } from './scene'
 
 let requests = new Map<number, (now: number) => void>()
 let nextId = 1
 let now = 0
 const listeners = new Set<unknown>()
+const byType = new Map<string, (event: unknown) => void>()
 
 const target = {
-  addEventListener: (_type: string, listener: unknown) => listeners.add(listener),
+  addEventListener: (type: string, listener: unknown) => {
+    listeners.add(listener)
+    byType.set(type, listener as (event: unknown) => void)
+  },
   removeEventListener: (_type: string, listener: unknown) => listeners.delete(listener)
 }
 
@@ -114,4 +118,31 @@ it('can switch between full and reduced while running, and cleans up', () => {
   expect(full.onIntroEnd).not.toHaveBeenCalled()
   full.detach()
   expect(requests.size + listeners.size).toBe(0)
+})
+
+it('pushes the oil where the free background is clicked, and nowhere else', () => {
+  const scene = new Scene({ isQuick: true })
+  const { detach } = attach(scene)
+  const click = (closest: () => unknown = () => null, button = 0) =>
+    byType.get('pointerdown')!({ clientX: 800, clientY: 300, button, target: { closest } })
+  const pulses = () => scene.frame.ripples.filter(({ strength }) => strength === PULSE_STRENGTH)
+
+  click()
+  expect(pulses(), 'during the opening').toHaveLength(0)
+  play(2)
+  click(() => ({}))
+  click(undefined, 2)
+  expect(pulses(), 'on a control, or with another button').toHaveLength(0)
+
+  click()
+  expect(pulses()).toHaveLength(1)
+  expect(pulses()[0]).toMatchObject({ age: 0, y: -0 })
+  // 800x600: half of the width over the diagonal
+  expect(pulses()[0].x).toBeCloseTo(0.4)
+
+  scene.setCovered(true)
+  click()
+  expect(pulses(), 'under a module').toHaveLength(1)
+  detach()
+  expect(listeners.size).toBe(0)
 })

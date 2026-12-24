@@ -57,8 +57,8 @@ async function launch(dataDir, file) {
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { useMenuStore } = await import('/src/state/menu.store.ts')
-    // The test decides when the music plays, not the screen that is open
-    useMenuStore.setState({ menuMusicEnabled: false })
+    // The test decides what is heard, not the screen that is open or what is under the mouse
+    useMenuStore.setState({ menuMusicEnabled: false, uiSoundsEnabled: false })
     await AudioEngine.resume()
     const { ctx } = AudioEngine
     const recorder = `registerProcessor('menu-recorder', class extends AudioWorkletProcessor {
@@ -322,9 +322,52 @@ test('a file that cannot be read, or is not there, leaves the menu silent', asyn
   }
 })
 
+test('it plays in the menu, and never in the Liber, in a session or behind one', async () => {
+  writeMusic(music)
+  const app = await launch(join(dir, 'screens'), music)
+  /** Loudest sample at the output of the app, after the fade of a change of screen. */
+  const heard = async () => {
+    await sleep(1600)
+    return app.evaluate(async () => {
+      const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
+      return Math.max(...(await window.record(AudioEngine.bus.masterOutput, 0.4)).map(window.peakOf))
+    })
+  }
+  const plays = () => waitFor(async () => (await heard()) > 0.01, 'the music', 20_000)
+  try {
+    await app.evaluate(async () => {
+      await window.api.createInvestigation({ title: 'Casa', type: 'oneshot', notes: '' })
+      // The clicks of the keys would be heard too
+      const { useMenuStore } = await import('/src/state/menu.store.ts')
+      useMenuStore.setState({ menuMusicEnabled: true, uiSoundsEnabled: false })
+    })
+    await plays()
+    await app.click('Configurações')
+    await plays()
+    await app.click('Liber Azathoth')
+    assert.equal(await heard(), 0, 'in the Liber')
+    await app.click('Investigações')
+    await plays()
+    await app.click('Abrir Casa')
+    assert.equal(await heard(), 0, 'in the session')
+    await app.click('Ao Vivo', '.session-modes')
+    assert.equal(await heard(), 0, 'in Ao Vivo')
+    await app.click('Preparo', '.session-modes')
+    await app.click('Menu principal')
+    assert.equal(await heard(), 0, 'behind the menu, the session is still open')
+    await app.evaluate(async () => (await import('/src/features/investigations/investigation.store.ts')).useInvestigationStore.getState().setActive(null))
+    await plays()
+    assert.deepEqual(app.problems, [])
+  } finally {
+    await app.kill()
+  }
+})
+
 test('the real music joins its end to its beginning', { skip: !existsSync(REAL_MUSIC) && 'this copy has no music' }, async (t) => {
   const app = await launch(join(dir, 'real'), REAL_MUSIC)
   try {
+    // The menu may have decoded it when it opened: until that is let go
+    await sleep(8000)
     // Three minutes of waiting for one joint: only the first and the last 10 s are kept
     await app.evaluate(async () => {
       const { ctx } = (await import('/src/audio/AudioEngine.ts')).AudioEngine

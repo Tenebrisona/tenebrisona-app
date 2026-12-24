@@ -1,0 +1,159 @@
+/* Tecla física. O botão é só o alvo; .key-cap se levanta e inclina, .key-face desce sobre .key-base */
+.key-button {
+  --face: var(--key-leather);
+  --base: var(--key-leather-base);
+  --rim: var(--line-control);
+  /* A luz que passa não pode levar o texto abaixo de 4.5:1 */
+  --sheen: 20%;
+  --lift: 3px;
+  --tilt: -1deg;
+  --spring: cubic-bezier(0.3, 1.7, 0.5, 1);
+
+  position: relative;
+  box-sizing: border-box;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--color-bone);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* O cursor aponta sempre o botão. Se apontasse o texto, que some quando o console vira
+   barra, o navegador manteria o botão aceso, com a dica, mesmo depois de o cursor sair */
+.key-button > * {
+  pointer-events: none;
+}
+
+.key-button.is-hero {
+  --face: var(--key-hero);
+  --base: var(--key-hero-base);
+  --sheen: 10%;
+  --rim: var(--color-brass);
+}
+
+.key-button.is-depths {
+  --face: var(--key-depths);
+  --base: var(--key-depths-base);
+}
+
+.key-button.is-quit {
+  --face: var(--key-quit);
+  --base: var(--key-quit-base);
+  --rim: var(--danger-line-strong);
+}
+
+.key-cap {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  height: 100%;
+  padding-bottom: var(--key-depth);
+  transition: translate 240ms var(--spring), rotate 280ms var(--spring), scale 240ms var(--spring);
+}
+
+.key-base {
+  position: absolute;
+  inset: var(--key-depth) 0 0;
+  border-radius: var(--radius);
+  background: var(--base);
+  /* Um fio escuro separa a tecla de qualquer fundo; a sombra é neutra e curta */
+  box-shadow: 0 0 0 1px var(--color-leather), 0 3px 6px rgba(0, 0, 0, 0.55);
+  transition: box-shadow 240ms ease-out;
+}
+
+.key-face {
+  position: relative;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  height: 100%;
+  border: 1px solid var(--rim);
+  border-radius: var(--radius);
+  background: linear-gradient(to bottom, var(--face) 55%, color-mix(in srgb, var(--face) 78%, var(--base)));
+  /* A quina de cima pega a luz do lampião, e um filete corre por dentro */
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--color-lamp) 45%, transparent),
+    inset 0 0 0 2px color-mix(in srgb, var(--base) 55%, transparent),
+    inset 0 0 0 3px color-mix(in srgb, var(--color-lamp) 13%, transparent),
+    inset 0 -8px 10px -6px color-mix(in srgb, var(--base) 80%, transparent);
+  transition: translate 200ms var(--spring);
+}
+
+/* Uma luz quente atravessa a face, e só a face */
+.key-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 1px);
+}
+
+.key-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--color-lamp) var(--sheen), transparent), transparent);
+  translate: -110% 0;
+}
+
+.key-button:is(:hover, :focus-visible):not([aria-disabled='true']) .key-sheen::before {
+  translate: 330% 0;
+  transition: translate 750ms ease-in-out;
+}
+
+.key-button:is(:hover, :focus-visible):not([aria-disabled='true']) .key-cap {
+  translate: 0 calc(var(--lift) * -1);
+  rotate: var(--tilt);
+}
+
+.key-button:is(:hover, :focus-visible):not([aria-disabled='true']) .key-base {
+  box-shadow: 0 0 0 1px var(--color-leather), 0 8px 12px rgba(0, 0, 0, 0.55);
+}
+
+/* Ligada, a tecla fica embaixo, como a de um gravador */
+.key-button[aria-pressed='true'] .key-face {
+  translate: 0 calc(var(--key-depth) - 1px);
+  border-color: var(--color-brass);
+  background: color-mix(in srgb, var(--face) 55%, var(--base));
+  box-shadow: inset 0 3px 6px var(--base), inset 0 0 0 2px color-mix(in srgb, var(--base) 55%, transparent);
+  color: var(--color-bone-bright);
+}
+
+.key-button:active:not([aria-disabled='true']) .key-cap {
+  translate: 0 0;
+  rotate: 0deg;
+  transition-duration: 60ms;
+  transition-timing-function: ease-out;
+}
+
+.key-button:active:not([aria-disabled='true']) .key-face {
+  translate: 0 var(--key-depth);
+  transition-duration: 60ms;
+  transition-timing-function: ease-out;
+}
+
+.key-button:active:not([aria-disabled='true']) .key-base {
+  box-shadow: 0 0 0 1px var(--color-leather), 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+
+.key-button:focus-visible {
+  outline: 2px solid var(--color-lamp);
+  outline-offset: 4px;
+}
+
+/* A tecla ainda desce ao clicar, sem percurso: é a resposta, não o enfeite */
+:root[data-motion='reduced'] .key-button :is(.key-cap, .key-base, .key-face, .key-sheen::before) {
+  transition: none;
+}
+
+:root[data-motion='reduced'] .key-button:is(:hover, :focus-visible) .key-cap {
+  translate: none;
+  rotate: none;
+}
+
+:root[data-motion='reduced'] .key-sheen {
+  display: none;
+}

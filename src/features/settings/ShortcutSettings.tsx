@@ -1,17 +1,24 @@
 import { useEffect, useState } from 'react'
 import { useShortcutsStore } from '../../state/shortcuts.store'
+import { t } from '../../shared/i18n'
+import { useLocale } from '../../shared/i18n/use-locale'
+import { keyLabel } from '../../shared/shortcuts'
 import type { ShortcutMode } from '../../shared/types/settings.types'
 import { shortcutGroups } from './shortcuts'
 
-const MODE_OPTIONS: { value: ShortcutMode; label: string; description: string }[] = [
-  { value: 'on', label: 'Uma tecla', description: 'Letras e números disparam sozinhos.' },
-  { value: 'alt', label: 'Com Alt', description: 'Letras e números só com Alt. Bom para quem dita ou esbarra no teclado.' },
-  { value: 'off', label: 'Desligados', description: 'Letras e números não fazem nada. F1 a F8 e Esc continuam.' }
-]
+const MODES = ['on', 'alt', 'off'] as const satisfies readonly ShortcutMode[]
+const modeTexts = () => ({
+  on: { label: t('settings.shortcutsOn'), description: t('settings.shortcutsOnHint') },
+  alt: { label: t('settings.shortcutsAlt'), description: t('settings.shortcutsAltHint') },
+  off: { label: t('settings.shortcutsOff'), description: t('settings.shortcutsOffHint') }
+})
 
 export default function ShortcutSettings() {
+  useLocale()
+  const texts = modeTexts()
   const { mode, load, setMode } = useShortcutsStore()
   const [failed, setFailed] = useState(false)
+  const homeKey = keyLabel('M', mode)
   useEffect(() => void load(), [load])
 
   const change = (next: ShortcutMode) => {
@@ -24,10 +31,10 @@ export default function ShortcutSettings() {
 
   return (
     <section aria-labelledby="settings-shortcuts">
-      <h3 id="settings-shortcuts">Atalhos do teclado</h3>
+      <h3 id="settings-shortcuts">{t('settings.shortcuts')}</h3>
       <fieldset className="settings-radios settings-shortcut-mode">
-        <legend className="visually-hidden">Atalhos de letra e número</legend>
-        {MODE_OPTIONS.map(({ value, label, description }) => (
+        <legend className="visually-hidden">{t('settings.shortcutsMode')}</legend>
+        {MODES.map((value) => (
           <label key={value}>
             <input
               type="radio"
@@ -39,14 +46,14 @@ export default function ShortcutSettings() {
               onChange={() => change(value)}
             />
             <span>
-              <span id={`shortcuts-${value}`}>{label}</span>
-              <small id={`shortcuts-${value}-description`}>{description}</small>
+              <span id={`shortcuts-${value}`}>{texts[value].label}</span>
+              <small id={`shortcuts-${value}-description`}>{texts[value].description}</small>
             </span>
           </label>
         ))}
       </fieldset>
       {failed && (
-        <p className="message is-error" role="alert">Não foi possível salvar a escolha, e a anterior continua valendo. Tente de novo.</p>
+        <p className="message is-error" role="alert">{t('settings.choiceNotSaved')}</p>
       )}
       {shortcutGroups(mode).map(({ title, items }) => (
         <div key={title} className="settings-shortcuts">
@@ -61,7 +68,20 @@ export default function ShortcutSettings() {
           </dl>
         </div>
       ))}
-      <p className="hint">As teclas descansam enquanto você digita ou com uma janela aberta.</p>
+      {/* A home screen has no list in shortcuts.ts, which is about the session */}
+      <div className="settings-shortcuts">
+        <h4>{t('settings.homeShortcuts')}</h4>
+        {homeKey && (
+          <dl>
+            <div>
+              <dt><kbd>{homeKey}</kbd></dt>
+              <dd>{t('settings.homeMusic')}</dd>
+            </div>
+          </dl>
+        )}
+        <p>{t('settings.homeArrows')}</p>
+      </div>
+      <p className="hint">{t('settings.shortcutsRest')}</p>
     </section>
   )
 }
