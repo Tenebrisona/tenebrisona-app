@@ -18,84 +18,39 @@
 .home-corner.is-bottom-right {
   right: 2rem;
   bottom: 1.25rem;
-  display: grid;
-  gap: var(--space-2);
+  display: flex;
+  gap: var(--space-3);
 }
 
-.home-tools {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-2);
-}
-
-.home-languages {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2px;
-}
-
-.home-languages > :first-child :is(.key-base, .key-face) {
-  border-radius: var(--radius) 0 0 var(--radius);
-}
-
-.home-languages > :last-child :is(.key-base, .key-face) {
-  border-radius: 0 var(--radius) var(--radius) 0;
-}
-
-/* Lado a lado como um interruptor: inclinar uma metade as separaria */
-.home-languages > .key-button {
-  --tilt: 0deg;
-  --lift: 0px;
-}
-
-.home-key {
-  --lift: 2px;
-  --tilt: 0.7deg;
-
+.home-seal {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
   min-width: 2.75rem;
   height: 2.75rem;
-  color: var(--color-bone);
-}
-
-.home-key .key-face {
-  justify-content: center;
-  gap: var(--space-2);
-  padding: 0 0.75rem;
+  text-align: left;
+  text-shadow: 0 1px 3px rgba(2, 5, 6, 0.95), 0 0 0.9em rgba(2, 5, 6, 0.9);
   white-space: nowrap;
 }
 
-.home-key-icon {
-  display: flex;
-  flex: none;
-  color: var(--color-brass-bright);
-  font-size: 1.375rem;
-  transition: color 220ms ease-out;
-}
-
-.home-key:is(:hover, :focus-visible, [aria-pressed='true']):not([aria-disabled='true']) .home-key-icon {
-  color: var(--color-lamp);
-}
-
-.home-key-label {
+.home-seal-label {
+  color: var(--color-bone-bright);
   font-family: var(--font-display);
   font-size: var(--text-l);
   line-height: 1.2;
+  transition: color 260ms ease-out;
 }
 
-/* A letra acesa é também sublinhada por um fio: ligado não depende só do tom nem da altura */
-.home-languages [aria-pressed='true'] .home-key-label {
-  text-decoration: underline;
-  text-decoration-color: var(--color-lamp);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 4px;
+.home-seal > :is(.home-seal-label, .home-resume) {
+  animation: text-appear 460ms ease-out backwards;
+}
+
+.home-seal:is(:hover, :focus-visible) .home-seal-label {
+  color: color-mix(in srgb, var(--aura) 60%, var(--color-bone-bright));
 }
 
 /* Sem música, um risco corta as notas */
-.home-key.is-off .home-key-icon {
-  position: relative;
-}
-
-.home-key.is-off .home-key-icon::after {
+.home-seal.is-off .seal-icon::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -103,39 +58,19 @@
   width: 116%;
   height: 2px;
   background: var(--color-bone-bright);
-  box-shadow: 0 2px 0 var(--face);
+  box-shadow: 0 2px 0 var(--color-ink);
   rotate: -45deg;
 }
 
 /* Apagada por falta do arquivo: continua legível, e a dica explica */
-.home-key[aria-disabled='true'] {
+.home-seal[aria-disabled='true'] {
   opacity: 0.75;
   cursor: help;
 }
 
 .home-resume {
-  max-width: 20rem;
-  height: 3.5rem;
-}
-
-.home-resume .key-face {
-  justify-content: flex-start;
-  gap: var(--space-3);
-  padding: 0 1rem 0 0.75rem;
-  text-align: left;
-}
-
-.home-resume .home-key-icon {
-  font-size: 1.625rem;
-}
-
-.home-resume-text {
   display: grid;
-  min-width: 0;
-}
-
-.home-resume .home-key-label {
-  color: var(--color-bone-bright);
+  max-width: 15rem;
 }
 
 .home-resume-title {
@@ -149,7 +84,6 @@
   font-size: var(--text-m);
 }
 
-/* O nome inteiro, onde só cabe o ícone */
 .home-tip {
   display: none;
   position: absolute;
@@ -160,11 +94,27 @@
   background: var(--color-bone);
   color: var(--color-ink);
   font-size: var(--text-m);
-  white-space: nowrap;
+  text-shadow: none;
 }
 
-.home-key:is(:hover, :focus-visible) .home-tip.is-needed {
+.home-seal:is(:hover, :focus-visible) .home-tip {
   display: block;
+}
+
+/* As palavras no escuro, antes de haver o que ver */
+.home-epigraph {
+  position: absolute;
+  inset: 36% 1rem auto;
+  z-index: 5;
+  margin: 0;
+  color: var(--color-bone);
+  font-family: var(--font-display);
+  font-size: clamp(1.25rem, 2.4vw, 2.25rem);
+  font-style: italic;
+  text-align: center;
+  opacity: 0;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 
 .home-notice {
@@ -175,35 +125,6 @@
   width: max-content;
   max-width: min(32rem, calc(100% - 24rem));
   transform: translateX(-50%);
-}
-
-/* Pouca altura ou largura: tudo numa linha só, embaixo do console */
-@container stage (max-width: 75rem) or (max-height: 43rem) {
-  .home-corner.is-bottom-right {
-    grid-template-columns: auto auto;
-  }
-
-  .home-tool-label {
-    display: none;
-  }
-
-  .home-key:is(:hover, :focus-visible) .home-tip {
-    display: block;
-  }
-
-  .home-resume {
-    height: 2.75rem;
-  }
-
-  .home-resume-text {
-    display: flex;
-    align-items: baseline;
-    gap: var(--space-2);
-  }
-
-  .home-resume .home-key-label {
-    flex: none;
-  }
 }
 
 @container stage (max-width: 60rem) {
@@ -225,8 +146,13 @@
 
 @container stage (min-width: 116rem) {
   .home-resume {
-    max-width: 23rem;
+    max-width: 18rem;
   }
+}
+
+:root[data-motion='reduced'] .home-seal :is(.home-seal-label, .home-resume) {
+  animation: none;
+  transition: none;
 }
 
 /* Versão e novidades */

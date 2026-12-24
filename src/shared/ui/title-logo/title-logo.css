@@ -38,14 +38,61 @@
     0 0.02em 0 var(--color-ink),
     0 0.04em 0.12em rgba(4, 10, 11, 0.9),
     0 0.08em 0.4em rgba(4, 10, 11, 0.7),
-    0 0 0.55em rgba(222, 164, 92, 0.16);
+    0 0.1em 0.9em rgba(4, 10, 11, 0.6);
   animation: title-breath 7.3s ease-in-out infinite;
 }
 
 /* A sombra animada cria uma camada própria: sem isto, ela cobriria as letras */
 .title-ink,
+.title-orbit,
 .title-gleam {
   z-index: 1;
+}
+
+/* Osso velho: claro onde a luz do eclipse bate, frio e esverdeado onde ela não chega */
+.title-ink {
+  background: linear-gradient(to bottom, #fff3d8 30%, var(--color-bone-bright) 46%, #c0bba6 60%, #86a69b 78%);
+  background-clip: text;
+  color: transparent;
+}
+
+/* O calor do eclipse em volta das letras. Só a opacidade muda, então a camada é desenhada uma vez */
+.title-heat {
+  color: transparent;
+  text-shadow:
+    0 0 0.05em rgba(255, 214, 150, 0.9),
+    0 0 0.2em rgba(226, 158, 80, 0.6),
+    0 0 0.6em rgba(92, 190, 160, 0.5);
+  opacity: 0;
+  will-change: opacity;
+}
+
+/* A mesma palavra, invisível, só para o olho cair dentro do "o" */
+.title-orbit {
+  color: transparent;
+}
+
+.title-eye-place {
+  position: relative;
+}
+
+.title-eye {
+  position: absolute;
+  /* O meio da letra fica abaixo do meio da linha */
+  top: calc(50% + 0.155em);
+  left: 50%;
+  width: 0.35em;
+  height: 0.35em;
+  overflow: visible;
+  transform: translate(-50%, -50%);
+}
+
+.title-eye-white {
+  fill: #1c0d06;
+}
+
+.title-eye-pupil {
+  fill: #050302;
 }
 
 /* A luz: âmbar nas bordas e marfim no centro, recortada pelas letras */

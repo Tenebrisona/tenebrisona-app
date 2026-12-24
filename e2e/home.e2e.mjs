@@ -1,4 +1,4 @@
-/** The home screen: its corners, the keys of the console, the language and the way out. */
+/** The home screen: its corners, the seals of the console, the language and the way out. */
 import assert from 'node:assert/strict'
 import { rmSync } from 'node:fs'
 import { join } from 'node:path'
@@ -50,16 +50,16 @@ after(async () => {
   await removeDir(dir)
 })
 
-test('with nothing to continue, the corner leads to the investigations and gets the focus back', async () => {
-  await hasText('#home-ready', 'Pronto para investigar')
+test('with nothing to continue, the corner is empty, and Esc gives the focus back to the seal', async () => {
+  await waitFor(() => app.evaluate(() => document.getElementById('home-version') !== null), 'the corners')
   assert.equal(await textOf('#home-continue'), null)
   await shot('empty')
-  await clickOn('home-ready')
+  await clickOn('console-investigations')
   await heading('Investigações')
   assert.equal(await textOf('.home-corner'), null, 'no corner over a module')
   assert.equal(await textOf('#console-quit'), null, 'no way out by accident inside a module')
   await app.press(...ESCAPE)
-  await isFocused('home-ready')
+  await isFocused('console-investigations')
 })
 
 test('"Continuar" opens the last investigation, the newest before any, and never an archived one', async () => {
@@ -95,7 +95,9 @@ test('"Continuar" opens the last investigation, the newest before any, and never
   await hasText('#home-continue', 'A Casa Corbitt')
   await app.evaluate((id) => window.api.deleteInvestigation(id), second)
   await app.reload()
-  await hasText('#home-ready', 'Pronto para investigar')
+  await waitFor(() => app.evaluate(() => document.getElementById('home-version') !== null), 'the corners')
+  await sleep(300)
+  assert.equal(await textOf('#home-continue'), null)
   await app.evaluate((id) => window.api.setInvestigationArchived(id, false), first)
   await app.reload()
   await hasText('#home-continue', LONG)
@@ -133,17 +135,17 @@ test('the seal of the Liber is only there with a real problem', async () => {
   await app.evaluate((path) => window.api.importAsset({ title: 'Chuva', type: 'ambience', file_path: path }), path.replaceAll('\\', '/'))
   await app.reload()
   await sleep(800) // the files are looked for after the library is read
-  assert.equal(await textOf('.console-seal'), null)
+  assert.equal(await textOf('.console-alert'), null)
   rmSync(path)
   await app.reload()
-  await hasText('#console-library .console-seal', '!')
+  await hasText('#console-library .console-alert', '!')
   assert.match(await textOf('#console-library'), /arquivo não encontrado/)
   await app.click('Configurações', '.app-console')
   await waitFor(() => app.evaluate(() => /arquivo não encontrado/.test(document.querySelector('#console-library').ariaLabel)), 'the warning in the bar')
   await toMenu()
 })
 
-test('the arrows go around the keys of the console', async () => {
+test('the arrows go around the seals of the console', async () => {
   await app.evaluate(() => document.getElementById('console-investigations').focus())
   for (const id of ['library', 'settings', 'quit', 'investigations']) {
     await app.press('ArrowRight', 'ArrowRight', 39)
@@ -169,14 +171,6 @@ test('the version comes from the app, and its window gives the focus back', asyn
   await isFocused('home-version')
 })
 
-test('credits open in the settings, with the focus on them, and the way back is the same', async () => {
-  await clickOn('home-credits')
-  await isFocused('settings-credits')
-  await hasText('.settings-credits', 'Steven Settinger')
-  await app.press(...ESCAPE)
-  await isFocused('home-credits')
-})
-
 test('without its file, the music is off, says why, and M does nothing', async () => {
   const music = await app.evaluate(() => {
     const node = document.getElementById('home-music')
@@ -198,11 +192,11 @@ for (const [width, height] of SIZES) {
     }, type)
     await push('push_started') // "Parar tudo" in sight
     for (const language of ['en-US', 'pt-BR']) {
-      await clickOn(`home-language-${language}`)
+      await clickOn('home-translate')
       await waitFor(() => app.evaluate((language) => document.documentElement.lang === language, language), language)
       await sleep(700)
       const { overlaps, small, outside } = await app.evaluate(() => {
-        const nodes = [...document.querySelectorAll('.stop-all, .home-key, .console-panel, .title-ink')]
+        const nodes = [...document.querySelectorAll('.stop-all, .home-seal, .console-panel, .title-ink')]
         const boxes = nodes.map((node) => ({ name: node.id || node.className, box: node.getBoundingClientRect() }))
         const hits = (a, b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1
         return {
@@ -220,7 +214,7 @@ for (const [width, height] of SIZES) {
 
 test('the language changes at once and survives a reload', async () => {
   await app.send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 720, deviceScaleFactor: 1, mobile: false })
-  await clickOn('home-language-en-US')
+  await clickOn('home-translate')
   await hasText('#console-investigations', 'Investigations')
   await waitFor(async () => (await settings()).locale === 'en-US', 'the language to be saved')
   await app.reload()
@@ -229,7 +223,7 @@ test('the language changes at once and survives a reload', async () => {
   await heading('Settings')
   await app.press(...ESCAPE)
   await isGone('.module-frame')
-  await clickOn('home-language-pt-BR')
+  await clickOn('home-translate')
   await hasText('#console-settings', 'Configurações')
   assert.deepEqual(app.problems, [])
 })

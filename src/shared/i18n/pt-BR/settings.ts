@@ -12,7 +12,7 @@ export const settings = {
   menuMusicUnavailable: 'A música do menu não veio com esta cópia do app.',
   menuMusicVolume: 'Volume da música do menu',
   uiSounds: 'Sons da interface',
-  uiSoundsHint: 'Os cliques das teclas da tela inicial. Nunca tocam no Ao Vivo.',
+  uiSoundsHint: 'Os cliques dos botões da tela inicial. Nunca tocam no Ao Vivo.',
 
   ducking: 'Música e voz',
   duckingToggle: 'Baixar a música quando falo ao microfone',
@@ -71,5 +71,5 @@ export const settings = {
   shortcutsRest: 'As teclas descansam enquanto você digita ou com uma janela aberta.',
   homeShortcuts: 'Na tela inicial',
   homeMusic: 'Ligar ou desligar a música do menu',
-  homeArrows: 'As setas para a esquerda e para a direita percorrem as teclas do console.'
+  homeArrows: 'As setas para a esquerda e para a direita percorrem os selos do console.'
 } as const

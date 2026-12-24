@@ -1,72 +1,103 @@
-import type { BackgroundRenderer } from './fluid-renderer'
+import { ECLIPSE } from './scene'
 import type { Rgb } from './scene'
+import type { BackgroundRenderer } from './void-renderer'
 
 /** The picture is only soft light, so it is drawn small and the browser enlarges it. */
-const WIDTH = 240
+const HEIGHT = 270
+const RAYS = 26
 
 const rgba = ([r, g, b]: Rgb, alpha: number) => `rgba(${r | 0}, ${g | 0}, ${b | 0}, ${alpha})`
 
-type Cloud = { orbit: number; radius: number; phase: number; speed: number; tone: 'light' | 'mid'; alpha: number }
+type Cloud = { x: number; y: number; radius: number; phase: number; speed: number; alpha: number }
 
+/** In heights of the window, from the eclipse. */
 const CLOUDS: Cloud[] = [
-  { orbit: 0.26, radius: 0.42, phase: 1.5, speed: 0.07, tone: 'mid', alpha: 1 },
-  { orbit: 0.38, radius: 0.36, phase: 3.9, speed: 0.05, tone: 'mid', alpha: 1 },
-  { orbit: 0.46, radius: 0.3, phase: 0.2, speed: 0.04, tone: 'mid', alpha: 0.9 },
-  { orbit: 0.12, radius: 0.3, phase: 0.4, speed: 0.11, tone: 'light', alpha: 0.75 },
-  { orbit: 0.2, radius: 0.24, phase: 2.6, speed: 0.08, tone: 'light', alpha: 0.6 },
-  { orbit: 0.3, radius: 0.16, phase: 5.2, speed: 0.06, tone: 'light', alpha: 0.45 }
+  { x: -0.55, y: -0.08, radius: 0.5, phase: 1.5, speed: 0.05, alpha: 0.5 },
+  { x: 0.6, y: 0.12, radius: 0.55, phase: 3.9, speed: 0.04, alpha: 0.45 },
+  { x: 0.2, y: 0.42, radius: 0.42, phase: 0.2, speed: 0.06, alpha: 0.4 },
+  { x: -0.25, y: 0.3, radius: 0.36, phase: 5.2, speed: 0.05, alpha: 0.4 }
 ]
 
-/** Slow light turning in dark water, for when WebGL is missing or was lost. */
+/** The eclipse in plain light, for when WebGL is missing or was lost. */
 export function createFallbackRenderer(): BackgroundRenderer {
   const canvas = document.createElement('canvas')
   const context = canvas.getContext('2d')
-  let height = 1
+  let width = 1
 
   return {
     canvas,
-    resize(width, fullHeight) {
-      canvas.width = WIDTH
-      height = Math.max(1, Math.round((WIDTH * fullHeight) / Math.max(1, width)))
-      canvas.height = height
+    resize(fullWidth, fullHeight) {
+      width = Math.max(1, Math.round((HEIGHT * fullWidth) / Math.max(1, fullHeight)))
+      canvas.width = width
+      canvas.height = HEIGHT
     },
-    draw({ flow, palette, pointer, drag, intro, focus }) {
+    draw({ flow, palette, pointer, intro, iris, gaze, pulse }) {
       if (!context) return
-      const diagonal = Math.hypot(WIDTH, height)
-      const zoom = 1.3 - 0.3 * intro.zoom
+      context.setTransform(1, 0, 0, 1, 0, 0)
+      context.globalAlpha = 1
+      context.fillStyle = '#020405'
+      context.fillRect(0, 0, width, HEIGHT)
+      // From here on, in heights of the window from the eclipse
+      context.setTransform(HEIGHT, 0, 0, HEIGHT, width / 2, HEIGHT * ECLIPSE.top)
 
-      context.globalCompositeOperation = 'source-over'
-      context.fillStyle = rgba(palette.dark, 1)
-      context.fillRect(0, 0, WIDTH, height)
-
-      for (const cloud of CLOUDS) {
-        const angle = cloud.phase + flow * cloud.speed
-        const reach = cloud.orbit * (1 + 0.18 * Math.sin(flow * cloud.speed * 1.7 + cloud.phase)) * zoom
-        const x = WIDTH / 2 + (Math.cos(angle) * reach + pointer.x * 0.012 + drag.vx * 0.04) * diagonal
-        const y = height / 2 + (Math.sin(angle) * reach * 0.7 + pointer.y * 0.012 - drag.vy * 0.04) * diagonal
-        const radius = cloud.radius * diagonal * zoom
-
-        context.save()
-        context.translate(x, y)
-        context.rotate(angle + Math.PI / 2)
-        context.scale(1.25, 0.5)
-        const alpha = Math.min(1, cloud.alpha * (cloud.tone === 'light' ? 1 + 0.25 * focus : 1))
-        const gradient = context.createRadialGradient(0, 0, 0, 0, 0, radius)
-        gradient.addColorStop(0, rgba(palette[cloud.tone], alpha))
-        gradient.addColorStop(0.5, rgba(palette[cloud.tone], alpha * 0.4))
-        gradient.addColorStop(1, rgba(palette[cloud.tone], 0))
+      const light = (x: number, y: number, inner: number, outer: number, stops: [number, string][]) => {
+        const gradient = context.createRadialGradient(x, y, inner, x, y, outer)
+        for (const [at, color] of stops) gradient.addColorStop(at, color)
         context.fillStyle = gradient
-        context.fillRect(-radius, -radius, radius * 2, radius * 2)
-        context.restore()
+        context.fillRect(x - outer, y - outer, outer * 2, outer * 2)
       }
 
-      if (intro.ink >= 1) return
-      const reach = intro.ink * diagonal * 0.8
-      const cover = context.createRadialGradient(WIDTH / 2, height / 2, reach * 0.55, WIDTH / 2, height / 2, reach + 1)
-      cover.addColorStop(0, 'rgba(4, 9, 10, 0)')
-      cover.addColorStop(1, 'rgba(4, 9, 10, 1)')
-      context.fillStyle = cover
-      context.fillRect(0, 0, WIDTH, height)
+      for (const cloud of CLOUDS) {
+        const x = cloud.x + Math.sin(flow * cloud.speed + cloud.phase) * 0.12 - pointer.x * 0.012
+        const y = cloud.y + Math.cos(flow * cloud.speed * 0.8 + cloud.phase) * 0.08 - pointer.y * 0.012
+        const alpha = cloud.alpha * intro.haze
+        light(x, y, 0, cloud.radius, [[0, rgba(palette.haze, alpha)], [0.5, rgba(palette.deep, alpha)], [1, rgba(palette.deep, 0)]])
+      }
+
+      const { radius } = ECLIPSE
+      const power = Math.min(1, intro.corona * palette.light * (0.8 + 0.4 * pulse))
+      if (power > 0) {
+        light(0, 0, radius * 0.9, radius * 2.3, [[0, rgba(palette.glow, 0.6 * power)], [0.3, rgba(palette.glow, 0.2 * power)], [1, rgba(palette.glow, 0)]])
+        context.fillStyle = rgba(palette.glow, 0.09 * power)
+        for (let i = 0; i < RAYS; i++) {
+          const angle = (i / RAYS) * Math.PI * 2 + 0.12 * Math.sin(flow * 0.2 + i * 2.4)
+          const reach = radius * (1.5 + 0.7 * Math.sin(i * 5.1) + 0.2 * Math.sin(flow * 0.3 + i))
+          context.beginPath()
+          context.moveTo(Math.cos(angle - 0.09) * radius, Math.sin(angle - 0.09) * radius)
+          context.lineTo(Math.cos(angle) * (radius + reach), Math.sin(angle) * (radius + reach))
+          context.lineTo(Math.cos(angle + 0.09) * radius, Math.sin(angle + 0.09) * radius)
+          context.fill()
+        }
+      }
+
+      context.save()
+      context.beginPath()
+      context.arc(0, 0, radius, 0, Math.PI * 2)
+      context.fillStyle = `rgba(2, 4, 5, ${Math.max(power, intro.lid)})`
+      context.fill()
+      context.clip()
+      if (iris > 0.01 && intro.lid > 0) {
+        context.beginPath()
+        context.ellipse(0, 0, radius, radius * intro.lid, 0, 0, Math.PI * 2)
+        context.clip()
+        context.globalAlpha = iris
+        const x = gaze.x * radius * 0.24
+        const y = gaze.y * radius * 0.24
+        light(x, y, 0, radius, [[0, rgba(palette.rim, 0.9)], [0.45, rgba(palette.glow, 0.5)], [1, rgba(palette.deep, 0)]])
+        context.beginPath()
+        context.ellipse(x, y, radius * (1 - 0.88 * Math.min(1, iris / 0.85)), radius * 0.92, 0, 0, Math.PI * 2)
+        context.fillStyle = '#020405'
+        context.fill()
+      }
+      context.restore()
+
+      if (power > 0) {
+        context.beginPath()
+        context.arc(0, 0, radius, 0, Math.PI * 2)
+        context.strokeStyle = rgba(palette.rim, 0.75 * power)
+        context.lineWidth = 0.005
+        context.stroke()
+      }
     }
   }
 }

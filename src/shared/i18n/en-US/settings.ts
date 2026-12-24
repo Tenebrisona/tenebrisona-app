@@ -15,7 +15,7 @@ export const settings = {
   menuMusicUnavailable: 'The menu music did not come with this copy of the app.',
   menuMusicVolume: 'Menu music volume',
   uiSounds: 'Interface sounds',
-  uiSoundsHint: 'The clicks of the keys on the home screen. Never heard in Live mode.',
+  uiSoundsHint: 'The clicks of the buttons on the home screen. Never heard in Live mode.',
 
   ducking: 'Music and voice',
   duckingToggle: 'Lower the music when I speak into the microphone',
@@ -74,5 +74,5 @@ export const settings = {
   shortcutsRest: 'The keys rest while you type or while a dialog is open.',
   homeShortcuts: 'On the home screen',
   homeMusic: 'Turn the menu music on or off',
-  homeArrows: 'The left and right arrows move through the console keys.'
+  homeArrows: 'The left and right arrows move through the console seals.'
 } as const satisfies MessagesLike<typeof base>
