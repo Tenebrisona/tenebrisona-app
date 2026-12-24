@@ -90,7 +90,7 @@ async function listen(seconds) {
   }
   return result
 }
-/** The same for each layer, as pairs of name and peak. The industrial hits come every 2.9 s. */
+/** The same for each layer, as pairs of name and peak. */
 async function listenToLayers(seconds) {
   const peaks = {}
   for (let i = 0; i < seconds * 2; i++) {
@@ -191,11 +191,11 @@ test('a pushed roll is full from the first second, and its endings are level wit
 })
 
 test('the levels of the Mythos go up by steps, with room before the limiter', async () => {
-  const [bed, drone, heartbeat, industrial] = ['level1_bed', 'level2_drone', 'level3_heartbeat', 'level3_industrial'].map((id) => `mythos.${id}`)
+  const [bed, drone, ambience, heartbeat] = ['level1_bed', 'level2_drone', 'level3_ambience', 'level3_heartbeat'].map((id) => `mythos.${id}`)
   for (const file of [null, 'tone', 'hits']) {
     const name = file ? `file, ${file}` : 'synthesizer'
     const levels = []
-    for (const ids of [[bed], [drone], [drone, heartbeat, industrial]]) levels.push(await mix(ids, { file, from: 2 }))
+    for (const ids of [[bed], [drone], [ambience, heartbeat]]) levels.push(await mix(ids, { file, from: 2 }))
     levels.forEach((level, i) => show(`${name}, level ${i + 1}`, level))
     assert.ok(levels[1].loud - levels[0].loud > 3, `${name}: level 2 is not over level 1`)
     assert.ok(levels[2].loud - levels[1].loud > 1.5, `${name}: level 3 is not over level 2`)
@@ -215,8 +215,8 @@ test('each level adds its layer, and the vacuum leaves only a hum', async () => 
   assert.ok(drone.peak > 0.05, `drone: ${drone.peak}`)
   assert.ok(encounter.peak > 0.05, `encounter: ${encounter.peak}`)
   const layers = await listenToLayers(4)
-  // The bed belongs to level 1, and is off until the Keeper wants it
-  for (const [id, peak] of layers) assert.ok(id === 'bed' ? peak === 0 : peak > 0.05, JSON.stringify(layers))
+  // The drone gave its place to the ambience, and the bed belongs to level 1
+  for (const [id, peak] of layers) assert.ok(LAYERS[3].includes(id) ? peak > 0.05 : peak === 0, JSON.stringify(layers))
 
   await lab('set', { isVacuum: true })
   await sleep(1500)
@@ -229,7 +229,7 @@ test('each level adds its layer, and the vacuum leaves only a hum', async () => 
 })
 
 /** Which layers belong to each level. The others must give exact silence. */
-const LAYERS = { 1: [], 2: ['drone'], 3: ['drone', 'heartbeat', 'industrial'], vacuum: [] }
+const LAYERS = { 1: [], 2: ['drone'], 3: ['ambience', 'heartbeat'], vacuum: [] }
 const go = (step) => lab('set', step === 'vacuum' ? { isVacuum: true } : { level: step, isVacuum: false })
 
 test('no sound of a level is left after it, in any order and however fast', async () => {

@@ -7,6 +7,7 @@
 ### At the table
 - Investigations with their investigators, in two modes: Prep, to set up the night, and Live, with everything a scene uses on one screen.
 - Group Sanity, bouts of madness that last until the Keeper ends them and sonic scars that change the sound, with undo for the last loss.
+- Recorded sounds in the place of the synthesized ones, and a level III of the Mythos with only a heart and an ambience.
 - Mythos Meter in three levels, Vacuum, and suspense when a roll is pushed.
 - The Keeper's voice transformed live into five voices, a 1920 radio among them, with the music going down while they speak.
 - Session timeline, exported to Markdown and JSON.

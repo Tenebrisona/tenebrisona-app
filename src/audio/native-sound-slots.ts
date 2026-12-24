@@ -30,15 +30,15 @@ export interface NativeSoundSlot extends NativeSoundRules {
 /**
  * Ringing ears have a safe limit of 0.12, and the hum of the vacuum is hardly heard.
  *
- * The levels of the Mythos go up by steps, and the three layers of level 3 fit
+ * The levels of the Mythos go up by steps, and the two layers of level 3 fit
  * together under the limiter, at 0.7, even when their peaks meet. The endings of
  * a pushed roll reach, at their default volume, the loudness of the tension at its top.
  */
 const LEVELS: Partial<Record<NativeSoundId, Partial<Pick<NativeSoundSlot, 'peak' | 'rms' | 'maxVolume'>>>> = {
   'mythos.level1_bed': { peak: 0.13, rms: 0.045 },
   'mythos.level2_drone': { peak: 0.2, rms: 0.1 },
-  'mythos.level3_heartbeat': { peak: 0.24, rms: 0.13 },
-  'mythos.level3_industrial': { peak: 0.2, rms: 0.12 },
+  'mythos.level3_ambience': { peak: 0.2, rms: 0.07 },
+  'mythos.level3_heartbeat': { peak: 0.38, rms: 0.13 },
   'push.tension_loop': { peak: 0.56, rms: 0.17 },
   'push.success_chord': { peak: 0.85, rms: 0.26 },
   'push.fail_impact': { peak: 0.85, rms: 0.26 },
@@ -51,8 +51,8 @@ const LEVELS: Partial<Record<NativeSoundId, Partial<Pick<NativeSoundSlot, 'peak'
 const BUSES: Record<NativeSoundId, NativeSoundSlot['bus']> = {
   'mythos.level1_bed': 'sfxBus',
   'mythos.level2_drone': 'sfxBus',
+  'mythos.level3_ambience': 'sfxBus',
   'mythos.level3_heartbeat': 'sfxBus',
-  'mythos.level3_industrial': 'sfxBus',
   // The vacuum closes every other bus
   'mythos.vacuum_hum': 'voiceBus',
   'sanity.whispers_mid': 'madnessBus',

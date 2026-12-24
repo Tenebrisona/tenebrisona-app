@@ -9,6 +9,15 @@
   pointer-events: none;
 }
 
+/* Sai junto com a luz, sem esperar por ela */
+.film.is-covered {
+  visibility: hidden;
+}
+
+.film.is-covered :is(.film-grain, .film-vignette) {
+  animation-play-state: paused;
+}
+
 /* Sobra em volta para o passo do grão não mostrar a borda */
 .film-grain {
   position: absolute;

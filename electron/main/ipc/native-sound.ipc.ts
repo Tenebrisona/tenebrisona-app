@@ -1,6 +1,7 @@
 import { ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { NativeSoundRepo } from '../../services/db/repositories/native-sound.repo.js'
+import { listNativeRecordings } from '../../services/native-recordings.js'
 import { MAX_NATIVE_VOLUME, NATIVE_SOUND_IDS, NATIVE_SOUND_MODES, NATIVE_SOUND_RULES } from '../../../src/shared/native-sounds.js'
 import type { NativeSoundId, NativeSoundUpdate } from '../../../src/shared/native-sounds.js'
 import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
@@ -41,6 +42,8 @@ function updateSlot(slotId: NativeSoundId, update: NativeSoundUpdate) {
 
 export function registerNativeSoundHandlers(): void {
   ipcMain.handle('nativeSound:getAll', () => NativeSoundRepo.getAll())
+
+  ipcMain.handle('nativeSound:getRecordings', () => listNativeRecordings())
 
   ipcMain.handle('nativeSound:update', (_event, slotId: unknown, data: unknown) => {
     const slot = asSlot(slotId)

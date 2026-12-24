@@ -74,7 +74,7 @@ test('the background stops drawing under every module, and goes on in the menu',
   // Long enough for a background that did not stop to be caught under a module too
   if (/swiftshader|llvmpipe|basic render/i.test(gpu)) watch = { ms: 4000, least: 2 }
   for (const name of ['Investigações', 'Liber Azathoth', 'Configurações']) {
-    await pause(800)
+    await pause(1000) // the scene waits for the panel to leave
     const visible = await drawings()
     await app.click(name)
     await pause(1500)
@@ -111,7 +111,7 @@ test('a lost WebGL context gives way to the 2D background, under a module and in
   }
   const restore = () => app.evaluate(() => window.lostContext.restoreContext())
 
-  await pause(1500) // the scene goes on for a moment while the panel comes in
+  await pause(1500) // the panel comes in
   await lose()
   await app.waitForText('Modo simples (2D)')
   await pause(300)
@@ -122,7 +122,7 @@ test('a lost WebGL context gives way to the 2D background, under a module and in
   assert.deepEqual(await drawings(), { webgl: 0, canvas2d: 0 }, 'it comes back paused')
 
   await app.press('Escape', 'Escape', 27)
-  await pause(800)
+  await pause(1000)
   assert.ok((await drawings()).webgl >= watch.least)
   await lose()
   await waitFor(async () => !(await hasWebgl()), 'the 2D background')

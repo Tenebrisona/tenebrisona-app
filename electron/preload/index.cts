@@ -65,6 +65,7 @@ const api: TenebrisonaAPI = {
 
   // --- Native sounds ---
   getNativeSounds: () => ipcRenderer.invoke('nativeSound:getAll'),
+  getNativeRecordings: () => ipcRenderer.invoke('nativeSound:getRecordings'),
   updateNativeSound: (slotId, data) => ipcRenderer.invoke('nativeSound:update', slotId, data),
   resetNativeSounds: (slotIds) => ipcRenderer.invoke('nativeSound:reset', slotIds),
 
