@@ -28,6 +28,8 @@ export interface PassOptions {
   padding: number
   /** Nothing comes after this pass. */
   once: boolean
+  /** Of the file, as it arrives. The tail of the decoder is stretched with it. Left out, it is 1. */
+  speed?: number
 }
 
 export type SplicerEvent = { run: number } & (
@@ -57,6 +59,8 @@ const SILENCE = 1e-3
 /** In declicks: 0.5 s. */
 const MAX_LATENESS = 100
 const MIN_PADDING = 32
+/** A sound that takes longer than this to rise over SILENCE was ringing before it started. */
+const MAX_RISE = 8
 
 class Recording {
   readonly channels: [Float32Array, Float32Array]
@@ -64,6 +68,8 @@ class Recording {
   isOn = false
   /** Of the first sample that is not zero. */
   onset = -1
+  /** Of the first one over SILENCE. */
+  clearOnset = -1
   /** Of the last one. */
   lastSound = -1
   /** Of the first sample of the pass; -1 until it is known. */
@@ -81,7 +87,7 @@ class Recording {
 
   arm(): void {
     this.isOn = true
-    this.onset = this.lastSound = this.anchor = this.estimate = -1
+    this.onset = this.clearOnset = this.lastSound = this.anchor = this.estimate = -1
     this.hasMoved = this.isTailChecked = false
     this.options = null
   }
@@ -97,6 +103,7 @@ class Recording {
       if (left[at] === 0 && right[at] === 0) continue
       this.lastSound = frame + i
       if (this.onset < 0) this.onset = frame + i
+      if (this.clearOnset < 0 && (Math.abs(left[at]) > SILENCE || Math.abs(right[at]) > SILENCE)) this.clearOnset = frame + i
     }
     this.written = frame + count
   }
@@ -160,8 +167,8 @@ export class LoopSplicer {
         this.emit({ run: this.run, type: 'armed', input: command.input })
         break
       case 'play': {
-        const { length, tolerance, preroll, fromStart, toFileEnd, padding, once, frame } = command
-        track.options = { length, tolerance, preroll, fromStart, toFileEnd, padding, once }
+        const { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed, frame } = command
+        track.options = { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed }
         track.estimate = frame
         break
       }
@@ -222,8 +229,11 @@ export class LoopSplicer {
   /** Finds the first sample of the pass, which only the sound itself tells exactly. */
   private locate(input: number): void {
     const track = this.tracks[input]
-    const { options, estimate, onset } = track
+    const { options, estimate } = track
     if (!options || track.hasMoved) return
+    // Changing the speed makes a sound that follows zeros ring a little before it starts
+    const isRinging = (options.speed ?? 1) !== 1 && track.clearOnset - track.onset > MAX_RISE
+    const onset = isRinging ? track.clearOnset : track.onset
     const isHeard = this.current === input
     if (onset >= 0) {
       if (options.fromStart && this.lead === null) {
@@ -312,15 +322,18 @@ export class LoopSplicer {
 
   /** True when the file has sound where only the tail of a decoder could still be. */
   private goesOn(track: Recording): boolean {
-    const from = track.anchor + track.options!.length + MAX_DECODER_TAIL
+    const from = this.tailEnd(track)
     return track.written >= from + OVERRUN_CHECK && track.isAudible(from, OVERRUN_CHECK)
+  }
+
+  private tailEnd({ anchor, options }: Recording): number {
+    return anchor + options!.length + Math.round(MAX_DECODER_TAIL / (options!.speed ?? 1))
   }
 
   private checkLeaving(): void {
     if (this.leaving < 0) return
     const track = this.tracks[this.leaving]
-    const until = track.anchor + track.options!.length + MAX_DECODER_TAIL + OVERRUN_CHECK
-    if (track.written < until) return
+    if (track.written < this.tailEnd(track) + OVERRUN_CHECK) return
     const input = this.leaving
     this.leaving = -1
     if (!this.goesOn(track)) return
@@ -343,15 +356,15 @@ export class LoopSplicer {
     const track = this.tracks[this.current]
     if (track.isTailChecked) return
     track.isTailChecked = true
-    const { padding, toFileEnd, fromStart } = track.options!
+    const { padding, toFileEnd, fromStart, speed = 1 } = track.options!
     if (padding === 0 || !toFileEnd) return
     const last = this.end - this.delay - 1
-    // After a seek the end is not certain, and an MP3 dies away before it
-    const floor = fromStart ? 0 : SILENCE
+    // After a seek the end is not certain, and an MP3 dies away before it. At another speed, the end rings
+    const floor = fromStart && speed === 1 ? 0 : SILENCE
     let zeros = 0
     while (zeros <= padding && Math.abs(track.read(0, last - zeros)) <= floor && Math.abs(track.read(1, last - zeros)) <= floor) zeros++
     // Longer than that, it is a silence of the sound itself
-    if (zeros >= MIN_PADDING && zeros <= padding) this.end = Math.max(this.end - zeros, frame)
+    if (zeros >= MIN_PADDING / speed && zeros <= padding) this.end = Math.max(this.end - zeros, frame)
   }
 
   /** Hides the jump to `first`, or to silence. */

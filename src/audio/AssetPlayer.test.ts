@@ -324,3 +324,258 @@ it('tells its listeners with a new set only when something changes', async () =>
   audio.advance(2)
   expect(listener).not.toHaveBeenCalled()
 })
+
+describe('the sound of each asset', () => {
+  const shot = (changes: Partial<Asset> = {}, duration = 10) => asset(1, 'sfx', duration, changes)
+  const cut = { start_ms: 1000, end_ms: 5000 }
+  /** One for each stream, which has two elements. */
+  const streams = () => volumes('ambientBus').filter((_, i) => i % 2 === 0)
+  const speeds = () => buffers().map((source) => source.playbackRate.value)
+
+  it('fades a loop in from its start, and out when it is stopped', async () => {
+    await player.startLoop(asset(1, 'ambience', 60, { fade_in_ms: 4000, fade_out_ms: 10_000 }))
+    audio.advance(2)
+    expect(streams()).toEqual([expect.closeTo(0.5, 1)])
+    audio.advance(3)
+    expect(streams()).toEqual([isAbout(1)])
+    player.stopLoop(1)
+    expect(playing()).toEqual([])
+    audio.advance(5)
+    expect(streams()).toEqual([expect.closeTo(0.5, 1)])
+    audio.advance(6)
+    expect(library.open.size).toBe(0)
+  })
+
+  it('does not fade a loop again on each turn, nor when its cut changes', async () => {
+    const loop = asset(1, 'ambience', 60, { ...cut, fade_in_ms: 1000, fade_out_ms: 1000 })
+    await player.startLoop(loop)
+    audio.advance(2)
+    for (let i = 0; i < 40; i++) {
+      audio.advance(0.2)
+      expect(volumes('ambientBus')).toEqual([isAbout(1)])
+    }
+    player.applyTrim({ ...loop, end_ms: 4000, fade_in_ms: 20_000 })
+    await settle()
+    wait()
+    expect(volumes('ambientBus')).toEqual([isAbout(1)])
+  })
+
+  it('stops everything fast, however long the fades are, also the ones under way', async () => {
+    await player.startLoop(asset(1, 'ambience', 60, { fade_out_ms: 30_000 }))
+    await player.startLoop(asset(2, 'ambience', 60, { fade_out_ms: 30_000 }))
+    await player.fire(asset(3, 'sfx', 60, { fade_out_ms: 30_000, retrigger_mode: 'toggle' }))
+    await player.fire(asset(3, 'sfx', 60, { fade_out_ms: 30_000, retrigger_mode: 'toggle' }))
+    wait()
+    player.stopLoop(1)
+    audio.advance(1)
+    expect(streams()).toHaveLength(2)
+    expect(volumes('sfxBus')).toHaveLength(1)
+    player.stopAll()
+    audio.advance(0.05)
+    expect(volumes('sfxBus')).toEqual([])
+    audio.advance(1)
+    expect(streams()).toEqual([])
+    expect(library.open.size).toBe(0)
+  })
+
+  it('does not hear a loop twice when it comes back during a long fade', async () => {
+    const loop = asset(1, 'ambience', 60, { fade_out_ms: 30_000 })
+    await player.startLoop(loop)
+    wait()
+    player.stopLoop(1)
+    await player.startLoop(loop)
+    wait()
+    expect(streams()).toEqual([isAbout(1)])
+    expect(library.open.size).toBe(1)
+  })
+
+  it('fades a track out before its own end, which comes sooner at a higher pitch', async () => {
+    const onDone = vi.fn()
+    const track = asset(1, 'music', 60, { start_ms: 0, end_ms: 20_000, pitch_semitones: 12, fade_out_ms: 4000 })
+    await player.playTrack(track, onDone)
+    audio.advance(5.9)
+    expect(volumes('ambientBus')).toEqual([isAbout(1)])
+    audio.advance(2.1)
+    expect(volumes('ambientBus')).toEqual([expect.closeTo(0.5, 1)])
+    audio.advance(1.9)
+    expect(onDone).not.toHaveBeenCalled()
+    audio.advance(0.2)
+    expect(onDone.mock.calls).toEqual([['ended']])
+  })
+
+  it('fades an effect in and out, and counts its speed in the end and in the ducking', async () => {
+    await player.fire(shot({ pitch_semitones: -12, fade_in_ms: 2000, fade_out_ms: 2000 }))
+    audio.advance(1)
+    expect(volumes('sfxBus')).toEqual([isAbout(0.5)])
+    audio.advance(18)
+    expect(volumes('sfxBus')).toEqual([isAbout(0.5)])
+    expect(audio.level('ambientBus')).toBeCloseTo(0.15)
+    audio.advance(2)
+    expect(audio.level('ambientBus')).toBe(1)
+    expect(playing()).toEqual([])
+  })
+
+  it('draws the pitch and the volume of each shot, from the source it is given', async () => {
+    const item = shot({ volume: 0.5, pitch_jitter_cents: 100, volume_jitter_db: 6 })
+    for (const drawn of [0, 0.5, 1]) await player.fire(item, { random: () => drawn })
+    expect(speeds()).toEqual([isAbout(2 ** (-1 / 12)), 1, isAbout(2 ** (1 / 12))])
+    expect(volumes('sfxBus')).toEqual([isAbout(0.251), 0.5, isAbout(0.998)])
+    player.setVolume(1, 1)
+    audio.advance(1)
+    // Louder than the top is not possible, and the quiet one is still quieter
+    expect(volumes('sfxBus')).toEqual([isAbout(0.501), isAbout(1), isAbout(1)])
+  })
+
+  it('leaves the jitter out of loops', async () => {
+    await player.startLoop(asset(1, 'ambience', 60, { ...cut, pitch_jitter_cents: 300, volume_jitter_db: 12 }))
+    wait()
+    expect(speeds()).toEqual([1])
+    expect(volumes('ambientBus')).toEqual([isAbout(1)])
+  })
+
+  it('leaves the music alone when told to, and other effects still lower it', async () => {
+    await player.fire(shot({ duck_ambient: 0 }))
+    audio.advance(0.5)
+    expect(audio.level('ambientBus')).toBe(1)
+    await player.fire(asset(2, 'sfx', 2))
+    audio.advance(0.5)
+    expect(audio.level('ambientBus')).toBeCloseTo(0.15)
+    player.forget(2)
+    audio.advance(1)
+    // The quiet one still plays, and does not hold it down
+    expect(playing()).toEqual([1])
+    expect(audio.level('ambientBus')).toBe(1)
+  })
+
+  describe('fired again', () => {
+    it('adds up by default', async () => {
+      await player.fire(shot())
+      await player.fire(shot())
+      expect(volumes('sfxBus')).toHaveLength(2)
+    })
+
+    it('starts again, and the last one is gone in 30 ms', async () => {
+      const item = shot({ retrigger_mode: 'restart', fade_out_ms: 5000 })
+      await player.fire(item)
+      audio.advance(1)
+      expect(await player.fire(item)).toBe(true)
+      expect(volumes('sfxBus')).toHaveLength(2)
+      audio.advance(0.03)
+      expect(volumes('sfxBus')).toHaveLength(1)
+      expect(audio.level('ambientBus')).toBeCloseTo(0.15)
+    })
+
+    it('plays only the last of two restarts that were still loading', async () => {
+      const item = shot({ retrigger_mode: 'restart' })
+      const release = library.hold(1)
+      const shots = [player.fire(item), player.fire(item)]
+      await settle()
+      release()
+      expect(await Promise.all(shots)).toEqual([false, true])
+      expect(buffers()).toHaveLength(1)
+    })
+
+    it('stops on the second shot, and the third plays', async () => {
+      const item = shot({ retrigger_mode: 'toggle' })
+      expect(await player.fire(item)).toBe(true)
+      audio.advance(1)
+      expect(await player.fire(item)).toBe(false)
+      expect(playing()).toEqual([])
+      audio.advance(0.05)
+      expect(volumes('sfxBus')).toEqual([])
+      expect(await player.fire(item)).toBe(true)
+      expect(playing()).toEqual([1])
+    })
+
+    it('gives up a toggle that is still loading', async () => {
+      const item = shot({ retrigger_mode: 'toggle' })
+      const release = library.hold(1)
+      const first = player.fire(item)
+      await settle()
+      expect(await player.fire(item)).toBe(false)
+      release()
+      expect(await first).toBe(false)
+      expect(buffers()).toEqual([])
+      expect(await player.fire(item)).toBe(true)
+    })
+
+    it('always plays in a scene, in place of the copy that is on', async () => {
+      const item = shot({ retrigger_mode: 'toggle' })
+      await player.fire(item)
+      audio.advance(1)
+      expect(await player.fire(item, { at: audio.ctx.currentTime })).toBe(true)
+      audio.advance(0.05)
+      expect(volumes('sfxBus')).toHaveLength(1)
+      expect(playing()).toEqual([1])
+    })
+
+    it('does not let a shot by hand give up one of a scene that is loading', async () => {
+      const item = shot({ retrigger_mode: 'restart' })
+      const release = library.hold(1)
+      const shots = [player.fire(item, { at: 0 }), player.fire(item)]
+      await settle()
+      release()
+      expect(await Promise.all(shots)).toEqual([true, true])
+      audio.advance(0.05)
+      expect(volumes('sfxBus')).toHaveLength(1)
+    })
+  })
+
+  describe('saved while it plays', () => {
+    it('reaches a loop from memory without starting it again', async () => {
+      const loop = asset(1, 'ambience', 60, cut)
+      await player.startLoop(loop)
+      wait()
+      const [source] = buffers()
+      player.applySound({ ...loop, pitch_semitones: 12, pan: 1 })
+      await settle()
+      expect(source.playbackRate.value).toBe(1)
+      audio.advance(0.1)
+      expect(source.playbackRate.value).toBe(2)
+      wait()
+      expect(buffers()).toEqual([source])
+      expect(volumes('ambientBus')).toEqual([isAbout(2 ** -0.25)])
+    })
+
+    it('keeps the elements of a stream when only its filter changes, and crossfades when its speed does', async () => {
+      const loop = asset(1, 'ambience')
+      await player.startLoop(loop)
+      wait()
+      const [element] = library.open
+      player.applySound({ ...loop, filter_type: 'lowpass' })
+      await settle()
+      wait()
+      expect([...library.open]).toEqual([element])
+      element.currentTime = 20
+      player.applySound({ ...loop, filter_type: 'lowpass', pitch_semitones: 12 })
+      await settle()
+      wait()
+      expect(library.open.size).toBe(1)
+      const [next] = library.open
+      expect(next).not.toBe(element)
+      expect(next.currentTime).toBeGreaterThan(19)
+      expect(streams()).toEqual([isAbout(1)])
+      expect(playing()).toEqual([1])
+    })
+
+    it('reaches the shots that sound, with their ducking', async () => {
+      const item = shot()
+      await player.fire(item)
+      audio.advance(1)
+      player.applySound({ ...item, duck_ambient: 0 })
+      audio.advance(1)
+      expect(audio.level('ambientBus')).toBe(1)
+      player.applySound({ ...item, duck_ambient: 1, pitch_semitones: 12 })
+      audio.advance(1)
+      expect(audio.level('ambientBus')).toBeCloseTo(0.15)
+      // 8 s of the file were left, which take 4 s
+      audio.advance(4)
+      expect(audio.level('ambientBus')).toBe(1)
+    })
+
+    it('does nothing to a sound that is off', () => {
+      player.applySound(shot({ pitch_semitones: 3 }))
+      expect(playing()).toEqual([])
+    })
+  })
+})

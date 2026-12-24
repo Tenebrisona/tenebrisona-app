@@ -311,7 +311,7 @@ export class FakeBufferSource extends FakeSource {
 
   override start(when = 0, offset = 0): void {
     super.start(when)
-    if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset)
+    if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset) / this.playbackRate.value
   }
 }
 

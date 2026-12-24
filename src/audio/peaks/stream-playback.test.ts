@@ -9,7 +9,7 @@ const RATE = 8000
 type Handlers = Parameters<FileScan['play']>[3]
 
 /** A file whose pieces of half a second come when they are asked for. `sampleAt` gives the sound. */
-async function start({ from = 0, end = 2, loop = true, sampleAt = (time: number) => time / 100 } = {}) {
+async function start({ from = 0, end = 2, loop = true, speed = 1, sampleAt = (time: number) => time / 100 } = {}) {
   const audio = await loadAudio()
   const { playStream } = await import('./stream-playback')
   const passes: number[] = []
@@ -38,7 +38,7 @@ async function start({ from = 0, end = 2, loop = true, sampleAt = (time: number)
     }
   } as unknown as FileScan
   const callbacks = { onStart: vi.fn(), onEnded: vi.fn(), onError: vi.fn() }
-  const stream = playStream(scan, { from, start: 0, end, loop }, audio.ctx.destination as unknown as AudioNode, callbacks)
+  const stream = playStream(scan, { from, start: 0, end, loop, speed }, audio.ctx.destination as unknown as AudioNode, callbacks)
   const wait = async (seconds: number) => {
     for (let i = 0; i < seconds * 20; i++) {
       await Promise.resolve()
@@ -112,4 +112,12 @@ it('ends a sound that plays once without a click', async () => {
   expect(all[0].samples[0]).toBe(0)
   expect(all.at(-1)!.samples[0]).toBe(0.5)
   expect(all.at(-1)!.samples.at(-1)).toBeLessThan(0.01)
+})
+
+it('plays the pieces one after the other at another speed', async () => {
+  const { audio, stream, wait, pieces } = await start({ end: 60, speed: 2 })
+  await wait(3)
+  const all = pieces()
+  for (const [i, { at }] of all.entries()) if (i > 0) expect(at).toBeCloseTo(all[i - 1].at + 0.25, 9)
+  expect(stream.position()).toBeCloseTo((audio.ctx.currentTime - all[0].at) * 2, 5)
 })
