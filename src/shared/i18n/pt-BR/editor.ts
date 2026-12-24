@@ -105,5 +105,16 @@ export const editor = {
   retriggerRestart: 'Recomeçar',
   retriggerToggle: 'Desligar',
   retriggerHint: 'Em uma cena, o som sempre toca.',
-  duckAmbient: 'Abaixar a música enquanto toca'
+  duckAmbient: 'Abaixar a música enquanto toca',
+  'shaping.presets': 'Acústica',
+  'shaping.original': 'Original',
+  'shaping.door': 'Atrás da Porta',
+  'shaping.gramophone': 'Gramofone 1925',
+  'shaping.telephone': 'Telefone de Arkham',
+  'shaping.rlyeh': "Submerso em R'lyeh",
+  'shaping.crypt': 'Cripta Abafada',
+  'shaping.hintEffect': 'Troca o filtro, a altura, as variações e as entradas e saídas. O lado e o disparo ficam como estão.',
+  'shaping.hintLoop': 'Troca o filtro, a altura e as entradas e saídas graduais. O lado fica como está.',
+  'shaping.panJitter': 'Variar o lado',
+  'shaping.panUpTo': 'até {percent}'
 } as const

@@ -4,6 +4,7 @@ import { ASSET_SOUND_RANGES, DEFAULT_ASSET_SOUND, FILTER_TYPES, RETRIGGER_MODES 
 import type { AssetSound } from '../../shared/asset-sound'
 import { formatNumber, t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import { ACOUSTIC_PRESET_IDS, acousticPresetOf, applyAcousticPreset } from '../../audio/acoustic-presets'
 import { speedOf } from '../../audio/asset-chain'
 import { FILTER_START_HZ, hzToSlider, isOriginalSound, sliderToHz } from './editor'
 import './sound-shaping.css'
@@ -27,6 +28,9 @@ function pitchText(sound: AssetSound): string {
   const speed = formatNumber(speedOf(sound), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return tn('editor.semitones', Math.abs(pitch_semitones), { value: signed(pitch_semitones), speed })
 }
+
+const sideJitterText = (value: number) =>
+  value === 0 ? t('editor.noJitter') : t('editor.shaping.panUpTo', { percent: `${Math.round(value * 100)}%` })
 
 function panText(pan: number): string {
   if (pan === 0) return t('editor.panCenter')
@@ -52,6 +56,7 @@ export default function SoundShaping({ sound, isEffect, isPlaying, onListen, onC
   const [isOpen, setIsOpen] = useState(!isOriginal)
   const change = (changes: Partial<AssetSound>) => onChange({ ...sound, ...changes })
   const { filter_type } = sound
+  const preset = acousticPresetOf(sound, { isEffect })
 
   return (
     <details className="sound-shaping" open={isOpen} onToggle={(e) => setIsOpen(e.currentTarget.open)}>
@@ -60,6 +65,22 @@ export default function SoundShaping({ sound, isEffect, isPlaying, onListen, onC
         <span className="badge">{isOriginal ? t('editor.soundOriginal') : t('editor.soundCustom')}</span>
       </summary>
       <div className="sound-shaping-body">
+        <div className="sound-shaping-choice" role="group" aria-labelledby={`${id}-presets`} aria-describedby={`${id}-presets-hint`}>
+          <span id={`${id}-presets`}>{t('editor.shaping.presets')}</span>
+          <div className="sound-shaping-presets">
+            {ACOUSTIC_PRESET_IDS.map((presetId) => (
+              <button
+                key={presetId}
+                type="button"
+                aria-pressed={presetId === preset}
+                onClick={() => presetId !== preset && onChange(applyAcousticPreset(sound, presetId, { isEffect }))}
+              >
+                {t(`editor.shaping.${presetId}`)}
+              </button>
+            ))}
+          </div>
+          <p id={`${id}-presets-hint`} className="hint">{t(isEffect ? 'editor.shaping.hintEffect' : 'editor.shaping.hintLoop')}</p>
+        </div>
         <Slider
           name="fade_in_ms" label={t('editor.fadeIn')} text={fadeText(sound.fade_in_ms)}
           {...ASSET_SOUND_RANGES.fade_in_ms} step={100} value={sound.fade_in_ms}
@@ -116,6 +137,11 @@ export default function SoundShaping({ sound, isEffect, isPlaying, onListen, onC
               name="volume_jitter_db" label={t('editor.volumeJitter')} text={jitterText(sound.volume_jitter_db, 'editor.decibels')}
               {...ASSET_SOUND_RANGES.volume_jitter_db} step={0.5} value={sound.volume_jitter_db}
               onChange={(volume_jitter_db) => change({ volume_jitter_db })}
+            />
+            <Slider
+              name="pan_jitter" label={t('editor.shaping.panJitter')} text={sideJitterText(sound.pan_jitter)}
+              {...ASSET_SOUND_RANGES.pan_jitter} step={0.1} value={sound.pan_jitter}
+              onChange={(pan_jitter) => change({ pan_jitter })}
             />
             <div className="sound-shaping-choice" role="group" aria-labelledby={`${id}-retrigger`}>
               <span id={`${id}-retrigger`}>{t('editor.retrigger')}</span>
