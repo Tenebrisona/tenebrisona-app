@@ -1,8 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import type { SessionSoundState } from './SessionAudio'
 import type { BusName } from './AudioEngine'
+import { FakeSource } from './testing/fake-audio-context'
+import type { FakeGain, FakeParam } from './testing/fake-audio-context'
+import type { SanityLoss } from '../state/loss-history'
+import { createMind } from '../state/sanity-rules'
+import type { Mind } from '../shared/types/sanity.types'
 
 const BUSES: BusName[] = ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus']
 const CALM: SessionSoundState = {
@@ -38,7 +43,8 @@ describe('leaving the session', () => {
     ['the vacuum', { level: 3, isVacuum: true }],
     ['a pushed roll', { isPushing: true }],
     ['two bouts', { bouts: bouts(1, 2) }],
-    ['everything at once', { threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1) }]
+    ['a decision to make', { undecided: new Set([1]) }],
+    ['everything at once', { threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1), undecided: new Set([2]) }]
   ])('leaves no effect and no source from %s', (_name, state) => {
     session.enter(CALM)
     session.apply({ ...CALM, ...state })
@@ -108,44 +114,173 @@ describe('leaving the session', () => {
 })
 
 describe('bouts', () => {
-  it('starts and ends the sound with the bout, but not one that began before the screen opened', () => {
+  const PARANOIA = 0.12
+
+  it('go on when the screen opens in the middle of one, without the opening blow', () => {
     session.enter({ ...CALM, bouts: bouts(1) })
     audio.advance(1)
     expect(heard('madnessBus')).toBe(0)
-    session.apply({ ...CALM, bouts: bouts(1, 2) })
-    audio.advance(1)
-    expect(heard('madnessBus')).toBeGreaterThan(0)
-    expect(audio.level('ambientBus')).toBe(0)
-    session.apply({ ...CALM, bouts: bouts(1) })
-    audio.advance(3)
-    expectClean()
-  })
-
-  it('does not start over when the dead come back in the same bout', () => {
-    session.enter(CALM)
-    session.apply({ ...CALM, bouts: bouts(1) })
-    audio.advance(30)
-    expectClean()
-    session.apply({ ...CALM, silentBouts: new Set([1]) })
-    audio.advance(1)
-    session.apply({ ...CALM, bouts: bouts(1) })
-    audio.advance(1)
-    expectClean()
-    // The next bout is another one
+    expect(audio.level('ambientBus')).toBeCloseTo(PARANOIA)
+    let strikes = 0
+    for (let i = 0; i < 40; i++) {
+      audio.advance(1)
+      if (heard('madnessBus') > 0) strikes++
+    }
+    expect(strikes).toBeGreaterThan(0)
     session.apply(CALM)
+    audio.advance(4)
+    expectClean()
+  })
+
+  it('start and end with the bout, and nothing else that changes starts one over', () => {
+    session.enter(CALM)
     session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+    audio.advance(9)
+    expect(heard('madnessBus')).toBe(0)
+    session.apply({ ...CALM, bouts: bouts(1), level: 2 })
+    audio.advance(0.5)
+    expect(heard('madnessBus')).toBe(0)
+    expect(audio.level('ambientBus')).toBeCloseTo(PARANOIA)
+    session.apply(CALM)
+    audio.advance(4)
+    expectClean()
+  })
+
+  it('are silent for the dead, and go on if they come back', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(2)
+    session.apply({ ...CALM, silentBouts: new Set([1]) })
+    audio.advance(4)
+    expectClean()
+    audio.advance(60)
+    expectClean()
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBe(0)
+    expect(audio.level('ambientBus')).toBeCloseTo(PARANOIA)
+  })
+
+  it('go away at once with the loss that brought them', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(2)
+    session.apply(CALM, { isUndo: true })
+    audio.advance(0.05)
+    expect(heard('madnessBus')).toBe(0)
+    expect(audio.level('ambientBus')).toBe(1)
+  })
+})
+
+describe('a loss of Sanity', () => {
+  const lose = (mind: Mind, amount: number): SanityLoss =>
+    ({ investigatorId: 1, at: '', from: mind.sanity, to: mind.sanity - amount, before: mind, later: [] })
+  const minor = lose(createMind(80), 2)
+  const major = lose(createMind(80), 10)
+  const tense = (...losses: SanityLoss[]): SessionSoundState => ({ ...CALM, losses, undecided: new Set([1]) })
+  /** How deep the music trembles. */
+  const tremor = () => {
+    const isTremor = (node: unknown): node is FakeSource & { frequency: FakeParam } =>
+      node instanceof FakeSource && 'frequency' in node && (node.frequency as FakeParam).value === 6.3 && node.endsAt === Infinity
+    const [source] = audio.ctx.nodes.filter(isTremor)
+    return ([...source.outputs][0] as FakeGain).gain.value
+  }
+
+  it('is heard once, and the music is steady again in about 2 s', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, losses: [minor] })
+    audio.advance(0.3)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+    const small = tremor()
+    expect(small).toBeGreaterThan(0)
+    audio.advance(2.2)
+    expect(heard('madnessBus')).toBe(0)
+    expect(tremor()).toBe(0)
+    // Something else about the same loss
+    session.apply({ ...CALM, losses: [{ ...minor, later: [{ event: { type: 'day_ended' }, found: 'sane' }] }], level: 2 })
+    audio.advance(0.3)
+    expect(heard('madnessBus')).toBe(0)
+
+    session.apply({ ...CALM, losses: [minor, major] })
+    audio.advance(0.3)
+    expect(tremor()).toBeGreaterThan(small)
+    audio.advance(3)
+    expect(tremor()).toBeGreaterThan(0)
+    audio.advance(6)
+    expect(tremor()).toBe(0)
+  })
+
+  it('is not heard when the session opens, nor when a correction takes it out of the history', () => {
+    session.enter({ ...CALM, losses: [minor, major] })
+    session.apply({ ...CALM, losses: [minor] })
+    session.apply({ ...CALM, losses: [] })
+    audio.advance(0.3)
+    expect(heard('madnessBus')).toBe(0)
+    expect(tremor()).toBe(0)
+  })
+
+  it('leaves a tension until the Keeper decides, also when the session opens with it', () => {
+    session.enter(tense())
+    audio.advance(120)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+    session.apply(CALM)
+    audio.advance(2)
+    expectClean()
+  })
+
+  it('leaves nothing when it is undone', () => {
+    session.enter(CALM)
+    session.apply(tense(major))
+    audio.advance(0.5)
+    session.apply({ ...CALM, losses: [] }, { isUndo: true })
+    audio.advance(0.05)
+    expect(heard('madnessBus')).toBe(0)
+    expect(tremor()).toBe(0)
+  })
+
+  it('is cut by "Parar tudo", and the tension waits for somebody else', async () => {
+    session.enter(CALM)
+    session.apply(tense(major))
+    audio.advance(0.5)
+    const { AssetPlayer } = await import('./AssetPlayer')
+    AssetPlayer.stopAll()
+    audio.advance(0.05)
+    expect(heard('madnessBus')).toBe(0)
+    expect(tremor()).toBe(0)
+    session.apply({ ...tense(major), level: 2 })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBe(0)
+    session.apply({ ...tense(major), undecided: new Set([1, 2]) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+    // The first one decided, and then lost again
+    session.apply({ ...tense(major), undecided: new Set() })
+    audio.advance(2)
+    session.apply(tense(major))
     audio.advance(1)
     expect(heard('madnessBus')).toBeGreaterThan(0)
   })
 
-  it('does not start over when something else changes', () => {
+  it('has no blow inside the vacuum that would come back with the sound', () => {
+    session.enter({ ...CALM, isVacuum: true })
+    session.apply({ ...CALM, isVacuum: true, losses: [major] })
+    session.apply({ ...CALM, losses: [major] })
+    audio.advance(0.5)
+    expect(heard('madnessBus')).toBe(0)
+  })
+
+  it('leaves no timer and no source after the session', () => {
     session.enter(CALM)
-    session.apply({ ...CALM, bouts: bouts(1) })
-    audio.advance(10)
-    session.apply({ ...CALM, bouts: bouts(1), level: 2 })
-    // The first 16 seconds are over; a second start would still hold the music
-    audio.advance(10)
-    expect(audio.level('ambientBus')).toBe(1)
+    const timers = vi.getTimerCount()
+    session.apply({ ...tense(major), bouts: bouts(2, 3) })
+    audio.advance(1)
+    session.leave()
+    audio.advance(4)
+    expectClean()
+    expect(tremor()).toBe(0)
+    expect(vi.getTimerCount()).toBe(timers)
   })
 })
 
@@ -156,7 +291,7 @@ it('keeps the effects apart: ending one does not undo the others', () => {
   expect(audio.level('ambientBus')).toBe(0)
   session.apply({ ...CALM, isPushing: true, bouts: bouts(1) })
   audio.advance(3)
-  expect(audio.level('ambientBus')).toBe(0)
+  expect(audio.level('ambientBus')).toBeCloseTo(0.2 * 0.12)
   session.apply({ ...CALM, isPushing: true })
   audio.advance(4)
   expect(audio.level('ambientBus')).toBeCloseTo(0.2)

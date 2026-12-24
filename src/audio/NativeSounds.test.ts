@@ -302,7 +302,7 @@ describe('sounds that play once', () => {
     expect(audio.level('ambientBus')).toBe(1)
   })
 
-  it('cuts a file at the end of the bout, and gives the music back', async () => {
+  it('limits a long file that opens a bout, and gives the music back when the bout ends', async () => {
     addFile(1, 60)
     await useFile('madness.phobia_sting', 1)
     session.enter(CALM)
@@ -310,8 +310,10 @@ describe('sounds that play once', () => {
     audio.advance(2)
     expect(files('madnessBus')).toHaveLength(1)
     expect(synths('madnessBus')).toEqual([])
-    audio.advance(10)
+    audio.advance(8)
     expect(audio.playingOn('madnessBus')).toEqual([])
+    session.apply(CALM)
+    audio.advance(4)
     expect(audio.level('ambientBus')).toBe(1)
   })
 })

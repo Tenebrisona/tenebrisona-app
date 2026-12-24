@@ -82,11 +82,11 @@ describe('while the game silences the soundtrack', () => {
     })
   }
 
-  it.each<[string, SessionSoundState[], number]>([
-    ['the vacuum', [{ ...CALM, isVacuum: true }], 0],
-    ['a failed push', [{ ...CALM, isPushing: true }, { ...CALM, lastPush: 'fail' }], 1],
-    ['a bout of paranoia', [{ ...CALM, bouts: new Map([[1, { kind: 'paranoia', rounds: 1 }]]) }], 1]
-  ])('the detector hears what is left of it: %s', async (_name, states, madness) => {
+  it.each<[string, SessionSoundState[], number, number]>([
+    ['the vacuum', [{ ...CALM, isVacuum: true }], 0, 0],
+    ['a failed push', [{ ...CALM, isPushing: true }, { ...CALM, lastPush: 'fail' }], 0, 1],
+    ['a bout of paranoia', [{ ...CALM, bouts: new Map([[1, { kind: 'paranoia', rounds: 1 }]]) }], 0.12, 1]
+  ])('the detector hears what is left of it: %s', async (_name, states, music, madness) => {
     const { SessionAudio } = await import('./SessionAudio')
     const heard = await heardByDetector()
     SessionAudio.enter(CALM)
@@ -96,7 +96,7 @@ describe('while the game silences the soundtrack', () => {
       SessionAudio.apply(state)
       audio.advance(0.2)
     }
-    expect(heard()).toEqual({ ambient: 0, sfx: 0, madness })
+    expect(heard()).toEqual({ ambient: expect.closeTo(music), sfx: expect.closeTo(music), madness })
     SessionAudio.leave()
     audio.advance(5)
     expect(heard()).toEqual({ ambient: 1, sfx: 1, madness: 1 })

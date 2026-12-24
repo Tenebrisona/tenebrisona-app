@@ -2,9 +2,12 @@ import { BoutSounds } from './BoutSounds'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
 import { SanityDistortion } from './SanityDistortion'
+import { ShockSounds } from './ShockSounds'
 import { VoiceModulator } from './VoiceModulator'
 import { startedBouts } from '../state/group-sanity'
 import type { GroupBouts } from '../state/group-sanity'
+import type { SanityLoss } from '../state/loss-history'
+import { newShock } from '../state/shock-rules'
 import type { MythosLevel, SanityThreshold } from '../shared/types/audio.types'
 
 /** The part of the game's state that changes the sound. */
@@ -16,6 +19,10 @@ export interface SessionSoundState extends GroupBouts {
   isVacuum: boolean
   isPushing: boolean
   lastPush: 'success' | 'fail' | null
+  /** The history of losses. Each new one is a shock. */
+  losses?: readonly SanityLoss[]
+  /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
+  undecided?: ReadonlySet<number>
 }
 
 /**
@@ -26,7 +33,7 @@ export interface SessionSoundState extends GroupBouts {
 class SessionAudioClass {
   private static instance: SessionAudioClass
   private isActive = false
-  private last: GroupBouts = { bouts: new Map(), silentBouts: new Set() }
+  private last: GroupBouts & Pick<SessionSoundState, 'losses'> = { bouts: new Map(), silentBouts: new Set() }
 
   private constructor() {}
 
@@ -39,8 +46,8 @@ class SessionAudioClass {
 
   enter(state: SessionSoundState): void {
     this.isActive = true
-    // A bout is a burst: one that began before does not start over
-    this.last = state
+    // What happened before is not heard again: a bout goes on without its opening, and a loss has no shock
+    this.last = { bouts: new Map(), silentBouts: new Set(state.bouts.keys()), losses: state.losses }
     this.apply(state)
   }
 
@@ -51,10 +58,21 @@ class SessionAudioClass {
     SanityDistortion.setScar(state.isScarred)
     MythosScheduler.apply(state)
     PushSuspense.apply(state)
+
+    if (isUndo || state.isVacuum) ShockSounds.cut()
+    const shock = newShock(this.last.losses ?? [], state.losses ?? [])
+    if (shock && !isUndo && !state.isVacuum) ShockSounds.strike(shock)
+    ShockSounds.wait(state.undecided ?? new Set(), isUndo)
+
+    BoutSounds.hold(state.isVacuum)
     for (const id of this.last.bouts.keys()) {
-      if (!state.bouts.has(id)) BoutSounds.end(id)
+      if (!state.bouts.has(id)) BoutSounds.end(id, { isCut: isUndo })
     }
-    for (const [id, bout] of startedBouts(this.last, state)) BoutSounds.start(id, bout)
+    const started = startedBouts(this.last, state)
+    for (const [id, { kind }] of state.bouts) {
+      // The dead who come back are still in the same bout
+      if (!this.last.bouts.has(id)) BoutSounds.start(id, kind, { isResumed: !started.has(id) })
+    }
     this.last = state
   }
 
@@ -64,6 +82,7 @@ class SessionAudioClass {
     MythosScheduler.suspend()
     PushSuspense.suspend()
     BoutSounds.suspend()
+    ShockSounds.suspend()
     VoiceModulator.stop()
   }
 }
