@@ -83,6 +83,7 @@ jobs:
         shell: bash
         env:
           E2E_SHOTS: ${{ runner.temp }}/e2e/shots
+          E2E_LOGS: ${{ runner.temp }}/e2e/logs
         run: |
           set -o pipefail
           mkdir -p "$E2E_SHOTS"
