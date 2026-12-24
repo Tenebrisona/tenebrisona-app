@@ -10,7 +10,6 @@ import { useLocale } from '../../shared/i18n/use-locale'
 import { keyLabel } from '../../shared/shortcuts'
 import type { Investigation } from '../../shared/types/investigation.types'
 import Seal from '../../shared/ui/seal/seal'
-import type { SealFigure } from '../../shared/ui/seal/seal'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import VersionModal from './VersionModal'
@@ -82,7 +81,6 @@ export default function HomeCorners({
           <TruncationTip selector=".home-resume-title">
             <CornerSeal
               id="home-continue"
-              figure="triangle"
               icon={<GiOldLantern />}
               title={resume.title}
               onClick={() => void resumeNow(resume.title)}
@@ -100,7 +98,6 @@ export default function HomeCorners({
         <CornerSeal
           id="home-music"
           className={`is-depths ${isMusicPressed ? '' : 'is-off'}`}
-          figure="hexagram"
           icon={<GiMusicalNotes />}
           aria-label={t('home.musicLabel')}
           aria-pressed={isMusicPressed}
@@ -116,7 +113,6 @@ export default function HomeCorners({
         <CornerSeal
           id="home-translate"
           className="is-astral"
-          figure="square"
           icon={<GiGlobe />}
           aria-label={translateLabel}
           onClick={() => void attempt(() => saveLocale(nextLocale), () => t('home.languageNotSaved'))}
@@ -129,7 +125,6 @@ export default function HomeCorners({
         {version && (
           <CornerSeal
             id="home-version"
-            figure="hexagram"
             icon={<GiWaxSeal />}
             aria-label={t('version.badge', { version: version.version })}
             aria-haspopup="dialog"
@@ -146,16 +141,15 @@ export default function HomeCorners({
 }
 
 type CornerSealProps = Omit<ComponentProps<'button'>, 'type'> & {
-  figure: SealFigure
   icon: ReactNode
   /** What it does, when the label does not say it all. */
   tip?: string
 }
 
-function CornerSeal({ figure, icon, tip, className = '', children, ...button }: CornerSealProps) {
+function CornerSeal({ icon, tip, className = '', children, ...button }: CornerSealProps) {
   return (
     <button type="button" className={`seal-button home-seal ${className}`} data-ui-sound="small" {...button}>
-      <Seal figure={figure} icon={icon} isSmall />
+      <Seal icon={icon} isSmall />
       {children && <span className="home-plaque">{children}</span>}
       {tip && <span className="home-tip" aria-hidden="true">{tip}</span>}
     </button>
