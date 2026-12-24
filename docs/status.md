@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/post-review-marathon`, a partir de `e16177f`. Commits: `git log e16177f..`.
+**Branch:** `feat/balatro-keeper-console`, a partir de `feat/post-review-marathon`. Commits: `git log e16177f..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -57,7 +57,7 @@
 - [x] Página compilada, como no app instalado, testada com áudio, bloqueio de scripts e permissões (`e2e/installed.e2e.mjs`)
 - [x] Produto `Tenebrisona` 0.1.0: na primeira abertura, copia e confere os dados de `tenebrisona-app`, sem alterar a pasta antiga (`e2e/upgrade.e2e.mjs`)
 - [x] O editor mostra a onda de arquivos longos e abre os que não declaram a duração (`e2e/waveform.e2e.mjs`)
-- [x] Arquivos com mais de 10 min: o corte de um MP3 começa na sessão onde o editor mostra (num VBR sem cabeçalho Xing, errava até 337 s; com ele, até 1,5 s; agora, até 0,01 s) e a prévia do editor emenda o loop como a sessão, sem baixar o som (`e2e/loops.e2e.mjs`). O início de um MP3 cortado espera a leitura do arquivo: de 0,2 a 0,3 s em 10 min, cerca de 1 s em 3 h, mais com o computador ocupado
+- [x] A prévia do editor de um arquivo com mais de 10 min emenda o loop como a sessão, sem baixar o som (`e2e/loops.e2e.mjs`)
 - [x] A onda de um MP3 de 3 h fica pronta em cerca de 13 s (eram 82 s, na mesma máquina ocupada), com picos idênticos (`e2e/waveform.e2e.mjs`). Os outros formatos comprimidos ainda são lidos um pacote por vez
 - [x] Arquivos movidos: selo, aviso e religação por arquivo ou pasta, sem perder ajustes; opção de copiar o que se importa (`e2e/relink.e2e.mjs`)
 - [x] O ambiente baixa 9 dB (ajustável) quando o Guardião fala, sem oscilar com o retorno simulado das caixas nem confundir com fala a música que volta do Vácuo, do Forçar a Rolagem ou de um surto (`e2e/ducking.e2e.mjs`). Limite conhecido: com o microfone muito perto das caixas (retorno de -25 dB ou mais), os passos da paranoia ainda passam por fala
@@ -69,6 +69,15 @@
 - [x] Vozes salvas ao fechar o app, e uma voz danificada no banco não esconde as outras
 - [x] Sem o menu do Alt, que recarregava o app sem salvar
 - [x] Nomes no Ao Vivo inteiros ou com o texto completo na dica, cabeçalho do Preparo alinhado e numeral em todo pico da linha do tempo
+- [x] O Liber abre em menos de 1 s com 2.000 sons (`e2e/library.e2e.mjs`), o editor corrige o BPM com ½ e ×2, e um loop que falha avisa em qualquer aba da sessão
+
+## Fase 8 (tela inicial, idioma e testes)
+
+- [x] Tela inicial com teclas físicas e quatro cantos: versão e novidades, continuar a última investigação, idioma, música e créditos. Conferida em 800x600, 1280x720 e 1920x1080, nos dois idiomas (`e2e/home.e2e.mjs`)
+- [x] Português e inglês em todo o app, nos diálogos do sistema e na exportação; a troca é imediata. Um teste garante as mesmas chaves e parâmetros nos dois (`src/shared/i18n/`)
+- [x] Música do menu em loop, com volume próprio. Silêncio exato no Liber, na sessão e com uma investigação aberta atrás do menu (`e2e/menu-music.e2e.mjs`). O arquivo não está no Git: `resources/audio/README.md`
+- [x] Sair pelo menu salva antes de fechar; links externos só os da lista de `src/shared/external-links.ts`
+- [x] Suítes E2E em paralelo com `npm run e2e` (`e2e/run-parallel.mjs`): números em [devops.md](devops.md)
 
 ## Decisões
 
@@ -87,11 +96,16 @@
 ## Para você decidir
 
 - O instalador não tem assinatura digital; exige comprar um certificado.
+- A música do menu entra no instalador feito nesta máquina. Dar o crédito não é ter a licença: antes de distribuir, é preciso a autorização de quem detém os direitos.
+- A fonte do letreiro, Aon Cari Celtic, não traz licença no arquivo nem no repositório. Confirme-a antes de distribuir.
+- "Verificar atualizações" só responde quando houver releases públicas: com o repositório privado, o GitHub não diz nada sem senha.
 
 ## Ainda quebrado
 
+- Um MP3 com mais de 10 min, em loop e iniciado no meio, tem um buraco curto na primeira emenda; as seguintes saem limpas.
+- Na sessão, o corte de um MP3 com mais de 10 min pode começar fora do ponto escolhido no editor: até 1,5 s em VBR com cabeçalho Xing e minutos sem ele. A correção (`f01e2c0`, em `wt/long-files`) usa o leitor do editor na sessão, mas foi revertida: depois de um MP3 longo, um Ogg longo perdia de 3 a 8 ms de som (2 de 6 vezes; 0 de 6 sem ela). A causa não foi achada; manter menos som adiantado (`AHEAD` 4) não resolveu.
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
-- Com 2.000 sons, o Liber abre em menos de 1 s: só as linhas perto da vista ficam na página (`e2e/library.e2e.mjs`). Falta conferir a lista longa com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
+- A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade: em ritmos que não serviram de ajuste, a oitava sai certa em 50 de 61. O editor corrige com um clique (½ e ×2). Um critério novo, pela resposta entre bumbo e caixa, acertou os casos conhecidos, mas foi revertido: nesses 61 ficou em 48 e errou valsas e músicas sem bateria que hoje saem certas. Uma nova tentativa precisa de outros ritmos para a avaliação.
 - E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Docker, CI e release: [devops.md](devops.md).
 

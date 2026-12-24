@@ -367,7 +367,10 @@ test('the real music joins its end to its beginning', { skip: !existsSync(REAL_M
   const app = await launch(join(dir, 'real'), REAL_MUSIC)
   try {
     // The menu may have decoded it when it opened: until that is let go
-    await sleep(8000)
+    await waitFor(() => app.evaluate(async () => {
+      const { MenuMusic } = await import('/src/audio/MenuMusic.ts')
+      return MenuMusic.buffer === null && MenuMusic.loading === null
+    }), 'the file of the opening to be let go', 60_000)
     // Three minutes of waiting for one joint: only the first and the last 10 s are kept
     await app.evaluate(async () => {
       const { ctx } = (await import('/src/audio/AudioEngine.ts')).AudioEngine

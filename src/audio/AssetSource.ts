@@ -1,8 +1,6 @@
 import { AudioEngine } from './AudioEngine'
 import { recordedVoice } from './RecordedVoice'
 import { clipBuffer } from './clip'
-import { FileScan } from './peaks/FileScan'
-import { playScan } from './peaks/play-scan'
 import { metadataOf, streamAsset } from './stream'
 import { loadSplicer, releaseMedia } from './stream-slots'
 import { assetUrl } from '../shared/local-audio'
@@ -11,12 +9,6 @@ import type { Asset, AssetType } from '../shared/types/investigation.types'
 
 /** Longer files are streamed: decoded, they would take too much memory. */
 export const MAX_DECODED_SECONDS = 600
-
-/**
- * Formats without an index of where each moment is. A media element guesses it from the bitrate: tens of
- * milliseconds away in a constant one, seconds or minutes in a variable one.
- */
-const GUESSED_SEEK = /\.(mp3|aac)$/i
 
 export { releaseMedia }
 
@@ -55,7 +47,6 @@ export function busFor(type: AssetType): GainNode {
 /**
  * Starts an asset inside its cut points; music and ambience loop, unless `once`.
  * Without a cut, they are streamed, unless the caller has them decoded. Otherwise the clip is decoded, unless the file is too long.
- * A long file is streamed by a media element, or read by us when the element would miss the cut.
  */
 export async function startSource(
   asset: Asset,
@@ -63,16 +54,10 @@ export async function startSource(
   options: SourceOptions
 ): Promise<ReadPosition> {
   const { signal } = options
-  const loops = shouldLoop(asset, options)
-  const stream = () => streamAsset(asset, destination, { ...options, loops })
-  const isGuessed = GUESSED_SEEK.test(asset.file_path ?? '') && (isTrimmed(asset) || (options.from ?? 0) > 0)
-  if (isLooped(asset.type) && !isTrimmed(asset) && !options.buffer && !isGuessed) return stream()
+  const stream = () => streamAsset(asset, destination, { ...options, loops: shouldLoop(asset, options) })
+  if (isLooped(asset.type) && !isTrimmed(asset) && !options.buffer) return stream()
 
   let buffer = options.buffer
-  if (!buffer && isGuessed) {
-    const read = await startScan(asset, destination, { ...options, loops })
-    if (read) return read
-  }
   if (!buffer) {
     const element = await openMedia(asset.id, signal)
     const { duration } = element
@@ -85,28 +70,6 @@ export async function startSource(
   const trim = resolveTrim(asset, buffer.duration)
   const clip = clipBuffer(AudioEngine.ctx, buffer, trim, shouldLoop(asset, options) ? 'loop' : 'oneshot')
   return playClip(asset, clip, trim.start, destination, options)
-}
-
-/** Null when the file is short enough to be decoded, or is one that only the browser may read. */
-async function startScan(
-  asset: Asset,
-  destination: AudioNode,
-  options: SourceOptions & { loops: boolean }
-): Promise<ReadPosition | null> {
-  const { signal } = options
-  signal.throwIfAborted()
-  const scan = new FileScan()
-  const close = () => scan.close()
-  signal.addEventListener('abort', close, { once: true })
-  try {
-    if ((await scan.open(asset.id)) > MAX_DECODED_SECONDS) return await playScan(scan, asset, destination, options)
-  } catch (error) {
-    signal.throwIfAborted()
-    console.warn('[AssetSource]', error)
-  }
-  signal.removeEventListener('abort', close)
-  close()
-  return null
 }
 
 /** Resolves once the duration is known. The element is released on abort, or if the file cannot be read. */

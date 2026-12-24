@@ -29,14 +29,15 @@ npm run dev                  Vite (porta 6767) e Electron juntos
 npm run typecheck            tipos do renderer, do Vite e do Electron
 npm run lint                 ESLint
 npm run test                 Vitest, uma execução
-npm run e2e                  abre o app real por CDP (e2e/), com dados temporários
+npm run e2e                  abre o app real por CDP (e2e/), com dados temporários, várias suítes ao mesmo tempo
+npm run e2e -- home voice    só essas suítes; --jobs=N, --serial, --fail-fast, --retries=N, --list
 node e2e/screens.mjs <pasta> captura todas as telas do app
 npm run build                tipos e bundle do renderer
 npm run transpile:electron   compila electron/ para dist-electron/
 npm run dist:win             instalador para Windows
 ```
 
-Rode um teste só com `npx vitest run caminho/do/arquivo.test.ts`.
+Rode um teste só com `npx vitest run caminho/do/arquivo.test.ts`, e uma suíte E2E só com `node --test e2e/undo.e2e.mjs` (antes, `npm run transpile:electron`).
 
 Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `build` sozinho não checa os tipos de `electron/`.
 
@@ -55,6 +56,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 - Uma feature pode importar de `audio/`, `state/` e `shared/`. Entre features, evite; a exceção atual é `useSessionLog`.
 - `shared/` não importa de nenhuma outra pasta de `src/`.
+- Texto visível sai de `src/shared/i18n/` (`t`, `tn`), nos dois idiomas, e o componente chama `useLocale()`. Em constante ou store, guarde a chave, não o texto.
 - Em `electron/`, imports relativos terminam em `.js` (ESM com `nodenext`), e `__dirname` não existe. O preload é CommonJS (`.cts`).
 - Tipos usados pelos dois lados ficam em `src/shared/types/` e também importam com `.js`.
 - Não crie pastas ou abstrações para código que ainda não existe.
