@@ -66,6 +66,36 @@ describe('MP3 without a Xing header', () => {
   })
 })
 
+describe('MP3 with the header of an encoder', () => {
+  it('leaves out what the encoder added around the sound', async () => {
+    const frames = made('g.mp3', (path) => writeVbrMp3(path, { seconds: 10, bitrateAt: () => 128 }))
+    const size = Math.floor((144 * 128_000) / 44_100)
+    const count = Math.floor(frames.length / size)
+    const head = Buffer.alloc(size)
+    head.set(frames.subarray(0, 4))
+    // Mono: the tag comes after 17 bytes of side information. No Xing field is present
+    head.write('Info', 21)
+    head.write('LAME3.100', 29)
+    // 576 samples before, 1000 after
+    head.set([576 >> 4, ((576 & 15) << 4) | (1000 >> 8), 1000 & 255], 29 + 21)
+    const track = await openTrack(source(join_(head, frames)))
+    // The decoder adds 529 of its own
+    expect(track.duration).toBeCloseTo((count * 1152 - 576 - 1000) / 44_100, 6)
+    expect((await times(track, 0))[0]).toBeCloseTo(-(576 + 529) / 44_100, 6)
+  })
+})
+
+it('gives a stretch of an MP3 that is a file by itself', async () => {
+  const track = await openTrack(source(made('h.mp3', (path) => writeVbrMp3(path, { seconds: 120 }))))
+  const { data, time } = await track.stretch!(30, 60)
+  expect(time).toBeLessThanOrEqual(30 - 0.3)
+  const part = await openTrack(source(data))
+  expect(time + part.duration).toBeGreaterThanOrEqual(60)
+  expect(time + part.duration).toBeLessThan(62)
+  const last = await track.stretch!(90, 120)
+  expect(last.time + (await openTrack(source(last.data))).duration).toBeCloseTo(track.duration, 6)
+})
+
 describe('WAV whose header does not say its size', () => {
   it.each([0, 0xffffffff])('reads to the end of the file when the size is %i', async (declared) => {
     const bytes = made('c.wav', (path) =>

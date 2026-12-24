@@ -5,7 +5,8 @@ export interface ByteSource {
   read(start: number, end: number): Promise<Uint8Array>
 }
 
-const WINDOW = 4 * 1024 * 1024
+/** Read from the file at a time. */
+export const WINDOW = 4 * 1024 * 1024
 
 export class Reader {
   private readonly source: ByteSource
