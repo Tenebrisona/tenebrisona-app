@@ -44,19 +44,21 @@ test('a click outside or Esc does not leave an open investigation', async () => 
   await shot('soundboard')
 })
 
-/** Everything the background draws in half a second: the fluid or its 2D stand-in, and the dust. */
-const drawings = () => app.evaluate(async () => {
+/** How long to watch the background, and how many drawings prove that it moves. Without a GPU, one takes from 0.3 to 0.8 s. */
+let watch = { ms: 500, least: 6 }
+/** Everything the background draws meanwhile: the fluid or its 2D stand-in, and the dust. */
+const drawings = () => app.evaluate(async (ms) => {
   const count = { webgl: 0, canvas2d: 0 }
   const { drawArrays } = WebGL2RenderingContext.prototype
   const { clearRect, fillRect } = CanvasRenderingContext2D.prototype
   WebGL2RenderingContext.prototype.drawArrays = function (...args) { count.webgl++; return drawArrays.apply(this, args) }
   CanvasRenderingContext2D.prototype.clearRect = function (...args) { count.canvas2d++; return clearRect.apply(this, args) }
   CanvasRenderingContext2D.prototype.fillRect = function (...args) { count.canvas2d++; return fillRect.apply(this, args) }
-  await new Promise((resolve) => setTimeout(resolve, 500))
+  await new Promise((resolve) => setTimeout(resolve, ms))
   WebGL2RenderingContext.prototype.drawArrays = drawArrays
   Object.assign(CanvasRenderingContext2D.prototype, { clearRect, fillRect })
   return count
-})
+}, watch.ms)
 const hasWebgl = () => app.evaluate(() => document.querySelector('.abyss canvas').getContext('webgl2') !== null)
 const focused = () => app.evaluate(() => document.activeElement.id || document.activeElement.tagName)
 const isFocused = (expected) => waitFor(async () => (await focused()) === expected, `the focus on ${expected}`)
@@ -65,14 +67,20 @@ const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 test('the background stops drawing under every module, and goes on in the menu', async (t) => {
   await app.click('Menu principal')
   if (!(await hasWebgl())) return t.skip('no WebGL on this computer')
+  const gpu = await app.evaluate(() => {
+    const context = document.querySelector('.abyss canvas').getContext('webgl2')
+    return context.getParameter(context.getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL)
+  })
+  // Long enough for a background that did not stop to be caught under a module too
+  if (/swiftshader|llvmpipe|basic render/i.test(gpu)) watch = { ms: 4000, least: 2 }
   for (const name of ['Investigações', 'Liber Azathoth', 'Configurações']) {
     await pause(800)
     const visible = await drawings()
     await app.click(name)
     await pause(1500)
     const covered = await drawings()
-    console.log(`  ${name}: ${visible.webgl} WebGL drawings in 500 ms in the menu, ${covered.webgl} under the module`)
-    assert.ok(visible.webgl > 5)
+    console.log(`  ${name}: ${visible.webgl} WebGL drawings in ${watch.ms} ms in the menu, ${covered.webgl} under the module`)
+    assert.ok(visible.webgl >= watch.least)
     assert.deepEqual(covered, { webgl: 0, canvas2d: 0 })
     if (name !== 'Investigações') await app.press('Escape', 'Escape', 27)
     else await app.click('Menu principal')
@@ -90,13 +98,18 @@ test('settings show the last measure of the background and that it is paused', a
 
 test('a lost WebGL context gives way to the 2D background, under a module and in the menu, and comes back', async (t) => {
   if (!(await hasWebgl())) return t.skip('no WebGL on this computer')
-  const lose = () => app.evaluate(() => {
-    const context = document.querySelector('.abyss canvas').getContext('webgl2')
-    window.lostContext = context.getExtension('WEBGL_lose_context')
-    window.lostContext.loseContext()
-  })
+  /** Each loss is told once, a moment later. It is taken out here, so that no other test finds it. */
+  const lose = async () => {
+    const before = app.problems.length
+    await app.evaluate(() => {
+      const context = document.querySelector('.abyss canvas').getContext('webgl2')
+      window.lostContext = context.getExtension('WEBGL_lose_context')
+      window.lostContext.loseContext()
+    })
+    await waitFor(() => app.problems.length > before, 'the warning about the lost context')
+    assert.deepEqual(app.problems.splice(before), ['WebGL context lost, using the 2D background'])
+  }
   const restore = () => app.evaluate(() => window.lostContext.restoreContext())
-  const expected = app.problems.length
 
   await pause(1500) // the scene goes on for a moment while the panel comes in
   await lose()
@@ -110,17 +123,17 @@ test('a lost WebGL context gives way to the 2D background, under a module and in
 
   await app.press('Escape', 'Escape', 27)
   await pause(800)
-  assert.ok((await drawings()).webgl > 5)
+  assert.ok((await drawings()).webgl >= watch.least)
   await lose()
   await waitFor(async () => !(await hasWebgl()), 'the 2D background')
   const fallback = await drawings()
   assert.equal(fallback.webgl, 0)
-  assert.ok(fallback.canvas2d > 5)
+  assert.ok(fallback.canvas2d >= watch.least)
   await shot('fallback')
   await restore()
   await waitFor(hasWebgl, 'the fluid to come back')
-  assert.ok((await drawings()).webgl > 5)
-  assert.ok(app.problems.splice(expected).every((text) => text.includes('WebGL context lost')))
+  assert.ok((await drawings()).webgl >= watch.least)
+  assert.deepEqual(app.problems, [])
 })
 
 test('the focus follows the screen, and the tip of the console never covers the module', async () => {
