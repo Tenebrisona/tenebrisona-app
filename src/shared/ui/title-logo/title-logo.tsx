@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react';
 import type { Scene } from '../abyss/scene';
+import { copyInto, titleGlow } from './title-glow';
 import './title-logo.css';
 
 type TitleLogoProps = {
@@ -8,6 +9,10 @@ type TitleLogoProps = {
 };
 
 const TITLE = 'Tenebrisona';
+/** Em alturas da letra, como no CSS. */
+const LETTER_SPACING = 0.04;
+/** Flutuando, a letra tem o dobro do tamanho; veja title-logo.css. */
+const FLOAT_SCALE = 2;
 const MAX_DISPLACEMENT = 90;
 const PARALLAX_PX = 7;
 /** A respiração: sobe e desce devagar e inclina em outro ritmo, para o ciclo não se repetir à vista. */
@@ -22,7 +27,9 @@ const CANDLE_MAX_MS = 13000;
 export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
   const filterId = useId();
   const titleRef = useRef<HTMLHeadingElement>(null);
+  const shadowRef = useRef<HTMLCanvasElement>(null);
   const heatRef = useRef<HTMLSpanElement>(null);
+  const heatGlowRef = useRef<HTMLCanvasElement>(null);
   const gleamRef = useRef<HTMLSpanElement>(null);
   const displacementRef = useRef<SVGFEDisplacementMapElement>(null);
 
@@ -77,6 +84,37 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
     });
   }, [scene, filterId]);
 
+  // Antes da primeira pintura, para o letreiro já voltar com a sombra
+  useLayoutEffect(() => {
+    const title = titleRef.current!;
+    let isGone = false;
+    let drawn = 0;
+    const draw = () => {
+      const { fontSize, fontFamily } = getComputedStyle(title);
+      const em = parseFloat(fontSize) / (title.classList.contains('is-afloat') ? FLOAT_SCALE : 1);
+      if (isGone || em === drawn) return;
+      drawn = em;
+      const { shadow, heat } = titleGlow({ text: TITLE, family: fontFamily, em, spacing: LETTER_SPACING });
+      copyInto(shadowRef.current!, shadow);
+      copyInto(heatGlowRef.current!, heat);
+    };
+    const { fontSize, fontFamily } = getComputedStyle(title);
+    const font = `${fontSize} ${fontFamily}`;
+    const observer = new ResizeObserver(draw);
+    const start = () => {
+      if (isGone) return;
+      draw();
+      observer.observe(title);
+    };
+    // Sem a fonte, o desenho guardado seria o de outra letra
+    if (document.fonts.check(font, TITLE)) start();
+    else void document.fonts.load(font, TITLE).then(start, start);
+    return () => {
+      isGone = true;
+      observer.disconnect();
+    };
+  }, []);
+
   // Com movimento reduzido a cena não corre: o letreiro volta ao lugar e ao tamanho natural
   useEffect(() => {
     if (!isReduced) return;
@@ -119,8 +157,14 @@ export default function TitleLogo({ scene, isReduced }: TitleLogoProps) {
           <feDisplacementMap ref={displacementRef} in="SourceGraphic" scale="0" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
-      <span className="title-shadow" aria-hidden="true">{TITLE}</span>
-      <span ref={heatRef} className="title-heat" aria-hidden="true">{TITLE}</span>
+      <span className="title-shadow" aria-hidden="true">
+        {TITLE}
+        <canvas ref={shadowRef} className="title-glow" />
+      </span>
+      <span ref={heatRef} className="title-heat" aria-hidden="true">
+        {TITLE}
+        <canvas ref={heatGlowRef} className="title-glow" />
+      </span>
       <span className="title-ink" aria-hidden="true">{TITLE}</span>
       <span className="title-cast" aria-hidden="true">{TITLE}</span>
       <span ref={gleamRef} className="title-gleam" aria-hidden="true">{TITLE}</span>
