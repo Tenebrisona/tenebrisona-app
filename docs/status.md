@@ -91,7 +91,7 @@
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
 - O eclipse, os selos e o letreiro da tela inicial são exceções do `DESIGN.md`; o detector as aponta em `dist-react/`.
 - A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
-- O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa cerca de 15% menos no mesmo computador sem placa de vídeo, e ainda não foi medido na UHD 630.
+- O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa quase o mesmo num computador sem placa de vídeo, e ainda não foi medido na UHD 630.
 
 ## Para você decidir
 
