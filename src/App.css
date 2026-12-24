@@ -99,7 +99,7 @@
 }
 
 /* Com largura de sobra, os cantos ficam ao lado do console, e ele desce */
-@container stage (min-width: 100rem) {
+@container stage (min-width: 116rem) {
   .app-console.is-home {
     padding-bottom: 2.5rem;
   }
