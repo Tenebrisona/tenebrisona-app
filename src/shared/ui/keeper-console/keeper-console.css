@@ -431,7 +431,13 @@
   }
 }
 
-:root[data-motion='reduced'] .console-item :is(.console-text, .console-tooltip, .console-icon, .console-icon *, .console-icon::after) {
+:root[data-motion='reduced'] .console-item :is(.console-text, .console-tooltip, .console-icon, .console-icon *) {
+  animation: none;
+  transition: none;
+}
+
+/* Fora do :is(), que não aceita pseudoelementos */
+:root[data-motion='reduced'] .console-item .console-icon::after {
   animation: none;
   transition: none;
 }

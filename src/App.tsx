@@ -294,7 +294,8 @@ function App() {
     const previous = previousModule.current;
     previousModule.current = activeModule;
     if (activeModule === null) {
-      if (previous) document.getElementById(openerId.current)?.focus();
+      // O canto que abriu pode ter dado lugar a outro, como "Pronto para investigar" a "Continuar"
+      if (previous) (document.getElementById(openerId.current) ?? document.getElementById(`console-${previous}`))?.focus();
     } else if (!panelRef.current?.contains(document.activeElement)) {
       panelRef.current?.focus();
     }

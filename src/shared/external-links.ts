@@ -8,11 +8,7 @@ export const EXTERNAL_LINKS = {
   releases: 'https://github.com/Jeraross/Tenebrisona/releases'
 } as const
 
-const HOSTS = new Set(Object.values(EXTERNAL_LINKS).map((link) => new URL(link).host))
+const LINKS: ReadonlySet<unknown> = new Set(Object.values(EXTERNAL_LINKS))
 
-/** The renderer is not trusted: only https, and only the sites of the list. `host` has the port, if there is one. */
-export function isAllowedLink(url: unknown): url is string {
-  if (typeof url !== 'string' || !URL.canParse(url)) return false
-  const { protocol, host, username, password } = new URL(url)
-  return protocol === 'https:' && HOSTS.has(host) && username === '' && password === ''
-}
+/** The renderer is not trusted: not even another page of the same sites, which could be a download. */
+export const isAllowedLink = (url: unknown): url is string => LINKS.has(url)

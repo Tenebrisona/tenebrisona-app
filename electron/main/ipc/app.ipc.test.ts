@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { EXTERNAL_LINKS } from '../../../src/shared/external-links.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const { handlers, electron } = vi.hoisted(() => ({
@@ -19,8 +20,8 @@ const invoke = (channel: string, ...args: unknown[]) => handlers.get(channel)!({
 beforeEach(() => vi.clearAllMocks())
 
 it('opens only the links of the list', async () => {
-  await invoke('app:openExternalUrl', 'https://open.spotify.com/track/x')
-  expect(electron.openExternal).toHaveBeenCalledExactlyOnceWith('https://open.spotify.com/track/x')
+  await invoke('app:openExternalUrl', EXTERNAL_LINKS.menuMusic)
+  expect(electron.openExternal).toHaveBeenCalledExactlyOnceWith(EXTERNAL_LINKS.menuMusic)
   await expect(invoke('app:openExternalUrl', 'file:///C:/x.exe')).rejects.toThrow(TypeError)
   expect(electron.openExternal).toHaveBeenCalledOnce()
 })

@@ -22,6 +22,8 @@
 **/*.aac
 **/*.opus
 **/*.pdf
+# The installer takes it, if this machine has it
+!resources/audio/menu-theme.*
 
 **/logs
 **/*.log
