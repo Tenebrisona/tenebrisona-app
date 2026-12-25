@@ -1,3 +1,23 @@
 export const devices = {
-  title: 'Dispositivos de áudio'
+  title: 'Dispositivos de áudio',
+  table: 'Saída da mesa ou cabo virtual',
+  systemDefault: 'Padrão do sistema',
+  output: 'Saída {number}',
+  input: 'Microfone {number}',
+  gone: 'Dispositivo escolhido (desconectado)',
+  monitor: 'Fone do Guardião',
+  sameAsTable: 'Mesma saída da mesa',
+  monitorHint: 'Com um fone separado, a sua própria voz ao vivo não volta nele.',
+  monitorVolume: 'Volume do fone',
+  liveVoice: 'Ouvir minha voz ao vivo no fone (só para testar)',
+  liveVoiceHint: 'Precisa de um fone diferente da saída da mesa.',
+  test: 'Testar saídas',
+  testFailed: 'O teste não tocou. Confira os dispositivos e tente de novo.',
+  mic: 'Microfone do Guardião',
+  callTitle: 'Para o Discord ou o OBS ouvirem o app:',
+  callStep1: 'Escolha um cabo de áudio virtual em Saída da mesa.',
+  callStep2: 'No Discord ou no OBS, use o mesmo cabo como entrada de áudio.',
+  tableLost: 'A saída da mesa sumiu. O som sai pelo padrão do sistema até ela voltar.',
+  monitorLost: 'O fone do Guardião sumiu. Ele fica mudo até voltar.',
+  micLost: 'O microfone escolhido sumiu. O padrão do sistema fica no lugar até ele voltar.'
 } as const
