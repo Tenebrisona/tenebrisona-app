@@ -18,6 +18,8 @@ export type VttWhisperMessage =
 export const MAX_ONLINE_FILE_BYTES = 8 * 1024 * 1024
 const CODE_ACK_MS = 2500
 const FILE_ACK_MS = 6000
+/** A slow connection still gets a big file, and the Keeper waits no longer than the size asks: 38 s for the biggest. */
+const BYTES_PER_MS = 256
 const TICKET_MS = 30_000
 const MAX_CUES = 32
 const MAX_ACTORS = 100
@@ -144,7 +146,7 @@ export function createVttWhispers<Client extends object>({
       return new Promise((resolve) => {
         const cue: Cue<Client> = {
           id: randomBytes(9).toString('base64url'), investigatorId, externalId, client, answer: resolve,
-          timer: setTimeout(() => halt(cue), file ? FILE_ACK_MS : CODE_ACK_MS)
+          timer: setTimeout(() => halt(cue), file ? FILE_ACK_MS + file.bytes / BYTES_PER_MS : CODE_ACK_MS)
         }
         if (cues.size >= MAX_CUES) halt(cues.values().next().value!)
         cues.set(cue.id, cue)

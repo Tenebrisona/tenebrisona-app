@@ -7,8 +7,10 @@
 export const PIECE_BYTES = 240_000
 const MAX_BYTES = 8 * 1024 * 1024
 const MAX_PIECES = Math.ceil(MAX_BYTES / PIECE_BYTES)
-/** For the pieces that are still on the way. */
-const PIECES_MS = 4500
+/** Without a new piece for this long, the file is not coming. */
+const PIECE_MS = 4500
+/** For all of them. Tenebrisona gives up before, by the size of the file. */
+const PIECES_MS = 60_000
 
 /** Who hears what is of this actor: its players, and never a Keeper. */
 export const listenersOf = (actor, users) => [...users].filter((user) => !user.isGM && user.active && actor.testUserPermission(user, 'OWNER'))
@@ -38,7 +40,8 @@ export function fromPieces(pieces) {
 }
 
 /**
- * In the browser of the Keeper that speaks. `tell` writes to Tenebrisona, `deliver` to one user, and `load` brings a file.
+ * In the browser of the Keeper that speaks. `tell` writes to Tenebrisona, `deliver` to one user (and may return a
+ * promise of its arrival), and `load` brings a file.
  */
 export function createWhisperRelay({ readActors, readUsers, tell, deliver, load }) {
   const ready = new Set()
@@ -47,10 +50,11 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
   let shown = null
 
   const listening = (actor) => listenersOf(actor, readUsers()).filter(({ id }) => ready.has(id))
+  /** It is over with the last one that has it, and only failed when nobody heard it to the end. */
   const drop = (id, cue, userId) => {
     if (!cue.users.delete(userId) || cue.users.size > 0) return
     cues.delete(id)
-    tell({ type: 'whisper.failed', cueId: id })
+    tell({ type: cue.wasHeard ? 'whisper.ended' : 'whisper.failed', cueId: id })
   }
 
   function refresh() {
@@ -81,7 +85,7 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
     const actor = [...readActors()].find(({ uuid }) => uuid === externalId)
     const users = actor ? listening(actor) : []
     if (users.length === 0) return tell({ type: 'whisper.failed', cueId: id })
-    const cue = { externalId, users: new Set(users.map((user) => user.id)) }
+    const cue = { externalId, users: new Set(users.map((user) => user.id)), wasHeard: false }
     cues.set(id, cue)
     let pieces = []
     let shape
@@ -98,11 +102,16 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
         }
       }
     }
-    for (const user of users) {
-      // Stopped, or taken from this user, while the file came
-      if (!cues.get(id)?.users.has(user.id)) continue
+    // Stopped, or taken from this user, while the file or a piece was on the way
+    const isWanted = (user) => cues.get(id)?.users.has(user.id)
+    for (const user of users.filter(isWanted)) void give(user)
+
+    async function give(user) {
       deliver(user, { type: 'cue', id, externalId, code, seconds, file: shape })
-      pieces.forEach((data, index) => deliver(user, { type: 'piece', id, index, data }))
+      for (const [index, data] of pieces.entries()) {
+        if (!isWanted(user)) return
+        await deliver(user, { type: 'piece', id, index, data })
+      }
     }
   }
 
@@ -132,11 +141,10 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
       }
       const cue = cues.get(id)
       if (!cue?.users.has(userId)) return
-      if (type === 'failed') drop(id, cue, userId)
-      else if (type === 'ack') tell({ type: 'whisper.ack', cueId: id })
-      else if (type === 'ended') {
-        cues.delete(id)
-        tell({ type: 'whisper.ended', cueId: id })
+      if (type === 'ack') tell({ type: 'whisper.ack', cueId: id })
+      else if (type === 'failed' || type === 'ended') {
+        cue.wasHeard ||= type === 'ended'
+        drop(id, cue, userId)
       }
     }
   }
@@ -155,10 +163,12 @@ export function createWhisperListener({ owns, answer, createPlayer }) {
       const entry = { pieces: [], count: 0 }
       entry.promise = new Promise((resolve, reject) => Object.assign(entry, { resolve, reject }))
       entry.promise.catch(() => {})
-      entry.timer = setTimeout(() => forget(id, new Error('late')), PIECES_MS)
       files.set(id, entry)
     }
-    return files.get(id)
+    const entry = files.get(id)
+    clearTimeout(entry.timer)
+    entry.timer = setTimeout(() => forget(id, new Error('late')), PIECE_MS)
+    return entry
   }
   const forget = (id, error) => {
     const entry = files.get(id)
