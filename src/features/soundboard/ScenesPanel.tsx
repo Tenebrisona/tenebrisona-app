@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { PiPlayFill, PiPlusBold, PiStopFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { useScenesStore } from '../../state/scenes.store'
-import type { Scene } from '../../shared/types/investigation.types'
+import type { SequentialScene } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import SceneFormModal from './SceneFormModal'
@@ -12,12 +12,13 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './decks.css'
 
-type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; scene: Scene }
+type OpenModal = { kind: 'create' } | { kind: 'edit' | 'delete'; scene: SequentialScene }
 
 /** ScenesPanel — as cenas da investigação, no modo Preparo. */
 export default function ScenesPanel() {
   useLocale()
-  const { investigationId, status, scenes, load, add, update, remove } = useScenesStore()
+  const { investigationId, status, scenes: all, load, add, update, remove } = useScenesStore()
+  const scenes = all.filter((scene) => scene.kind === 'sequential')
   const assets = useAudioStore((s) => s.assets)
   const running = useScenePlayer((s) => s.running)
   const error = useSceneError()

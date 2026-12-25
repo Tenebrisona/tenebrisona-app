@@ -10,7 +10,7 @@ const order = () => usePlaylistsStore.getState().playlists[0].items.map(({ id })
 
 beforeEach(() => {
   reorderPlaylist.mockReset().mockResolvedValue(undefined)
-  usePlaylistsStore.setState({ investigationId: 1, playlists: [{ id: 1, investigation_id: 1, name: 'A', mode: 'loop', items }] })
+  usePlaylistsStore.setState({ investigationId: 1, playlists: [{ id: 1, investigation_id: 1, name: 'A', mode: 'loop', show_in_live: 1, position: 0, items }] })
 })
 
 it('swaps neighbours, and does nothing at the ends', () => {

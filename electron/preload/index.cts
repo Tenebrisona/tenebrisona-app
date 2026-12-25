@@ -18,6 +18,11 @@ const api: TenebrisonaAPI = {
   setInvestigationArchived: (id, archived) =>
     ipcRenderer.invoke('investigation:setArchived', id, archived),
   deleteInvestigation: (id) => ipcRenderer.invoke('investigation:delete', id),
+  duplicateInvestigation: (id) => ipcRenderer.invoke('investigation:duplicate', id),
+  touchInvestigation: (id) => ipcRenderer.invoke('investigation:touch', id),
+  getInvestigationLoadout: (id) => ipcRenderer.invoke('investigation:getLoadout', id),
+  setInvestigationSoundboard: (id, assetIds) => ipcRenderer.invoke('investigation:setSoundboard', id, assetIds),
+  setInvestigationVoices: (id, voicePresetIds) => ipcRenderer.invoke('investigation:setVoices', id, voicePresetIds),
 
   // --- Investigators ---
   getInvestigators: (investigationId) =>
@@ -96,6 +101,9 @@ const api: TenebrisonaAPI = {
   updatePlaylist: (id, data) => ipcRenderer.invoke('playlist:update', id, data),
   deletePlaylist: (id) => ipcRenderer.invoke('playlist:delete', id),
   reorderPlaylist: (id, itemIds) => ipcRenderer.invoke('playlist:reorder', id, itemIds),
+  reorderPlaylists: (investigationId, playlistIds) => ipcRenderer.invoke('playlist:reorderAll', investigationId, playlistIds),
+  setPlaylistInLive: (id, isShown) => ipcRenderer.invoke('playlist:setShowInLive', id, isShown),
+  duplicatePlaylist: (id) => ipcRenderer.invoke('playlist:duplicate', id),
   addPlaylistItem: (data) => ipcRenderer.invoke('playlist:addItem', data),
   removePlaylistItem: (itemId) => ipcRenderer.invoke('playlist:removeItem', itemId),
 
@@ -104,6 +112,9 @@ const api: TenebrisonaAPI = {
   createScene: (data) => ipcRenderer.invoke('scene:create', data),
   updateScene: (id, data) => ipcRenderer.invoke('scene:update', id, data),
   deleteScene: (id) => ipcRenderer.invoke('scene:delete', id),
+  reorderScenes: (investigationId, sceneIds) => ipcRenderer.invoke('scene:reorder', investigationId, sceneIds),
+  setSceneInLive: (id, isShown) => ipcRenderer.invoke('scene:setShowInLive', id, isShown),
+  duplicateScene: (id) => ipcRenderer.invoke('scene:duplicate', id),
 
   // --- Files ---
   getPathForFile: (file) => webUtils.getPathForFile(file),

@@ -54,6 +54,11 @@ export function asBoolean(value: unknown, name: string): boolean {
   return value
 }
 
+/** 0 or 1, as SQLite keeps it. */
+export function asFlag(value: unknown, name: string): 0 | 1 {
+  return asInteger(value, name, 0, 1) as 0 | 1
+}
+
 export function asOneOf<const T extends string>(value: unknown, name: string, options: readonly T[]): T {
   if (!options.includes(value as T)) throw new TypeError(`${name} must be one of: ${options.join(', ')}`)
   return value as T

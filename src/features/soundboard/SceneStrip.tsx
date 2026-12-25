@@ -14,7 +14,7 @@ const HOTKEYS = SESSION_SHORTCUTS.scenes.keys
 export default function SceneStrip() {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
-  const scenes = useScenesStore((s) => s.scenes).filter(({ steps }) => steps.length > 0)
+  const scenes = useScenesStore((s) => s.scenes).filter((scene) => scene.kind === 'sequential').filter(({ steps }) => steps.length > 0)
   const running = useScenePlayer((s) => s.running)
   const shortcuts = useShortcutsStore((s) => s.mode)
   useHotkeys({

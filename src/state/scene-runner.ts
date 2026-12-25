@@ -1,9 +1,9 @@
 import { advanceRun, cancelRun, startRun, timeToNext } from './scene-rules'
 import type { SceneRun } from './scene-rules'
-import type { Scene, SceneStep } from '../shared/types/investigation.types'
+import type { SceneStep, SequentialScene } from '../shared/types/investigation.types'
 
 export interface RunningScene {
-  scene: Scene
+  scene: SequentialScene
   run: SceneRun
 }
 
@@ -18,11 +18,11 @@ interface SceneRunnerOptions {
   /** Clock of the sound, in seconds. */
   now: () => number
   /** Resolves when the clock is running. */
-  prepare: (scene: Scene) => Promise<void>
-  perform: (step: SceneStep, timing: StepTiming, scene: Scene) => void
+  prepare: (scene: SequentialScene) => Promise<void>
+  perform: (step: SceneStep, timing: StepTiming, scene: SequentialScene) => void
   /** Null when no scene is running. */
   onChange: (running: RunningScene | null) => void
-  onStart: (scene: Scene) => void
+  onStart: (scene: SequentialScene) => void
   onCancel: (running: RunningScene) => void
 }
 
@@ -42,7 +42,7 @@ export function createSceneRunner({ now, prepare, perform, onChange, onStart, on
     onCancel(canceled)
   }
 
-  const start = async (scene: Scene) => {
+  const start = async (scene: SequentialScene) => {
     cancel()
     const firstRun = startRun(scene.steps)
     if (firstRun.status !== 'running') return

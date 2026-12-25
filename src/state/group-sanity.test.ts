@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { createMind } from './sanity-rules'
 import type { Mind, MindPhase } from '../shared/types/sanity.types'
-import { activeBouts, groupSanity, hasGroupScar, isInPlay, silentBouts, startedBouts, thresholdFromSanity, undecidedMinds, worstOff } from './group-sanity'
+import { activeBouts, groupSanity, hasGroupScar, isInPlay, presentOnes, silentBouts, startedBouts, thresholdFromSanity, undecidedMinds, worstOff } from './group-sanity'
 
 function mind(sanity: number, phase: MindPhase = { name: 'sane' }): Mind {
   return { sanity, mythos: 0, dayStart: sanity, dayLoss: 0, phase }
@@ -145,4 +146,20 @@ describe('undecidedMinds', () => {
     ]
     expect([...undecidedMinds(group)]).toEqual([1, 2])
   })
+})
+
+it('hears nobody who is away, and goes on with the same bout when they come back', () => {
+  const bout = { kind: 'mania', rounds: 5 } as const
+  const lost = { ...createMind(30), phase: { name: 'bout', insanity: { type: 'indefinite' }, bout } } as Mind
+  const group = (in_session: 0 | 1) => [{ id: 1, status: 'insane', mind: lost, in_session }, { id: 2, status: 'alive', mind: createMind(60), in_session: 1 as const }]
+  const away = { bouts: activeBouts(group(0)), silentBouts: silentBouts(group(0)) }
+  const back = { bouts: activeBouts(group(1)), silentBouts: silentBouts(group(1)) }
+  expect(away).toEqual({ bouts: new Map(), silentBouts: new Set([1]) })
+  expect(back).toEqual({ bouts: new Map([[1, bout]]), silentBouts: new Set() })
+  expect(startedBouts(away, back).size).toBe(0)
+  expect([hasGroupScar(group(0)), hasGroupScar(group(1))]).toEqual([false, true])
+  expect(worstOff(group(0))).toEqual([])
+  expect(presentOnes(group(0)).map(({ id }) => id)).toEqual([2])
+  const undecided = [{ id: 1, status: 'alive', mind: { ...lost, phase: { name: 'int_check' } } as Mind, in_session: 0 as const }]
+  expect(undecidedMinds(undecided).size).toBe(0)
 })

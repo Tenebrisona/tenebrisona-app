@@ -13,6 +13,7 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
     character_name: `Character ${id}`,
     sanity: mind.sanity,
     status: statusOf(mind, isDead),
+    in_session: 1,
     mind
   }
 }
@@ -55,7 +56,8 @@ describe('investigators store', () => {
       player_name: 'Player 1',
       character_name: 'Character 1',
       status: 'alive',
-      mind: { sanity: 70, mythos: 0, dayStart: 80, dayLoss: 10, phase: { name: 'int_check' } }
+      mind: { sanity: 70, mythos: 0, dayStart: 80, dayLoss: 10, phase: { name: 'int_check' } },
+      in_session: 1
     })
     expect(await flushInvestigators()).toBe(true)
   })
@@ -122,6 +124,23 @@ describe('investigators store', () => {
 
     expect(store()).toBe(before)
     expect(investigator(2)).toMatchObject({ sanity: 10, status: 'dead' })
+  })
+
+  it('leaves out who is away today, and brings them back as they were', async () => {
+    store().setInvestigators([row(1, { sanity: 20 }), row(2, { sanity: 80 })])
+    store().chooseInvestigator(1)
+    const before = store().investigators[0]
+    store().setInSession(1, false)
+    expect(store()).toMatchObject({ groupSanity: 80, groupThreshold: 'normal' })
+    expect(store().investigators[0]).toEqual({ ...before, in_session: 0 })
+    expect(chosenInvestigator(store())?.id).toBe(2)
+    await flushInvestigators()
+    expect(updateInvestigator).toHaveBeenLastCalledWith(1, expect.objectContaining({ in_session: 0, mind: before.mind }))
+    store().setInSession(1, true)
+    expect(store().investigators[0]).toEqual(before)
+    expect(store().groupSanity).toBe(50)
+    expect(chosenInvestigator(store())?.id).toBe(1)
+    await flushInvestigators()
   })
 
   it('switches the group mode', () => {

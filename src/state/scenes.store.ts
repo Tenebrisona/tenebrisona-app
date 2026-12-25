@@ -43,8 +43,8 @@ export const useScenesStore = create<ScenesState>((set, get) => ({
   },
 
   update: async (id, data) => {
-    await window.api.updateScene(id, data)
-    set((state) => ({ scenes: state.scenes.map((scene) => (scene.id === id ? { ...scene, ...data } : scene)) }))
+    const saved = await window.api.updateScene(id, data)
+    set((state) => ({ scenes: state.scenes.map((scene) => (scene.id === id ? saved : scene)) }))
   },
 
   remove: async (id) => {

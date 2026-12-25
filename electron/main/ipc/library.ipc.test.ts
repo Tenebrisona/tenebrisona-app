@@ -244,7 +244,7 @@ describe('where a sound is used', () => {
   it('names each place once, and leaves out an effect that went back to the sound of the app', () => {
     const { id } = AssetRepo.create({ title: 'A', type: 'music', file_path: '/a.mp3' })
     const spare = AssetRepo.create({ title: 'B', type: 'music', file_path: '/b.mp3' }).id
-    const none = { investigations: [], playlists: [], scenes: [], nativeSlots: [], psychologicalPools: [] }
+    const none = { investigations: [], playlists: [], scenes: [], soundboards: [], nativeSlots: [], psychologicalPools: [] }
     expect(invoke('asset:getUsage', id)).toEqual(none)
     const { id: investigation_id } = invoke('investigation:create', { title: 'Arkham', type: 'oneshot', notes: '' }) as { id: number }
     const { id: playlist_id } = invoke('playlist:create', { investigation_id, name: 'Noite', mode: 'loop' }) as Playlist
@@ -259,10 +259,27 @@ describe('where a sound is used', () => {
     const place = { investigation_id, investigation: 'Arkham' }
     expect(invoke('asset:getUsage', id)).toEqual({
       investigations: [{ id: investigation_id, title: 'Arkham' }], playlists: [{ id: playlist_id, name: 'Noite', ...place }],
-      scenes: [{ id: 5, name: 'Porão', ...place }], nativeSlots: ['mythos.level2_drone'], psychologicalPools: ['phobia']
+      scenes: [{ id: 5, name: 'Porão', ...place }], soundboards: [], nativeSlots: ['mythos.level2_drone'], psychologicalPools: ['phobia']
     })
     expect(invoke('asset:getUsage', spare)).toEqual(none)
     expect(invoke('asset:getUsedIds')).toEqual([id])
+  })
+
+  it.each([
+    ['a layer', 'INSERT INTO scene_ambience_layers (scene_id, asset_id) VALUES (5, 1)', { scenes: [{ id: 5 }], soundboards: [] }],
+    ['a sting', 'INSERT INTO scene_stings (scene_id, asset_id) VALUES (5, 1)', { scenes: [{ id: 5 }], soundboards: [] }],
+    ['the music of a scene', 'UPDATE scenes SET music_asset_id = 1', { scenes: [{ id: 5 }], soundboards: [] }],
+    ['the repertoire', 'INSERT INTO investigation_soundboard (investigation_id, asset_id) VALUES (3, 1)', { scenes: [], soundboards: [{ id: 3, title: 'Arkham' }] }]
+  ])('knows that %s uses it', (_place, sql, places) => {
+    connection.db.exec(`
+      INSERT INTO assets (id, title, type) VALUES (1, 'Chuva', 'ambience'), (2, 'Outro', 'sfx');
+      INSERT INTO investigations (id, title, type) VALUES (3, 'Arkham', 'campaign');
+      INSERT INTO scenes (id, investigation_id, name, kind) VALUES (5, 3, 'Porão', 'continuous');
+      ${sql};
+    `)
+    expect(invoke('asset:getUsage', 1)).toMatchObject({ investigations: [{ id: 3, title: 'Arkham' }], playlists: [], ...places })
+    expect(invoke('asset:getUsedIds')).toEqual([1])
+    expect(invoke('asset:getUsage', 2)).toMatchObject({ investigations: [], scenes: [], soundboards: [] })
   })
 })
 

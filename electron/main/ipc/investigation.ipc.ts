@@ -1,8 +1,10 @@
 import { ipcMain } from 'electron'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
+import { CollectionRepo } from '../../services/db/repositories/collection.repo.js'
+import { ERAS, MAX_BATCH } from '../../../src/shared/asset-metadata.js'
 import type { InvestigationInput } from '../../../src/shared/types/ipc.js'
-import { NOTES_MAX_LENGTH, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
-import { asBoolean, asId, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
+import { NOTES_MAX_LENGTH, SOUNDBOARD_SCOPES, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
+import { asBoolean, asFlag, asId, asIds, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 const INVESTIGATION_TYPES = ['oneshot', 'campaign'] as const
 
@@ -12,7 +14,22 @@ export function parseInvestigationUpdate(value: unknown): Partial<InvestigationI
   if (data.title !== undefined) update.title = asText(data.title, 'title', TITLE_MAX_LENGTH)
   if (data.type !== undefined) update.type = asOneOf(data.type, 'type', INVESTIGATION_TYPES)
   if (data.notes !== undefined) update.notes = asOptionalText(data.notes, 'notes', NOTES_MAX_LENGTH)
+  if (data.era !== undefined) update.era = data.era === null ? null : asOneOf(data.era, 'era', ERAS)
+  if (data.default_collection_id !== undefined) update.default_collection_id = asCollection(data.default_collection_id)
+  if (data.soundboard_scope !== undefined) update.soundboard_scope = asOneOf(data.soundboard_scope, 'soundboard_scope', SOUNDBOARD_SCOPES)
+  if (data.live_voice_enabled !== undefined) update.live_voice_enabled = asFlag(data.live_voice_enabled, 'live_voice_enabled')
   return update
+}
+
+/** A clear message, instead of the one of the foreign key. */
+function asCollection(value: unknown): number | null {
+  return value === null ? null : CollectionRepo.get(asId(value, 'default_collection_id')).id
+}
+
+function asInvestigationId(value: unknown): number {
+  const id = asId(value)
+  if (!InvestigationRepo.getById(id)) throw new Error(`investigation ${id} not found`)
+  return id
 }
 
 export function registerInvestigationHandlers(): void {
@@ -23,9 +40,11 @@ export function registerInvestigationHandlers(): void {
   ipcMain.handle('investigation:create', (_event, value: unknown) => {
     const data = asRecord(value, 'investigation')
     return InvestigationRepo.create({
+      ...parseInvestigationUpdate(data),
       title: asText(data.title, 'title', TITLE_MAX_LENGTH),
       type: asOneOf(data.type, 'type', INVESTIGATION_TYPES),
-      notes: asOptionalText(data.notes, 'notes', NOTES_MAX_LENGTH)
+      notes: asOptionalText(data.notes, 'notes', NOTES_MAX_LENGTH),
+      ...(data.create_collection !== undefined && { create_collection: asBoolean(data.create_collection, 'create_collection') })
     })
   })
 
@@ -40,4 +59,16 @@ export function registerInvestigationHandlers(): void {
   ipcMain.handle('investigation:delete', (_event, id: unknown) => {
     return InvestigationRepo.remove(asId(id))
   })
+
+  ipcMain.handle('investigation:duplicate', (_event, id: unknown) => InvestigationRepo.duplicate(asId(id)))
+
+  ipcMain.handle('investigation:touch', (_event, id: unknown) => InvestigationRepo.touch(asId(id)))
+
+  ipcMain.handle('investigation:getLoadout', (_event, id: unknown) => InvestigationRepo.getLoadout(asInvestigationId(id)))
+
+  ipcMain.handle('investigation:setSoundboard', (_event, id: unknown, assetIds: unknown) =>
+    InvestigationRepo.setSoundboard(asInvestigationId(id), asIds(assetIds, 'assetIds', MAX_BATCH)))
+
+  ipcMain.handle('investigation:setVoices', (_event, id: unknown, voicePresetIds: unknown) =>
+    InvestigationRepo.setVoices(asInvestigationId(id), asIds(voicePresetIds, 'voicePresetIds', MAX_BATCH)))
 }
