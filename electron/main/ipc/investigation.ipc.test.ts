@@ -214,3 +214,38 @@ it('duplicates the preparation, and neither the people nor the files', () => {
   expect(connection.db.prepare('SELECT COUNT(*) FROM assets').pluck().get()).toBe(3)
   expect(() => invoke('investigation:duplicate', 99)).toThrow('not found')
 })
+
+describe('the chase of an investigation', () => {
+  beforeEach(() => void connection.db.exec("INSERT INTO assets (id, title, type, missing_flag) VALUES (1, 'Corrida', 'music', 1), (2, 'Porta', 'sfx', 0)"))
+  const playlistOf = (investigation_id: number) => (invoke('playlist:create', { investigation_id, name: 'Fuga', mode: 'loop' }) as Playlist).id
+
+  it('starts on foot and with the music of the scene, and saves what was chosen', () => {
+    const { id } = create()
+    expect(getAll()).toMatchObject([{ chase_style: 'foot', chase_music_mode: 'keep', chase_playlist_id: null, chase_music_asset_id: null, missing_asset_count: 0 }])
+    const chase = { chase_style: 'vehicle', chase_music_mode: 'track', chase_playlist_id: playlistOf(id), chase_music_asset_id: 1 }
+    invoke('investigation:update', id, chase)
+    invoke('investigation:update', id, { title: 'B' })
+    expect(getAll()).toMatchObject([{ title: 'B', ...chase, missing_asset_count: 1 }])
+  })
+
+  it('refuses what cannot be played', () => {
+    const { id } = create()
+    const other = playlistOf(create('Outra').id)
+    const refused: [Record<string, unknown>, string][] = [
+      [{ chase_style: 'boat' }, 'chase_style'], [{ chase_music_mode: 'loud' }, 'chase_music_mode'],
+      [{ chase_playlist_id: other }, `playlist ${other} not found`], [{ chase_playlist_id: '1' }, 'chase_playlist_id'],
+      [{ chase_music_asset_id: 9 }, 'asset 9 not found'], [{ chase_music_asset_id: 2 }, 'not music']
+    ]
+    for (const [change, reason] of refused) expect(() => invoke('investigation:update', id, change), reason).toThrow(reason)
+  })
+
+  it('goes to the copy, which plays its own playlist', () => {
+    const { id } = create()
+    const playlist = playlistOf(id)
+    invoke('investigation:update', id, { chase_style: 'cosmic', chase_music_mode: 'playlist', chase_playlist_id: playlist, chase_music_asset_id: 1 })
+    const copy = invoke('investigation:duplicate', id) as InvestigationSummary
+    const [copied] = invoke('playlist:getByInvestigation', copy.id) as Playlist[]
+    expect(copied.id).not.toBe(playlist)
+    expect(copy).toMatchObject({ chase_style: 'cosmic', chase_music_mode: 'playlist', chase_playlist_id: copied.id, chase_music_asset_id: 1 })
+  })
+})

@@ -315,7 +315,13 @@ const MIGRATIONS: string[] = [
     position INTEGER NOT NULL DEFAULT 0,
     UNIQUE(scene_id, asset_id)
   );
-  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`
+  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`,
+
+  // 19: the chase of each investigation: where it happens, and what its music does
+  `ALTER TABLE investigations ADD COLUMN chase_style TEXT NOT NULL DEFAULT 'foot' CHECK(chase_style IN ('foot', 'vehicle', 'underground', 'cosmic'));
+  ALTER TABLE investigations ADD COLUMN chase_music_mode TEXT NOT NULL DEFAULT 'keep' CHECK(chase_music_mode IN ('keep', 'playlist', 'track'));
+  ALTER TABLE investigations ADD COLUMN chase_playlist_id INTEGER REFERENCES playlists(id) ON DELETE SET NULL;
+  ALTER TABLE investigations ADD COLUMN chase_music_asset_id INTEGER REFERENCES assets(id) ON DELETE SET NULL`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

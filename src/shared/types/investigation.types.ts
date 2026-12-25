@@ -1,4 +1,5 @@
 import type { MythosLevel } from './audio.types.js'
+import type { ChaseMusicMode, ChaseStyle } from './chase.types.js'
 import type { AssetMeasures, AssetMetadata, Era } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
 import type { MusicalKey } from '../harmony.js'
@@ -27,6 +28,13 @@ export interface Investigation {
   soundboard_scope: SoundboardScope
   /** 0 takes the voice of the Keeper out of Ao Vivo. */
   live_voice_enabled: 0 | 1
+  /** Where its chases happen. */
+  chase_style: ChaseStyle
+  chase_music_mode: ChaseMusicMode
+  /** For 'playlist'. Null when none was chosen, or when it was deleted: then the music of the scene goes on. */
+  chase_playlist_id: number | null
+  /** The same, for 'track'. */
+  chase_music_asset_id: number | null
   /** UTC, as `created_at`. Null until it is opened. */
   last_opened_at: string | null
 }
