@@ -2,11 +2,12 @@ import { app, clipboard, ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
 import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
+import { listLanAddresses } from '../../services/lan-addresses.js'
 import { createWhisperLan } from '../../services/whisper-lan.service.js'
 import type { WhisperSound } from '../../services/whisper-lan.service.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { MAX_WHISPER_SECONDS, WHISPER_ROUTINGS, WHISPER_SYNTHS } from '../../../src/shared/types/whisper.types.js'
-import type { WhisperCue } from '../../../src/shared/types/whisper.types.js'
+import type { LanAddress, WhisperCue } from '../../../src/shared/types/whisper.types.js'
 import { broadcast } from '../broadcast.js'
 import { readSettings } from './settings.ipc.js'
 import { asId, asNumber, asOneOf, asRecord, asText } from './validate.js'
@@ -33,7 +34,14 @@ function findSound(assetId: number): WhisperSound | null {
   return { filePath: asset.file_path, startMs: asset.start_ms ?? 0, endMs: asset.end_ms, volume: asset.volume }
 }
 
+/** Outside the installed app, the tests choose an address that no network card has, such as 127.0.0.1. */
+function listAddresses(): LanAddress[] {
+  const forced = app.isPackaged ? undefined : process.env.TENEBRISONA_WHISPER_ADDRESS
+  return forced ? [{ address: forced, name: 'TENEBRISONA_WHISPER_ADDRESS' }] : listLanAddresses()
+}
+
 const room = createWhisperLan({
+  listAddresses,
   readInvestigators: (investigationId) => InvestigatorRepo.getByInvestigation(investigationId),
   findSound,
   defaultRouting: () => readSettings().whisperDefaultRouting,
