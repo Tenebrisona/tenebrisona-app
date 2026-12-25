@@ -30,7 +30,7 @@ beforeEach(async () => {
   })
   await import('./main.mjs')
   hooks.get('ready')()
-  await vi.waitFor(() => expect(events).toHaveLength(1))
+  await vi.waitFor(() => expect(events).toHaveLength(2))
 })
 afterEach(async () => {
   await bridge.stop()
@@ -39,7 +39,7 @@ afterEach(async () => {
 })
 
 it('talks to the real bridge: the party, the automatic events and the macros', async () => {
-  expect(events).toEqual([{ type: 'party.sync', members: [{ externalId: 'Actor.h', characterName: 'Harvey' }] }])
+  expect(events).toEqual([{ type: 'party.sync', members: [{ externalId: 'Actor.h', characterName: 'Harvey' }] }, { type: 'combat.end' }])
   expect(notices).toEqual(['TENEBRISONA.Status.connected'])
   expect(bridge.status().clients).toEqual(['Foundry VTT 13 (CoC7)'])
   expect(game.tenebrisona.state).toEqual(SNAPSHOT)
