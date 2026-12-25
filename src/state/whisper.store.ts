@@ -48,6 +48,17 @@ export function stopWhisper(investigatorId: number, cueId?: string): void {
   window.api.stopWhisper(investigatorId, cueId).catch((error: unknown) => console.error('[Whisper]', error))
 }
 
+/** In every phone, whoever sent it. */
+export function stopEveryWhisper(): void {
+  for (const { investigatorId, connectedCount } of useWhisperStore.getState().status.seats) if (connectedCount > 0) stopWhisper(investigatorId)
+}
+
+/** The links die with the session: without its investigation open, there is no button to close the room. */
+export function leaveWhisperRoom(): void {
+  if (useWhisperStore.getState().status.state === 'off') return
+  useWhisperStore.getState().close().catch((error: unknown) => console.error('[Whisper]', error))
+}
+
 const lossListeners = new Set<(loss: WhisperLoss) => void>()
 
 /** A confirmed cue that went silent before its end: the phone left, or could not play the file. */

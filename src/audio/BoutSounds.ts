@@ -49,7 +49,7 @@ interface Whisper {
 /** The main process only sends short sounds: for any other file, the phone makes its own burst. */
 function cueOf({ file }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
   const asset = file && StingerPools.assetOf(file.id)
-  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id } : { kind: 'bout', bout, seconds }
+  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, volume: StingerPools.volumeOf(file.id) } : { kind: 'bout', bout, seconds }
 }
 
 const waitKey = (kind: BoutKind) => {
@@ -94,7 +94,9 @@ class BoutSoundsClass {
     })
     useWhisperStore.subscribe((state) => {
       for (const whisper of [...this.whispers.values()]) {
-        if (!connectedSeat(state, whisper.investigatorId)) this.takeOver(whisper)
+        // Who has no seat any more was deleted: nobody hears it, at the table either
+        if (state.status.state === 'on' && !state.status.seats.some((seat) => seat.investigatorId === whisper.investigatorId)) this.forget(whisper)
+        else if (!connectedSeat(state, whisper.investigatorId)) this.takeOver(whisper)
       }
     })
   }

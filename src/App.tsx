@@ -26,7 +26,7 @@ import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
 import { stopEverything } from './features/session/stop-everything.ts';
 import { followVtt } from './state/vtt.store.ts';
-import { followWhispers } from './state/whisper.store.ts';
+import { followWhispers, leaveWhisperRoom } from './state/whisper.store.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { followAudioDevices } from './audio/audio-devices.ts';
@@ -82,6 +82,7 @@ function App() {
     changeSessionMode('prep');
     // Its buttons live in the investigation; the loops have theirs in every one
     PlaylistPlayer.stop();
+    leaveWhisperRoom();
     useInvestigationStore.getState().setActive(null);
   };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;

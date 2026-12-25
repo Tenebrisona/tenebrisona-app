@@ -14,8 +14,8 @@ export type WhisperCue =
   | { kind: 'synth'; synth: WhisperSynth }
   /** A burst of a bout. */
   | { kind: 'bout'; bout: BoutKind; seconds: number }
-  /** A sound of the library, with its own cut and volume. */
-  | { kind: 'asset'; assetId: number }
+  /** A sound of the library, with its own cut. A bout has a volume for it that takes the place of its own. */
+  | { kind: 'asset'; assetId: number; volume?: number }
   /** A short and gentle sound, to check the headphones. */
   | { kind: 'test' }
 
