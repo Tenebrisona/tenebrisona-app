@@ -47,6 +47,37 @@ describe('openDatabase', () => {
     expect(existsSync(backupPath(path, LATEST_VERSION))).toBe(false)
   })
 
+  it('tries again a database that the closing copy of the app still has, and not one that is broken', () => {
+    const attempts: number[] = []
+    const failWith = (code: string, times: number) => (db: Database.Database) => {
+      attempts.push(Number(db.pragma('busy_timeout', { simple: true })))
+      if (attempts.length <= times) throw Object.assign(new Error('x'), { code })
+      runMigrations(db)
+    }
+    const db = openDatabase(path, failWith('SQLITE_BUSY', 2))
+    expect(attempts).toEqual([250, 250, 250])
+    expect(db.pragma('busy_timeout', { simple: true })).toBe(5000)
+    db.close()
+    attempts.length = 0
+    expect(() => openDatabase(path, failWith('EBUSY', 9))).toThrow(DatabaseError)
+    expect(attempts).toEqual([250, 250, 250, 5000])
+    attempts.length = 0
+    expect(() => openDatabase(path, failWith('SQLITE_CORRUPT', 9))).toThrow(DatabaseError)
+    expect(attempts).toHaveLength(1)
+  })
+
+  it('opens as soon as another process lets go of the lock', async () => {
+    openDatabase(path).close()
+    const { spawn } = await import('node:child_process')
+    const script = `const db = new (require('better-sqlite3'))(${JSON.stringify(path)}); db.pragma('locking_mode = EXCLUSIVE'); db.exec('BEGIN EXCLUSIVE'); console.log('locked'); setTimeout(() => db.close(), 600)`
+    const other = spawn(process.execPath, ['-e', script], { stdio: ['ignore', 'pipe', 'inherit'] })
+    await new Promise((resolve) => other.stdout.once('data', resolve))
+    const start = performance.now()
+    openDatabase(path).close()
+    expect(performance.now() - start).toBeGreaterThan(300)
+    await new Promise((resolve) => other.once('exit', resolve))
+  })
+
   it('copies an old database before it migrates, and only then', () => {
     createOldDatabase()
     const db = openDatabase(path)
