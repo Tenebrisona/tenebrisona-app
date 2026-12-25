@@ -85,6 +85,28 @@
   flex: none;
 }
 
+/* The link to the next music takes a line of its own, under the name */
+.deck-items > li:has(> .deck-link) {
+  flex-wrap: wrap;
+}
+
+.deck-link {
+  display: flex;
+  flex: 0 0 100%;
+  align-items: center;
+  gap: var(--space-1);
+  padding-left: calc(1.5rem + var(--space-1));
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.deck-sort {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
 .deck-add {
   justify-self: start;
 }
