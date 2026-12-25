@@ -1,12 +1,14 @@
 # Tenebrisona para Foundry VTT
 
-Manda ao Tenebrisona o que acontece na mesa: perdas e ganhos de Sanidade, começo e fim de combate e rolagens forçadas. Funciona com o sistema `CoC7`. É só de ida: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry.
+Manda ao Tenebrisona o que acontece na mesa: perdas e ganhos de Sanidade, começo e fim de combate e rolagens forçadas. Funciona com o sistema `CoC7`. Na volta, traz só os sons privados de cada jogador: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry.
 
 ## Instalar
 
 1. No Tenebrisona, abra as configurações, ligue a ponte do VTT e copie o token.
 2. Grave o módulo pelo botão do Tenebrisona na pasta `Data/modules` do Foundry e reinicie o Foundry.
 3. No mundo, ative o módulo **Tenebrisona**. Em *Configurar ajustes*, cole o token e marque **Ligar ao Tenebrisona**.
+
+Já tinha uma versão anterior? Grave de novo por cima e reinicie o Foundry: a 1.1 usa o socket do módulo, que o servidor só abre ao iniciar.
 
 O token fica só no seu navegador. Só envia o Guardião ativo do Foundry (`game.users.activeGM`), e o navegador dele precisa estar no mesmo computador do Tenebrisona.
 
@@ -28,6 +30,15 @@ A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
 - **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Vão também a Sanidade, a perícia Cthulhu Mythos e o nome do jogador, para o botão **Importar elenco do VTT** do modo Preparo. Ninguém é criado sem esse clique.
 
 Cada um tem um ajuste para desligar, menos o grupo.
+
+## Sons que só um jogador ouve
+
+Um surto com áudio privado e o botão **Sussurrar** do Tenebrisona tocam no navegador de quem é dono do personagem (permissão *Dono* no ator), e nunca no dos Guardiões. Se o investigador tiver um celular conectado nos Fones da Mesa, o som vai para o celular.
+
+- Cada jogador precisa clicar uma vez na página do Foundry depois de abri-la: antes disso, o navegador não toca nada, e o Tenebrisona não o conta como ouvinte.
+- O volume fica em *Configurar ajustes*, em **Volume dos sussurros**. Peça fones de ouvido.
+- Se ninguém ouvir um surto privado, ele toca na mesa. Um sussurro manual não toca na mesa.
+- Arquivos de até 8 MB.
 
 ## Macros
 
@@ -92,4 +103,5 @@ Qualquer jogador que escreva isso no chat dispara o evento, e o token fica legí
 
 - O módulo não rodou dentro de um Foundry de verdade. A leitura da ficha e da carta de rolagem vem do código do sistema CoC7 9.2; nas versões 7.24 a ficha guarda a Sanidade no mesmo lugar.
 - As cartas combinadas, opostas e as do CoC7 7 também vêm do código do sistema (7.20, 7.24 e 9.2), sem um mundo de verdade. Se uma falhar, use `startPush` e `endPush`.
+- Os sons privados foram testados com o módulo de verdade em três navegadores, mas numa mesa simulada, sem o servidor do Foundry. Do Foundry 13 em diante, cada som vai só para o destinatário. No 11 e no 12, se o servidor ignorar a lista de destinatários, o pacote chega aos outros jogadores sem título, e eles não o ouvem.
 - A permissão do Chrome e o bloqueio do Safari vêm da documentação, e não de um teste.

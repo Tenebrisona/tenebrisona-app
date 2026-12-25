@@ -328,6 +328,28 @@ describe('with a phone', () => {
     expectNothingLeft()
   })
 
+  it('goes to a player of the virtual tabletop without a room, and to the table when they leave', async () => {
+    const online = { investigatorId: 1, isPlaying: false, routingMode: 'private' as const }
+    const { useWhisperStore, isWhisperPlaying, listenerOf, stopEveryWhisper } = whispers
+    useWhisperStore.setState({ status: { ...WHISPER_OFF, online: [online] } })
+    bouts.start(1, 'phobia')
+    await settle()
+    expect(sent).toHaveLength(1)
+    expect(heard()).toBe(0)
+    useWhisperStore.setState({ status: { ...WHISPER_OFF, online: [{ ...online, isPlaying: true }] } })
+    expect(heard()).toBe(0)
+    expect(isWhisperPlaying(useWhisperStore.getState())).toBe(true)
+    stopEveryWhisper()
+    expect(stopped).toEqual([[1, undefined]])
+    useWhisperStore.setState({ status: WHISPER_OFF })
+    expect(heard()).toBeGreaterThan(0)
+
+    // A phone of the same investigator goes first
+    seat({ 1: { routingMode: 'both' } })
+    useWhisperStore.setState(({ status }) => ({ status: { ...status, online: [online] } }))
+    expect(listenerOf(useWhisperStore.getState(), 1)?.routingMode).toBe('both')
+  })
+
   it('plays in both places', async () => {
     seat({ 1: { routingMode: 'both' } })
     bouts.start(1, 'phobia')

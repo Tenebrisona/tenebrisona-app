@@ -59,7 +59,8 @@ export interface LanAddress {
   name: string
 }
 
-export interface WhisperServerStatus {
+/** The room on the local network. */
+export interface WhisperRoomStatus {
   state: 'off' | 'on' | 'failed'
   /** Null unless it failed. */
   failure: 'port_in_use' | 'no_network' | 'other' | null
@@ -72,6 +73,19 @@ export interface WhisperServerStatus {
   seats: WhisperSeatState[]
 }
 
-export const WHISPER_OFF: WhisperServerStatus = {
+/** An investigator whose player listens in the browser of the virtual tabletop. */
+export interface WhisperOnlineState {
+  investigatorId: number
+  isPlaying: boolean
+  routingMode: WhisperRouting
+}
+
+export interface WhisperServerStatus extends WhisperRoomStatus {
+  /** They do not need the room. A phone of the same investigator goes first. */
+  online: WhisperOnlineState[]
+}
+
+export const WHISPER_ROOM_OFF: WhisperRoomStatus = {
   state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: []
 }
+export const WHISPER_OFF: WhisperServerStatus = { ...WHISPER_ROOM_OFF, online: [] }

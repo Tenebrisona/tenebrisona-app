@@ -192,7 +192,7 @@ test('a file of the Liber goes by a ticket that works once', async () => {
   await app.click('Sussurrar para Harvey Walters')
   await shot('menu')
   await app.click('Grito do porão')
-  await app.waitForText('No fone: Grito do porão')
+  await app.waitForText('Tocando em particular: Grito do porão')
   await phoneIsHeard()
   assert.equal(await listenAtTable(), 0)
   const media = phone.requests.slice(before).filter((url) => url.includes('/whisper-media/'))

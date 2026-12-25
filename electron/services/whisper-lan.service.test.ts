@@ -9,7 +9,7 @@ import { setLocale } from '../../src/shared/i18n/index.js'
 import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
-import type { LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperServerStatus } from '../../src/shared/types/whisper.types.js'
+import type { LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRoomStatus } from '../../src/shared/types/whisper.types.js'
 import { createWhisperLan } from './whisper-lan.service.js'
 import type { WhisperLan } from './whisper-lan.service.js'
 import type { PhoneFile } from './whisper-protocol.js'
@@ -27,7 +27,7 @@ let sounds: Map<number | string, WhisperSound>
 let time: number
 const BEAT_MS = 100
 const losses: WhisperLoss[] = []
-const statuses: WhisperServerStatus[] = []
+const statuses: WhisperRoomStatus[] = []
 
 beforeEach(async () => {
   losses.length = 0
