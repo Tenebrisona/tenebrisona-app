@@ -65,6 +65,12 @@ describe('barriers and hazards', () => {
     expect(after(hunt, { type: 'obstacle_cleared', movesDistance: true }).distance).toBe(2)
   })
 
+  it('follow the choice of the Keeper, which the event may overrule', () => {
+    const moving: ChaseEvent = { type: 'obstacles_move_set', obstaclesMove: true }
+    expect(after(moving, start, { type: 'obstacle_failed' }).distance).toBe(2)
+    expect(after(moving, start, { type: 'obstacle_failed', movesDistance: false }).distance).toBe(3)
+  })
+
   it('tell two in a row apart, and mean nothing without a chase', () => {
     expect(after(start, { type: 'obstacle_failed' }, { type: 'obstacle_failed' }).happenings).toBe(2)
     expect(after({ type: 'obstacle_failed' })).toBe(NO_CHASE)
