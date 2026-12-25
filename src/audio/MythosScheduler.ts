@@ -9,6 +9,8 @@ import type { MythosLevel } from '../shared/types/audio.types'
 
 const CUT_SECONDS = 0.05
 const RISE_SECONDS = 2
+/** For a blow that breaks the vacuum. */
+const BREAK_SECONDS = 0.02
 
 const SLOTS = {
   bed: 'mythos.level1_bed',
@@ -103,8 +105,8 @@ class MythosSchedulerClass {
     return MythosSchedulerClass.instance
   }
 
-  /** Applies the state of the game. The rules are in state/mythos-rules.ts. */
-  apply({ level, isVacuum }: { level: MythosLevel; isVacuum: boolean }): void {
+  /** Applies the state of the game. The rules are in state/mythos-rules.ts. `isBroken`: something that must be heard ends the vacuum. */
+  apply({ level, isVacuum }: { level: MythosLevel; isVacuum: boolean }, isBroken = false): void {
     if (level === this.currentLevel && isVacuum === this.isVacuumActive) return
     this.currentLevel = level
     // The vacuum destroys the layers too: a muted one would come back with the sound, at the wrong level
@@ -112,7 +114,7 @@ class MythosSchedulerClass {
     else this.keepOnly(LAYERS[level])
     if (isVacuum === this.isVacuumActive) return
     if (isVacuum) this.triggerVacuum()
-    else this.releaseVacuum()
+    else this.releaseVacuum(isBroken ? BREAK_SECONDS : RISE_SECONDS)
   }
 
   /** Silences the layers and gives every bus back, whatever was happening. */
@@ -136,9 +138,9 @@ class MythosSchedulerClass {
     this.isVacuumActive = true
   }
 
-  private releaseVacuum(): void {
-    this.vacuum.to(1, 2)
-    rampTo(recordedVoice.gain, 1, 2)
+  private releaseVacuum(seconds = RISE_SECONDS): void {
+    this.vacuum.to(1, seconds)
+    rampTo(recordedVoice.gain, 1, RISE_SECONDS)
     this.hum?.stop(1)
     this.hum = null
     this.isVacuumActive = false
