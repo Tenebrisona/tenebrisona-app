@@ -26,6 +26,8 @@ import SceneStrip from './SceneStrip'
 import SoundIcon from './SoundIcon'
 import { useLoadout } from './useLoadout'
 import { useSceneError } from './scene-player'
+import { soundCover } from './button-cover'
+import CoverBackdrop from './CoverBackdrop'
 import DeckTabs from './DeckTabs'
 import type { DeckId } from './DeckTabs'
 import Notices from './Notices'
@@ -202,6 +204,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
           {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           <span className="loop-title">{asset.title}{noteOf(asset)}</span>
           {swatch(asset)}
+          <CoverBackdrop cover={soundCover(asset)} />
         </button>
         <VolumeSlider
           label={t('sounds.volumeOf', { title: asset.title })}
@@ -259,7 +262,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
               onChange={(e) => setSelected(e.target.value as TagFilter)}
             >
               {filters.map(({ value, label }) => (
-                <option key={value} value={value}>{label} ({filterByTag(oneShots, value).length})</option>
+                <option key={value} value={value}>{isLive && value === 'all' ? t('sounds.allTagsShort') : label} ({filterByTag(oneShots, value).length})</option>
               ))}
             </select>
           </div>
@@ -281,6 +284,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
                 {effectKey(i) && <kbd>{effectKey(i)}</kbd>}
                 <SoundIcon type={asset.type} />
               </span>
+              <CoverBackdrop cover={soundCover(asset)} />
             </button>
           ))}
         </section>

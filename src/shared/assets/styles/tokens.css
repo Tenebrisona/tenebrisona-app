@@ -80,6 +80,15 @@
   --aura-astral: #b3a9ee;
   --aura-dusk: #ea7a5c;
 
+  /* A capa atrás do texto de um botão: o tom da imagem, quanto dela aparece e o véu, mais fechado do lado do texto.
+     Juntos, mantêm 4.5:1 sobre uma imagem toda branca (e2e/button-covers.e2e.mjs) */
+  --cover-tone: saturate(0.75) brightness(0.7);
+  --cover-rest: 0.85;
+  --cover-on: 0.65;
+  --cover-veil: linear-gradient(to right, color-mix(in srgb, var(--color-leather) 82%, transparent) 35%, color-mix(in srgb, var(--color-ink) 62%, transparent));
+  --cover-veil-on: linear-gradient(to right, color-mix(in srgb, var(--surface-selected) 82%, transparent) 35%, color-mix(in srgb, var(--surface-selected) 62%, transparent));
+  --cover-text-shadow: 0 1px 2px rgba(4, 9, 10, 0.9);
+
   /* Letras */
   --font-title: 'AonCariCeltic', serif;
   --font-display: 'IM Fell English', Georgia, serif;

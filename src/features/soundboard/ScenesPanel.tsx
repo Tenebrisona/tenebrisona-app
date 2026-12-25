@@ -8,6 +8,8 @@ import { MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import type { Asset, ContinuousScene, Scene, SequentialScene } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
+import { sceneCover } from './button-cover'
+import CoverBackdrop from './CoverBackdrop'
 import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import SceneFormModal from './SceneFormModal'
@@ -143,6 +145,8 @@ type SceneCardProps = {
 
 function SceneCard({ scene, hotkey, index, count, onMove, onShow, onDuplicate, onEdit, onDelete }: SceneCardProps) {
   const { id, name, kind, notes } = scene
+  const assets = useAudioStore((s) => s.assets)
+  const playlists = usePlaylistsStore((s) => s.playlists)
   const running = useScenePlayer((s) => s.running)
   const isOn = useAtmosphere().scene?.id === id || running?.scene.id === id
   const isContinuous = kind === 'continuous'
@@ -152,6 +156,7 @@ function SceneCard({ scene, hotkey, index, count, onMove, onShow, onDuplicate, o
       <div className="deck-heading">
         <h3>{name}</h3>
         <MoveButtons name={name} index={index} count={count} onMove={onMove} />
+        <CoverBackdrop cover={sceneCover(scene, assets, playlists)} />
       </div>
       <p className="deck-facts">
         <span className="badge">{isContinuous ? <PiWavesBold aria-hidden="true" /> : <PiListNumbersBold aria-hidden="true" />}{t(`scenes.badge_${kind}`)}</span>
