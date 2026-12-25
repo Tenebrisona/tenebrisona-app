@@ -49,6 +49,11 @@
   transform: scale(calc(0.55 + 0.45 * var(--item-in))) rotate(calc((1 - var(--item-in)) * -70deg));
 }
 
+/* No menu, o selo se mexe com o braço a cada quadro (console-tentacle.tsx): numa camada dele, isso não o pinta de novo */
+.is-main .seal {
+  will-change: transform;
+}
+
 /* Um cursor parado sobre a tela que acabou de chegar ([data-still]) não aponta nada: vale em todo :hover daqui.
    Com um selo desperto, os irmãos recuam. Escurecem, e não clareiam: transparentes, mostrariam o que há atrás. O texto continua inteiro */
 .is-main:has(.console-item:is(:hover:not(:where([data-still] *)), :focus-visible)) .console-item:not(:hover:not(:where([data-still] *)), :focus-visible) .seal {
@@ -171,7 +176,7 @@
   left: calc(50% - 50vw);
   z-index: 1;
   width: 100vw;
-  height: calc(var(--main-seal) * 2 + var(--lift));
+  height: calc(var(--main-seal) * 2.2 + var(--lift));
   pointer-events: none;
 }
 

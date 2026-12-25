@@ -1,4 +1,5 @@
 import { Geometry, Mesh, Program, Renderer, Texture } from 'ogl'
+import { SOFTWARE_GPU, gpuNameOf } from '../abyss/draw-quality'
 import { NOISE_SIZE, createNoiseTile } from '../abyss/noise-tile'
 import type { Palette } from '../abyss/scene'
 import { SPINE_POINTS } from './tentacle'
@@ -60,6 +61,8 @@ uniform vec3 uGlow;
 uniform vec3 uRim;
 uniform vec3 uLamp;
 uniform vec2 uSpark;
+uniform vec2 uWave;
+uniform float uTime;
 
 varying vec2 vPlace;
 varying vec2 vDirection;
@@ -116,8 +119,10 @@ void main() {
   vec2 slope = vec2(0.0);
   for (int row = 0; row < 2; row++) {
     float middle = belly + (row == 0 ? -0.38 : 0.4);
-    vec2 from = vec2(fract(vShape.w + (row == 0 ? 0.0 : 0.5)) - 0.5, (turn - middle) / 1.02) * spacing;
-    float radius = 0.42 * width;
+    float place = vShape.w + (row == 0 ? 0.0 : 0.5);
+    vec2 from = vec2(fract(place) - 0.5, (turn - middle) / 1.02) * spacing;
+    // Each one opens and closes at its own time
+    float radius = (0.4 + 0.055 * sin(uTime * 1.9 + floor(place) * 2.4 + float(row) * 1.7)) * width;
     float d = length(from) / radius;
     if (d > 1.7) continue;
     float height = cup(d);
@@ -142,7 +147,9 @@ void main() {
   float facing = max(normal.z, 0.0);
 
   // Dark on the back, blotched, and pale on the belly
-  float blotch = smoothstep(0.36, 0.7, texture2D(uNoise, skin * vec2(0.05, 0.075) + 0.11).a * 0.65 + texture2D(uNoise, skin * 0.23).r * 0.35);
+  // Its color is never still: dark clouds run along it, as on an octopus
+  float cloud = 0.2 * sin(vShape.z / uUnit * 1.7 + uTime * 1.5) + 0.1 * sin(vShape.z / uUnit * 3.9 - uTime * 0.9 + turn * 2.0);
+  float blotch = smoothstep(0.36, 0.7, cloud + texture2D(uNoise, skin * vec2(0.05, 0.075) + 0.11).a * 0.65 + texture2D(uNoise, skin * 0.23).r * 0.35);
   float under = smoothstep(belly - 0.95, belly - 0.35, turn);
   vec3 tint = uGlow * 0.55 + vec3(0.2, 0.23, 0.22);
   vec3 color = mix(vec3(0.042, 0.06, 0.061), vec3(0.07, 0.095, 0.09), blotch) * (0.45 + tint);
@@ -178,7 +185,10 @@ void main() {
   float halo = exp(-dot(cell, cell) * 26.0) * seen;
   float gap = (vShape.z - uSpark.x) / (uUnit * 1.15);
   float spark = exp(-gap * gap) * uSpark.y;
-  seenColor += aura * (spot * (0.05 + 0.3 * uPulse + 1.7 * spark + 0.75 * near) + halo * (0.5 * spark + 0.16 * near) + spark * 0.1);
+  gap = (vShape.z - uWave.x) / (uUnit * 0.9);
+  spark = max(spark, 0.55 * exp(-gap * gap) * uWave.y);
+  float twinkle = 0.5 + 0.5 * sin(uTime * 2.3 + floor(vShape.w * 0.5) * 1.9);
+  seenColor += aura * (spot * (0.05 + 0.22 * twinkle * twinkle + 0.3 * uPulse + 1.7 * spark + 0.75 * near) + halo * (0.5 * spark + 0.16 * near) + spark * 0.1);
 
   // Darker where it turns away below
   seenColor *= mix(1.0, 0.42, smoothstep(0.35, 1.0, dot(across, vec2(0.0, 1.0)) * v) * (1.0 - near));
@@ -196,6 +206,8 @@ export function createTentacleRenderer(): TentacleRenderer {
   const renderer = new Renderer({ depth: false, alpha: true, premultipliedAlpha: true, antialias: false })
   const { gl } = renderer
   const canvas = gl.canvas as HTMLCanvasElement
+  // Without a video card every pixel costs time in the change of screens: it is drawn smaller and enlarged
+  const quality = SOFTWARE_GPU.test(gpuNameOf(gl)) ? 0.6 : 1
   const noise = new Texture(gl, {
     image: createNoiseTile(),
     width: NOISE_SIZE,
@@ -228,7 +240,9 @@ export function createTentacleRenderer(): TentacleRenderer {
     uGlow: { value: [0, 0, 0] },
     uRim: { value: [0, 0, 0] },
     uLamp: { value: [0, 0, 0] },
-    uSpark: { value: [0, 0] }
+    uSpark: { value: [0, 0] },
+    uWave: { value: [0, 0] },
+    uTime: { value: 0 }
   }
   const program = new Program(gl, { vertex: vertexShader, fragment: fragmentShader, uniforms, transparent: true, depthTest: false, depthWrite: false, cullFace: false })
   program.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
@@ -241,7 +255,7 @@ export function createTentacleRenderer(): TentacleRenderer {
   return {
     canvas,
     resize(width, height) {
-      const dpr = Math.min(window.devicePixelRatio, 2)
+      const dpr = Math.min(window.devicePixelRatio, 2) * quality
       // A new size clears the canvas and takes new memory, and most calls bring the same one
       if (renderer.dpr === dpr && renderer.width === width && renderer.height === height) return
       renderer.dpr = dpr
@@ -249,7 +263,7 @@ export function createTentacleRenderer(): TentacleRenderer {
       uniforms.uSize.value = [Math.max(1, width), Math.max(1, height)]
       uniforms.uPixel.value = 1 / renderer.dpr
     },
-    draw({ spine, unit, lamp, spark }, { palette, eclipse, corona, pulse, holes }) {
+    draw({ spine, unit, lamp, spark, wave, phase }, { palette, eclipse, corona, pulse, holes }) {
       for (let i = 0; i < SPINE_POINTS; i++) {
         for (const end of [0, 1]) {
           const side = (end ? 1 : -1) * REACH
@@ -271,6 +285,8 @@ export function createTentacleRenderer(): TentacleRenderer {
       setRgb(uniforms.uRim.value, palette.rim)
       uniforms.uLamp.value = [lamp.x, lamp.y, lamp.power]
       uniforms.uSpark.value = [spark.s, spark.power]
+      uniforms.uWave.value = [wave.s, wave.power]
+      uniforms.uTime.value = phase
       uniforms.uShadow.value = 1
       uniforms.uShift.value = [0, unit * 0.09]
       renderer.autoClear = true
@@ -333,8 +349,9 @@ export function createSimpleTentacleRenderer(): TentacleRenderer {
         light.addColorStop(1, css(palette.glow, 1, 0))
         layer(0.98, 0, light)
       }
+      // From the tip, where the count of the suckers starts
       let next = 0
-      for (let i = 0; i < SPINE_POINTS; i++) {
+      for (let i = SPINE_POINTS - 1; i >= 0; i--) {
         if (spine.beat[i] < next || spine.w[i] < 3) continue
         next = spine.beat[i] + 1
         const [x, y] = [spine.x[i] - spine.dy[i] * spine.w[i] * 0.55, spine.y[i] + spine.dx[i] * spine.w[i] * 0.55]

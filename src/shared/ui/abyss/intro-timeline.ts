@@ -34,8 +34,6 @@ export interface IntroPose {
   title: number
   /** Position of the single highlight that crosses the title. */
   gleam: number
-  /** How much of the arm that holds the seals has come in. */
-  reach: number
   dock: number
   dockItems: [number, number, number, number]
 }
@@ -62,7 +60,6 @@ export function introPose(t: number): IntroPose {
     shock: easeOut(span(t, ECLIPSE_AT, 7.4)),
     title: ramp(t, 5.7, 7.5),
     gleam: ramp(t, 7.1, INTRO_SECONDS),
-    reach: ramp(t, 6.7, 8.75),
     dock: easeOut(span(t, 7.3, 7.9)),
     dockItems: [0, 1, 2, 3].map((i) => easeOut(span(t, 7.4 + i * 0.17, 8.3 + i * 0.17))) as IntroPose['dockItems']
   }
