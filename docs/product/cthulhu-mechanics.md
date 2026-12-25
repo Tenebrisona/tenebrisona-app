@@ -69,6 +69,21 @@
 * **Interação Contínua (Segure para a Tensão):** Pressione e segure o botão enquanto o jogador balança os dados nas mãos. A música abaixa e um batimento cardíaco com respiração ofegante começa a subir de volume e velocidade continuamente.
 * **A Resolução da Rolagem:** Ao soltar o botão para cima (Sucesso), os batimentos dissipam em um acorde de alívio suave. Soltar para baixo (Falha) silencia a sala e dispara um *jumpscare* violento ou um sino fúnebre.
 
+## 2.6. Maestro de Perseguição (Chase Mode) (Dentro da Investigação)
+
+*O som de quem corre com algo atrás.*
+
+**Visão Geral** As perseguições do capítulo 7 do Livro do Guardião viram uma trilha que reage à distância. O Guardião só diz o que aconteceu na mesa; o app acelera, aproxima e encerra.
+
+**Ferramentas do Guardião (Funcionalidades)**
+
+* **Distância na rota (1 a 5):** de 5 (Distante) a 1 (Na nuca). Quanto menor, mais rápido o pulso (de 108 a 172 BPM), mais aberto o som do perseguidor e mais perto ele gira em volta da mesa.
+* **Papéis:** na Fuga, os investigadores correm; na Caçada, perseguem. Um tropeço sempre prejudica os investigadores: encurta a distância na Fuga e aumenta na Caçada, se a opção "Tropeço e barreira também mudam a distância" estiver ligada.
+* **Terrenos:** A pé, Veículo 1920, Subterrâneo e Cósmico, cada um com o seu pulso, o seu perseguidor e os seus golpes.
+* **Barreiras e perigos:** "Tropeço / Perigo" baixa o ambiente por 220 ms e bate; "Superou Barreira" dá um impulso sem cortar a música.
+* **Música:** manter a da cena, tocar uma playlist ou uma faixa, escolhida no Preparo e guardada na investigação.
+* **Desfechos:** "Escaparam" devolve em 3 s a música e o nível do Mito de antes. "Capturados" corta em 40 ms, golpeia e leva ao nível 3. Cancelar e "Parar tudo" encerram em 0,4 s, sem golpe.
+
 ## Regras de referência (7ª edição)
 
 Resumo conferido no Livro do Guardião, p. 155 a 157. Vale mais que o texto acima quando os dois divergirem.
