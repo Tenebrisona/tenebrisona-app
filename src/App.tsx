@@ -24,7 +24,9 @@ import type { DatabaseFailure } from './shared/types/ipc.ts';
 import Settings from './features/settings/index.tsx';
 import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
-import { AssetPlayer } from './audio/AssetPlayer.ts';
+import { stopEverything } from './features/session/stop-everything.ts';
+import { followVtt } from './state/vtt.store.ts';
+import { followWhispers } from './state/whisper.store.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
@@ -191,6 +193,9 @@ function App() {
     return useVoiceDuckingStore.subscribe(VoiceDucking.apply);
   }, []);
 
+  useEffect(followVtt, []);
+  useEffect(followWhispers, []);
+
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
     const results = await Promise.all([
@@ -350,8 +355,7 @@ function App() {
           className="stop-all is-dusk"
           icon={<GiPlainSquare />}
           onClick={() => {
-            AssetPlayer.stopAll();
-            useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
+            stopEverything();
             focusView();
           }}
         >

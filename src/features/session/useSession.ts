@@ -4,8 +4,12 @@ import type { SessionSoundState } from '../../audio/SessionAudio'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { activeBouts, hasGroupScar, silentBouts, undecidedMinds } from '../../state/group-sanity'
+import { createVttLink, publishSession } from '../../state/vtt-link'
+import { useVttStore } from '../../state/vtt.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import { groupEvents, tensionEvents } from './recorder'
+import { playScene } from '../soundboard/scene-player'
+import { stopEverything } from './stop-everything'
 import { closeInterrupted } from './session-mode'
 import type { RecordedEvent } from './recorder'
 
@@ -42,7 +46,13 @@ export function useSession(investigationId: number): void {
       useMythosStore.subscribe((state, previous) => {
         SessionAudio.apply(soundState())
         record(tensionEvents(previous, state))
-      })
+      }),
+      window.api.onVttEvent(createVttLink({
+        playScene,
+        stopAll: stopEverything,
+        followsCombat: () => useVttStore.getState().autoCombatMythos
+      })),
+      publishSession(window.api.publishVttState)
     ]
     return () => {
       unsubscribe.forEach((stop) => stop())
