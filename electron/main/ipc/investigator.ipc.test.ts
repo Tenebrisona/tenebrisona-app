@@ -40,7 +40,7 @@ afterEach(() => {
 describe('investigator channels', () => {
   it('keeps the changes after the app is opened again, until the investigator is deleted', () => {
     const { id } = create()
-    expect(list()).toEqual([{ id, investigation_id: 1, sanity: 80, ...data() }])
+    expect(list()).toEqual([{ id, investigation_id: 1, sanity: 80, external_id: null, ...data() }])
 
     invoke('investigator:update', id, data({ mind: mind({ sanity: 70, dayLoss: 10 }) }))
     closeDb()
@@ -51,6 +51,18 @@ describe('investigator channels', () => {
     expect(list()).toEqual([])
     expect(() => invoke('investigator:update', id, data())).toThrow(`investigator ${id} not found`)
     expect(() => invoke('investigator:delete', id)).toThrow('not found')
+  })
+
+  it('keeps the actor of the virtual tabletop until it is told another one', () => {
+    const { id } = invoke('investigator:create', { investigation_id: 1, ...data({ external_id: 'actor-1' }) }) as Investigator
+    invoke('investigator:update', id, data({ character_name: 'Other name' }))
+    closeDb()
+    expect(list()).toMatchObject([{ character_name: 'Other name', external_id: 'actor-1' }])
+    invoke('investigator:update', id, data({ external_id: null }))
+    expect(list()).toMatchObject([{ external_id: null }])
+    for (const external_id of ['', 'x'.repeat(101), 7] as string[]) {
+      expect(() => invoke('investigator:update', id, data({ external_id }))).toThrow('external_id')
+    }
   })
 
   it.each<Mind['phase']>([

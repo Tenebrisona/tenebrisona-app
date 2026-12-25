@@ -30,7 +30,8 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   session_end: 'session',
   session_pause: 'session',
   session_resume: 'session',
-  sanity_undone: 'sanity'
+  sanity_undone: 'sanity',
+  whisper_sent: 'madness'
 }
 
 const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
@@ -126,6 +127,10 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return typeof from === 'number' && typeof to === 'number'
         ? t('timeline.changeUndoneFromTo', { name, from, to })
         : t('timeline.changeUndone', { name })
+    case 'whisper_sent':
+      return typeof payload.title === 'string' && payload.title !== ''
+        ? t('timeline.whisperSound', { name, title: payload.title })
+        : t('timeline.whisper', { name })
   }
 }
 

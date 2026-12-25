@@ -41,6 +41,8 @@ export const timeline = {
   paused: 'Session paused',
   resumed: 'Session resumed',
   changeUndone: 'Sanity change of {name} undone',
+  whisper: '{name} heard a private whisper',
+  whisperSound: '{name} heard in private: {title}',
   changeUndoneFromTo: 'Sanity change of {name} undone ({from} → {to})',
   undoneChange: '{text}, undone',
   undoneBout: '{text}, undone',
