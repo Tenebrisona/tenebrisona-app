@@ -257,7 +257,11 @@ export const SESSION_EVENT_TYPES = [
   'session_pause',
   'session_resume',
   'sanity_undone',
-  'whisper_sent'
+  'whisper_sent',
+  'chase_started',
+  'chase_obstacle',
+  'chase_escaped',
+  'chase_caught'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]
