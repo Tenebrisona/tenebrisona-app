@@ -47,6 +47,7 @@ const api: TenebrisonaAPI = {
   getUsedAssetIds: () => ipcRenderer.invoke('asset:getUsedIds'),
   batchUpdateAssets: (ids, patch) => ipcRenderer.invoke('asset:batchUpdate', ids, patch),
   batchDeleteAssets: (ids) => ipcRenderer.invoke('asset:batchDelete', ids),
+  saveSeekIndex: (id, index) => ipcRenderer.invoke('asset:saveSeekIndex', id, index),
   checkAssetFiles: () => ipcRenderer.invoke('asset:checkFiles'),
   relinkAsset: (id) => ipcRenderer.invoke('asset:relink', id),
   relinkAssetFolder: () => ipcRenderer.invoke('asset:relinkFolder'),

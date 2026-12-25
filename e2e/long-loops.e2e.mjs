@@ -1,6 +1,7 @@
 /** Loops of files too long to be decoded: their joints, sample by sample, and where in the file a cut starts. */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
+import { readdirSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { LOUD, QUIET, writeVbrMp3 } from './audio-files.mjs'
@@ -133,6 +134,43 @@ test('the session starts the cut of a long MP3 where the editor does', async (t)
     }
   }
   assert.deepEqual(bad, [])
+})
+
+test('a long MP3 with a cut starts at once from the second time on, and is read again when it changes', async (t) => {
+  // Three hours: the first time, all of it has to be read
+  const path = join(dir, 'three-hours.mp3')
+  writeVbrMp3(path, { seconds: 3 * 3600 })
+  const open = (times) => app.evaluate(async (times) => {
+    const { FileScan } = await import('/src/audio/peaks/FileScan.ts')
+    const { id } = await window.importTest('three-hours.mp3')
+    const openings = []
+    for (let i = 0; i < times; i++) {
+      const scan = new FileScan()
+      let reports = 0
+      // Without a file, only to have the worker loaded: what is measured is the file
+      await scan.open(999_999).catch(() => {})
+      const askedAt = performance.now()
+      await scan.open(id, () => reports++)
+      openings.push({ ms: performance.now() - askedAt, wasRead: reports > 0 })
+      scan.close()
+      // The table is saved after the answer
+      await new Promise((resolve) => setTimeout(resolve, 150))
+    }
+    return openings
+  }, times)
+  const [first] = await open(1)
+  const again = await open(11)
+  const median = again.map(({ ms }) => ms).sort((a, b) => a - b)[5]
+  t.diagnostic(`the first opening took ${first.ms.toFixed(0)} ms, and the next ones ${median.toFixed(1)} ms`)
+  assert.ok(first.wasRead)
+  assert.ok(again.every(({ wasRead }) => !wasRead))
+  assert.ok(median < 20, `the next openings take less than 20 ms, and not ${median.toFixed(1)}`)
+
+  const folder = join(dir, 'data', 'seek-indexes')
+  const table = Math.max(...readdirSync(folder).map((name) => statSync(join(folder, name)).size))
+  assert.ok(table <= 33 * 1024, `the table has ${table} bytes`)
+  utimesSync(path, new Date(), new Date(Date.now() + 5000))
+  assert.ok((await open(1))[0].wasRead, 'another date is another file')
 })
 
 /**

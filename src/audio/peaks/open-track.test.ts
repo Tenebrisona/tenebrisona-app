@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { LOUD, QUIET, writeFlac, writeOggOpus, writeUnsizedWav, writeVbrMp3 } from '../../../e2e/audio-files.mjs'
+import { decodeSeekIndex, encodeSeekIndex } from '../../shared/seek-index'
 import { decodeTrack } from './decode'
 import { openTrack } from './open-track'
 import { PeakBuckets } from './peak-buckets'
@@ -94,6 +95,45 @@ it('gives a stretch of an MP3 that is a file by itself', async () => {
   expect(time + part.duration).toBeLessThan(62)
   const last = await track.stretch!(90, 120)
   expect(last.time + (await openTrack(source(last.data))).duration).toBeCloseTo(track.duration, 6)
+})
+
+describe('a long MP3 that was already read once', () => {
+  const HOURS = 3 * 3600
+  const stamp = (bytes: Uint8Array) => ({ fileSize: bytes.length, mtimeMs: 1 })
+  /** What the disk keeps between two sessions. */
+  const kept = (bytes: Uint8Array, track: Track) => decodeSeekIndex(encodeSeekIndex(stamp(bytes), track.seekIndex!)!)!.index
+
+  it('opens in less than 20 ms, reads little, and gives the same frames at the same times', async () => {
+    const bytes = made('long.mp3', (path) => writeVbrMp3(path, { seconds: HOURS }))
+    const first = await openTrack(source(bytes))
+    const index = kept(bytes, first)
+    let read = 0
+    const counted: ByteSource = { size: bytes.length, read: async (start, end) => (read += end - start, bytes.subarray(start, end)) }
+
+    const startedAt = performance.now()
+    const track = await openTrack(counted, undefined, index)
+    const [time] = await times(track, 9000, 1)
+    expect(performance.now() - startedAt).toBeLessThan(20)
+    expect(read).toBeLessThan(1024 * 1024)
+    expect(time).toBeLessThanOrEqual(9000 - 0.3)
+    expect(track.duration).toBe(first.duration)
+
+    /** The frame that sounds at a moment, whatever the point where the reading began. */
+    const frameAt = async (opened: Track, moment: number) => {
+      for await (const { data, time } of opened.packets(moment)) if (time + 1152 / 44_100 > moment) return { data, time }
+    }
+    for (const moment of [0, 1, 599.9, 9000, HOURS - 1]) {
+      const [a, b] = [await frameAt(first, moment), await frameAt(track, moment)]
+      expect(b!.data).toEqual(a!.data)
+      expect(Math.abs(b!.time - a!.time) * 44_100).toBeLessThan(0.001)
+    }
+  }, 30_000)
+
+  it('is read again when the table does not say how to decode it', async () => {
+    const bytes = made('short.mp3', (path) => writeVbrMp3(path, { seconds: 20 }))
+    const index = { duration: 5, sampleRate: 44_100, startTime: 0, frameHeader: [0, 0, 0, 0, 0, 0, 0], points: [{ offset: 5, samples: 0 }] }
+    expect((await openTrack(source(bytes), undefined, index)).duration).toBeCloseTo(20, 1)
+  })
 })
 
 describe('WAV whose header does not say its size', () => {

@@ -37,6 +37,7 @@ import Station from './Station'
 import { TABS } from './tabs'
 import type { TabId } from './tabs'
 import { useFailedLoop } from './useFailedLoop'
+import { useSeekWarmup } from './useSeekWarmup'
 import { useSession } from './useSession'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -71,6 +72,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useEffect(() => cancelScene, [investigation.id])
   useEffect(() => () => useDuckingSaveStore.setState({ hasFailed: false }), [])
   useSession(investigation.id)
+  useSeekWarmup()
   const shortcuts = useShortcutsStore((s) => s.mode)
   useEffect(() => void useShortcutsStore.getState().load(), [])
   useHotkeys(MYTHOS_HOTKEYS, shortcuts)
