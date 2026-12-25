@@ -180,6 +180,10 @@ test('the constellation joins the seals, lights up at the one that is pointed, a
   assert.deepEqual([calm.lights, calm.stars], [[0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]])
   assert.equal(calm.misses.length, 8)
   assert.ok(Math.max(...calm.misses) < 1.5, JSON.stringify(calm.misses))
+  // The stars float, and the lines go with them
+  const shape = () => app.evaluate(() => [document.querySelector('.constellation-star').style.translate, document.querySelector('.constellation-line').getAttribute('d')])
+  const [star, line] = await shape()
+  await waitFor(async () => { const [nextStar, nextLine] = await shape(); return nextStar !== star && nextLine !== line }, 'the constellation to move')
   await moveTo({ x, y })
   const lit = await sky()
   assert.deepEqual([lit.lights, lit.stars], [[0, 1, 0, 0], [0, 0, 1, 1, 0, 0, 0]])
@@ -187,7 +191,8 @@ test('the constellation joins the seals, lights up at the one that is pointed, a
   await isInMenu(false)
   await clickOn('.back-to-menu')
   await isInMenu(true)
-  assert.deepEqual(await sky(), calm)
+  const back = await sky()
+  assert.deepEqual([back.lights, back.stars], [calm.lights, calm.stars])
 })
 
 test('a change in the middle of the way goes on from where it is', async () => {

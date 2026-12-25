@@ -68,8 +68,8 @@ const placeOf = (stars: Point[], end: End): Point => ('star' in end ? stars[end.
 
 export function skyAt(time: number): Sky {
   const stars = STARS.map(({ x, y }, i) => ({
-    x: x + DRIFT.x * Math.sin(time * 0.43 + i * 2.1),
-    y: y + DRIFT.y * Math.sin(time * 0.61 + i * 1.37)
+    x: x + DRIFT.x * Math.sin(time * 0.6 + i * 2.1),
+    y: y + DRIFT.y * Math.sin(time * 0.85 + i * 1.37)
   }))
   const ends = LINES.map(({ from, to }) => {
     const [a, b] = [placeOf(stars, from), placeOf(stars, to)]
