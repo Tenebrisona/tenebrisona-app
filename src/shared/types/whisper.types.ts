@@ -22,6 +22,8 @@ export type WhisperCue =
 export interface WhisperReceipt {
   /** To stop it, and to know when it is lost. Null when nobody confirmed. */
   cueId: string | null
+  /** The Keeper stopped it before anybody confirmed. Nobody else plays it then. */
+  wasStopped?: true
 }
 
 export interface WhisperLoss {

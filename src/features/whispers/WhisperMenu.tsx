@@ -39,8 +39,9 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
     if (isSending.current || !isConnected) return
     isSending.current = true
     setSent({ state: 'sending', title })
-    const cueId = await sendWhisper(id, cue)
+    const { cueId, wasStopped } = await sendWhisper(id, cue)
     isSending.current = false
+    if (wasStopped) return setSent(null)
     if (cueId === null) return setSent({ state: 'silent', title })
     useSessionLogStore.getState().addEntry(investigationId, 'whisper_sent', { investigatorId: id, name, title })
     setSent({ state: 'sent', title, cueId })

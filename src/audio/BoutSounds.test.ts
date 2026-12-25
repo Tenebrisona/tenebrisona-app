@@ -8,7 +8,7 @@ import { defaultBoutEffect } from '../shared/psychological'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 import { WHISPER_OFF } from '../shared/types/whisper.types'
-import type { WhisperCue } from '../shared/types/whisper.types'
+import type { WhisperCue, WhisperReceipt } from '../shared/types/whisper.types'
 
 let audio: LoadedAudio
 let pools: FakePools
@@ -262,7 +262,7 @@ describe('with a phone', () => {
   let sent: { investigatorId: number; cue: WhisperCue }[]
   let stopped: [number, string | undefined][]
   /** What the phone answers. By default it confirms with a new id. */
-  let answer: () => Promise<{ cueId: string | null }>
+  let answer: () => Promise<WhisperReceipt>
   let lose: (loss: { investigatorId: number; cueId: string }) => void
   let unfollow: () => void
 
@@ -388,6 +388,13 @@ describe('with a phone', () => {
       expect(durations()).toEqual([])
       await settle()
       expect(durations()).toEqual([7])
+    })
+
+    it('but not when the Keeper stops it before the phone answers', async () => {
+      answer = async () => ({ cueId: null, wasStopped: true })
+      bouts.start(1, 'faint')
+      await settle()
+      expect(durations()).toEqual([])
     })
 
     it('when it is lost in the middle, and only once', async () => {

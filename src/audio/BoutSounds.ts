@@ -224,10 +224,14 @@ class BoutSoundsClass {
   private async whisper(investigatorId: number, sting: DrawnSting, cue: WhisperCue, seconds: number, isPrivate: boolean): Promise<void> {
     const whisper: Whisper = { investigatorId, sting, seconds, isPrivate, cueId: null }
     this.whispers.set(investigatorId, whisper)
-    const cueId = await sendWhisper(investigatorId, cue)
+    const { cueId, wasStopped } = await sendWhisper(investigatorId, cue)
     if (this.whispers.get(investigatorId) !== whisper) {
       // Stopped, or taken by the table, while the phone was answering
       if (cueId !== null) stopWhisper(investigatorId, cueId)
+      return
+    }
+    if (wasStopped) {
+      this.forget(whisper)
       return
     }
     if (cueId === null || cueId === whisper.lostCueId) {
