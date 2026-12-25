@@ -315,7 +315,10 @@ const MIGRATIONS: string[] = [
     position INTEGER NOT NULL DEFAULT 0,
     UNIQUE(scene_id, asset_id)
   );
-  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`
+  CREATE INDEX scene_stings_by_asset ON scene_stings (asset_id)`,
+
+  // How long two tracks of a playlist overlap. 0 is a dry cut.
+  `ALTER TABLE playlists ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 3000 CHECK(crossfade_ms BETWEEN 0 AND 10000)`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

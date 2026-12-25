@@ -143,9 +143,13 @@ export interface Playlist {
   /** 0 for one that only serves the scenes. */
   show_in_live: 0 | 1
   position: number
+  /** About how long two tracks overlap, before it is fitted to whole bars. 0 is a dry cut. */
+  crossfade_ms: number
   /** In order of play. */
   items: PlaylistItem[]
 }
+
+export const PLAYLIST_CROSSFADE_MS = { min: 0, max: 10_000, step: 500, default: 3000 } as const
 
 export interface PlaylistItem {
   id: number

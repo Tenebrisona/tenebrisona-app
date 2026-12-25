@@ -80,3 +80,19 @@ it('takes a sound removed from the library out of the playlists, and keeps the r
   expect(items()).toMatchObject([{ asset_id: 2 }])
   expect(list()).toHaveLength(1)
 })
+
+it('keeps the transition between tracks from 0 to 10 s, and copies it', () => {
+  const change = (id: number, data: object) => invoke('playlist:update', id, { name: 'Porão', mode: 'loop', ...data })
+  const { id, crossfade_ms } = create()
+  expect(crossfade_ms).toBe(3000)
+  for (const wrong of [-1, 10_001, 1500.5, '3000', null, NaN]) {
+    expect(() => change(id, { crossfade_ms: wrong })).toThrow('crossfade_ms')
+    expect(() => create({ crossfade_ms: wrong })).toThrow('crossfade_ms')
+  }
+  change(id, { crossfade_ms: 0 })
+  // Left out, it stays
+  change(id, { name: 'Sótão' })
+  expect(list()).toMatchObject([{ name: 'Sótão', crossfade_ms: 0 }])
+  expect(invoke('playlist:duplicate', id)).toMatchObject({ crossfade_ms: 0 })
+  expect(create({ crossfade_ms: 10_000 }).crossfade_ms).toBe(10_000)
+})
