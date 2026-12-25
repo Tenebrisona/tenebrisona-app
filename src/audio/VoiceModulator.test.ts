@@ -24,22 +24,26 @@ let audio: LoadedAudio
 let voice: typeof import('./VoiceModulator').VoiceModulator
 /** One for each time the microphone was opened. */
 let tracks: FakeTrack[]
+/** What was asked to the system each time. */
+let asked: MediaTrackConstraints[]
 /** Settles the last request for the microphone. */
-let answer: { allow: () => void; deny: () => void }
+let answer: { allow: () => void; deny: (name?: string) => void }
 
 beforeEach(async () => {
   audio = await loadAudio()
   voice = (await import('./VoiceModulator')).VoiceModulator
   tracks = []
-  const getUserMedia = () =>
+  asked = []
+  const getUserMedia = ({ audio }: { audio: MediaTrackConstraints }) =>
     new Promise((resolve, reject) => {
+      asked.push(audio)
       answer = {
         allow: () => {
           const track = new FakeTrack()
           tracks.push(track)
           resolve({ getTracks: () => [track] })
         },
-        deny: () => reject(new DOMException('Permission denied', 'NotAllowedError'))
+        deny: (name = 'NotAllowedError') => reject(new DOMException('No microphone', name))
       }
     })
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
@@ -61,6 +65,7 @@ async function open(): Promise<void> {
 function expectClosed(): void {
   audio.advance(0.1)
   expect(live()).toBe(0)
+  expect(audio.playingOn('liveVoiceInput')).toEqual([])
   expect(audio.playingOn('voiceBus')).toEqual([])
 }
 
@@ -78,7 +83,7 @@ it('opens the microphone once, however many times it is asked', async () => {
 
 it('releases the microphone and every source when it stops', async () => {
   await open()
-  expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
+  expect(audio.playingOn('liveVoiceInput').length).toBeGreaterThan(0)
   voice.stop()
   expect(mic()).toBe('off')
   expectClosed()
@@ -95,10 +100,10 @@ it('keeps the microphone connected until the fade is over', async () => {
   await open()
   audio.advance(1)
   const source = audio.ctx.nodes.find((node) => node instanceof FakeExternalSource)!
-  const isConnected = () => pathsBetween(source, audio.bus.voiceBus).length > 0
+  const isConnected = () => pathsBetween(source, audio.bus.liveVoiceInput).length > 0
   // The output of the chain: inside it, the volumes are moved by other nodes
-  const output = pathsBetween(source, audio.bus.voiceBus)[0].at(-2)!
-  const volume = () => levelBetween(output, audio.bus.voiceBus)
+  const output = pathsBetween(source, audio.bus.liveVoiceInput)[0].at(-2)!
+  const volume = () => levelBetween(output, audio.bus.liveVoiceInput)
   expect(volume()).toBeCloseTo(1)
   voice.stop()
   audio.advance(0.025)
@@ -124,6 +129,7 @@ it('closes the microphone at once if the fade fails', async () => {
   voice.stop()
   expect(mic()).toBe('off')
   expect(live()).toBe(0)
+  expect(audio.playingOn('liveVoiceInput')).toEqual([])
   expect(audio.playingOn('voiceBus')).toEqual([])
 })
 
@@ -135,7 +141,7 @@ it('closes only the old capture when it is opened again during the fade', async 
   audio.advance(0.1)
   expect(tracks.map((track) => track.isLive)).toEqual([false, true])
   expect(mic()).toBe('on')
-  expect(audio.playingOn('voiceBus').length).toBeGreaterThan(0)
+  expect(audio.playingOn('liveVoiceInput').length).toBeGreaterThan(0)
   voice.stop()
   expectClosed()
 })
@@ -171,7 +177,7 @@ it('keeps only the second capture when it is stopped and started during the firs
 it('keeps the volume of the voice from one capture to the next, and changes it while it is open', async () => {
   const heard = () => {
     const source = audio.ctx.nodes.filter((node) => node instanceof FakeExternalSource).at(-1)!
-    return levelBetween(source, audio.bus.voiceBus)
+    return levelBetween(source, audio.bus.liveVoiceInput)
   }
   await open()
   audio.advance(1)
@@ -215,6 +221,67 @@ it('shows that the microphone was unplugged, and ignores the track of an old cap
   tracks[1].dispatchEvent(new Event('ended'))
   expect(mic()).toBe('failed')
   expectClosed()
+})
+
+describe('the chosen microphone', () => {
+  let store: typeof import('./audio-devices.store').useAudioDevicesStore
+  beforeEach(async () => {
+    store = (await import('./audio-devices.store')).useAudioDevicesStore
+  })
+  const isLost = () => store.getState().isMicLost
+
+  it('asks for exactly it, and for none in particular without a choice', async () => {
+    await open()
+    expect(asked[0]).not.toHaveProperty('deviceId')
+    voice.stop()
+    store.setState({ micDeviceId: 'blue', isMicLost: true })
+    await open()
+    expect(asked[1]).toMatchObject({ deviceId: { exact: 'blue' }, echoCancellation: false })
+    expect(isLost()).toBe(false)
+  })
+
+  it.each(['OverconstrainedError', 'NotFoundError'])('gives its place to the default after %s, and says so', async (name) => {
+    store.setState({ micDeviceId: 'blue' })
+    const start = voice.start()
+    await settle()
+    answer.deny(name)
+    await settle()
+    answer.allow()
+    await start
+    expect(mic()).toBe('on')
+    expect(asked).toHaveLength(2)
+    expect(asked[1]).not.toHaveProperty('deviceId')
+    expect(isLost()).toBe(true)
+    expect(store.getState().micDeviceId).toBe('blue')
+  })
+
+  it('does not try another one after a refusal, nor after it was stopped', async () => {
+    store.setState({ micDeviceId: 'blue' })
+    const refused = voice.start()
+    await settle()
+    answer.deny()
+    await refused
+    expect(mic()).toBe('failed')
+    const stopped = voice.start()
+    await settle()
+    voice.stop()
+    answer.deny('NotFoundError')
+    await stopped
+    expect(mic()).toBe('off')
+    expect(asked).toHaveLength(2)
+    expect(isLost()).toBe(false)
+  })
+
+  it('changes only the next time it opens', async () => {
+    await open()
+    store.setState({ micDeviceId: 'blue' })
+    await settle()
+    expect(asked).toHaveLength(1)
+    expect(mic()).toBe('on')
+    voice.stop()
+    await open()
+    expect(asked[1]).toMatchObject({ deviceId: { exact: 'blue' } })
+  })
 })
 
 describe('the take of the studio', () => {
@@ -287,6 +354,7 @@ describe('the take of the studio', () => {
     expect(live()).toBe(0)
     expect(tracks).toHaveLength(1)
     const loop = audio.playingOn('voiceBus').find((source) => source instanceof FakeBufferSource && source.buffer?.duration === 5)
+    expect(audio.playingOn('liveVoiceInput')).toEqual([])
     expect(loop).toMatchObject({ loop: true })
   })
 
