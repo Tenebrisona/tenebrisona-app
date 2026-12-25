@@ -1,5 +1,7 @@
 import { create } from 'zustand'
 import { NativeSounds } from '../audio/NativeSounds'
+import { StingerPools } from '../audio/StingerPools'
+import type { AppStingerId } from '../shared/app-stingers'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
@@ -16,6 +18,8 @@ interface NativeSoundsState {
   status: 'loading' | 'ready' | 'error'
   /** The slots whose sound of the app is a recording. */
   recordings: readonly NativeSoundId[]
+  /** The stings that came with this copy of the app. */
+  appStingers: readonly AppStingerId[]
   load: () => Promise<void>
   /** Heard at once. If it cannot be saved, goes back to what is saved, and rejects. */
   update: (id: NativeSoundId, change: NativeSoundUpdate) => Promise<void>
@@ -53,19 +57,21 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
     configs: NATIVE_SOUND_IDS.map(defaultNativeSound),
     status: 'loading',
     recordings: [],
+    appStingers: [],
 
     load: async () => {
       try {
-        const [configs, recordings] = await Promise.all([
+        const [configs, { slots, stingers }] = await Promise.all([
           window.api.getNativeSounds(),
           // Without them there is still the synthesizer
           window.api.getNativeRecordings().catch((error: unknown) => {
             console.error('Could not list the recordings of the app', error)
-            return []
+            return { slots: [], stingers: [] }
           })
         ])
-        NativeSounds.setRecordings(recordings)
-        set({ configs, recordings, status: 'ready' })
+        NativeSounds.setRecordings(slots)
+        StingerPools.setAppStingers(stingers)
+        set({ configs, recordings: slots, appStingers: stingers, status: 'ready' })
       } catch (error) {
         console.error('Could not load the native sounds', error)
         set({ status: 'error' })

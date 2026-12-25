@@ -7,7 +7,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ### Na mesa
 - Investigações com os seus investigadores, em dois modos: Preparo, para montar a noite, e Ao Vivo, com tudo o que a cena usa em uma tela só.
 - Sanidade do grupo, surtos que duram até o Guardião encerrar e cicatrizes que mudam o som, com desfazer a última perda.
-- Sons do app gravados, no lugar dos sintetizados, e um nível III do Mito só com coração e ambiência.
+- Sons do app gravados, no lugar dos sintetizados: 25 sons base, 36 stings que se revezam nos surtos e nas perdas de Sanidade, e um nível III do Mito só com coração e ambiência.
 - Medidor do Mito em três níveis, Vácuo e suspense ao forçar uma rolagem.
 - Voz do Guardião transformada ao vivo em cinco vozes, entre elas um rádio de 1920, com a música baixando enquanto ele fala.
 - Linha do tempo da sessão, com exportação em Markdown e JSON.

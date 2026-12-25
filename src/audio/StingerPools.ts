@@ -1,15 +1,18 @@
+import { appFile } from './app-file'
 import { AudioEngine } from './AudioEngine'
 import { ClipCache } from './ClipCache'
 import { clipBuffer } from './clip'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
+import { APP_STINGER_IDS, APP_STINGER_VOLUME, APP_STINGERS } from '../shared/app-stingers'
+import type { AppStingerId } from '../shared/app-stingers'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import type { AssetSound } from '../shared/asset-sound'
 import { fileKey, NativeSounds } from './NativeSounds'
 import type { FileProblem, ProblemKey } from './NativeSounds'
-import { assetUrl } from '../shared/local-audio'
+import { appStingerUrl, assetUrl } from '../shared/local-audio'
 import { MAX_NATIVE_VOLUME } from '../shared/native-sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
-import { defaultBoutEffect, STINGER_POOL_IDS } from '../shared/psychological'
+import { defaultBoutEffect, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
 import type { BoutEffect, PsychologicalConfig, Stinger, StingerPoolId } from '../shared/psychological'
 import { resolveTrim } from '../shared/trim'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
@@ -22,13 +25,18 @@ export const MAX_STING_SECONDS = 30
 const CACHE_BYTES = 96 * 1024 * 1024
 /** Past this, a file is only read when its pool is about to need it. */
 const PRELOAD_BYTES = 80 * 1024 * 1024
+/** Among the stings of the app, the turn of the native slot. */
+const SLOT_TURN = 0
+
+/** The sting and its file have the same id, which is never the one of a file of the library. */
+const appStingerId = (id: AppStingerId) => -1 - APP_STINGER_IDS.indexOf(id)
 
 export interface DrawnStinger {
   id: number
   clip: AudioBuffer
 }
 
-/** StingerPools — the files that the Keeper gave to each bout and to each loss, and what a bout does to the music. */
+/** StingerPools — the files that the Keeper gave to each bout and to each loss, the ones of the app, and what a bout does to the music. */
 class StingerPoolsClass {
   private static instance: StingerPoolsClass
   /** Every draw of the bouts and of the losses comes from here, so that a test can choose them. */
@@ -36,6 +44,9 @@ class StingerPoolsClass {
   private config: PsychologicalConfig = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [] }
   private assets: ReadonlyMap<number, Asset> = new Map()
   private library: readonly Asset[] = []
+  /** The stings that came with this copy of the app, and their files. */
+  private appStingers: readonly Stinger[] = []
+  private appFiles: ReadonlyMap<number, Asset> = new Map()
   private problems: ReadonlyMap<number, FileProblem> = new Map()
   private readonly clips = new ClipCache(CACHE_BYTES)
   private readonly loading = new Map<string, Promise<AudioBuffer>>()
@@ -75,18 +86,26 @@ class StingerPoolsClass {
     void this.preload()
   }
 
+  setAppStingers(ids: readonly AppStingerId[]): void {
+    this.appFiles = new Map(ids.map((id) => [appStingerId(id), appFile(appStingerId(id), { title: id, type: 'sfx', volume: APP_STINGER_VOLUME[APP_STINGERS[id].pool_id] })]))
+    this.appStingers = ids.map((id) => ({ id: appStingerId(id), pool_id: APP_STINGERS[id].pool_id, asset_id: appStingerId(id), enabled: true, volume: 1 }))
+    void this.preload()
+  }
+
   effectOf(kind: BoutKind): BoutEffect {
     return this.config.bouts.find((bout) => bout.kind === kind) ?? defaultBoutEffect(kind)
   }
 
-  /** The volume of the stinger over the one that its file has in the library. */
+  /** The volume of the stinger over the one that its file has in the library. A sting of the app follows the volume of its slot. */
   volumeOf(id: number): number {
     const stinger = this.stingerOf(id)
-    const asset = stinger && this.assets.get(stinger.asset_id)
-    return asset ? Math.min(MAX_NATIVE_VOLUME, stinger.volume * asset.volume) : 0
+    const asset = this.fileOf(id)
+    if (!stinger || !asset) return 0
+    const volume = asset.id < 0 ? NativeSounds.config(POOL_SLOTS[stinger.pool_id]).volume : stinger.volume
+    return Math.min(MAX_NATIVE_VOLUME, volume * asset.volume)
   }
 
-  /** The file of the stinger in the library. */
+  /** The file of the stinger in the library. Undefined for a sting of the app. */
   assetOf(id: number): Asset | undefined {
     const stinger = this.stingerOf(id)
     return stinger && this.assets.get(stinger.asset_id)
@@ -94,8 +113,7 @@ class StingerPoolsClass {
 
   /** What is done to the file of the stinger while it plays. */
   soundOf(id: number): AssetSound {
-    const stinger = this.stingerOf(id)
-    return (stinger && this.assets.get(stinger.asset_id)) ?? DEFAULT_ASSET_SOUND
+    return this.fileOf(id) ?? DEFAULT_ASSET_SOUND
   }
 
   /** The name of the file behind a problem of `NativeSounds.getProblems`. */
@@ -111,14 +129,29 @@ class StingerPoolsClass {
    */
   draw(poolId: StingerPoolId): DrawnStinger | null {
     const usable = this.config.stingers.filter(({ id, pool_id, enabled }) => pool_id === poolId && enabled && !this.problems.has(id))
-    const isUsable = (id: number) => usable.some((stinger) => stinger.id === id)
+    return this.drawFrom(poolId, usable.map(({ id }) => id))
+  }
+
+  /**
+   * The next sting of the app for a pool. Null when it is the turn of the native slot, when there
+   * is none ready, and when the Keeper gave the slot a file.
+   */
+  drawOfApp(poolId: StingerPoolId): DrawnStinger | null {
+    const slot = POOL_SLOTS[poolId]
+    if (NativeSounds.fileOf(slot) !== null && !NativeSounds.playsRecording(slot)) return null
+    const usable = this.appStingersOf(poolId)
+    return usable.length === 0 ? null : this.drawFrom(poolId, [...usable.map(({ id }) => id), SLOT_TURN])
+  }
+
+  private drawFrom(poolId: StingerPoolId, usable: readonly number[]): DrawnStinger | null {
+    const isUsable = (id: number) => usable.includes(id)
     let bag = (this.bags.get(poolId) ?? []).filter(isUsable)
-    if (bag.length === 0) bag = this.shuffle(usable.map(({ id }) => id), this.lastDrawn.get(poolId))
-    const isReady = (id: number) => this.clipOf(id) !== null
+    if (bag.length === 0) bag = this.shuffle([...usable], this.lastDrawn.get(poolId))
+    const isReady = (id: number) => id === SLOT_TURN || this.clipOf(id) !== null
     let drawn = bag.find(isReady)
     if (drawn === undefined) {
       // The rest of the bag is still being read: one that was already heard is better than none, unless it was the last
-      drawn = usable.map(({ id }) => id).find((id) => id !== this.lastDrawn.get(poolId) && isReady(id))
+      drawn = usable.find((id) => id !== this.lastDrawn.get(poolId) && isReady(id))
     }
     bag = bag.filter((id) => id !== drawn)
     this.bags.set(poolId, bag)
@@ -126,7 +159,7 @@ class StingerPoolsClass {
     if (next !== undefined && !isReady(next)) void this.load(next).catch(() => {})
     if (drawn === undefined) return null
     this.lastDrawn.set(poolId, drawn)
-    return { id: drawn, clip: this.clipOf(drawn)! }
+    return drawn === SLOT_TURN ? null : { id: drawn, clip: this.clipOf(drawn)! }
   }
 
   /** Reads one file, whether or not it is turned on. A file that failed has another chance. */
@@ -157,12 +190,22 @@ class StingerPoolsClass {
   }
 
   private stingerOf(id: number): Stinger | undefined {
-    return this.config.stingers.find((stinger) => stinger.id === id)
+    return (id < 0 ? this.appStingers : this.config.stingers).find((stinger) => stinger.id === id)
+  }
+
+  /** Without the ones that cannot be read. */
+  private appStingersOf(poolId: StingerPoolId): Stinger[] {
+    return this.appStingers.filter(({ id, pool_id }) => pool_id === poolId && !this.failed.has(fileKey(this.appFiles.get(id)!)))
+  }
+
+  /** In the library, or of the app. */
+  private fileOf(id: number): Asset | undefined {
+    const stinger = this.stingerOf(id)
+    return stinger && (this.appFiles.get(stinger.asset_id) ?? this.assets.get(stinger.asset_id))
   }
 
   private clipOf(id: number): AudioBuffer | null {
-    const stinger = this.stingerOf(id)
-    const asset = stinger && this.assets.get(stinger.asset_id)
+    const asset = this.fileOf(id)
     return asset ? this.clips.get(asset.id, asset) : null
   }
 
@@ -190,14 +233,13 @@ class StingerPoolsClass {
 
   /** The same file in two pools is read once. */
   private load(id: number): Promise<AudioBuffer> {
-    const stinger = this.stingerOf(id)
-    const asset = stinger && this.assets.get(stinger.asset_id)
+    const asset = this.fileOf(id)
     if (!asset || asset.missing_flag === 1) return Promise.reject(new Error(`The file of stinger ${id} is missing`))
     const key = fileKey(asset)
     const loading = this.loading.get(key) ?? this.read(asset).then(
       (clip) => {
         // The asset may point to another file by now, and the cache only knows its id
-        const current = this.assets.get(asset.id)
+        const current = this.appFiles.get(asset.id) ?? this.assets.get(asset.id)
         if (current && fileKey(current) === key) this.clips.set(asset.id, asset, clip)
         return clip
       },
@@ -213,6 +255,10 @@ class StingerPoolsClass {
   }
 
   private async read(asset: Asset): Promise<AudioBuffer> {
+    if (asset.id < 0) {
+      const id = APP_STINGER_IDS[-1 - asset.id]
+      return AudioEngine.decode(appStingerUrl(id), id)
+    }
     await assertEffectLength(assetUrl(asset.id))
     const file = await AudioEngine.decodeAsset(asset.id)
     const { start, end } = resolveTrim(asset, file.duration)
@@ -224,7 +270,10 @@ class StingerPoolsClass {
   private async preload(): Promise<void> {
     this.preloading?.abort()
     const { signal } = (this.preloading = new AbortController())
-    const pools = STINGER_POOL_IDS.map((poolId) => this.config.stingers.filter(({ pool_id, enabled }) => pool_id === poolId && enabled))
+    const pools = STINGER_POOL_IDS.map((poolId) => {
+      const chosen = this.config.stingers.filter(({ pool_id, enabled }) => pool_id === poolId && enabled)
+      return chosen.length > 0 ? chosen : this.appStingersOf(poolId)
+    })
     const longest = Math.max(...pools.map(({ length }) => length))
     for (let turn = 0; turn < longest; turn++) {
       for (const pool of pools) {

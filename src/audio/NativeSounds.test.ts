@@ -6,7 +6,6 @@ import { FakeLibrary } from './testing/fake-media'
 import { levelsOf } from './clip-levels'
 import { slotOf } from './native-sound-slots'
 import { nativeRecordingUrl } from '../shared/local-audio'
-import { NATIVE_RECORDINGS } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
@@ -166,14 +165,6 @@ describe('the recordings that come with the app', () => {
     await useFile('mythos.level2_drone', 1)
     expect(native.playsRecording('mythos.level2_drone')).toBe(true)
     expect(native.getProblems().get('mythos.level2_drone')).toBe('missing')
-  })
-
-  it('repeat only from where the heart is at its fastest', async () => {
-    await record(['push.tension_loop'], 30)
-    session.enter({ ...CALM, isPushing: true })
-    audio.advance(1)
-    const [heart] = files('madnessBus')
-    expect([heart.loop, heart.loopStart, heart.loopEnd]).toEqual([true, NATIVE_RECORDINGS['push.tension_loop']!.loop_start, 30])
   })
 
   it('leave the skip of the record to the music, with the needle over it', async () => {

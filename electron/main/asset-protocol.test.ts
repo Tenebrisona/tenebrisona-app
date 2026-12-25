@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { runMigrations } from '../services/db/migrations/index.js'
-import { MENU_MUSIC_URL, nativeRecordingUrl } from '../../src/shared/local-audio.js'
+import { appStingerUrl, MENU_MUSIC_URL, nativeRecordingUrl } from '../../src/shared/local-audio.js'
 
 type Handler = (request: Request) => Promise<Response>
 const { protocol, connection } = vi.hoisted(() => ({
@@ -81,20 +81,22 @@ it('does not serve a file that was replaced by something that is not audio', asy
   expect((await get(`tenebris-asset://asset/${id}`)).status).toBe(404)
 })
 
-it('serves the recordings of the app that this copy has, and only for a slot', async () => {
-  const url = nativeRecordingUrl('mythos.level2_drone')
-  expect((await get(url)).status).toBe(404)
+it('serves the recordings of the app that this copy has, and only for a slot or a sting', async () => {
+  const urls = [nativeRecordingUrl('mythos.level2_drone'), appStingerUrl('phobia_01')]
+  for (const url of urls) expect((await get(url)).status).toBe(404)
   const folder = join(dir, 'resources/audio/native')
-  mkdirSync(folder, { recursive: true })
-  for (const name of ['mythos.level2_drone', 'madness.mania_pulse', 'other']) writeFileSync(join(folder, `${name}.ogg`), 'drone')
-  const response = await get(url)
-  expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'audio/ogg', 'drone'])
-  // The last two are not recordings of the app, although there is a file
-  for (const path of ['other', '../native/mythos.level2_drone', 'mythos.level2_drone.ogg', 'mythos.level3_heartbeat', 'madness.mania_pulse']) {
-    expect((await get(`tenebris-asset://native/${path}`)).status, path).toBe(404)
+  mkdirSync(join(folder, 'stingers'), { recursive: true })
+  for (const name of ['mythos.level2_drone', 'other', 'stingers/phobia_01', 'stingers/other']) writeFileSync(join(folder, `${name}.ogg`), 'drone')
+  for (const url of urls) {
+    const response = await get(url)
+    expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'audio/ogg', 'drone'])
   }
-  expect(listNativeRecordings()).toEqual(['mythos.level2_drone'])
+  for (const path of [
+    'native/other', 'native/../native/mythos.level2_drone', 'native/mythos.level2_drone.ogg', 'native/mythos.level3_heartbeat', 'native/stingers/phobia_01',
+    'stinger/other', 'stinger/phobia_02', 'stinger/phobia_01.ogg', 'stinger/../stinger/phobia_01', 'stinger/toString'
+  ]) expect((await get(`tenebris-asset://${path}`)).status, path).toBe(404)
+  expect(listNativeRecordings()).toEqual({ slots: ['mythos.level2_drone'], stingers: ['phobia_01'] })
   vi.stubEnv('TENEBRISONA_NATIVE_SOUNDS', join(dir, 'none'))
-  expect(listNativeRecordings()).toEqual([])
+  expect(listNativeRecordings()).toEqual({ slots: [], stingers: [] })
   vi.unstubAllEnvs()
 })
