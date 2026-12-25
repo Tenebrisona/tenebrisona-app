@@ -216,6 +216,14 @@ it('corrects a loop that is over before all the readings', async () => {
   expect(told('arrival')).toEqual([{ type: 'arrival', input: 0, frame: 0 }])
 })
 
+it.each([[0.15, 1], [0.05, 0]])('with a file that ends after %s s, tells what three readings or more say', async (seconds, times) => {
+  const { told, wait, element } = await startWithWrongClock()
+  await wait(seconds)
+  element.pause()
+  await wait(0.5)
+  expect(told('arrival')).toHaveLength(times)
+})
+
 it('forgets the readings from before a stall', async () => {
   const { told, wait, element } = await startWithWrongClock()
   await wait(0.2)

@@ -45,11 +45,11 @@ docker compose --profile build-win run --rm --build build-win
 
 | Workflow | Quando | O que faz |
 |---|---|---|
-| `ci.yml` | PR e `main` | Checagens em Linux e Windows, e E2E no Linux |
+| `ci.yml` | PR e `main` | Checagens em Linux e Windows |
 | `security.yml` | PR, `main` e segundas-feiras | `npm audit` e busca de segredos no histórico |
 | `release-package.yml` | tag `v*` ou manual | Pacotes de Linux e Windows, por 7 dias, e release em rascunho na tag |
 
-O `e2e-linux` é experimental e **ainda falha**. O log e as capturas ficam por 7 dias no artefato `e2e-linux`. Só o torne obrigatório depois de várias execuções verdes.
+O job `e2e-linux` saiu do `ci.yml` em 24/12/2026, porque ainda falhava. Os E2E no Linux rodam só à mão, com `docker compose --profile e2e run --rm --build e2e`. Para trazer o job de volta, recupere-o do histórico do arquivo depois de várias execuções verdes no contêiner.
 
 ### E2E em Linux
 

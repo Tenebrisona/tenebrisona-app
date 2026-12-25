@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/liber-azathoth-grimoire-v2`, a partir da `main` em `22174f6`, com `fix/technical-debt-zero` (`3521e06`) incluído. Commits: `git log origin/main..`.
+**Branch:** `feat/liber-azathoth-grimoire-v2`, com a `main` até `da011e6` (dívida técnica incluída). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -99,7 +99,14 @@
 - [x] Troca entre o menu e os módulos revista quadro a quadro: o arco do console se apaga sem engrossar, "Sair" não pisca, e placas e cantos não surgem mais de uma vez. O eclipse para durante a troca, e o letreiro não é mais recriado. No mesmo Linux, a ida passou de cerca de 30 para 65 quadros em 1,3 s, e a volta, de 13 para 23. Falta conferir a fluidez no Windows
 - [x] Os quatro selos do menu têm o mesmo aro, e o olho da abertura abre as duas pálpebras por igual
 
-## Fase 11 (Grimório v2)
+## Fase 11 (dívida técnica)
+
+- [x] Emendas de loops longos sem buraco: 12 ciclos seguidos com zero quedas, em três rodadas, com MP3 de mais de 10 min iniciado no meio e Ogg logo depois de um MP3 longo (`e2e/long-loops.e2e.mjs`). Havia três causas: a contagem de amostras vinha do relógio, a passagem começava antes de o elemento estar pronto, e uma única leitura do relógio, errada em até 11 ms, virava silêncio na emenda. Na medição da última, 0 de 320 emendas falharam; antes, 3 de 176
+- [x] O corte de um MP3 com mais de 10 min começa, na sessão, no ponto exato do editor (`e2e/long-loops.e2e.mjs`)
+- [x] Lista do Liber pelo teclado: Page Down anda a altura do painel, e o foco não se perde nas linhas fora da vista (`e2e/library.e2e.mjs`)
+- [x] A janela não rola mais inteira quando o foco vai a um controle do fim da tela (`e2e/console.e2e.mjs`)
+
+## Fase 12 (Grimório v2)
 
 - [x] Migração 16: ficha do som (favorito, notas, época, intensidade, artista, álbum e campos de cada tipo), fim da introdução, variação de posição, LUFS medido, coleções e dados das vozes. Testada a partir da versão 15, com as linhas antigas intactas
 - [x] Capas: a consulta sai do título limpo e traduzido, sem termos técnicos. Fontes: Openverse, Wikimedia Commons, museus de acervo livre, MusicBrainz com Cover Art Archive (músicas) e, com chave própria, Pexels e Pixabay. Uma imagem recusada não derruba a fonte. Estilo, clima 1920, "Mais resultados", arrastar, colar e crédito; a troca só fica ao salvar (`e2e/covers.e2e.mjs`)
@@ -150,13 +157,13 @@
 
 ## Ainda quebrado
 
-- Um MP3 com mais de 10 min, em loop e iniciado no meio, tem um buraco curto na primeira emenda; as seguintes saem limpas.
-- Na sessão, o corte de um MP3 com mais de 10 min pode começar fora do ponto escolhido no editor: até 1,5 s em VBR com cabeçalho Xing e minutos sem ele. A correção (`f01e2c0`, em `wt/long-files`) usa o leitor do editor na sessão, mas foi revertida: depois de um MP3 longo, um Ogg longo perdia de 3 a 8 ms de som (2 de 6 vezes; 0 de 6 sem ela). A causa não foi achada; manter menos som adiantado (`AHEAD` 4) não resolveu.
+- Na sessão, um MP3 com corte e mais de 10 min demora a começar: de 0,6 a 1,3 s com 10 min e cerca de 4 s com 3 h, porque o arquivo inteiro é indexado a cada início.
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
-- BPM e tom só foram conferidos em sinais sintetizados: 19 de 20 andamentos e 14 de 20 tons em sinais fora do ajuste. Bateria perto de 70 BPM (e funk a 92) ainda pode sair em dobro, e o swing rápido, pela metade: em ritmos que não serviram de ajuste, a oitava sai certa em 50 de 61. O editor corrige com um clique (½ e ×2). Um critério novo, pela resposta entre bumbo e caixa, acertou os casos conhecidos, mas foi revertido: nesses 61 ficou em 48 e errou valsas e músicas sem bateria que hoje saem certas. Uma nova tentativa precisa de outros ritmos para a avaliação.
-- E2E em Linux: 76 de 85 passam no Docker; as 9 falhas não foram investigadas e o job `e2e-linux` fica vermelho sem bloquear o merge. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 30 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `cockpit`, `loops` e `long-loops` (saltos nas emendas em Ogg) falham do mesmo jeito sem o Grimório v2. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
-- Um loop em Ogg perdeu cerca de 5 ms na emenda em 3 de 48 execuções, com o computador carregado. A causa não foi achada.
+- BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
+- Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 - A cópia da voz "Rádio 1920" no estúdio é aproximada: não leva a faixa estreita nem o chiado.
