@@ -3,7 +3,7 @@
  * `li.library-row` wins over the plainer rules of the list, whatever the order of the files.
  */
 .library-list > li.library-row {
-  --facts: 4.5rem 3rem 6rem minmax(0, 11.5rem);
+  --facts: 4.5rem 3rem 4.5rem minmax(0, 11.5rem);
 
   display: grid;
   grid-template-columns: 2.5rem 2.5rem minmax(0, 1fr) 6.5rem 2.5rem auto;
@@ -183,6 +183,8 @@
 /* A wide window has one line, with the names of the actions */
 @media (min-width: 75rem) {
   .library-list > li.library-row {
+    --facts: 4.5rem 3rem 6rem minmax(0, 11.5rem);
+
     grid-template-columns: 2.5rem 2.5rem minmax(0, 40rem) var(--facts) minmax(8rem, 1fr) 2.5rem auto;
     column-gap: var(--space-2);
   }

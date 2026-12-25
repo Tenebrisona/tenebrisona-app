@@ -1,4 +1,9 @@
+/* Fechada, a gaveta divide a linha com o resto; aberta, o formulário tem a linha inteira */
 .import-link {
+  flex: none;
+}
+
+.import-link[open] {
   flex: 1 0 100%;
 }
 
