@@ -141,10 +141,9 @@ vec3 drawEye(vec2 q, float r) {
   float wet = exp(-square((length(lamp) - 0.62) * 75.0)) * exp(-square(bow * 5.5));
   color += mix(uRim, vec3(1.0), 0.6) * wet * 0.55 * smoothstep(0.0, 0.12, under);
 
-  // The lids are the dark itself: no skin, no folds and no edge. Barely open, the eye is a line of light in the
-  // middle of the gap, which gives way to the iris
-  vec3 gleam = mix(uRim, uGlow, 0.5) * exp(-abs(q.y) * 42.0) * side * side * (1.0 - smoothstep(0.07, 0.32, uLid));
-  return color * open + gleam * smoothstep(0.0, 0.06, uLid);
+  // The lids are the dark itself: no skin, no folds and no edge. The light comes as they open: with
+  // all of it in a narrow gap, the eye would start as a bright stripe
+  return color * open * smoothstep(0.04, 0.4, uLid);
 }
 
 void main() {
