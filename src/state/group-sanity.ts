@@ -32,6 +32,11 @@ export function presentOnes<T extends { in_session?: 0 | 1 }>(group: readonly T[
   return group.filter(({ in_session }) => in_session !== 0)
 }
 
+/** Ids of who is not at the table. */
+export function awayIds(group: readonly { id: number; in_session?: 0 | 1 }[]): ReadonlySet<number> {
+  return new Set(group.filter(({ in_session }) => in_session === 0).map(({ id }) => id))
+}
+
 /** The dead and the permanently insane are no longer player characters, and nobody plays for who is away. */
 export function isInPlay(member: Member): boolean {
   return countsTonight(member) && member.mind.phase.name !== 'permanent'
