@@ -98,7 +98,7 @@
 - [x] Voltar ao menu não redesenha mais a sombra do letreiro: a pior parada caiu de cerca de 760 para 110 ms, a 1600x900, num Linux sem placa de vídeo (`e2e/console.e2e.mjs`)
 - [x] Troca entre o menu e os módulos revista quadro a quadro: o arco do console se apaga sem engrossar, "Sair" não pisca, e placas e cantos não surgem mais de uma vez. O eclipse para durante a troca, e o letreiro não é mais recriado. No mesmo Linux, a ida passou de cerca de 30 para 65 quadros em 1,3 s, e a volta, de 13 para 23. Falta conferir a fluidez no Windows
 - [x] Os quatro selos do menu têm o mesmo aro, e o olho da abertura abre as duas pálpebras por igual
-- [x] Trilho de astrolábio no console, que na abertura nasce como um anel em volta do eclipse (`rail-geometry.ts`, `e2e/console.e2e.mjs`). A bola fica toda preta até o olho abrir
+- [x] Trilho de astrolábio no console, com graus, contas e a luz do selo apontado (`rail-geometry.ts`, `e2e/console.e2e.mjs`). A bola fica toda preta até o olho abrir
 
 ## Fase 11 (dívida técnica)
 
