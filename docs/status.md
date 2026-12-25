@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `style/end-to-end-polish-and-button-covers`, com a `main` até `5fc5c86`. Commits: `git log origin/main..`.
+**Branch:** `feat/mythos-reactive-scenes-and-stems`, com a `main` até `ec4dbc6`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -145,7 +145,20 @@
 - [x] Investigações, Liber e Configurações: badges e nomes de jogadores inteiros, barra de importação mais baixa e Configurações em três colunas a partir de 1600 px
 - [x] `e2e/screens.mjs` captura todos os estados nos três tamanhos, com capas de exemplo
 
+## Fase 16 (cenas que seguem o Mythos Meter)
+
+- [x] Migração 19, só com `ALTER TABLE` e a tabela nova `scene_music_stems`: níveis de cada camada e sting, stems da trilha e as duas opções da cena. As cenas antigas seguem em todos os níveis, testada a partir da versão 18
+- [x] Trilha em camadas: até 8 músicas que começam na mesma amostra. Mudar de nível só abre e fecha o volume de cada uma, sem reiniciar nada. As regras estão em `src/state/continuous-scene.ts`, e o relógio comum em `src/audio/StemClock.ts`
+- [x] Ambiências e stings por nível; opção de stings mais frequentes nos Níveis II e III e de trocar o drone e o coração do app pela cena, em 3 s. O Vácuo não muda
+- [x] Medido na saída do app, com `Q`, `W`, `E`, `V` e `Q`: só soam os sons do nível, e os stems ficam a no máximo 4 ms (a resolução da medida) uns dos outros, também com arquivos de mais de 10 min (`e2e/scenes.e2e.mjs`)
+- [x] Teclas `I` `II` `III` em cada linha do formulário, níveis na ficha e "Testar nível" no Preparo. Nenhum botão novo no Ao Vivo
+
 ## Decisões
+
+- Os stems são a música da cena: outra faixa ou playlist toma o lugar de todos, e o contrário também. Duas cenas com um stem em comum continuam a mesma música; sem nenhum em comum, a nova começa do início.
+- Um stem mudo continua tocando em silêncio e não conta como camada ativa. Arquivos que diferem em até 0,1 s são cortados no tamanho do menor; com mais que isso, o formulário avisa que eles vão se desencontrar.
+- Até 15 min somados, os stems ficam decodificados na memória (cerca de 350 MB no pior caso); acima disso, são lidos aos poucos. Um arquivo de mais de 10 min que só o navegador lê entra com alguns milissegundos de diferença.
+- A cena que troca as camadas do Mythos conserva o ambiente do Nível I e só silencia as dos Níveis II e III. Se nenhum arquivo dela existe, o drone volta.
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
 - O VTT só liga atores a investigadores que já existem, e nunca cria um.
@@ -234,7 +247,8 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 9. Percorrer Preparo e Ao Vivo com o Narrador.
 10. Grimório v2: buscar capas de verdade para uma música, um ambiente e um efeito; colar uma imagem com `Ctrl+V`; importar de um link com o `yt-dlp` instalado; exportar um pacote e importá-lo em outro computador.
 11. Montar uma Cena Contínua com chuva, música e stings: ouvir a transição para outra cena, o ritmo dos stings e o Vácuo no meio dela.
-12. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
-13. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
-14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
-15. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
+12. Montar uma cena com stems de verdade da mesma música (mesmo tamanho e BPM), um por nível: ouvir as trocas de nível, o Vácuo no meio e se 15 min de stems decodificados pesam no computador da mesa.
+13. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
+14. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
+15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
+16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
