@@ -399,7 +399,7 @@ function kill(child) {
 }
 
 /** A 16-bit stereo WAV with a sine wave. */
-export function writeTone(path, { seconds, frequency = 220, amplitude = 0.5, sampleRate = 48_000 }) {
+export function writeTone(path, { seconds, frequency = 220, amplitude = 0.5, sampleRate = 48_000, gainAt = () => 1 }) {
   const frames = Math.round(seconds * sampleRate)
   const data = Buffer.alloc(44 + frames * 4)
   data.write('RIFF', 0)
@@ -416,7 +416,14 @@ export function writeTone(path, { seconds, frequency = 220, amplitude = 0.5, sam
   data.writeUInt32LE(frames * 4, 40)
   const samples = new Int16Array(data.buffer, data.byteOffset + 44, frames * 2)
   for (let i = 0; i < frames; i++) {
-    samples[i * 2] = samples[i * 2 + 1] = Math.sin((2 * Math.PI * frequency * i) / sampleRate) * amplitude * 32767
+    samples[i * 2] = samples[i * 2 + 1] = Math.sin((2 * Math.PI * frequency * i) / sampleRate) * amplitude * gainAt(i / sampleRate) * 32767
   }
   writeFileSync(path, data)
+}
+
+/** A tone heard only for 0.15 s from each of some moments of every period, so that a recording tells where the file is. */
+export function writePulses(path, { pulses, period, ...tone }) {
+  const EDGE = 0.005
+  const gainAt = (time) => Math.max(0, ...pulses.map((pulse) => Math.min(1, ((time % period) - pulse) / EDGE, (pulse + 0.15 - (time % period)) / EDGE)))
+  writeTone(path, { amplitude: 0.1, ...tone, gainAt })
 }
