@@ -49,8 +49,8 @@ it('talks to the real bridge: the party, the automatic events and the macros', a
   hooks.get('updateActor')(harvey, { system: { attribs: { san: { value: 54 } } } })
   hooks.get('updateCombat')({ id: 'c', round: 1 })
   hooks.get('deleteCombat')({ id: 'c', round: 1 })
-  await vi.waitFor(() => expect(events).toHaveLength(4))
-  expect(events.slice(1)).toEqual([
+  await vi.waitFor(() => expect(events).toHaveLength(5))
+  expect(events.slice(2)).toEqual([
     { type: 'sanity.loss', externalId: 'Actor.h', characterName: 'Harvey', points: 6 }, { type: 'combat.start' }, { type: 'combat.end' }
   ])
 
