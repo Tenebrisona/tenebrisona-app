@@ -1,5 +1,5 @@
 import { AudioEngine } from './AudioEngine'
-import { AssetChain, drawShot, NO_DRAW, placed, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, drawShot, fadeOutOf, NO_DRAW, placed, roomTail, speedOf, volumeOf } from './asset-chain'
 import { playClip } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { AssetSound } from '../shared/asset-sound'
@@ -8,6 +8,8 @@ export interface ShapedClipOptions {
   clip: AudioBuffer
   sound: AssetSound
   loop: boolean
+  /** Where a loop goes back to, in seconds of the clip. */
+  loopStart?: number
   /** Time of the context. In the past, or left out, it plays now. */
   at?: number
   /** From 0 to 1, for what changes at each shot. */
@@ -20,7 +22,7 @@ export interface ShapedClipOptions {
  * pan, the fades and the speed that it has in the editor. `seconds` is how long it takes.
  */
 export function playShapedClip(
-  to: AudioNode, { clip, sound, loop, at = 0, random = Math.random, onEnded }: ShapedClipOptions
+  to: AudioNode, { clip, sound, loop, loopStart, at = 0, random = Math.random, onEnded }: ShapedClipOptions
 ): SoundHandle & { seconds: number } {
   const { ctx } = AudioEngine
   const draw = loop ? NO_DRAW : drawShot(random)
@@ -29,10 +31,22 @@ export function playShapedClip(
   const start = Math.max(at, AudioEngine.currentTime)
   const input = new GainNode(ctx, { gain: volumeOf({ volume: 1, volume_jitter_db: sound.volume_jitter_db }, draw) })
   const chain = new AssetChain(input, to, placed(sound, draw))
-  chain.setFades({ start, end: loop ? Infinity : start + seconds, fadeIn: sound.fade_in_ms / 1000, fadeOut: sound.fade_out_ms / 1000 })
+  const echo = roomTail(sound)
+  let closing: ReturnType<typeof setTimeout> | undefined
+  /** Late on purpose: the clock of the sound falls behind on a busy computer. */
+  const closeAfter = (seconds: number, onClosed?: () => void) => {
+    clearTimeout(closing)
+    closing = setTimeout(() => {
+      chain.disconnect()
+      onClosed?.()
+    }, seconds * 1000)
+  }
+  chain.setFades({ start, end: loop ? Infinity : start + seconds + echo, fadeIn: sound.fade_in_ms / 1000, fadeOut: fadeOutOf(sound, echo) })
   const playing = playClip(ctx, input, {
-    clip, loop, at, speed,
+    clip, loop, loopStart, at, speed,
     onEnded: () => {
+      // Who waits for the end lets everything go, so the echo comes first
+      if (echo > 0) return closeAfter(echo, onEnded)
       chain.disconnect()
       onEnded?.()
     }
@@ -41,8 +55,8 @@ export function playShapedClip(
     seconds,
     stop(fadeSeconds = 0.4) {
       playing.stop(fadeSeconds)
-      // Late on purpose: the clock of the sound falls behind on a busy computer
-      setTimeout(() => chain.disconnect(), fadeSeconds * 1000 + 500)
+      chain.hush(fadeSeconds)
+      closeAfter(fadeSeconds + 0.5)
     }
   }
 }

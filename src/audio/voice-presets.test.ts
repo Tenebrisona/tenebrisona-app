@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../shared/voice-presets'
 import type { VoiceParamId } from '../shared/voice-presets'
 import { echoFeedback } from './voice-dsp'
-import { cleanVoice, copyVoice, isCopyExact, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
+import { cleanVoice, copyVoice, knobsOf, knobValue, newVoice, toVoice, turnKnob, VOICE_PRESETS } from './voice-presets'
 
 const preset = (id: string) => VOICE_PRESETS.find((item) => item.id === id)!
 const ids = (id: string) => knobsOf(preset(id)).map((knob) => knob.id)
@@ -65,11 +65,16 @@ describe('new voices', () => {
     }
   })
 
-  it('says that a copy of the radio only comes close, and that the other copies are exact', () => {
-    expect(VOICE_PRESETS.filter((voice) => !isCopyExact(voice)).map(({ id }) => id)).toEqual(['radio-1920'])
-    const copy = toVoice('custom-1', copyVoice(preset('radio-1920'), []))
-    expect(copy.params.radio).toBeUndefined()
-    expect(isCopyExact(copy)).toBe(true)
+  it('copies the radio with its band and its noise, which another voice may use too', () => {
+    const { params, custom } = toVoice('custom-1', copyVoice(preset('radio-1920'), []))
+    for (const [name, value] of Object.entries(preset('radio-1920').params)) {
+      // A copy is measured by itself
+      if (name !== 'level') expect(params[name as keyof typeof params], name).toBeCloseTo(value)
+    }
+    expect(custom!.quick_knobs).toContain('radio_mix')
+    for (const id of ['deep-one', 'nyarlathotep', 'cultist', 'shoggoth']) expect(copyVoice(preset(id), []).radio_mix, id).toBe(0)
+    const far = toVoice('custom-2', { ...copyVoice(preset('nyarlathotep'), []), radio_mix: 1 })
+    expect(far.params).toMatchObject({ pitchShift: preset('nyarlathotep').params.pitchShift, radio: 1 })
   })
 
   it('compares with a clean voice that is as loud as the one it is compared to', () => {
