@@ -107,6 +107,7 @@
 
 .repertoire-list li {
   display: flex;
+  padding-block: 2px;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
@@ -324,6 +325,7 @@
 
 .is-live .soundboard-grid {
   grid-area: effects;
+  margin-right: calc(var(--space-2) * -1);
 }
 
 .is-live > :is(.deck-tabs, .live-decks:not([data-count='0'])),
@@ -385,6 +387,10 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .is-live .soundboard-grid {
+    margin-right: calc(var(--space-1) * -1);
+  }
+
   .feature-soundboard.is-live {
     grid-template:
       'now now' auto
@@ -395,6 +401,10 @@
 
   .is-live .soundboard-bar {
     width: 6.5rem;
+  }
+
+  .is-live .soundboard-filter {
+    padding-inline: var(--space-2) 0;
   }
 
   .is-live:not(:has(.deck-tabs)) .soundboard-bar {
@@ -421,7 +431,62 @@
   }
 }
 
+@media (min-width: 90rem) {
+  .is-prep .soundboard-grid {
+    grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  }
+}
+
 @media (max-width: 60rem) {
+  /* O volume fica no alvo mínimo, e o resto da linha é do nome */
+  .is-live .loop-row {
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+  }
+
+  .is-live .loop-row .volume-slider {
+    min-width: 0;
+  }
+
+  .is-live .loop-row input {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .is-live .loop-button {
+    gap: var(--space-1);
+    padding: 0 2px 0 var(--space-1);
+    hyphens: auto;
+  }
+
+  /* Uma linha a menos: a explicação fica na dica de cada escolha, e o Liber vai para a linha da busca */
+  .soundboard-prep {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  :is(.loadout-bar, .loadout-hint, .prep-filters) {
+    display: contents;
+  }
+
+  .loadout-hint .hint:not(.is-needed) {
+    display: none;
+  }
+
+  .loadout-hint .is-needed {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
+  .loadout-library {
+    order: 1;
+  }
+
+  .soundboard-prep > :is(.message, .session-notices),
+  .loadout-bar > .message {
+    order: 2;
+    flex: 1 0 100%;
+  }
+
   .feature-soundboard.is-prep {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: var(--space-3);
