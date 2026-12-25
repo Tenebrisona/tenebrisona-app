@@ -168,10 +168,11 @@
 
 ## Sons base
 
-- 18 dos 25 sons do app são gravações, em `resources/audio/native/`, fora do Git (`resources/audio/README.md`). Sem os arquivos, cada um volta ao sintetizador. Os outros 7 (choro, desmaio, fuga, mania, Abalo, Trauma e Tensão suspensa) não têm gravação e seguem sintetizados.
-- Nível III do Mito: saíram as batidas industriais, e a ambiência nova (`mythos.level3_ambience`) toma o lugar do drone. Ela pode ser desligada em Efeitos Nativos.
-- As gravações foram feitas e conferidas por medição (volume, picos e emendas). **Ninguém as ouviu ainda.**
-- Decodificadas, ocupam cerca de 150 MB de memória.
+- Os 25 sons do app são gravações, em `resources/audio/native/`, fora do Git (`resources/audio/README.md`). Sem os arquivos, cada um volta ao sintetizador.
+- Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
+- Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
+- O pacote v4 passou nos três filtros do validador. Os ouvidos foram os do Antigravity; 8 sons mudaram depois disso (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
+- No celular de um jogador, o surto ainda toca o som sintetizado do celular, e não os stings do app.
 
 ## Para você decidir
 

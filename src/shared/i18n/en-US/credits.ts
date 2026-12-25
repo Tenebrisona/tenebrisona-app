@@ -11,6 +11,7 @@ export const credits = {
   effects: 'Native effects',
   effectsSynthetic: 'Synthesized by the app itself, with no third-party recordings.',
   effectsRecorded: 'Sounds of the app',
+  effectsChanged: 'These sounds were cut, filtered and mixed for the app.',
   effectsMixed: 'The other native effects are synthesized by the app itself.',
   effectsOwn: 'Some effects use files that you chose, with no recorded credit.',
   effectsBy: '{author} ({license})',
@@ -24,6 +25,7 @@ export const credits = {
   technologyList: 'Electron, React, Web Audio API and SQLite',
   site: 'Open Game-icons.net',
   license: 'Read CC BY 3.0',
+  licenseBy4: 'Read CC BY 4.0',
   phosphorSite: 'Open Phosphor Icons',
   fontsLicense: 'Read the SIL Open Font License',
   openFailed: 'Could not open the browser. Try again.'

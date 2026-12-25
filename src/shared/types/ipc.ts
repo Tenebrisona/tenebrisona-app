@@ -5,6 +5,7 @@
 import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
 import type { ContinuousScene, Investigation, InvestigationLoadout, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SequentialScene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
+import type { AppStingerId } from '../app-stingers.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
@@ -69,6 +70,12 @@ export type UnresolvedReason =
 export interface RelinkFolderResult {
   relinked: Asset[]
   unresolved: { asset_id: number; title: string; reason: UnresolvedReason }[]
+}
+
+/** The files that came with this copy of the app. */
+export interface AppRecordings {
+  slots: NativeSoundId[]
+  stingers: AppStingerId[]
 }
 
 export interface PackImportResult {
@@ -290,8 +297,8 @@ export interface TenebrisonaAPI {
   // Native sounds
   /** Every slot, in the order of NATIVE_SOUND_IDS, with the defaults filled in. */
   getNativeSounds: () => Promise<NativeSoundConfig[]>
-  /** The slots whose recording came with this copy of the app. The others use the synthesizer. */
-  getNativeRecordings: () => Promise<NativeSoundId[]>
+  /** What came with this copy of the app. A slot without its recording uses the synthesizer. */
+  getNativeRecordings: () => Promise<AppRecordings>
   /** Returns the slot as it is now. Without a `custom_asset_id`, `mode: 'custom'` is refused. */
   updateNativeSound: (slotId: NativeSoundId, data: NativeSoundUpdate) => Promise<NativeSoundConfig>
   /** Goes back to the defaults, and returns every slot. The sounds stay in the library. */
@@ -402,7 +409,7 @@ export interface TenebrisonaAPI {
   getVersionInfo: () => Promise<AppVersionInfo>
   /** Never rejects for the network: without an answer it is `offline_or_unavailable`. */
   checkUpdates: () => Promise<UpdateCheckResult>
-  /** In the browser. Rejects for what is not in EXTERNAL_LINKS. */
+  /** In the browser. Rejects for what is not in external-links.ts. */
   openExternalUrl: (url: string) => Promise<void>
 
   // Lifecycle

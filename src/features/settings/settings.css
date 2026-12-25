@@ -255,6 +255,11 @@
   list-style: none;
 }
 
+.settings-credits .credit-source {
+  margin-left: calc(var(--space-3) * -1);
+  text-align: left;
+}
+
 .settings-credits dd > button {
   margin-top: var(--space-2);
 }

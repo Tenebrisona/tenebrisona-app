@@ -4,6 +4,10 @@ import { FakePools } from './testing/fake-pools'
 import { FakeBuffer } from './testing/fake-audio-context'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
+import type { AppStingerId } from '../shared/app-stingers'
+import { appStingerUrl, nativeRecordingUrl } from '../shared/local-audio'
+import { defaultNativeSound } from '../shared/native-sounds'
+import { NEW_ASSET } from '../shared/testing/new-asset'
 
 let audio: LoadedAudio
 let library: FakeLibrary
@@ -113,5 +117,53 @@ describe('memory', () => {
     fake.assets = fake.assets.map((asset) => ({ ...asset, file_path: 'found.wav' }))
     await fake.send()
     expect(pools.draw('phobia')?.clip.duration).toBe(6)
+  })
+})
+
+describe('the stings of the app', () => {
+  const PHOBIA: AppStingerId[] = ['phobia_01', 'phobia_02', 'phobia_03']
+  /** Each one has a length of its own, and the ones without a length cannot be read. */
+  const bring = async (seconds: Partial<Record<AppStingerId, number>>, ids = PHOBIA) => {
+    for (const [id, duration] of Object.entries(seconds)) library.recordings.set(appStingerUrl(id as AppStingerId), { duration })
+    pools.setAppStingers(ids)
+    for (let i = 0; i < ids.length + 1; i++) await settle()
+  }
+  const drawn = (count: number) => Array.from({ length: count }, () => pools.drawOfApp('phobia')?.clip.duration ?? null)
+
+  it('take turns with the slot, each one once and never twice in a row', async () => {
+    await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
+    const heard = drawn(16)
+    for (let round = 0; round < 16; round += 4) expect(new Set(heard.slice(round, round + 4))).toEqual(new Set([null, 2, 3, 4]))
+    expect(heard.some((sound, i) => i > 0 && sound === heard[i - 1])).toBe(false)
+    expect(pools.drawOfApp('mania')).toBeNull()
+  })
+
+  it('are never a file of the Keeper, and follow the volume of the slot', async () => {
+    await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
+    const sting = [1, 2].map(() => pools.drawOfApp('phobia')).find((one) => one !== null)!
+    expect(pools.draw('phobia')).toBeNull()
+    expect(pools.assetOf(sting.id)).toBeUndefined()
+    const full = pools.volumeOf(sting.id)
+    expect(full).toBeGreaterThan(0)
+    native.configure([{ ...defaultNativeSound('madness.phobia_sting'), volume: 0.5 }], [])
+    expect(pools.volumeOf(sting.id)).toBeCloseTo(full / 2)
+  })
+
+  it('leave out the ones that cannot be read, without a warning on the screen', async () => {
+    await bring({ phobia_02: 3 })
+    expect(new Set(drawn(6))).toEqual(new Set([null, 3]))
+    expect(pools.getProblems().size).toBe(0)
+  })
+
+  it('give their place to a file that the Keeper chose for the slot, but not to the recording of the slot', async () => {
+    await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
+    library.recordings.set(nativeRecordingUrl('madness.phobia_sting'), { duration: 5 })
+    native.setRecordings(['madness.phobia_sting'])
+    await settle()
+    expect(new Set(drawn(4)).size).toBe(4)
+    library.files.set(9, { duration: 9 })
+    native.configure([{ ...defaultNativeSound('madness.phobia_sting'), mode: 'custom', custom_asset_id: 9 }], [{ ...NEW_ASSET, id: 9, title: 'Mine', type: 'sfx', file_path: '9.wav' }])
+    await settle()
+    expect(drawn(4)).toEqual([null, null, null, null])
   })
 })

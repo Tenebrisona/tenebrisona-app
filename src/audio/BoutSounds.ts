@@ -59,8 +59,8 @@ const waitKey = (kind: BoutKind) => {
 
 /**
  * BoutSounds — Surtos de Loucura. For as long as a bout lasts, it deforms the
- * soundtrack and strikes now and then with a file of its pool, or with a burst of
- * the sound of the app.
+ * soundtrack and strikes now and then with a file of its pool, or with the
+ * sounds of the app.
  *
  * "Parar tudo" silences the bouts of that moment for good: they give the soundtrack
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
