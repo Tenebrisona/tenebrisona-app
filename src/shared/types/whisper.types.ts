@@ -1,3 +1,5 @@
+import type { AppStingerId } from '../app-stingers.js'
+import type { Draw } from '../asset-shape.js'
 import type { BoutKind } from './sanity.types.js'
 
 /** Where the hallucinations of one investigator are heard, while a phone of theirs is connected. */
@@ -14,8 +16,13 @@ export type WhisperCue =
   | { kind: 'synth'; synth: WhisperSynth }
   /** A burst of a bout. */
   | { kind: 'bout'; bout: BoutKind; seconds: number }
-  /** A sound of the library, with its own cut. A bout has a volume for it that takes the place of its own. */
-  | { kind: 'asset'; assetId: number; volume?: number }
+  /**
+   * A sound of the library, with its own cut and everything that the app does to it. A bout has a volume for it that
+   * takes the place of its own. Without a draw, the phone gets one of its own.
+   */
+  | { kind: 'asset'; assetId: number; volume?: number; draw?: Draw }
+  /** A sting of the app. A phone that cannot read it plays the burst of its bout, for `seconds`. */
+  | { kind: 'app_stinger'; stingerId: AppStingerId; seconds: number; volume?: number; draw?: Draw }
   /** A short and gentle sound, to check the headphones. */
   | { kind: 'test' }
 
@@ -38,6 +45,8 @@ export interface WhisperSeatState {
   connectedCount: number
   /** All of them answer late, or not at all. */
   isWeak: boolean
+  /** One of them is playing something. */
+  isPlaying: boolean
   routingMode: WhisperRouting
   joinUrl: string
   /** Rows of the QR code of `joinUrl`, from encodeQr. */

@@ -1,5 +1,6 @@
 /** Private whispers, with the phone of a player in another process: the link, the bout only in the headphones, and the table as a net. */
 import assert from 'node:assert/strict'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -60,7 +61,12 @@ before(async () => {
   vite = await startVite()
   const file = join(dir, 'Grito do porão.wav')
   writeTone(file, { seconds: 3, frequency: 500 })
-  app = await launchApp(join(dir, 'data'))
+  const native = join(dir, 'native')
+  mkdirSync(join(native, 'stingers'), { recursive: true })
+  writeTone(join(native, 'stingers', 'mania_01.ogg'), { seconds: 2, frequency: 700 })
+  writeTone(join(native, 'stingers', 'mania_02.ogg'), { seconds: 2, frequency: 900 })
+  process.env.TENEBRISONA_NATIVE_SOUNDS = native
+  app = await launchApp(join(dir, 'data')).finally(() => delete process.env.TENEBRISONA_NATIVE_SOUNDS)
   await app.evaluate(async (file) => {
     const { asset } = await window.api.importAsset({ file_path: file, title: 'Grito do porão', type: 'sfx' })
     await window.api.updateAsset(asset.id, { favorite: 1 })
@@ -194,11 +200,68 @@ test('a file of the Liber goes by a ticket that works once', async () => {
   for (const secret of ['Grito', '.wav', dir]) assert.ok(!decodeURIComponent(media[0]).includes(secret))
   const token = new URL(link).pathname.split('/')[2]
   assert.equal((await fetch(media[0], { headers: { Authorization: `Bearer ${token}` } })).status, 404)
-  // What "Parar tudo" does also reaches the phones
-  await app.evaluate(async () => (await import('/src/features/session/stop-everything.ts')).stopEverything())
-  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
   await app.press('Escape', 'Escape', 27)
   await waitFor(() => app.evaluate(() => document.querySelector('dialog[open]') === null), 'the menu to close')
+  await waitFor(async () => !(await app.evaluate(() => document.body.innerText.includes('Parar tudo'))), 'the button to leave with the sound', 8000)
+})
+
+/** What the page of the app would send, without the menu. */
+const send = (cue) => app.evaluate(async (cue) => (await import('/src/state/whisper.store.ts')).sendWhisper(1, cue), cue)
+/** The strongest frequency in the phone, in Hz. */
+const pitchInPhone = () => phone.evaluate(() => {
+  const { ear } = window
+  const bins = new Float32Array(ear.frequencyBinCount)
+  ear.getFloatFrequencyData(bins)
+  return (bins.indexOf(Math.max(...bins)) * ear.context.sampleRate) / ear.fftSize
+})
+
+test('"Parar tudo" is on the screen while only a phone plays, and silences it', async () => {
+  const isShown = () => app.evaluate(() => document.body.innerText.includes('Parar tudo'))
+  assert.equal(await isShown(), false)
+  await send({ kind: 'bout', bout: 'mania', seconds: 30 })
+  await phoneIsHeard()
+  await waitFor(isShown, 'the button')
+  assert.equal(await listenAtTable(), 0)
+  await app.click('Parar tudo')
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
+  await waitFor(async () => !(await isShown()), 'the button to leave')
+})
+
+test('the phone plays a file as the app does: its speed, its draw and its room', async () => {
+  await app.evaluate(() => window.api.updateAsset(1, { pitch_semitones: 12, pitch_jitter_cents: 100, room_mix: 0.5, vintage: 0.5, pan: 0.3 }))
+  const { cueId } = await send({ kind: 'asset', assetId: 1, draw: { pitch: 1, volume: 0, pan: 0 } })
+  assert.ok(cueId)
+  await sleep(900)
+  const pitch = await pitchInPhone()
+  assert.ok(Math.abs(pitch / (500 * 2 ** (13 / 12)) - 1) < 0.01, `${pitch} Hz`)
+  // The file is over at 1.4 s, and the room is not
+  await sleep(1300)
+  assert.ok((await phone.peak()) > 0.001, 'the room ends with the file')
+  await waitFor(async () => (await phone.peak()) < 0.0005, 'the room to end', 4000)
+  await waitFor(async () => !(await room()).seats[0].isPlaying, 'the phone to say so')
+  await app.evaluate(() => window.api.updateAsset(1, { pitch_semitones: 0, pitch_jitter_cents: 0, room_mix: 0, vintage: 0, pan: 0 }))
+})
+
+test('a sting of the app goes to the phone, which makes its own burst when it cannot read it', async () => {
+  const before = phone.requests.length
+  const media = () => phone.requests.slice(before).filter((url) => url.includes('/whisper-media/'))
+  await send({ kind: 'app_stinger', stingerId: 'mania_01', seconds: 6 })
+  await sleep(900)
+  const pitch = await pitchInPhone()
+  assert.ok(Math.abs(pitch - 700) < 5, `${pitch} Hz`)
+  assert.equal(media().length, 1)
+  assert.ok(!decodeURIComponent(media()[0]).includes('mania'))
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the sting to end', 5000)
+
+  // As for a phone without the format of the file
+  writeFileSync(join(dir, 'native', 'stingers', 'mania_02.ogg'), 'not a sound')
+  const { cueId } = await send({ kind: 'app_stinger', stingerId: 'mania_02', seconds: 6 })
+  assert.ok(cueId, 'the table would play it')
+  assert.equal(media().length, 2)
+  await phoneIsHeard()
+  assert.equal(await listenAtTable(), 0)
+  await app.evaluate(async () => (await import('/src/features/session/stop-everything.ts')).stopEverything())
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
 })
 
 test('a phone that dies in the middle gives the sting back to the table, and moves nothing', async () => {

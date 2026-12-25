@@ -899,7 +899,7 @@ async function captureTabletop() {
     assets.filter(({ type }) => type === 'sfx' || type === 'voice').slice(0, 9).forEach(({ id }) => updateAsset(id, { favorite: 1 }))
     const seats = investigators.map(({ id }, i) => {
       const joinUrl = `http://192.168.0.104:51234/#s=${id}-Vq3xLm8TgRb2NcYp7KdHfA`
-      return { investigatorId: id, connectedCount: i % 2 === 0 ? 1 : 0, isWeak: i === 2, routingMode: 'private', joinUrl, qrSvgMatrix: encodeQr(joinUrl) }
+      return { investigatorId: id, connectedCount: i % 2 === 0 ? 1 : 0, isWeak: i === 2, isPlaying: false, routingMode: 'private', joinUrl, qrSvgMatrix: encodeQr(joinUrl) }
     })
     useWhisperStore.setState({ status: {
       state: 'on', failure: null, investigationId: investigators[0].investigation_id, address: '192.168.0.104', port: 51234,

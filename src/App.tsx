@@ -27,7 +27,7 @@ import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
 import { stopEverything } from './features/session/stop-everything.ts';
 import { followVtt } from './state/vtt.store.ts';
-import { followWhispers, leaveWhisperRoom } from './state/whisper.store.ts';
+import { followWhispers, isWhisperPlaying, leaveWhisperRoom, useWhisperStore } from './state/whisper.store.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { followAudioDevices } from './audio/audio-devices.ts';
@@ -101,7 +101,8 @@ function App() {
   const [databaseFailure, setDatabaseFailure] = useState<DatabaseFailure | null>(null);
   const isPushing = useMythosStore((s) => s.isPushing);
   // O suspense de uma rolagem também é som, mas não vem da biblioteca
-  const isAnythingPlaying = useIsPlaying() || isPushing;
+  const isWhispering = useWhisperStore(isWhisperPlaying);
+  const isAnythingPlaying = useIsPlaying() || isPushing || isWhispering;
   const isMicOpen = useSyncExternalStore(VoiceModulator.subscribe, () => ['starting', 'on'].includes(VoiceModulator.getState().mic));
   const isLive = useAudioStore((s) => s.sessionMode === 'live') && isInInvestigation;
   // Nem com uma investigação em pausa atrás do menu, nem onde se testam sons e voz
