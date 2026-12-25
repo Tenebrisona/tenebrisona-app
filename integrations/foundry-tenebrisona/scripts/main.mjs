@@ -88,6 +88,14 @@ const api = {
   endPush: (result = null) => send({ type: 'roll.push_end', result }),
   setMythosLevel: (level) => send({ type: 'mythos.level', level }),
   setVacuum: (active) => send({ type: 'mythos.vacuum', active }),
+  chase: {
+    /** All optional: what is missing stays as the Keeper chose it in Tenebrisona. */
+    start: ({ role, style, distance } = {}) => send({ type: 'chase.start', role, style, distance }),
+    setDistance: (distance) => send({ type: 'chase.distance', distance }),
+    moveDistance: (delta) => send({ type: 'chase.distance', delta }),
+    obstacle: (result, { movesDistance } = {}) => send({ type: 'chase.obstacle', result, movesDistance }),
+    end: (outcome) => send({ type: 'chase.end', outcome })
+  },
   playScene: (nameOrId) => send({ type: 'scene.play', nameOrId }),
   stopAll: () => send({ type: 'audio.stop_all' }),
   /** Any event of the bridge. */
