@@ -14,6 +14,8 @@ import { registerAudioHandlers } from './audio.ipc.js'
 import { registerSessionLogHandlers } from './session-log.ipc.js'
 import { registerSettingsHandlers } from './settings.ipc.js'
 import { registerVoicePresetHandlers } from './voice-preset.ipc.js'
+import { registerVttHandlers } from './vtt.ipc.js'
+import { registerWhisperHandlers } from './whisper.ipc.js'
 
 /** Every channel of the contract in src/shared/types/ipc.ts. */
 export function registerIpcHandlers(): void {
@@ -33,4 +35,6 @@ export function registerIpcHandlers(): void {
   registerSessionLogHandlers()
   registerSettingsHandlers()
   registerVoicePresetHandlers()
+  registerVttHandlers()
+  registerWhisperHandlers()
 }

@@ -1,0 +1,5 @@
+# The scan reads every branch. These two are not secrets:
+# the placeholder SEU_TOKEN in an example of curl
+d7c648b0b867468f0956252e5745702d17dcfb37:integrations/foundry-tenebrisona/README.md:curl-auth-header:56
+# the sample key of RFC 6455, "the sample nonce" in Base64
+5cea1c5acb5fdf4ab67f8a2e6a2b42bbbbeea258:electron/services/websocket.test.ts:generic-api-key:35

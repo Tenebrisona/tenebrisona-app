@@ -43,7 +43,7 @@ beforeAll(async () => {
   api = electron.exposed.get('api') as TenebrisonaAPI
 })
 
-const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'getPathForFile']
+const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'onVttEvent', 'onVttStatus', 'onWhisperStatus', 'onWhisperLost', 'getPathForFile']
 const calls = () =>
   Object.entries(api).filter(([name]) => !NOT_A_CALL.includes(name)) as [string, (...args: unknown[]) => Promise<unknown[]>][]
 
@@ -79,6 +79,17 @@ it('tells the page of each cover that is found, without the event, until it unsu
   const found = { asset_id: 1, cover: { cover_file: 'a.png', cover_source: 'folder', cover_credit: null } }
   electron.listeners.get('cover:found')!({ sender: 'electron' }, found)
   expect(listener.mock.calls).toEqual([[found]])
+  unsubscribe()
+  expect(electron.listeners.size).toBe(0)
+})
+
+it.each([
+  ['onVttEvent', 'vtt:event'], ['onVttStatus', 'vtt:status'], ['onWhisperStatus', 'whisper:status'], ['onWhisperLost', 'whisper:lost']
+] as const)('gives %s only what the main process sent, until it unsubscribes', (name, channel) => {
+  const listener = vi.fn()
+  const unsubscribe = api[name](listener)
+  electron.listeners.get(channel)!({ sender: 'electron' }, { some: 'value' })
+  expect(listener.mock.calls).toEqual([[{ some: 'value' }]])
   unsubscribe()
   expect(electron.listeners.size).toBe(0)
 })

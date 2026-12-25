@@ -24,9 +24,13 @@ import type { DatabaseFailure } from './shared/types/ipc.ts';
 import Settings from './features/settings/index.tsx';
 import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
-import { AssetPlayer } from './audio/AssetPlayer.ts';
+import { stopEverything } from './features/session/stop-everything.ts';
+import { followVtt } from './state/vtt.store.ts';
+import { followWhispers, leaveWhisperRoom } from './state/whisper.store.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { followAudioDevices } from './audio/audio-devices.ts';
+import { loadAudioDevices } from './audio/audio-devices.store.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
 import { StingerPools } from './audio/StingerPools.ts';
@@ -78,6 +82,7 @@ function App() {
     changeSessionMode('prep');
     // Its buttons live in the investigation; the loops have theirs in every one
     PlaylistPlayer.stop();
+    leaveWhisperRoom();
     useInvestigationStore.getState().setActive(null);
   };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
@@ -191,6 +196,10 @@ function App() {
     return useVoiceDuckingStore.subscribe(VoiceDucking.apply);
   }, []);
 
+  useEffect(followVtt, []);
+  useEffect(followWhispers, []);
+  useEffect(followAudioDevices, []);
+
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
     const results = await Promise.all([
@@ -226,7 +235,7 @@ function App() {
       if (!(await loadData())) return;
       focusView();
       await Promise.all([
-        recoverVolume(), loadMotionPreference(), loadVoiceDucking(), loadLocale(), useMenuStore.getState().load(),
+        recoverVolume(), loadMotionPreference(), loadVoiceDucking(), loadAudioDevices(), loadLocale(), useMenuStore.getState().load(),
       ]);
     } catch (error) {
       console.error('Could not check the database', error);
@@ -350,8 +359,7 @@ function App() {
           className="stop-all is-dusk"
           icon={<GiPlainSquare />}
           onClick={() => {
-            AssetPlayer.stopAll();
-            useMythosStore.getState().dispatch({ type: 'push_ended', result: null });
+            stopEverything();
             focusView();
           }}
         >
