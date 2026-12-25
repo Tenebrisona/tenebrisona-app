@@ -32,6 +32,7 @@
   flex: 0 1 auto;
   align-items: center;
   gap: var(--space-1);
+  position: relative;
   min-width: 0;
   line-height: 1.25rem;
 }
@@ -44,6 +45,10 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.now-items .now-short {
+  display: none;
 }
 
 .now-items .now-rest {
@@ -73,7 +78,28 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .now-items[data-count='1'] span {
+  /* A primeira, que é a que mais muda, tem a linha só para ela */
+  .now-items[data-count='3'] > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  /* Dos loops, basta a conta: o nome da faixa precisa do lugar. O leitor de tela continua a ouvir a frase */
+  .now-items[data-count='3']:has(.now-short) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .now-items:is([data-count='3'], [data-count='4']) .now-short {
+    display: inline;
+  }
+
+  .now-items:is([data-count='3'], [data-count='4']) .now-long {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+  }
+
+  .now-items[data-count='1'] span:not(.now-short) {
     display: -webkit-box;
     white-space: normal;
     -webkit-box-orient: vertical;

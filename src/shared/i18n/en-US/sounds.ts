@@ -17,6 +17,7 @@ export const sounds = {
   noLoops: 'No loop. Import music or ambiences in Liber Azathoth.',
   tagFilter: 'Filter effects by tag',
   allTags: 'All tags',
+  allTagsShort: 'All',
   untagged: 'Untagged',
   loopsOn_one: '{count} loop playing',
   loopsOn_other: '{count} loops playing',

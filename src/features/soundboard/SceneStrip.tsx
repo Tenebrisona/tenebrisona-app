@@ -1,10 +1,13 @@
 import { PiListNumbersBold, PiWavesBold } from 'react-icons/pi'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
+import { usePlaylistsStore } from '../../state/playlists.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import type { ContinuousScene, Scene, SequentialScene } from '../../shared/types/investigation.types'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
+import { sceneCover } from './button-cover'
+import CoverBackdrop from './CoverBackdrop'
 import { describeStep, describeStepBriefly } from './scene-form'
 import { toggleScene, useAtmosphere, useScenePlayer } from './scene-player'
 import { t, tn } from '../../shared/i18n'
@@ -48,11 +51,14 @@ function SequenceButton({ scene, hotkey }: { scene: SequentialScene; hotkey: str
       <span className="strip-name">{name}</span>
       {run && <span className="strip-detail">{count}: {describeStepBriefly(steps[run.next], assets)}</span>}
       {(run || hotkey) && <kbd aria-hidden="true">{run ? SESSION_SHORTCUTS.cancelScene.keys[0] : hotkey}</kbd>}
+      <CoverBackdrop cover={sceneCover(scene, assets, [])} />
     </button>
   )
 }
 
 function AtmosphereButton({ scene, hotkey }: { scene: ContinuousScene; hotkey: string | undefined }) {
+  const assets = useAudioStore((s) => s.assets)
+  const playlists = usePlaylistsStore((s) => s.playlists)
   const { scene: current, layerIds } = useAtmosphere()
   const playingIds = usePlayingIds()
   const { id, name, notes } = scene
@@ -71,6 +77,7 @@ function AtmosphereButton({ scene, hotkey }: { scene: ContinuousScene; hotkey: s
       <span className="strip-name">{name}</span>
       {detail && <span className="strip-detail">{detail}</span>}
       {hotkey && <kbd aria-hidden="true">{hotkey}</kbd>}
+      <CoverBackdrop cover={sceneCover(scene, assets, playlists)} />
     </button>
   )
 }
