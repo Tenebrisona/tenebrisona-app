@@ -22,6 +22,7 @@ let people: { id: number; character_name: string }[]
 let addresses: LanAddress[]
 let sounds: Map<number, WhisperSound>
 let time: number
+const BEAT_MS = 100
 const losses: WhisperLoss[] = []
 const statuses: WhisperServerStatus[] = []
 
@@ -34,7 +35,7 @@ beforeEach(async () => {
   sounds = new Map([[7, { filePath, startMs: 100, endMs: 900, volume: 0.5 }]])
   room = createWhisperLan({
     readInvestigators: () => people, findSound: (id) => sounds.get(id) ?? null, defaultRouting: () => 'private',
-    onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), listAddresses: () => addresses, now: () => time
+    onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), listAddresses: () => addresses, now: () => time, beatMs: BEAT_MS
   })
   await room.open(5, 0)
 })
@@ -68,12 +69,16 @@ type Received = { type: string; id: string; code?: string; seconds?: number; nam
 function openSocket(url: string, origin = new URL(url).origin.replace('ws:', 'http:')): WebSocket {
   return new (WebSocket as unknown as new (url: string, options: object) => WebSocket)(url, { headers: { Origin: origin } })
 }
-async function connectPhone(id: number, { isReady = true, answer }: { isReady?: boolean; answer?: 'ack' } = {}) {
+/** `beats` says what the page does with the question of each beat: by default, it answers at once. */
+async function connectPhone(id: number, { isReady = true, answer, beats = (reply) => reply() }: {
+  isReady?: boolean; answer?: 'ack'; beats?: (reply: () => void) => void
+} = {}) {
   const socket = openSocket(`${seatOf(id).joinUrl.replace('http:', 'ws:')}/ws`)
   const messages: Received[] = []
   const say = (message: object) => socket.send(JSON.stringify(message))
   socket.onmessage = ({ data }) => {
     const message = JSON.parse(data as string) as Received
+    if (message.type === 'ping') return beats(() => say({ type: 'pong' }))
     messages.push(message)
     if (answer && message.type === 'cue') say({ type: answer, id: message.id })
   }
@@ -222,8 +227,33 @@ describe('cues', () => {
     await vi.waitFor(() => expect(seatOf(1).connectedCount).toBe(1))
     say({ type: 'suspended' })
     await vi.waitFor(() => expect(seatOf(1).connectedCount).toBe(0))
-    say({ type: 'ping' })
-    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'pong' }))
+  })
+
+  it('leaves out a phone that froze the page, and takes it back when it wakes up', async () => {
+    let isFrozen = false
+    let wake = () => {}
+    const { cue, say, messages } = await connectPhone(1, { beats: (reply) => { if (isFrozen) wake = reply; else reply() } })
+    const sent = room.send(1, { kind: 'bout', bout: 'paranoia', seconds: 8 })
+    const { id } = await cue()
+    say({ type: 'ack', id })
+    expect(await sent).toEqual({ cueId: id })
+    isFrozen = true
+    await vi.waitFor(() => expect(seatOf(1)).toMatchObject({ connectedCount: 0, isWeak: false }), 2000)
+    expect(losses).toEqual([{ investigatorId: 1, cueId: id }])
+    // The table took it: the phone must not go on with it when it wakes up
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'stop', id }))
+    expect(await room.send(1, { kind: 'test' })).toEqual({ cueId: null })
+    isFrozen = false
+    wake()
+    await vi.waitFor(() => expect(seatOf(1)).toMatchObject({ connectedCount: 1, isWeak: false }))
+  })
+
+  it('tells when the phone answers late, and when it is good again', async () => {
+    let delay = 900
+    await connectPhone(1, { beats: (reply) => { time += delay; reply() } })
+    await vi.waitFor(() => expect(seatOf(1)).toMatchObject({ connectedCount: 1, isWeak: true }), 2000)
+    delay = 20
+    await vi.waitFor(() => expect(seatOf(1).isWeak).toBe(false), 2000)
   })
 
   it('go only to their own seat, with a code that says nothing', async () => {

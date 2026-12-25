@@ -70,6 +70,10 @@
   color: var(--success);
 }
 
+.seat-row > p.is-weak {
+  color: var(--color-lamp);
+}
+
 .seat-row svg {
   flex: none;
 }

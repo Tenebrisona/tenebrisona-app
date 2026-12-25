@@ -224,7 +224,7 @@ const whisperRoom = (connectedCount) => app.evaluate(async (connectedCount) => {
   const state = useInvestigatorsStore.getState()
   const chosen = chosenInvestigator(state).id
   const seats = state.investigators.map(({ id }) => ({
-    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, routingMode: 'private',
+    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, isWeak: false, routingMode: 'private',
     joinUrl: `http://192.168.0.10:4000/s/${id}`, qrSvgMatrix: ['1']
   }))
   useWhisperStore.setState({ status: connectedCount === null

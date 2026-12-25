@@ -46,8 +46,9 @@ export interface WhisperLanOptions {
   onLost: (loss: WhisperLoss) => void
   /** The most likely first. */
   listAddresses?: () => LanAddress[]
-  /** Only the tests change it. */
+  /** Only the tests change these. */
   now?: () => number
+  beatMs?: number
 }
 
 /** The room of private whispers, on the local network. It opens when `open` is called, and never by itself. */
@@ -66,9 +67,16 @@ export interface WhisperLan {
   stop: (investigatorId: number, cueId?: string) => void
 }
 
-const HEARTBEAT_MS = 2000
+const HEARTBEAT_MS = 3000
+/** How often the page has to say that it still runs. */
+const BEAT_MS = 2000
+/** After this many beats without an answer, the phone froze the page. */
+const MISSED_BEATS = 3
+/** The delay that counts as a weak signal, and the one that it has to go back to. */
+const WEAK_MS = 400
+const GOOD_MS = 250
 /** A sound that the phone makes starts at once; a file is downloaded and decoded before. */
-const SYNTH_ACK_MS = 700
+const SYNTH_ACK_MS = 1000
 const FILE_ACK_MS = 4000
 const TICKET_MS = 30_000
 const MAX_FILE_BYTES = 30 * 1024 * 1024
@@ -83,8 +91,18 @@ const STOP_GRACE_MS = 200
 
 interface Phone {
   connection: WebSocketConnection
+  /** The sound is on. */
   isReady: boolean
+  /** When the beat that has no answer yet left. */
+  beatAt: number | null
+  missedBeats: number
+  /** Of an answer, smoothed. */
+  delayMs: number
+  isWeak: boolean
 }
+
+const isFrozen = ({ missedBeats }: Phone) => missedBeats >= MISSED_BEATS
+const isListening = (phone: Phone) => phone.isReady && !isFrozen(phone)
 
 interface Cue {
   id: string
@@ -136,7 +154,7 @@ function listen(server: Server, address: string, port: number): Promise<number> 
 }
 
 export function createWhisperLan({
-  readInvestigators, findSound, defaultRouting, onStatus, onLost, listAddresses = listLanAddresses, now = Date.now
+  readInvestigators, findSound, defaultRouting, onStatus, onLost, listAddresses = listLanAddresses, now = Date.now, beatMs = BEAT_MS
 }: WhisperLanOptions): WhisperLan {
   let status = WHISPER_OFF
   let room: Room | null = null
@@ -157,9 +175,11 @@ export function createWhisperLan({
       state: 'on', failure: null, investigationId, address, port, addresses,
       seats: [...seats.values()].map(({ investigatorId, phones, routing, token }) => {
         const joinUrl = `http://${address}:${port}/s/${token}`
+        const listening = [...phones].filter(isListening)
         return {
           investigatorId,
-          connectedCount: [...phones].filter(({ isReady }) => isReady).length,
+          connectedCount: listening.length,
+          isWeak: listening.length > 0 && listening.every(({ isWeak }) => isWeak),
           routingMode: routing,
           joinUrl,
           qrSvgMatrix: encodeQr(joinUrl)
@@ -191,6 +211,37 @@ export function createWhisperLan({
     const wasConfirmed = cue.answer === null
     endCue(seat, cue)
     if (wasConfirmed) onLost({ investigatorId: seat.investigatorId, cueId: cue.id })
+  }
+
+  /** Asks the page if it still runs, and learns how far it is from the last answer. */
+  function beat(seat: Seat, phone: Phone): void {
+    if (phone.beatAt === null) {
+      phone.beatAt = now()
+      return tell(phone, { type: 'ping' })
+    }
+    if (isFrozen(phone)) return
+    phone.missedBeats++
+    const wasWeak = phone.isWeak
+    phone.isWeak = true
+    if (isFrozen(phone)) {
+      // What was already scheduled may still sound, or go on when the page wakes up: the table has it now
+      for (const { id, waiting, playing } of seat.cues.values()) if (waiting.has(phone) || playing.has(phone)) tell(phone, { type: 'stop', id })
+      dropFromCues(seat, phone)
+    }
+    if (phone.isReady && (!wasWeak || isFrozen(phone))) refresh()
+  }
+
+  function receiveBeat(phone: Phone): void {
+    if (phone.beatAt === null) return
+    const delay = now() - phone.beatAt
+    const wasWeak = phone.isWeak
+    const wasFrozen = isFrozen(phone)
+    phone.beatAt = null
+    phone.missedBeats = 0
+    // What it took to wake up says nothing about the network
+    if (!wasFrozen) phone.delayMs += (delay - phone.delayMs) * 0.3
+    phone.isWeak = phone.delayMs > (wasWeak ? GOOD_MS : WEAK_MS)
+    if (phone.isReady && (wasFrozen || phone.isWeak !== wasWeak)) refresh()
   }
 
   const dropFromCues = (seat: Seat, phone: Phone) => [...seat.cues.values()].forEach((cue) => dropFromCue(seat, cue, phone))
@@ -257,7 +308,7 @@ export function createWhisperLan({
       const host = hostOf(room)
       return reply(200, renderWhisperPage({ name: seat.name, locale: getLocale(), nonce }), {
         'Content-Type': 'text/html; charset=utf-8',
-        // The icon of the page and the silence that keeps the sound awake are data: URLs
+        // The icon of the page and the hum that keeps the page awake are data: URLs
         'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
           `connect-src http://${host} ws://${host}; media-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
       })
@@ -310,7 +361,7 @@ export function createWhisperLan({
       onMessage: (text) => {
         const message = parseFromPhone(text)
         if (!message || !takeMessage()) return connection?.close(CloseCode.policy)
-        if (message.type === 'ping') return tell(phone, { type: 'pong' })
+        if (message.type === 'pong') return receiveBeat(phone)
         if (message.type === 'ready' || message.type === 'suspended') {
           const isReady = message.type === 'ready'
           if (isReady === phone.isReady) return
@@ -332,13 +383,15 @@ export function createWhisperLan({
         cue.answer = null
       },
       onClose: () => {
+        clearInterval(beats)
         if (!seat.phones.delete(phone)) return
         dropFromCues(seat, phone)
         if (phone.isReady) refresh()
       }
     })
     if (!connection) return
-    const phone: Phone = { connection, isReady: false }
+    const phone: Phone = { connection, isReady: false, beatAt: null, missedBeats: 0, delayMs: 0, isWeak: false }
+    const beats = setInterval(() => beat(seat, phone), beatMs)
     seat.phones.add(phone)
     tell(phone, { type: 'name', name: seat.name })
   }
@@ -496,7 +549,7 @@ export function createWhisperLan({
     send: async (investigatorId, cue) => {
       const target = room
       const seat = target?.seats.get(investigatorId)
-      const phones = seat ? [...seat.phones].filter(({ isReady }) => isReady) : []
+      const phones = seat ? [...seat.phones].filter(isListening) : []
       if (!target || !seat || phones.length === 0) return { cueId: null }
       const sound = cue.kind === 'asset' ? findSound(cue.assetId) : null
       if (cue.kind === 'asset' && (!sound || !isReadableFile(sound))) return { cueId: null }

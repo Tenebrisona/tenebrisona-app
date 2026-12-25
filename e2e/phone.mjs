@@ -10,7 +10,7 @@ import { createDataDir, removeDir, waitFor } from './driver.mjs'
 
 const electronPath = createRequire(import.meta.url)('electron')
 
-/** Listens to what goes to the headphones, whatever the page builds. */
+/** Listens to what goes to the headphones, whatever the page builds, and keeps the buttons of the lock screen. */
 const EARS = `(() => {
   const connect = AudioNode.prototype.connect
   AudioNode.prototype.connect = function (to, ...rest) {
@@ -19,6 +19,12 @@ const EARS = `(() => {
       connect.call(this, window.ear)
     }
     return connect.call(this, to, ...rest)
+  }
+  window.lockScreen = {}
+  const { setActionHandler } = MediaSession.prototype
+  MediaSession.prototype.setActionHandler = function (action, handler) {
+    window.lockScreen[action] = handler
+    return setActionHandler.call(this, action, handler)
   }
 })()`
 
@@ -114,6 +120,14 @@ async function connect(child, url) {
       }
       return (await state()) !== 'idle'
     }, 'the touch on the phone'),
+    /** The window hides, and the page is throttled like the one of a phone in a pocket. */
+    setScreen: async (isOn) => {
+      await evaluate((isOn) => console.log(isOn ? 'phone:screen-on' : 'phone:screen-off'), isOn)
+      await waitFor(() => evaluate((isOn) => (document.visibilityState === 'visible') === isOn, isOn), 'the screen of the phone')
+    },
+    /** What a phone does to a page that it does not let go on. */
+    setFrozen: (isFrozen) => send('Page.setWebLifecycleState', { state: isFrozen ? 'frozen' : 'active' }),
+    isAudible: () => evaluate(() => window.isAudible === true),
     /** The loudest of the last 0.7 s. */
     peak: () => evaluate(() => {
       if (!window.ear) return 0

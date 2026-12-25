@@ -7,6 +7,7 @@
 import type { Synth } from './whisper-synth.js'
 
 export interface WhisperClientTexts {
+  title: string
   connect: string
   resume: string
   idle: string
@@ -28,16 +29,18 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   const VOLUME_KEY = 'tenebrisona.volume'
   const FADE_S = 0.04
   const FILE_TIMEOUT_MS = 3800
-  const PING_MS = 3000
-  const SILENCE_MS = 7000
-  const MAX_WAIT_MS = 10_000
+  const CHECK_MS = 3000
+  const SILENCE_MS = 8000
+  const MAX_WAIT_MS = 5000
   const SEGMENT_S = 12
+  /** Timers of a page that nobody sees may run a second late. */
+  const AHEAD_S = 2.5
 
   type State = 'idle' | 'connecting' | 'connected' | 'reconnecting' | 'blocked' | 'unsupported' | 'revoked'
   interface File { ticket: string; startMs: number; endMs: number | null; volume: number }
   type Message =
     | { type: 'name'; name: string }
-    | { type: 'pong' }
+    | { type: 'ping' }
     | { type: 'cue'; id: string; code?: string; seconds?: number; file?: File }
     | { type: 'stop'; id: string }
 
@@ -57,6 +60,8 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   let socket: WebSocket | null = null
   let isReady = false
   let isOver = false
+  /** The player, or the phone in a call or without its headphones, paused the sound. */
+  let isPaused = false
   let attempts = 0
   let retryTimer = 0
   let lastHeard = 0
@@ -91,9 +96,15 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     if (context) volumeGain.gain.setTargetAtTime((value / 100) ** 2, context.currentTime, 0.02)
   }
 
-  const silence = () => {
-    const size = 8000
-    const bytes = new Uint8Array(44 + size).fill(128)
+  /**
+   * Too low and too quiet to be heard, but not silent. A phone with the screen off only lets a page go on
+   * while an audio element of some length plays something: pure silence, or a short loop, does not count.
+   */
+  const hum = () => {
+    const rate = 8000
+    const samples = rate * 10
+    const size = samples * 2
+    const bytes = new Uint8Array(44 + size)
     const view = new DataView(bytes.buffer)
     const text = (offset: number, value: string) => [...value].forEach((char, i) => view.setUint8(offset + i, char.charCodeAt(0)))
     text(0, 'RIFF')
@@ -102,19 +113,29 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     view.setUint32(16, 16, true)
     view.setUint16(20, 1, true)
     view.setUint16(22, 1, true)
-    view.setUint32(24, size, true)
-    view.setUint32(28, size, true)
-    view.setUint16(32, 1, true)
-    view.setUint16(34, 8, true)
+    view.setUint32(24, rate, true)
+    view.setUint32(28, rate * 2, true)
+    view.setUint16(32, 2, true)
+    view.setUint16(34, 16, true)
     text(36, 'data')
     view.setUint32(40, size, true)
+    for (let i = 0; i < samples; i++) view.setInt16(44 + i * 2, Math.round(24 * Math.sin((2 * Math.PI * 20 * i) / rate)), true)
     let binary = ''
     for (const byte of bytes) binary += String.fromCharCode(byte)
     return 'data:audio/wav;base64,' + btoa(binary)
   }
 
+  /** What the lock screen shows: only the name, as in the page. */
+  const label = () => {
+    if (!('mediaSession' in navigator) || !('MediaMetadata' in window)) return
+    navigator.mediaSession.metadata = new MediaMetadata({ title: document.title, artist: config.texts.title })
+  }
+
   const createOutput = () => {
-    const created = new AudioContext({ latencyHint: 'interactive' })
+    // Without it, an iPhone stops the sound with the screen, and with its silent switch
+    const { audioSession } = navigator as Navigator & { audioSession?: { type: string } }
+    if (audioSession) audioSession.type = 'playback'
+    const created = new AudioContext({ latencyHint: 'balanced' })
     output = created.createGain()
     const compressor = created.createDynamicsCompressor()
     compressor.threshold.value = -14
@@ -131,21 +152,32 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     awake.connect(created.destination)
     awake.start()
     synth = createSynth(created)
-    keeper = new Audio(silence())
+    keeper = new Audio(hum())
     keeper.loop = true
     keeper.setAttribute('playsinline', '')
+    keeper.addEventListener('pause', pause)
+    keeper.addEventListener('play', () => {
+      if (isPaused) void start()
+    })
+    label()
+    if ('mediaSession' in navigator) {
+      navigator.mediaSession.setActionHandler('play', () => void start())
+      navigator.mediaSession.setActionHandler('pause', () => keeper?.pause())
+    }
     created.addEventListener('statechange', update)
     return created
   }
 
-  const keepScreenOn = () => {
-    if (!('wakeLock' in navigator) || document.visibilityState !== 'visible') return
-    navigator.wakeLock.request('screen').catch(() => {})
+  const pause = () => {
+    if (isOver) return
+    isPaused = true
+    void context?.suspend().catch(() => {})
+    update()
   }
 
   const update = () => {
     if (isOver) return
-    const isLoud = context?.state === 'running'
+    const isLoud = context?.state === 'running' && !isPaused
     const isLinked = socket?.readyState === WebSocket.OPEN
     if (isLinked && isLoud !== isReady) {
       isReady = isLoud
@@ -162,6 +194,9 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     clearTimeout(retryTimer)
     for (const stop of [...playing.values()]) stop()
     keeper?.pause()
+    if ('mediaSession' in navigator) navigator.mediaSession.metadata = null
+    // The phone may rest now. The fades end first
+    setTimeout(() => void context?.close().catch(() => {}), 200)
     show('revoked')
   }
 
@@ -203,7 +238,7 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
       next = window.setTimeout(() => {
         last = synth(code, gain, Math.max(active.currentTime, start + from), Math.min(left, SEGMENT_S)) ?? last
         extend(from + SEGMENT_S)
-      }, (start + from - active.currentTime - 0.5) * 1000)
+      }, (start + from - active.currentTime - AHEAD_S) * 1000)
     }
     extend(SEGMENT_S)
     track(id, gain, Math.max(first.duration, seconds ?? 0), (at) => {
@@ -249,9 +284,11 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
     if (message.type === 'name') {
       byId('name').textContent = message.name
       document.title = message.name
-    } else if (message.type === 'stop') playing.get(message.id)?.()
+      if (context) label()
+    } else if (message.type === 'ping') say({ type: 'pong' })
+    else if (message.type === 'stop') playing.get(message.id)?.()
     else if (message.type === 'cue') {
-      if (context?.state !== 'running') say({ type: 'failed', id: message.id })
+      if (!isReady) say({ type: 'failed', id: message.id })
       else if (message.file) void playFile(message.id, message.file)
       else playCode(message.id, message.code ?? '', message.seconds)
     }
@@ -302,8 +339,8 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   const start = async () => {
     if (isOver) return
     context ??= createOutput()
+    isPaused = false
     void keeper?.play().catch(() => {})
-    keepScreenOn()
     // Some browsers never answer when they refuse
     await Promise.race([context.resume().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 400))])
     link()
@@ -311,21 +348,26 @@ export function runWhisperClient(config: WhisperClientConfig, createSynth: (cont
   }
 
   setInterval(() => {
-    if (socket?.readyState !== WebSocket.OPEN) return
-    if (Date.now() - lastHeard > SILENCE_MS) {
-      const dead = socket
-      socket = null
-      isReady = false
-      dead.close()
-      for (const stop of [...playing.values()]) stop()
-      void retry()
-    } else say({ type: 'ping' })
-  }, PING_MS)
+    if (isOver || !context) return
+    // Such as after a call, when nobody touched pause
+    if (context.state !== 'running' && !isPaused) void context.resume().catch(() => {})
+    if (socket?.readyState !== WebSocket.OPEN || Date.now() - lastHeard <= SILENCE_MS) return
+    const dead = socket
+    socket = null
+    isReady = false
+    dead.close()
+    for (const stop of [...playing.values()]) stop()
+    void retry()
+  }, CHECK_MS)
 
+  const wake = () => {
+    if (context && !isPaused) void start()
+    else if (context) link()
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || !context) return
-    void start()
+    if (document.visibilityState === 'visible') wake()
   })
+  document.addEventListener('resume', wake)
   window.addEventListener('online', () => {
     if (context) link()
   })

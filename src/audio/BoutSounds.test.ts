@@ -295,7 +295,7 @@ describe('with a phone', () => {
       status: {
         ...WHISPER_OFF, state: 'on',
         seats: Object.entries(seats).map(([id, { routingMode, connectedCount = 1 }]) => ({
-          investigatorId: Number(id), routingMode, connectedCount, joinUrl: '', qrSvgMatrix: []
+          investigatorId: Number(id), routingMode, connectedCount, isWeak: false, joinUrl: '', qrSvgMatrix: []
         }))
       }
     })
