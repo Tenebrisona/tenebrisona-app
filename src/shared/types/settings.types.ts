@@ -1,5 +1,9 @@
 import type { GroupSanityMode } from './sanity.types.js'
 import type { Locale } from '../i18n/locales.js'
+import { VTT_DEFAULT_PORT } from './vtt.types.js'
+import type { WhisperRouting } from './whisper.types.js'
+
+export const DEVICE_ID_MAX_LENGTH = 500
 
 export const MOTION_PREFERENCES = ['auto', 'full', 'reduced'] as const
 export type MotionPreference = (typeof MOTION_PREFERENCES)[number]
@@ -42,6 +46,25 @@ export interface AppSettings {
   analogGrainEnabled: boolean
   /** The one that "Continuar" opens. It may have been deleted or archived since. */
   lastInvestigationId: number | null
+  /** Where the table hears: speakers, or the virtual cable of a call. Empty for the default of the system. */
+  tableSinkId: string
+  /** The headphones of the Keeper. Null, or the same as the table, for no monitor. */
+  monitorSinkId: string | null
+  /** From 0 to 1. */
+  monitorVolume: number
+  /** The Keeper also hears the live microphone in the monitor. */
+  monitorLiveVoice: boolean
+  /** Empty for the default of the system. */
+  micDeviceId: string
+  /** The next three change with `configureVtt`, which also opens and closes the socket. */
+  vttBridgeEnabled: boolean
+  vttBridgePort: number
+  /** A combat in the tabletop raises the Mythos Meter. */
+  vttAutoCombatMythos: boolean
+  /** 0 for any free port. */
+  whisperLanPort: number
+  /** Of an investigator who was not given another one. It only matters with a phone connected. */
+  whisperDefaultRouting: WhisperRouting
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -59,5 +82,15 @@ export const DEFAULT_SETTINGS: AppSettings = {
   menuMusicVolume: 0.6,
   uiSoundsEnabled: true,
   analogGrainEnabled: true,
-  lastInvestigationId: null
+  lastInvestigationId: null,
+  tableSinkId: '',
+  monitorSinkId: null,
+  monitorVolume: 1,
+  monitorLiveVoice: false,
+  micDeviceId: '',
+  vttBridgeEnabled: false,
+  vttBridgePort: VTT_DEFAULT_PORT,
+  vttAutoCombatMythos: false,
+  whisperLanPort: 0,
+  whisperDefaultRouting: 'private'
 }

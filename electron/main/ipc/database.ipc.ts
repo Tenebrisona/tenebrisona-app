@@ -1,12 +1,15 @@
 import { ipcMain } from 'electron'
 import { getDb } from '../../services/db/connection.js'
 import { DatabaseError } from '../../services/db/open.js'
+import { resumeVttBridge } from './vtt.ipc.js'
 import type { DatabaseFailure } from '../../../src/shared/types/ipc.js'
 
 export function registerDatabaseHandlers(): void {
   ipcMain.handle('database:check', (): DatabaseFailure | null => {
     try {
       getDb()
+      // The first moment when the settings can be read
+      void resumeVttBridge()
       return null
     } catch (error) {
       if (error instanceof DatabaseError) return error.failure

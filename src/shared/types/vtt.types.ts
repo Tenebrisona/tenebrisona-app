@@ -1,0 +1,70 @@
+import type { SanityThreshold, MythosLevel } from './audio.types.js'
+import type { BoutKind, MindPhase } from './sanity.types.js'
+
+export const VTT_DEFAULT_PORT = 6768
+
+export interface VttBridgeStatus {
+  /** `waiting`: the socket is open, and no tabletop is connected. */
+  state: 'off' | 'waiting' | 'connected' | 'failed'
+  port: number
+  /** Null unless it failed. */
+  failure: 'port_in_use' | 'other' | null
+  /** What each connected tabletop calls itself, such as "Foundry VTT". */
+  clients: string[]
+}
+
+export interface VttBridgeChange {
+  enabled?: boolean
+  port?: number
+  autoCombatMythos?: boolean
+}
+
+export type VttModuleExport =
+  | { status: 'exported'; folder: string }
+  | { status: 'canceled' }
+  /** `message` is in the language of the interface, for the screen. */
+  | { status: 'refused'; message: string }
+
+/** Who an event is about: the stable id of the actor, the name of the character, or both. */
+export interface VttTarget {
+  externalId?: string
+  characterName?: string
+}
+
+export type VttIncomingEvent =
+  /** Only pairs who is already in the investigation. */
+  | { type: 'party.sync'; members: Required<VttTarget>[] }
+  | ({ type: 'investigator.upsert' } & Required<VttTarget>)
+  | ({ type: 'sanity.loss'; points: number } & VttTarget)
+  | ({ type: 'sanity.gain'; points: number } & VttTarget)
+  | ({ type: 'sanity.int_check'; passed: boolean } & VttTarget)
+  /** Without a kind or the rounds, the app rolls them. */
+  | ({ type: 'sanity.bout'; kind?: BoutKind; rounds?: number } & VttTarget)
+  | ({ type: 'sanity.bout_end' } & VttTarget)
+  | { type: 'roll.push_start' }
+  | { type: 'roll.push_end'; result: 'success' | 'fail' | null }
+  | { type: 'mythos.level'; level: MythosLevel }
+  | { type: 'mythos.vacuum'; active: boolean }
+  /** These two only change the Meter when the Keeper allows it in the settings. */
+  | { type: 'combat.start' }
+  | { type: 'combat.end' }
+  | { type: 'scene.play'; nameOrId: string | number }
+  | { type: 'audio.stop_all' }
+
+/** What a tabletop sees of the session. */
+export interface VttStateSnapshot {
+  investigators: {
+    id: number
+    externalId: string | null
+    characterName: string
+    sanity: number
+    maxSanity: number
+    isDead: boolean
+    phase: MindPhase['name']
+  }[]
+  groupSanity: number | null
+  groupThreshold: SanityThreshold
+  mythosLevel: MythosLevel
+  isVacuum: boolean
+  isPushing: boolean
+}
