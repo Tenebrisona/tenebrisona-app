@@ -7,6 +7,8 @@ import type { LoadedAudio } from './testing/load-audio'
 import { defaultBoutEffect } from '../shared/psychological'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
+import { WHISPER_OFF } from '../shared/types/whisper.types'
+import type { WhisperCue, WhisperReceipt } from '../shared/types/whisper.types'
 
 let audio: LoadedAudio
 let pools: FakePools
@@ -250,6 +252,251 @@ describe('silence', () => {
       await settle()
       audio.advance(2)
       expectNothingLeft()
+    }
+  })
+})
+
+describe('with a phone', () => {
+  type Seat = { routingMode: 'private' | 'both' | 'table'; connectedCount?: number }
+  let whispers: typeof import('../state/whisper.store')
+  let sent: { investigatorId: number; cue: WhisperCue }[]
+  let stopped: [number, string | undefined][]
+  /** What the phone answers. By default it confirms with a new id. */
+  let answer: () => Promise<WhisperReceipt>
+  let lose: (loss: { investigatorId: number; cueId: string }) => void
+  let unfollow: () => void
+
+  beforeEach(async () => {
+    sent = []
+    stopped = []
+    answer = async () => ({ cueId: `cue-${sent.length}` })
+    vi.stubGlobal('window', {
+      api: {
+        getWhisperStatus: () => new Promise(() => {}),
+        onWhisperStatus: () => () => {},
+        onWhisperLost: (listener: typeof lose) => {
+          lose = listener
+          return () => {}
+        },
+        sendWhisper: (investigatorId: number, cue: WhisperCue) => {
+          sent.push({ investigatorId, cue })
+          return answer()
+        },
+        stopWhisper: async (investigatorId: number, cueId?: string) => void stopped.push([investigatorId, cueId])
+      }
+    })
+    whispers = await import('../state/whisper.store')
+    unfollow = whispers.followWhispers()
+  })
+  afterEach(() => unfollow())
+
+  function seat(seats: Record<number, Seat>): void {
+    whispers.useWhisperStore.setState({
+      status: {
+        ...WHISPER_OFF, state: 'on',
+        seats: Object.entries(seats).map(([id, { routingMode, connectedCount = 1 }]) => ({
+          investigatorId: Number(id), routingMode, connectedCount, joinUrl: '', qrSvgMatrix: []
+        }))
+      }
+    })
+  }
+  /** Answers by hand, for what happens in the middle. */
+  function holdAnswer(): (cueId: string | null) => Promise<void> {
+    let resolve: (receipt: { cueId: string | null }) => void = () => {}
+    answer = () => new Promise((done) => { resolve = done })
+    return async (cueId) => {
+      resolve({ cueId })
+      await settle()
+    }
+  }
+
+  it('keeps a private sting away from the table, and deforms the soundtrack as always', async () => {
+    seat({ 1: { routingMode: 'private' } })
+    bouts.start(1, 'phobia')
+    await settle()
+    expect(sent).toEqual([{ investigatorId: 1, cue: { kind: 'bout', bout: 'phobia', seconds: 8 } }])
+    for (let i = 0; i < 100; i++) {
+      audio.advance(0.1)
+      expect(heard()).toBe(0)
+    }
+    expectDeformed('phobia')
+    bouts.end(1)
+    audio.advance(4)
+    expectNothingLeft()
+  })
+
+  it('plays in both places', async () => {
+    seat({ 1: { routingMode: 'both' } })
+    bouts.start(1, 'phobia')
+    await settle()
+    expect(sent).toHaveLength(1)
+    expect(heard()).toBeGreaterThan(0)
+    const sources = heard()
+    lose({ investigatorId: 1, cueId: 'cue-1' })
+    expect(heard()).toBe(sources)
+  })
+
+  it('stays at the table without a phone, or when the Keeper chose so', async () => {
+    seat({ 1: { routingMode: 'private', connectedCount: 0 }, 2: { routingMode: 'table' } })
+    bouts.start(1, 'phobia')
+    bouts.start(2, 'faint')
+    await settle()
+    expect(sent).toEqual([])
+    expect(heard()).toBeGreaterThan(0)
+  })
+
+  it('sends the file that was drawn, if the phone may have it, and nothing when all is off', async () => {
+    pools.add('faint', 1, 2, { volume: 0.5, asset: { volume: 0.8 } })
+    pools.add('mania', 2, 2, { asset: { type: 'music' } })
+    await pools.send()
+    seat({ 1: { routingMode: 'private' }, 2: { routingMode: 'private' }, 3: { routingMode: 'private' } })
+    const { NativeSounds } = await import('./NativeSounds')
+    const { BOUT_SLOTS } = await import('../shared/psychological')
+    NativeSounds.configure([{ ...NativeSounds.config(BOUT_SLOTS.phobia), enabled: false }], [])
+    bouts.start(1, 'faint')
+    bouts.start(2, 'mania')
+    bouts.start(3, 'phobia')
+    await settle()
+    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4 }, { kind: 'bout', bout: 'mania', seconds: 8 }])
+    expect(heard()).toBe(0)
+  })
+
+  it('stops a file in the phone where the table would have cut it', async () => {
+    pools.add('faint', 1, 60)
+    await pools.send()
+    await pools.setBout('faint', { min_interval_s: 100, max_interval_s: 100 })
+    seat({ 1: { routingMode: 'private' } })
+    bouts.start(1, 'faint')
+    await settle()
+    audio.advance(29)
+    expect(stopped).toEqual([])
+    audio.advance(1.1)
+    expect(stopped).toEqual([[1, 'cue-1']])
+  })
+
+  describe('falls back to the table', () => {
+    beforeEach(async () => {
+      pools.add('faint', 1, 7)
+      await pools.setBout('faint', { min_interval_s: 100, max_interval_s: 100 })
+      seat({ 1: { routingMode: 'private' } })
+    })
+    const durations = () => files().map(({ buffer }) => buffer!.duration)
+
+    it('with the same sting, when nobody confirms', async () => {
+      answer = async () => ({ cueId: null })
+      bouts.start(1, 'faint')
+      expect(durations()).toEqual([])
+      await settle()
+      expect(durations()).toEqual([7])
+    })
+
+    it('but not when the Keeper stops it before the phone answers', async () => {
+      answer = async () => ({ cueId: null, wasStopped: true })
+      bouts.start(1, 'faint')
+      await settle()
+      expect(durations()).toEqual([])
+    })
+
+    it('but not when the investigator is deleted', async () => {
+      bouts.start(1, 'faint')
+      await settle()
+      seat({ 2: { routingMode: 'private' } })
+      expect(durations()).toEqual([])
+    })
+
+    it('when it is lost in the middle, and only once', async () => {
+      bouts.start(1, 'faint')
+      await settle()
+      audio.advance(1)
+      lose({ investigatorId: 1, cueId: 'another' })
+      expect(durations()).toEqual([])
+      lose({ investigatorId: 1, cueId: 'cue-1' })
+      seat({ 1: { routingMode: 'private', connectedCount: 0 } })
+      expect(durations()).toEqual([7])
+    })
+
+    it('when it is lost before its confirmation is read', async () => {
+      const confirm = holdAnswer()
+      bouts.start(1, 'faint')
+      lose({ investigatorId: 1, cueId: 'early' })
+      await confirm('early')
+      expect(durations()).toEqual([7])
+    })
+
+    it('when the last phone leaves, also before the answer', async () => {
+      const confirm = holdAnswer()
+      bouts.start(1, 'faint')
+      seat({ 1: { routingMode: 'private', connectedCount: 0 } })
+      expect(durations()).toEqual([7])
+      await confirm('late')
+      expect(durations()).toEqual([7])
+      expect(stopped).toEqual([[1, 'late']])
+    })
+
+    it('but not after its end', async () => {
+      bouts.start(1, 'faint')
+      await settle()
+      audio.advance(7.1)
+      lose({ investigatorId: 1, cueId: 'cue-1' })
+      seat({})
+      expect(durations()).toEqual([])
+    })
+  })
+
+  describe('goes silent there too', () => {
+    const ways: [string, () => void | Promise<void>][] = [
+      ['with the vacuum', () => bouts.hold(true)],
+      ['at the end of the bout', () => bouts.end(1)],
+      ['when the bout is undone', () => bouts.end(1, { isCut: true })],
+      ['with "Parar tudo"', async () => (await import('./AssetPlayer')).AssetPlayer.stopAll()],
+      ['when the session is left', () => bouts.suspend()]
+    ]
+
+    it.each(ways)('%s', async (_name, silence) => {
+      seat({ 1: { routingMode: 'private' } })
+      bouts.start(1, 'phobia')
+      await settle()
+      await silence()
+      expect(stopped).toEqual([[1, 'cue-1']])
+      lose({ investigatorId: 1, cueId: 'cue-1' })
+      seat({})
+      expect(heard()).toBe(0)
+    })
+
+    it.each(ways)('%s, even if the phone confirms later, or never', async (_name, silence) => {
+      seat({ 1: { routingMode: 'private' } })
+      for (const cueId of ['late', null]) {
+        stopped = []
+        const confirm = holdAnswer()
+        bouts.hold(false)
+        bouts.start(1, 'phobia')
+        await silence()
+        await confirm(cueId)
+        expect(stopped).toEqual(cueId === null ? [] : [[1, cueId]])
+        expect(heard()).toBe(0)
+      }
+    })
+  })
+
+  it('takes no turn of the table, and never has two stings in one phone', async () => {
+    BOUT_KINDS.slice(0, 4).forEach((kind, i) => pools.add(kind, i + 1, 10 + i))
+    for (const kind of BOUT_KINDS) await pools.setBout(kind, { min_interval_s: 5, max_interval_s: 5 })
+    seat({ 1: { routingMode: 'private' }, 2: { routingMode: 'private' } })
+    // The table is full with 3 and 4, and the private ones cut none of them
+    for (const id of [3, 4, 1, 2]) bouts.start(id, BOUT_KINDS[id - 1])
+    await settle()
+    expect(files().map(({ buffer }) => buffer!.duration)).toEqual([12, 13])
+    expect(sent).toHaveLength(2)
+    const sentAt: Record<number, number[]> = { 1: [0], 2: [0] }
+    for (let i = 0; i < 600; i++) {
+      const before = sent.length
+      audio.advance(0.1)
+      await settle()
+      for (const { investigatorId } of sent.slice(before)) sentAt[investigatorId].push(audio.ctx.currentTime)
+    }
+    for (const id of [1, 2]) {
+      expect(sentAt[id].length).toBeGreaterThan(3)
+      sentAt[id].slice(1).forEach((at, i) => expect(at - sentAt[id][i]).toBeGreaterThanOrEqual(9 + id - 0.2))
     }
   })
 })

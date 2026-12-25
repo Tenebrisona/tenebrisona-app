@@ -280,7 +280,7 @@ const slide = async (param, key, code, times = 1) => {
   await app.evaluate((param) => document.querySelector(`[data-param="${param}"]`).focus(), param)
   for (let i = 0; i < times; i++) await app.press(key, key, code)
 }
-/** What goes through the voiceBus now. */
+/** The voice that goes out now: the microphone, or a take. */
 const heard = () => app.evaluate(() => {
   const samples = new Float32Array(window.voiceTap.fftSize)
   const bins = new Float32Array(window.voiceTap.frequencyBinCount)
@@ -309,6 +309,7 @@ const wire = () => app.evaluate(async () => {
   const { ctx, bus } = AudioEngine
   window.voiceTap = new AnalyserNode(ctx, { fftSize: 16_384, smoothingTimeConstant: 0 })
   bus.voiceBus.connect(window.voiceTap)
+  AudioEngine.liveVoiceInput.connect(window.voiceTap)
   window.duckTap = new AnalyserNode(ctx, { fftSize: 32_768 })
   VoiceDucking.sidechain.output.connect(window.duckTap)
   window.tracks = []

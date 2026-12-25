@@ -24,12 +24,27 @@ export interface StingOptions {
   evenIfOff?: boolean
 }
 
+/** What a sting is made of, before anyone plays it. */
+export interface DrawnSting {
+  poolId: StingerPoolId
+  /** Null for a burst of the slot. */
+  file: DrawnStinger | null
+}
+
 /** The next file of a pool or, without one, a burst of its slot. Null when both are off. */
-export function playSting(poolId: StingerPoolId, to: AudioNode, { seconds, onEnded, evenIfOff = false }: StingOptions): SoundHandle | null {
+export function drawSting(poolId: StingerPoolId, { evenIfOff = false }: Pick<StingOptions, 'evenIfOff'> = {}): DrawnSting | null {
   const file = StingerPools.draw(poolId)
+  return file || evenIfOff || NativeSounds.config(SLOTS[poolId]).enabled ? { poolId, file } : null
+}
+
+export function playSting(poolId: StingerPoolId, to: AudioNode, options: StingOptions): SoundHandle | null {
+  const sting = drawSting(poolId, options)
+  return sting && playDrawnSting(sting, to, options)
+}
+
+export function playDrawnSting({ poolId, file }: DrawnSting, to: AudioNode, { seconds, onEnded, evenIfOff = false }: StingOptions): SoundHandle {
   if (file) return playStinger(file, to, onEnded)
   const slot = SLOTS[poolId]
-  if (!evenIfOff && !NativeSounds.config(slot).enabled) return null
   return limited(to, seconds, (input, onEnded) => NativeSounds.start(slot, input, { seconds, evenIfOff, onEnded }), onEnded)
 }
 

@@ -1,10 +1,11 @@
 import { ipcMain } from 'electron'
 import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
 import type { InvestigatorData } from '../../../src/shared/types/ipc.js'
-import { INVESTIGATOR_STATUSES } from '../../../src/shared/types/investigation.types.js'
+import { EXTERNAL_ID_MAX_LENGTH, INVESTIGATOR_STATUSES } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import type { Insanity, Mind, MindPhase } from '../../../src/shared/types/sanity.types.js'
 import { asFlag, asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
+import { syncWhisperSeats } from './whisper.ipc.js'
 
 const PHASES = ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent'] as const
 const MAX_SANITY = 99
@@ -60,7 +61,10 @@ export function parseInvestigatorData(value: unknown): InvestigatorData {
     character_name: asText(data.character_name, 'character_name'),
     status: asOneOf(data.status, 'status', INVESTIGATOR_STATUSES),
     mind: asMind(data.mind),
-    ...(data.in_session !== undefined && { in_session: asFlag(data.in_session, 'in_session') })
+    ...(data.in_session !== undefined && { in_session: asFlag(data.in_session, 'in_session') }),
+    ...(data.external_id !== undefined && {
+      external_id: data.external_id === null ? null : asText(data.external_id, 'external_id', EXTERNAL_ID_MAX_LENGTH)
+    })
   }
 }
 
@@ -71,17 +75,21 @@ export function registerInvestigatorHandlers(): void {
 
   ipcMain.handle('investigator:create', (_event, value: unknown) => {
     const { investigation_id } = asRecord(value, 'investigator')
-    return InvestigatorRepo.create({
+    const investigator = InvestigatorRepo.create({
       investigation_id: asId(investigation_id, 'investigation_id'),
       ...parseInvestigatorData(value)
     })
+    syncWhisperSeats()
+    return investigator
   })
 
   ipcMain.handle('investigator:update', (_event, id: unknown, data: unknown) => {
-    return InvestigatorRepo.update(asId(id), parseInvestigatorData(data))
+    InvestigatorRepo.update(asId(id), parseInvestigatorData(data))
+    syncWhisperSeats()
   })
 
   ipcMain.handle('investigator:delete', (_event, id: unknown) => {
-    return InvestigatorRepo.remove(asId(id))
+    InvestigatorRepo.remove(asId(id))
+    syncWhisperSeats()
   })
 }

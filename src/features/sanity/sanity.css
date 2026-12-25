@@ -178,10 +178,37 @@
   font-size: var(--text-s);
 }
 
-/* O lugar da ação do surto existe mesmo sem surto */
-.loss-pad .bout-controls {
+/* O lugar da ação do surto existe mesmo sem surto, e o do sussurro enquanto a sala está aberta */
+.loss-mind {
+  display: flex;
+  gap: var(--space-1);
+  min-width: 0;
   height: 2.75rem;
   margin-top: var(--space-1);
+}
+
+.loss-pad .bout-controls {
+  flex: 1;
+}
+
+.loss-mind .live-whisper {
+  flex: none;
+  width: 2.75rem;
+  margin-left: auto;
+}
+
+/* Com o sussurro ao lado, as ações do surto cabem em duas linhas */
+.loss-mind:has(.live-whisper) .bout-controls > button {
+  font-size: var(--text-s);
+  line-height: 1.15;
+}
+
+/* O fim do surto diz a ação em uma linha e o surto na outra; o texto inteiro fica na dica */
+.loss-mind:has(.live-whisper) .bout-end > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /*
@@ -248,7 +275,7 @@
     line-height: 1.125rem;
   }
 
-  .loss-pad .bout-controls {
+  .loss-mind {
     margin-top: 0;
   }
 }

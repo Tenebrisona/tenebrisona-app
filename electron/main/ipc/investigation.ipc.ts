@@ -1,3 +1,4 @@
+import { syncWhisperSeats } from './whisper.ipc.js'
 import { ipcMain } from 'electron'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
 import { CollectionRepo } from '../../services/db/repositories/collection.repo.js'
@@ -57,7 +58,9 @@ export function registerInvestigationHandlers(): void {
   })
 
   ipcMain.handle('investigation:delete', (_event, id: unknown) => {
-    return InvestigationRepo.remove(asId(id))
+    InvestigationRepo.remove(asId(id))
+    // Its investigators went with it, and so do their links
+    syncWhisperSeats()
   })
 
   ipcMain.handle('investigation:duplicate', (_event, id: unknown) => InvestigationRepo.duplicate(asId(id)))

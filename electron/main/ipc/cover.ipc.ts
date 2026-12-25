@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
 import {
   beginCoverEdit, changeCoverKey, chooseCover, endCoverEdit, removeCover, retryMissingCovers, searchCovers, setCoverFromBytes, setCoverFromFile, startCoverQueue
 } from '../../services/cover-art.service.js'
@@ -11,6 +11,7 @@ import {
   COVER_KEY_MAX_LENGTH, COVER_KEY_PROVIDERS, COVER_QUERY_MAX_LENGTH, COVER_STYLES, MAX_COVER_PAGE
 } from '../../../src/shared/types/ipc.js'
 import type { CoverSearchOptions, CoverUploadResult } from '../../../src/shared/types/ipc.js'
+import { broadcast } from '../broadcast.js'
 import { choosePath } from './dialogs.js'
 import { asBoolean, asId, asIds, asInteger, asOneOf, asRecord, asText } from './validate.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
@@ -35,7 +36,7 @@ export function registerCoverHandlers(): void {
   const stop = startCoverQueue({
     request: requestWithoutRedirect,
     onFound: (found) => {
-      for (const window of BrowserWindow.getAllWindows()) window.webContents.send('cover:found', found)
+      broadcast('cover:found', found)
     }
   })
   // The database closes then, and a late answer would open it again

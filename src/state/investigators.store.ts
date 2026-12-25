@@ -51,13 +51,15 @@ interface InvestigatorsState {
   /** Whoever is away leaves Ao Vivo and the Sanity of the group, and comes back as they were. */
   setInSession: (id: number, isPresent: boolean) => void
   dispatchSanity: (id: number, event: SanityEvent) => void
+  /** Pairs with an actor of the virtual tabletop. Whoever had it before loses it. */
+  linkExternal: (id: number, externalId: string) => void
   /** Gives back the newest loss of the group, with the insanity that it caused. */
   undoLastLoss: () => void
 }
 
 const saver = createInvestigatorSaver({
-  save: ({ id, player_name, character_name, status, mind, in_session }) =>
-    window.api.updateInvestigator(id, { player_name, character_name, status, mind, in_session }),
+  save: ({ id, player_name, character_name, status, mind, in_session, external_id }) =>
+    window.api.updateInvestigator(id, { player_name, character_name, status, mind, in_session, external_id }),
   onError: (saveError) => {
     if (useInvestigatorsStore.getState().saveError !== saveError) useInvestigatorsStore.setState({ saveError })
   }
@@ -180,6 +182,15 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
       if (!current || current.status === 'dead') return
       const { mind, losses } = applyEvents(current, [event])
       if (mind !== current.mind) replace(withMind(current, mind, false), { losses })
+    },
+
+    linkExternal: (id, externalId) => {
+      const { investigators } = get()
+      if (!investigators.some((i) => i.id === id)) return
+      for (const other of investigators) {
+        const external_id = other.id === id ? externalId : other.external_id === externalId ? null : other.external_id
+        if (external_id !== other.external_id) replace({ ...other, external_id }, {})
+      }
     },
 
     undoLastLoss: () => {

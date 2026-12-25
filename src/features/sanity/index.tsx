@@ -8,6 +8,7 @@ import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { MindPhase } from '../../shared/types/sanity.types'
 import BoutControls from '../madness'
+import LiveWhisper from '../whispers/LiveWhisper'
 import UndoLoss from './UndoLoss'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -147,7 +148,10 @@ function LossPad({ investigator }: { investigator: Investigator }) {
         <button type="button" disabled={!isPlaying || points === 0} onClick={() => change('sanity_gained', points)}>{t('sanity.gain')}</button>
         <UndoLoss mode="live" />
       </form>
-      <BoutControls investigator={investigator} mode="live" />
+      <div className="loss-mind">
+        <BoutControls investigator={investigator} mode="live" />
+        <LiveWhisper investigator={investigator} />
+      </div>
     </div>
   )
 }

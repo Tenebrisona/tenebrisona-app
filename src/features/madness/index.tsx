@@ -56,8 +56,13 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
         </>
       )}
       {phase.name === 'bout' && (
-        <button type="button" className="bout-end" onClick={(e) => decideOnClick(e, { type: 'bout_ended' })}>
-          {mode === 'live' ? t('sanity.endBoutNamed', { bout: describeBout(phase.bout) }) : t('sanity.endBout')}
+        <button
+          type="button"
+          className="bout-end"
+          title={mode === 'live' ? t('sanity.endBoutNamed', { bout: describeBout(phase.bout) }) : undefined}
+          onClick={(e) => decideOnClick(e, { type: 'bout_ended' })}
+        >
+          {mode === 'live' ? <EndBoutText text={t('sanity.endBoutNamed', { bout: describeBout(phase.bout) })} /> : t('sanity.endBout')}
         </button>
       )}
       {(phase.name === 'bout_due' || phase.name === 'latent') && (
@@ -110,5 +115,16 @@ export default function BoutControls({ investigator, mode }: BoutControlsProps) 
         </Modal>
       )}
     </div>
+  )
+}
+
+/** "Encerrar o surto: <bout>" in two parts, for where each one needs a line of its own. */
+function EndBoutText({ text }: { text: string }) {
+  const at = text.indexOf(':') + 1
+  return (
+    <>
+      <span>{text.slice(0, at)}</span>
+      <span>{text.slice(at)}</span>
+    </>
   )
 }

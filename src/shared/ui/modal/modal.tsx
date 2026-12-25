@@ -4,6 +4,8 @@ import './modal.css'
 
 type ModalProps = {
   title: string
+  /** For a modal that needs another width. */
+  className?: string
   onClose: () => void
   children: ReactNode
 }
@@ -13,7 +15,7 @@ type ModalProps = {
  * control when it opens and gives the focus back when it closes. Mount it to
  * open and unmount it to close.
  */
-export default function Modal({ title, onClose, children }: ModalProps) {
+export default function Modal({ title, className, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -27,7 +29,7 @@ export default function Modal({ title, onClose, children }: ModalProps) {
   return (
     <dialog
       ref={ref}
-      className="modal"
+      className={className ? `modal ${className}` : 'modal'}
       aria-labelledby={titleId}
       onCancel={(e) => {
         e.preventDefault()

@@ -11,6 +11,9 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Medidor do Mito em três níveis, Vácuo e suspense ao forçar uma rolagem.
 - Voz do Guardião transformada ao vivo em cinco vozes, entre elas um rádio de 1920, com a música baixando enquanto ele fala.
 - Linha do tempo da sessão, com exportação em Markdown e JSON.
+- Saída da mesa e fone do Guardião em aparelhos diferentes, com volumes separados e sem a própria voz de volta, além da escolha do microfone.
+- Fones da Mesa: cada jogador lê um QR Code com o celular e ouve só ele os surtos e sussurros do seu investigador. Se o celular cair, o som volta para a mesa.
+- Integração com o Foundry VTT (CoC7) e outros VTTs neste computador: Sanidade, rolagens forçadas, tensão, combate e cenas chegam ao app como um clique do Guardião.
 
 ### Liber Azathoth
 - Biblioteca de sons com corte, volume, marcadores, BPM e tom; os arquivos originais nunca mudam.

@@ -249,7 +249,7 @@ export class FakeSource extends FakeNode {
   }
 }
 
-class FakeOscillator extends FakeSource {
+export class FakeOscillator extends FakeSource {
   type: OscillatorType = 'sine'
   readonly frequency: FakeParam
   readonly detune: FakeParam
@@ -338,6 +338,68 @@ export class FakeWorkletNode extends FakeNode {
 /** Shared by the audio of a media element and of the microphone: what they play comes from outside. */
 export class FakeExternalSource extends FakeNode {}
 
+/** What reaches it is heard by the element that plays its stream. */
+export class FakeStreamDestination extends FakeNode {
+  readonly track = {
+    isLive: true,
+    stop(): void {
+      this.isLive = false
+    }
+  }
+  readonly stream = { getTracks: () => [this.track] }
+}
+
+/** The devices of a test. An id in `broken` rejects, and `hold` makes the next changes wait. */
+export class FakeSinks {
+  readonly broken = new Set<string>()
+  /** Every change asked to the context, in order. */
+  readonly asked: string[] = []
+  private gate: Promise<void> = Promise.resolve()
+
+  async use(sinkId: string): Promise<void> {
+    await this.gate
+    if (this.broken.has(sinkId)) throw new DOMException('No such device', 'NotFoundError')
+  }
+
+  /** The result lets them go. */
+  hold(): () => void {
+    let release = () => {}
+    this.gate = new Promise((resolve) => {
+      release = resolve
+    })
+    return () => release()
+  }
+}
+
+/** An element that plays a stream in one device, for the monitor. */
+export class FakeSinkElement {
+  static sinks = new FakeSinks()
+  static created: FakeSinkElement[] = []
+  srcObject: object | null = null
+  sinkId = ''
+  paused = true
+  /** Where it was each time it began to play. */
+  readonly playedIn: string[] = []
+
+  constructor() {
+    FakeSinkElement.created.push(this)
+  }
+
+  async setSinkId(sinkId: string): Promise<void> {
+    await FakeSinkElement.sinks.use(sinkId)
+    this.sinkId = sinkId
+  }
+
+  async play(): Promise<void> {
+    this.paused = false
+    this.playedIn.push(this.sinkId)
+  }
+
+  pause(): void {
+    this.paused = true
+  }
+}
+
 export class FakeAudioContext extends EventTarget {
   static created = 0
   readonly sampleRate = 8000
@@ -351,6 +413,8 @@ export class FakeAudioContext extends EventTarget {
   state: AudioContextState = 'running'
   /** As before the first gesture: a resume waits instead of failing. */
   isBlocked = false
+  readonly sinks = new FakeSinks()
+  sinkId = ''
 
   constructor() {
     super()
@@ -363,6 +427,12 @@ export class FakeAudioContext extends EventTarget {
     this.state = 'running'
     this.dispatchEvent(new Event('statechange'))
     return Promise.resolve()
+  }
+
+  async setSinkId(sinkId: string): Promise<void> {
+    this.sinks.asked.push(sinkId)
+    await this.sinks.use(sinkId)
+    this.sinkId = sinkId
   }
 
   /** Moves the clock and ends the sources whose time has come. */
@@ -406,6 +476,7 @@ export const WEB_AUDIO_GLOBALS = {
   DelayNode: FakeDelay,
   DynamicsCompressorNode: FakeCompressor,
   GainNode: FakeGain,
+  MediaStreamAudioDestinationNode: FakeStreamDestination,
   OscillatorNode: FakeOscillator,
   StereoPannerNode: FakePanner,
   WaveShaperNode: FakeShaper

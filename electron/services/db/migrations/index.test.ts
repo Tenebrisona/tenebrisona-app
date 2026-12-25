@@ -326,12 +326,23 @@ describe('version 16, over a full database of version 15', () => {
   })
 })
 
-describe('version 17, over a full database of version 16', () => {
+it('gives investigators a place for their actor, and leaves the ones from version 16 as they were', () => {
+  const db = new Database(':memory:')
+  runMigrations(db, 16)
+  db.exec(`INSERT INTO investigations (id, title, type) VALUES (1, 'A', 'campaign');
+    INSERT INTO investigators (investigation_id, player_name, character_name, sanity) VALUES (1, 'Ana', 'Harvey', 47)`)
+  const before = db.prepare('SELECT * FROM investigators').get() as object
+  runMigrations(db, 17)
+  expect(appliedVersion(db)).toBe(17)
+  expect(db.prepare('SELECT * FROM investigators').get()).toEqual({ ...before, external_id: null })
+})
+
+describe('version 18, over a full database of version 17', () => {
   let db: Database.Database
   beforeEach(() => {
     db = new Database(':memory:')
     db.pragma('foreign_keys = ON')
-    runMigrations(db, 16)
+    runMigrations(db, 17)
     db.exec(`
       INSERT INTO investigations (id, title, type, notes) VALUES (1, 'Arkham', 'campaign', 'n'), (2, 'Dunwich', 'oneshot', '');
       INSERT INTO investigators (id, investigation_id, player_name, character_name) VALUES (1, 1, 'Ana', 'Walter');

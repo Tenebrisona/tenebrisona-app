@@ -86,6 +86,12 @@ class StingerPoolsClass {
     return asset ? Math.min(MAX_NATIVE_VOLUME, stinger.volume * asset.volume) : 0
   }
 
+  /** The file of the stinger in the library. */
+  assetOf(id: number): Asset | undefined {
+    const stinger = this.stingerOf(id)
+    return stinger && this.assets.get(stinger.asset_id)
+  }
+
   /** What is done to the file of the stinger while it plays. */
   soundOf(id: number): AssetSound {
     const stinger = this.stingerOf(id)

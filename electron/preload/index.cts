@@ -1,5 +1,12 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { CoverFound, TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
+import type { TenebrisonaAPI } from '../../src/shared/types/ipc.js' with { 'resolution-mode': 'import' }
+
+/** Without the event of Electron. Returns how to stop. */
+const listenTo = <T,>(channel: string, listener: (value: T) => void) => {
+  const receive = (_event: unknown, value: T) => listener(value)
+  ipcRenderer.on(channel, receive)
+  return () => void ipcRenderer.off(channel, receive)
+}
 
 const api: TenebrisonaAPI = {
   // --- Database ---
@@ -62,11 +69,7 @@ const api: TenebrisonaAPI = {
   getCoverKeys: () => ipcRenderer.invoke('cover:getKeys'),
   setCoverKey: (provider, key) => ipcRenderer.invoke('cover:setKey', provider, key),
   removeCover: (assetId) => ipcRenderer.invoke('cover:remove', assetId),
-  onCoverFound: (listener) => {
-    const receive = (_event: unknown, found: CoverFound) => listener(found)
-    ipcRenderer.on('cover:found', receive)
-    return () => ipcRenderer.off('cover:found', receive)
-  },
+  onCoverFound: (listener) => listenTo('cover:found', listener),
 
   // --- Native sounds ---
   getNativeSounds: () => ipcRenderer.invoke('nativeSound:getAll'),
@@ -93,6 +96,29 @@ const api: TenebrisonaAPI = {
   deleteVoicePreset: (id) => ipcRenderer.invoke('voicePreset:delete', id),
   exportVoicePreset: (id) => ipcRenderer.invoke('voicePreset:export', id),
   importVoicePreset: () => ipcRenderer.invoke('voicePreset:import'),
+
+  // --- Virtual tabletop ---
+  getVttStatus: () => ipcRenderer.invoke('vtt:getStatus'),
+  configureVtt: (change) => ipcRenderer.invoke('vtt:configure', change),
+  copyVttToken: () => ipcRenderer.invoke('vtt:copyToken'),
+  rotateVttToken: () => ipcRenderer.invoke('vtt:rotateToken'),
+  exportVttModule: () => ipcRenderer.invoke('vtt:exportModule'),
+  publishVttState: (snapshot) => ipcRenderer.invoke('vtt:publishState', snapshot),
+  onVttEvent: (listener) => listenTo('vtt:event', listener),
+  onVttStatus: (listener) => listenTo('vtt:status', listener),
+
+  // --- Private whispers ---
+  getWhisperStatus: () => ipcRenderer.invoke('whisper:getStatus'),
+  openWhisperRoom: (investigationId) => ipcRenderer.invoke('whisper:open', investigationId),
+  closeWhisperRoom: () => ipcRenderer.invoke('whisper:close'),
+  chooseWhisperAddress: (address) => ipcRenderer.invoke('whisper:chooseAddress', address),
+  setWhisperRouting: (investigatorId, mode) => ipcRenderer.invoke('whisper:setRouting', investigatorId, mode),
+  renewWhisperSeat: (investigatorId) => ipcRenderer.invoke('whisper:renewSeat', investigatorId),
+  copyWhisperLink: (investigatorId) => ipcRenderer.invoke('whisper:copyLink', investigatorId),
+  sendWhisper: (investigatorId, cue) => ipcRenderer.invoke('whisper:send', investigatorId, cue),
+  stopWhisper: (investigatorId, cueId) => ipcRenderer.invoke('whisper:stop', investigatorId, cueId),
+  onWhisperStatus: (listener) => listenTo('whisper:status', listener),
+  onWhisperLost: (listener) => listenTo('whisper:lost', listener),
 
   // --- Playlists ---
   createPlaylist: (data) => ipcRenderer.invoke('playlist:create', data),
