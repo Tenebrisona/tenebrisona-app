@@ -51,7 +51,7 @@ export function shortcutGroups(mode: ShortcutMode): ShortcutGroup[] {
     },
     {
       title: t('shortcuts.groupLive'),
-      // F1 to F8 are not character keys, so the range is the same in every mode
+      // F1 to F9 are not character keys, so the range is the same in every mode
       items: [...asRange(scenes, 'on'), ...inMode(cancelScene, 'on'), ...inMode(nextTrack, mode)]
     }
   ]

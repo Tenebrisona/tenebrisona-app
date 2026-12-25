@@ -57,9 +57,6 @@ export const sounds = {
   removeNamed: 'Remove {name}',
   importToBuild: 'Import sounds in Liber Azathoth to build the playlist.',
   soundFor: 'Sound for {name}',
-  chooseSound: 'Choose a sound',
-  addTo: 'Add to {name}',
-  add: 'Add',
   play: 'Play',
   playNamed: 'Play {name}',
   stopNamed: 'Stop {name}',
@@ -110,8 +107,7 @@ export const sounds = {
   levelLabel: 'Level of {step}',
   levelOption: '{numeral}, {name}',
   scenesFailed: 'Could not read the scenes. That does not mean they were deleted.',
-  sceneHint: 'A scene is one button that plays several steps in order. Testing is also recorded in the timeline.',
-  noScenesPrep: 'No scene yet. A scene is one button that plays several steps in order. Example: silence, 2 s, creaking door, footsteps, a knock on wood.',
+  noScenesPrep: 'No scene yet. A continuous scene holds the atmosphere of a place: music, ambiences and a scare now and then. A sequential one takes steps in order: silence, 2 s, creaking door, knock on wood.',
   sceneWithoutSteps: 'No steps: the sounds it used have left the library.',
   after: 'after {seconds} s',
   cancel: 'Cancel',
@@ -124,5 +120,11 @@ export const sounds = {
   sceneProgress: '{name}, {progress}',
   sceneSteps_one: '{name}, {count} step',
   sceneSteps_other: '{name}, {count} steps',
-  cancelRunning: 'Cancel {name}, {progress}'
+  cancelRunning: 'Cancel {name}, {progress}',
+  addSounds: 'Add sounds',
+  toNamed: 'to {name}',
+  totalTime: 'Total length',
+  atLeast: '{time} or more',
+  shortTrack: 'short effect',
+  shortTrackHint: 'It plays once and the playlist goes on. Short effects do more in the grid or in a scene.'
 } as const satisfies MessagesLike<typeof base>

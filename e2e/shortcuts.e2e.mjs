@@ -157,7 +157,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSettings()
   await chooseMode('alt')
   const list = await listed()
-  for (const label of ['Alt+Q', 'Alt+V', 'Alt+R', 'S', 'F', 'Alt+1 a 9', 'Alt+N', 'F1 a F8', 'Esc']) assert.ok(list.includes(label), `${label} in ${list}`)
+  for (const label of ['Alt+Q', 'Alt+V', 'Alt+R', 'S', 'F', 'Alt+1 a 9', 'Alt+N', 'F1 a F9', 'Esc']) assert.ok(list.includes(label), `${label} in ${list}`)
   await shot('settings-1280')
   await setSize(800, 600)
   await shot('settings-800')
@@ -270,7 +270,7 @@ test('off leaves no letter or number, and keeps F keys and Esc', async () => {
   await toSettings()
   await chooseMode('off')
   const list = await listed()
-  assert.deepEqual(list, ['Esc', 'Setas', 'Page Up Page Down', 'Home End', 'Ctrl+Z', 'Setas', 'F1 a F8', 'Esc'])
+  assert.deepEqual(list, ['Esc', 'Setas', 'Page Up Page Down', 'Home End', 'Ctrl+Z', 'Setas', 'F1 a F9', 'Esc'])
   await shot('settings-off')
   await toSession()
 

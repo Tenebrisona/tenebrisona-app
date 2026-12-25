@@ -136,8 +136,9 @@ function startAtmosphere(scene: ContinuousScene): void {
   })
 }
 
-/** Starts a scene of either kind. A sequence runs over the atmosphere; an atmosphere takes the place of the one before. */
+/** Starts a scene of either kind, unless it is already on. A sequence runs over the atmosphere; an atmosphere takes the place of the one before. */
 export function playScene(scene: Scene): void {
+  if (useScenePlayer.getState().running?.scene.id === scene.id || ContinuousScenePlayer.getState().scene?.id === scene.id) return
   if (scene.kind === 'continuous') return startAtmosphere(scene)
   runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
 }
