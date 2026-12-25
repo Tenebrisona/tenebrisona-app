@@ -15,7 +15,7 @@ function toInvestigator({ mythos, day_start, day_loss, phase_json, ...row }: Inv
   return { ...row, mind: { sanity: row.sanity, mythos, dayStart: day_start, dayLoss: day_loss, phase } }
 }
 
-const toColumns = ({ player_name, character_name, status, mind, external_id }: InvestigatorData) => ({
+const toColumns = ({ player_name, character_name, status, mind, in_session, external_id }: InvestigatorData) => ({
   player_name,
   character_name,
   status,
@@ -24,6 +24,7 @@ const toColumns = ({ player_name, character_name, status, mind, external_id }: I
   day_start: mind.dayStart,
   day_loss: mind.dayLoss,
   phase_json: JSON.stringify(mind.phase),
+  in_session: in_session ?? null,
   external_id: external_id ?? null
 })
 
@@ -44,9 +45,9 @@ export const InvestigatorRepo = {
     const { lastInsertRowid } = db
       .prepare(
         `INSERT INTO investigators
-          (investigation_id, player_name, character_name, status, sanity, mythos, day_start, day_loss, phase_json, external_id)
+          (investigation_id, player_name, character_name, status, sanity, mythos, day_start, day_loss, phase_json, in_session, external_id)
         VALUES
-          (@investigation_id, @player_name, @character_name, @status, @sanity, @mythos, @day_start, @day_loss, @phase_json, @external_id)`
+          (@investigation_id, @player_name, @character_name, @status, @sanity, @mythos, @day_start, @day_loss, @phase_json, COALESCE(@in_session, 1), @external_id)`
       )
       .run({ investigation_id, ...toColumns(data) })
     return toInvestigator(
@@ -60,6 +61,7 @@ export const InvestigatorRepo = {
         `UPDATE investigators SET
           player_name = @player_name, character_name = @character_name, status = @status, sanity = @sanity,
           mythos = @mythos, day_start = @day_start, day_loss = @day_loss, phase_json = @phase_json,
+          in_session = COALESCE(@in_session, in_session),
           external_id = CASE WHEN @keeps_external_id = 1 THEN external_id ELSE @external_id END
         WHERE id = @id`
       )

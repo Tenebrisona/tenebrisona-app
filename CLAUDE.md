@@ -54,7 +54,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 ## Convenções
 
-- Uma feature pode importar de `audio/`, `state/` e `shared/`. Entre features, evite; as exceções atuais são `useSessionLog` e `psychological`, que usa peças de `native-sounds`.
+- Uma feature pode importar de `audio/`, `state/` e `shared/`. Entre features, evite; as exceções atuais são `useSessionLog`, a investigação aberta (`investigations/investigation.store.ts`) e `psychological`, que usa peças de `native-sounds`; `session` monta as telas das outras.
 - `shared/` não importa de nenhuma outra pasta de `src/`.
 - Texto visível sai de `src/shared/i18n/` (`t`, `tn`), nos dois idiomas, e o componente chama `useLocale()`. Em constante ou store, guarde a chave, não o texto.
 - Em `electron/`, imports relativos terminam em `.js` (ESM com `nodenext`), e `__dirname` não existe. O preload é CommonJS (`.cts`).

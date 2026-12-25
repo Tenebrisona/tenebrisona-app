@@ -3,6 +3,7 @@ import { useAudioStore } from '../../state/audio.store'
 import type { SessionMode } from '../../state/audio.store'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
+import { VoiceModulator } from '../../audio/VoiceModulator'
 import { cancelScene } from '../soundboard/scene-player'
 import { isSessionOpen, readTimeline } from '../../shared/timeline'
 import type { SessionEventType } from '../../shared/types/investigation.types'
@@ -23,6 +24,8 @@ export function changeSessionMode(mode: SessionMode): void {
   const { activeInvestigation } = useInvestigationStore.getState()
   if (mode === sessionMode || !activeInvestigation) return
   cancelScene()
+  // Nothing in Ao Vivo would say that it is open, or close it
+  if (mode === 'live' && activeInvestigation.live_voice_enabled === 0) VoiceModulator.stop()
   setSessionMode(mode)
   usePauseStore.setState({ isPaused: false })
   mark(activeInvestigation.id, mode === 'live' ? 'session_start' : 'session_end')

@@ -45,5 +45,6 @@ export const session = {
   worst: 'Worst',
   average: 'Average',
   scar: 'Sonic Scar',
-  closeNotice: 'Close the notice'
+  closeNotice: 'Close the notice',
+  tab_dossier: 'Dossier'
 } as const satisfies MessagesLike<typeof base>

@@ -561,7 +561,7 @@ const knobs = () => app.evaluate(() => [...document.querySelectorAll('.voice-kno
 test('a new voice is in the session at once with its quick controls, and one in use can be deleted', async () => {
   await setSize(1280, 720)
   await openVoiceTab()
-  await app.click('Coisa no poço (cópia)', '.voice-presets')
+  await app.click('Coisa no poço (cópia)', '.voice-cast')
   assert.deepEqual(await knobs(), ['Tom', 'Reverberação', 'Graves'])
   assert.equal((await state()).preset, `custom-${(await savedVoices())[1].id}`)
   await app.click('Abrir o microfone')
@@ -576,7 +576,7 @@ test('a new voice is in the session at once with its quick controls, and one in 
   assert.equal((await state()).preset, 'deep-one')
   await closeStudio()
   await openVoiceTab()
-  assert.equal(await app.evaluate(() => document.querySelector('.voice-presets [aria-pressed="true"]').textContent), 'Profundo')
+  assert.equal(await app.evaluate(() => document.querySelector('.voice-panel [aria-pressed="true"]:is(.voice-presets *, .voice-cast *)').textContent), 'Profundo')
   assert.deepEqual(app.problems, [])
 })
 
@@ -587,7 +587,7 @@ test('many voices move nothing in Ao Vivo, and one deleted with the microphone o
       const { x, y, width, height } = node.getBoundingClientRect()
       return [node.className, x, y, width, height].join(' ')
     }))
-  await app.click('Coisa no poço', '.voice-presets')
+  await app.click('Coisa no poço', '.voice-cast')
   await app.click('Ao Vivo', '.session-modes')
   const few = {}
   for (const [width, height] of SIZES) {
@@ -646,7 +646,7 @@ test('the voices are still there when the app is opened again', async () => {
     const { toVoice } = await import('/src/audio/voice-presets.ts')
     return (await window.api.getVoicePresets()).every((voice) => levelOf(toVoice(`custom-${voice.id}`, voice)) !== null)
   }), 'every voice to be measured', 30_000)
-  await app.click('Voz da noite passada', '.voice-presets')
+  await app.click('Voz da noite passada', '.voice-cast')
   await openLiber()
   await app.waitForText('Voz da noite passada')
   await shootStudio('many')

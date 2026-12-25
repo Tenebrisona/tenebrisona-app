@@ -86,20 +86,26 @@ test('the campaign does not see them', async () => {
 
   await app.click('Playlists', '.session-tabs')
   await waitForIn('.deck-items', 'Pancada velha') // the old one goes on in its place
-  await assertHidden('.deck-add select')
+  await app.click('Adicionar sons')
+  await waitForIn('.sound-rows', 'Porta')
+  await assertHidden('.sound-rows')
+  await app.click('Pronto')
 
   await app.click('Cenas', '.session-tabs')
   await waitForIn('.deck-items', 'Pancada velha')
   await app.click('Nova cena')
-  await assertHidden('dialog[open] select')
+  await app.click('Cena Sequencial')
+  await app.click('Som do passo 1')
+  await waitForIn('.sound-rows', 'Porta')
+  await assertHidden('.sound-rows')
+  await app.click('Cancelar')
   await app.click('Cancelar')
   await app.click('Editar Porão')
   // Only this scene offers it, or saving the scene would lose the step
-  const step = await app.evaluate(() => {
-    const select = document.querySelector('dialog[open] .scene-target select')
-    return { chosen: select.selectedOptions[0].text, offered: [...select.options].map(({ text }) => text) }
-  })
-  assert.deepEqual(step, { chosen: 'Pancada velha', offered: ['Escolha o som', 'Pancada velha', 'Porta'] })
+  await app.click('Som do passo 1: Pancada velha')
+  const offered = await app.evaluate(() => [...document.querySelectorAll('dialog[open] .sound-row-pick')].map((row) => [row.querySelector('.sound-facts-title').textContent, row.ariaPressed]))
+  assert.deepEqual(offered, [['Pancada velha', 'true'], ['Porta', 'false']])
+  await app.click('Cancelar')
   await app.click('Cancelar')
 })
 

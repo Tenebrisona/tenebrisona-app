@@ -4,7 +4,7 @@ import type { InvestigatorData } from '../../../src/shared/types/ipc.js'
 import { EXTERNAL_ID_MAX_LENGTH, INVESTIGATOR_STATUSES } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import type { Insanity, Mind, MindPhase } from '../../../src/shared/types/sanity.types.js'
-import { asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
+import { asFlag, asId, asInteger, asOneOf, asRecord, asText } from './validate.js'
 import { syncWhisperSeats } from './whisper.ipc.js'
 
 const PHASES = ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent'] as const
@@ -61,6 +61,7 @@ export function parseInvestigatorData(value: unknown): InvestigatorData {
     character_name: asText(data.character_name, 'character_name'),
     status: asOneOf(data.status, 'status', INVESTIGATOR_STATUSES),
     mind: asMind(data.mind),
+    ...(data.in_session !== undefined && { in_session: asFlag(data.in_session, 'in_session') }),
     ...(data.external_id !== undefined && {
       external_id: data.external_id === null ? null : asText(data.external_id, 'external_id', EXTERNAL_ID_MAX_LENGTH)
     })

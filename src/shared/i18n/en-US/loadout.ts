@@ -1,0 +1,35 @@
+import type { MessagesLike } from '../types.js'
+import type { loadout as base } from '../pt-BR/loadout.js'
+
+export const loadout = {
+  scope: 'Sounds that go to Live',
+  scope_curated: 'Chosen repertoire',
+  scope_collection: 'Investigation collection',
+  scope_all: 'Whole grimoire',
+  hint_curated: 'In Live, only the sounds you choose, in your order.',
+  hint_collection: 'In Live, only the sounds of the collection. The ones in the repertoire come first.',
+  hint_all: 'In Live, the whole library. The ones in the repertoire come first.',
+  hint_noCollection: 'Choose the collection. Until then, Live shows the whole library.',
+  collection: 'Investigation collection',
+  chooseCollection: 'Choose the collection',
+  build: 'Build repertoire',
+  saveFailed: 'Could not save the choice of sounds. Try again.',
+  loadFailed: 'Could not read the repertoire. This does not mean it was deleted.',
+  title: 'Live repertoire',
+  titleHint: 'The first nine effects get keys 1 to 9. Each change is saved at once.',
+  import: 'Import from the collection',
+  importNamed: 'Import from {name}',
+  importNone: 'Link a collection to the investigation first',
+  effects: 'Effects and lines',
+  effectsEmpty: 'No effect chosen.',
+  loops: 'Loops',
+  loopsEmpty: 'No music or ambience.',
+  category: 'Effect category',
+  allCategories: 'Categories',
+  space: 'Space',
+  allSpaces: 'Spaces',
+  affinity: 'Mythos affinity',
+  allAffinities: 'Affinities',
+  emptyRepertoire: 'The repertoire is empty: build it above so that Live has something to play.',
+  nothingFound: 'Nothing matches the search.'
+} satisfies MessagesLike<typeof base>

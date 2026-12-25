@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { clipsKey, currentVolume, saveAssetVolume, selectEffects, selectLibrary, useAudioStore } from '../../state/audio.store'
+import { clipsKey, currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
+import { NO_FILTERS, filterSounds, isFiltering } from '../../shared/sounds'
+import type { SoundFilters } from '../../shared/sounds'
 import { missingFileMessage } from '../../shared/missing-file'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
@@ -16,39 +18,49 @@ import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
 import { filterByTag, tagFilters } from './tag-filter'
 import type { TagFilter } from './tag-filter'
+import LoadoutBar from './LoadoutBar'
+import NowPlaying from './NowPlaying'
 import PlaylistStrip from './PlaylistStrip'
+import PrepFilters from './PrepFilters'
 import SceneStrip from './SceneStrip'
+import SoundIcon from './SoundIcon'
+import { useLoadout } from './useLoadout'
 import { useSceneError } from './scene-player'
 import DeckTabs from './DeckTabs'
 import type { DeckId } from './DeckTabs'
 import Notices from './Notices'
 import type { Notice } from './Notices'
 import { usePlaylistState } from './playlist-playback'
-import { t, tn } from '../../shared/i18n'
+import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './soundboard.css'
 import './decks.css'
 
 const HOTKEYS = SESSION_SHORTCUTS.effects.keys
+const DECKS = ['scenes', 'playlists', 'loops'] as const satisfies readonly DeckId[]
 
 type SoundboardProps = {
   mode: SessionMode
   /** From the rest of the session, to show with its own. Only in Ao Vivo. */
   notices?: Notice[]
+  /** Only in Preparo. */
+  onOpenLibrary?: () => void
 }
 
 /**
  * Soundboard — Playlists e Soundboard Imersivo (Dentro da Investigação)
  *
  * Loops (music and ambience) and one-shots, which duck the loops while they play.
- * The number keys fire the first nine effects in sight. Ao Vivo adds scenes and
- * playlists: in a small window only one of these decks is in sight, but all of
- * them stay in the page, because their shortcuts live in them.
+ * The number keys fire the first nine effects in sight. Preparo chooses what goes
+ * to the table, and Ao Vivo shows only that, with the scenes and playlists: in a
+ * small window only one of these decks is in sight, but all of them stay in the
+ * page, because their shortcuts live in them. A deck without anything is left out.
  */
-export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
+export default function Soundboard({ mode, notices = [], onOpenLibrary }: SoundboardProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
-  const library = useMemo(() => selectLibrary(assets), [assets])
+  const loadout = useLoadout()
+  const [prepFilters, setPrepFilters] = useState<SoundFilters>(NO_FILTERS)
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
@@ -56,8 +68,6 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const { skipped } = usePlaylistState()
   const playlistsStatus = usePlaylistsStore((s) => s.status)
   const scenesStatus = useScenesStore((s) => s.status)
-  const hasScenes = useScenesStore((s) => s.scenes.length > 0)
-  const hasPlaylists = usePlaylistsStore((s) => s.playlists.length > 0)
   const sceneError = useSceneError()
   const checkFiles = useAudioStore((s) => s.checkFiles)
   const isSkippedMissing = assets.some(({ title, missing_flag }) => title === skipped && missing_flag === 1)
@@ -70,9 +80,14 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const [chosenDeck, setChosenDeck] = useState<DeckId | null>(null)
 
   // Not on every change of the assets: dragging a volume would start it over at each step
-  const clips = clipsKey(library)
+  const { effects, loops: loadedLoops } = loadout
+  const clips = clipsKey(effects)
+  const latestEffects = useRef(effects)
   useEffect(() => {
-    void AssetPlayer.preload(selectEffects(selectLibrary(useAudioStore.getState().assets)))
+    latestEffects.current = effects
+  })
+  useEffect(() => {
+    void AssetPlayer.preload(latestEffects.current)
     return () => AssetPlayer.cancelPreload()
   }, [clips])
 
@@ -128,7 +143,12 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     }
   }
 
-  const oneShots = selectEffects(library)
+  const isLive = mode === 'live'
+  const inSight = useMemo(
+    () => (isLive || !isFiltering(prepFilters) ? loadout : { effects: filterSounds(effects, prepFilters), loops: filterSounds(loadedLoops, prepFilters) }),
+    [isLive, prepFilters, loadout, effects, loadedLoops]
+  )
+  const oneShots = inSight.effects
   const filters = tagFilters(oneShots)
   const filter = filters.some(({ value }) => value === selected) ? selected : 'all'
   const visible = filterByTag(oneShots, filter)
@@ -137,12 +157,13 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   /** Only the first effects in sight have a key. */
   const effectKey = (index: number) => (HOTKEYS[index] ? keyLabel(HOTKEYS[index], shortcuts) : undefined)
 
-  const isLive = mode === 'live'
   const loops = (['music', 'ambience'] as const)
-    .map((type) => ({ type, group: library.filter((asset) => asset.type === type) }))
+    .map((type) => ({ type, group: inSight.loops.filter((asset) => asset.type === type) }))
     .filter(({ group }) => group.length > 0)
-  const loopsOn = loops.flatMap(({ group }) => group).filter(({ id }) => playingIds.has(id)).length
-  const deck = chosenDeck ?? (hasScenes ? 'scenes' : hasPlaylists ? 'playlists' : 'loops')
+  // All of them, also the ones that the scenes put on and that are not in the repertoire
+  const loopsOn = assets.filter(({ id, type }) => playingIds.has(id) && (type === 'music' || type === 'ambience')).length
+  const decks: DeckId[] = DECKS.filter((id) => loadout[id].length > 0)
+  const deck = chosenDeck && decks.includes(chosenDeck) ? chosenDeck : decks[0]
 
   const problems: Notice[] = [
     ...(error ? [{ text: error }] : []),
@@ -164,13 +185,22 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   const swatch = (asset: Asset) =>
     accentOf(asset) && <span className="accent-swatch" role="img" aria-label={accentName(asset)} title={accentName(asset)} />
 
+  /** What the Keeper wrote about it: only in Preparo, where there is time to read. */
+  const noteOf = ({ transcript_cue, keeper_notes }: Asset) => {
+    const note = isLive ? '' : (transcript_cue ?? keeper_notes)
+    return note && <span className="sound-note" title={note}>{note}</span>
+  }
+  /** Nothing in the library, nothing chosen or nothing found: each asks for something else. */
+  const emptyText = (nothingImported: 'sounds.noLoops' | 'sounds.noEffects') =>
+    isFiltering(prepFilters) ? 'loadout.nothingFound' : loadout.scope === 'curated' ? 'loadout.emptyRepertoire' : nothingImported
+
   const loopRow = (asset: Asset) => {
     const playing = playingIds.has(asset.id)
     return (
       <div key={asset.id} className="loop-row">
         <button type="button" className="loop-button" data-accent={accentOf(asset)} aria-pressed={playing} title={asset.title} onClick={() => toggleLoop(asset)}>
           {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-          <span className="loop-title">{asset.title}</span>
+          <span className="loop-title">{asset.title}{noteOf(asset)}</span>
           {swatch(asset)}
         </button>
         <VolumeSlider
@@ -183,7 +213,7 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
   }
   const loopList = (
     <section className="soundboard-loops" aria-label={t('sounds.loops')}>
-      {loops.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>{t('sounds.noLoops')}</p>}
+      {loops.length === 0 && assetsStatus === 'ready' && <p className="empty-state">{t(emptyText('sounds.noLoops'))}</p>}
       {loops.map(({ type, group }) => (
         isLive ? group.map(loopRow) : (
           <div key={type} className="loop-group">
@@ -199,27 +229,28 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
     <div className={`feature-soundboard is-${mode}`}>
       {isLive ? (
         <>
-          <DeckTabs
-            open={deck}
-            playingLoops={loopsOn}
-            onOpen={setChosenDeck}
-          />
-          <div className="live-decks" data-open={deck}>
-            <div className="live-deck is-scenes"><SceneStrip /></div>
-            <div className="live-deck is-playlists"><PlaylistStrip /></div>
-            <div className="live-deck is-loops">{loopList}</div>
+          <NowPlaying loopsOn={loopsOn} />
+          {decks.length > 1 && <DeckTabs shown={decks} open={deck} playingLoops={loopsOn} onOpen={setChosenDeck} />}
+          <div className="live-decks" data-open={deck} data-count={decks.length}>
+            {decks.includes('scenes') && <div className="live-deck is-scenes"><SceneStrip scenes={loadout.scenes} /></div>}
+            {decks.includes('playlists') && <div className="live-deck is-playlists"><PlaylistStrip playlists={loadout.playlists} /></div>}
+            {decks.includes('loops') && <div className="live-deck is-loops">{loopList}</div>}
             <Notices notices={problems} />
           </div>
         </>
       ) : (
         <>
-          <Notices notices={problems} />
+          <div className="soundboard-prep">
+            <LoadoutBar onOpenLibrary={onOpenLibrary} />
+            <PrepFilters sounds={[...loadedLoops, ...effects]} filters={prepFilters} onChange={(change) => setPrepFilters((now) => ({ ...now, ...change }))} />
+            <Notices notices={problems} />
+          </div>
           {loopList}
         </>
       )}
       <div className="soundboard-effects">
-        <div className="soundboard-bar">
-          {filters.length > 0 && (
+        {filters.length > 0 && (
+          <div className="soundboard-bar">
             <select
               className="soundboard-filter"
               aria-label={t('sounds.tagFilter')}
@@ -231,12 +262,10 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
                 <option key={value} value={value}>{label} ({filterByTag(oneShots, value).length})</option>
               ))}
             </select>
-          )}
-          {/* In a wide window the loops scroll, and one that plays may be out of sight */}
-          {isLive && <p className="loops-on">{loopsOn > 0 && <><PiPlayFill aria-hidden="true" />{tn('sounds.loopsOn', loopsOn)}</>}</p>}
-        </div>
+          </div>
+        )}
         <section className="soundboard-grid" aria-label={t('sounds.effects')}>
-          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>{t('sounds.noEffects')}</p>}
+          {oneShots.length === 0 && assetsStatus === 'ready' && <p className={isLive ? 'hint' : 'empty-state'}>{t(isLive ? 'live.noEffects' : emptyText('sounds.noEffects'))}</p>}
           {visible.map((asset, i) => (
             <button
               key={asset.id}
@@ -247,8 +276,11 @@ export default function Soundboard({ mode, notices = [] }: SoundboardProps) {
               aria-keyshortcuts={effectKey(i)}
               onClick={() => fire(asset)}
             >
-              <span className="sfx-title">{swatch(asset)}{asset.title}</span>
-              {effectKey(i) && <kbd aria-hidden="true">{effectKey(i)}</kbd>}
+              <span className="sfx-title">{swatch(asset)}{asset.title}{noteOf(asset)}</span>
+              <span className="sfx-mark" aria-hidden="true">
+                {effectKey(i) && <kbd>{effectKey(i)}</kbd>}
+                <SoundIcon type={asset.type} />
+              </span>
             </button>
           ))}
         </section>

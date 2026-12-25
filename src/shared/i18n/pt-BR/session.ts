@@ -42,5 +42,6 @@ export const session = {
   worst: 'Pior',
   average: 'Média',
   scar: 'Cicatriz sonora',
-  closeNotice: 'Fechar o recado'
+  closeNotice: 'Fechar o recado',
+  tab_dossier: 'Dossiê'
 } as const

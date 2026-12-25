@@ -19,5 +19,10 @@ export const voice = {
   duckingOff: '{label}: desligado',
   micDead: 'O microfone abriu, mas não chega som dele. No Windows, em Configurações, Sistema, Som, confira qual é o dispositivo de entrada e o volume dele.',
   volume: 'Volume da voz',
-  volumeNotSaved: 'O volume mudou, mas não foi salvo. Ao reabrir o app, volta o anterior.'
+  volumeNotSaved: 'O volume mudou, mas não foi salvo. Ao reabrir o app, volta o anterior.',
+  showInLive: 'Exibir o Modulador de Voz no Ao Vivo',
+  choiceNotSaved: 'Não foi possível salvar a escolha. Tente de novo.',
+  castAll: 'Nenhuma marcada: o Ao Vivo mostra todas.',
+  castSome: 'O Ao Vivo mostra só as marcadas, além das vozes do app.',
+  castNamed: '{name} no Ao Vivo'
 } as const

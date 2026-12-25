@@ -1,0 +1,128 @@
+/* A busca fica parada, e só a lista rola */
+.modal:has(> .sound-picker) {
+  width: min(48rem, calc(100vw - 2rem));
+  overflow: hidden;
+}
+
+.sound-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  height: min(36rem, calc(100vh - 9rem));
+}
+
+.sound-picker-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.sound-picker-bar input {
+  flex: 1 1 12rem;
+}
+
+.sound-picker-bar select {
+  flex: 0 1 10rem;
+  min-width: 0;
+}
+
+.sound-rows {
+  display: grid;
+  flex: 1;
+  align-content: start;
+  gap: var(--space-1);
+  min-height: 0;
+  margin: 0;
+  /* A folga do anel de foco */
+  padding: 4px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  list-style: none;
+}
+
+.sound-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr);
+  gap: var(--space-1);
+}
+
+/* Fora do painel do módulo, um modal ainda usa os mesmos botões */
+.sound-row-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-1) var(--space-3);
+  text-align: left;
+}
+
+.sound-row-pick[aria-pressed='true'] {
+  color: var(--color-lamp);
+}
+
+.sound-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+
+.sound-facts-title {
+  overflow-wrap: anywhere;
+}
+
+.sound-favorite {
+  margin-left: var(--space-1);
+  color: var(--color-brass);
+  vertical-align: -0.125em;
+}
+
+.sound-facts-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.sound-facts-note {
+  flex-basis: 100%;
+  overflow: hidden;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sound-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 0 var(--space-3);
+  text-align: left;
+}
+
+.sound-field.is-invalid {
+  border-color: var(--danger-line-strong);
+}
+
+.sound-field-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sound-field-time {
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+@media (max-width: 60rem) {
+  .sound-picker {
+    height: calc(100vh - 8rem);
+  }
+}

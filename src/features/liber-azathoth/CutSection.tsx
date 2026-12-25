@@ -5,7 +5,8 @@ import { useLocale } from '../../shared/i18n/use-locale'
 import { isTrimmed } from '../../shared/trim'
 import CutTrack from './CutTrack'
 import { clampIntro, introRange } from './card-draft'
-import { formatTime, toTrim } from './editor'
+import { formatTime } from '../../shared/format-time'
+import { toTrim } from './editor'
 import type { Cut, CutSide } from './editor'
 
 /** How much is played before the end, to check the loop seam or the ending. */

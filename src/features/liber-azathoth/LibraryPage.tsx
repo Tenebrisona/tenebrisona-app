@@ -28,10 +28,10 @@ import { rangeOf } from './batch'
 import { fillDurations, needsDuration, nextUnmeasured } from './durations'
 import { useImportStore } from './import.store'
 import { useRelinkStore } from './relink.store'
-import { useRowPreview } from './useRowPreview'
+import { useAssetPreview } from '../../audio/useAssetPreview'
 import { useRowWindow } from './useRowWindow'
-import { NO_FILTERS, countSounds, filterSounds, isFiltering, sortByTitle, sortSounds, typeLabel } from './sounds'
-import type { FilterContext, SoundSort } from './sounds'
+import { NO_FILTERS, countSounds, filterSounds, isFiltering, sortByTitle, sortSounds, typeLabel } from '../../shared/sounds'
+import type { FilterContext, SoundSort } from '../../shared/sounds'
 import './library.css'
 import './relink.css'
 import './covers.css'
@@ -121,7 +121,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   }, [filters.usage])
 
   const playFailed = useCallback((asset: Asset) => setError(t('library.row.playFailed', { title: asset.title })), [])
-  const { playingId, toggle: togglePlay, stop: stopPlaying } = useRowPreview(playFailed)
+  const { playingId, toggle: togglePlay, stop: stopPlaying } = useAssetPreview(playFailed)
 
   // For what reads the latest list without making the rows draw again
   const latest = useRef({ assets, visibleIds, inView: new Set<number>(), playingId })

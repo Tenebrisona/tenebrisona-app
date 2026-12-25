@@ -26,6 +26,9 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   sfx_fired: 'sound',
   scene_started: 'sound',
   scene_canceled: 'sound',
+  continuous_scene_started: 'sound',
+  continuous_scene_stopped: 'sound',
+  continuous_scene_sting: 'sound',
   session_start: 'session',
   session_end: 'session',
   session_pause: 'session',
@@ -109,6 +112,12 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return typeof payload.done === 'number' && typeof payload.total === 'number'
         ? t('timeline.sceneCanceledAt', { name: sceneName(), done: payload.done, total: payload.total })
         : t('timeline.sceneCanceled', { name: sceneName() })
+    case 'continuous_scene_started':
+      return t('timeline.atmosphere', { name: sceneName() })
+    case 'continuous_scene_stopped':
+      return t('timeline.atmosphereStopped', { name: sceneName() })
+    case 'continuous_scene_sting':
+      return t('timeline.sting', { name: sceneName(), title: title() })
     case 'push_roll_start':
       return t('timeline.pushStart')
     case 'push_roll_success':

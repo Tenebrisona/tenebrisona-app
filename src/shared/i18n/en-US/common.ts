@@ -6,5 +6,6 @@ export const common = {
   close: 'Close',
   retry: 'Try again',
   stopAll: 'Stop everything',
-  mainMenu: 'Main menu'
+  mainMenu: 'Main menu',
+  copyOf: '{name} (copy)'
 } as const satisfies MessagesLike<typeof base>

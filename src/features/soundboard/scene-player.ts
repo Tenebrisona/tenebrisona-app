@@ -1,15 +1,20 @@
+import { useSyncExternalStore } from 'react'
 import { create } from 'zustand'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { AudioEngine } from '../../audio/AudioEngine'
+import { ContinuousScenePlayer } from '../../audio/ContinuousScenePlayer'
+import type { ContinuousSceneState } from '../../audio/ContinuousScenePlayer'
 import { missingFileMessage } from '../../shared/missing-file'
 import { useAudioStore } from '../../state/audio.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { createSceneRunner } from '../../state/scene-runner'
 import type { RunningScene, StepTiming } from '../../state/scene-runner'
+import { usePlaylistsStore } from '../../state/playlists.store'
 import { stepAccepts } from '../../state/scene-rules'
-import type { Asset, Scene, SceneStep } from '../../shared/types/investigation.types'
+import type { Asset, ContinuousScene, Scene, SceneStep, SequentialScene } from '../../shared/types/investigation.types'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { useSessionLogStore } from '../investigations/session-log.store'
+import { playlistSource } from './playlist-playback'
 import { t } from '../../shared/i18n'
 
 interface ScenePlayerState {
@@ -37,21 +42,24 @@ function fail(scene: Scene, text: () => string, cause?: unknown): void {
 
 const findAsset = (id: number) => useAudioStore.getState().assets.find((asset) => asset.id === id)
 
+/** The files tell whether it is gone. */
+async function failSound(scene: Scene, asset: Asset, cause: unknown): Promise<void> {
+  await useAudioStore.getState().checkFiles()
+  const isMissing = findAsset(asset.id)?.missing_flag === 1
+  fail(scene, () => (isMissing ? missingFileMessage(asset.title) : t('sounds.sceneFailed', { title: asset.title })), cause)
+}
+
 let isStoppingAll = false
 /** A canceled scene must not leave the table in the silence that it made. */
 let hasMadeVacuum = false
 
-function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: Scene): void {
+function performOnAsset(kind: SceneStep['kind'], asset: Asset, timing: StepTiming, scene: SequentialScene): void {
   if (kind === 'loop_stop') return AssetPlayer.stopLoop(asset.id)
   const playing = kind === 'effect' ? AssetPlayer.fire(asset, timing) : AssetPlayer.startLoop(asset)
-  playing.catch(async (cause: unknown) => {
-    await useAudioStore.getState().checkFiles()
-    const isMissing = findAsset(asset.id)?.missing_flag === 1
-    fail(scene, () => (isMissing ? missingFileMessage(asset.title) : t('sounds.sceneFailed', { title: asset.title })), cause)
-  })
+  playing.catch((cause: unknown) => void failSound(scene, asset, cause))
 }
 
-function perform(step: SceneStep, timing: StepTiming, scene: Scene): void {
+function perform(step: SceneStep, timing: StepTiming, scene: SequentialScene): void {
   const { dispatch } = useMythosStore.getState()
   switch (step.kind) {
     case 'effect':
@@ -103,19 +111,72 @@ const runner = createSceneRunner({
   }
 })
 
+/** Only the sequence of steps: the atmosphere goes on. */
 export const cancelScene = runner.cancel
 
-/** Starts a scene, or cancels it if it is already running. */
+export function useAtmosphere(): ContinuousSceneState {
+  return useSyncExternalStore(ContinuousScenePlayer.subscribe, ContinuousScenePlayer.getState)
+}
+
+export const stopAtmosphere = (): void => ContinuousScenePlayer.stop()
+
+/** Escape: the sequence that runs over the atmosphere goes first. */
+export function cancelNewestScene(): void {
+  if (useScenePlayer.getState().running) cancelScene()
+  else stopAtmosphere()
+}
+
+function startAtmosphere(scene: ContinuousScene): void {
+  useScenePlayer.setState({ error: null })
+  if (scene.mythos_level !== null) useMythosStore.getState().dispatch({ type: 'level_set', level: scene.mythos_level })
+  ContinuousScenePlayer.play(scene, {
+    find: findAsset,
+    playlist: (id) => (usePlaylistsStore.getState().playlists.some((playlist) => playlist.id === id) ? playlistSource(id) : undefined),
+    onError: (asset, cause) => void failSound(scene, asset, cause)
+  })
+}
+
+/** Starts a scene of either kind, unless it is already on. A sequence runs over the atmosphere; an atmosphere takes the place of the one before. */
+export function playScene(scene: Scene): void {
+  if (useScenePlayer.getState().running?.scene.id === scene.id || ContinuousScenePlayer.getState().scene?.id === scene.id) return
+  if (scene.kind === 'continuous') return startAtmosphere(scene)
+  runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
+}
+
+/** Starts a scene, or stops it if it is already on. */
 export function toggleScene(scene: Scene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id) return cancelScene()
+  if (ContinuousScenePlayer.getState().scene?.id === scene.id) return stopAtmosphere()
   playScene(scene)
 }
 
-/** Does nothing if it is already running. */
-export function playScene(scene: Scene): void {
-  if (useScenePlayer.getState().running?.scene.id === scene.id) return
-  runner.start(scene).catch((cause: unknown) => fail(scene, () => t('sounds.sceneStartFailed', { name: scene.name }), cause))
+/** What is heard follows a scene that was saved. A scene that became a sequence, or was deleted, stops. */
+export function refreshAtmosphere(id: number, saved: Scene | null): void {
+  if (ContinuousScenePlayer.getState().scene?.id !== id) return
+  if (saved?.kind === 'continuous') startAtmosphere(saved)
+  else stopAtmosphere()
 }
+
+/** Strikes one sting of the atmosphere at once. Only these go to the timeline: the drawn ones would fill it. */
+export function strikeSting(assetId?: number): void {
+  const { scene } = ContinuousScenePlayer.getState()
+  const struck = ContinuousScenePlayer.strikeNow(assetId)
+  if (!scene || struck === null) return
+  const payload = { sceneId: scene.id, name: scene.name, assetId: struck, title: findAsset(struck)?.title }
+  useSessionLogStore.getState().addEntry(scene.investigation_id, 'continuous_scene_sting', payload)
+}
+
+// However it ends: by its button, with every sound, or with the session
+let recorded: ContinuousScene | null = null
+ContinuousScenePlayer.subscribe(() => {
+  const { scene } = ContinuousScenePlayer.getState()
+  const before = recorded
+  recorded = scene
+  if (scene?.id === before?.id) return
+  const { addEntry } = useSessionLogStore.getState()
+  if (scene) addEntry(scene.investigation_id, 'continuous_scene_started', { sceneId: scene.id, name: scene.name })
+  else if (before) addEntry(before.investigation_id, 'continuous_scene_stopped', { sceneId: before.id, name: before.name })
+})
 
 // The button that stops every sound must not leave a scene that starts others
 AssetPlayer.onStopAll(() => {

@@ -82,7 +82,7 @@ export const settings = {
   shortcutsAlt: 'With Alt',
   shortcutsAltHint: 'Letters and numbers only with Alt. Good if you dictate or bump the keyboard.',
   shortcutsOff: 'Off',
-  shortcutsOffHint: 'Letters and numbers do nothing. F1 to F8 and Esc still work.',
+  shortcutsOffHint: 'Letters and numbers do nothing. F1 to F9 and Esc still work.',
   shortcutsRest: 'The keys rest while you type or while a dialog is open.',
   homeShortcuts: 'On the home screen',
   homeMusic: 'Turn the menu music on or off',

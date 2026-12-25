@@ -3,7 +3,7 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
-import type { Investigation, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SessionLog } from './investigation.types.js'
+import type { ContinuousScene, Investigation, InvestigationLoadout, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SequentialScene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
@@ -14,10 +14,16 @@ import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
 import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
 
-export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'>
+/** What is left out takes the default, or keeps its value in an update. */
+export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'> &
+  Partial<Pick<Investigation, 'era' | 'default_collection_id' | 'soundboard_scope' | 'live_voice_enabled'>>
+export type NewInvestigation = InvestigationInput & {
+  /** Makes a collection with its title, and links it: Ao Vivo starts with the sounds of that collection only. */
+  create_collection?: boolean
+}
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'> &
   /** Omitted, it stays as it is. */
-  Partial<Pick<Investigator, 'external_id'>>
+  Partial<Pick<Investigator, 'external_id' | 'in_session'>>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
 export type AssetImport = Pick<Asset, 'title'> & {
   /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */
@@ -138,10 +144,12 @@ export type CoverKeys = Record<CoverKeyProvider, boolean>
 
 /** Every place that uses a sound, and would lose it. */
 export interface AssetUsage {
-  /** The ones of the playlists and of the scenes, once each. */
+  /** The ones of the playlists, of the scenes and of the repertoires, once each. */
   investigations: { id: number; title: string }[]
   playlists: AssetPlace[]
   scenes: AssetPlace[]
+  /** The investigations that chose it for Ao Vivo. */
+  soundboards: { id: number; title: string }[]
   nativeSlots: NativeSoundId[]
   psychologicalPools: StingerPoolId[]
 }
@@ -166,10 +174,14 @@ export type AssetBatchPatch = Partial<
   add_to_collection?: number
   remove_from_collection?: number
 }
-export type PlaylistInput = Omit<Playlist, 'id' | 'items'>
-export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'>
+export type PlaylistUpdate = Pick<Playlist, 'name' | 'mode'> & Partial<Pick<Playlist, 'show_in_live'>>
+export type PlaylistInput = PlaylistUpdate & Pick<Playlist, 'investigation_id'>
 export type PlaylistItemInput = Omit<PlaylistItem, 'id'>
-export type SceneData = Pick<Scene, 'name' | 'steps'>
+type SceneFields<T extends Scene> = Pick<T, 'name'> & Partial<Pick<T, 'notes' | 'show_in_live'>>
+/** Without a kind, it is a sequence of steps. The fields that are left out keep their value. */
+export type SceneData =
+  | (SceneFields<SequentialScene> & Pick<SequentialScene, 'steps'> & Partial<Pick<SequentialScene, 'kind'>>)
+  | (SceneFields<ContinuousScene> & Omit<ContinuousScene, 'id' | 'investigation_id' | 'position' | 'name' | 'notes' | 'show_in_live'>)
 export type SceneInput = SceneData & Pick<Scene, 'investigation_id'>
 /** `timestamp` is when the event happened, in ISO 8601 (UTC). */
 export type SessionLogInput = Omit<SessionLog, 'id'>
@@ -201,11 +213,21 @@ export interface TenebrisonaAPI {
   // Investigations
   /** Includes the archived ones. */
   getInvestigations: () => Promise<InvestigationSummary[]>
-  createInvestigation: (data: InvestigationInput) => Promise<InvestigationSummary>
+  createInvestigation: (data: NewInvestigation) => Promise<InvestigationSummary>
   updateInvestigation: (id: number, data: Partial<InvestigationInput>) => Promise<void>
   setInvestigationArchived: (id: number, archived: boolean) => Promise<void>
   /** Also deletes its investigators, playlists, scenes and session log. */
   deleteInvestigation: (id: number) => Promise<void>
+
+  /** A copy with its playlists, scenes, repertoire and voices. The people and the timeline stay with the first one. No file is copied. */
+  duplicateInvestigation: (id: number) => Promise<InvestigationSummary>
+  /** Remembers that it was opened now. */
+  touchInvestigation: (id: number) => Promise<void>
+  getInvestigationLoadout: (id: number) => Promise<InvestigationLoadout>
+  /** Replaces the whole list, in this order. */
+  setInvestigationSoundboard: (id: number, assetIds: number[]) => Promise<void>
+  /** Replaces the whole list. */
+  setInvestigationVoices: (id: number, voicePresetIds: number[]) => Promise<void>
 
   // Investigators
   getInvestigators: (investigationId: number) => Promise<Investigator[]>
@@ -347,14 +369,23 @@ export interface TenebrisonaAPI {
   deletePlaylist: (id: number) => Promise<void>
   /** `itemIds` must have every item of the playlist, once, in the new order. */
   reorderPlaylist: (id: number, itemIds: number[]) => Promise<void>
+  /** The playlists themselves: `playlistIds` must have every one of the investigation, once. */
+  reorderPlaylists: (investigationId: number, playlistIds: number[]) => Promise<void>
+  setPlaylistInLive: (id: number, isShown: boolean) => Promise<void>
+  /** With its tracks. */
+  duplicatePlaylist: (id: number) => Promise<Playlist>
   addPlaylistItem: (data: PlaylistItemInput) => Promise<PlaylistItem>
   removePlaylistItem: (itemId: number) => Promise<void>
 
   // Scenes
   getScenes: (investigationId: number) => Promise<Scene[]>
   createScene: (data: SceneInput) => Promise<Scene>
-  /** Replaces the name and every step. */
-  updateScene: (id: number, data: SceneData) => Promise<void>
+  /** Replaces every step, layer and sting. Returns the scene as it is now. */
+  updateScene: (id: number, data: SceneData) => Promise<Scene>
+  /** `sceneIds` must have every scene of the investigation, once. The first ones in Ao Vivo have the keys. */
+  reorderScenes: (investigationId: number, sceneIds: number[]) => Promise<void>
+  setSceneInLive: (id: number, isShown: boolean) => Promise<void>
+  duplicateScene: (id: number) => Promise<Scene>
   deleteScene: (id: number) => Promise<void>
 
   // Files

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_ASSET_SOUND } from '../../shared/asset-sound'
 import { NEW_ASSET } from '../../shared/testing/new-asset'
-import {
-  addTags, changedSound, formatTime, hzToSlider, isOriginalSound, moveHandle, parseBpm, parseTime, scaleBpm, sliderToHz, soundOf, toCut, toTrim
-} from './editor'
+import { formatTime } from '../../shared/format-time'
+import { addTags, changedSound, hzToSlider, isOriginalSound, moveHandle, parseBpm, parseTime, scaleBpm, sliderToHz, soundOf, toCut, toTrim } from './editor'
 
 describe('formatTime', () => {
   it('writes minutes, and hours only when needed', () => {

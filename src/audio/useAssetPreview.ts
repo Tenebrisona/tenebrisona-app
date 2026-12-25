@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { AssetPreview } from '../../audio/AssetPreview'
-import type { Asset } from '../../shared/types/investigation.types'
+import { AssetPreview } from './AssetPreview'
+import type { Asset } from '../shared/types/investigation.types'
 
 /** AssetPreview does not tell when a sound ends, so it is asked. */
 const ENDED_CHECK_MS = 200
 
 /** Listening to one sound of the list at a time, with its cut, volume and sound. It stops when the list leaves. */
-export function useRowPreview(onError: (asset: Asset) => void) {
+export function useAssetPreview(onError: (asset: Asset) => void) {
   const [playing, setPlaying] = useState<{ id: number; isHeard: boolean } | null>(null)
   const current = useRef<number | null>(null)
   /** A newer play or stop leaves an older one without effect. */

@@ -37,6 +37,10 @@
   margin: 0;
 }
 
+.sheet-heading > :first-child {
+  min-width: 0;
+}
+
 .sheet-heading {
   display: flex;
   justify-content: space-between;
@@ -128,11 +132,38 @@
 
 .sheet-mind > p {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
 }
 
-.sheet-mind.is-urgent > p {
+/* Na linha do jogador, sem dar altura à ficha; o alvo passa da linha */
+.sheet-player {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.sheet-player > p {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sheet-present {
+  box-sizing: border-box;
+  min-height: 2rem;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-block: -0.375rem;
+  padding-block: 0.375rem;
+  color: var(--color-bone);
+  cursor: pointer;
+}
+
+.sheet-mind.is-urgent .sheet-mind > p {
   color: var(--color-lamp);
   font-weight: 600;
 }
@@ -149,6 +180,20 @@
 /* Sem nada a decidir, a caixa só guarda o foco */
 .sheet-mind .bout-controls:not(:has(> *)) {
   margin-top: calc(-1 * var(--space-2));
+}
+
+/* Ausente: apagado e tracejado, mas ainda se lê, e volta com um clique */
+.sheet.is-away {
+  border-style: dashed;
+  background: transparent;
+}
+
+.sheet.is-away :is(h3, strong, dd) {
+  color: var(--color-bone-dim);
+}
+
+.sheet.is-away meter {
+  opacity: 0.45;
 }
 
 .sheet.is-dead :is(h3, strong) {

@@ -7,6 +7,8 @@ import type { SessionLogInput } from '../../shared/types/ipc'
 import { changeSessionMode, closeInterrupted, togglePause, usePauseStore } from './session-mode'
 
 vi.mock('../soundboard/scene-player', () => ({ cancelScene: () => {} }))
+const stopVoice = vi.hoisted(() => vi.fn())
+vi.mock('../../audio/VoiceModulator', () => ({ VoiceModulator: { stop: stopVoice } }))
 
 let saved: SessionLogInput[]
 let log: SessionLog[]
@@ -51,6 +53,16 @@ it('ends a paused session on the way back to Preparo, and starts the next one ru
   togglePause()
   await saving()
   expect(types()).toEqual(['session_start', 'session_pause', 'session_end'])
+})
+
+it('closes the microphone on the way to an Ao Vivo without the voices', () => {
+  stopVoice.mockClear()
+  changeSessionMode('live')
+  expect(stopVoice).not.toHaveBeenCalled()
+  changeSessionMode('prep')
+  useInvestigationStore.setState({ activeInvestigation: { id: 1, live_voice_enabled: 0 } as InvestigationSummary })
+  changeSessionMode('live')
+  expect(stopVoice).toHaveBeenCalledOnce()
 })
 
 describe('closeInterrupted', () => {

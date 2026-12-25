@@ -1,17 +1,20 @@
 import { useId, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { flushSync } from 'react-dom'
-import { PiPlusBold, PiXBold } from 'react-icons/pi'
-import { useAudioStore } from '../../state/audio.store'
+import { PiListNumbersBold, PiPlusBold, PiWavesBold, PiXBold } from 'react-icons/pi'
+import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { stepAccepts } from '../../state/scene-rules'
 import { swapWithNeighbour } from '../../state/playlists.store'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
-import { SCENE_MAX_STEPS, SCENE_STEP_KINDS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
-import type { Asset, Scene, SceneStepKind } from '../../shared/types/investigation.types'
+import { SCENE_MAX_STEPS, SCENE_NOTES_MAX_LENGTH, SCENE_STEP_KINDS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
+import type { Asset, Scene, SceneKind, SceneStepKind } from '../../shared/types/investigation.types'
 import type { SceneData } from '../../shared/types/ipc'
 import Modal from '../../shared/ui/modal/modal'
-import AssetOptions from './AssetOptions'
+import ContinuousFields from './ContinuousFields'
+import { readContinuousDraft, toContinuousDraft } from './continuous-form'
+import type { ContinuousDraft, ContinuousField } from './continuous-form'
 import MoveButtons from './MoveButtons'
+import SoundField from './SoundField'
 import { needsAsset, offeredSounds, readDrafts, stepLabel, toDraft } from './scene-form'
 import type { DraftProblem, StepDraft } from './scene-form'
 import { t } from '../../shared/i18n'
@@ -20,21 +23,29 @@ import { useLocale } from '../../shared/i18n/use-locale'
 type SceneFormModalProps = {
   /** Leave it out to create a new one. */
   scene?: Scene
-  onSave: (data: SceneData) => Promise<void>
+  onSave: (data: SceneData) => Promise<unknown>
   onClose: () => void
 }
 
-type Problem = DraftProblem & { isName?: boolean }
+type Problem = DraftProblem & { isName?: boolean; field?: ContinuousField }
+
+const KINDS: { kind: SceneKind; Icon: typeof PiWavesBold }[] = [{ kind: 'continuous', Icon: PiWavesBold }, { kind: 'sequential', Icon: PiListNumbersBold }]
 
 const emptyStep = (key: number): StepDraft => ({ key, delay: '0', kind: 'effect', asset: '', level: '1' })
 
+/** SceneFormModal — a scene of either kind. What was filled in for one stays while the Keeper looks at the other. */
 export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModalProps) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
-  const offered = offeredSounds(assets, scene)
+  const offered = offeredSounds(assets, scene?.kind === 'sequential' ? scene : undefined)
+  const library = selectLibrary(assets)
   const [name, setName] = useState(scene?.name ?? '')
+  const [notes, setNotes] = useState(scene?.notes ?? '')
+  const [isLive, setIsLive] = useState(scene?.show_in_live !== 0)
+  const [kind, setKind] = useState<SceneKind>(scene?.kind ?? 'continuous')
+  const [atmosphere, setAtmosphere] = useState<ContinuousDraft>(() => toContinuousDraft(scene?.kind === 'continuous' ? scene : undefined, assets))
   const [drafts, setDrafts] = useState<StepDraft[]>(() =>
-    scene && scene.steps.length > 0 ? scene.steps.map((step, key) => toDraft(step, key, assets)) : [emptyStep(0)]
+    scene?.kind === 'sequential' && scene.steps.length > 0 ? scene.steps.map((step, key) => toDraft(step, key, assets)) : [emptyStep(0)]
   )
   const [problem, setProblem] = useState<Problem | null>(null)
   const [saving, setSaving] = useState(false)
@@ -47,7 +58,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
   const stepId = (index: number, field: string) => `${id}-step-${index}-${field}`
   const refuse = (next: Problem) => {
     setProblem(next)
-    const field = next.isName ? `${id}-name` : next.at && stepId(next.at.step, next.at.field)
+    const field = next.isName ? `${id}-name` : next.field ? `${id}-${next.field}` : next.at && stepId(next.at.step, next.at.field)
     if (field) document.getElementById(field)?.focus()
   }
   const remove = (index: number, key: number) => {
@@ -64,12 +75,13 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
     e.preventDefault()
     if (saving) return
     if (name.trim() === '') return refuse({ problem: t('sounds.sceneNameMissing'), isName: true })
-    const result = readDrafts(drafts)
+    const result = kind === 'continuous' ? readContinuousDraft(atmosphere) : readDrafts(drafts)
     if ('problem' in result) return refuse(result)
     setProblem(null)
     setSaving(true)
     try {
-      await onSave({ name: name.trim(), steps: result.steps })
+      const base = { name: name.trim(), notes: notes.trim(), show_in_live: isLive ? 1 : 0 } as const
+      await onSave('steps' in result ? { ...base, kind: 'sequential', steps: result.steps } : { ...base, ...result.fields })
       onClose()
     } catch (cause) {
       console.error('[Scenes]', cause)
@@ -81,6 +93,22 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
   return (
     <Modal title={t(scene ? 'sounds.editScene' : 'sounds.newScene')} onClose={onClose}>
       <form className="deck-form scene-form" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="segments scene-kinds" role="group" aria-label={t('scenes.kind')}>
+          {KINDS.map(({ kind: option, Icon }) => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={kind === option}
+              onClick={() => {
+                setProblem(null)
+                setKind(option)
+              }}
+            >
+              <Icon aria-hidden="true" />
+              <span>{t(`scenes.kind_${option}`)} <span className="hint">{t(`scenes.kind_${option}Detail`)}</span></span>
+            </button>
+          ))}
+        </div>
         <div className="field">
           <label htmlFor={`${id}-name`}>{t('sounds.name')}</label>
           <input
@@ -94,35 +122,58 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
             onChange={(e) => setName(e.target.value)}
           />
         </div>
-        <p className="hint">{t('sounds.delayHint')}</p>
-        <ol className="deck-items scene-steps">
-          {drafts.map((draft, index) => (
-            <StepRow
-              key={draft.key}
-              draft={draft}
-              index={index}
-              count={drafts.length}
-              assets={offered}
-              idOf={(field) => stepId(index, field)}
-              invalid={problem?.at?.step === index ? { field: problem.at.field, describedBy: `${id}-problem` } : null}
-              onEdit={(change) => edit(draft.key, change)}
-              onMove={(step) => setDrafts((list) => swapWithNeighbour(list, index, step) ?? list)}
-              onRemove={() => remove(index, draft.key)}
-            />
-          ))}
-        </ol>
-        <button
-          type="button"
-          id={`${id}-add`}
-          className="scene-add"
-          disabled={drafts.length >= SCENE_MAX_STEPS}
-          onClick={() => {
-            const key = nextKey.current++
-            setDrafts((list) => [...list, emptyStep(key)])
-          }}
-        >
-          <PiPlusBold aria-hidden="true" />{t('sounds.addStep')}
-        </button>
+        <div className="field">
+          <label htmlFor={`${id}-notes`}>{t('scenes.notes')}</label>
+          <input id={`${id}-notes`} type="text" value={notes} maxLength={SCENE_NOTES_MAX_LENGTH} autoComplete="off" placeholder={t('scenes.notesHint')} onChange={(e) => setNotes(e.target.value)} />
+        </div>
+        <label className="deck-check">
+          <input type="checkbox" checked={isLive} onChange={(e) => setIsLive(e.target.checked)} />
+          {t('scenes.showInLive')}
+        </label>
+        {kind === 'continuous' ? (
+          <ContinuousFields
+            draft={atmosphere}
+            sounds={library}
+            idOf={(field) => `${id}-${field}`}
+            invalid={problem?.field ? { field: problem.field, problemId: `${id}-problem` } : null}
+            onEdit={(change) => {
+              setProblem(null)
+              setAtmosphere((now) => ({ ...now, ...change }))
+            }}
+          />
+        ) : (
+          <>
+            <p className="hint">{t('sounds.delayHint')}</p>
+            <ol className="deck-items scene-steps">
+              {drafts.map((draft, index) => (
+                <StepRow
+                  key={draft.key}
+                  draft={draft}
+                  index={index}
+                  count={drafts.length}
+                  assets={offered}
+                  idOf={(field) => stepId(index, field)}
+                  invalid={problem?.at?.step === index ? { field: problem.at.field, describedBy: `${id}-problem` } : null}
+                  onEdit={(change) => edit(draft.key, change)}
+                  onMove={(step) => setDrafts((list) => swapWithNeighbour(list, index, step) ?? list)}
+                  onRemove={() => remove(index, draft.key)}
+                />
+              ))}
+            </ol>
+            <button
+              type="button"
+              id={`${id}-add`}
+              className="scene-add"
+              disabled={drafts.length >= SCENE_MAX_STEPS}
+              onClick={() => {
+                const key = nextKey.current++
+                setDrafts((list) => [...list, emptyStep(key)])
+              }}
+            >
+              <PiPlusBold aria-hidden="true" />{t('sounds.addStep')}
+            </button>
+          </>
+        )}
         {problem && <p id={`${id}-problem`} className="message is-error" role="alert">{problem.problem}</p>}
         <div className="actions">
           <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.cancel')}</button>
@@ -148,7 +199,7 @@ type StepRowProps = {
 function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, idOf, invalid, onEdit, onMove, onRemove }: StepRowProps) {
   useLocale()
   const step = t('sounds.stepName', { number: index + 1 })
-  const describe = (field: 'delay' | 'asset') => ({
+  const describe = (field: 'delay') => ({
     id: idOf(field),
     ...(invalid?.field === field && { 'aria-invalid': true, 'aria-describedby': invalid.describedBy })
   })
@@ -170,10 +221,14 @@ function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, i
       </select>
       <span className="scene-target">
         {needsAsset(kind) && (
-          <select {...describe('asset')} aria-label={t('sounds.soundLabel', { step })} value={asset} onChange={(e) => onEdit({ asset: e.target.value })}>
-            <option value="">{t('sounds.chooseTheSound')}</option>
-            <AssetOptions assets={assets.filter(({ type }) => stepAccepts(kind, type))} />
-          </select>
+          <SoundField
+            id={idOf('asset')}
+            label={t('sounds.soundLabel', { step })}
+            sounds={assets.filter(({ type }) => stepAccepts(kind, type))}
+            value={assets.find(({ id }) => String(id) === asset) ?? null}
+            problemId={invalid?.field === 'asset' ? invalid.describedBy : undefined}
+            onChange={({ id }) => onEdit({ asset: String(id) })}
+          />
         )}
         {kind === 'level' && (
           <select aria-label={t('sounds.levelLabel', { step })} value={level} onChange={(e) => onEdit({ level: e.target.value })}>

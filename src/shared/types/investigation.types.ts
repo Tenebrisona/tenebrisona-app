@@ -1,11 +1,16 @@
 import type { MythosLevel } from './audio.types.js'
-import type { AssetMeasures, AssetMetadata } from '../asset-metadata.js'
+import type { AssetMeasures, AssetMetadata, Era } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
 import type { MusicalKey } from '../harmony.js'
 import type { Mind } from './sanity.types.js'
 
 export const TITLE_MAX_LENGTH = 200
-export const NOTES_MAX_LENGTH = 500
+/** The dossier of an investigation. */
+export const NOTES_MAX_LENGTH = 4000
+
+/** Which sounds go to Ao Vivo: the ones the Keeper chose, the ones of the linked collection, or the whole library. */
+export const SOUNDBOARD_SCOPES = ['curated', 'collection', 'all'] as const
+export type SoundboardScope = (typeof SOUNDBOARD_SCOPES)[number]
 
 export interface Investigation {
   id: number
@@ -16,6 +21,14 @@ export interface Investigation {
   archived: 0 | 1
   /** Empty when there are no notes. */
   notes: string
+  era: Era | null
+  /** Null when there is none, or when it was deleted. */
+  default_collection_id: number | null
+  soundboard_scope: SoundboardScope
+  /** 0 takes the voice of the Keeper out of Ao Vivo. */
+  live_voice_enabled: 0 | 1
+  /** UTC, as `created_at`. Null until it is opened. */
+  last_opened_at: string | null
 }
 
 /** An investigation with totals read from its related tables. */
@@ -29,6 +42,18 @@ export interface InvestigationSummary extends Investigation {
   playlist_count: number
   scene_count: number
   event_count: number
+  /** When the last play started, in UTC, as SQLite writes it. */
+  last_session_at: string | null
+  /** Sounds that its playlists, scenes or repertoire use, and whose file was not found. */
+  missing_asset_count: number
+}
+
+/** What the Keeper put on the table for one investigation. */
+export interface InvestigationLoadout {
+  /** Loops and effects, in order. The first nine effects have the keys. */
+  asset_ids: number[]
+  /** Voices of the studio. Empty shows them all. */
+  voice_preset_ids: number[]
 }
 
 export const INVESTIGATOR_STATUSES = ['alive', 'dead', 'insane'] as const
@@ -41,6 +66,8 @@ export interface Investigator {
   /** Same as `mind.sanity`. */
   sanity: number
   status: (typeof INVESTIGATOR_STATUSES)[number]
+  /** 0 when the player is away today: out of Ao Vivo and of the Sanity of the group. */
+  in_session: 0 | 1
   mind: Mind
   /** Its actor in the virtual tabletop. Null until they are paired. */
   external_id: string | null
@@ -113,6 +140,9 @@ export interface Playlist {
   name: string
   /** What happens after the last track: 'loop' starts again and 'oneshot' stops. */
   mode: PlaylistMode
+  /** 0 for one that only serves the scenes. */
+  show_in_live: 0 | 1
+  position: number
   /** In order of play. */
   items: PlaylistItem[]
 }
@@ -139,14 +169,65 @@ export type SceneStep = { delay_ms: number } & (
   | { kind: 'level'; level: MythosLevel }
 )
 
-/** A macro: one button that takes its steps in order. */
-export interface Scene {
+export const SCENE_KINDS = ['sequential', 'continuous'] as const
+export type SceneKind = (typeof SCENE_KINDS)[number]
+export const SCENE_NOTES_MAX_LENGTH = 300
+
+interface SceneBase {
   id: number
   investigation_id: number
   name: string
+  /** When to use it, for the Keeper. */
+  notes: string
+  /** 0 keeps it in Preparo, without a key in Ao Vivo. */
+  show_in_live: 0 | 1
+  position: number
+}
+
+/** A macro: one button that takes its steps in order. */
+export interface SequentialScene extends SceneBase {
+  kind: 'sequential'
   /** Empty when every sound it used was removed from the library. */
   steps: SceneStep[]
 }
+
+/** What a continuous scene does with the music. */
+export const SCENE_MUSIC_MODES = ['playlist', 'track', 'keep', 'silence'] as const
+export type SceneMusicMode = (typeof SCENE_MUSIC_MODES)[number]
+
+/** A sound inside a continuous scene. */
+export interface SceneLayer {
+  asset_id: number
+  /** From 0 to 1, over the volume that the sound has in the library, which never changes. */
+  volume: number
+  enabled: 0 | 1
+}
+
+export const SCENE_MAX_LAYERS = 12
+export const SCENE_MAX_STINGS = 40
+export const SCENE_CROSSFADE_MS = { min: 500, max: 8000, default: 2500 } as const
+export const STING_INTERVAL_S = { min: 1, max: 600 } as const
+
+/** The atmosphere of a place, held until the Keeper stops it or goes to another one. */
+export interface ContinuousScene extends SceneBase {
+  kind: 'continuous'
+  music_mode: SceneMusicMode
+  /** Null in the other modes, or when the playlist was deleted. */
+  playlist_id: number | null
+  music_asset_id: number | null
+  music_volume: number
+  /** Null keeps the level. */
+  mythos_level: MythosLevel | null
+  ambience_layers: SceneLayer[]
+  /** One of them plays now and then. */
+  stings: SceneLayer[]
+  /** The wait between two stings is drawn from here. */
+  sting_min_interval_s: number
+  sting_max_interval_s: number
+  crossfade_ms: number
+}
+
+export type Scene = SequentialScene | ContinuousScene
 
 export interface SessionLog {
   id: number
@@ -168,6 +249,9 @@ export const SESSION_EVENT_TYPES = [
   'push_roll_fail',
   'scene_started',
   'scene_canceled',
+  'continuous_scene_started',
+  'continuous_scene_stopped',
+  'continuous_scene_sting',
   'session_start',
   'session_end',
   'session_pause',
