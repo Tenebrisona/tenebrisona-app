@@ -237,6 +237,10 @@ test('Foundry pauses the clock of the session only when asked, and an old module
   await keeper.kill()
   keeper = await openPhone(table.urlOf('gm', { ...address, module: '1.1.0' }))
   await waitFor(isWarned, 'the warning')
-  if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, 'vtt-outdated.png'))
+  for (const [width, height] of process.env.E2E_SHOTS ? [[800, 600], [1280, 720]] : []) {
+    await app.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+    await app.evaluate(() => document.querySelector('.settings-vtt').scrollIntoView())
+    await app.screenshot(join(process.env.E2E_SHOTS, `vtt-outdated-${width}.png`))
+  }
   assert.deepEqual([app.problems, keeper.problems, player.problems], [[], [], []])
 })
