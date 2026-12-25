@@ -444,6 +444,7 @@ function App() {
       >
         <div>
           <KeeperConsole
+            scene={scene}
             items={consoleItems}
             activeId={activeModule}
             isReduced={isReduced}
