@@ -25,7 +25,7 @@ A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
 - **Sanidade:** a diferença de `system.attribs.san.value` dos personagens de jogadores. Corrigir a ficha à mão também conta como perda ou ganho. Tokens sem vínculo com a ficha não contam.
 - **Combate:** quando um combate começa e quando o último é apagado.
 - **Rolagem forçada:** quando a carta de uma rolagem do CoC7 recebe a segunda rolagem, de uma pessoa só, combinada ou oposta. O resultado vai 2,5 s depois. Numa combinada sem a regra "todos" ou "qualquer um", com testes que terminaram diferente, o resultado fica com o Guardião.
-- **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Ninguém é criado.
+- **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Vão também a Sanidade, a perícia Cthulhu Mythos e o nome do jogador, para o botão **Importar elenco do VTT** do modo Preparo. Ninguém é criado sem esse clique.
 
 Cada um tem um ajuste para desligar, menos o grupo.
 

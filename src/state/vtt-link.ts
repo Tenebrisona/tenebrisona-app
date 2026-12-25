@@ -3,7 +3,9 @@ import type { VttIncomingEvent, VttTarget } from '../shared/types/vtt.types'
 import type { MythosLevel } from '../shared/types/audio.types'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
+import { maxSanity } from './sanity-rules'
 import { useScenesStore } from './scenes.store'
+import { useVttStore } from './vtt.store'
 import { findTarget, plainName, toSanityEvent, toSnapshot } from './vtt-rules'
 
 const COMBAT_LEVEL: MythosLevel = 2
@@ -19,6 +21,17 @@ export interface VttLinkOptions {
   /** Whether a combat may change the Mythos Meter. */
   followsCombat: () => boolean
   random?: () => number
+}
+
+/** Who was not imported yet keeps the Sanity of the sheet. */
+function followParty(event: VttIncomingEvent): void {
+  if (event.type !== 'sanity.loss' && event.type !== 'sanity.gain') return
+  const change = event.type === 'sanity.loss' ? -event.points : event.points
+  useVttStore.setState(({ party }) => ({
+    party: party.map((member) => (member.externalId === event.externalId && member.sanity !== undefined
+      ? { ...member, sanity: Math.min(maxSanity(0), Math.max(0, member.sanity + change)) }
+      : member))
+  }))
 }
 
 /**
@@ -39,6 +52,7 @@ export function createVttLink({ playScene, stopAll, followsCombat, random }: Vtt
     const { dispatch, level } = useMythosStore.getState()
     switch (event.type) {
       case 'party.sync':
+        useVttStore.setState({ party: event.members })
         for (const member of event.members) {
           if (resolve(member)) continue
           // The actor was made again in the tabletop, with another id: the old one is in no member
@@ -56,6 +70,7 @@ export function createVttLink({ playScene, stopAll, followsCombat, random }: Vtt
       case 'sanity.int_check':
       case 'sanity.bout':
       case 'sanity.bout_end': {
+        followParty(event)
         const investigator = resolve(event)
         const change = toSanityEvent(event, random)
         if (investigator && change) useInvestigatorsStore.getState().dispatchSanity(investigator.id, change)

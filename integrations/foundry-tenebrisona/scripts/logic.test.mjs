@@ -45,11 +45,27 @@ describe('sanity', () => {
 
 it('tells the party, and who an event is about', () => {
   expect(partyOf([actorWith(1), actorWith(1, { uuid: 'Actor.b', name: ' ' }), actorWith(1, { type: 'npc' })]))
-    .toEqual({ type: 'party.sync', members: [{ externalId: 'Actor.abc', characterName: 'Harvey' }] })
+    .toEqual({ type: 'party.sync', members: [{ externalId: 'Actor.abc', characterName: 'Harvey', sanity: 1 }] })
   expect(resolveTarget('Actor.abc')).toEqual({ externalId: 'Actor.abc' })
   expect(resolveTarget('Harvey')).toEqual({ characterName: 'Harvey' })
   expect(resolveTarget({ uuid: 'Scene.x.Token.y', actor: actorWith(1) })).toEqual({ externalId: 'Actor.abc', characterName: 'Harvey' })
   expect(() => resolveTarget(undefined)).toThrow('Tenebrisona')
+})
+
+it('tells what the sheet has, so that the Keeper can import it', () => {
+  const only = (extra, users) => partyOf([actorWith(55, extra)], users).members[0]
+  const who = { externalId: 'Actor.abc', characterName: 'Harvey', sanity: 55 }
+  const mythos = { flags: { CoC7: { cocidFlag: { id: 'i.skill.cthulhu-mythos' } } }, system: { value: '7' } }
+  expect(only({ items: [{}, mythos] })).toEqual({ ...who, mythos: 7 })
+  expect(only({ items: [{}] })).toEqual({ ...who, mythos: 0 })
+  expect(only({ cthulhuMythosSkill: { value: 12 } })).toEqual({ ...who, mythos: 12 })
+  expect(only({ cthulhuMythosSkill: { system: {} } })).toEqual(who)
+  expect(partyOf([actorWith(null)]).members[0]).not.toHaveProperty('sanity')
+
+  const users = [{ name: 'Keeper', isGM: true, character: { id: 'abc' } }, { name: 'Rui', isGM: false }, { name: 'Ana', isGM: false, character: { id: 'abc' } }]
+  expect(only({ id: 'abc', testUserPermission: () => true }, users)).toMatchObject({ playerName: 'Ana' })
+  expect(only({ id: 'other', testUserPermission: () => true }, users)).toMatchObject({ playerName: 'Rui' })
+  expect(only({ id: 'other', testUserPermission: () => false }, users)).not.toHaveProperty('playerName')
 })
 
 it('starts each combat once, and ends with the last', () => {

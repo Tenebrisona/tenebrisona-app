@@ -3,6 +3,8 @@ import { createVttLink, publishSession } from './vtt-link'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
 import { useScenesStore } from './scenes.store'
+import { useVttStore } from './vtt.store'
+import { strangersOf } from './vtt-rules'
 import { createMind, statusOf } from './sanity-rules'
 import type { Investigator, Scene } from '../shared/types/investigation.types'
 
@@ -21,6 +23,7 @@ beforeEach(() => {
   vi.stubGlobal('window', { api: { updateInvestigator: vi.fn(async () => {}) } })
   useInvestigatorsStore.setState(useInvestigatorsStore.getInitialState(), true)
   useMythosStore.setState(useMythosStore.getInitialState(), true)
+  useVttStore.setState(useVttStore.getInitialState(), true)
   group().setInvestigators([person(1, 'Zoé  Ávila'), person(2, 'Harvey', 'a2')])
   followsCombat = false
   playScene.mockClear()
@@ -49,6 +52,19 @@ describe('who an event is about', () => {
     expect(group().investigators.map((i) => i.external_id)).toEqual(['a1', 'a2'])
     expect(group().losses).toEqual([])
   })
+})
+
+it('keeps who is not in the investigation for the Keeper to import, with the Sanity of now, and creates nobody', () => {
+  const stranger = { externalId: 'a9', characterName: 'Nobody', sanity: 60, mythos: 3 }
+  send({ type: 'party.sync', members: [{ externalId: 'a1', characterName: 'Zoe Avila', sanity: 60 }, stranger] })
+  const strangers = () => strangersOf(useVttStore.getState().party, group().investigators)
+  expect(group().investigators).toHaveLength(2)
+  expect(strangers()).toEqual([stranger])
+  send({ type: 'sanity.loss', externalId: 'a9', points: 5 })
+  send({ type: 'sanity.gain', externalId: 'a9', points: 1 })
+  expect(strangers()).toEqual([{ ...stranger, sanity: 56 }])
+  group().linkExternal(2, 'a9')
+  expect(strangers()).toEqual([])
 })
 
 it('pairs again who was made again in the tabletop, but never takes the actor of somebody else', () => {

@@ -15,13 +15,13 @@ beforeEach(async () => {
   bridge = createVttBridge({ parseEvent: parseVttEvent, onEvent: (event) => events.push(event), onStatus: () => {} })
   const { port } = await bridge.start(0, 'token')
   bridge.publish(SNAPSHOT)
-  harvey = { uuid: 'Actor.h', name: 'Harvey', type: 'character', isToken: false, hasPlayerOwner: true, system: { attribs: { san: { value: 60 } } } }
+  harvey = { uuid: 'Actor.h', name: 'Harvey', type: 'character', isToken: false, hasPlayerOwner: true, system: { attribs: { san: { value: 60 } } }, testUserPermission: (user) => user.id === 'ana' }
   const user = { id: 'gm', isGM: true, active: true }
   const add = (name, listener) => hooks.set(name, listener)
   vi.stubGlobal('Hooks', { on: add, once: add, callAll: () => {} })
   vi.stubGlobal('ui', { notifications: { info: (text) => notices.push(text), warn: (text) => notices.push(text), error: (text) => notices.push(text) } })
   vi.stubGlobal('game', {
-    user, users: { activeGM: user }, system: { id: 'CoC7' }, version: '13', actors: [harvey], combats: [], modules: new Map(),
+    user, users: Object.assign([user, { id: 'ana', name: 'Ana', isGM: false, active: true }], { activeGM: user }), system: { id: 'CoC7' }, version: '13', actors: [harvey], combats: [], modules: new Map(),
     i18n: { localize: (key) => key },
     settings: {
       register: (_module, key, { default: value }) => settings.set(key, { enabled: true, token: 'token', port }[key] ?? value),
@@ -39,7 +39,7 @@ afterEach(async () => {
 })
 
 it('talks to the real bridge: the party, the automatic events and the macros', async () => {
-  expect(events).toEqual([{ type: 'party.sync', members: [{ externalId: 'Actor.h', characterName: 'Harvey' }] }, { type: 'combat.end' }])
+  expect(events).toEqual([{ type: 'party.sync', members: [{ externalId: 'Actor.h', characterName: 'Harvey', sanity: 60, playerName: 'Ana' }] }, { type: 'combat.end' }])
   expect(notices).toEqual(['TENEBRISONA.Status.connected'])
   expect(bridge.status().clients).toEqual(['Foundry VTT 13 (CoC7)'])
   expect(game.tenebrisona.state).toEqual(SNAPSHOT)
