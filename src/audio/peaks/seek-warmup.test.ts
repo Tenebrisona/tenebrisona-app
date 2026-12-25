@@ -15,7 +15,7 @@ vi.mock('./FileScan', () => ({
     close() { state.open-- }
   }
 }))
-const { warmSeekIndexes } = await import('./seek-warmup')
+const { stopSeekWarmup, warmSeekIndexes } = await import('./seek-warmup')
 
 const asset = (id: number, changes: Partial<Asset> = {}) =>
   ({ ...NEW_ASSET, id, title: String(id), file_path: `${id}.mp3`, duration_ms: 3_600_000, missing_flag: 0, ...changes }) as Asset
@@ -33,4 +33,17 @@ it('reads each long MP3 or AAC once, one at a time, and goes on after one that c
   // Another file took its place
   warmSeekIndexes([asset(1, { file_path: 'other.mp3' })])
   await vi.waitFor(() => expect(opened).toEqual([1, 2, 3, 1]))
+})
+
+it('stops when the session is over, and reads the rest in the next one', async () => {
+  opened.length = 0
+  const assets = [asset(11), asset(12)]
+  warmSeekIndexes(assets)
+  stopSeekWarmup()
+  await new Promise((resolve) => setTimeout(resolve))
+  expect(opened).toEqual([11])
+  expect(state.open).toBe(0)
+  warmSeekIndexes(assets)
+  await vi.waitFor(() => expect(opened).toEqual([11, 11, 12]))
+  await vi.waitFor(() => expect(state).toEqual({ open: 0, most: 1 }))
 })
