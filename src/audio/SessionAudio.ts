@@ -1,4 +1,5 @@
 import { BoutSounds } from './BoutSounds'
+import { ChaseAudio } from './ChaseAudio'
 import { ContinuousScenePlayer } from './ContinuousScenePlayer'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
@@ -7,6 +8,7 @@ import { ShockSounds } from './ShockSounds'
 import { VoiceModulator } from './VoiceModulator'
 import { startedBouts } from '../state/group-sanity'
 import type { GroupBouts } from '../state/group-sanity'
+import { NO_CHASE } from '../state/chase-rules'
 import type { ChaseState } from '../state/chase-rules'
 import type { SanityLoss } from '../state/loss-history'
 import { newShock } from '../state/shock-rules'
@@ -64,6 +66,7 @@ class SessionAudioClass {
     SanityDistortion.setScar(state.isScarred)
     MythosScheduler.apply(state)
     PushSuspense.apply(state)
+    ChaseAudio.apply(state.chase ?? NO_CHASE, state)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
     const shock = newShock(this.last.losses ?? [], state.losses ?? [], state.away)
@@ -88,6 +91,7 @@ class SessionAudioClass {
     SanityDistortion.suspend()
     MythosScheduler.suspend()
     PushSuspense.suspend()
+    ChaseAudio.suspend()
     BoutSounds.suspend()
     ShockSounds.suspend()
     VoiceModulator.stop()
