@@ -65,7 +65,7 @@ export interface WhisperPageOptions {
 
 /** Everything is inside: the phone asks for nothing else. */
 export function renderWhisperPage({ name, locale, nonce }: WhisperPageOptions): string {
-  const { title, hint, volume, needsScript, ...texts } = MESSAGES[locale].seat
+  const { hint, volume, needsScript, ...texts } = MESSAGES[locale].seat
   const config: WhisperClientConfig = { texts, revokedCode: CLOSE_REVOKED }
   return `<!doctype html>
 <html lang="${locale}" data-state="loading">
@@ -79,7 +79,7 @@ export function renderWhisperPage({ name, locale, nonce }: WhisperPageOptions): 
 <style nonce="${nonce}">${STYLE}</style>
 </head>
 <body>
-<main aria-label="${escapeHtml(title)}">
+<main aria-label="${escapeHtml(texts.title)}">
 <h1 id="name">${escapeHtml(name)}</h1>
 <p class="state"><span class="mark" aria-hidden="true"></span><span id="state" role="status" aria-live="polite" tabindex="-1"></span></p>
 <p class="hint">${escapeHtml(hint)}</p>

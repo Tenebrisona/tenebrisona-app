@@ -214,7 +214,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 - **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
-- **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (estado, "QR e link", "Sussurrar").
+- **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (conectado, sinal fraco ou sem fone, "QR e link", "Sussurrar").
 - **QR Code**: escuro sobre `--bone-bright`, a única área clara do app, porque a câmera precisa do contraste. Tem margem de 4 módulos e o link escrito ao lado.
 - **Sussurro no Ao Vivo**: um botão de ouvido, de 44x44, ao lado das ações do surto. O lugar dele existe enquanto a sala está aberta, com ou sem celular: quem entra ou sai não move nada.
 - **Página do celular** (`whisper-page.ts`): repete as cores de `tokens.css`, com um teste que compara as duas. Uma coluna, um botão grande, o estado em ícone e texto e o volume no pé, ao alcance do polegar. Nunca diz que som toca.

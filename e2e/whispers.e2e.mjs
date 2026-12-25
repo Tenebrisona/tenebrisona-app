@@ -140,6 +140,39 @@ test('a private bout is heard only in the headphones', async () => {
   await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
 })
 
+test('with the screen off, the phone stays connected, awake and heard', async () => {
+  await phone.setScreen(false)
+  // Longer than what the app waits for a page that sleeps, and nothing plays meanwhile
+  await sleep(12_000)
+  assert.equal(await phone.isAudible(), true)
+  assert.equal(await phone.state(), 'connected')
+  assert.deepEqual((await room()).seats.map(({ connectedCount, isWeak }) => [connectedCount, isWeak]), [[1, false], [0, false]])
+  await startBout(1)
+  assert.equal(await listenAtTable(), 0)
+  await phoneIsHeard()
+  await endBout(1)
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
+  await phone.setScreen(true)
+})
+
+test('a page that the phone froze leaves the seat, and comes back with it', async () => {
+  await phone.setFrozen(true)
+  await waitFor(async () => (await phones()) === 0, 'the seat to be empty', 12_000)
+  await phone.setFrozen(false)
+  await waitFor(async () => (await phones()) === 1, 'the seat to be taken', 8000)
+  await phone.waitForState('connected')
+})
+
+test('pausing in the lock screen gives the sounds to the table, and playing takes them back', async () => {
+  const touch = (action) => phone.evaluate((action) => window.lockScreen[action](), action)
+  await touch('pause')
+  await phone.waitForState('blocked')
+  await waitFor(async () => (await phones()) === 0, 'the seat to be empty')
+  await touch('play')
+  await phone.waitForState('connected')
+  await waitFor(async () => (await phones()) === 1, 'the seat to be taken')
+})
+
 test('without a phone of their own, another investigator is heard at the table', async () => {
   await startBout(2)
   assert.ok((await listenAtTable()) > 0.01)

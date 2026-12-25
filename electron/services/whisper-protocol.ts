@@ -24,7 +24,8 @@ export interface PhoneFile {
 
 export type ToPhone =
   | { type: 'name'; name: string }
-  | { type: 'pong' }
+  /** The page itself answers it: a page that the phone froze still has a live connection. */
+  | { type: 'ping' }
   | { type: 'cue'; id: string; code: string; seconds?: number }
   | { type: 'cue'; id: string; file: PhoneFile }
   | { type: 'stop'; id: string }
@@ -32,9 +33,9 @@ export type ToPhone =
 export type FromPhone =
   /** The player touched the button, and the sound is on. */
   | { type: 'ready' }
-  /** The phone turned the sound off, such as in a call. */
+  /** The phone turned the sound off, such as in a call, or the player paused it. */
   | { type: 'suspended' }
-  | { type: 'ping' }
+  | { type: 'pong' }
   /** The sound started. */
   | { type: 'ack'; id: string }
   | { type: 'failed'; id: string }
@@ -53,7 +54,7 @@ export function parseFromPhone(text: string): FromPhone | null {
   }
   if (typeof value !== 'object' || value === null) return null
   const { type, id } = value as Record<string, unknown>
-  if (type === 'ready' || type === 'suspended' || type === 'ping') return { type }
+  if (type === 'ready' || type === 'suspended' || type === 'pong') return { type }
   if ((type === 'ack' || type === 'failed' || type === 'ended') && typeof id === 'string' && id.length <= 64) return { type, id }
   return null
 }

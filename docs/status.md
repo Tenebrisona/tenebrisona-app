@@ -123,6 +123,7 @@
 - [x] Migração 17: o ator do VTT ligado a cada investigador (`external_id`)
 - [x] Ponte para VTT em `127.0.0.1`, por WebSocket e HTTP, e módulo para o Foundry (CoC7) gravado pelo app. Sanidade, INT, surto, rolagem forçada, nível, Vácuo, combate e cenas entram pelos stores de sempre, com Ctrl+Z (`e2e/vtt.e2e.mjs`)
 - [x] Fones da Mesa: QR Code, link por investigador, surtos privados com volta imediata para a mesa e sussurros à mão (`e2e/whispers.e2e.mjs`, com o celular em outro processo)
+- [x] Fones com a tela apagada: a página segue acordada, sai do assento se o celular a congelar e mostra "Sinal fraco" na ficha. Medido no Chromium com a janela escondida; falta num Android e num iPhone de verdade
 - [x] Nada se move no Ao Vivo quando um VTT ou um celular entra ou sai, em 800x600 e 1280x720
 
 ## Fase 14 (investigações, cenas e Ao Vivo v2)
@@ -224,5 +225,5 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 11. Montar uma Cena Contínua com chuva, música e stings: ouvir a transição para outra cena, o ritmo dos stings e o Vácuo no meio dela.
 12. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 13. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
-14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado, bloquear a tela e desligar o Wi-Fi no meio de um surto.
+14. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
 15. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.

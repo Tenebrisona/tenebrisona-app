@@ -36,6 +36,8 @@ export interface WhisperSeatState {
   investigatorId: number
   /** Phones with the sound on. */
   connectedCount: number
+  /** All of them answer late, or not at all. */
+  isWeak: boolean
   routingMode: WhisperRouting
   joinUrl: string
   /** Rows of the QR code of `joinUrl`, from encodeQr. */
