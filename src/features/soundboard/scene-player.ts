@@ -136,6 +136,11 @@ function startAtmosphere(scene: ContinuousScene): void {
   })
 }
 
+/** Brings the atmosphere back after something that took its place. The Mythos Meter is left to who calls it. */
+export function resumeAtmosphere(scene: ContinuousScene, fadeSeconds: number): void {
+  startAtmosphere({ ...scene, mythos_level: null, crossfade_ms: fadeSeconds * 1000 })
+}
+
 /** Starts a scene of either kind, unless it is already on. A sequence runs over the atmosphere; an atmosphere takes the place of the one before. */
 export function playScene(scene: Scene): void {
   if (useScenePlayer.getState().running?.scene.id === scene.id || ContinuousScenePlayer.getState().scene?.id === scene.id) return

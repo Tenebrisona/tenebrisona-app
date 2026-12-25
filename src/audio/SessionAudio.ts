@@ -7,6 +7,7 @@ import { ShockSounds } from './ShockSounds'
 import { VoiceModulator } from './VoiceModulator'
 import { startedBouts } from '../state/group-sanity'
 import type { GroupBouts } from '../state/group-sanity'
+import type { ChaseState } from '../state/chase-rules'
 import type { SanityLoss } from '../state/loss-history'
 import { newShock } from '../state/shock-rules'
 import type { MythosLevel, SanityThreshold } from '../shared/types/audio.types'
@@ -26,6 +27,8 @@ export interface SessionSoundState extends GroupBouts {
   away?: ReadonlySet<number>
   /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
   undecided?: ReadonlySet<number>
+  /** Left out, there is no chase. */
+  chase?: ChaseState
 }
 
 /**
