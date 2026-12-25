@@ -29,6 +29,7 @@ import { followVtt } from './state/vtt.store.ts';
 import { followWhispers } from './state/whisper.store.ts';
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
+import { followAudioDevices } from './audio/audio-devices.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
 import { StingerPools } from './audio/StingerPools.ts';
@@ -195,6 +196,7 @@ function App() {
 
   useEffect(followVtt, []);
   useEffect(followWhispers, []);
+  useEffect(followAudioDevices, []);
 
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
