@@ -11,6 +11,7 @@ import MotionSettings from './MotionSettings'
 import ShortcutSettings from './ShortcutSettings'
 import SoundSettings from './SoundSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
+import VttSettings from './VttSettings'
 import './settings.css'
 
 type SettingsProps = {
@@ -38,6 +39,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
         </div>
         <div className="settings-choices">
           <ShortcutSettings />
+          <VttSettings />
           <CreditsSettings />
         </div>
       </div>
