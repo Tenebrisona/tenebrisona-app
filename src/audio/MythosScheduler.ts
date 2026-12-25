@@ -9,6 +9,8 @@ import type { MythosLevel } from '../shared/types/audio.types'
 
 const CUT_SECONDS = 0.05
 const RISE_SECONDS = 2
+/** For the layers to give their place to a scene. */
+const REPLACED_SECONDS = 3
 
 const SLOTS = {
   bed: 'mythos.level1_bed',
@@ -25,6 +27,8 @@ const LAYERS: Record<MythosLevel | 'vacuum', readonly LayerId[]> = {
   3: ['ambience', 'heartbeat'],
   vacuum: []
 }
+/** What is left of them under a scene that has a music of its own for the levels. */
+const REPLACED: Record<MythosLevel, readonly LayerId[]> = { 1: LAYERS[1], 2: [], 3: [] }
 
 /** Keeps playing during the echo, and picks up from there if the level rises again. */
 class Layer {
@@ -85,6 +89,7 @@ class MythosSchedulerClass {
   private currentLevel: MythosLevel | null = null
   private hum: SoundHandle | null = null
   private isVacuumActive = false
+  private isReplaced = false
 
   private readonly vacuum = new BusGate(['ambientBus', 'sfxBus', 'madnessBus'])
   private readonly layers: Record<LayerId, Layer> = {
@@ -109,10 +114,17 @@ class MythosSchedulerClass {
     this.currentLevel = level
     // The vacuum destroys the layers too: a muted one would come back with the sound, at the wrong level
     if (isVacuum) this.keepOnly(LAYERS.vacuum, CUT_SECONDS)
-    else this.keepOnly(LAYERS[level])
+    else this.playLevel(level)
     if (isVacuum === this.isVacuumActive) return
     if (isVacuum) this.triggerVacuum()
     else this.releaseVacuum()
+  }
+
+  /** A scene plays in the place of the layers of levels II and III. The vacuum is as always. */
+  setReplaced(isReplaced: boolean): void {
+    if (isReplaced === this.isReplaced) return
+    this.isReplaced = isReplaced
+    if (this.currentLevel !== null && !this.isVacuumActive) this.playLevel(this.currentLevel)
   }
 
   /** Silences the layers and gives every bus back, whatever was happening. */
@@ -120,6 +132,11 @@ class MythosSchedulerClass {
     this.currentLevel = null
     this.keepOnly([], 0.5)
     if (this.isVacuumActive) this.releaseVacuum()
+  }
+
+  private playLevel(level: MythosLevel): void {
+    if (this.isReplaced) this.keepOnly(REPLACED[level], REPLACED_SECONDS)
+    else this.keepOnly(LAYERS[level])
   }
 
   private keepOnly(wanted: readonly LayerId[], fallSeconds?: number): void {

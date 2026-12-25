@@ -7,7 +7,7 @@ const { stopLoop, fire, stopAllListeners } = vi.hoisted(() => ({
 }))
 vi.mock('../../audio/AssetPlayer', () => ({
   AssetPlayer: {
-    startLoop, stopLoop, fire, warm: async () => {}, stopEffect: () => {}, onStopAll: (listener: () => void) => stopAllListeners.add(listener),
+    startLoop, stopLoop, fire, warm: async () => {}, stopEffect: () => {}, stopStems: () => {}, stemsOf: () => [], onStopAll: (listener: () => void) => stopAllListeners.add(listener),
     stopAll: () => stopAllListeners.forEach((listener) => listener())
   }
 }))

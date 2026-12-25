@@ -1,8 +1,11 @@
 import { AssetPlayer } from './AssetPlayer'
 import { PlaylistPlayer } from './PlaylistPlayer'
 import type { PlaylistSource } from './PlaylistPlayer'
-import { activeLayers, activeStings, changeLayers, createStingScheduler } from '../state/continuous-scene'
-import type { Asset, ContinuousScene } from '../shared/types/investigation.types'
+import { StemClock } from './StemClock'
+import { activeLayers, activeStems, activeStings, changeLayers, createStingScheduler, levelFadeSeconds, musicSourceOf, stemGain, stingWait } from '../state/continuous-scene'
+import type { StingPool } from '../state/continuous-scene'
+import type { MythosLevel } from '../shared/types/audio.types'
+import type { Asset, AssetType, ContinuousScene } from '../shared/types/investigation.types'
 
 /** When the session closes, whatever the time of the scene. */
 const LEAVE_FADE = 0.3
@@ -19,20 +22,23 @@ export interface SceneLibrary {
 
 export interface ContinuousSceneState {
   scene: ContinuousScene | null
-  /** The ambiences that this scene holds. */
+  /** The ambiences of the scene that belong to the level. */
   layerIds: readonly number[]
+  /** The layers of its music that are heard at the level. The others play in silence. */
+  stemIds: readonly number[]
+  /** Some sting may strike at the level. */
   hasStings: boolean
 }
 
-const SILENT: ContinuousSceneState = { scene: null, layerIds: [], hasStings: false }
+const SILENT: ContinuousSceneState = { scene: null, layerIds: [], stemIds: [], hasStings: false }
 
 /** The music that the scenes put on, to take away with them. */
-type OwnMusic = { kind: 'playlist' | 'track'; id: number } | null
+type OwnMusic = { kind: 'playlist' | 'track'; id: number } | { kind: 'stems' } | null
 
 /**
  * ContinuousScenePlayer — holds the atmosphere of a place: its ambiences, its music
  * and a sting now and then. From one scene to the next only what is different changes.
- * It only plays: the level of the Mythos Meter belongs to the state of the game.
+ * It only plays: the level of the Mythos Meter belongs to the state of the game, and moves the scene that is on.
  */
 class ContinuousScenePlayerClass {
   private static instance: ContinuousScenePlayerClass
@@ -42,6 +48,9 @@ class ContinuousScenePlayerClass {
   private listeners = new Set<() => void>()
   private library: SceneLibrary | null = null
   private music: OwnMusic = null
+  private level: MythosLevel = 1
+  /** The time of the last music in layers, for a layer that comes in later. */
+  private stemClock = new StemClock()
   /** Tracks of the scenes: the one before stays until the new one is heard. */
   private readonly tracks = new Set<number>()
   /** Aborted when the scene leaves, for the stings still loading. */
@@ -72,25 +81,54 @@ class ContinuousScenePlayerClass {
 
   getState = (): ContinuousSceneState => this.state
 
-  /** Goes from the scene that is on, if any, to this one. */
-  play(scene: ContinuousScene, library: SceneLibrary): void {
+  /** Goes from the scene that is on, if any, to this one, at the level where the game is or is about to be. */
+  play(scene: ContinuousScene, library: SceneLibrary, level = this.level): void {
     this.library = library
+    this.level = level
     this.abort.abort()
     this.abort = new AbortController()
     const seconds = scene.crossfade_ms / 1000
-    const typeOf = (id: number) => library.find(id)?.type
 
-    const layers = activeLayers(scene.ambience_layers, typeOf)
+    const layers = activeLayers(scene.ambience_layers, this.typeOf, level)
     const { leaving, staying, entering } = changeLayers(this.state.layerIds, layers)
     for (const id of leaving) AssetPlayer.stopLoop(id, seconds)
     // One that the Keeper stopped by hand starts again here
     for (const { asset_id, volume } of [...staying, ...entering]) this.loop(library.find(asset_id)!, volume, seconds)
     this.playMusic(scene, library, seconds)
 
-    const stings = activeStings(scene.stings, typeOf)
-    this.stings.start({ ids: stings.map(({ asset_id }) => asset_id), minSeconds: scene.sting_min_interval_s, maxSeconds: scene.sting_max_interval_s })
-    void this.warm(stings.map(({ asset_id }) => asset_id), this.abort.signal)
-    this.update({ scene, layerIds: layers.map(({ asset_id }) => asset_id), hasStings: stings.length > 0 })
+    this.stings.start(this.stingPool(scene))
+    // Also the ones of the other levels, which may come at any moment
+    void this.warm(activeStings(scene.stings, this.typeOf).map(({ asset_id }) => asset_id), this.abort.signal)
+    this.update(this.describe(scene))
+  }
+
+  /** The state of the game changed. In the vacuum nothing strikes. */
+  applySession({ level, isVacuum }: { level: MythosLevel; isVacuum: boolean }): void {
+    this.setMythosLevel(level)
+    this.hold(isVacuum)
+  }
+
+  /** What the scene has at the new level comes in, and the rest goes. What both have is not touched, and the music goes on from where it is. */
+  setMythosLevel(level: MythosLevel): void {
+    if (level === this.level) return
+    this.level = level
+    const { scene, layerIds } = this.state
+    if (!scene || !this.library) return
+    const seconds = levelFadeSeconds(scene)
+    const { leaving, entering } = changeLayers(layerIds, activeLayers(scene.ambience_layers, this.typeOf, level))
+    for (const id of leaving) AssetPlayer.stopLoop(id, seconds)
+    for (const { asset_id, volume } of entering) this.loop(this.library.find(asset_id)!, volume, seconds)
+    const playing = AssetPlayer.stemsOf(this.stemClock)
+    for (const stem of scene.music_stems) {
+      if (playing.includes(stem.asset_id)) AssetPlayer.setLoopGain(stem.asset_id, stemGain(stem, level, scene.music_volume), seconds)
+    }
+    this.stings.change(this.stingPool(scene))
+    this.update(this.describe(scene))
+  }
+
+  /** The scene that is on takes the place of what the app plays at levels II and III. */
+  replacesMythosLayers(): boolean {
+    return this.state.scene?.replaces_mythos_layers === 1
   }
 
   /** Fades out what the scenes put on. The loops and the playlists that the Keeper started stay. */
@@ -120,11 +158,52 @@ class ContinuousScenePlayerClass {
     this.stings.hold(isVacuum)
   }
 
-  private loop(asset: Asset, gain: number, fade: number, onHeard = () => {}): void {
-    AssetPlayer.startLoop(asset, { gain, fade }).then(onHeard, (cause: unknown) => this.library?.onError(asset, cause))
+  private typeOf = (id: number): AssetType | undefined => this.library?.find(id)?.type
+
+  private stingPool(scene: ContinuousScene): StingPool {
+    const ids = activeStings(scene.stings, this.typeOf, this.level).map(({ asset_id }) => asset_id)
+    return { ids, ...stingWait(scene, this.level) }
   }
 
-  private playMusic({ music_mode, playlist_id, music_asset_id, music_volume }: ContinuousScene, library: SceneLibrary, seconds: number): void {
+  /** What belongs to the level now. */
+  private describe(scene: ContinuousScene): ContinuousSceneState {
+    const idsOf = (active: typeof activeLayers, layers: ContinuousScene['ambience_layers']) => active(layers, this.typeOf, this.level).map(({ asset_id }) => asset_id)
+    return {
+      scene,
+      layerIds: idsOf(activeLayers, scene.ambience_layers),
+      stemIds: musicSourceOf(scene) === 'stems' ? idsOf(activeStems, scene.music_stems) : [],
+      hasStings: idsOf(activeStings, scene.stings).length > 0
+    }
+  }
+
+  private loop(asset: Asset, gain: number, fade: number, onHeard = () => {}, stems?: StemClock): void {
+    AssetPlayer.startLoop(asset, { gain, fade, stems }).then(onHeard, (cause: unknown) => this.library?.onError(asset, cause))
+  }
+
+  /** All of them start, on the same sample. The level only tells which ones are heard. */
+  private playStems(scene: ContinuousScene, library: SceneLibrary, seconds: number): void {
+    const stems = activeStems(scene.music_stems, this.typeOf)
+    if (stems.length === 0) return
+    const playing = AssetPlayer.stemsOf(this.stemClock)
+    // With a layer in common it is the same music, which goes on
+    if (!stems.some(({ asset_id }) => playing.includes(asset_id))) this.stemClock = new StemClock()
+    else for (const id of playing) if (!stems.some(({ asset_id }) => asset_id === id)) AssetPlayer.stopLoop(id, seconds)
+    PlaylistPlayer.stop(seconds)
+    const own: OwnMusic = { kind: 'stems' }
+    this.music = own
+    const onHeard = () => {
+      if (this.music !== own) return
+      // Also a track still loading, which would come in over this music
+      for (const id of this.tracks) if (!stems.some(({ asset_id }) => asset_id === id)) AssetPlayer.stopLoop(id, seconds)
+      this.tracks.clear()
+    }
+    for (const stem of stems) this.loop(library.find(stem.asset_id)!, stemGain(stem, this.level, scene.music_volume), seconds, onHeard, this.stemClock)
+  }
+
+  private playMusic(scene: ContinuousScene, library: SceneLibrary, seconds: number): void {
+    const { playlist_id, music_asset_id, music_volume } = scene
+    const music_mode = musicSourceOf(scene)
+    if (music_mode === 'stems') return this.playStems(scene, library, seconds)
     if (music_mode === 'keep') return
     if (music_mode === 'silence') {
       PlaylistPlayer.stop(seconds)
@@ -164,6 +243,8 @@ class ContinuousScenePlayerClass {
   /** Unless the Keeper has chosen another music since. */
   private stopMusic(seconds: number): void {
     this.tracks.forEach((id) => AssetPlayer.stopLoop(id, seconds))
+    // Only scenes have them, and one that never came in may have left the ones before
+    AssetPlayer.stopStems(seconds)
     if (this.music?.kind === 'playlist' && PlaylistPlayer.getState().playback?.playlistId === this.music.id) PlaylistPlayer.stop(seconds)
   }
 

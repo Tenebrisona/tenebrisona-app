@@ -28,6 +28,11 @@ export interface StreamRange {
   loop: boolean
   /** 1 is the one of the file. */
   speed?: number
+  /**
+   * When the first sample is heard, as a time of the AudioContext, for what plays in step with others. What
+   * is read too late is then skipped, and not heard later: a stall leaves a hole and never a delay.
+   */
+  at?: number
 }
 
 /** The last sample of a channel, and the largest step before it. */
@@ -43,7 +48,7 @@ interface Edge {
  */
 export function playStream(
   scan: FileScan,
-  { from, repeat, end, loop, speed = 1 }: StreamRange,
+  { from, repeat, end, loop, speed = 1, at: startsAt }: StreamRange,
   destination: AudioNode,
   { onStart, onEndsAt, onEnded, onError }: {
     onStart: () => void
@@ -59,7 +64,7 @@ export function playStream(
   const scheduled: Scheduled[] = []
   let edges: Edge[] = []
   let sampleRate = 0
-  let next = 0
+  let next = startsAt ?? 0
   let first = from
   let stopped = false
   let drained = false
@@ -77,7 +82,8 @@ export function playStream(
     if (speed !== 1) source.playbackRate.value = speed
     source.connect(output)
     // After a stall the clock is ahead of the queue
-    const at = Math.max(next, ctx.currentTime + LEAD)
+    const soonest = ctx.currentTime + LEAD
+    const at = startsAt === undefined ? Math.max(next, soonest) : next
     if (!loop && !drained && at > next) onEndsAt?.(at + (end - time) / speed)
     const piece = { source, at, time, duration: buffer.duration / speed }
     scheduled.push(piece)
@@ -95,7 +101,10 @@ export function playStream(
       else if (!drained) reading.more()
       else if (scheduled.length === 0) onEnded()
     }
-    source.start(at)
+    const missed = Math.max(0, soonest - at)
+    // Even one that is wholly missed ends, and its end asks for more
+    if (startsAt !== undefined && missed > 0) source.start(soonest, Math.min(missed * speed, buffer.duration))
+    else source.start(at)
   }
 
   /** Turns the jump into these samples into a slope. */

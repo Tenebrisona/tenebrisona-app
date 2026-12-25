@@ -128,12 +128,13 @@ export function cancelNewestScene(): void {
 
 function startAtmosphere(scene: ContinuousScene): void {
   useScenePlayer.setState({ error: null })
-  if (scene.mythos_level !== null) useMythosStore.getState().dispatch({ type: 'level_set', level: scene.mythos_level })
   ContinuousScenePlayer.play(scene, {
     find: findAsset,
     playlist: (id) => (usePlaylistsStore.getState().playlists.some((playlist) => playlist.id === id) ? playlistSource(id) : undefined),
     onError: (asset, cause) => void failSound(scene, asset, cause)
-  })
+  }, scene.mythos_level ?? useMythosStore.getState().level)
+  // After it, for the scene before not to follow a level that is not its own
+  if (scene.mythos_level !== null) useMythosStore.getState().dispatch({ type: 'level_set', level: scene.mythos_level })
 }
 
 /** Starts a scene of either kind, unless it is already on. A sequence runs over the atmosphere; an atmosphere takes the place of the one before. */

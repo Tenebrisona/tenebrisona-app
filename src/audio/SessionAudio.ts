@@ -38,7 +38,9 @@ class SessionAudioClass {
   private isActive = false
   private last: GroupBouts & Pick<SessionSoundState, 'losses'> = { bouts: new Map(), silentBouts: new Set() }
 
-  private constructor() {}
+  private constructor() {
+    ContinuousScenePlayer.subscribe(() => MythosScheduler.setReplaced(ContinuousScenePlayer.replacesMythosLayers()))
+  }
 
   static getInstance(): SessionAudioClass {
     if (!SessionAudioClass.instance) {
@@ -68,7 +70,7 @@ class SessionAudioClass {
     ShockSounds.wait(state.undecided ?? new Set(), isUndo)
 
     BoutSounds.hold(state.isVacuum)
-    ContinuousScenePlayer.hold(state.isVacuum)
+    ContinuousScenePlayer.applySession(state)
     for (const id of this.last.bouts.keys()) {
       if (!state.bouts.has(id)) BoutSounds.end(id, { isCut: isUndo })
     }

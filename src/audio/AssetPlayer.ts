@@ -4,6 +4,8 @@ import { AssetPreview } from './AssetPreview'
 import { busFor, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
+import type { StemClock } from './StemClock'
+import { startStem } from './stem-source'
 import { SpeedClock } from './SpeedClock'
 import { AssetChain, NO_DRAW, drawShot, fadeOr, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
@@ -34,6 +36,8 @@ interface Loop {
   /** After the fade: how loud a scene wants it, over the volume of the sound, which stays as it is. */
   mix: GainNode
   gain: number
+  /** The music that it is a layer of. Null for a sound of its own. */
+  stems: StemClock | null
   /** Before the volume. Null for a sound that plays clean. */
   voice: LinkedVoice | null
   speed: number
@@ -103,6 +107,11 @@ export interface LoopMix {
   gain?: number
   /** Seconds to come in or, if it is already on, to reach the new gain. For a music, also for the one that leaves. */
   fade?: number
+  /**
+   * Makes it a layer of one music. Layers with the same clock add up and play in step, also the ones
+   * with a gain of 0, which wait for their moment in silence. Any other music takes the place of all of them.
+   */
+  stems?: StemClock
 }
 
 export type PlayingIds = ReadonlySet<number>
@@ -162,13 +171,23 @@ class AssetPlayerClass {
    * Starts a loop. Ambiences add up; a new music replaces the current one.
    * Returns false if it was already on, and then only its mix changes, or was stopped while it loaded.
    */
-  async startLoop(asset: Asset, { gain, fade }: LoopMix = {}): Promise<boolean> {
+  async startLoop(asset: Asset, { gain, fade, stems }: LoopMix = {}): Promise<boolean> {
     const current = this.loops.get(asset.id)
-    if (current && !current.onDone) {
+    if (current && !current.onDone && current.stems === (stems ?? null)) {
       if (gain !== undefined) this.setLoopGain(asset.id, gain, fade)
       return false
     }
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, seconds: fade })
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, seconds: fade, stems })
+  }
+
+  /** The layers of a music that still play, heard or not. */
+  stemsOf(clock: StemClock): number[] {
+    return [...this.loops.values()].filter(({ stems }) => stems === clock).map(({ asset }) => asset.id)
+  }
+
+  /** Every layer of a music, or of all of them. What the Keeper made a music of its own by now is not one. */
+  stopStems(seconds?: number, clock?: StemClock): void {
+    for (const { asset, stems } of [...this.loops.values()]) if (stems && (!clock || stems === clock)) this.stopLoop(asset.id, seconds)
   }
 
   /** The gain of a scene. The volume of the sound does not change. */
@@ -179,13 +198,15 @@ class AssetPlayerClass {
       one.gain = gain
       rampTo(one.mix.gain, gain, seconds)
     }
+    // A layer in silence does not count as playing
+    if (loop?.stems) this.notify()
   }
 
   /**
    * Plays a sound of any type once, as part of a playlist. It is stopped like a
    * loop. `onDone` is called once, unless this rejects because the file cannot be read.
    */
-  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade }: LoopMix = {}): Promise<boolean> {
+  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade }: Omit<LoopMix, 'stems'> = {}): Promise<boolean> {
     return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone, gain, seconds: fade })
   }
 
@@ -215,7 +236,8 @@ class AssetPlayerClass {
     const speed = speedOf(asset)
     if (speed !== loop.speed) {
       const heard = loop.read ?? loop.replaces?.read
-      if (!loop.read?.setSpeed) return this.relaunch(loop, asset, heard?.())
+      // At another speed, a layer has another place in its music
+      if (loop.stems || !loop.read?.setSpeed) return this.relaunch(loop, asset, heard?.())
       loop.speed = speed
       loop.read.setSpeed(speed)
     }
@@ -500,7 +522,7 @@ class AssetPlayerClass {
     // A replacement that is still loading is dropped; the audible loop stays.
     if (current.replaces) this.retireLoop(current)
     const { onDone } = current
-    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, from }).catch((error: unknown) => {
+    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, from, stems: current.stems ?? undefined }).catch((error: unknown) => {
       console.error('[AssetPlayer]', error)
       if (!this.loops.has(asset.id)) onDone?.('failed')
     })
@@ -508,7 +530,7 @@ class AssetPlayerClass {
 
   private async launchLoop(
     asset: Asset,
-    { replaces, onDone, from, gain = replaces?.gain ?? 1, seconds }: Pick<Loop, 'replaces' | 'onDone'> & { from?: number; gain?: number; seconds?: number }
+    { replaces, onDone, from, gain = replaces?.gain ?? 1, seconds, stems }: Pick<Loop, 'replaces' | 'onDone'> & Pick<LoopMix, 'gain' | 'stems'> & { from?: number; seconds?: number }
   ): Promise<boolean> {
     // The same sound in a long fade would be heard under this one
     this.hurryRetiring(asset.id)
@@ -524,9 +546,10 @@ class AssetPlayerClass {
     mix.connect(busFor(asset.type))
 
     const loop: Loop = {
-      asset, abort: new AbortController(), volume, chain, fade, mix, gain, voice: null, speed: speedOf(asset), read: null,
+      asset, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset), read: null,
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
     }
+    const seat = stems?.join(loop.abort.signal)
     // Replacing a loop keeps its place in the map.
     this.loops.set(asset.id, loop)
     this.notify()
@@ -536,21 +559,31 @@ class AssetPlayerClass {
       const voiceParams = await readLinkedVoice(asset)
       loop.abort.signal.throwIfAborted()
       if (voiceParams) loop.voice = openLinkedVoice(voiceParams, asset, volume)
-      const read = await startSource(asset, loop.voice?.input ?? volume, {
-        signal: loop.abort.signal,
-        once: onDone !== undefined,
-        from,
-        speed: loop.speed,
-        onEndsAt: (time) => {
-          loop.endsAt = time
-          if (loop.read) this.scheduleFades(loop)
-        },
-        onError: () => this.finishLoop(loop, 'failed'),
-        onEnded: () => this.finishLoop(loop, 'ended')
-      })
-      loop.startedAt = AudioEngine.currentTime
-      loop.read = read
+      const input = loop.voice?.input ?? volume
+      const { signal } = loop.abort
+      const onError = () => this.finishLoop(loop, 'failed')
+      if (seat) {
+        const read = await startStem(asset, input, { signal, onError, speed: loop.speed, seat })
+        loop.startedAt = read.startsAt
+        loop.read = read
+      } else {
+        loop.read = await startSource(asset, input, {
+          signal,
+          once: onDone !== undefined,
+          from,
+          speed: loop.speed,
+          onEndsAt: (time) => {
+            loop.endsAt = time
+            if (loop.read) this.scheduleFades(loop)
+          },
+          onError,
+          onEnded: () => this.finishLoop(loop, 'ended')
+        })
+        loop.startedAt = AudioEngine.currentTime
+      }
     } catch (error) {
+      // The other layers do not wait for this one
+      if (seat) loop.abort.abort()
       // Stopped or replaced while loading: whoever did it cleans up.
       if (this.loops.get(asset.id) !== loop) return false
       if (loop.replaces && !loop.replaces.abort.signal.aborted) {
@@ -566,7 +599,12 @@ class AssetPlayerClass {
 
     if (this.loops.get(asset.id) !== loop) return false
     this.scheduleFades(loop)
-    rampTo(loop.fade.gain, 1, seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN))
+    const fadeSeconds = seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN)
+    if (seat) {
+      // It is only heard in a moment, with the others
+      loop.fade.gain.setValueAtTime(0, loop.startedAt)
+      loop.fade.gain.linearRampToValueAtTime(1, loop.startedAt + fadeSeconds)
+    } else rampTo(loop.fade.gain, 1, fadeSeconds)
     if (loop.replaces) {
       this.retireLoop(loop.replaces)
       loop.replaces = undefined
@@ -575,7 +613,7 @@ class AssetPlayerClass {
       // Map order is start order: a music started after this one must win.
       for (const other of [...this.loops.values()]) {
         if (other === loop) break
-        if (other.asset.type === 'music') this.stopLoop(other.asset.id, seconds)
+        if (other.asset.type === 'music' && !(stems && other.stems === stems)) this.stopLoop(other.asset.id, seconds)
       }
     }
     return true
@@ -630,11 +668,12 @@ class AssetPlayerClass {
 
   private notify(): void {
     const sounding = [...this.oneShots].filter(isPlaying)
-    this.playingIds = new Set([...this.loops.keys(), ...sounding.map((oneShot) => oneShot.asset.id)])
+    this.playingIds = new Set([...[...this.loops.values()].filter(isHeard).map(({ asset }) => asset.id), ...sounding.map((oneShot) => oneShot.asset.id)])
     this.listeners.forEach((listener) => listener())
   }
 }
 
+const isHeard = ({ stems, gain }: Loop) => stems === null || gain > 0
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
 const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)
 /** When nothing of it is heard anymore. */
