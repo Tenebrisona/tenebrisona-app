@@ -123,11 +123,11 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     return null
   }
 
-  /** One source for everybody: on this address, all of them are this computer. */
-  function checkToken(given: string | null, token: string): 'unauthorized' | 'too_many_attempts' | null {
-    if (limiter.isBlocked(HOST)) return 'too_many_attempts'
+  /** By origin, which a page cannot choose: a hostile site that insists only locks itself out, and not the tabletop. */
+  function checkToken(given: string | null, token: string, origin = 'none'): 'unauthorized' | 'too_many_attempts' | null {
+    if (limiter.isBlocked(origin)) return 'too_many_attempts'
     if (given !== null && isSameSecret(given, token)) return null
-    limiter.fail(HOST)
+    limiter.fail(origin)
     return 'unauthorized'
   }
 
@@ -159,7 +159,7 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
     }
     if (!methods.includes(request.method ?? '')) return reply(405, { error: 'method_not_allowed' }, { Allow: [...methods, 'OPTIONS'].join(', ') })
 
-    const refusal = checkToken(/^Bearer (\S+)$/i.exec(request.headers.authorization ?? '')?.[1] ?? null, token)
+    const refusal = checkToken(/^Bearer (\S+)$/i.exec(request.headers.authorization ?? '')?.[1] ?? null, token, origin)
     if (refusal === 'too_many_attempts') return reply(429, { error: refusal }, { 'Retry-After': String(FAILURE_WINDOW_MS / 1000) })
     if (refusal) return reply(401, { error: refusal }, { 'WWW-Authenticate': 'Bearer' })
     if (request.url === '/api/v1/status') return reply(200, { app: 'Tenebrisona', version: API_VERSION, state: snapshot })
@@ -203,7 +203,7 @@ export function createVttBridge({ parseEvent, onEvent, onStatus, now }: VttBridg
       else if (id !== undefined) connection?.send(JSON.stringify({ type: 'ack', id }))
     }
     const authenticate = (message: Record<string, unknown> | null) => {
-      const refusal = checkToken(message?.type === 'auth' && typeof message.token === 'string' ? message.token : null, token)
+      const refusal = checkToken(message?.type === 'auth' && typeof message.token === 'string' ? message.token : null, token, request.headers.origin)
       if (refusal) {
         connection?.send(JSON.stringify({ type: 'error', error: refusal }))
         return connection?.close(CloseCode.policy, refusal)

@@ -148,7 +148,15 @@ describe('events over HTTP', () => {
     expect(events).toEqual([])
   })
 
-  it('blocks everybody after five failures, for a minute, but keeps who was already in', async () => {
+  it('lets a hostile site lock out only itself', async () => {
+    const hostile = { Origin: 'https://evil.example', Authorization: 'Bearer wrong' }
+    for (let i = 0; i < 5; i++) expect((await post(EVENT, hostile)).status).toBe(401)
+    expect((await post(EVENT, hostile)).status).toBe(429)
+    expect((await post(EVENT)).status).toBe(202)
+    expect((await post(EVENT, { Origin: 'http://localhost:30000' })).status).toBe(202)
+  })
+
+  it('blocks who fails five times, for a minute, but keeps who was already in', async () => {
     const { socket, messages } = await connected()
     for (let i = 0; i < 5; i++) expect((await post(EVENT, { Authorization: 'Bearer wrong' })).status).toBe(401)
     const blocked = await post(EVENT)
