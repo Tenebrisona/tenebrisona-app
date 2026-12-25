@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/liber-azathoth-grimoire-v2`, com a `main` até `da011e6` (dívida técnica incluída). Commits: `git log origin/main..`.
+**Branch:** `feat/investigations-continuous-scenes-and-live-v2`, com a `main` até `10a5e93`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -116,7 +116,20 @@
 - [x] Nivelamento por LUFS, introdução que não se repete no loop e cinco acústicas prontas
 - [x] Efeitos Psicológicos com uma música de fundo de teste e a trilha em cada limiar; Pacote v2 com áudios, surtos e vozes; ficha e exportação de vozes
 
+## Fase 13 (investigações, cenas e Ao Vivo v2)
+
+- [x] Migração 17: época, coleção, repertório, vozes e última abertura de cada investigação; presença do investigador; cenas de dois tipos e o que aparece no Ao Vivo. Testada a partir da versão 16
+- [x] Cena Contínua: até 12 camadas, faixa ou playlist e stings sorteados, com transição de 0,5 a 8 s. Trocar de cena só muda o que é diferente, e o volume de cada camada multiplica o do som, que fica como está no Liber
+- [x] Repertório: o Ao Vivo mostra os sons escolhidos, os da coleção ou a biblioteca inteira; cenas, playlists e vozes também se escolhem. `F1` a `F9` e `1` a `9` seguem essa ordem (`e2e/loadout.e2e.mjs`)
+- [x] Investigador ausente fica fora do Ao Vivo, da média, dos surtos, do choque e do fim do dia
+- [x] Dossiê com notas salvas enquanto se escreve, resumo do que está pronto e cópia de uma investigação sem as pessoas nem a linha do tempo
+- [x] Ao Vivo em três estações, com o que toca num lugar fixo, perda de 1 a 10 em um clique e voz só quando a investigação usa (`e2e/cockpit.e2e.mjs`, 800x600, 1280x720 e 1920x1080)
+
 ## Decisões
+
+- Encerrar o dia não conta para quem está ausente: a perda do dia dele continua até a próxima sessão em que ele joga.
+- Uma investigação nova sem coleção mostra a biblioteca inteira no Ao Vivo. Ligar uma coleção passa a mostrar só ela, a não ser que já haja um repertório escolhido.
+- Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
 
 - As chaves do Pexels e do Pixabay ficam no processo principal, cifradas pelo sistema (`safeStorage`), e nunca voltam à tela. Num Linux sem chaveiro, ficam em texto simples no banco local.
 - O nivelamento só baixa o volume: um som mais baixo que o alvo fica como está.
@@ -191,4 +204,5 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 8. Tocar sons, fechar o app logo em seguida e conferir a linha do tempo.
 9. Percorrer Preparo e Ao Vivo com o Narrador.
 10. Grimório v2: buscar capas de verdade para uma música, um ambiente e um efeito; colar uma imagem com `Ctrl+V`; importar de um link com o `yt-dlp` instalado; exportar um pacote e importá-lo em outro computador.
-11. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
+11. Montar uma Cena Contínua com chuva, música e stings: ouvir a transição para outra cena, o ritmo dos stings e o Vácuo no meio dela.
+12. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
