@@ -19,7 +19,8 @@ vi.mock('electron', () => ({
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 vi.mock('../broadcast.js', () => ({ broadcast: (...args: unknown[]) => sent.push(args) }))
 
-const { parseWhisperCue, registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
+const { registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
+const { parseWhisperCue } = await import('./whisper-cue.js')
 registerWhisperHandlers()
 const invoke = async (channel: string, ...args: unknown[]) => await handlers.get(channel)!({}, ...args) as WhisperServerStatus
 
@@ -46,7 +47,7 @@ describe('the room', () => {
     expect(clipboard.text).toBe(status.seats[1].joinUrl)
     const page = await (await fetch(clipboard.text)).text()
     expect(page).toContain('Ana')
-    expect(page).not.toMatch(/Harvey|Haunting|Player/)
+    expect(page).not.toMatch(/Harvey|Haunting|\bPlayer\b/)
   })
 
   it('ignores that address in the installed app', async () => {
@@ -81,6 +82,14 @@ describe('what comes from the page of the app', () => {
   it('becomes a cue with only its own fields', () => {
     expect(parseWhisperCue({ kind: 'synth', synth: 'steps', filePath: '/etc/passwd' })).toEqual({ kind: 'synth', synth: 'steps' })
     expect(parseWhisperCue({ kind: 'bout', bout: 'mania', seconds: 5 })).toEqual({ kind: 'bout', bout: 'mania', seconds: 5 })
+    const draw = { pitch: 1, volume: -1, pan: 0.5 }
+    expect(parseWhisperCue({ kind: 'asset', assetId: 1, volume: 0.5, draw: { ...draw, speed: 9 } })).toEqual({ kind: 'asset', assetId: 1, volume: 0.5, draw })
+    expect(parseWhisperCue({ kind: 'app_stinger', stingerId: 'mania_02', seconds: 6, path: '../x' })).toEqual({ kind: 'app_stinger', stingerId: 'mania_02', seconds: 6 })
+    for (const cue of [
+      { kind: 'asset', assetId: 1, draw: { ...draw, pitch: 2 } }, { kind: 'asset', assetId: 1, draw: null },
+      // A loss is for the whole table, and an id is never a path
+      { kind: 'app_stinger', stingerId: 'loss_major_01', seconds: 6 }, { kind: 'app_stinger', stingerId: '../../secret', seconds: 6 }, { kind: 'app_stinger', stingerId: 'mania_02' }
+    ]) expect(() => parseWhisperCue(cue), JSON.stringify(cue)).toThrow(TypeError)
     for (const cue of [{ kind: 'other' }, { kind: 'synth', synth: 'x' }, { kind: 'bout', bout: 'mania', seconds: 61 }, { kind: 'asset', assetId: -1 }]) {
       expect(() => parseWhisperCue(cue)).toThrow(TypeError)
     }

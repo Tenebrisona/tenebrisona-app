@@ -138,5 +138,17 @@ export const investigations = {
   duplicateFailed: 'Could not duplicate "{title}".',
   present: 'In the session',
   presentNamed: '{name} in the session',
-  awayToday: 'Away today'
+  awayToday: 'Away today',
+  importParty: 'Import the VTT party ({count})',
+  importTitle: 'Import the VTT party',
+  importText: 'These characters are on the virtual tabletop and not here yet. Choose what to do with each one.',
+  importFacts: 'Sanity {sanity}, Mythos {mythos}',
+  importNoSanity: 'The VTT did not tell the Sanity. Update the module or add them by hand.',
+  importChoice: 'What to do with {name}',
+  importCreate: 'Create investigator',
+  importLink: 'Link to {name}',
+  importSkip: 'Do not import',
+  importConfirm: 'Import',
+  importedPlayer: 'VTT player',
+  importFailed: 'Not everyone was saved. Those missing are still on the list: try again.'
 } as const satisfies MessagesLike<typeof base>

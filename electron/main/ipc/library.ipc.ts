@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { releaseCover, retryMissingCovers } from '../../services/cover-art.service.js'
+import { deleteSeekIndex, saveSeekIndex } from '../../services/seek-index.service.js'
 import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
@@ -15,7 +16,8 @@ import {
 import type { AssetMeasures, AssetMetadata, Intensity } from '../../../src/shared/asset-metadata.js'
 import { ASSET_SOUND_RANGES, FILTER_TYPES, RETRIGGER_MODES } from '../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../src/shared/asset-sound.js'
-import { asBoolean, asFlag, asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
+import { MAX_SEEK_INDEX_BYTES } from '../../../src/shared/seek-index.js'
+import { asBoolean, asBytes, asFlag, asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 function asTrim(data: Record<string, unknown>): Trim {
   const trim = {
@@ -137,12 +139,20 @@ export function registerLibraryHandlers(): void {
     const covers = new Set(ids.map((id) => AssetRepo.getById(id)?.cover_file))
     AssetRepo.removeMany(ids)
     for (const cover of covers) if (cover) void releaseCover(cover)
+    for (const id of ids) void deleteSeekIndex(id)
   })
 
   ipcMain.handle('asset:delete', (_event, id: unknown) => {
     const cover = AssetRepo.getById(asId(id))?.cover_file
     AssetRepo.remove(asId(id))
     if (cover) void releaseCover(cover)
+    void deleteSeekIndex(asId(id))
+  })
+
+  ipcMain.handle('asset:saveSeekIndex', async (_event, id: unknown, index: unknown) => {
+    const bytes = asBytes(index, 'index', MAX_SEEK_INDEX_BYTES)
+    const path = AssetRepo.getById(asId(id))?.file_path
+    return path ? saveSeekIndex(asId(id), path, bytes) : false
   })
 
   ipcMain.handle('playlist:create', (_event, value: unknown) => {

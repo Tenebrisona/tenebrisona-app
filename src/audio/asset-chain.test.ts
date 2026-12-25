@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { FakeFilter, FakeGain, FakeNode, levelBetween, pathsBetween } from './testing/fake-audio-context'
+import { FakeFilter, FakeGain, FakeNode, FakeSource, levelBetween, pathsBetween } from './testing/fake-audio-context'
 import { loadAudio, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
@@ -165,4 +165,85 @@ it('counts the time of a sound whose speed changes on the way', async () => {
   expect(clock.positionAt(audio.ctx.currentTime)).toBeCloseTo(before)
   audio.advance(1)
   expect(rate.value).toBe(0.5)
+})
+
+describe('the stone room and the old machine', () => {
+  const kinds = () => new Set(pathsBetween(from, to).flat().map((node) => node.constructor.name))
+  const running = () => audio.ctx.nodes.filter((node) => node instanceof FakeSource && node.startedAt !== null && node.endsAt === Infinity).length
+  let before: number
+  beforeEach(() => {
+    // The engine has its own
+    before = running()
+  })
+  const playing = () => running() - before
+  const rooms = () => pathsBetween(from, to).flat().filter((node) => Reflect.get(node, 'buffer') && !(node instanceof FakeSource))
+
+  it('answers after the sound, from both sides, and takes the sound a little further', () => {
+    open({ room_mix: 1 })
+    const [room] = rooms()
+    const answer = Reflect.get(room, 'buffer') as AudioBuffer
+    expect(answer.numberOfChannels).toBe(2)
+    expect(answer.duration).toBeCloseTo(module.roomTail(sound({ room_mix: 1 })), 2)
+    const direct = pathsBetween(from, to).filter((path) => !path.includes(room)).flat().filter((node) => node instanceof FakeGain)
+    expect(direct.reduce((level, { gain }) => level * gain.value, 1)).toBeCloseTo(0.4)
+    expect(module.roomTail(sound())).toBe(0)
+  })
+
+  it('makes the answer of the stone only once', () => {
+    open({ room_mix: 0.5 })
+    open({ room_mix: 0.2 })
+    expect(new Set(rooms().map((node) => Reflect.get(node, 'buffer') as unknown)).size).toBe(1)
+  })
+
+  it('passes the sound through a valve and a turntable, with the noise of the record behind it', () => {
+    const chain = open({ vintage: 0.8 })
+    expect([...kinds()]).toEqual(expect.arrayContaining(['FakeDelay', 'FakeShaper']))
+    // The two turns of the turntable and the record
+    expect(playing()).toBe(3)
+    chain.disconnect()
+    expect(playing()).toBe(0)
+    expect(from.outputs.size).toBe(0)
+  })
+
+  it('fades the sound before the room, which still answers after it', () => {
+    const chain = open({ room_mix: 1 })
+    chain.setFades({ start: 0, end: 4, fadeIn: 0, fadeOut: 2 })
+    const [room] = rooms()
+    const before = () => levelBetween(from, room)
+    const after = () => levelBetween(room, to)
+    audio.advance(3)
+    expect(before()).toBeCloseTo(0.5)
+    expect(after()).toBe(1)
+    audio.advance(1)
+    expect(before()).toBeCloseTo(0)
+    expect(after()).toBe(1)
+  })
+
+  it('silences only the echo when it is hushed: the sound has its own fade', () => {
+    open({ room_mix: 1 }).hush(1)
+    const [room] = rooms()
+    const direct = pathsBetween(from, to).find((path) => !path.includes(room))!
+    const gains = direct.filter((node) => node instanceof FakeGain).map(({ gain }) => gain.value)
+    audio.advance(0.5)
+    expect(levelBetween(room, to)).toBeCloseTo(0.5)
+    expect(direct.filter((node) => node instanceof FakeGain).map(({ gain }) => gain.value)).toEqual(gains)
+    audio.advance(0.5)
+    expect(levelBetween(room, to)).toBe(0)
+  })
+
+  it('comes and goes in a crossfade while it plays, and stops what it started', () => {
+    const chain = open()
+    chain.update(sound({ vintage: 1, room_mix: 1 }))
+    audio.advance(0.2)
+    expect(playing()).toBe(3)
+    const made = audio.ctx.nodes.length
+    chain.update(sound({ vintage: 0.5, room_mix: 0.5 }))
+    audio.advance(0.2)
+    expect(audio.ctx.nodes.length).toBe(made)
+    chain.update(sound({ filter_type: 'lowpass', filter_hz: 500 }))
+    audio.advance(0.2)
+    expect(playing()).toBe(0)
+    expect(rooms()).toEqual([])
+    expect(level()).toBeCloseTo(1)
+  })
 })

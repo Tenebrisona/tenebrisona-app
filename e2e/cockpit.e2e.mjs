@@ -228,15 +228,38 @@ const whisperRoom = (connectedCount) => app.evaluate(async (connectedCount) => {
   const state = useInvestigatorsStore.getState()
   const chosen = chosenInvestigator(state).id
   const seats = state.investigators.map(({ id }) => ({
-    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, isWeak: false, routingMode: 'private',
+    investigatorId: id, connectedCount: id === chosen ? connectedCount : 0, isWeak: false, isPlaying: false, routingMode: 'private',
     joinUrl: `http://192.168.0.10:4000/s/${id}`, qrSvgMatrix: ['1']
   }))
   useWhisperStore.setState({ status: connectedCount === null
-    ? { state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: [] }
-    : { state: 'on', failure: null, investigationId: state.investigators[0].investigation_id, address: '192.168.0.10', port: 4000, addresses: [], seats } })
+    ? { state: 'off', failure: null, investigationId: null, address: null, port: null, addresses: [], seats: [], online: [] }
+    : { state: 'on', failure: null, investigationId: state.investigators[0].investigation_id, address: '192.168.0.10', port: 4000, addresses: [], seats, online: [] } })
 }, connectedCount)
 
 for (const [width, height] of SIZES) {
+  test(`${width}x${height}: a player of the virtual tabletop that joins or leaves moves nothing`, async () => {
+    await setSize(width, height)
+    const bridge = (state, isListening) => app.evaluate(async (state, isListening) => {
+      const { useVttStore } = await import('/src/state/vtt.store.ts')
+      const { useWhisperStore } = await import('/src/state/whisper.store.ts')
+      const { useInvestigatorsStore, chosenInvestigator } = await import('/src/state/investigators.store.ts')
+      const { id: investigatorId } = chosenInvestigator(useInvestigatorsStore.getState())
+      useVttStore.setState(({ status }) => ({ status: { ...status, state } }))
+      useWhisperStore.setState(({ status }) => ({ status: { ...status, online: isListening ? [{ investigatorId, isPlaying: false, routingMode: 'private' }] : [] } }))
+    }, state, isListening)
+    await bridge('waiting', false)
+    await sleep(150)
+    await mark()
+    for (const isListening of [true, false]) {
+      await bridge('connected', isListening)
+      await sleep(150)
+      assert.equal(await app.evaluate(() => document.querySelectorAll('.live-whisper button').length), isListening ? 1 : 0)
+      assert.deepEqual(await moved(), [])
+      assert.deepEqual((await audit()).problems, [])
+    }
+    await bridge('off', false)
+  })
+
   test(`${width}x${height}: a phone that joins or leaves moves nothing`, async () => {
     await setSize(width, height)
     if (width === 800) await app.click('Cenas', '.deck-tabs')
@@ -269,7 +292,7 @@ for (const [width, height] of SIZES) {
     // Two clicks to the menu, and Esc closes it
     await whisperRoom(1)
     await app.click('Sussurrar para Walter Gilman')
-    await app.waitForText('Parar no fone')
+    await app.waitForText('Parar o sussurro')
     await shot(`${width}-whisper-menu`)
     await app.press('Escape', 'Escape', 27)
     assert.equal(await app.evaluate(() => document.querySelector('dialog')), null)

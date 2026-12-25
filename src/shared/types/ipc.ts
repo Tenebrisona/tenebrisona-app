@@ -256,6 +256,8 @@ export interface TenebrisonaAPI {
   batchUpdateAssets: (ids: number[], patch: AssetBatchPatch) => Promise<Asset[]>
   /** All of them or none. */
   batchDeleteAssets: (ids: number[]) => Promise<void>
+  /** Keeps where each moment of a long file is, from `encodeSeekIndex`. False when the file changed since it was read. */
+  saveSeekIndex: (id: number, index: ArrayBuffer) => Promise<boolean>
   /** Looks for every file, updates `missing_flag` and returns the whole library. */
   checkAssetFiles: () => Promise<Asset[]>
   /** Asks where the file is now. Everything but the path stays: id, cut, volume, tags, BPM, key and links. */

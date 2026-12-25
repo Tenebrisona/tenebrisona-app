@@ -116,6 +116,8 @@ export const editor = {
   'shaping.crypt': 'Muffled Crypt',
   'shaping.hintEffect': 'Changes everything below, except the side and the way to fire.',
   'shaping.hintLoop': 'Changes everything below, except the side.',
+  'shaping.room': 'Stone echo',
+  'shaping.vintage': 'Old machine',
   'shaping.panJitter': 'Vary the side',
   'shaping.panUpTo': 'up to {percent}',
   'card.title': 'Title',

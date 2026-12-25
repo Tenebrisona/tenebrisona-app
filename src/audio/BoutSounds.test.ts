@@ -4,6 +4,7 @@ import { FakeLibrary } from './testing/fake-media'
 import { FakePools, filesAmong } from './testing/fake-pools'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
+import { appStingerUrl } from '../shared/local-audio'
 import { defaultBoutEffect } from '../shared/psychological'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
@@ -11,6 +12,7 @@ import { WHISPER_OFF } from '../shared/types/whisper.types'
 import type { WhisperCue, WhisperReceipt } from '../shared/types/whisper.types'
 
 let audio: LoadedAudio
+let library: FakeLibrary
 let pools: FakePools
 let stingers: typeof import('./StingerPools').StingerPools
 let bouts: typeof import('./BoutSounds').BoutSounds
@@ -20,7 +22,8 @@ let idleTimers: number
 beforeEach(async () => {
   audio = await loadAudio()
   stingers = (await import('./StingerPools')).StingerPools
-  pools = new FakePools(new FakeLibrary(audio.ctx), stingers)
+  library = new FakeLibrary(audio.ctx)
+  pools = new FakePools(library, stingers)
   bouts = (await import('./BoutSounds')).BoutSounds
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   idleTimers = vi.getTimerCount()
@@ -295,7 +298,7 @@ describe('with a phone', () => {
       status: {
         ...WHISPER_OFF, state: 'on',
         seats: Object.entries(seats).map(([id, { routingMode, connectedCount = 1 }]) => ({
-          investigatorId: Number(id), routingMode, connectedCount, isWeak: false, joinUrl: '', qrSvgMatrix: []
+          investigatorId: Number(id), routingMode, connectedCount, isWeak: false, isPlaying: false, joinUrl: '', qrSvgMatrix: []
         }))
       }
     })
@@ -323,6 +326,28 @@ describe('with a phone', () => {
     bouts.end(1)
     audio.advance(4)
     expectNothingLeft()
+  })
+
+  it('goes to a player of the virtual tabletop without a room, and to the table when they leave', async () => {
+    const online = { investigatorId: 1, isPlaying: false, routingMode: 'private' as const }
+    const { useWhisperStore, isWhisperPlaying, listenerOf, stopEveryWhisper } = whispers
+    useWhisperStore.setState({ status: { ...WHISPER_OFF, online: [online] } })
+    bouts.start(1, 'phobia')
+    await settle()
+    expect(sent).toHaveLength(1)
+    expect(heard()).toBe(0)
+    useWhisperStore.setState({ status: { ...WHISPER_OFF, online: [{ ...online, isPlaying: true }] } })
+    expect(heard()).toBe(0)
+    expect(isWhisperPlaying(useWhisperStore.getState())).toBe(true)
+    stopEveryWhisper()
+    expect(stopped).toEqual([[1, undefined]])
+    useWhisperStore.setState({ status: WHISPER_OFF })
+    expect(heard()).toBeGreaterThan(0)
+
+    // A phone of the same investigator goes first
+    seat({ 1: { routingMode: 'both' } })
+    useWhisperStore.setState(({ status }) => ({ status: { ...status, online: [online] } }))
+    expect(listenerOf(useWhisperStore.getState(), 1)?.routingMode).toBe('both')
   })
 
   it('plays in both places', async () => {
@@ -357,7 +382,27 @@ describe('with a phone', () => {
     bouts.start(2, 'mania')
     bouts.start(3, 'phobia')
     await settle()
-    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4 }, { kind: 'bout', bout: 'mania', seconds: 8 }])
+    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4, draw: expect.any(Object) as object }, { kind: 'bout', bout: 'mania', seconds: 8 }])
+    expect(heard()).toBe(0)
+  })
+
+  it('sends a sting of the app, with the draw that the table hears, and stops it with its bout', async () => {
+    library.recordings.set(appStingerUrl('faint_02'), { duration: 5 })
+    stingers.setAppStingers(['faint_02'])
+    for (let i = 0; i < 3; i++) await settle()
+    seat({ 1: { routingMode: 'private' } })
+    // The slot has its turn too
+    for (let i = 0; i < 2; i++) {
+      bouts.start(1, 'faint')
+      await settle()
+      bouts.end(1)
+    }
+    const cue = sent.map(({ cue }) => cue).find(({ kind }) => kind === 'app_stinger')
+    expect(cue).toEqual({
+      kind: 'app_stinger', stingerId: 'faint_02', seconds: 8, volume: expect.any(Number) as number,
+      draw: { pitch: expect.any(Number) as number, volume: expect.any(Number) as number, pan: expect.any(Number) as number }
+    })
+    expect(stopped).toHaveLength(2)
     expect(heard()).toBe(0)
   })
 

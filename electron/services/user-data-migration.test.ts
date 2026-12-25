@@ -89,7 +89,7 @@ function createLegacyData(): void {
     INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('phobia', 1);
     INSERT INTO bout_effect_configs VALUES ('phobia', 0.3, 900, 0, 10, 20);
     INSERT INTO voice_presets VALUES
-      (1, 'Coro', 0, -5, 0, 0, 0, 0.2, 120, 0.3, 0.5, 0.4, 0, 0, 0, -18, 1, '["pitch_semitones","reverb_mix"]', '2026-12-23', '2026-12-23', 'padre', 'Arkham', 'devagar');
+      (1, 'Coro', 0, -5, 0, 0, 0, 0.2, 120, 0.3, 0.5, 0.4, 0, 0, 0, -18, 1, '["pitch_semitones","reverb_mix"]', '2026-12-23', '2026-12-23', 'padre', 'Arkham', 'devagar', 0.4);
     INSERT INTO collections (id, name) VALUES (1, 'Porto');
     INSERT INTO collection_assets VALUES (1, 2);
     INSERT INTO investigation_soundboard (investigation_id, asset_id) VALUES (1, 2);

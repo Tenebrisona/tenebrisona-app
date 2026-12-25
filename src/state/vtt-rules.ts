@@ -1,5 +1,5 @@
 import type { Investigator } from '../shared/types/investigation.types'
-import type { VttIncomingEvent, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
+import type { VttIncomingEvent, VttPartyMember, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
 import type { SanityEvent } from '../shared/types/sanity.types'
 import { boutFromRoll, rollD10 } from './bout-table'
 import type { GroupSanity } from './group-sanity'
@@ -19,6 +19,10 @@ export function findTarget(investigators: readonly Investigator[], { externalId,
     plainName(i.character_name) === name && (externalId === undefined || i.external_id === null))
   return namesakes.length === 1 ? namesakes[0] : undefined
 }
+
+/** Who of the tabletop is not in the investigation yet. */
+export const strangersOf = (party: readonly VttPartyMember[], investigators: readonly Investigator[]): VttPartyMember[] =>
+  party.filter((member) => findTarget(investigators, member) === undefined)
 
 /** What the event is for the rules of the game. The dice that it did not bring are rolled here. */
 export function toSanityEvent(event: VttIncomingEvent, random: () => number = Math.random): SanityEvent | null {

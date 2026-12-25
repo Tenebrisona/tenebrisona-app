@@ -5,6 +5,7 @@ import { readVttToken, rotateVttToken } from '../../services/vtt-token.js'
 import { t } from '../../../src/shared/i18n/index.js'
 import type { VttBridgeStatus, VttModuleExport, VttStateSnapshot } from '../../../src/shared/types/vtt.types.js'
 import { broadcast } from '../broadcast.js'
+import { findWhisperSound } from './whisper-cue.js'
 import { choosePath } from './dialogs.js'
 import { readSettings, saveSettings } from './settings.ipc.js'
 import { asBoolean, asInteger, asList, asOneOf, asPort, asRecord, asText, asId } from './validate.js'
@@ -39,11 +40,22 @@ export function parseVttState(value: unknown): VttStateSnapshot | null {
   }
 }
 
+const whisperListeners = new Set<() => void>()
+
 const bridge = createVttBridge({
   parseEvent: parseVttEvent,
   onEvent: (event) => broadcast('vtt:event', event),
-  onStatus: (status) => broadcast('vtt:status', status)
+  onStatus: (status) => broadcast('vtt:status', status),
+  findSound: findWhisperSound,
+  onWhispers: () => whisperListeners.forEach((listener) => listener()),
+  onWhisperLost: (loss) => broadcast('whisper:lost', loss)
 })
+
+/** The players that listen by the tabletop. */
+export const onlineWhispers = {
+  ...bridge.whispers,
+  onChange: (listener: () => void): void => void whisperListeners.add(listener)
+}
 
 /** Off, it still tells the port that it would use. */
 function currentStatus(): VttBridgeStatus {

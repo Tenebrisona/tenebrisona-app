@@ -1,9 +1,11 @@
 import { AudioEngine } from './AudioEngine'
+import { fadeOutOf, roomTail } from './asset-chain'
 import { RELEASE_SECONDS, createVoiceChain } from './voice-chain'
 import { REVERB_SECONDS } from './voice-dsp'
 import { MICROPHONE_LUFS, levelOf, measureVoice } from './voice-loudness'
 import { customVoiceId, toVoice } from './voice-presets'
 import type { ChainParams } from './voice-presets'
+import type { AssetSound } from '../shared/asset-sound'
 import type { Asset } from '../shared/types/investigation.types'
 import { useVoicesStore } from '../state/voices.store'
 
@@ -60,9 +62,14 @@ export function tailOf({ reverbAmount, echoDelay, echoFeedback = 0, reverbMix = 
   return Math.min(MAX_TAIL_SECONDS, MIN_TAIL_SECONDS + echo + (reverbMix > 0 ? REVERB_SECONDS : 0))
 }
 
-/** The fade out of a sound with an echo after it, in seconds. The echo never ends at once. */
-export const fadeOutOf = ({ fade_out_ms }: Pick<Asset, 'fade_out_ms'>, voice: LinkedVoice | null): number =>
-  Math.max(fade_out_ms / 1000, voice ? Math.min(1, voice.tail / 2) : 0)
+/** Seconds that a sound is still heard after its file ends, in its voice and in its room. */
+export const echoOf = (asset: Pick<AssetSound, 'room_mix'>, voice: LinkedVoice | null): number => (voice?.tail ?? 0) + roomTail(asset)
+
+/** Where a sound fades out: at the end of its voice, and before its room. */
+export function fadeOutAt(asset: Pick<AssetSound, 'fade_out_ms'>, voice: LinkedVoice | null, endsAt: number): { end: number; fadeOut: number } {
+  const tail = voice?.tail ?? 0
+  return { end: endsAt + tail, fadeOut: fadeOutOf(asset, tail) }
+}
 
 /** Its volume, its fades and its side come after the voice, which would undo them: it brings every line to one level. */
 export function openLinkedVoice(params: ChainParams, { measured_lufs }: LinkedAsset, to: AudioNode): LinkedVoice {

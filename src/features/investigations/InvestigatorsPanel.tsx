@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react'
-import { PiPlusBold, PiUserMinusFill, PiWarningFill } from 'react-icons/pi'
+import { PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
 import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
+import { useVttStore } from '../../state/vtt.store'
+import { strangersOf } from '../../state/vtt-rules'
 import { countsTonight } from '../../state/group-sanity'
 import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
@@ -14,18 +16,21 @@ import UndoLoss from '../sanity/UndoLoss'
 import SeatRow from '../whispers/SeatRow'
 import WhisperRoom from '../whispers/WhisperRoom'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
+import ImportPartyModal from './ImportPartyModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './investigators.css'
 
-type OpenModal = { kind: 'create' | 'end-day' } | { kind: 'edit' | 'delete'; investigator: Investigator }
+type OpenModal = { kind: 'create' | 'end-day' | 'import' } | { kind: 'edit' | 'delete'; investigator: Investigator }
 
 /** InvestigatorsPanel — as fichas do grupo, no modo Preparo. */
 export default function InvestigatorsPanel({ investigationId }: { investigationId: number }) {
   useLocale()
   const { investigators, groupMode, addInvestigator, removeInvestigator, editInvestigator, dispatchSanity } =
     useInvestigatorsStore()
+  const party = useVttStore((state) => state.party)
+  const strangers = strangersOf(party, investigators)
   const [isModeSaved, setIsModeSaved] = useState(true)
   const [modal, setModal] = useState<OpenModal | null>(null)
   const addButton = useRef<HTMLButtonElement>(null)
@@ -33,6 +38,12 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
   const addInvestigatorButton = (
     <button ref={addButton} type="button" className="is-primary" data-ui-sound="small" onClick={() => setModal({ kind: 'create' })}>
       <PiPlusBold aria-hidden="true" />{t('investigations.newInvestigator')}
+    </button>
+  )
+
+  const importButton = strangers.length > 0 && (
+    <button type="button" data-ui-sound="small" onClick={() => setModal({ kind: 'import' })}>
+      <PiUsersThreeFill aria-hidden="true" />{t('investigations.importParty', { count: strangers.length })}
     </button>
   )
 
@@ -59,6 +70,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       {investigators.length > 0 && (
         <div className="investigators-bar">
           {addInvestigatorButton}
+          {importButton}
           <label>
             {t('investigations.soundFollows')}{' '}
             <select value={groupMode} onChange={(e) => changeMode(e.target.value as GroupSanityMode)}>
@@ -80,6 +92,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
         <div className="empty-state">
           <p>{t('investigations.groupEmpty')}</p>
           {addInvestigatorButton}
+          {importButton}
         </div>
       ) : (
         <ul className="sheets">
@@ -95,6 +108,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
       )}
 
       {modal?.kind === 'create' && <InvestigatorFormModal onCreate={create} onClose={close} />}
+      {modal?.kind === 'import' && <ImportPartyModal strangers={strangers} onCreate={create} onClose={close} />}
       {modal?.kind === 'end-day' && (
         <Modal title={t('investigations.endDayTitle')} onClose={close}>
           <p>{t('investigations.endDayText')}</p>

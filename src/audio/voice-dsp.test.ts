@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { recordNoise } from './acoustic-dsp'
 import {
   distortionCurve, distortionGains, echoAmount, echoFeedback, GATE_FLOOR, gateCurve, GRAIN_SECONDS, grainSweep, grainTables, pitchRatio,
-  recordNoise, reverbTail, SPEECH_LEVEL, throatShape
+  reverbTail, SPEECH_LEVEL, throatShape
 } from './voice-dsp'
 
 const SAMPLE_RATE = 48_000

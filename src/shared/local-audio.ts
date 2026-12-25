@@ -21,6 +21,7 @@ const ASSET_HOST = 'asset'
 const COVER_HOST = 'cover'
 const NATIVE_HOST = 'native'
 const STINGER_HOST = 'stinger'
+const SEEK_HOST = 'seek'
 /** Answers only if `hasMenuMusic` is true. */
 export const MENU_MUSIC_URL = `${ASSET_SCHEME}://theme/menu`
 
@@ -28,6 +29,9 @@ export const MENU_MUSIC_URL = `${ASSET_SCHEME}://theme/menu`
 export function assetUrl(id: number): string {
   return `${ASSET_SCHEME}://${ASSET_HOST}/${id}`
 }
+
+/** The table that opens a long sound without reading it again: see `seek-index.ts`. */
+export const seekIndexUrl = (id: number): string => `${ASSET_SCHEME}://${SEEK_HOST}/${id}`
 
 /** The version is the name of the image, so that a new one is not taken for the old one. */
 export function coverUrl(id: number, version: string): string {
@@ -51,6 +55,7 @@ export function parseAppStingerUrl(url: string): AppStingerId | null {
 
 export const parseAssetUrl = (url: string): number | null => parseId(url, ASSET_HOST)
 export const parseCoverUrl = (url: string): number | null => parseId(url, COVER_HOST)
+export const parseSeekIndexUrl = (url: string): number | null => parseId(url, SEEK_HOST)
 
 function parseId(url: string, expectedHost: string): number | null {
   if (!URL.canParse(url)) return null

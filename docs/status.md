@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/mythos-reactive-scenes-and-stems`, com a `main` até `ec4dbc6`. Commits: `git log origin/main..`.
+**Branch:** `claude/project-thread-eqocd2`, que junta os PRs 30 a 33 à `main` (`ec4dbc6`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -153,6 +153,18 @@
 - [x] Medido na saída do app, com `Q`, `W`, `E`, `V` e `Q`: só soam os sons do nível, e os stems ficam a no máximo 4 ms (a resolução da medida) uns dos outros, também com arquivos de mais de 10 min (`e2e/scenes.e2e.mjs`)
 - [x] Teclas `I` `II` `III` em cada linha do formulário, níveis na ficha e "Testar nível" no Preparo. Nenhum botão novo no Ao Vivo
 
+## Fase 17 (início instantâneo, acústica e conexões)
+
+- [x] MP3 e AAC longos com corte começam na hora: a tabela do arquivo fica em `userData/seek-indexes/` (até 33 KB para 3 h) e só é refeita se o tamanho ou a data do arquivo mudar. Num MP3 de 3 h, abrir levou de 0,2 a 0,8 s na primeira vez e de 3 a 9 ms (mediana) nas seguintes, no mesmo ponto do editor com margem de 20 ms. Os sons das cenas, das playlists e do repertório são preparados ao abrir a investigação (`e2e/long-loops.e2e.mjs`)
+- [x] Migração 20: "Eco de pedra" e "Aparelho antigo" em cada som, e "Rádio antigo" em cada voz. Desligados, não criam nada. Medido no app: o eco fica 15 dB abaixo do som 0,1 s depois do fim, 36 dB em 1 s, e some em 2,2 s; o aparelho põe a segunda harmônica a -38 dB e o ruído do disco a -80 dB em 3 kHz, com silêncio total quando o som acaba (`e2e/sound-shaping.e2e.mjs`)
+- [x] "Cripta Abafada" e "Submerso em R'lyeh" têm reverberação, e "Gramofone 1925" tem válvula, flutuação e chiado. Um som salvo com uma delas antes continua como estava, e o editor o mostra como personalizado
+- [x] A cópia da voz "Rádio 1920" soa como a original: -15,00 contra -15,09 LUFS, com a mesma faixa e o mesmo chiado, e o rádio combina com qualquer outra voz (`e2e/voice-studio.e2e.mjs`)
+- [x] Variação de tom, volume e posição também em efeitos e falas dentro de playlists; introdução tocada uma vez só em arquivos usados nos efeitos do app
+- [x] Fones da Mesa: o celular toca os stings gravados do app, e cada arquivo com a velocidade, o filtro, a posição, os fades e a acústica que tem na mesa. "Parar tudo" aparece quando só um sussurro toca, e cala os fones (`e2e/whispers.e2e.mjs`)
+- [x] Foundry: rolagens forçadas combinadas, opostas, em grupo e do CoC7 7; "Importar elenco do VTT" nos investigadores do Preparo, sempre com confirmação; surtos privados e sussurros no navegador dos donos do ator, quando não há celular no assento (`e2e/vtt.e2e.mjs`, `e2e/online-whispers.e2e.mjs`, com um Foundry simulado)
+- [x] Capas: `User-Agent` com o nome e a versão do app, e o `Retry-After` de cada fonte respeitado, até 24 h
+- [x] Reabrir logo depois de fechar: a trava de instância, a pasta de dados e o banco são tentados de novo depois de 50, 150 e 350 ms
+
 ## Decisões
 
 - Os stems são a música da cena: outra faixa ou playlist toma o lugar de todos, e o contrário também. Duas cenas com um stem em comum continuam a mesma música; sem nenhum em comum, a nova começa do início.
@@ -161,7 +173,9 @@
 - A cena que troca as camadas do Mythos conserva o ambiente do Nível I e só silencia as dos Níveis II e III. Se nenhum arquivo dela existe, o drone volta.
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
-- O VTT só liga atores a investigadores que já existem, e nunca cria um.
+- O VTT nunca cria um investigador sozinho: sem o clique em "Importar elenco do VTT", só liga atores aos que já existem.
+- Um celular no assento tem prioridade sobre o navegador do Foundry, e os dois nunca tocam juntos.
+- O fade out de um som termina antes do eco de pedra, que se apaga sozinho depois.
 - O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
 - Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 - Encerrar o dia não conta para quem está ausente: a perda do dia dele continua até a próxima sessão em que ele joga.
@@ -195,7 +209,7 @@
 - Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
 - O pacote v4 passou nos três filtros do validador. Os ouvidos foram os do Antigravity; 8 sons mudaram depois disso (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
-- No celular de um jogador, o surto ainda toca o som sintetizado do celular, e não os stings do app.
+- No celular de um jogador e no Foundry, o surto toca um sting do app. Sem as gravações, toca o som sintetizado.
 
 ## Para você decidir
 
@@ -208,25 +222,23 @@
 
 ## Ainda quebrado
 
-- Na sessão, um MP3 com corte e mais de 10 min demora a começar: de 0,6 a 1,3 s com 10 min e cerca de 4 s com 3 h, porque o arquivo inteiro é indexado a cada início.
+- Um MP3 ou AAC longo tocado pela primeira vez, antes de o app terminar de prepará-lo, ainda espera a leitura do arquivo inteiro.
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Com as cenas por nível, na mesma data, 35 de 38: `waveform`, `loops` e `long-loops`, que falham também na `main`; `horror` falhou com três suítes ao mesmo tempo e passou inteira na repetição. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Com as cenas por nível, na mesma data, 35 de 38: `waveform`, `loops` e `long-loops`, que falham também na `main`; `horror` falhou com três suítes ao mesmo tempo e passou inteira na repetição. Com a Fase 17, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos erros da `main` no mesmo contêiner. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
-- Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
-- Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.
+- Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 0,55 s pela trava, pela pasta e pelo banco, mas o Chromium pode levar mais que isso para soltar a pasta. Falta conferir no Windows.
+- O disparo repetido não vale para efeitos tocados dentro de uma playlist, que toca um item por vez.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
-- A cópia da voz "Rádio 1920" no estúdio é aproximada: não leva a faixa estreita nem o chiado.
 
-- As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O Commons pode limitar o app, que não envia contato no `User-Agent`.
-- As acústicas prontas são aproximações com filtro, tom e fades: "Cripta" não tem reverberação, e "Gramofone 1925" não tem chiado nem flutuação.
-- Uma música com introdução usada em um efeito do app repete o corte inteiro.
+- As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
+- O eco de pedra e o aparelho antigo só foram conferidos por medição. Falta ouvir.
 - O `yt-dlp` real não foi testado, só um simulado.
 
-- Mesa Conectada: o botão "Parar tudo" cala os celulares, mas não aparece quando só um sussurro toca; use "Parar no fone".
-- Mesa Conectada: rolagens forçadas em grupo, combinadas ou opostas, e o CoC7 antes da versão 8, não são detectados pelo módulo.
-- Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`; use `http://localhost:30000`.
+- Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
+- Mesa Conectada: os formatos de carta do CoC7 foram lidos no código do sistema, e nada foi testado num Foundry real. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
+- Mesa Conectada: os navegadores do Foundry confiam uns nos outros. Um jogador que escreva código no console pode se passar por outra pessoa e fazer um colega ouvir um som ou deixar de ouvir; não consegue ouvir o que é de outro.
 
 ## Bloqueado (precisa de você)
 
@@ -251,4 +263,5 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 13. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 14. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
 15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
-16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem e começar um combate.
+16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
+17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
