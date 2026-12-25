@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { readContinuousDraft, toContinuousDraft, toggleLayer } from './continuous-form'
+import { readContinuousDraft, stemsMismatch, toContinuousDraft, toggleLayer } from './continuous-form'
 import type { Asset, ContinuousScene } from '../../shared/types/investigation.types'
 
 const assets = [{ id: 1, type: 'music' }, { id: 2, type: 'ambience' }, { id: 3, type: 'sfx' }, { id: 4, type: 'voice' }] as Asset[]
@@ -50,4 +50,21 @@ it('puts a layer at the end, and takes it out', () => {
   const added = toggleLayer(draft.stings, 7)
   expect(added.at(-1)).toEqual({ asset_id: 7, volume: 1, enabled: 1, levels_mask: 7 })
   expect(toggleLayer(added, 3).map(({ asset_id }) => asset_id)).toEqual([4, 7])
+})
+
+it('tells the layers of the music that would drift apart', () => {
+  const sound = (id: number, duration_ms: number | null, bpm: number | null, start_ms = 0, end_ms: number | null = null) => ({ id, duration_ms, bpm, start_ms, end_ms }) as Asset
+  const check = (...list: Asset[]) => stemsMismatch(list.map(({ id }) => ({ asset_id: id, volume: 1, enabled: 1, levels_mask: 7 })), list)
+  expect(check()).toBeNull()
+  // Within 1%, the cut and not the file, and unknown lengths
+  expect(check(sound(1, 60_000, null), sound(2, 60_500, null), sound(3, null, null))).toBeNull()
+  expect(check(sound(1, 90_000, 90, 30_000), sound(2, 200_000, null, 0, 60_000))).toBeNull()
+  // A very short one differs by more than 1%, but not by more than 100 ms
+  expect(check(sound(1, 2000, null), sound(2, 2090, null))).toBeNull()
+  expect(check(sound(1, 60_000, 90), sound(2, 62_000, 120))).toBe('length')
+  expect(check(sound(1, null, 90), sound(2, null, 91), sound(3, null, 180))).toBeNull()
+  expect(check(sound(1, null, 91), sound(2, null, 45))).toBeNull()
+  expect(check(sound(1, null, 90), sound(2, null, 120))).toBe('bpm')
+  const off = [sound(1, 1000, 90), sound(2, 9000, 120)]
+  expect(stemsMismatch([{ asset_id: 1, volume: 1, enabled: 1, levels_mask: 7 }, { asset_id: 2, volume: 1, enabled: 0, levels_mask: 7 }], off)).toBeNull()
 })

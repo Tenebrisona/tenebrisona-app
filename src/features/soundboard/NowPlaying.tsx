@@ -2,6 +2,7 @@ import { PiLightningFill, PiListNumbersBold, PiPlayFill, PiPlaylistFill, PiSkipF
 import type { ReactNode } from 'react'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { usePlayingIds } from '../../audio/usePlayingIds'
+import { activeStings } from '../../state/continuous-scene'
 import { useAudioStore } from '../../state/audio.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
@@ -24,18 +25,22 @@ export default function NowPlaying({ loopsOn }: { loopsOn: number }) {
   useLocale()
   const assets = useAudioStore((s) => s.assets)
   const playlists = usePlaylistsStore((s) => s.playlists)
-  const { scene, layerIds } = useAtmosphere()
+  const { scene, layerIds, stemIds } = useAtmosphere()
   const running = useScenePlayer((s) => s.running)
   const playingIds = usePlayingIds()
   const isVacuum = useMythosStore((s) => s.isVacuum)
+  const level = useMythosStore((s) => s.level)
   const { playback } = usePlaylistState()
   const shortcuts = useShortcutsStore((s) => s.mode)
   const nextKey = keyLabel(NEXT_HOTKEY, shortcuts)
   // Escape lives here because the deck of scenes is not there when none goes to Ao Vivo
   useHotkeys({ [NEXT_HOTKEY.toLowerCase()]: () => PlaylistPlayer.next(), escape: cancelNewestScene }, shortcuts)
 
-  const layers = layerIds.filter((id) => playingIds.has(id)).length
-  const hasStings = scene?.stings.some(({ asset_id, enabled }) => enabled === 1 && assets.some(({ id }) => id === asset_id)) ?? false
+  const layers = [...layerIds, ...stemIds].filter((id) => playingIds.has(id)).length
+  const typeOf = (id: number) => assets.find((asset) => asset.id === id)?.type
+  const hasStings = scene !== null && activeStings(scene.stings, typeOf, level).length > 0
+  /** The scene has stings, and none of them at this level. */
+  const isQuietLevel = scene !== null && !hasStings && activeStings(scene.stings, typeOf).length > 0
   const playlist = playlists.find(({ id }) => id === playback?.playlistId)
 
   const items: { id: string; icon: ReactNode; text: string; /** In a narrow box. */ short?: string }[] = [
@@ -57,7 +62,7 @@ export default function NowPlaying({ loopsOn }: { loopsOn: number }) {
           </li>
         ))}
       </ul>
-      <button type="button" className="now-button" aria-label={t('live.strike')} title={t(isVacuum && hasStings ? 'live.strikeVacuum' : 'live.strike')} disabled={!hasStings || isVacuum} onClick={() => void strikeSting()}>
+      <button type="button" className="now-button" aria-label={t('live.strike')} title={t(isQuietLevel ? 'scenes.noStingAtLevel' : isVacuum && hasStings ? 'live.strikeVacuum' : 'live.strike')} disabled={!hasStings || isVacuum} onClick={() => void strikeSting()}>
         <PiLightningFill aria-hidden="true" />
       </button>
       <button type="button" className="now-button" aria-label={t('live.stopScene')} title={scene ? t('scenes.stopNamed', { name: scene.name }) : t('live.stopScene')} disabled={!scene} onClick={stopAtmosphere}>
