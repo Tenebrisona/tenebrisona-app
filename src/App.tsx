@@ -17,6 +17,7 @@ import { pickInvestigation } from './features/home/resume.ts';
 import { useAppInfo } from './features/home/useAppInfo.ts';
 import Investigations from './features/investigations/index.tsx';
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
+import { useNotesStore } from './features/investigations/notes.store.ts';
 import { useSessionLogStore } from './features/investigations/session-log.store.ts';
 import Library from './features/liber-azathoth/index.tsx';
 import DatabaseAlert from './shared/ui/database-alert/database-alert.tsx';
@@ -196,6 +197,7 @@ function App() {
     const results = await Promise.all([
       useSessionLogStore.getState().flush(),
       flushInvestigators(),
+      useNotesStore.getState().flush(),
       useVoicesStore.getState().flush().then(() => !useVoicesStore.getState().hasSaveError)
     ]);
     return results.every(Boolean);

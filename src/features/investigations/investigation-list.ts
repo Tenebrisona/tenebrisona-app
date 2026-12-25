@@ -3,7 +3,7 @@ import type { Investigation } from '../../shared/types/investigation.types'
 
 export const typeLabel = (type: Investigation['type']): string => t(`investigations.type_${type}`)
 
-export type SortOrder = 'newest' | 'oldest' | 'title'
+export type SortOrder = 'newest' | 'oldest' | 'opened' | 'title'
 
 export interface ListFilters {
   query: string
@@ -25,6 +25,8 @@ function byAge(a: Investigation, b: Investigation): number {
 const COMPARE: Record<SortOrder, (a: Investigation, b: Investigation) => number> = {
   newest: (a, b) => byAge(b, a),
   oldest: byAge,
+  // The ones never opened come last
+  opened: (a, b) => (b.last_opened_at ?? '').localeCompare(a.last_opened_at ?? '') || byAge(b, a),
   title: (a, b) => a.title.localeCompare(b.title, getLocale(), { numeric: true, sensitivity: 'base' }) || byAge(a, b)
 }
 

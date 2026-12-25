@@ -8,7 +8,7 @@ const make = (id: number, title: string, data: Partial<Investigation> = {}): Inv
 })
 const LIST = [
   make(1, 'Máscaras de Nyarlathotep', { created_at: '2026-12-20 10:00:00' }),
-  make(2, 'A Assombração', { type: 'oneshot' }),
+  make(2, 'A Assombração', { type: 'oneshot', last_opened_at: '2026-12-24 20:00:00' }),
   make(3, 'água negra', { type: 'oneshot' }),
   make(4, 'Arkham', { archived: 1 })
 ]
@@ -31,8 +31,9 @@ describe('filterInvestigations', () => {
     expect(ids({ type: 'campaign', query: 'agua' })).toEqual([])
   })
 
-  it('sorts by age and by title', () => {
+  it('sorts by age, by title and by the last one opened', () => {
     expect(ids({ sort: 'oldest' })).toEqual([1, 2, 3])
     expect(ids({ sort: 'title' })).toEqual([2, 3, 1])
+    expect(ids({ sort: 'opened' })).toEqual([2, 3, 1])
   })
 })

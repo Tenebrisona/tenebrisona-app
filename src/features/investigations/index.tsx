@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { PiPlusBold } from 'react-icons/pi'
-import { useInvestigationStore } from './investigation.store'
+import { saveInvestigation, useInvestigationStore } from './investigation.store'
+import { useNotesStore } from './notes.store'
 import { openInvestigators } from '../../state/investigators.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
-import type { InvestigationInput } from '../../shared/types/ipc'
+import type { InvestigationInput, NewInvestigation } from '../../shared/types/ipc'
 import { filterInvestigations } from './investigation-list'
 import type { ListFilters, SortOrder } from './investigation-list'
 import InvestigationCard from './InvestigationCard'
@@ -88,17 +89,28 @@ export default function Investigations() {
   const clearFilters = () => changeList({ query: '', type: 'all' })
   const closeModal = () => setModal(null)
 
-  const create = async (data: InvestigationInput) => {
-    const created = await window.api.createInvestigation(data)
+  const showNew = (created: InvestigationSummary) => {
     addInvestigation(created)
     // The new row must be visible, whatever was being filtered. Focusing it scrolls to it.
     changeList({ query: '', type: 'all', archived: false })
     focusNext.current = created.id
   }
 
+  const create = async (data: NewInvestigation) => {
+    const created = await window.api.createInvestigation(data)
+    showNew(created)
+  }
+
+  const duplicate = ({ id, title }: InvestigationSummary) =>
+    attempt(id, t('investigations.duplicateFailed', { title }), async () => {
+      const created = await window.api.duplicateInvestigation(id)
+      showNew(created)
+      setNotice(t('investigations.duplicated', { title: created.title }))
+    })
+
   const edit = async (id: number, data: InvestigationInput) => {
-    await window.api.updateInvestigation(id, data)
-    updateInvestigation(id, data)
+    await saveInvestigation(id, data)
+    useNotesStore.getState().forget(id)
   }
 
   /** The row below the one that is about to leave the list, or else the one above. */
@@ -113,6 +125,7 @@ export default function Investigations() {
     await window.api.deleteInvestigation(id)
     focusNext.current = next
     useSessionLogStore.getState().forget(id)
+    useNotesStore.getState().forget(id)
     removeInvestigation(id)
   }
 
@@ -235,6 +248,7 @@ export default function Investigations() {
             >
               <option value="newest">{t('investigations.sortNewest')}</option>
               <option value="oldest">{t('investigations.sortOldest')}</option>
+              <option value="opened">{t('investigations.sortOpened')}</option>
               <option value="title">A–Z</option>
             </select>
           </div>
@@ -252,6 +266,7 @@ export default function Investigations() {
                     error={actionError?.id === investigation.id ? actionError.text : null}
                     onOpen={() => void open(investigation)}
                     onEdit={() => openModal({ kind: 'edit', investigation })}
+                    onDuplicate={() => void duplicate(investigation)}
                     onToggleArchived={() => void toggleArchived(investigation)}
                     onDelete={() => openModal({ kind: 'delete', investigation })}
                   />
@@ -288,7 +303,8 @@ export default function Investigations() {
       {modal?.kind === 'create' && <InvestigationFormModal onSave={create} onClose={closeModal} />}
       {modal?.kind === 'edit' && (
         <InvestigationFormModal
-          investigation={modal.investigation}
+          // What the dossier could not save yet is newer than the database
+          investigation={{ ...modal.investigation, notes: useNotesStore.getState().drafts[modal.investigation.id] ?? modal.investigation.notes }}
           onSave={(data) => edit(modal.investigation.id, data)}
           onClose={closeModal}
         />
