@@ -7,10 +7,8 @@ import { useAudioStore } from '../../state/audio.store'
 import { useChaseStore } from '../../state/chase.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
-import { useScenesStore } from '../../state/scenes.store'
 import { useInvestigationStore } from '../investigations/investigation.store'
 import { playlistSource } from '../soundboard/playlist-playback'
-import { resumeAtmosphere } from '../soundboard/scene-player'
 
 /** Into the music of the chase, on the first beat of the pulse. */
 const ENTER_FADE = 0.6
@@ -28,22 +26,22 @@ const findAsset = (id: number) => useAudioStore.getState().assets.find((asset) =
 const isMusic = (id: number | undefined) => id !== undefined && findAsset(id)?.type === 'music'
 const playingPlaylist = () => PlaylistPlayer.getState().playback?.playlistId ?? null
 
-/** What is heard now. The effects end by themselves, and are left out. */
+const playingMusic = (except?: number) => [...AssetPlayer.getPlayingIds()].filter((id) => id !== except && isMusic(id))
+
+/** The music that is heard now, whoever put it on. */
 function remember(): ChaseMemory {
-  const { scene, layerIds } = ContinuousScenePlayer.getState()
-  const held = new Set([...layerIds, PlaylistPlayer.getState().playback?.asset.id, scene?.music_mode === 'track' ? scene.music_asset_id : null])
-  const isLoop = (id: number) => ['music', 'ambience'].includes(findAsset(id)?.type ?? '')
+  const { playback } = PlaylistPlayer.getState()
   return {
     level: useMythosStore.getState().level,
-    sceneId: scene?.id ?? null,
-    playlistId: playingPlaylist(),
-    loopIds: [...AssetPlayer.getPlayingIds()].filter((id) => !held.has(id) && isLoop(id))
+    sceneId: ContinuousScenePlayer.getState().scene?.id ?? null,
+    playlist: playback && { id: playback.playlistId, itemId: playback.itemId, gain: PlaylistPlayer.getGain() },
+    music: playingMusic(playback?.asset.id).map((id) => ({ id, gain: AssetPlayer.loopGain(id) }))
   }
 }
 
-function loop(id: number, fade: number): void {
+function loop(id: number, fade: number, gain?: number): void {
   const asset = findAsset(id)
-  if (asset) AssetPlayer.startLoop(asset, { fade }).catch((cause: unknown) => console.error(`[Chase] could not play asset ${id}`, cause))
+  if (asset) AssetPlayer.startLoop(asset, { gain, fade }).catch((cause: unknown) => console.error(`[Chase] could not play asset ${id}`, cause))
 }
 
 /** Music takes the place of music by itself, but not of the ambience in a playlist, nor the other way around. Without a choice that can be played, the music goes on. */
@@ -70,18 +68,25 @@ function stopOwnMusic(seconds: number): void {
   own = null
 }
 
-/** Only what is missing comes back: what played through the chase goes on without a cut. */
-function restore({ sceneId, playlistId, loopIds }: ChaseMemory, fade: number): void {
-  const now = remember()
-  const hadOwn = own !== null
+/** Whether the Keeper chose the music during the chase: that is worth more than what was heard before it. */
+function hasNewMusic({ sceneId, playlist, music }: ChaseMemory): boolean {
+  const { scene } = ContinuousScenePlayer.getState()
+  if (scene && scene.id !== sceneId && scene.music_mode !== 'keep') return true
+  const { playback } = PlaylistPlayer.getState()
+  if (playback && playback.playlistId !== playlist?.id && !(own?.kind === 'playlist' && own.id === playback.playlistId)) return true
+  return playingMusic(playback?.asset.id).some((id) => !(own?.kind === 'track' && own.id === id) && !music.some((one) => one.id === id))
+}
+
+/** Gives back the music that the chase took away, unless another one took its place. A scene still holds what it had put on. */
+function restore(memory: ChaseMemory, fade: number): void {
+  const isWanted = own !== null && !hasNewMusic(memory)
   stopOwnMusic(fade)
-  const scene = useScenesStore.getState().scenes.find(({ id }) => id === sceneId)
-  // Also when only its music was replaced
-  if (scene?.kind === 'continuous' && (hadOwn || now.sceneId !== sceneId)) resumeAtmosphere(scene, fade)
-  if (playlistId !== null && playingPlaylist() !== playlistId && usePlaylistsStore.getState().playlists.some(({ id }) => id === playlistId)) {
-    PlaylistPlayer.play(playlistSource(playlistId), { fade })
+  if (!isWanted) return
+  const { playlist, music } = memory
+  if (playlist && playingPlaylist() !== playlist.id && usePlaylistsStore.getState().playlists.some(({ id }) => id === playlist.id)) {
+    PlaylistPlayer.play(playlistSource(playlist.id), { gain: playlist.gain, itemId: playlist.itemId, fade })
   }
-  for (const id of loopIds) if (!AssetPlayer.getPlayingIds().has(id)) loop(id, fade)
+  for (const { id, gain } of music) if (!AssetPlayer.getPlayingIds().has(id)) loop(id, fade, gain)
 }
 
 /** What "Iniciar Perseguição" does, from the button, the key or the virtual tabletop. */

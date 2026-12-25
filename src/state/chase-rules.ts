@@ -4,11 +4,11 @@ import type { ChaseDistance, ChaseOutcome, ChaseRole, ChaseStyle } from '../shar
 /** What was heard before the chase, to go back to when they escape. */
 export interface ChaseMemory {
   level: MythosLevel
-  /** The continuous scene. Its ambiences and its music come back with it. */
+  /** The continuous scene, to tell whether the Keeper went to another one meanwhile. */
   sceneId: number | null
-  playlistId: number | null
-  /** The loops that no scene nor playlist holds. */
-  loopIds: readonly number[]
+  /** The only thing that a chase takes the place of. The ambiences go on through it. */
+  playlist: { id: number; itemId: number; gain: number } | null
+  music: readonly { id: number; gain: number }[]
 }
 
 export type ChaseHappening = 'obstacle_failed' | 'obstacle_cleared' | 'escaped' | 'caught'

@@ -171,6 +171,10 @@ class AssetPlayerClass {
     return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, seconds: fade })
   }
 
+  loopGain(id: number): number {
+    return this.loops.get(id)?.gain ?? 1
+  }
+
   /** The gain of a scene. The volume of the sound does not change. */
   setLoopGain(id: number, gain: number, seconds = STOP_FADE): void {
     const loop = this.loops.get(id)
