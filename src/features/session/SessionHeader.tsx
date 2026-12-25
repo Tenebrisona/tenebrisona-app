@@ -1,5 +1,6 @@
-import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
+import { useChaseStore } from '../../state/chase.store'
 import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
@@ -45,6 +46,8 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   const isPushing = useMythosStore((s) => s.isPushing)
   const isMicOpen = useVoice().mic === 'on'
   const isLive = mode === 'live'
+  const isChasing = useChaseStore((s) => s.isActive)
+  const distance = useChaseStore((s) => s.distance)
   const isPaused = usePauseStore((s) => s.isPaused)
 
   return (
@@ -70,7 +73,8 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
       <p className="visually-hidden" role="status">
         {[
           isLive && isPaused && t('session.pausedStatus'), isVacuum && t('session.vacuumStatus'),
-          isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus')
+          isPushing && t('session.pushStatus'), isMicOpen && t('session.micStatus'),
+          isChasing && t('session.chaseStatus')
         ].filter(Boolean).join(' ')}
       </p>
       {/* Fixed width, so that nothing beside it moves. Away from the modes, where a stray click ends the session */}
@@ -103,6 +107,16 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
             {isTense({ level }) && (
               <button type="button" className={`signal-level is-${level}`} title={t('session.openTension')} aria-label={t('session.levelSignalLabel', { numeral: MYTHOS_NUMERALS[level] })} onClick={onOpenTension}>
                 <PiGaugeFill aria-hidden="true" />{t('session.levelSignal', { numeral: MYTHOS_NUMERALS[level] })}
+              </button>
+            )}
+            {isChasing && (
+              <button type="button" className="signal-chase" title={t('session.openTension')} aria-label={t('session.chaseSignalLabel', { distance })} onClick={onOpenTension}>
+                <PiPersonSimpleRunFill aria-hidden="true" />
+                <span className="numeric">
+                  <span className="signal-long">{t('session.chaseSignal')} (</span>
+                  {t('chase.dist', { distance })}
+                  <span className="signal-long">)</span>
+                </span>
               </button>
             )}
             {isMicOpen && (
