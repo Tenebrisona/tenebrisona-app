@@ -1,0 +1,284 @@
+import { createServer, request as httpRequest } from 'node:http'
+import type { IncomingHttpHeaders } from 'node:http'
+import { connect } from 'node:net'
+import type { AddressInfo } from 'node:net'
+import { networkInterfaces } from 'node:os'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { VttBridgeStatus, VttIncomingEvent, VttStateSnapshot } from '../../src/shared/types/vtt.types.js'
+import { parseVttEvent } from '../main/ipc/vtt-event.js'
+import { createVttBridge, isAllowedOrigin } from './vtt-bridge.service.js'
+import type { VttBridge } from './vtt-bridge.service.js'
+
+const TOKEN = 'the-right-token-of-this-test'
+const EVENT = { type: 'sanity.loss', characterName: 'Harvey', points: 3 }
+const SNAPSHOT: VttStateSnapshot = {
+  investigators: [], groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false
+}
+
+let bridge: VttBridge
+let port: number
+let time: number
+const events: VttIncomingEvent[] = []
+const statuses: VttBridgeStatus[] = []
+
+beforeEach(async () => {
+  events.length = 0
+  statuses.length = 0
+  time = 1_000_000
+  bridge = createVttBridge({
+    parseEvent: parseVttEvent, onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status), now: () => time
+  })
+  port = (await bridge.start(0, TOKEN)).port
+  bridge.publish(SNAPSHOT)
+})
+afterEach(() => bridge.stop())
+
+interface Answer { status: number; headers: IncomingHttpHeaders; body: string }
+
+function send(path: string, { method = 'POST', headers = {}, body = '' }: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<Answer> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({ host: '127.0.0.1', port, path, method, headers, agent: false }, (response) => {
+      let text = ''
+      response.on('data', (chunk) => { text += String(chunk) })
+      response.on('end', () => resolve({ status: response.statusCode ?? 0, headers: response.headers, body: text }))
+    })
+    request.on('error', reject)
+    request.end(body)
+  })
+}
+const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' }
+const post = (event: unknown, headers: Record<string, string> = {}) =>
+  send('/api/v1/event', { headers: { ...auth, ...headers }, body: typeof event === 'string' ? event : JSON.stringify(event) })
+
+interface Tabletop { socket: WebSocket; messages: Record<string, unknown>[]; closed: Promise<CloseEvent> }
+async function connectTabletop(first: unknown = { type: 'auth', token: TOKEN, client: 'Foundry VTT' }): Promise<Tabletop> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`)
+  const messages: Record<string, unknown>[] = []
+  socket.onmessage = ({ data }) => messages.push(JSON.parse(data as string) as Record<string, unknown>)
+  const closed = new Promise<CloseEvent>((resolve) => { socket.onclose = resolve })
+  await new Promise((resolve) => { socket.onopen = resolve })
+  if (first !== null) socket.send(JSON.stringify(first))
+  return { socket, messages, closed }
+}
+async function connected(): Promise<Tabletop> {
+  const tabletop = await connectTabletop()
+  await vi.waitFor(() => expect(tabletop.messages).toHaveLength(1))
+  return tabletop
+}
+
+describe('where it listens', () => {
+  it('is only 127.0.0.1', async () => {
+    const others = Object.values(networkInterfaces()).flat().filter((info) => info && info.family === 'IPv4' && !info.internal).map((info) => info!.address)
+    for (const address of ['127.0.0.2', ...others]) {
+      const failure = await new Promise((resolve) => {
+        const socket = connect({ port, host: address })
+        socket.on('connect', () => { socket.destroy(); resolve('connected') })
+        socket.on('error', (error: NodeJS.ErrnoException) => resolve(error.code))
+      })
+      expect(failure).toBe('ECONNREFUSED')
+    }
+    // The same port is free on another address, so the bridge did not take 0.0.0.0
+    const neighbor = createServer()
+    await new Promise<void>((resolve, reject) => neighbor.once('error', reject).listen(port, '127.0.0.2', resolve))
+    expect((neighbor.address() as AddressInfo).port).toBe(port)
+    neighbor.close()
+  })
+
+  it('says when the port is in use, without rejecting', async () => {
+    const other = createServer()
+    await new Promise<void>((resolve) => other.listen(0, '127.0.0.1', resolve))
+    const { port: taken } = other.address() as AddressInfo
+    expect(await bridge.start(taken, TOKEN)).toEqual({ state: 'failed', port: taken, failure: 'port_in_use', clients: [] })
+    other.close()
+    expect(await bridge.start(taken, TOKEN)).toMatchObject({ state: 'waiting', failure: null })
+  })
+
+  it('refuses the name of another site, which is how DNS rebinding arrives', async () => {
+    for (const Host of ['evil.example', `evil.example:${port}`, '127.0.0.1', `127.0.0.1:${port + 1}`, `192.168.0.2:${port}`]) {
+      expect((await post(EVENT, { Host })).status).toBe(403)
+    }
+    expect((await post(EVENT, { Host: `localhost:${port}` })).status).toBe(202)
+  })
+})
+
+describe('origins', () => {
+  it('takes the ones that a tabletop has, and refuses what is not a site', () => {
+    for (const origin of [undefined, 'http://localhost:30000', 'http://192.168.0.5:30000', 'https://table.forge-vtt.com', 'https://app.roll20.net']) {
+      expect(isAllowedOrigin(origin)).toBe(true)
+    }
+    for (const origin of ['null', '', 'file://', 'chrome-extension://abcdef', 'https://a.com/path', 'https://user@a.com', 'HTTPS://A.com', 'nonsense']) {
+      expect(isAllowedOrigin(origin)).toBe(false)
+    }
+  })
+
+  it('answers CORS only to who asked, and never with credentials', async () => {
+    const Origin = 'https://app.roll20.net'
+    const preflight = await send('/api/v1/event', {
+      method: 'OPTIONS', headers: { Origin, 'Access-Control-Request-Method': 'POST', 'Access-Control-Request-Private-Network': 'true' }
+    })
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers).toMatchObject({
+      'access-control-allow-origin': Origin, vary: 'Origin', 'access-control-allow-private-network': 'true',
+      'access-control-allow-headers': 'Authorization, Content-Type'
+    })
+    expect(preflight.headers['access-control-allow-credentials']).toBeUndefined()
+    expect((await post(EVENT, { Origin })).headers['access-control-allow-origin']).toBe(Origin)
+    expect((await post(EVENT)).headers['access-control-allow-origin']).toBeUndefined()
+
+    const refused = await post(EVENT, { Origin: 'null' })
+    expect(refused.status).toBe(403)
+    expect(refused.headers['access-control-allow-origin']).toBeUndefined()
+  })
+})
+
+describe('events over HTTP', () => {
+  it('takes a valid one, with only the fields of the contract', async () => {
+    expect((await post({ ...EVENT, extra: 1 })).status).toBe(202)
+    expect(events).toEqual([EVENT])
+  })
+
+  it('refuses without the right token, and never repeats what it received', async () => {
+    const secret = 'another-token-that-is-wrong'
+    for (const headers of [{ Authorization: '' }, { Authorization: `Bearer ${secret}` }, { Authorization: `Basic ${TOKEN}` }]) {
+      const { status, body } = await post(EVENT, headers)
+      expect([status, body]).toEqual([401, '{"error":"unauthorized"}'])
+    }
+    // A URL goes to logs
+    expect((await send(`/api/v1/status?token=${TOKEN}`, { method: 'GET' })).status).toBe(404)
+    expect(events).toEqual([])
+  })
+
+  it('blocks everybody after five failures, for a minute, but keeps who was already in', async () => {
+    const { socket, messages } = await connected()
+    for (let i = 0; i < 5; i++) expect((await post(EVENT, { Authorization: 'Bearer wrong' })).status).toBe(401)
+    const blocked = await post(EVENT)
+    expect([blocked.status, blocked.headers['retry-after']]).toEqual([429, '60'])
+    const late = await connectTabletop()
+    expect(await late.closed).toMatchObject({ code: 1008, reason: 'too_many_attempts' })
+
+    socket.send(JSON.stringify({ ...EVENT, id: 1 }))
+    await vi.waitFor(() => expect(messages).toContainEqual({ type: 'ack', id: 1 }))
+    time += 60_000
+    expect((await post(EVENT)).status).toBe(202)
+  })
+
+  it('refuses what is not an event in JSON of up to 16 KB', async () => {
+    expect((await post(EVENT, { 'Content-Type': 'text/plain' })).status).toBe(415)
+    expect((await post('{')).body).toBe('{"error":"invalid_json"}')
+    const invalid = await post({ ...EVENT, points: 0 })
+    expect([invalid.status, JSON.parse(invalid.body)]).toEqual([400, { error: 'invalid_event', message: 'points must be a number from 1 to 99' }])
+    expect((await post('null')).status).toBe(400)
+    expect((await post({ ...EVENT, extra: 'x'.repeat(17_000) })).status).toBe(413)
+    expect((await post({ ...EVENT, extra: 'x'.repeat(17_000) }, { 'Transfer-Encoding': 'chunked' })).status).toBe(413)
+    expect((await post({ ...EVENT, extra: 'x'.repeat(15_000) })).status).toBe(202)
+    expect(events).toHaveLength(1)
+  })
+
+  it('refuses events while no session is on the screen', async () => {
+    bridge.publish(null)
+    const { status, body } = await post(EVENT)
+    expect([status, body]).toEqual([409, '{"error":"no_session"}'])
+    expect(events).toEqual([])
+  })
+
+  it('takes thirty per second', async () => {
+    const answers = []
+    for (let i = 0; i < 32; i++) answers.push((await post(EVENT)).status)
+    expect(answers.filter((status) => status === 202)).toHaveLength(30)
+    expect(answers.at(-1)).toBe(429)
+    time += 1000
+    expect((await post(EVENT)).status).toBe(202)
+  })
+
+  it('tells the state to who asks with the token', async () => {
+    for (const method of ['GET', 'POST']) {
+      const { status, body } = await send('/api/v1/status', { method, headers: auth })
+      expect([status, JSON.parse(body)]).toEqual([200, { app: 'Tenebrisona', version: 1, state: SNAPSHOT }])
+    }
+    expect((await send('/api/v1/status', { method: 'GET' })).status).toBe(401)
+    expect((await send('/api/v1/event', { method: 'GET', headers: auth })).status).toBe(405)
+    expect((await send('/', { method: 'GET', headers: auth })).status).toBe(404)
+  })
+})
+
+describe('WebSocket', () => {
+  it('sends the state on arrival and at each change, and tells who is connected', async () => {
+    const { messages, socket } = await connected()
+    expect(messages).toEqual([{ type: 'state', state: SNAPSHOT }])
+    expect(bridge.status()).toMatchObject({ state: 'connected', clients: ['Foundry VTT'] })
+    const changed = { ...SNAPSHOT, mythosLevel: 3 as const }
+    bridge.publish(changed)
+    bridge.publish({ ...changed })
+    bridge.publish(null)
+    await vi.waitFor(() => expect(messages.slice(1)).toEqual([{ type: 'state', state: changed }, { type: 'state', state: null }]))
+    socket.close()
+    await vi.waitFor(() => expect(bridge.status()).toMatchObject({ state: 'waiting', clients: [] }))
+  })
+
+  it('confirms events, and explains errors with the same id', async () => {
+    const { socket, messages } = await connected()
+    socket.send(JSON.stringify({ ...EVENT, id: 'a' }))
+    socket.send(JSON.stringify(EVENT))
+    socket.send(JSON.stringify({ type: 'nothing', id: 'b' }))
+    socket.send('{')
+    await vi.waitFor(() => expect(messages).toHaveLength(4))
+    expect(messages.slice(1)).toEqual([
+      { type: 'ack', id: 'a' },
+      expect.objectContaining({ type: 'error', error: 'invalid_event', id: 'b' }),
+      { type: 'error', error: 'invalid_json' }
+    ])
+    expect(events).toEqual([EVENT, EVENT])
+    bridge.publish(null)
+    socket.send(JSON.stringify({ ...EVENT, id: 'c' }))
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'error', error: 'no_session', id: 'c' }))
+  })
+
+  it('closes on a wrong token, on another first message, and on silence', async () => {
+    const wrong = await connectTabletop({ type: 'auth', token: 'wrong' })
+    expect(await wrong.closed).toMatchObject({ code: 1008, reason: 'unauthorized' })
+    expect(wrong.messages).toEqual([{ type: 'error', error: 'unauthorized' }])
+    expect((await (await connectTabletop(EVENT)).closed).code).toBe(1008)
+
+    const started = Date.now()
+    const silent = await connectTabletop(null)
+    expect(await silent.closed).toMatchObject({ code: 1008, reason: 'auth_timeout' })
+    expect(Date.now() - started).toBeGreaterThan(2500)
+    expect(events).toEqual([])
+    expect(statuses.some(({ state }) => state === 'connected')).toBe(false)
+  })
+
+  it('closes on a message over 16 KB, and refuses too many connections', async () => {
+    const { socket, closed } = await connected()
+    socket.send('x'.repeat(17_000))
+    expect((await closed).code).toBe(1009)
+    const all = []
+    for (let i = 0; i < 16; i++) all.push(await connected())
+    const extra = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`)
+    expect(await new Promise((resolve) => { extra.onopen = () => resolve('open'); extra.onerror = () => resolve('refused') })).toBe('refused')
+  })
+
+  it('drops the old connections when the token changes', async () => {
+    const { closed } = await connected()
+    const { closed: other } = await connected()
+    const changed = await bridge.start(port, 'a-new-token')
+    expect(changed).toMatchObject({ state: 'waiting', port, clients: [] })
+    expect((await closed).code).toBe(1001)
+    expect((await other).code).toBe(1001)
+    expect((await post(EVENT)).status).toBe(401)
+    expect((await post(EVENT, { Authorization: 'Bearer a-new-token' })).status).toBe(202)
+  })
+
+  it('closes everything when it stops', async () => {
+    const { closed } = await connected()
+    expect(await bridge.stop()).toMatchObject({ state: 'off', clients: [] })
+    expect((await closed).code).toBe(1001)
+    await expect(post(EVENT)).rejects.toThrow('ECONNREFUSED')
+  })
+})
+
+it('ends in the last choice when it is turned on and off quickly', async () => {
+  void bridge.stop()
+  void bridge.start(0, TOKEN)
+  await bridge.stop()
+  expect(bridge.status().state).toBe('off')
+})
