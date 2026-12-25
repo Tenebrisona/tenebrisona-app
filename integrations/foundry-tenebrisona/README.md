@@ -56,7 +56,7 @@ Com o token no cabeçalho, de qualquer linguagem:
 curl http://127.0.0.1:6768/api/v1/event -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d '{"type":"sanity.loss","characterName":"Harvey Walters","points":3}'
 ```
 
-`202` é aceito, `409` quer dizer que não há sessão aberta, e `GET /api/v1/status` devolve o estado. Até 30 eventos por segundo e 16 KB cada um. Cinco tokens errados em um minuto bloqueiam novas tentativas por um minuto.
+`202` é aceito, `409` quer dizer que não há sessão aberta, e `GET /api/v1/status` devolve o estado. Até 30 eventos por segundo e 16 KB cada um. Cinco tokens errados em um minuto bloqueiam, por um minuto, a página ou o programa que errou.
 
 ### Roll20
 
