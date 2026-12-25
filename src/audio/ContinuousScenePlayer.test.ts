@@ -224,6 +224,33 @@ describe('from a playlist to a track', () => {
     audio.advance(0.05)
     expect(streams()).toEqual([])
   })
+
+  it('is silent at once also in the middle of a change of scene', async () => {
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10, ambience_layers: layers([1, 1]) }))
+    audio.advance(3)
+    await play(scene(2, { music_mode: 'track', music_asset_id: 12, ambience_layers: layers([2, 1]), crossfade_ms: 10_000 }))
+    audio.advance(4)
+    expect(streams()).toHaveLength(4)
+    player.leave()
+    audio.advance(0.05)
+    expect(streams()).toEqual([])
+  })
+
+  it('keeps the music of the scene before when the new one is given up while it waits for the bar', async () => {
+    sounds.set(10, { ...sounds.get(10)!, bpm: 60, time_signature: '4/4' })
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(3.1)
+    await play(scene(2, { music_mode: 'track', music_asset_id: 12 }))
+    expect(playing()).toEqual([10, 12])
+    assets.cutLoop(12)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([10])
+    expect(streams()).toEqual([about(0.8)])
+    player.stop()
+    audio.advance(3)
+    expect(playing()).toEqual([])
+  })
 })
 
 describe('the stings', () => {

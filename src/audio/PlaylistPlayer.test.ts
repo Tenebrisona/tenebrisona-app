@@ -186,6 +186,23 @@ describe('two tracks at once', () => {
     expect(playing()).toBeNull()
   })
 
+  it('does not bring a line over the one that is heard when what comes before the line is broken', async () => {
+    fake.broken.add('B')
+    await play(['A', 'B', 'voice'], 'oneshot')
+    await approach()
+    expect(playing()).toBe('A')
+    await end()
+    await settle()
+    expect(playing()).toBe('voice')
+  })
+
+  it('goes on overlapping, however many times it finds the same broken track', async () => {
+    fake.broken.add('C')
+    await play(['A', 'B', 'C'], 'loop')
+    for (let turn = 0; turn < 10; turn++) await approach()
+    expect(fake.played).toEqual(['A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A', 'B', 'A'])
+  })
+
   it('does not overlap a line, nor the end of the playlist', async () => {
     await play(['A', 'voice'], 'oneshot')
     await approach()

@@ -764,6 +764,86 @@ describe('from one music to another', () => {
     expect(levels()).toEqual([isAbout(0.5)])
   })
 
+  it('takes both away in 50 ms when the new one is stopped in the middle of the change', async () => {
+    await player.startLoop(music(1))
+    audio.advance(5)
+    await player.startLoop(music(2), { fade: 10 })
+    audio.advance(5)
+    expect(levels()).toEqual([isAbout(HALF), isAbout(HALF)])
+    player.cutLoop(2)
+    audio.advance(0.05)
+    expect(levels()).toEqual([0, 0])
+  })
+
+  it('also takes away the ones that two changes in a row left behind', async () => {
+    for (const id of [1, 2, 3]) {
+      await player.startLoop(music(id), { fade: 10 })
+      audio.advance(2)
+    }
+    player.stopLoop(3, 0.05)
+    audio.advance(0.06)
+    expect(levels().every((level) => level === 0)).toBe(true)
+  })
+
+  it('shortens the fade of what was stopped, and not of what leaves for a music that goes on', async () => {
+    await player.startLoop(music(1))
+    await player.startLoop(asset(3, 'ambience', 60, { end_ms: 50_000 }))
+    audio.advance(5)
+    await player.startLoop(music(2), { fade: 10 })
+    player.stopLoop(3, 10)
+    audio.advance(5)
+    player.hurryStopped(0.05)
+    audio.advance(0.05)
+    const [old, ambience, next] = levels()
+    expect(ambience).toBe(0)
+    expect(old ** 2 + next ** 2).toBeCloseTo(1, 2)
+  })
+
+  it('changes a sound that is leaving only if it comes back', async () => {
+    const first = music(1, { bpm: 120 })
+    await player.startLoop(first)
+    audio.advance(9.2)
+    const done = player.startLoop(music(2))
+    await settle()
+    player.applyTrim({ ...first, start_ms: 1000 })
+    await settle()
+    expect(buffers()).toHaveLength(2)
+    audio.advance(4)
+    await done
+    expect(playing()).toEqual([2])
+    // And now the second is given up
+    await player.startLoop(music(3, { bpm: 120 }))
+    audio.advance(9.2)
+    void player.startLoop(music(4))
+    await settle()
+    player.applyTrim(music(3, { bpm: 120, start_ms: 1000 }))
+    player.cutLoop(4)
+    await settle()
+    audio.advance(3)
+    await settle()
+    expect(playing()).toEqual([3])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  it('still tells who asked for it when it changes while it waits for the bar', async () => {
+    const onHeard = vi.fn()
+    const onDone = vi.fn()
+    await player.startLoop(music(1, { bpm: 120 }))
+    audio.advance(9.2)
+    void player.playTrack(music(2), onDone, { after: 1, onHeard })
+    await settle()
+    player.applyTrim(music(2, { start_ms: 1000 }))
+    await settle()
+    expect(onHeard).not.toHaveBeenCalled()
+    audio.advance(4)
+    await settle()
+    audio.advance(0.2)
+    expect(onHeard).toHaveBeenCalledOnce()
+    expect(onDone).not.toHaveBeenCalled()
+    expect(playing()).toEqual([2])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
   describe('at the end of a track', () => {
     const next = vi.fn()
     beforeEach(() => next.mockReset())
@@ -793,6 +873,31 @@ describe('from one music to another', () => {
       expect(onDone.mock.calls).toEqual([['stopped']])
       audio.advance(2)
       expect(playing()).toEqual([2])
+    })
+
+    it('asks for nothing while a short one still waits for the bar', async () => {
+      await player.startLoop(music(1, { bpm: 120 }))
+      audio.advance(9.2)
+      track(music(2, {}, 4), { after: 1 })
+      await settle()
+      audio.advance(0.5)
+      expect(next).not.toHaveBeenCalled()
+      audio.advance(0.5)
+      await settle()
+      audio.advance(0.1)
+      expect(next).toHaveBeenCalledOnce()
+    })
+
+    it('says only once that it stopped, with another one on the way', async () => {
+      const first = track(music(1, { bpm: 120 }))
+      await settle()
+      audio.advance(9.2)
+      const second = track(music(2), { after: 1 })
+      await settle()
+      first.mockImplementation(() => player.cutLoop(2))
+      player.stopAll()
+      expect(first).toHaveBeenCalledOnce()
+      expect(second).toHaveBeenCalledOnce()
     })
 
     it('does not overlap in a dry cut', async () => {
