@@ -3,6 +3,7 @@ import { PiCopyFill, PiPlayFill, PiPlusBold, PiSkipForwardFill, PiStopFill, PiWa
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
+import { useScenesStore } from '../../state/scenes.store'
 import type { Asset, Playlist } from '../../shared/types/investigation.types'
 import { harmonyLabel } from '../../shared/harmony'
 import { formatDuration } from '../../shared/format-time'
@@ -106,6 +107,7 @@ export default function PlaylistsPanel() {
           onConfirm={async () => {
             const { id } = modal.playlist
             await remove(id)
+            useScenesStore.getState().forgetPlaylist(id)
             if (PlaylistPlayer.getState().playback?.playlistId === id) PlaylistPlayer.stop()
           }}
           onDeleted={() => addButton.current?.focus()}

@@ -74,7 +74,6 @@ export const scenes = {
   strikeNamed: 'Strike {title} now',
   strikeTitle: 'Strikes this sting while the scene plays',
   emptyContinuous: 'Nothing to play: the sounds that it used left the library.',
-  active: 'Active',
   stopNamed: 'End {name}',
   stop: 'End',
   changeFailed: 'Could not save the change to the scene. Try again.'

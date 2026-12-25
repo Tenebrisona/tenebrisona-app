@@ -1,5 +1,4 @@
 export const sanity = {
-  rail: 'Sanidade',
   noInvestigator: 'Nenhum investigador. Cadastre o grupo no Preparo.',
   pick: '{name}, Sanidade {sanity}. {phase}',
   pickWorst: '{name}, Sanidade {sanity}, pior do grupo. {phase}',

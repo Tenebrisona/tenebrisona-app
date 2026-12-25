@@ -75,9 +75,16 @@
   overflow-wrap: anywhere;
 }
 
-.mythos-compatible strong {
+.mythos-suggestion {
+  min-height: 2rem;
+  padding: 0 var(--space-2);
   color: var(--color-brass);
-  font-weight: normal;
+  text-align: left;
+}
+
+.mythos-compatible .message {
+  display: block;
+  margin-top: var(--space-2);
 }
 
 @media (max-width: 75rem), (max-height: 43rem) {

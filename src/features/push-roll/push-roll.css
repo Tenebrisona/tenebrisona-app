@@ -76,3 +76,30 @@
     font-size: var(--text-s);
   }
 }
+
+/* Janela baixa: as duas respostas dividem uma linha, embaixo */
+@media (max-height: 43rem) {
+  .is-live .push-roll {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .is-live .push-roll > .push-hold {
+    grid-row: 1;
+    grid-column: 1 / 3;
+    margin-right: 3rem;
+  }
+
+  .is-live .push-roll > .push-cancel {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+    width: 2.75rem;
+  }
+
+  .is-live .push-roll > .push-answer {
+    grid-column: auto;
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+    font-size: var(--text-s);
+  }
+}

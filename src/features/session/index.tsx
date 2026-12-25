@@ -12,6 +12,7 @@ import { useShortcutsStore } from '../../state/shortcuts.store'
 import type { Investigation } from '../../shared/types/investigation.types'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
+import { touchInvestigation } from '../investigations/investigation.store'
 import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import MythosMeter from '../mythos-meter'
@@ -23,11 +24,18 @@ import Soundboard from '../soundboard'
 import PlaylistsPanel from '../soundboard/PlaylistsPanel'
 import ScenesPanel from '../soundboard/ScenesPanel'
 import { cancelScene } from '../soundboard/scene-player'
+import { useCollectionsStore } from '../../state/collections.store'
+import { useLoadoutStore } from '../../state/loadout.store'
 import Notices from '../soundboard/Notices'
 import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
 import { useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
+import DossierPanel from './DossierPanel'
+import Readiness from './Readiness'
 import SessionHeader from './SessionHeader'
+import Station from './Station'
+import { TABS } from './tabs'
+import type { TabId } from './tabs'
 import { useFailedLoop } from './useFailedLoop'
 import { useSession } from './useSession'
 import { t } from '../../shared/i18n'
@@ -70,7 +78,10 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useEffect(() => {
     void usePlaylistsStore.getState().load(investigation.id)
     void useScenesStore.getState().load(investigation.id)
+    void useLoadoutStore.getState().load(investigation.id)
+    useCollectionsStore.getState().load().catch((cause: unknown) => console.error('[Session]', cause))
   }, [investigation.id])
+  useEffect(() => touchInvestigation(investigation.id), [investigation.id])
 
   const failedLoop = useFailedLoop()
 
@@ -95,11 +106,11 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         onVolumeSaved={setIsVolumeSaved}
       />
       {mode === 'live' ? (
-        <LiveView notices={notices} />
+        <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} />
       ) : (
         <>
           <Notices notices={notices} />
-          <PrepView tab={tab} onTab={setTab} investigationId={investigation.id} onOpenLibrary={onOpenLibrary} />
+          <PrepView tab={tab} onTab={setTab} investigation={investigation} onOpenLibrary={onOpenLibrary} />
         </>
       )}
     </div>
@@ -114,33 +125,32 @@ function describeProblems(names: string[]): string | null {
     : t('session.nativeFilesFailed', { count: names.length })
 }
 
-function LiveView({ notices }: { notices: Notice[] }) {
+function LiveView({ notices, hasVoice }: { notices: Notice[]; hasVoice: boolean }) {
   return (
     <div className="session-live">
       <TruncationTip selector=".sanity-name, .strip-name, .strip-detail">
-        <SanityRail />
-        <Soundboard mode="live" notices={notices} />
+        <Station id="table" title={t('live.table')}><SanityRail /></Station>
+        <Station id="stage" title={t('live.stage')}><Soundboard mode="live" notices={notices} /></Station>
       </TruncationTip>
-      <div className="session-tension">
-        <MythosMeter mode="live" />
-        <PushRoll />
-        <VoicePanel mode="live" />
-      </div>
+      <Station id="tension" title={t(hasVoice ? 'live.tension' : 'live.tensionOnly')}>
+        <div className="session-tension">
+          <MythosMeter mode="live" />
+          <PushRoll />
+          {hasVoice && <VoicePanel mode="live" />}
+        </div>
+      </Station>
     </div>
   )
 }
 
-const TABS = ['investigators', 'sounds', 'playlists', 'scenes', 'tension', 'voice', 'timeline'] as const
-type TabId = (typeof TABS)[number]
-
 type PrepViewProps = {
   tab: TabId
   onTab: (tab: TabId) => void
-  investigationId: number
+  investigation: Investigation
   onOpenLibrary: () => void
 }
 
-function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps) {
+function PrepView({ tab, onTab, investigation, onOpenLibrary }: PrepViewProps) {
   useLocale()
   const moveTab = (e: KeyboardEvent) => {
     const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
@@ -171,16 +181,10 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
         ))}
       </div>
       <div id="session-tabpanel" className="session-tabpanel" role="tabpanel" aria-labelledby={`session-tab-${tab}`} tabIndex={-1}>
-        {tab === 'investigators' && <InvestigatorsPanel investigationId={investigationId} />}
-        {tab === 'timeline' && <Timeline investigationId={investigationId} />}
+        {tab === 'investigators' && <InvestigatorsPanel investigationId={investigation.id} />}
+        {tab === 'timeline' && <Timeline investigationId={investigation.id} />}
         {tab === 'sounds' && (
-          <>
-            <div className="session-library">
-              <p className="hint">{t('session.libraryHint')}</p>
-              <button type="button" onClick={onOpenLibrary}>{t('session.openLibrary')}</button>
-            </div>
-            <Soundboard mode="prep" />
-          </>
+          <Soundboard mode="prep" onOpenLibrary={onOpenLibrary} />
         )}
         {tab === 'playlists' && <PlaylistsPanel />}
         {tab === 'scenes' && <ScenesPanel />}
@@ -191,7 +195,10 @@ function PrepView({ tab, onTab, investigationId, onOpenLibrary }: PrepViewProps)
           </div>
         )}
         {tab === 'voice' && <VoicePanel mode="prep" />}
+        {tab === 'dossier' && <DossierPanel investigation={investigation} onTab={onTab} />}
       </div>
+      {/* The dossier has it in full */}
+      {tab !== 'dossier' && <Readiness investigation={investigation} variant="line" onTab={onTab} />}
     </div>
   )
 }
