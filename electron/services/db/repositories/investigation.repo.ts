@@ -24,6 +24,7 @@ const SELECT_SUMMARY = `
       UNION SELECT x.asset_id FROM scene_steps x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
       UNION SELECT x.asset_id FROM scene_ambience_layers x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
       UNION SELECT x.asset_id FROM scene_stings x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
+      UNION SELECT x.asset_id FROM scene_music_stems x JOIN scenes c ON c.id = x.scene_id WHERE c.investigation_id = i.id
       UNION SELECT c.music_asset_id FROM scenes c WHERE c.investigation_id = i.id
       UNION SELECT b.asset_id FROM investigation_soundboard b WHERE b.investigation_id = i.id
     )) AS missing_asset_count

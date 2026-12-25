@@ -23,6 +23,7 @@ export const scenes = {
   playlistMissing: 'Choose the playlist of the scene, or another option for the music.',
   track: 'Track of the scene',
   trackMissing: 'Choose the track of the scene, or another option for the music.',
+  stemsMissing: 'Choose at least one music layer, or another option for the music.',
   musicVolume: 'Volume of the music in the scene',
   level: 'Mythos Meter',
   keepLevel: 'Keep the level',

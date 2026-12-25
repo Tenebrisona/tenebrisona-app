@@ -268,6 +268,7 @@ describe('where a sound is used', () => {
   it.each([
     ['a layer', 'INSERT INTO scene_ambience_layers (scene_id, asset_id) VALUES (5, 1)', { scenes: [{ id: 5 }], soundboards: [] }],
     ['a sting', 'INSERT INTO scene_stings (scene_id, asset_id) VALUES (5, 1)', { scenes: [{ id: 5 }], soundboards: [] }],
+    ['a layer of its music', 'INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (5, 1)', { scenes: [{ id: 5 }], soundboards: [] }],
     ['the music of a scene', 'UPDATE scenes SET music_asset_id = 1', { scenes: [{ id: 5 }], soundboards: [] }],
     ['the repertoire', 'INSERT INTO investigation_soundboard (investigation_id, asset_id) VALUES (3, 1)', { scenes: [], soundboards: [{ id: 3, title: 'Arkham' }] }]
   ])('knows that %s uses it', (_place, sql, places) => {

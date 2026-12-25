@@ -96,6 +96,7 @@ function createLegacyData(): void {
     INSERT INTO investigation_voices VALUES (1, 1);
     INSERT INTO scene_ambience_layers (scene_id, asset_id) VALUES (1, 2);
     INSERT INTO scene_stings (scene_id, asset_id) VALUES (1, 3);
+    INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (1, 1);
   `)
   for (const suffix of ['', '-wal', '-shm']) copyFileSync(live + suffix, inLegacy(`tenebrisona.db${suffix}`))
   db.close()

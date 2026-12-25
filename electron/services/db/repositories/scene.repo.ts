@@ -5,13 +5,13 @@ import type { ContinuousScene, Scene, SceneLayer, SceneStep, SequentialScene } f
 import type { SceneData, SceneInput } from '../../../../src/shared/types/ipc.js'
 
 /** The columns that only a continuous scene uses. */
-type Atmosphere = Omit<ContinuousScene, keyof SequentialScene | 'ambience_layers' | 'stings'>
+type Atmosphere = Omit<ContinuousScene, keyof SequentialScene | 'ambience_layers' | 'stings' | 'music_stems'>
 type SceneRow = Omit<SequentialScene, 'kind' | 'steps'> & Atmosphere & { kind: Scene['kind'] }
-type LayerTable = 'scene_ambience_layers' | 'scene_stings'
+type LayerTable = 'scene_ambience_layers' | 'scene_stings' | 'scene_music_stems'
 
 const ATMOSPHERE_DEFAULTS: Atmosphere = {
   music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, mythos_level: null,
-  sting_min_interval_s: 20, sting_max_interval_s: 50, crossfade_ms: 2500
+  sting_min_interval_s: 20, sting_max_interval_s: 50, crossfade_ms: 2500, use_music_stems: 0, replaces_mythos_layers: 0, sting_mythos_scale: 0
 }
 
 interface StepRow {
@@ -33,14 +33,17 @@ function toStep({ delay_ms, kind, asset_id, level }: StepRow): SceneStep {
 
 function getLayers(table: LayerTable, sceneId: number): SceneLayer[] {
   return getDb()
-    .prepare(`SELECT asset_id, volume, enabled FROM ${table} WHERE scene_id = ? ORDER BY position ASC, id ASC`)
+    .prepare(`SELECT asset_id, volume, enabled, levels_mask FROM ${table} WHERE scene_id = ? ORDER BY position ASC, id ASC`)
     .all(sceneId) as SceneLayer[]
 }
 
 function toScene({ id, investigation_id, name, notes, show_in_live, position, kind, ...row }: SceneRow): Scene {
   const base = { id, investigation_id, name, notes, show_in_live, position }
   if (kind === 'continuous') {
-    return { ...base, kind, ...row, ambience_layers: getLayers('scene_ambience_layers', id), stings: getLayers('scene_stings', id) }
+    return {
+      ...base, kind, ...row,
+      music_stems: getLayers('scene_music_stems', id), ambience_layers: getLayers('scene_ambience_layers', id), stings: getLayers('scene_stings', id)
+    }
   }
   const steps = getDb()
     .prepare('SELECT delay_ms, kind, asset_id, level FROM scene_steps WHERE scene_id = ? ORDER BY position ASC')
@@ -66,30 +69,35 @@ function replaceSteps(sceneId: number, steps: readonly SceneStep[]): void {
 function replaceLayers(table: LayerTable, sceneId: number, layers: readonly SceneLayer[]): void {
   const db = getDb()
   db.prepare(`DELETE FROM ${table} WHERE scene_id = ?`).run(sceneId)
-  const insert = db.prepare(`INSERT INTO ${table} (scene_id, asset_id, volume, enabled, position) VALUES (?, ?, ?, ?, ?)`)
-  layers.forEach(({ asset_id, volume, enabled }, position) => insert.run(sceneId, asset_id, volume, enabled, position))
+  const insert = db.prepare(`INSERT INTO ${table} (scene_id, asset_id, volume, enabled, levels_mask, position) VALUES (?, ?, ?, ?, ?, ?)`)
+  layers.forEach(({ asset_id, volume, enabled, levels_mask }, position) => insert.run(sceneId, asset_id, volume, enabled, levels_mask, position))
 }
 
 /** Everything but the investigation and the place. What a scene of the other kind had goes away. */
 function write(id: number, data: SceneData): Scene {
   const isContinuous = data.kind === 'continuous'
-  const { music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms } =
-    isContinuous ? data : ATMOSPHERE_DEFAULTS
+  const {
+    music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms,
+    use_music_stems, replaces_mythos_layers, sting_mythos_scale
+  } = isContinuous ? data : ATMOSPHERE_DEFAULTS
   const { changes } = getDb()
     .prepare(`UPDATE scenes SET
         name = @name, kind = @kind, notes = COALESCE(@notes, notes), show_in_live = COALESCE(@show_in_live, show_in_live),
         music_mode = @music_mode, playlist_id = @playlist_id, music_asset_id = @music_asset_id, music_volume = @music_volume,
         mythos_level = @mythos_level, sting_min_interval_s = @sting_min_interval_s, sting_max_interval_s = @sting_max_interval_s,
-        crossfade_ms = @crossfade_ms
+        crossfade_ms = @crossfade_ms, use_music_stems = @use_music_stems, replaces_mythos_layers = @replaces_mythos_layers,
+        sting_mythos_scale = @sting_mythos_scale
       WHERE id = @id`)
     .run({
       id, name: data.name, kind: isContinuous ? 'continuous' : 'sequential', notes: data.notes ?? null, show_in_live: data.show_in_live ?? null,
-      music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms
+      music_mode, playlist_id, music_asset_id, music_volume, mythos_level, sting_min_interval_s, sting_max_interval_s, crossfade_ms,
+      use_music_stems, replaces_mythos_layers, sting_mythos_scale
     })
   assertFound(changes, id)
   replaceSteps(id, isContinuous ? [] : data.steps)
   replaceLayers('scene_ambience_layers', id, isContinuous ? data.ambience_layers : [])
   replaceLayers('scene_stings', id, isContinuous ? data.stings : [])
+  replaceLayers('scene_music_stems', id, isContinuous ? data.music_stems : [])
   return SceneRepo.get(id)
 }
 

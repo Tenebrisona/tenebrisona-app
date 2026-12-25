@@ -1,16 +1,62 @@
-import type { AssetType, SceneLayer } from '../shared/types/investigation.types'
+import { STING_INTERVAL_S } from '../shared/types/investigation.types'
+import type { MythosLevel } from '../shared/types/audio.types'
+import type { AssetType, ContinuousScene, SceneLayer, SceneMusicMode } from '../shared/types/investigation.types'
 
-/** The layers that are on, and whose sound still loops as an ambience. */
-export function activeLayers(layers: readonly SceneLayer[], typeOf: (assetId: number) => AssetType | undefined): SceneLayer[] {
-  return layers.filter(({ asset_id, enabled }) => enabled === 1 && typeOf(asset_id) === 'ambience')
+export const MYTHOS_LEVELS: readonly MythosLevel[] = [1, 2, 3]
+
+const bitOf = (level: MythosLevel) => 1 << (level - 1)
+
+export function hasMythosLevel(mask: number, level: MythosLevel): boolean {
+  return (mask & bitOf(level)) !== 0
 }
 
-/** The stings that are on, and whose sound still plays once. */
-export function activeStings(stings: readonly SceneLayer[], typeOf: (assetId: number) => AssetType | undefined): SceneLayer[] {
-  return stings.filter(({ asset_id, enabled }) => {
+/** Takes the level in or out. The last one stays: a sound without any level would never be heard. */
+export function toggleMythosLevel(mask: number, level: MythosLevel): number {
+  return (mask ^ bitOf(level)) || mask
+}
+
+type TypeOf = (assetId: number) => AssetType | undefined
+
+/** What is on, has a sound of one of these types by now and, with a level, is heard there. */
+function active(layers: readonly SceneLayer[], typeOf: TypeOf, types: readonly AssetType[], level?: MythosLevel): SceneLayer[] {
+  return layers.filter(({ asset_id, enabled, levels_mask }) => {
     const type = typeOf(asset_id)
-    return enabled === 1 && (type === 'sfx' || type === 'voice')
+    return enabled === 1 && type !== undefined && types.includes(type) && (level === undefined || hasMythosLevel(levels_mask, level))
   })
+}
+
+/** The layers that are on, and whose sound still loops as an ambience. Without a level, the ones of any. */
+export const activeLayers = (layers: readonly SceneLayer[], typeOf: TypeOf, level?: MythosLevel) => active(layers, typeOf, ['ambience'], level)
+
+/** The stings that are on, and whose sound still plays once. */
+export const activeStings = (stings: readonly SceneLayer[], typeOf: TypeOf, level?: MythosLevel) => active(stings, typeOf, ['sfx', 'voice'], level)
+
+/** The layers of the music that are on. All of them play, and only the ones of the level are heard. */
+export const activeStems = (stems: readonly SceneLayer[], typeOf: TypeOf, level?: MythosLevel) => active(stems, typeOf, ['music'], level)
+
+/** Over the volume of the sound. */
+export function stemGain({ volume, levels_mask }: SceneLayer, level: MythosLevel, musicVolume: number): number {
+  return hasMythosLevel(levels_mask, level) ? volume * musicVolume : 0
+}
+
+/** Where the music of a scene comes from. */
+export function musicSourceOf({ use_music_stems, music_mode }: Pick<ContinuousScene, 'use_music_stems' | 'music_mode'>): SceneMusicMode | 'stems' {
+  return use_music_stems === 1 ? 'stems' : music_mode
+}
+
+/** As long as the echo of the Mythos Meter, unless the scene itself changes faster. */
+export const levelFadeSeconds = ({ crossfade_ms }: Pick<ContinuousScene, 'crossfade_ms'>) => Math.min(3, crossfade_ms / 1000)
+
+const STING_PACE: Record<MythosLevel, number> = { 1: 1, 2: 0.65, 3: 0.4 }
+
+/** The wait between two stings at a level. */
+export function stingWait(
+  { sting_min_interval_s, sting_max_interval_s, sting_mythos_scale }: Pick<ContinuousScene, 'sting_min_interval_s' | 'sting_max_interval_s' | 'sting_mythos_scale'>,
+  level: MythosLevel
+): Pick<StingPool, 'minSeconds' | 'maxSeconds'> {
+  const pace = sting_mythos_scale === 1 ? STING_PACE[level] : 1
+  const scale = (seconds: number) => Math.max(STING_INTERVAL_S.min, seconds * pace)
+  return { minSeconds: scale(sting_min_interval_s), maxSeconds: scale(sting_max_interval_s) }
 }
 
 export interface LayerChange {
@@ -73,12 +119,24 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
   let bag = NEW_BAG
   let isHeld = false
   let timer: ReturnType<typeof setTimeout> | undefined
+  /** The wait under way: when it began, and where it was drawn between both ends. Null while there is none. */
+  let waiting: { since: number; draw: number } | null = null
+
+  const schedule = () => {
+    clearTimeout(timer)
+    if (!pool || pool.ids.length === 0 || isHeld) {
+      waiting = null
+      return
+    }
+    waiting ??= { since: Date.now(), draw: random() }
+    const { minSeconds, maxSeconds } = pool
+    const due = waiting.since + (minSeconds + waiting.draw * (maxSeconds - minSeconds)) * 1000
+    timer = setTimeout(() => strikeNow(), Math.max(0, due - Date.now()))
+  }
 
   const wait = () => {
-    clearTimeout(timer)
-    if (!pool || pool.ids.length === 0 || isHeld) return
-    const { minSeconds, maxSeconds } = pool
-    timer = setTimeout(() => strikeNow(), (minSeconds + random() * (maxSeconds - minSeconds)) * 1000)
+    waiting = null
+    schedule()
   }
 
   /** The next one, or the one that was asked for. Null when nothing can strike now. The wait starts over. */
@@ -100,6 +158,19 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
       pool = next
       wait()
     },
+    /**
+     * The same scene with other stings or another pace. The wait goes on, longer or shorter, and what was
+     * already played still counts. One that would be over by now ends after a moment, and not on the change.
+     */
+    change: (next: StingPool) => {
+      pool = next
+      if (waiting) {
+        const { minSeconds, maxSeconds } = next
+        const total = (minSeconds + waiting.draw * (maxSeconds - minSeconds)) * 1000
+        waiting.since = Math.max(waiting.since, Date.now() + STING_INTERVAL_S.min * 1000 - total)
+      }
+      schedule()
+    },
     /** After the silence there is a whole wait, so that nothing strikes right at its end. */
     hold: (isHolding: boolean) => {
       if (isHolding === isHeld) return
@@ -110,7 +181,7 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
     stop: () => {
       pool = null
       bag = NEW_BAG
-      clearTimeout(timer)
+      wait()
     }
   }
 }

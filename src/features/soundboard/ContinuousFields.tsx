@@ -6,12 +6,12 @@ import { usePlaylistsStore } from '../../state/playlists.store'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { missingFileMessage } from '../../shared/missing-file'
 import { SCENE_CROSSFADE_MS, SCENE_MAX_LAYERS, SCENE_MAX_STINGS, SCENE_MUSIC_MODES } from '../../shared/types/investigation.types'
-import type { Asset, SceneLayer, SceneMusicMode } from '../../shared/types/investigation.types'
+import type { Asset, SceneLayer } from '../../shared/types/investigation.types'
 import type { MythosLevel } from '../../shared/types/audio.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { STING_PACES, toggleLayer } from './continuous-form'
-import type { ContinuousDraft, ContinuousField } from './continuous-form'
+import type { ContinuousDraft, ContinuousField, MusicChoice } from './continuous-form'
 import { formatSeconds } from './scene-form'
 import SoundField from './SoundField'
 import SoundIcon from './SoundIcon'
@@ -88,7 +88,7 @@ export default function ContinuousFields({ draft, sounds, idOf, invalid, onEdit 
       <fieldset className="scene-part">
         <legend>{t('scenes.music')}</legend>
         <div className="scene-music">
-          <select aria-label={t('scenes.musicMode')} value={musicMode} onChange={(e) => onEdit({ musicMode: e.target.value as SceneMusicMode })}>
+          <select aria-label={t('scenes.musicMode')} value={musicMode} onChange={(e) => onEdit({ musicMode: e.target.value as MusicChoice })}>
             {SCENE_MUSIC_MODES.map((mode) => <option key={mode} value={mode}>{t(`scenes.music_${mode}`)}</option>)}
           </select>
           {musicMode === 'playlist' && (
