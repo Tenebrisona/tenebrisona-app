@@ -31,6 +31,10 @@ export interface IntroPose {
   arms: number
   /** The ring of light that leaves the eclipse as it forms. */
   shock: number
+  /** The graduated ring that closes around the eclipse. */
+  ring: number
+  /** The ring opens and comes down, until it is the rail of the console. */
+  unroll: number
   title: number
   /** Position of the single highlight that crosses the title. */
   gleam: number
@@ -58,6 +62,8 @@ export function introPose(t: number): IntroPose {
     corona: easeOut(span(t, ECLIPSE_AT - 0.2, 6.4)),
     arms: easeOut(span(t, ECLIPSE_AT, 8.6)),
     shock: easeOut(span(t, ECLIPSE_AT, 7.4)),
+    ring: easeInOut(span(t, ECLIPSE_AT, 6.3)),
+    unroll: ramp(t, 6.2, 7.7),
     title: ramp(t, 5.7, 7.5),
     gleam: ramp(t, 7.1, INTRO_SECONDS),
     dock: easeOut(span(t, 7.3, 7.9)),

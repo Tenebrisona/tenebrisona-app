@@ -54,7 +54,7 @@ after(async () => {
 function watchFirstPaint() {
   window.firstPaint = null
   const read = () => {
-    const parts = ['.app-console', '.home-corner', '.title-logo'].map((selector) => [selector, document.querySelector(selector)])
+    const parts = ['.console-body', '.home-corner', '.title-logo'].map((selector) => [selector, document.querySelector(selector)])
     if (parts.some(([, node]) => !node)) return
     window.firstPaint = Object.fromEntries(parts.map(([selector, node]) => [selector, getComputedStyle(node).opacity]))
   }
@@ -76,11 +76,11 @@ for (const isQuick of [false, true]) {
     await app.send('Page.reload')
     const first = await waitFor(() => app.evaluate(() => !window.isOldPage && window.firstPaint), 'the first frame', 45_000)
     await app.send('Page.removeScriptToEvaluateOnNewDocument', { identifier })
-    assert.deepEqual(first, { '.app-console': '0', '.home-corner': '0', '.title-logo': '0' })
+    assert.deepEqual(first, { '.console-body': '0', '.home-corner': '0', '.title-logo': '0' })
     await app.evaluate(() => void window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' })))
     // And everything is there when it ends, with nothing of it left on the stage
     await waitFor(() => app.evaluate(() => !document.querySelector('.app-console').inert), 'the opening to end', 45_000)
-    assert.deepEqual(await app.evaluate(() => ['.app-console', '.home-corner', '.title-logo'].map((selector) => getComputedStyle(document.querySelector(selector)).opacity)), ['1', '1', '1'])
+    assert.deepEqual(await app.evaluate(() => ['.console-body', '.home-corner', '.title-logo'].map((selector) => getComputedStyle(document.querySelector(selector)).opacity)), ['1', '1', '1'])
     assert.equal(await app.evaluate(() => document.querySelector('.app-stage').style.length), 0)
   })
 }
