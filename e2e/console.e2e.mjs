@@ -154,33 +154,52 @@ test('"Sair" and the title are kept through the change, and the panel leaves wit
   await isInMenu(true)
 })
 
-test('the rail lights up at the seal that is pointed, its beads come close, and nothing of it is left on the way back', async () => {
-  const rail = () => app.evaluate(async () => {
-    const node = document.querySelector('.console-rail')
-    const animations = () => node.getAnimations({ subtree: true }).map(({ finished }) => finished)
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
-    await Promise.allSettled(animations())
-    const middle = (element) => { const { x, width } = element.getBoundingClientRect(); return x + width / 2 }
-    return {
-      light: Number(getComputedStyle(node.querySelector('.rail-light')).opacity),
-      beads: [...node.querySelectorAll('.rail-bead')].map(middle),
-      seals: [...document.querySelectorAll('.console-item')].map(middle)
+test('the tentacle holds the seals without covering an icon, lights up at the one that is pointed, and is the same after the way back', async () => {
+  await app.evaluate(() => { window.tentacle = document.querySelector('.console-tentacle canvas') })
+  /** What is drawn at some points of each seal, in radii from its center: [red, green, blue, alpha], from 0 to 255. */
+  const look = (points) => app.evaluate(async (points) => {
+    const canvas = document.querySelector('.console-tentacle canvas')
+    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d')
+    const isBlank = () => !copy.getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean)
+    // A WebGL drawing can only be read in the frame in which it was made
+    for (let tries = 0; tries < 300 && isBlank(); tries++) {
+      await new Promise(requestAnimationFrame)
+      copy.drawImage(canvas, 0, 0)
     }
-  })
+    const box = canvas.getBoundingClientRect()
+    const scale = canvas.width / box.width
+    return [...document.querySelectorAll('.console-body')].map((seal) => {
+      const { x, y, width } = seal.getBoundingClientRect()
+      return points.map(([right, down]) => [...copy.getImageData((x + width / 2 * (1 + right) - box.x) * scale, (y + width / 2 * (1 + down) - box.y) * scale, 1, 1).data])
+    })
+  }, points)
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 900))
+  const ICON = [[0, 0], [-0.4, 0], [0.4, 0], [0, -0.4], [0, 0.45]]
+  const alphas = (seals) => seals.map((points) => points.map((color) => color[3]))
+
   await moveTo(CENTER)
-  const calm = await rail()
-  assert.equal(calm.light, 0)
-  // One bead in the middle between each two seals
-  for (const i of [0, 1, 2]) assert.ok(Math.abs(calm.beads[i + 1] - (calm.seals[i] + calm.seals[i + 1]) / 2) < 1.5, JSON.stringify(calm))
-  await moveTo(await app.evaluate(() => { const { x, y, width } = document.getElementById('console-library').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } }))
-  const lit = await rail()
-  assert.equal(lit.light, 1)
-  assert.ok(lit.beads[1] > calm.beads[1] + 5 && lit.beads[2] < calm.beads[2] - 5, JSON.stringify([calm, lit]))
+  await settle()
+  const [first, second, third, last] = alphas(await look([...ICON, [0, 1], [0, -0.9], [0, -1.12]]))
+  for (const seal of [first, second, third, last]) assert.deepEqual(seal.slice(0, ICON.length), [0, 0, 0, 0, 0])
+  // In front of two of them, and behind the others
+  for (const seal of [first, third]) assert.ok(seal[5] > 200, JSON.stringify(seal))
+  for (const seal of [second, last]) assert.ok(seal[6] === 0 && seal[7] > 120, JSON.stringify(seal))
+
+  const light = async () => (await look([[-0.1, 0.92], [0, 0.95], [0.1, 0.98], [0, 1.02]]))[0].flatMap((color) => color.slice(0, 3)).reduce((sum, value) => sum + value) / 12
+  const calm = await light()
+  await moveTo(await app.evaluate(() => { const { x, y, width } = document.getElementById('console-investigations').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } }))
+  await settle()
+  const lit = await light()
+  assert.ok(lit > calm * 1.3, `from ${calm} to ${lit}`)
+
   await clickOn('#console-library')
   await isInMenu(false)
+  assert.equal(await app.evaluate(() => getComputedStyle(document.querySelector('.console-tentacle')).visibility), 'hidden')
   await clickOn('.back-to-menu')
   await isInMenu(true)
-  assert.deepEqual(await rail(), calm)
+  await settle()
+  assert.equal(await app.evaluate(() => document.querySelector('.console-tentacle canvas') === window.tentacle), true)
+  assert.ok(alphas(await look([[0, 1]]))[0][0] > 200)
 })
 
 test('a change in the middle of the way goes on from where it is', async () => {

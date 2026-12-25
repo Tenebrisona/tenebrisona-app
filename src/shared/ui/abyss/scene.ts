@@ -5,7 +5,7 @@ import type { IntroPose } from './intro-timeline'
 export type Rgb = [number, number, number]
 export type Mood = 'calm' | 'lantern' | 'depths' | 'astral' | 'dusk'
 
-interface Palette {
+export interface Palette {
   /** The clouds: far, and where they are dense. */
   deep: Rgb
   haze: Rgb
