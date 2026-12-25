@@ -140,6 +140,9 @@ test('a long MP3 with a cut starts at once from the second time on, and is read 
   // Three hours: the first time, all of it has to be read
   const path = join(dir, 'three-hours.mp3')
   writeVbrMp3(path, { seconds: 3 * 3600 })
+  // Without a graphics card, each frame of the menu keeps the page busy for longer than what is measured
+  await app.evaluate(() => { document.documentElement.style.display = 'none' })
+  t.after(() => app.evaluate(() => { document.documentElement.style.display = '' }))
   const open = (times) => app.evaluate(async (times) => {
     const { FileScan } = await import('/src/audio/peaks/FileScan.ts')
     const { id } = await window.importTest('three-hours.mp3')
