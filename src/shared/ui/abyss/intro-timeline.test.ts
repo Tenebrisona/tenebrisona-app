@@ -28,7 +28,7 @@ it('closes the eye before the letters come, and hurries without it', () => {
 it('has something to see from the first moments, and the eye looks before the eclipse', () => {
   expect(introPose(0.5).stars).toBeGreaterThan(0.6)
   expect(introPose(1.5).haze).toBeGreaterThan(0.3)
-  expect(introPose(2.4).lid).toBeCloseTo(0.07, 1)
+  expect(introPose(2.4).lid, 'all black before it opens').toBe(0)
   // Wide open, with the slit of the pupil still thin
   expect(introPose(3.7)).toMatchObject({ lid: 1, iris: 1, pupil: 0 })
 })
