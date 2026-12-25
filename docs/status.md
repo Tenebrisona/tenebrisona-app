@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/investigations-continuous-scenes-and-live-v2`, com a `main` até `711e7fc`. Commits: `git log origin/main..`.
+**Branch:** `style/end-to-end-polish-and-button-covers`, com a `main` até `5fc5c86`. Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -136,6 +136,15 @@
 - [x] Dossiê com notas salvas enquanto se escreve, resumo do que está pronto e cópia de uma investigação sem as pessoas nem a linha do tempo
 - [x] Ao Vivo em três estações, com o que toca num lugar fixo, perda de 1 a 10 em um clique e voz só quando a investigação usa (`e2e/cockpit.e2e.mjs`, 800x600, 1280x720 e 1920x1080)
 
+## Fase 15 (capas nos botões e polimento)
+
+- [x] Capa do som no fundo dos botões de efeitos, falas, loops, playlists e cenas, no Preparo e no Ao Vivo, e no título das fichas de cenas e playlists. A regra está em `button-cover.ts` e o contrato visual em `DESIGN.md`
+- [x] Medido no app em 800x600, 1280x720 e 1920x1080, com capas brancas e listradas: contraste mínimo de 4,7:1 (parado, sob o cursor e tocando), nenhum botão muda de tamanho e nada rola (`e2e/button-covers.e2e.mjs`)
+- [x] Ao Vivo em 800x600: nomes de loops legíveis, "Agora no palco" sem texto espremido e as bordas do Palco sonoro alinhadas
+- [x] Preparo: filtros em menos linhas, para sobrar altura aos sons; fichas de playlist com a faixa legível
+- [x] Investigações, Liber e Configurações: badges e nomes de jogadores inteiros, barra de importação mais baixa e Configurações em três colunas a partir de 1600 px
+- [x] `e2e/screens.mjs` captura todos os estados nos três tamanhos, com capas de exemplo
+
 ## Decisões
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
@@ -190,7 +199,7 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha pode travar a janela: o Chromium ainda usa a pasta. O teste espera a pasta ficar livre (`e2e/upgrade.e2e.mjs`); o app não.
 - Variação e disparo repetido não valem para efeitos tocados dentro de uma playlist.

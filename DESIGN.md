@@ -201,23 +201,50 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
 - **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
 - **Volume**: `src/shared/ui/volume-slider`.
-- **Capa**: `SoundCover`, só na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
+- **Capa**: `SoundCover`, na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
+- **Fundo de capa em botões de disparo** (`CoverBackdrop`), no Preparo e no Ao Vivo: a capa do som atrás do texto do botão, como atmosfera, nunca como informação. As regras estão em [Fundo de capa](#fundo-de-capa-em-botões-de-disparo).
 - **Linha da Biblioteca** (`rows.css`): colunas fixas, na mesma ordem para todos os sons: seleção, capa que toca a prévia, título, fatos, volume, favorito e ações. A partir de `75rem`, uma linha só; abaixo disso, duas. Tag é botão que filtra, com o alvo mais alto que o desenho.
 - **Barra de lote**: só existe com sons selecionados, acima da lista, e diz quantos deles os filtros escondem. Remover fica por último e abre a confirmação com os usos e o que se perde.
 - **Filtros**: a busca e os tipos sempre à vista; o resto num painel que o botão "Filtros (n)" abre. Cada tag escolhida vira uma peça que se tira com um clique.
 - **Ficha do Grimório**: uma gaveta (`<details>`) fechada no editor, só com os campos do tipo do som. A cor do marcador (`data-accent`) sempre vem com o nome dela, e no Preparo aparece como um quadrado pequeno, nunca como faixa.
 - **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
-- **Agora no palco** (`NowPlaying`): caixa de altura fixa no topo do Palco sonoro, com o que toca e três botões que nunca somem: golpear um sting, encerrar a cena e próxima faixa.
+- **Agora no palco** (`NowPlaying`): caixa de altura fixa no topo do Palco sonoro, com o que toca e três botões que nunca somem: golpear um sting, encerrar a cena e próxima faixa. Sem espaço para tudo, a cena fica com a primeira linha e os loops viram uma contagem; o leitor de tela recebe os nomes.
 - **Cena**: Contínua com `PiWavesBold`, Sequencial com `PiListNumbersBold`; o ícone sempre acompanha o nome. Ativa, a Contínua diz quantas camadas tocam, e a Sequencial mostra o passo.
 - **Escolher um som** (`SoundPickerModal`): busca, favoritos, tipo, coleção e época, com prévia na linha. Vale para cenas, playlists e repertório, no lugar de um `<select>` com a biblioteca inteira.
 - **Fora do Ao Vivo**: cartão tracejado, para o que está guardado no Preparo e para o investigador ausente.
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
+- **Grupos de Configurações**: três colunas a partir de `100rem` (som; biblioteca, idioma e movimento; atalhos, VTT e créditos), duas abaixo disso, uma em janela estreita.
 - **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
 - **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (conectado, sinal fraco ou sem fone, "QR e link", "Sussurrar").
 - **QR Code**: escuro sobre `--bone-bright`, a única área clara do app, porque a câmera precisa do contraste. Tem margem de 4 módulos e o link escrito ao lado.
 - **Sussurro no Ao Vivo**: um botão de ouvido, de 44x44, ao lado das ações do surto. O lugar dele existe enquanto a sala está aberta, com ou sem celular: quem entra ou sai não move nada.
 - **Página do celular** (`whisper-page.ts`): repete as cores de `tokens.css`, com um teste que compara as duas. Uma coluna, um botão grande, o estado em ícone e texto e o volume no pé, ao alcance do polegar. Nunca diz que som toca.
+
+### Fundo de capa em botões de disparo
+
+`src/features/soundboard/CoverBackdrop.tsx`, com a escolha da imagem em `button-cover.ts`. Vale para efeitos, falas, loops, playlists e cenas, e para o título das fichas de cenas e playlists no Preparo. Não vale para as ações comuns, os selos nem a lista de investigações.
+
+**Qual capa**
+- Efeito, fala e loop: a do próprio som.
+- Playlist: a da faixa que toca; parada, a da primeira faixa que tem capa. Uma faixa sem capa deixa o botão liso: a imagem de outra diria a música errada.
+- Cena Contínua: a primeira ambiência ligada com capa; depois, a faixa ou a playlist; por fim, os stings. Cena Sequencial: o primeiro som que ela toca e que tem capa.
+- Sem capa, ou se a imagem falhar, o botão fica como sempre foi, sem ícone quebrado e sem lugar vazio.
+
+**Estados**
+
+| Estado | Imagem | Véu |
+| --- | --- | --- |
+| Parado | `--cover-rest` | `--cover-veil`, de couro para tinta |
+| Cursor ou foco | inteira | o mesmo |
+| Tocando | `--cover-on`, também sob o cursor | `--cover-veil-on`, quente, com a borda dobrada do lampião por cima |
+
+**Regras**
+- `--cover-tone` escurece e dessatura toda imagem, para o couro, o latão e o osso continuarem sendo as cores da tela.
+- Texto e `kbd` têm 4.5:1 ou mais até sobre uma capa toda branca, em todos os estados. `e2e/button-covers.e2e.mjs` mede pixel a pixel; mudou um token `--cover-*`, rode essa suíte.
+- A camada é absoluta, `aria-hidden` e sem cursor: com ou sem capa, o botão tem o mesmo tamanho e o mesmo nome.
+- O andamento da cena (`.scene-progress`) fica sobre a capa e sob o texto.
+- A capa é o último filho do botão. A única animação é a opacidade, que `data-motion='reduced'` desliga.
 
 ### Sons da interface
 `data-ui-sound` marca quem navega: `key` nos selos do console, `small` em placas, abas, segmentos, abrir, voltar e botões de modal. Não use em slider, em botão que dispara áudio nem em ação que se repete, como −1 de Sanidade. No Ao Vivo, nenhum toca.
