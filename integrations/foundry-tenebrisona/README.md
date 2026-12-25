@@ -24,7 +24,7 @@ A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
 
 - **Sanidade:** a diferença de `system.attribs.san.value` dos personagens de jogadores. Corrigir a ficha à mão também conta como perda ou ganho. Tokens sem vínculo com a ficha não contam.
 - **Combate:** quando um combate começa e quando o último é apagado.
-- **Rolagem forçada:** quando a carta de uma rolagem do CoC7 recebe a segunda rolagem. O resultado vai 2,5 s depois.
+- **Rolagem forçada:** quando a carta de uma rolagem do CoC7 recebe a segunda rolagem, de uma pessoa só, combinada ou oposta. O resultado vai 2,5 s depois. Numa combinada sem a regra "todos" ou "qualquer um", com testes que terminaram diferente, o resultado fica com o Guardião.
 - **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Ninguém é criado.
 
 Cada um tem um ajuste para desligar, menos o grupo.
@@ -91,5 +91,5 @@ Qualquer jogador que escreva isso no chat dispara o evento, e o token fica legí
 ## O que não foi verificado
 
 - O módulo não rodou dentro de um Foundry de verdade. A leitura da ficha e da carta de rolagem vem do código do sistema CoC7 9.2; nas versões 7.24 a ficha guarda a Sanidade no mesmo lugar.
-- Rolagens forçadas em cartas de grupo, combinadas ou opostas, e em versões do CoC7 anteriores à 8, não são detectadas. Use `startPush` e `endPush`.
+- As cartas combinadas, opostas e as do CoC7 7 também vêm do código do sistema (7.20, 7.24 e 9.2), sem um mundo de verdade. Se uma falhar, use `startPush` e `endPush`.
 - A permissão do Chrome e o bloqueio do Safari vêm da documentação, e não de um teste.

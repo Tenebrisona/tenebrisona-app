@@ -1,6 +1,6 @@
 import { createConnection } from './connection.mjs'
 import {
-  MODULE_ID, createCombatTracker, createSanityTracker, isSpeaker, partyOf, pushedRollOf, resolveTarget
+  MODULE_ID, createCombatTracker, createSanityTracker, isSpeaker, newPushedRollOf, partyOf, pushedRollOf, resolveTarget
 } from './logic.mjs'
 
 /** Between the pushed roll and its result, so that the tension is heard. */
@@ -119,12 +119,14 @@ function listen() {
     if (setting('autoCombat')) report(event)
   })
 
-  Hooks.on('updateChatMessage', (message, changed) => {
-    const push = setting('autoPush') ? pushedRollOf(message, changed) : null
-    if (!push) return
-    report({ type: 'roll.push_start' })
-    setTimeout(() => report({ type: 'roll.push_end', result: push.result }), PUSH_SUSPENSE_MS)
-  })
+  Hooks.on('updateChatMessage', (message, changed) => tellPush(pushedRollOf(message, changed)))
+  Hooks.on('createChatMessage', (message) => tellPush(newPushedRollOf(message)))
+}
+
+function tellPush(push) {
+  if (!push || !setting('autoPush')) return
+  report({ type: 'roll.push_start' })
+  setTimeout(() => report({ type: 'roll.push_end', result: push.result }), PUSH_SUSPENSE_MS)
 }
 
 // Before `ready` there is no user, and the settings are only for the Keeper

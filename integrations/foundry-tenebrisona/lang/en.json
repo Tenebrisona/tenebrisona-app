@@ -11,7 +11,7 @@
       "token": { "name": "Token", "hint": "Copy it in the settings of Tenebrisona. It is kept only in this browser." },
       "autoSanity": { "name": "Send Sanity losses and gains", "hint": "When the Sanity of a player character changes on the sheet." },
       "autoCombat": { "name": "Send the start and the end of combat", "hint": "The Mythos Meter only changes if Tenebrisona allows it." },
-      "autoPush": { "name": "Send pushed rolls", "hint": "From the CoC7 system, version 8 or later, in rolls of a single person." }
+      "autoPush": { "name": "Send pushed rolls", "hint": "From the CoC7 system: of one person, combined and opposed." }
     }
   }
 }
