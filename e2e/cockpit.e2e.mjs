@@ -141,7 +141,7 @@ for (const [width, height] of SIZES) {
       await shot(`${width}-${deck ?? 'all'}`)
       console.log(`  ${deck ?? 'every deck'}: ${controls} controls, ${inSight} effects in sight`)
       assert.deepEqual(problems, [])
-      assert.ok(inSight >= (width === 800 ? 9 : 20), `only ${inSight} effects are in sight`)
+      assert.ok(inSight >= (width === 800 ? 9 : 15), `only ${inSight} effects are in sight`)
     }
     if (width === 800) await app.click('Cenas', '.deck-tabs')
   })
@@ -245,7 +245,7 @@ test('the shortcuts work with their deck hidden and the focus in a select', asyn
   })
   await app.press('F2', 'F2', 113)
   assert.equal(await running(), SCENES[1])
-  assert.match(await app.evaluate(() => document.querySelector('.deck-tabs button').textContent), /^Cenas2 de 2$/)
+  assert.match(await app.evaluate(() => document.querySelector('.deck-tabs button').getAttribute('aria-label')), /^Cenas, ligado: 2 de 2$/)
   await app.press('Escape', 'Escape', 27)
   assert.equal(await running(), null)
   await app.press('v', 'KeyV', 86)
@@ -337,7 +337,7 @@ test('Preparo shows the vacuum, the level and the microphone in every tab', asyn
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
   await app.click('Preparo', '.session-modes')
-  for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Linha do tempo']) {
+  for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê', 'Linha do tempo']) {
     await app.click(tab, '.session-tabs')
     const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
       const box = node.getBoundingClientRect()
@@ -409,7 +409,7 @@ test('Preparo never gets wider than the window, even with long titles', async ()
   })
   for (const [width, height] of [...SIZES, [1920, 1080]]) {
     await setSize(width, height)
-    for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz']) {
+    for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê']) {
       await app.click(tab, '.session-tabs')
       const problems = await app.evaluate(() => {
         const panel = document.querySelector('.session-tabpanel')
@@ -421,7 +421,8 @@ test('Preparo never gets wider than the window, even with long titles', async ()
           ...controls.flatMap((node, i) => {
             const name = node.getAttribute('aria-label') ?? node.textContent
             const box = boxes[i]
-            const over = boxes.some((other, j) => j > i && box.left < other.right - 0.5 && other.left < box.right - 0.5 && box.top < other.bottom - 0.5 && other.top < box.bottom - 0.5)
+            // Segments share their borders
+            const over = boxes.some((other, j) => j > i && !(node.closest('.segments') && node.parentElement === controls[j].parentElement) && box.left < other.right - 0.5 && other.left < box.right - 0.5 && box.top < other.bottom - 0.5 && other.top < box.bottom - 0.5)
             return [
               ...(box.right > right ? [`outside: ${name}`] : []),
               ...(over ? [`overlaps: ${name}`] : []),

@@ -245,7 +245,8 @@ test('typing never fires, with or without Alt', async () => {
 for (const [width, height] of [[800, 600], [1280, 720]]) {
   test(`${width}x${height}: the longer hints of Alt fit in their buttons`, async () => {
     await setSize(width, height)
-    for (const deck of width === 800 ? ['Cenas', 'Playlists', 'Loops'] : [null]) {
+    const decks = await app.evaluate(() => [...document.querySelectorAll('.deck-tabs button')].filter((node) => node.checkVisibility()).map(({ textContent }) => textContent))
+    for (const deck of decks.length > 0 ? decks : [null]) {
       if (deck) await app.click(deck, '.deck-tabs')
       await shot(`alt-${width}-${deck ?? 'all'}`)
       assert.deepEqual((await hints()).cut, [])
