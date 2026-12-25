@@ -145,9 +145,9 @@ export function createWhisperPlayer(
   }
 
   /** Up from silence and down to it. Fades longer than the sound meet in the middle. */
-  const fade = ({ gain }: GainNode, at: number, seconds: number, file: PhoneFile, tail: number) => {
+  const fade = ({ gain }: GainNode, at: number, seconds: number, file: PhoneFile) => {
     const rise = Math.max(file.fadeInMs / 1000, file.startMs > 0 ? EDGE_S : 0)
-    const fall = Math.max(file.fadeOutMs / 1000, Math.min(1, tail / 2), file.endMs === null ? 0 : EDGE_S)
+    const fall = Math.max(file.fadeOutMs / 1000, file.endMs === null ? 0 : EDGE_S)
     const scale = Math.min(1, seconds / (rise + fall || 1))
     if (rise > 0) {
       gain.setValueAtTime(0, at)
@@ -178,14 +178,14 @@ export function createWhisperPlayer(
       source.playbackRate.value = playbackRate
       const gain = context.createGain()
       const envelope = context.createGain()
-      const { input, tail, close } = shape(file, envelope)
-      source.connect(input)
-      envelope.connect(gain).connect(output)
-      const heard = seconds / playbackRate + tail
+      const { input, tail, close } = shape(file, gain)
+      source.connect(envelope).connect(input)
+      gain.connect(output)
+      const heard = seconds / playbackRate
       const at = context.currentTime + 0.02
-      fade(envelope, at, heard, file, tail)
+      fade(envelope, at, heard, file)
       source.start(at, from, seconds)
-      track(id, gain, heard + 0.02, (at) => source.stop(at), close)
+      track(id, gain, heard + tail + 0.02, (at) => source.stop(at), close)
     } catch {
       // Stopped meanwhile: nothing takes its place
       const isWanted = playing.delete(id)

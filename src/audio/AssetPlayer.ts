@@ -5,11 +5,11 @@ import { busFor, isLooped, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
 import { SpeedClock } from './SpeedClock'
-import { AssetChain, NO_DRAW, drawShot, fadeOr, fadeOutOf, placed, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, NO_DRAW, drawShot, fadeOr, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
-import { echoOf, openLinkedVoice, readLinkedVoice } from './linked-voice'
+import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
 import { rampTo } from './ramp'
 import { assetUrl } from '../shared/local-audio'
@@ -595,7 +595,7 @@ class AssetPlayerClass {
 
   /** Only a track has an end to fade before. A loop fades out when it is stopped. */
   private scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Loop): void {
-    chain.setFades({ start: startedAt, end: endsAt + echoOf(asset, voice), fadeIn, fadeOut: fadeOutOf(asset, echoOf(asset, voice)) })
+    chain.setFades({ start: startedAt, fadeIn, ...fadeOutAt(asset, voice, endsAt) })
   }
 
   private endLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
@@ -654,7 +654,7 @@ const goneAt = ({ stopsAt, endsAt, asset, voice }: OneShot) => Math.min(stopsAt,
 const quickFadeOf = ({ asset }: Loop) => Math.min(FADE_OUT, fadeOr(asset.fade_out_ms, FADE_OUT))
 
 function fadeShot({ chain, voice, asset, startsAt, endsAt }: OneShot): void {
-  chain.setFades({ start: startsAt, end: endsAt + echoOf(asset, voice), fadeIn: asset.fade_in_ms / 1000, fadeOut: fadeOutOf(asset, echoOf(asset, voice)) })
+  chain.setFades({ start: startsAt, fadeIn: asset.fade_in_ms / 1000, ...fadeOutAt(asset, voice, endsAt) })
 }
 
 export const AssetPlayer = AssetPlayerClass.getInstance()

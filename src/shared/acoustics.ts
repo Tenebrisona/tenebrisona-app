@@ -9,6 +9,8 @@ export interface Stage {
   input: AudioNode
   output: AudioNode
   set: (amount: number, change: (param: AudioParam, value: number) => void) => void
+  /** What is still in the air after the sound, from 0 to 1. */
+  echo?: AudioParam
   close: () => void
 }
 
@@ -131,17 +133,19 @@ export function createAcoustics() {
     const output = new GainNode(ctx)
     const direct = new GainNode(ctx)
     const wet = new GainNode(ctx)
+    const echo = new GainNode(ctx)
     const stone = new ConvolverNode(ctx, { buffer: roomBuffer(ctx) })
     input.connect(direct).connect(output)
-    input.connect(wet).connect(stone).connect(output)
+    input.connect(wet).connect(stone).connect(echo).connect(output)
     return {
       input,
       output,
+      echo: echo.gain,
       set: (amount, change) => {
         change(direct.gain, 1 - ROOM_DISTANCE * amount)
         change(wet.gain, amount)
       },
-      close: () => [input, direct, wet, stone, output].forEach((node) => node.disconnect())
+      close: () => [input, direct, wet, stone, echo, output].forEach((node) => node.disconnect())
     }
   }
 

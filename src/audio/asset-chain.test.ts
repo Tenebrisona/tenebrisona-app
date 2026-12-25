@@ -205,6 +205,32 @@ describe('the stone room and the old machine', () => {
     expect(from.outputs.size).toBe(0)
   })
 
+  it('fades the sound before the room, which still answers after it', () => {
+    const chain = open({ room_mix: 1 })
+    chain.setFades({ start: 0, end: 4, fadeIn: 0, fadeOut: 2 })
+    const [room] = rooms()
+    const before = () => levelBetween(from, room)
+    const after = () => levelBetween(room, to)
+    audio.advance(3)
+    expect(before()).toBeCloseTo(0.5)
+    expect(after()).toBe(1)
+    audio.advance(1)
+    expect(before()).toBeCloseTo(0)
+    expect(after()).toBe(1)
+  })
+
+  it('silences only the echo when it is hushed: the sound has its own fade', () => {
+    open({ room_mix: 1 }).hush(1)
+    const [room] = rooms()
+    const direct = pathsBetween(from, to).find((path) => !path.includes(room))!
+    const gains = direct.filter((node) => node instanceof FakeGain).map(({ gain }) => gain.value)
+    audio.advance(0.5)
+    expect(levelBetween(room, to)).toBeCloseTo(0.5)
+    expect(direct.filter((node) => node instanceof FakeGain).map(({ gain }) => gain.value)).toEqual(gains)
+    audio.advance(0.5)
+    expect(levelBetween(room, to)).toBe(0)
+  })
+
   it('comes and goes in a crossfade while it plays, and stops what it started', () => {
     const chain = open()
     chain.update(sound({ vintage: 1, room_mix: 1 }))
