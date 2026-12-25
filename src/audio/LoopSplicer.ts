@@ -32,6 +32,8 @@ export interface PassOptions {
   once: boolean
   /** Of the file, as it arrives. The tail of the decoder is stretched with it. Left out, it is 1. */
   speed?: number
+  /** The first pass waits in the recording until this frame, at most RECORDED_SECONDS after it arrived. */
+  notBefore?: number
 }
 
 export type SplicerEvent = { run: number } & (
@@ -175,8 +177,8 @@ export class LoopSplicer {
         this.emit({ run: this.run, type: 'armed', input: command.input })
         break
       case 'play': {
-        const { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed, frame } = command
-        track.options = { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed }
+        const { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed, notBefore, frame } = command
+        track.options = { length, tolerance, preroll, fromStart, toFileEnd, padding, once, speed, notBefore }
         track.estimate = frame
         break
       }
@@ -294,7 +296,7 @@ export class LoopSplicer {
   private writeFrame(output: readonly Float32Array[], i: number, frame: number): void {
     if (this.current < 0) {
       const track = this.tracks[this.next]
-      if (track.isOn && track.anchor >= 0 && frame >= track.anchor + this.lookahead(track)) this.begin(this.next, frame)
+      if (track.isOn && track.anchor >= 0 && frame >= this.firstFrame(track)) this.begin(this.next, frame)
     } else {
       if (this.end - frame <= this.lookahead(this.tracks[this.current])) this.dropPadding(frame)
       if (frame >= this.end) this.finish(frame)
@@ -310,6 +312,10 @@ export class LoopSplicer {
       if (output[channel]) output[channel][i] = sample
     }
     if (isDeclicking) this.declickAt++
+  }
+
+  private firstFrame(track: Recording): number {
+    return Math.max(track.anchor + this.lookahead(track), track.options?.notBefore ?? 0)
   }
 
   private lookahead({ options }: Recording): number {

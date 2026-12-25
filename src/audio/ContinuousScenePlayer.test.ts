@@ -35,7 +35,7 @@ beforeEach(async () => {
   library = {
     find: (id) => sounds.get(id),
     playlist: (id) => ({
-      read: () => ({ id, name: 'Noite', mode: 'loop', tracks: [{ itemId: 1, asset: sounds.get(11)! }, { itemId: 2, asset: sounds.get(12)! }] }),
+      read: () => ({ id, name: 'Noite', mode: 'loop', crossfadeMs: 3000, tracks: [{ itemId: 1, asset: sounds.get(11)! }, { itemId: 2, asset: sounds.get(12)! }] }),
       onTrack: () => {}
     }),
     onError
@@ -61,13 +61,15 @@ const levels = (type: typeof FakeBufferSource | typeof FakeExternalSource, bus: 
   audio.ctx.nodes.filter((node) => node instanceof type).map((node) => levelBetween(node, audio.bus[bus])).filter((level) => level > 0.0001)
 /** Each stream has two elements, one for each pass of the loop, at the same level. */
 const streams = () => levels(FakeExternalSource, 'ambientBus').filter((_, i) => i % 2 === 0)
+/** In the middle of a crossfade. */
+const HALF = Math.SQRT1_2
 const about = (value: number) => expect.closeTo(value, 3) as number
 
 describe('the ambiences', () => {
   it('come in over the time of the scene, at a volume over the one of the sound', async () => {
     await play(scene(1, { ambience_layers: layers([1, 0.4], [2, 1]) }))
     audio.advance(1)
-    expect(streams()).toEqual([about(0.5 * 0.4 * 0.5), about(0.5 * 0.5)])
+    expect(streams()).toEqual([about(0.5 * 0.4 * HALF), about(0.5 * HALF)])
     audio.advance(1.1)
     expect(streams()).toEqual([about(0.2), about(0.5)])
     expect(sounds.get(1)!.volume).toBe(0.5)
@@ -81,7 +83,8 @@ describe('the ambiences', () => {
     // One more file, and not two: the shared one is still the same stream
     expect(files.open.size).toBe(opened + 1)
     audio.advance(1)
-    expect(streams()).toEqual([about(0.25), about(0.5 * 0.6), about(0.25)])
+    // Equal power: the two ambiences keep the loudness of one
+    expect(streams()).toEqual([about(0.5 * HALF), about(0.5 * 0.6), about(0.5 * HALF)])
     audio.advance(2)
     expect(streams()).toEqual([about(0.4), about(0.5)])
     expect(playing()).toEqual([2, 3])
@@ -121,7 +124,7 @@ describe('the music', () => {
     audio.advance(1)
     await play(scene(1, { music_mode: 'track', music_asset_id: 11, music_volume: 0.5 }))
     audio.advance(1)
-    expect(streams()).toEqual([about(0.4), about(0.2)])
+    expect(streams()).toEqual([about(0.8 * HALF), about(0.8 * 0.5 * HALF)])
     audio.advance(2)
     expect(playing()).toEqual([11])
     expect(streams()).toEqual([about(0.4)])
@@ -187,6 +190,39 @@ describe('the music', () => {
     player.stop()
     audio.advance(3)
     expect(playing()).toEqual([10])
+  })
+})
+
+describe('from a playlist to a track', () => {
+  it('keeps the playlist until the track is heard, and stops it with the scene if it never is', async () => {
+    await play(scene(1, { music_mode: 'playlist', playlist_id: 5 }))
+    audio.advance(3)
+    files.files.get(10)!.ready = new Promise(() => {})
+    await play(scene(2, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(1)
+    expect(streams()).toEqual([about(0.8)])
+    expect(playlists.getState().playback).toBeNull()
+    player.stop()
+    audio.advance(3)
+    expect(playing()).toEqual([])
+  })
+
+  it('goes from a track to a playlist without a hole', async () => {
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10 }))
+    audio.advance(3)
+    await play(scene(2, { music_mode: 'playlist', playlist_id: 5 }))
+    audio.advance(1)
+    expect(streams()).toEqual([about(0.8 * HALF), about(0.8 * HALF)])
+    audio.advance(2)
+    expect(playing()).toEqual([11])
+  })
+
+  it('is silent at once when the session closes', async () => {
+    await play(scene(1, { music_mode: 'track', music_asset_id: 10, ambience_layers: layers([1, 1]) }))
+    audio.advance(3)
+    player.leave()
+    audio.advance(0.05)
+    expect(streams()).toEqual([])
   })
 })
 

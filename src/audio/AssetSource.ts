@@ -44,13 +44,18 @@ export interface SourceOptions {
   speed?: number
   /** When a sound that does not loop ends, as a time of the AudioContext. Called again when that moves. */
   onEndsAt?: (time: number) => void
+  /**
+   * Asked once, when the sound is ready to start: the time of the AudioContext of its first sample. `earliest`
+   * is how many seconds this source needs. Undefined, or left out, it starts at once.
+   */
+  startAt?: (earliest: number) => number | undefined
 }
 
 /** Position in seconds of the original file. */
 export interface ReadPosition {
   (): number
   /** Changes the speed while it plays. A stream cannot: it has to start again from where it is. */
-  setSpeed?: (speed: number) => void
+  setSpeed?: (speed: number, seconds?: number) => void
 }
 
 export function isLooped(type: AssetType): boolean {
@@ -148,7 +153,7 @@ function playClip(
   destination: AudioNode,
   options: SourceOptions
 ): ReadPosition {
-  const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt } = options
+  const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt, startAt } = options
   const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
   source.loop = loops
@@ -162,11 +167,12 @@ function playClip(
     if (!signal.aborted) onEnded?.()
   }
   const offset = Math.min(Math.max(from - clipStart, 0), clip.duration)
-  const clock = new SpeedClock(offset, speed, AudioEngine.currentTime)
+  const at = startAt?.(0)
+  const clock = new SpeedClock(offset, speed, Math.max(at ?? 0, AudioEngine.currentTime))
   const tellEnd = () => {
     if (!loops) onEndsAt?.(clock.timeOf(clip.duration))
   }
-  source.start(0, offset)
+  source.start(at ?? 0, offset)
   tellEnd()
   signal.addEventListener('abort', () => source.stop(), { once: true })
 
@@ -176,8 +182,8 @@ function playClip(
     return clipStart + (loops ? loopStart + ((position - loopStart) % (clip.duration - loopStart)) : clip.duration)
   }
   return Object.assign(read, {
-    setSpeed: (next: number) => {
-      clock.change(source.playbackRate, next)
+    setSpeed: (next: number, seconds?: number) => {
+      clock.change(source.playbackRate, next, seconds)
       tellEnd()
     }
   })

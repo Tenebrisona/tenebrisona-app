@@ -325,3 +325,14 @@ describe('at another speed', () => {
     expect(types()).toEqual(['pass', 'pass'])
   })
 })
+
+it('holds the first pass until the frame it is given, and loses nothing of it nor of the joint', () => {
+  const file = counting(LENGTH)
+  play(0, file, { notBefore: 6000 })
+  run(LENGTH - 5000)
+  play(1, file)
+  run(16_000)
+  expect(events[0]).toMatchObject({ type: 'pass', frame: 6000 })
+  expect(heard.findIndex((sample) => sample !== 0)).toBe(6000)
+  expect(sound().slice(0, LENGTH + 4000).map(position)).toEqual(Array.from({ length: LENGTH + 4000 }, (_, i) => i % LENGTH))
+})

@@ -13,7 +13,7 @@ export function playScan(
   scan: FileScan,
   asset: Asset,
   destination: AudioNode,
-  { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt }: StreamOptions
+  { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt, startAt }: StreamOptions
 ): Promise<() => number> {
   const { start, end, repeat } = resolveLoop(asset, scan.duration, loops)
   return new Promise((resolve, reject) => {
@@ -30,6 +30,7 @@ export function playScan(
           resolve(stream.position)
         },
         onEndsAt,
+        startAt,
         onEnded: () => onEnded?.(),
         onError: () => {
           // Before that, whoever waits for the start must hear of it: `onError` would look like a stop
