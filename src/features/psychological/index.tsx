@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { PiWarningFill } from 'react-icons/pi'
+import { PiPlayFill, PiStopFill, PiWarningFill } from 'react-icons/pi'
+import { isLooped } from '../../audio/AssetSource'
 import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
 import { PsychologicalPreview } from '../../audio/PsychologicalPreview'
@@ -14,6 +15,8 @@ import { BOUT_SLOTS, SHOCK_KINDS, SHOCK_SLOTS } from '../../shared/psychological
 import type { BoutEffectUpdate, ShockKind, Stinger, StingerPoolId } from '../../shared/psychological'
 import { BOUT_KINDS } from '../../shared/types/sanity.types'
 import type { BoutKind } from '../../shared/types/sanity.types'
+import type { SanityThreshold } from '../../shared/types/audio.types'
+import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { usePsychologicalStore } from '../../state/psychological.store'
 // The rows of the native sounds are the same in both pages, so this feature may import that one
 import type { EffectsPageProps } from '../native-sounds/file-actions'
@@ -31,6 +34,14 @@ import './psychological.css'
 const THRESHOLD_SLOTS = [
   'sanity.whispers_mid', 'sanity.whispers_panic', 'sanity.vinyl_glitch', 'madness.scar_whisper'
 ] as const satisfies readonly NativeSoundId[]
+
+const THRESHOLDS = ['stressed', 'broken', 'abyss'] as const satisfies readonly SanityThreshold[]
+const TRACK_GROUPS = [['music', 'psychological.trackMusic'], ['ambience', 'psychological.trackAmbience']] as const
+
+const stopPreviews = () => {
+  NativeSoundPreview.stop()
+  PsychologicalPreview.stop()
+}
 
 /** One line of the page: what a reset puts back, all at once. */
 interface Item {
@@ -57,27 +68,38 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
   /** What waits for a confirmation. */
   const [resetting, setResetting] = useState<Item | 'all' | null>(null)
 
-  const stopPreviews = () => {
-    NativeSoundPreview.stop()
-    PsychologicalPreview.stop()
-  }
+  const assets = useAudioStore((s) => s.assets)
+  const [trackId, setTrackId] = useState<number | null>(null)
+  /** By title, as the files. */
+  const tracks = useMemo(() => {
+    const inLibrary = new Set(selectLibrary(assets).filter(({ type, missing_flag }) => isLooped(type) && missing_flag === 0))
+    return files.filter((asset) => inLibrary.has(asset))
+  }, [assets, files])
+  /** What the tests change. Null when none was chosen, or when it left the library. */
+  const track = tracks.find(({ id }) => id === trackId) ?? null
+
   // A preview belongs to this page: it must not go on into the session
   useEffect(() => stopPreviews, [])
 
   const { listen: listenSlot } = slots
-  const listenToSlot = useCallback((id: NativeSoundId) => {
-    PsychologicalPreview.stop()
-    listenSlot(id)
-  }, [listenSlot])
-
-  const listen = (target: PsychologicalPreviewTarget, isPlaying: boolean) => {
+  const listen = useCallback((target: PsychologicalPreviewTarget, isPlaying: boolean) => {
     stopPreviews()
     if (isPlaying) return
-    PsychologicalPreview.play(target).catch((cause: unknown) => {
+    setError(null)
+    PsychologicalPreview.play(target, track).catch((cause: unknown) => {
       console.error('[Psychological]', cause)
       setError(t('psychological.playFailed'))
     })
-  }
+  }, [track, setError])
+
+  const listenToSlot = useCallback((id: NativeSoundId) => {
+    const kind = SHOCK_KINDS.find((shock) => SHOCK_SLOTS[shock] === id)
+    const current = PsychologicalPreview.getPlaying()
+    // Without a track there is nothing for a shock to shake: the sound of the slot is heard alone
+    if (kind && track) return listen({ type: 'shock', kind }, current?.type === 'shock' && current.kind === kind)
+    PsychologicalPreview.stop()
+    listenSlot(id)
+  }, [listen, listenSlot, track])
 
   const attempt = async (change: Promise<void>) => {
     try {
@@ -163,7 +185,7 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
         files={files}
         fileActions={fileActions}
         problem={slots.problems.get(slotId) ?? null}
-        isPlaying={slots.playing === slotId}
+        isPlaying={slots.playing === slotId || (playing?.type === 'shock' && SHOCK_SLOTS[playing.kind] === slotId)}
         isOpen={open === slotId}
         isLocked={isLocked}
         summary={stings && withProblem(stings, hasPoolProblem(pool))}
@@ -204,6 +226,30 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
         </button>
       </div>
 
+      <div className="test-track">
+        <label htmlFor="psychological-track">{t('psychological.track')}</label>
+        <select
+          id="psychological-track"
+          value={track?.id ?? ''}
+          aria-describedby="psychological-track-hint"
+          onChange={(e) => {
+            stopPreviews()
+            setTrackId(e.target.value === '' ? null : Number(e.target.value))
+          }}
+        >
+          <option value="">{t('psychological.noTrack')}</option>
+          {TRACK_GROUPS.map(([type, label]) => {
+            const group = tracks.filter((asset) => asset.type === type)
+            return group.length > 0 && (
+              <optgroup key={type} label={t(label)}>
+                {group.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
+              </optgroup>
+            )
+          })}
+        </select>
+        <p id="psychological-track-hint" className="hint">{t('psychological.trackHint')}</p>
+      </div>
+
       {notice}
       {slots.error && <p className="message is-error" role="alert">{slots.error}</p>}
       {(status === 'error' || slots.status === 'error') && (
@@ -225,6 +271,20 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
         <section aria-labelledby="psychological-thresholds">
           <h3 id="psychological-thresholds">{t('psychological.thresholds')}</h3>
           <p className="hint">{t('psychological.thresholdsHint')}</p>
+          <div className="threshold-test" role="group" aria-labelledby="psychological-threshold-test">
+            <span id="psychological-threshold-test">{t('psychological.thresholdTest')}</span>
+            <div className="segments">
+              {THRESHOLDS.map((threshold) => {
+                const isPlaying = playing?.type === 'threshold' && playing.threshold === threshold
+                return (
+                  <button key={threshold} type="button" aria-pressed={isPlaying} onClick={() => listen({ type: 'threshold', threshold }, isPlaying)}>
+                    {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+                    {t(`psychological.threshold.${threshold}`)}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
           <ul>{plain.slice(1).map((item) => slotRow(item))}</ul>
         </section>
         <section aria-labelledby="psychological-bouts">

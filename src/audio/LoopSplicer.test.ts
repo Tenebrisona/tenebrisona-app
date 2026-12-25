@@ -187,6 +187,19 @@ describe('the joint', () => {
   })
 })
 
+it('repeats only what comes after the introduction, also from its recording', () => {
+  const file = counting(LENGTH)
+  play(0, file, { fromStart: false })
+  run(LENGTH - 5000)
+  // The element was sent to the end of the introduction
+  const rest = file.slice(LENGTH - 3000)
+  play(1, rest)
+  run(20_000)
+  expect(types()).toEqual(['pass', 'pass', 'held'])
+  expect(position(sound()[LENGTH - 1])).toBe(LENGTH - 1)
+  for (const pass of [0, 1, 2]) expect(position(sound()[LENGTH + pass * 3000 + 100])).toBe(LENGTH - 3000 + 100)
+})
+
 it('repeats a short loop from its recording', () => {
   play(0, counting(3000))
   run(3700)

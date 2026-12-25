@@ -3,13 +3,15 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { DEFAULT_ASSET_METADATA } from '../../../../src/shared/asset-metadata.js'
 import { DEFAULT_ASSET_SOUND } from '../../../../src/shared/asset-sound.js'
 import { backupPath, openDatabase } from '../open.js'
 import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
 
 /** What the later versions add to an asset. */
 const NEW_COLUMNS = {
-  missing_flag: 0, file_size: null, is_native_only: 0, cover_file: null, cover_source: null, cover_credit_json: null, ...DEFAULT_ASSET_SOUND
+  missing_flag: 0, file_size: null, is_native_only: 0, cover_file: null, cover_source: null, cover_credit_json: null, ...DEFAULT_ASSET_SOUND,
+  ...DEFAULT_ASSET_METADATA, original_filename: null, created_at: null, duration_ms: null, measured_lufs: null, peak_db: null
 }
 
 /** A database as version 5 of the schema left it, before the notes column. */
@@ -261,6 +263,66 @@ describe('version 15, over a full database of version 14', () => {
     expect(() => add.run(2)).toThrow('UNIQUE')
     db.exec('DELETE FROM assets WHERE id = 2')
     expect(db.prepare('SELECT * FROM psychological_stingers').all()).toEqual([])
+  })
+})
+
+describe('version 16, over a full database of version 15', () => {
+  let db: Database.Database
+  beforeEach(() => {
+    db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 15)
+    db.exec(`
+      INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign');
+      INSERT INTO assets (id, title, type, file_path, volume, start_ms, end_ms, bpm, key, pan, fade_in_ms, retrigger_mode, cover_file, cover_source)
+        VALUES (1, 'Valsa', 'music', '/a.mp3', 0.4, 1500, 9000, 92.5, 'F#m', -0.5, 200, 'overlap', 'a.png', 'web'),
+          (2, 'Porta', 'sfx', '/b.wav', 1, 0, NULL, NULL, NULL, 0, 0, 'toggle', NULL, 'none');
+      INSERT INTO asset_tags (asset_id, tag) VALUES (2, 'madeira');
+      INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('phobia', 2);
+      INSERT INTO voice_presets (id, name, pitch_semitones, formant_shift, bubble_rate, bubble_depth, distortion_drive, echo_delay_ms,
+        echo_feedback, stereo_spread, reverb_mix, eq_low_db, eq_mid_db, eq_high_db, target_lufs, output_gain, quick_knobs)
+        VALUES (1, 'Coisa', -7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -18, 1, '[]');
+    `)
+  })
+  const rows = (table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[]
+
+  it('keeps everything that was there, and says nothing about the rest', () => {
+    const tables = ['investigations', 'assets', 'asset_tags', 'psychological_stingers', 'voice_presets']
+    const before = tables.map(rows)
+    runMigrations(db)
+    expect(tables.map(rows)).toMatchObject(before)
+    expect(rows('assets')[0]).toMatchObject({
+      original_filename: null, duration_ms: null, measured_lufs: null, peak_db: null, created_at: null, favorite: 0, keeper_notes: '', era: null,
+      intensity: null, color_accent: 'default', intro_end_ms: null, linked_voice_preset_id: null, pan_jitter: 0
+    })
+    expect(rows('voice_presets')[0]).toMatchObject({ npc_role: '', campaign_hint: '', acting_notes: '' })
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  it('refuses what the app would not know how to use', () => {
+    runMigrations(db)
+    for (const change of ['favorite = 2', 'intensity = 4', 'intensity = 0', "mythos_affinity = 'level4'", "layer_role = 'x'"]) {
+      expect(() => db.exec(`UPDATE assets SET ${change}`), change).toThrow('CHECK')
+    }
+    expect(() => db.exec('UPDATE assets SET linked_voice_preset_id = 99')).toThrow('FOREIGN KEY')
+  })
+
+  it('keeps a sound without its voice, and a collection without its investigation or its sounds', () => {
+    runMigrations(db)
+    db.exec(`
+      UPDATE assets SET linked_voice_preset_id = 1 WHERE id = 2;
+      INSERT INTO collections (id, name, investigation_id) VALUES (1, 'Porto', 1);
+      INSERT INTO collection_assets VALUES (1, 1), (1, 2);
+      DELETE FROM voice_presets WHERE id = 1;
+      DELETE FROM investigations WHERE id = 1;
+      DELETE FROM assets WHERE id = 1;
+    `)
+    expect(rows('assets')).toMatchObject([{ id: 2, linked_voice_preset_id: null }])
+    expect(rows('collections')).toMatchObject([{ id: 1, name: 'Porto', investigation_id: null, created_at: expect.any(String) }])
+    expect(db.prepare('SELECT * FROM collection_assets').all()).toEqual([{ collection_id: 1, asset_id: 2 }])
+    db.exec('DELETE FROM collections')
+    expect(db.prepare('SELECT * FROM collection_assets').all()).toEqual([])
+    expect(rows('assets')).toHaveLength(1)
   })
 })
 

@@ -57,5 +57,14 @@ export const psychological = {
   resetOneTitle: 'Restaurar {name}?',
   resetOneBody: 'O som e os ajustes voltam ao que o app faz por padrão.',
   stingsLost_one: '{count} sting sai da lista, com o volume dele.',
-  stingsLost_other: '{count} stings saem das listas, com o volume de cada um.'
+  stingsLost_other: '{count} stings saem das listas, com o volume de cada um.',
+  track: 'Música de fundo para teste',
+  noTrack: 'Nenhuma',
+  trackMusic: 'Músicas',
+  trackAmbience: 'Ambientes',
+  trackHint: 'Surtos, choques e limiares mexem nela como na sessão.',
+  thresholdTest: 'Ouvir a trilha em cada limiar',
+  'threshold.stressed': 'Abalado',
+  'threshold.broken': 'Quebrado',
+  'threshold.abyss': 'Abismo'
 } as const

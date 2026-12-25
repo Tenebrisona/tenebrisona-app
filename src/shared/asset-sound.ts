@@ -17,9 +17,11 @@ export interface AssetSound {
   filter_hz: number
   /** From -1 (left) to 1 (right). */
   pan: number
-  /** The three below are only for effects. Each shot is up to this far from the original, either way. */
+  /** The four below are only for effects. Each shot is up to this far from the original, either way. */
   pitch_jitter_cents: number
   volume_jitter_db: number
+  /** From 0 to 1, over `pan`. */
+  pan_jitter: number
   retrigger_mode: RetriggerMode
   /** Whether the music goes down while it plays. */
   duck_ambient: 0 | 1
@@ -27,7 +29,7 @@ export interface AssetSound {
 
 export const DEFAULT_ASSET_SOUND: Readonly<AssetSound> = {
   fade_in_ms: 0, fade_out_ms: 0, pitch_semitones: 0, filter_type: 'off', filter_hz: 1000, pan: 0,
-  pitch_jitter_cents: 0, volume_jitter_db: 0, retrigger_mode: 'overlap', duck_ambient: 1
+  pitch_jitter_cents: 0, volume_jitter_db: 0, pan_jitter: 0, retrigger_mode: 'overlap', duck_ambient: 1
 }
 
 /** The numbers, with the least and the most that each one can be. */
@@ -38,5 +40,6 @@ export const ASSET_SOUND_RANGES = {
   filter_hz: { min: 80, max: 16_000 },
   pan: { min: -1, max: 1 },
   pitch_jitter_cents: { min: 0, max: 300 },
-  volume_jitter_db: { min: 0, max: 12 }
+  volume_jitter_db: { min: 0, max: 12 },
+  pan_jitter: { min: 0, max: 1 }
 } as const satisfies Partial<Record<keyof AssetSound, { min: number; max: number }>>

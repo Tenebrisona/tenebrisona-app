@@ -2,7 +2,8 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
-import { bufferSource, extractCover, readEmbeddedCover } from './embedded-cover.js'
+import { bufferSource } from './audio-container.js'
+import { extractCover, readEmbeddedCover } from './embedded-cover.js'
 import { MAX_IMAGE_BYTES, readImageInfo } from './cover-image.js'
 
 const u32 = (value: number) => {

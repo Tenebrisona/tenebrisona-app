@@ -22,20 +22,22 @@ export function cutOneShot(
 /**
  * Copies [start, end) so that its last sample leads into the first one. Only the tail changes:
  * a drum at the start keeps its attack. The length is kept.
+ * With an introduction, the last sample leads into `repeat`, where the next passes start.
  */
 export function cutLoop(
   samples: Float32Array,
   start: number,
   end: number,
-  blendLength: number
+  blendLength: number,
+  repeat = start
 ): Float32Array<ArrayBuffer> {
   const clip = new Float32Array(samples.subarray(start, end))
-  const blend = Math.min(blendLength, clip.length)
-  const lead = samples.subarray(Math.max(start - blend, 0), start)
+  const blend = Math.min(blendLength, end - repeat)
+  const lead = samples.subarray(Math.max(repeat - blend, 0), repeat)
   const tail = clip.subarray(clip.length - blend)
   const likeness = lead.length === blend ? correlation(tail, lead) : -1
   // Without sound before the start, or with one that would cancel the tail, a blend would leave a hole
-  if (likeness < MIN_LIKENESS) slopeInto(clip, blend)
+  if (likeness < MIN_LIKENESS) slopeInto(clip, blend, repeat - start)
   else crossfade(tail, lead, likeness)
   return clip
 }
@@ -66,34 +68,35 @@ function crossfade(tail: Float32Array, lead: Float32Array, likeness: number): vo
   }
 }
 
-/** Turns the jump from the last sample to the first into a slope. A file made to loop has none, and is not touched. */
-function slopeInto(clip: Float32Array, length: number): void {
+/** Turns the jump from the last sample to `first` into a slope. A file made to loop has none, and is not touched. */
+function slopeInto(clip: Float32Array, length: number, first: number): void {
   const last = clip.length - 1
-  const jump = clip[0] - clip[last]
+  const jump = clip[first] - clip[last]
   let natural = 0
   for (let i = 1; i < length; i++) {
-    natural = Math.max(natural, Math.abs(clip[i] - clip[i - 1]), Math.abs(clip[last - i + 1] - clip[last - i]))
+    natural = Math.max(natural, Math.abs(clip[first + i] - clip[first + i - 1]), Math.abs(clip[last - i + 1] - clip[last - i]))
   }
   if (Math.abs(jump) <= natural * NATURAL_STEP) return
   for (let i = 0; i < length; i++) clip[last - i] += jump * (1 - i / length) ** 2
 }
 
-/** Builds a new buffer with the part of a decoded file between two times, in seconds. */
+/** Builds a new buffer with the part of a decoded file between two times, in seconds. A loop goes back to `repeat`. */
 export function clipBuffer(
   ctx: BaseAudioContext,
   buffer: AudioBuffer,
-  { start, end }: { start: number; end: number },
+  { start, end, repeat = start }: { start: number; end: number; repeat?: number },
   mode: ClipMode
 ): AudioBuffer {
   const { sampleRate, numberOfChannels, length } = buffer
   const first = Math.min(Math.round(start * sampleRate), length - 1)
   const last = Math.min(Math.max(Math.round(end * sampleRate), first + 1), length)
+  const again = Math.min(Math.max(Math.round(repeat * sampleRate), first), last - 1)
   const clip = ctx.createBuffer(numberOfChannels, last - first, sampleRate)
   for (let channel = 0; channel < numberOfChannels; channel++) {
     const samples = buffer.getChannelData(channel)
     const cut =
       mode === 'loop'
-        ? cutLoop(samples, first, last, Math.round(SEAM_BLEND * sampleRate))
+        ? cutLoop(samples, first, last, Math.round(SEAM_BLEND * sampleRate), again)
         : cutOneShot(samples, first, last, Math.round(EDGE_FADE * sampleRate))
     clip.copyToChannel(cut, channel)
   }

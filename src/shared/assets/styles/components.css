@@ -310,3 +310,28 @@ input.visually-hidden {
   border-color: var(--color-lamp);
   color: var(--color-lamp);
 }
+
+/* A cor de marcador de um som. Vai sempre com o nome da cor */
+:where([data-accent]) {
+  --accent: var(--line-control);
+}
+
+:where([data-accent='amber']) { --accent: var(--accent-amber); }
+:where([data-accent='crimson']) { --accent: var(--accent-crimson); }
+:where([data-accent='verdigris']) { --accent: var(--accent-verdigris); }
+:where([data-accent='abyss']) { --accent: var(--accent-abyss); }
+:where([data-accent='sepia']) { --accent: var(--accent-sepia); }
+
+.accent-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-s);
+  background: var(--accent);
+}
+
+[data-accent='default'] > .accent-swatch {
+  background: transparent;
+}

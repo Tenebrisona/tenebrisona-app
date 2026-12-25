@@ -1,9 +1,10 @@
 import { useId, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import { PiLightningFill } from 'react-icons/pi'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { VOICE_CONTROLS } from '../../shared/voice-controls'
-import { QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES } from '../../shared/voice-presets'
+import { QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES, VOICE_TEXT_IDS, VOICE_TEXTS } from '../../shared/voice-presets'
 import type { CustomVoiceData, VoiceParamId } from '../../shared/voice-presets'
 import { CONTROL_GROUPS } from './controls'
 
@@ -74,6 +75,23 @@ export default function VoiceEditor({ voice, onChange }: VoiceEditorProps) {
             {hint && <p className="hint">{t(hint)}</p>}
           </fieldset>
         ))}
+        <fieldset>
+          <legend>{t('voiceStudio.group.acting')}</legend>
+          {VOICE_TEXT_IDS.map((text) => {
+            const field = {
+              id: `${id}-${text}`,
+              maxLength: VOICE_TEXTS[text],
+              value: voice[text],
+              onChange: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => onChange({ [text]: e.target.value })
+            }
+            return (
+              <div key={text} className="field">
+                <label htmlFor={field.id}>{t(`voiceStudio.text.${text}`)}</label>
+                {text === 'acting_notes' ? <textarea rows={4} {...field} /> : <input type="text" {...field} />}
+              </div>
+            )
+          })}
+        </fieldset>
       </div>
     </div>
   )

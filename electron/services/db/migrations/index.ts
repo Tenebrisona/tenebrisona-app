@@ -206,7 +206,53 @@ const MIGRATIONS: string[] = [
     WHERE slot_id IN ('push.success_chord', 'push.fail_impact') AND volume >= 0.9;
   UPDATE native_sound_configs SET dsp_params_json = json_set(dsp_params_json, '$.start_volume', 0.7, '$.rise_seconds', 13)
     WHERE slot_id = 'push.tension_loop' AND json_valid(dsp_params_json)
-      AND json_extract(dsp_params_json, '$.start_volume') = 0.35 AND json_extract(dsp_params_json, '$.rise_seconds') = 25`
+      AND json_extract(dsp_params_json, '$.start_volume') = 0.35 AND json_extract(dsp_params_json, '$.rise_seconds') = 25`,
+
+  // The card of each sound (src/shared/asset-metadata.ts), what was measured in its file, the collections,
+  // and how to play each voice. A constraint only guards what the app decides by: the lists that only label may grow.
+  `ALTER TABLE assets ADD COLUMN original_filename TEXT;
+  ALTER TABLE assets ADD COLUMN duration_ms INTEGER;
+  ALTER TABLE assets ADD COLUMN measured_lufs REAL;
+  ALTER TABLE assets ADD COLUMN peak_db REAL;
+  ALTER TABLE assets ADD COLUMN created_at TEXT;
+  ALTER TABLE assets ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0, 1));
+  ALTER TABLE assets ADD COLUMN keeper_notes TEXT NOT NULL DEFAULT '';
+  ALTER TABLE assets ADD COLUMN era TEXT;
+  ALTER TABLE assets ADD COLUMN intensity INTEGER CHECK(intensity IN (1, 2, 3));
+  ALTER TABLE assets ADD COLUMN artist TEXT;
+  ALTER TABLE assets ADD COLUMN album TEXT;
+  ALTER TABLE assets ADD COLUMN mythos_affinity TEXT CHECK(mythos_affinity IN ('level1', 'level2', 'level3', 'refuge'));
+  ALTER TABLE assets ADD COLUMN mood TEXT;
+  ALTER TABLE assets ADD COLUMN instrumentation TEXT;
+  ALTER TABLE assets ADD COLUMN time_signature TEXT;
+  ALTER TABLE assets ADD COLUMN intro_end_ms INTEGER;
+  ALTER TABLE assets ADD COLUMN space_kind TEXT;
+  ALTER TABLE assets ADD COLUMN weather_time TEXT;
+  ALTER TABLE assets ADD COLUMN layer_role TEXT CHECK(layer_role IN ('bed', 'texture'));
+  ALTER TABLE assets ADD COLUMN sfx_category TEXT;
+  ALTER TABLE assets ADD COLUMN color_accent TEXT NOT NULL DEFAULT 'default';
+  ALTER TABLE assets ADD COLUMN character_name TEXT;
+  ALTER TABLE assets ADD COLUMN transcript_cue TEXT;
+  ALTER TABLE assets ADD COLUMN delivery_style TEXT;
+  ALTER TABLE assets ADD COLUMN linked_voice_preset_id INTEGER REFERENCES voice_presets(id) ON DELETE SET NULL;
+  ALTER TABLE assets ADD COLUMN pan_jitter REAL NOT NULL DEFAULT 0;
+
+  CREATE TABLE collections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    investigation_id INTEGER REFERENCES investigations(id) ON DELETE SET NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE TABLE collection_assets (
+    collection_id INTEGER NOT NULL REFERENCES collections(id) ON DELETE CASCADE,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    PRIMARY KEY (collection_id, asset_id)
+  );
+  CREATE INDEX collection_assets_by_asset ON collection_assets (asset_id);
+
+  ALTER TABLE voice_presets ADD COLUMN npc_role TEXT NOT NULL DEFAULT '';
+  ALTER TABLE voice_presets ADD COLUMN campaign_hint TEXT NOT NULL DEFAULT '';
+  ALTER TABLE voice_presets ADD COLUMN acting_notes TEXT NOT NULL DEFAULT ''`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

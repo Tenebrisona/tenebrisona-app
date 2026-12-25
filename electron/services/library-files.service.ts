@@ -88,6 +88,18 @@ export async function prepareFile(original: string, { folder, copy }: { folder: 
   return { path, size, isFreshCopy: true }
 }
 
+/** A sound that the app already has, under another path, with the same content. */
+export async function findSameFile(path: string): Promise<PreparedFile | null> {
+  const { size } = await stat(path)
+  if (AssetRepo.getByPath(path) || !AssetRepo.hasFileSize(size)) return null
+  const hash = await hashFile(path)
+  for (const { file_path, file_size } of AssetRepo.getAll()) {
+    if (file_path === null || file_size !== size || (await sizeOf(file_path)) !== size) continue
+    if ((await hashFile(file_path)) === hash) return { path: file_path, size, isFreshCopy: false }
+  }
+  return null
+}
+
 export async function discardFreshCopies(files: PreparedFile[]): Promise<void> {
   for (const { path, isFreshCopy } of files) {
     // Another import may have started to use it meanwhile

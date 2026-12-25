@@ -46,11 +46,16 @@ const waitForFocus = async (label) => {
   }
 }
 const scrollList = async (part) => {
-  await run((part) => {
-    const list = document.querySelector('.library-list')
-    list.scrollTop = (list.scrollHeight - list.clientHeight) * part
-  }, part)
-  await settle()
+  const scroll = async () => {
+    await run((part) => {
+      const list = document.querySelector('.library-list')
+      list.scrollTop = (list.scrollHeight - list.clientHeight) * part
+    }, part)
+    await settle()
+  }
+  await scroll()
+  // The rows that came into view may be taller than expected, and move the end
+  if (part === 1) await scroll()
 }
 /** The sounds in view, from the top, and the tallest stretch of the list without a row. */
 const inView = () => run(() => {
@@ -210,7 +215,8 @@ test('Tab goes through the rows in order, also far down and after scrolling away
     assert.ok(position === last || position === last + 1, `from the row ${last} to ${position}`)
     last = position
   }
-  assert.ok(last > 25, `only got to the row ${last}`)
+  // Six or seven controls in each row
+  assert.ok(last > 20, `only got to the row ${last}`)
 
   const here = await focused()
   await scrollList(1)
@@ -500,18 +506,20 @@ test('a sound just imported is brought into view and takes the focus', async () 
 })
 
 test('a file found again from its row, far down, keeps the focus there', async () => {
-  const sound = 1500
+  const sound = 1550
   renameSync(file(sound), path('outro.wav'))
   await app.click('Menu principal')
   await app.click('Liber Azathoth')
   await app.waitForText('1 som com arquivo não encontrado')
   await app.fill('input[type=search]', 'som 15')
   await app.waitForText(`de ${COUNT} sons`)
+  await settle()
   writeFileSync(choices, JSON.stringify([path('outro.wav')]))
-  // Far down among the 100 and tantos that match
+  // Far down: the titles with a word that starts with 15 come first, in order
   await waitFor(async () => {
     if ((await inView()).sounds.includes(sound)) return true
-    await run(() => (document.querySelector('.library-list').scrollTop += 300))
+    await run(() => (document.querySelector('.library-list').scrollTop += 150))
+    await settle()
     return false
   }, `the row of the sound ${sound}`)
   await app.click(`Localizar arquivo de ${title(sound)}`)

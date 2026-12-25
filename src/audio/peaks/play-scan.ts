@@ -1,6 +1,6 @@
 import { playStream } from './stream-playback'
 import { speedOf } from '../asset-chain'
-import { resolveTrim } from '../../shared/trim'
+import { resolveLoop } from '../loop-range'
 import type { Asset } from '../../shared/types/investigation.types'
 import type { StreamOptions } from '../stream'
 import type { FileScan } from './FileScan'
@@ -15,14 +15,14 @@ export function playScan(
   destination: AudioNode,
   { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt }: StreamOptions
 ): Promise<() => number> {
-  const { start, end } = resolveTrim(asset, scan.duration)
+  const { start, end, repeat } = resolveLoop(asset, scan.duration, loops)
   return new Promise((resolve, reject) => {
     signal.throwIfAborted()
     let hasStarted = false
     const first = Math.min(Math.max(from ?? start, start), end)
     const stream = playStream(
       scan,
-      { start, end, from: first, loop: loops, speed },
+      { repeat, end, from: first, loop: loops, speed },
       destination,
       {
         onStart: () => {

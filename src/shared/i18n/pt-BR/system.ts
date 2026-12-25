@@ -41,5 +41,11 @@ export const system = {
   dbMigrationFailed: 'A atualização do arquivo falhou no meio, e o app não vai usá-lo assim. Tente de novo.',
   imageFilter: 'Imagem',
   chooseCover: 'Escolher a imagem de “{title}”',
-  badImage: 'O app não consegue usar este arquivo. Escolha uma imagem JPEG, PNG ou WebP de até 10 MB.'
+  badImage: 'O app não consegue usar este arquivo. Escolha uma imagem JPEG, PNG ou WebP de até 10 MB.',
+  exportVoice: 'Exportar a voz “{name}”',
+  chooseVoice: 'Escolher o arquivo de uma voz',
+  voiceFilter: 'Voz do Tenebrisona',
+  voiceRefused: 'Este arquivo não é uma voz do Tenebrisona, ou está danificado. Nada foi importado.',
+  voiceVersion: 'Esta voz é de uma versão mais nova do Tenebrisona. Atualize o app para importá-la.',
+  choosePackFolder: 'Onde criar a pasta do pacote?'
 } as const

@@ -84,7 +84,7 @@ it('does not play an element that was stopped while it got ready', async () => {
 })
 
 /** A loop of 60 s, with the times that the splicer would tell. */
-async function startLoop(duration = 60) {
+async function startLoop(duration = 60, asset = RAIN) {
   const audio = await loadAudio()
   const library = new FakeLibrary(audio.ctx)
   library.files.set(1, { duration })
@@ -97,7 +97,7 @@ async function startLoop(duration = 60) {
   const { AssetPlayer } = await import('./AssetPlayer')
   const failed = vi.fn()
   AssetPlayer.onLoopFailed(failed)
-  await AssetPlayer.startLoop(RAIN)
+  await AssetPlayer.startLoop(asset)
   await settle()
   const splicer = audio.ctx.nodes.find((node) => node instanceof FakeWorkletNode)!
   /** In small steps, for the promises to run as the time goes by. */
@@ -124,6 +124,20 @@ it('tries the next pass again while the current one plays, and goes on when the 
   await wait(5)
   expect(player.getPlayingIds().has(1)).toBe(true)
   expect(failed).not.toHaveBeenCalled()
+})
+
+it('sends the next pass to the end of the introduction', async () => {
+  // Shorter, it would play from memory
+  const { audio, library, splicer, wait } = await startLoop(700, { ...RAIN, intro_end_ms: 20_000 })
+  const sent = vi.spyOn(splicer.port, 'postMessage')
+  audio.advance(685)
+  await wait(14.5)
+  const next = [...library.open][1]
+  // With the preroll before it
+  expect(next.currentTime).toBeCloseTo(19.9)
+  expect(sent.mock.calls.map(([message]) => message).filter(({ type }) => type === 'play')).toMatchObject([
+    { input: 1, fromStart: true, length: 680 * 8000 }
+  ])
 })
 
 it('gives up only at the joint, once, with a fade, and tells who listens', async () => {

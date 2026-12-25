@@ -2,6 +2,7 @@ import { useRef } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import { clampIntro, introRange } from './card-draft'
 import { cutRange, formatTime, moveHandle } from './editor'
 import type { Cut, CutSide } from './editor'
 import Waveform from './Waveform'
@@ -14,11 +15,14 @@ type CutTrackProps = {
   duration: number
   cut: Cut
   position: number | null
+  /** Where the introduction of a loop ends. Null or omitted when there is none. */
+  intro?: number | null
+  onIntro?: (ms: number) => void
   onChange: (cut: Cut) => void
   onListenFrom: (ms: number) => void
 }
 
-export default function CutTrack({ peaks, duration, cut, position, onChange, onListenFrom }: CutTrackProps) {
+export default function CutTrack({ peaks, duration, cut, position, intro = null, onIntro, onChange, onListenFrom }: CutTrackProps) {
   useLocale()
   const trackRef = useRef<HTMLDivElement>(null)
   /** Distance from the pointer to the handle's time, so grabbing it does not move it. */
@@ -32,55 +36,64 @@ export default function CutTrack({ peaks, duration, cut, position, onChange, onL
     return Math.round(Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration)
   }
 
-  const move = (side: CutSide, value: number) => onChange(moveHandle(cut, side, value, duration))
-
-  const onKeyDown = (e: KeyboardEvent, side: CutSide) => {
-    const step = e.shiftKey ? 100 : 10
-    const { min, max } = cutRange(cut, side, duration)
-    const targets: Record<string, number> = {
-      ArrowLeft: cut[side] - step,
-      ArrowDown: cut[side] - step,
-      ArrowRight: cut[side] + step,
-      ArrowUp: cut[side] + step,
-      PageDown: cut[side] - 1000,
-      PageUp: cut[side] + 1000,
-      Home: min,
-      End: max
+  /** One marker of the track, moved by the mouse and by the keys. */
+  const slider = (className: string, label: string, value: number, range: { min: number; max: number }, move: (ms: number) => void, name?: string) => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const step = e.shiftKey ? 100 : 10
+      const targets: Record<string, number> = {
+        ArrowLeft: value - step,
+        ArrowDown: value - step,
+        ArrowRight: value + step,
+        ArrowUp: value + step,
+        PageDown: value - 1000,
+        PageUp: value + 1000,
+        Home: range.min,
+        End: range.max
+      }
+      if (!(e.key in targets)) return
+      e.preventDefault()
+      move(targets[e.key])
     }
-    if (!(e.key in targets)) return
-    e.preventDefault()
-    move(side, targets[e.key])
-  }
 
-  const onPointerDown = (e: PointerEvent<HTMLDivElement>, side: CutSide) => {
-    if (e.button !== 0) return
-    e.preventDefault()
-    e.currentTarget.focus()
-    e.currentTarget.setPointerCapture(e.pointerId)
-    grabOffset.current = cut[side] - timeAt(e.clientX)
-  }
+    const onPointerDown = (e: PointerEvent<HTMLDivElement>) => {
+      if (e.button !== 0) return
+      e.preventDefault()
+      e.currentTarget.focus()
+      e.currentTarget.setPointerCapture(e.pointerId)
+      grabOffset.current = value - timeAt(e.clientX)
+    }
 
-  const handle = (side: CutSide) => {
-    const { min, max } = cutRange(cut, side, duration)
     return (
       <div
         role="slider"
         tabIndex={0}
-        className={`library-handle is-${side}`}
-        style={{ left: percent(cut[side]) }}
-        aria-label={t(HANDLE_LABELS[side])}
-        aria-valuemin={min}
-        aria-valuemax={max}
-        aria-valuenow={cut[side]}
-        aria-valuetext={formatTime(cut[side])}
-        onKeyDown={(e) => onKeyDown(e, side)}
-        onPointerDown={(e) => onPointerDown(e, side)}
+        className={className}
+        style={{ left: percent(value) }}
+        aria-label={label}
+        aria-valuemin={range.min}
+        aria-valuemax={range.max}
+        aria-valuenow={value}
+        aria-valuetext={formatTime(value)}
+        onKeyDown={onKeyDown}
+        onPointerDown={onPointerDown}
         onPointerMove={(e) => {
-          if (e.currentTarget.hasPointerCapture(e.pointerId)) move(side, timeAt(e.clientX) + grabOffset.current)
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) move(timeAt(e.clientX) + grabOffset.current)
         }}
         onClick={(e) => e.stopPropagation()}
-      />
+      >
+        {name && <span aria-hidden="true">{name}</span>}
+      </div>
     )
+  }
+
+  const handle = (side: CutSide) =>
+    slider(`library-handle is-${side}`, t(HANDLE_LABELS[side]), cut[side], cutRange(cut, side, duration), (value) =>
+      onChange(moveHandle(cut, side, value, duration)))
+
+  const marker = () => {
+    const range = introRange(cut)
+    if (intro === null || !range) return null
+    return slider('library-intro', t('editor.intro.end'), intro, range, (value) => onIntro?.(clampIntro(cut, value)!), t('editor.intro.short'))
   }
 
   return (
@@ -91,6 +104,7 @@ export default function CutTrack({ peaks, duration, cut, position, onChange, onL
       {position !== null && <div className="library-playhead" style={{ left: percent(position) }} />}
       {handle('start')}
       {handle('end')}
+      {marker()}
     </div>
   )
 }

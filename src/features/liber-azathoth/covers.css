@@ -11,64 +11,24 @@
   font-size: 1.25rem;
 }
 
+/* A thin light edge over the image: an inset shadow of the img itself would be under it */
+.sound-cover:has(img) {
+  position: relative;
+}
+
+.sound-cover:has(img)::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px var(--edge-light);
+  content: '';
+  pointer-events: none;
+}
+
 .sound-cover img {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-
-/* The image comes before the title. In a small window its room comes from the volume and the edges, never from the title */
-.library-list > li {
-  grid-template-columns: 2.5rem minmax(0, 1fr) 7.5rem auto;
-  column-gap: var(--space-2);
-  padding-inline: var(--space-1);
-}
-
-.library-list .sound-cover {
-  grid-row: 1 / span 2;
-}
-
-@media (min-width: 60rem) {
-  .library-list > li {
-    grid-template-columns: 2.5rem minmax(0, 40rem) var(--facts) minmax(10rem, 1fr) auto;
-    column-gap: var(--space-3);
-    padding-inline: var(--space-2);
-  }
-
-  .library-list .sound-cover {
-    grid-area: 1 / 1;
-  }
-
-  .library-title {
-    grid-area: 1 / 2;
-  }
-
-  .library-facts {
-    grid-column: 3 / span 3;
-  }
-
-  .library-list .volume-slider {
-    grid-area: 1 / 6;
-  }
-
-  .library-row-actions {
-    grid-area: 1 / 7;
-  }
-}
-
-@media (max-width: 45rem) {
-  .library-list > li {
-    grid-template-columns: 2.5rem minmax(0, 1fr) auto;
-  }
-
-  .library-title,
-  .library-facts {
-    grid-column: 2 / -1;
-  }
-
-  .library-list .volume-slider {
-    grid-column: 1 / span 2;
-  }
 }
 
 /* Editor */
@@ -89,6 +49,32 @@
   width: 6rem;
   height: 6rem;
   font-size: 2.5rem;
+}
+
+/* Dashed means "drop here"; the outline does not move anything */
+.cover-editor.is-dropping {
+  outline: 2px dashed var(--color-lamp);
+  outline-offset: 4px;
+}
+
+.cover-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+
+.cover-mood {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.5rem;
+  cursor: pointer;
+}
+
+.cover-more {
+  justify-self: start;
+  scroll-margin-block-end: 6rem;
 }
 
 .cover-facts,

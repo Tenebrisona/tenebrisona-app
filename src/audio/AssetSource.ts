@@ -3,12 +3,14 @@ import { SpeedClock } from './SpeedClock'
 import { speedOf } from './asset-chain'
 import { recordedVoice } from './RecordedVoice'
 import { clipBuffer } from './clip'
+import { hasIntro, resolveLoop } from './loop-range'
+import type { LoopRange } from './loop-range'
 import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
 import { metadataOf, streamAsset } from './stream'
 import { loadSplicer, releaseMedia } from './stream-slots'
 import { assetUrl } from '../shared/local-audio'
-import { isTrimmed, resolveTrim } from '../shared/trim'
+import { isTrimmed } from '../shared/trim'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
 
 /** Longer files are streamed: decoded, they would take too much memory. */
@@ -63,8 +65,8 @@ export function busFor(type: AssetType): GainNode {
 }
 
 /**
- * Starts an asset inside its cut points; music and ambience loop, unless `once`.
- * Without a cut, they are streamed, unless the caller has them decoded. Otherwise the clip is decoded, unless the file is too long.
+ * Starts an asset inside its cut points; music and ambience loop, unless `once`, and go back to the end of
+ * their introduction. Without a cut or an introduction, they are streamed, unless the caller has them decoded. Otherwise the clip is decoded, unless the file is too long.
  * A long file is streamed by a media element, or read by us when the element would miss the cut.
  */
 export async function startSource(
@@ -75,14 +77,16 @@ export async function startSource(
   const { signal } = options
   const loops = shouldLoop(asset, options)
   const stream = () => streamAsset(asset, destination, { ...options, loops })
-  const isGuessed = GUESSED_SEEK.test(asset.file_path ?? '') && (isTrimmed(asset) || (options.from ?? 0) > 0)
-  if (isLooped(asset.type) && !isTrimmed(asset) && !options.buffer && !isGuessed) return stream()
+  /** Every pass plays the whole file. */
+  const isWhole = !isTrimmed(asset) && !(loops && hasIntro(asset))
+  const isGuessed = GUESSED_SEEK.test(asset.file_path ?? '') && (!isWhole || (options.from ?? 0) > 0)
+  if (isLooped(asset.type) && isWhole && !options.buffer && !isGuessed) return stream()
 
   let buffer = options.buffer
   if (!buffer && isGuessed) {
     const read = await startScan(asset, destination, { ...options, loops })
     if (read) return read
-    if (isLooped(asset.type) && !isTrimmed(asset)) return stream()
+    if (isLooped(asset.type) && isWhole) return stream()
   }
   if (!buffer) {
     const element = await openMedia(asset.id, signal)
@@ -93,9 +97,9 @@ export async function startSource(
     buffer = await AudioEngine.decodeAsset(asset.id)
     signal.throwIfAborted()
   }
-  const trim = resolveTrim(asset, buffer.duration)
-  const clip = clipBuffer(AudioEngine.ctx, buffer, trim, shouldLoop(asset, options) ? 'loop' : 'oneshot')
-  return playClip(asset, clip, trim.start, destination, options)
+  const range = resolveLoop(asset, buffer.duration, loops)
+  const clip = clipBuffer(AudioEngine.ctx, buffer, range, loops ? 'loop' : 'oneshot')
+  return playClip(asset, clip, range, destination, options)
 }
 
 /** Null when the file is short enough to be decoded, or is one that only the browser may read. */
@@ -140,7 +144,7 @@ export async function openMedia(id: number, signal: AbortSignal): Promise<HTMLAu
 function playClip(
   asset: Asset,
   clip: AudioBuffer,
-  clipStart: number,
+  { start: clipStart, repeat }: LoopRange,
   destination: AudioNode,
   options: SourceOptions
 ): ReadPosition {
@@ -148,6 +152,9 @@ function playClip(
   const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
   source.loop = loops
+  // In whole samples, as the clip was cut
+  const loopStart = (Math.round(repeat * clip.sampleRate) - Math.round(clipStart * clip.sampleRate)) / clip.sampleRate
+  if (loops && loopStart > 0) Object.assign(source, { loopStart, loopEnd: clip.duration })
   if (speed !== 1) source.playbackRate.value = speed
   source.connect(destination)
   source.onended = () => {
@@ -165,7 +172,8 @@ function playClip(
 
   const read = () => {
     const position = clock.positionAt(AudioEngine.currentTime)
-    return clipStart + (loops ? position % clip.duration : Math.min(position, clip.duration))
+    if (position < clip.duration) return clipStart + position
+    return clipStart + (loops ? loopStart + ((position - loopStart) % (clip.duration - loopStart)) : clip.duration)
   }
   return Object.assign(read, {
     setSpeed: (next: number) => {

@@ -1,6 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, ipcMain } from 'electron'
+import type { IpcMainInvokeEvent } from 'electron'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
 import { SessionLogRepo } from '../../services/db/repositories/session-log.repo.js'
 import { readTimeline, timelineToJson, timelineToMarkdown } from '../../../src/shared/timeline.js'
@@ -8,6 +9,7 @@ import { SESSION_EVENT_TYPES } from '../../../src/shared/types/investigation.typ
 import type { SessionLog } from '../../../src/shared/types/investigation.types.js'
 import { EXPORT_FORMATS } from '../../../src/shared/types/ipc.js'
 import type { ExportFormat, SessionLogInput } from '../../../src/shared/types/ipc.js'
+import { asFileName, chooseSavePath } from './dialogs.js'
 import { asId, asOneOf, asRecord, asText } from './validate.js'
 import { t } from '../../../src/shared/i18n/index.js'
 
@@ -41,28 +43,21 @@ export function parseSessionLogBatch(value: unknown): SessionLogInput[] {
   })
 }
 
-/** Windows refuses these characters in file names, and a dot or a space at the end. */
-function asFileName(title: string): string {
-  const name = Array.from(title, (char) => (char < ' ' || '<>:"/\\|?*'.includes(char) ? '-' : char)).join('')
-  return name.slice(0, 100).replace(/[. ]+$/, '') || t('timeline.fileFallback')
-}
-
 const FILE_TYPES = {
   markdown: { name: 'Markdown', extensions: ['md'] },
   json: { name: 'JSON', extensions: ['json'] }
 }
 
-async function exportSession(window: BrowserWindow | null, id: number, format: ExportFormat): Promise<string | null> {
+async function exportSession(event: IpcMainInvokeEvent, id: number, format: ExportFormat): Promise<string | null> {
   const investigation = InvestigationRepo.getById(id)
   if (!investigation) throw new Error(`investigation ${id} not found`)
   const fileType = FILE_TYPES[format]
-  const options = {
+  const filePath = await chooseSavePath(event, {
     title: t('timeline.exportTitle'),
-    defaultPath: join(app.getPath('documents'), `${t('timeline.fileName', { title: asFileName(investigation.title) })}.${fileType.extensions[0]}`),
+    defaultPath: join(app.getPath('documents'), `${t('timeline.fileName', { title: asFileName(investigation.title) || t('timeline.fileFallback') })}.${fileType.extensions[0]}`),
     filters: [fileType]
-  }
-  const { canceled, filePath } = await (window ? dialog.showSaveDialog(window, options) : dialog.showSaveDialog(options))
-  if (canceled || !filePath) return null
+  })
+  if (filePath === null) return null
 
   const events = readTimeline(SessionLogRepo.getByInvestigation(id) as SessionLog[])
   const content = format === 'json'
@@ -82,7 +77,6 @@ export function registerSessionLogHandlers(): void {
   })
 
   ipcMain.handle('session:export', (event, investigationId: unknown, format: unknown) => {
-    const window = BrowserWindow.fromWebContents(event.sender)
-    return exportSession(window, asId(investigationId), asOneOf(format, 'format', EXPORT_FORMATS))
+    return exportSession(event, asId(investigationId), asOneOf(format, 'format', EXPORT_FORMATS))
   })
 }

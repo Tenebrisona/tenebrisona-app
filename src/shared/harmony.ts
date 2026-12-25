@@ -14,6 +14,23 @@ export const MAX_BPM = 300
 /** About one semitone of speed: a crossfade hides a difference up to this. */
 const TEMPO_TOLERANCE = 0.06
 
+const NOTE_SEMITONES: Readonly<Record<string, number>> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 }
+
+/** The ways that other programs write a key: "Am", "A minor", "Db", "C# min", or "8A" of the wheel of Camelot. Null for anything else. */
+export function parseMusicalKey(text: string): MusicalKey | null {
+  const keyAt = (semitones: number, isMinor: boolean) => MUSICAL_KEYS[(((semitones % 12) + 12) % 12) + (isMinor ? 12 : 0)]
+  const camelot = /^(0?[1-9]|1[0-2])([AB])$/i.exec(text.trim())
+  if (camelot) {
+    // Each hour is a fifth, and 8 has C and its relative
+    const isMinor = camelot[2].toUpperCase() === 'A'
+    return keyAt((Number(camelot[1]) - 8) * 7 + (isMinor ? 9 : 0), isMinor)
+  }
+  const [, note, accidental, mode] = /^([A-G])\s*(#|♯|b|♭|sharp|flat)?\s*(m|M|[Mm]in(?:or)?|MIN(?:OR)?|[Mm]aj(?:or)?|MAJ(?:OR)?)?$/.exec(text.trim()) ?? []
+  if (!note) return null
+  const shift = !accidental ? 0 : /^(?:#|♯|sharp)$/.test(accidental) ? 1 : -1
+  return keyAt(NOTE_SEMITONES[note] + shift, mode === 'm' || /^min/i.test(mode ?? ''))
+}
+
 /** "Lá menor", "Mi bemol maior". */
 export function keyLabel(key: MusicalKey): string {
   const letter = t(`library.note.${key[0] as 'A' | 'B' | 'C' | 'D' | 'E' | 'F' | 'G'}`)

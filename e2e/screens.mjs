@@ -471,6 +471,13 @@ async function captureEmpty() {
     await app.waitForText('Diagnóstico')
     await shot('settings', 'normal', { isMain: true })
   })
+  await step('settings keys', async () => {
+    await app.click('Configurações')
+    await shot('settings', 'keys', {
+      enter: () => app.evaluate(() => [...document.querySelectorAll('h2, h3')].find(({ textContent }) => textContent === 'Fotos para capas').scrollIntoView())
+    })
+  })
+
   await step('home dock', async () => {
     await app.click('Configurações')
     await app.waitForText('Diagnóstico')
@@ -595,10 +602,17 @@ async function captureLibrary() {
     await app.waitForText('Nativas')
     await shot('library', 'voice-studio', { isMain: true })
   })
+  await step('library own voice', async () => {
+    await openLibrary()
+    await app.click('Criador de Vozes')
+    await app.click('Nova voz')
+    await shot('library', 'voice-own')
+  })
+
   await step('library drag', async () => {
     await openLibrary()
     await app.evaluate(() => {
-      const select = [...document.querySelectorAll('select')].find(({ options }) => options[2]?.text === 'Efeito')
+      const select = [...document.querySelectorAll('select')].find(({ options }) => [...options].some(({ text }) => text === 'Efeito'))
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'sfx')
       select.dispatchEvent(new Event('change', { bubbles: true }))
     })

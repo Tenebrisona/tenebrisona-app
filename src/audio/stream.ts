@@ -1,8 +1,9 @@
 import { AudioEngine } from './AudioEngine'
 import { speedOf } from './asset-chain'
+import { hasIntro, resolveLoop } from './loop-range'
 import { command, loadSplicer, releaseMedia, returnSlot, takeSlot } from './stream-slots'
 import { assetUrl } from '../shared/local-audio'
-import { isTrimmed, resolveTrim } from '../shared/trim'
+import { isTrimmed } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 import type { SplicerEvent } from './LoopSplicer'
 
@@ -112,7 +113,7 @@ export async function streamAsset(
     { once: true }
   )
 
-  const cut = (input: number) => resolveTrim(asset, realDuration ?? elements[input].duration)
+  const cut = (input: number) => resolveLoop(asset, realDuration ?? elements[input].duration, loops)
   const lengthOf = (input: number) => Math.round((cut(input).end - passes[input].from) * rate)
   /** When the first sample of the pass arrived, as far as the element knows. */
   const arrivalOf = (input: number) =>
@@ -164,7 +165,8 @@ export async function streamAsset(
     signal.throwIfAborted()
     pass.isReady = true
     pass.arrival = arrivalOf(input)
-    const isFromStart = position === cut(input).start
+    const { start, repeat } = cut(input)
+    const isFromStart = position === start || position === repeat
     const preroll = Math.round(prerollOf(position) * rate)
     command(slot, {
       type: 'play',
@@ -174,7 +176,8 @@ export async function streamAsset(
       length: isWhole && !loops ? Infinity : lengthOf(input),
       tolerance: Math.round((position > 0 ? SEEK_TOLERANCE : START_TOLERANCE) * Math.max(rate, sampleRate)),
       preroll,
-      fromStart: isFromStart,
+      // The introduction is not part of what repeats
+      fromStart: position === repeat,
       toFileEnd: isWhole,
       padding: isFromStart ? (PADDED.test(asset.file_path ?? '') ? Math.round(PADDING / speed) : 0) : Math.round(SEEK_ERROR * rate),
       once: !loops,
@@ -207,7 +210,7 @@ export async function streamAsset(
     const input = 1 - heard
     if (passes[input].isOn) return
     prepareNext()
-    play(input, cut(heard).start).catch(() => failNext(input))
+    play(input, cut(heard).repeat).catch(() => failNext(input))
   }
 
   /** The current pass still plays, so the next one has until the joint to work. */
@@ -227,8 +230,8 @@ export async function streamAsset(
     const input = 1 - heard
     open(input)
     elements[input].pause()
-    const { start } = cut(heard)
-    elements[input].currentTime = start - prerollOf(start)
+    const { repeat } = cut(heard)
+    elements[input].currentTime = repeat - prerollOf(repeat)
   }
 
   /** Follows the audio clock again each time, because the end can move. */
@@ -271,7 +274,7 @@ export async function streamAsset(
       }
       case 'held':
         clearTimeout(timer)
-        held = { start: cut(heard).start, at: event.frame / sampleRate, length: event.length / sampleRate }
+        held = { start: cut(heard).repeat, at: event.frame / sampleRate, length: event.length / sampleRate }
         elements.forEach(releaseMedia)
         break
       case 'gap':
@@ -358,7 +361,7 @@ export async function streamAsset(
   }
 
   open(0)
-  if (isTrimmed(asset)) await metadataOf(elements[0], signal)
+  if (isTrimmed(asset) || (loops && hasIntro(asset))) await metadataOf(elements[0], signal)
   const position = isTrimmed(asset) ? Math.min(Math.max(from ?? 0, cut(0).start), cut(0).end) : (from ?? 0)
   // Before the metadata arrives, this sets where playback will start.
   if (position > 0) elements[0].currentTime = position - prerollOf(position)

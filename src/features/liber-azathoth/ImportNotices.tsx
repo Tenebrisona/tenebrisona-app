@@ -3,7 +3,7 @@ import type { Asset } from '../../shared/types/investigation.types'
 import Notice from './Notice'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { listNames, typeLabel } from './sounds'
+import { ASSET_TYPES, listNames, typeLabel } from './sounds'
 import type { ImportReport } from './import.store'
 
 const FORMATS = Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1).toUpperCase()).join(', ')
@@ -36,9 +36,16 @@ export default function ImportNotices({ report, onDismiss, onShow }: ImportNotic
       <div className="library-notices" role="status">
         {added.length > 0 && (
           <Notice tone="is-success" onClose={() => onDismiss('added')}>
-            {t(added.length === 1 ? 'library.imported_one' : 'library.imported_other', {
-              count: added.length, type: typeLabel(added[0].type), names: titles(added)
-            })}{' '}
+            {added.every(({ type }) => type === added[0].type) ? (
+              t(added.length === 1 ? 'library.imported_one' : 'library.imported_other', { count: added.length, type: typeLabel(added[0].type), names: titles(added) })
+            ) : (
+              <>
+                {t('library.import.mixed', { count: added.length })}{' '}
+                {ASSET_TYPES.map((type) => ({ type, assets: added.filter((asset) => asset.type === type) })).map(({ type, assets }) => assets.length > 0 && (
+                  <span key={type} className="import-group">{t('library.import.group', { type: typeLabel(type), count: assets.length, names: titles(assets) })}</span>
+                ))}
+              </>
+            )}{' '}
             {show('added', added[0])}
           </Notice>
         )}

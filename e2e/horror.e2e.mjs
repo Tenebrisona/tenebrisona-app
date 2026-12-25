@@ -116,7 +116,7 @@ const mix = (ids, { file = null, seconds = 24, from = 0, elapsed = 0 } = {}) => 
   const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
   const { defaultNativeSound, NATIVE_SOUND_RULES } = await import('/src/shared/native-sounds.ts')
   const { playClip } = await import('/src/audio/sounds/index.ts')
-  const { DEFAULT_ASSET_SOUND } = await import('/src/shared/asset-sound.ts')
+  const { NEW_ASSET } = await import('/src/shared/testing/new-asset.ts')
   const RATE = 48_000
   const ctx = new OfflineAudioContext(2, seconds * RATE, RATE)
   const sides = new ChannelMergerNode(ctx, { numberOfInputs: 2 })
@@ -138,7 +138,7 @@ const mix = (ids, { file = null, seconds = 24, from = 0, elapsed = 0 } = {}) => 
         samples[n] = file === 'tone' ? Math.sin(2 * Math.PI * 110 * time) : Math.cos(2 * Math.PI * 110 * time) * Math.exp(-(time % 0.7) * 12)
       })
       // As if it had been read from the library
-      const asset = { ...DEFAULT_ASSET_SOUND, id: 9000 + i, file_path: `${file}.wav`, volume: 1, start_ms: 0, end_ms: null, missing_flag: 0 }
+      const asset = { ...NEW_ASSET, id: 9000 + i, file_path: `${file}.wav` }
       const { isLoop } = NATIVE_SOUND_RULES[id]
       NativeSounds.clips[isLoop ? 'loop' : 'once'].set(asset.id, asset, clip)
       NativeSounds.configure([{ ...defaults[i], mode: 'custom', custom_asset_id: asset.id, enabled: false }], [asset])

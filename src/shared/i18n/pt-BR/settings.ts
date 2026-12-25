@@ -27,6 +27,18 @@ export const settings = {
   copyImportsHint:
     'Mover ou apagar o arquivo de onde ele veio não deixa o som mudo. A cópia ocupa espaço no disco, e o original não muda. Vale para o que você importar daqui em diante.',
 
+  coverKeys: 'Fotos para capas',
+  coverKeysSummary: 'Usar também Pexels e Pixabay (opcional)',
+  coverKeysHint: 'A busca de capas já funciona sem isto. Com uma chave gratuita sua, ela também procura nesses sites. Eles recebem a chave e as palavras da busca, tiradas do título do som. Nenhum arquivo sai do computador.',
+  coverKeyOf: 'Chave do {name}',
+  coverKeySaved: 'Chave salva.',
+  coverKeyNone: 'Sem chave.',
+  coverKeySave: 'Salvar',
+  coverKeySaveOf: 'Salvar a chave do {name}',
+  coverKeyRemove: 'Remover',
+  coverKeyRemoveOf: 'Remover a chave do {name}',
+  coverKeyNotSaved: 'Não foi possível mudar a chave. Confira se ela foi copiada inteira e tente de novo.',
+
   language: 'Idioma',
 
   motion: 'Animações',

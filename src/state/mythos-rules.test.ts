@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CALM, isTense, tensionReducer } from './mythos-rules'
+import type { MythosAffinity } from '../shared/asset-metadata'
+import { CALM, affinityOf, byAffinity, isTense, tensionReducer } from './mythos-rules'
 import type { Tension } from './mythos-rules'
 
 const LEVELS = [1, 2, 3] as const
@@ -50,4 +51,18 @@ describe('tensionReducer', () => {
 
 it('is tense above the level where a session starts', () => {
   expect(LEVELS.map((level) => isTense(at({ level })))).toEqual([false, true, true])
+})
+
+describe('the music of a level', () => {
+  const sound = (title: string, mythos_affinity: MythosAffinity | null) => ({ title, mythos_affinity })
+
+  it('goes with the level of the Meter, and the relief with none', () => {
+    expect([1, 2, 3].map((level) => affinityOf(level as 1 | 2 | 3))).toEqual(['level1', 'level2', 'level3'])
+  })
+
+  it('comes first, and the others keep their order', () => {
+    const sounds = [sound('a', null), sound('b', 'level2'), sound('c', 'refuge'), sound('d', 'level2'), sound('e', 'level3')]
+    expect(byAffinity(sounds, 2).map(({ title }) => title)).toEqual(['b', 'd', 'a', 'c', 'e'])
+    expect(byAffinity(sounds, 1)).toEqual(sounds)
+  })
 })
