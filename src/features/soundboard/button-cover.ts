@@ -18,9 +18,9 @@ export function playlistCover({ items }: Pick<Playlist, 'items'>, assets: readon
   return playingId === null ? firstCover(items.map(({ asset_id }) => asset_id), assets) : coverOf(playingId, assets)
 }
 
-/** A continuous scene looks like its place: the ambience first, then the music and the stings. A sequence, like its first sound. */
+/** A continuous scene looks like its place: the ambience first, then the music and the stings. A sequence, like the first sound it plays. */
 export function sceneCover(scene: Scene, assets: readonly CoveredAsset[], playlists: readonly Pick<Playlist, 'id' | 'items'>[]): ButtonCover | null {
-  if (scene.kind === 'sequential') return firstCover(scene.steps.flatMap((step) => ('asset_id' in step ? [step.asset_id] : [])), assets)
+  if (scene.kind === 'sequential') return firstCover(scene.steps.flatMap((step) => ('asset_id' in step && step.kind !== 'loop_stop' ? [step.asset_id] : [])), assets)
   const { music_mode, music_asset_id, playlist_id } = scene
   const music = {
     track: () => (music_asset_id === null ? [] : [music_asset_id]),
