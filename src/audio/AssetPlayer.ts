@@ -31,6 +31,9 @@ interface Loop {
   volume: GainNode
   chain: AssetChain
   fade: GainNode
+  /** After the fade: how loud a scene wants it, over the volume of the sound, which stays as it is. */
+  mix: GainNode
+  gain: number
   /** Before the volume. Null for a sound that plays clean. */
   voice: LinkedVoice | null
   speed: number
@@ -51,6 +54,8 @@ interface Loop {
 
 interface OneShot {
   asset: Asset
+  /** Of the scene that fired it, over the volume of the sound. */
+  mix: number
   draw: Draw
   source: AudioBufferSourceNode
   gain: GainNode
@@ -88,6 +93,16 @@ export interface FireOptions {
   signal?: AbortSignal
   /** From 0 to 1, for the pitch, then the volume and then the side of this shot. */
   random?: () => number
+  /** From 0 to 1, over the volume of the sound. */
+  gain?: number
+}
+
+/** How a scene wants a loop. It never touches the volume of the sound. */
+export interface LoopMix {
+  /** From 0 to 1, over the volume of the sound. */
+  gain?: number
+  /** Seconds to come in or, if it is already on, to reach the new gain. For a music, also for the one that leaves. */
+  fade?: number
 }
 
 export type PlayingIds = ReadonlySet<number>
@@ -145,20 +160,33 @@ class AssetPlayerClass {
 
   /**
    * Starts a loop. Ambiences add up; a new music replaces the current one.
-   * Returns false if it was already on or was stopped while it loaded.
+   * Returns false if it was already on, and then only its mix changes, or was stopped while it loaded.
    */
-  async startLoop(asset: Asset): Promise<boolean> {
+  async startLoop(asset: Asset, { gain, fade }: LoopMix = {}): Promise<boolean> {
     const current = this.loops.get(asset.id)
-    if (current && !current.onDone) return false
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id) })
+    if (current && !current.onDone) {
+      if (gain !== undefined) this.setLoopGain(asset.id, gain, fade)
+      return false
+    }
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, seconds: fade })
+  }
+
+  /** The gain of a scene. The volume of the sound does not change. */
+  setLoopGain(id: number, gain: number, seconds = STOP_FADE): void {
+    const loop = this.loops.get(id)
+    for (const one of [loop, loop?.replaces]) {
+      if (!one || one.gain === gain) continue
+      one.gain = gain
+      rampTo(one.mix.gain, gain, seconds)
+    }
   }
 
   /**
    * Plays a sound of any type once, as part of a playlist. It is stopped like a
    * loop. `onDone` is called once, unless this rejects because the file cannot be read.
    */
-  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void): Promise<boolean> {
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone })
+  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade }: LoopMix = {}): Promise<boolean> {
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone, gain, seconds: fade })
   }
 
   /**
@@ -197,10 +225,21 @@ class AssetPlayerClass {
     this.scheduleFades(loop)
   }
 
-  /** Fades out in the time of the sound. */
-  stopLoop(id: number): void {
+  /** Fades out in the time of the sound, or in `seconds`. */
+  stopLoop(id: number, seconds?: number): void {
     const loop = this.loops.get(id)
-    if (loop) this.endLoop(loop, fadeOr(loop.asset.fade_out_ms, FADE_OUT))
+    if (loop) this.endLoop(loop, seconds ?? fadeOr(loop.asset.fade_out_ms, FADE_OUT))
+  }
+
+  /** Every music that loops by itself. A track belongs to its playlist. */
+  stopMusic(seconds?: number): void {
+    for (const loop of [...this.loops.values()]) if (loop.asset.type === 'music' && !loop.onDone) this.stopLoop(loop.asset.id, seconds)
+  }
+
+  /** The shots of an effect, still loading or heard. */
+  stopEffect(id: number): void {
+    for (const request of this.pending) if (request.assetId === id) request.cancelled = true
+    this.stopOneShots((oneShot) => oneShot.asset.id === id)
   }
 
   /** Decodes effects ahead, one at a time, until the cache is full. A new call replaces the last one. */
@@ -241,7 +280,7 @@ class AssetPlayerClass {
   }
 
   /** Fires an effect. Returns false if it was stopped while it loaded, or if this shot was the one that stops it. */
-  async fire(asset: Asset, { at, signal, random = Math.random }: FireOptions = {}): Promise<boolean> {
+  async fire(asset: Asset, { at, signal, random = Math.random, gain: mix = 1 }: FireOptions = {}): Promise<boolean> {
     const isScene = at !== undefined
     if (asset.retrigger_mode === 'toggle' && !isScene && this.toggleOff(asset)) return false
     // The last shot asked for is the one that is heard, whichever loads first
@@ -266,7 +305,7 @@ class AssetPlayerClass {
     const draw = hasJitter ? drawShot(random) : NO_DRAW
     const speed = speedOf(asset, draw)
     if (speed !== 1) source.playbackRate.value = speed
-    gain.gain.value = volumeOf(asset, draw)
+    gain.gain.value = volumeOf(asset, draw) * mix
     const voice = voiceParams && openLinkedVoice(voiceParams, asset, gain)
     source.connect(voice?.input ?? gain)
 
@@ -274,7 +313,7 @@ class AssetPlayerClass {
     const startsAt = Math.max(at ?? 0, now)
     const clock = new SpeedClock(0, speed, startsAt)
     const oneShot: OneShot = {
-      asset, draw, source, gain, voice, clock, startsAt,
+      asset, mix, draw, source, gain, voice, clock, startsAt,
       chain: new AssetChain(gain, busFor(asset.type), placed(asset, draw)),
       endsAt: clock.timeOf(buffer.duration),
       isStopping: false,
@@ -303,7 +342,7 @@ class AssetPlayerClass {
     for (const oneShot of this.oneShots) {
       if (oneShot.asset.id !== id || oneShot.isStopping) continue
       oneShot.asset = { ...oneShot.asset, volume: value }
-      oneShot.gain.gain.setTargetAtTime(volumeOf(oneShot.asset, oneShot.draw), now, 0.05)
+      oneShot.gain.gain.setTargetAtTime(volumeOf(oneShot.asset, oneShot.draw) * oneShot.mix, now, 0.05)
     }
   }
 
@@ -402,7 +441,7 @@ class AssetPlayerClass {
         oneShot.clock.change(oneShot.source.playbackRate, speed)
         oneShot.endsAt = oneShot.clock.timeOf(oneShot.source.buffer!.duration)
       }
-      rampTo(oneShot.gain.gain, volumeOf(asset, oneShot.draw), STOP_FADE)
+      rampTo(oneShot.gain.gain, volumeOf(asset, oneShot.draw) * oneShot.mix, STOP_FADE)
       oneShot.chain.update(placed(asset, oneShot.draw))
       fadeShot(oneShot)
     }
@@ -469,20 +508,23 @@ class AssetPlayerClass {
 
   private async launchLoop(
     asset: Asset,
-    { replaces, onDone, from }: Pick<Loop, 'replaces' | 'onDone'> & { from?: number }
+    { replaces, onDone, from, gain = replaces?.gain ?? 1, seconds }: Pick<Loop, 'replaces' | 'onDone'> & { from?: number; gain?: number; seconds?: number }
   ): Promise<boolean> {
     // The same sound in a long fade would be heard under this one
     this.hurryRetiring(asset.id)
     const ctx = AudioEngine.ctx
     const volume = ctx.createGain()
     const fade = ctx.createGain()
+    const mix = ctx.createGain()
     volume.gain.value = asset.volume
     fade.gain.value = 0
+    mix.gain.value = gain
     const chain = new AssetChain(volume, fade, asset)
-    fade.connect(busFor(asset.type))
+    fade.connect(mix)
+    mix.connect(busFor(asset.type))
 
     const loop: Loop = {
-      asset, abort: new AbortController(), volume, chain, fade, voice: null, speed: speedOf(asset), read: null,
+      asset, abort: new AbortController(), volume, chain, fade, mix, gain, voice: null, speed: speedOf(asset), read: null,
       startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
     }
     // Replacing a loop keeps its place in the map.
@@ -524,7 +566,7 @@ class AssetPlayerClass {
 
     if (this.loops.get(asset.id) !== loop) return false
     this.scheduleFades(loop)
-    rampTo(loop.fade.gain, 1, loop.fadeIn > 0 ? STOP_FADE : FADE_IN)
+    rampTo(loop.fade.gain, 1, seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN))
     if (loop.replaces) {
       this.retireLoop(loop.replaces)
       loop.replaces = undefined
@@ -533,7 +575,7 @@ class AssetPlayerClass {
       // Map order is start order: a music started after this one must win.
       for (const other of [...this.loops.values()]) {
         if (other === loop) break
-        if (other.asset.type === 'music') this.stopLoop(other.asset.id)
+        if (other.asset.type === 'music') this.stopLoop(other.asset.id, seconds)
       }
     }
     return true
@@ -580,6 +622,7 @@ class AssetPlayerClass {
     const disconnect = () => {
       loop.chain.disconnect()
       loop.fade.disconnect()
+      loop.mix.disconnect()
     }
     if (loop.voice) loop.voice.close(disconnect)
     else disconnect()

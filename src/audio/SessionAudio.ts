@@ -1,4 +1,5 @@
 import { BoutSounds } from './BoutSounds'
+import { ContinuousScenePlayer } from './ContinuousScenePlayer'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
 import { SanityDistortion } from './SanityDistortion'
@@ -65,6 +66,7 @@ class SessionAudioClass {
     ShockSounds.wait(state.undecided ?? new Set(), isUndo)
 
     BoutSounds.hold(state.isVacuum)
+    ContinuousScenePlayer.hold(state.isVacuum)
     for (const id of this.last.bouts.keys()) {
       if (!state.bouts.has(id)) BoutSounds.end(id, { isCut: isUndo })
     }
@@ -84,6 +86,7 @@ class SessionAudioClass {
     BoutSounds.suspend()
     ShockSounds.suspend()
     VoiceModulator.stop()
+    ContinuousScenePlayer.leave()
   }
 }
 
