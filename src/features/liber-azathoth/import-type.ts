@@ -1,6 +1,6 @@
 import { t } from '../../shared/i18n'
 import type { AssetType } from '../../shared/types/investigation.types'
-import { isEffect, typeLabel } from './sounds'
+import { isEffect, typeLabel } from '../../shared/sounds'
 
 /** 'auto' lets the app tell what each file is. */
 export type ImportType = AssetType | 'auto'

@@ -2,7 +2,7 @@ import { assetUrl } from '../../shared/local-audio'
 import { MAX_TAGS, hasTag, normalizeTags, tagKey } from '../../shared/tags'
 import type { Asset } from '../../shared/types/investigation.types'
 import type { AssetMeasures } from '../../shared/asset-metadata'
-import { isEffect } from './sounds'
+import { isEffect } from '../../shared/sounds'
 
 /** What a long action on many sounds tells, and how it is stopped. */
 export interface Run {

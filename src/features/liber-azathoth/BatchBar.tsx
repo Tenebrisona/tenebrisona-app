@@ -13,7 +13,7 @@ import BatchEditModal from './BatchEditModal'
 import BatchRemoveModal from './BatchRemoveModal'
 import { useAnalysisStore } from './analysis.store'
 import { levelAssets, splitByEffectLength } from './batch'
-import { isEffect, listNames } from './sounds'
+import { isEffect, listNames } from '../../shared/sounds'
 import './batch.css'
 
 type BatchBarProps = {

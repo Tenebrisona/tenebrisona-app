@@ -3,7 +3,7 @@ import type { Asset } from '../../shared/types/investigation.types'
 import Notice from './Notice'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { ASSET_TYPES, listNames, typeLabel } from './sounds'
+import { ASSET_TYPES, listNames, typeLabel } from '../../shared/sounds'
 import type { ImportReport } from './import.store'
 
 const FORMATS = Object.keys(AUDIO_MIME_TYPES).map((extension) => extension.slice(1).toUpperCase()).join(', ')

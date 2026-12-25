@@ -2,7 +2,7 @@ import type { RelinkFolderResult, UnresolvedReason } from '../../shared/types/ip
 import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { countSounds, listNames } from './sounds'
+import { countSounds, listNames } from '../../shared/sounds'
 
 /** More than this, and the list is no longer read: the rows of the library have the same button. */
 const SHOWN = 50
