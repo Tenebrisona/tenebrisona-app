@@ -1,13 +1,5 @@
 /** Smallest fraction of the full size. Below it the arms lose their shape. */
 export const MIN_QUALITY = 0.35
-
-/** WebGL without a video card. A full frame takes seconds there, and the page waits for it. */
-export const SOFTWARE_GPU = /swiftshader|llvmpipe|basic render/i
-
-export function gpuNameOf(gl: WebGLRenderingContext | WebGL2RenderingContext): string {
-  const info = gl.getExtension('WEBGL_debug_renderer_info')
-  return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
-}
 const TARGET_MS = 1000 / 60
 /** Median frame time, in milliseconds, above which the picture is drawn smaller. */
 const SLOW_FRAME_MS = 22

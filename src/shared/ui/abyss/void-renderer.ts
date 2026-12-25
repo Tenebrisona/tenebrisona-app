@@ -1,5 +1,5 @@
 import { Mesh, Program, Renderer, Texture, Triangle } from 'ogl'
-import { MIN_QUALITY, SOFTWARE_GPU, gpuNameOf } from './draw-quality'
+import { MIN_QUALITY } from './draw-quality'
 import { NOISE_SIZE, createNoiseTile } from './noise-tile'
 import { ECLIPSE, RIPPLE_COUNT } from './scene'
 import type { Rgb, SceneFrame } from './scene'
@@ -13,6 +13,8 @@ export interface BackgroundRenderer {
 
 /** The clouds are soft, so a large window is drawn smaller and enlarged. The stars have their own canvas. */
 const MAX_PIXELS = 1600 * 900
+/** WebGL without a video card. A full frame takes seconds there, and the page waits for it. */
+const SOFTWARE_GPU = /swiftshader|llvmpipe|basic render/i
 
 const vertexShader = `
 attribute vec2 uv;
@@ -290,7 +292,8 @@ export function createVoidRenderer(watchFrames: (now: number, sceneTime: number)
   const renderer = new Renderer({ depth: false })
   const { gl } = renderer
   const canvas = gl.canvas as HTMLCanvasElement
-  const gpuName = gpuNameOf(gl)
+  const info = gl.getExtension('WEBGL_debug_renderer_info')
+  const gpuName = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER))
 
   const noise = new Texture(gl, {
     image: createNoiseTile(),

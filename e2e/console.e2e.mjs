@@ -154,57 +154,40 @@ test('"Sair" and the title are kept through the change, and the panel leaves wit
   await isInMenu(true)
 })
 
-test('the tentacle holds the seals without covering an icon, lights up at the one that is pointed, and is the same after the way back', async () => {
-  await app.evaluate(() => { window.tentacle = document.querySelector('.console-tentacle canvas') })
-  /** What is drawn at some points of each seal, in radii from its center: [red, green, blue, alpha], from 0 to 255. */
-  const look = (points) => app.evaluate(async (points) => {
-    const canvas = document.querySelector('.console-tentacle canvas')
-    const copy = Object.assign(document.createElement('canvas'), { width: canvas.width, height: canvas.height }).getContext('2d')
-    const isBlank = () => !copy.getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean)
-    // A WebGL drawing can only be read in the frame in which it was made
-    for (let tries = 0; tries < 300 && isBlank(); tries++) {
-      await new Promise(requestAnimationFrame)
-      copy.drawImage(canvas, 0, 0)
+test('the constellation joins the seals, lights up at the one that is pointed, and nothing of it is left on the way back', async () => {
+  const sky = () => app.evaluate(async () => {
+    const node = document.querySelector('.console-constellation')
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    // The stars never stop twinkling
+    await Promise.allSettled(node.getAnimations({ subtree: true }).filter((animation) => animation instanceof CSSTransition).map(({ finished }) => finished))
+    const middle = (element) => { const { x, y, width, height } = element.getBoundingClientRect(); return { x: x + width / 2, y: y + height / 2 } }
+    return {
+      lights: [...node.querySelectorAll('.constellation-light')].map((light) => Number(getComputedStyle(light).opacity)),
+      stars: [...node.querySelectorAll('.constellation-star')].map((star) => Number(getComputedStyle(star, '::after').opacity)),
+      // Each light has a line on each side, and both end in the center of the seal
+      misses: [...node.querySelectorAll('.constellation-light')].flatMap((light, i) => {
+        const seal = middle(document.querySelectorAll('.console-body')[i])
+        return [...light.children].map((path) => {
+          const end = path.getPointAtLength(path.getTotalLength()).matrixTransform(path.getScreenCTM())
+          return Math.hypot(end.x - seal.x, end.y - seal.y)
+        })
+      })
     }
-    const box = canvas.getBoundingClientRect()
-    const scale = canvas.width / box.width
-    return [...document.querySelectorAll('.console-body')].map((seal) => {
-      const { width } = seal.getBoundingClientRect()
-      // The seal moves with the arm inside of its place
-      const moved = seal.querySelector('.seal').getBoundingClientRect()
-      const [x, y] = [moved.x + (moved.width - width) / 2, moved.y + (moved.height - width) / 2]
-      return points.map(([right, down]) => [...copy.getImageData((x + width / 2 * (1 + right) - box.x) * scale, (y + width / 2 * (1 + down) - box.y) * scale, 1, 1).data])
-    })
-  }, points)
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 900))
-  const ICON = [[0, 0], [-0.4, 0], [0.4, 0], [0, -0.4], [0, 0.45]]
-  const alphas = (seals) => seals.map((points) => points.map((color) => color[3]))
-
+  })
+  const { x, y } = await app.evaluate(() => { const { x, y, width } = document.getElementById('console-library').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } })
   await moveTo(CENTER)
-  // It takes its time to come in, more so without a video card
-  await waitFor(async () => (await look([[0, -1.1]]))[3][0][3] > 200, 'the arm to reach the last seal', 60_000)
-  await settle()
-  const [first, second, third, last] = alphas(await look([...ICON, [0, 1], [0, -0.9], [0, -1.12]]))
-  for (const seal of [first, second, third, last]) assert.deepEqual(seal.slice(0, ICON.length), [0, 0, 0, 0, 0])
-  // In front of two of them, and behind the others
-  for (const seal of [first, third]) assert.ok(seal[5] > 200, JSON.stringify(seal))
-  for (const seal of [second, last]) assert.ok(seal[6] === 0 && seal[7] > 120, JSON.stringify(seal))
-
-  const light = async () => (await look([[-0.1, 0.92], [0, 0.95], [0.1, 0.98], [0, 1.02]]))[0].flatMap((color) => color.slice(0, 3)).reduce((sum, value) => sum + value) / 12
-  const calm = await light()
-  await moveTo(await app.evaluate(() => { const { x, y, width } = document.getElementById('console-investigations').getBoundingClientRect(); return { x: x + width / 2, y: y + 60 } }))
-  await settle()
-  const lit = await light()
-  assert.ok(lit > calm * 1.3, `from ${calm} to ${lit}`)
-
+  const calm = await sky()
+  assert.deepEqual([calm.lights, calm.stars], [[0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0]])
+  assert.equal(calm.misses.length, 8)
+  assert.ok(Math.max(...calm.misses) < 1.5, JSON.stringify(calm.misses))
+  await moveTo({ x, y })
+  const lit = await sky()
+  assert.deepEqual([lit.lights, lit.stars], [[0, 1, 0, 0], [0, 0, 1, 1, 0, 0, 0]])
   await clickOn('#console-library')
   await isInMenu(false)
-  assert.equal(await app.evaluate(() => getComputedStyle(document.querySelector('.console-tentacle')).visibility), 'hidden')
   await clickOn('.back-to-menu')
   await isInMenu(true)
-  await settle()
-  assert.equal(await app.evaluate(() => document.querySelector('.console-tentacle canvas') === window.tentacle), true)
-  assert.ok(alphas(await look([[0, 1]]))[0][0] > 200)
+  assert.deepEqual(await sky(), calm)
 })
 
 test('a change in the middle of the way goes on from where it is', async () => {
