@@ -2,6 +2,7 @@ import { memo } from 'react'
 import {
   PiCheckBold, PiNoteFill, PiPencilSimpleFill, PiPlayFill, PiSlidersHorizontalFill, PiStarBold, PiStarFill, PiStopFill, PiTrashFill
 } from 'react-icons/pi'
+import { AssetPreview } from '../../audio/AssetPreview'
 import type { KeyRelation } from '../../shared/harmony'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -9,6 +10,7 @@ import { hasTag } from '../../shared/tags'
 import { isTrimmed } from '../../shared/trim'
 import type { Asset } from '../../shared/types/investigation.types'
 import MissingBadge from '../../shared/ui/missing-badge/missing-badge'
+import PlaybackRing from '../../shared/ui/playback-ring/PlaybackRing'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import HarmonyCells from './HarmonyCells'
 import SoundCover from './SoundCover'
@@ -99,6 +101,7 @@ export default memo(function SoundRow(props: SoundRowProps) {
       >
         <SoundCover asset={asset} />
         {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
+        {isPlaying && <PlaybackRing id={asset.id} read={AssetPreview.getProgress} />}
       </button>
       <div className="library-title">
         <span>{title}</span>

@@ -54,6 +54,8 @@ export interface SourceOptions {
 /** Position in seconds of the original file. */
 export interface ReadPosition {
   (): number
+  /** What it plays of the file, also when the library does not know how long that is. The end may be infinite. */
+  range: () => LoopRange
   /** Changes the speed while it plays. A stream cannot: it has to start again from where it is. */
   setSpeed?: (speed: number, seconds?: number) => void
 }
@@ -156,10 +158,11 @@ export async function openMedia(id: number, signal: AbortSignal): Promise<HTMLAu
 export function playClip(
   asset: Asset,
   clip: AudioBuffer,
-  { start: clipStart, repeat }: LoopRange,
+  range: LoopRange,
   destination: AudioNode,
   options: SourceOptions
 ): ReadPosition {
+  const { start: clipStart, repeat } = range
   const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt, startAt } = options
   const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
@@ -189,6 +192,7 @@ export function playClip(
     return clipStart + (loops ? loopStart + ((position - loopStart) % (clip.duration - loopStart)) : clip.duration)
   }
   return Object.assign(read, {
+    range: () => range,
     setSpeed: (next: number, seconds?: number) => {
       clock.change(source.playbackRate, next, seconds)
       tellEnd()

@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/live-submix-buses`, com o Submix e o Modo Diálogo, a partir da `main` (`873cfbc`). Commits: `git log origin/main..`.
+**Branch:** `feat/syrinscape-radial-progress`, com o anel de andamento nos botões de som, a partir da `main` (`1b6c100`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -211,6 +211,13 @@
 - [x] Volumes salvos (`music_volume`, `ambience_volume`, `sfx_volume`), sem migração
 - [x] Modo Diálogo em um clique ou pela tecla `L`, no Preparo e no Ao Vivo: só a música cai 15 dB
 - [x] Medido na saída do app durante uma Cena Contínua: cada canal some sem mexer nos outros (margem de 1 dB), e os volumes voltam ao reabrir (`e2e/submix.e2e.mjs`). Nada se move em 800x600, 1024x768, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+
+## Fase 23 (anel de andamento)
+
+- [x] `AssetPlayer.getProgress(id)` e `AssetPreview.getProgress(id)`: de 0 a 1, lidos a cada quadro, sem avisar ninguém. Cada fonte de áudio diz o trecho que toca (`ReadPosition.range`), também quando a biblioteca não sabe a duração do arquivo
+- [x] `PlaybackRing` em efeitos, falas, loops, playlists e na prévia da linha do Liber. Um só `requestAnimationFrame` move todos, sem renderizar o React, e para quando não há anel à vista
+- [x] Nada muda de lugar nem de tamanho em 800x600, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+- Limite conhecido: numa playlist de uma vez só com transição, o anel da última faixa se completa no ponto em que a próxima entraria, e a música ainda toca o tempo da transição
 
 ## Decisões
 
