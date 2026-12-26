@@ -124,6 +124,7 @@ test('the module for Foundry is written to the chosen folder, without the token'
   const folder = join(dir, 'tenebrisona-vtt')
   const manifest = JSON.parse(readFileSync(join(folder, 'module.json'), 'utf8'))
   assert.equal(manifest.id, 'tenebrisona-vtt')
+  assert.ok(existsSync(join(folder, manifest.styles[0])))
   for (const path of manifest.esmodules) {
     assert.ok(existsSync(join(folder, path)), path)
     assert.ok(!readFileSync(join(folder, path), 'utf8').includes(readToken()))
@@ -173,7 +174,7 @@ test('a loss from the tabletop is a click of the Keeper: shock, INT, timeline an
 test('the script of the Foundry module pushes a roll and moves the Mythos Meter', async () => {
   const seen = []
   let state
-  const foundry = createConnection({ port, token: readToken(), client: 'Foundry VTT 13', onState: (next) => { state = next }, onStatus: (status) => seen.push(status) })
+  const foundry = createConnection({ port, token: readToken(), client: 'Foundry VTT 13', moduleVersion: '1.0.0', onState: (next) => { state = next }, onStatus: (status) => seen.push(status) })
   closers.push(() => foundry.close())
   await waitFor(async () => state && foundry.isConnected, 'the module to connect')
   await foundry.send({ type: 'roll.push_start' })
@@ -187,6 +188,7 @@ test('the script of the Foundry module pushes a roll and moves the Mythos Meter'
   await waitFor(async () => (await session()).level === 1, 'the level to come back')
   assert.ok((await events()).includes('push_roll_fail'))
   assert.deepEqual(seen, ['connected'])
+  assert.equal((await app.evaluate(() => window.api.getVttStatus())).hasOutdatedModule, true)
   foundry.close()
 })
 
