@@ -558,6 +558,18 @@ async function captureLibrary() {
       await shot('library', state)
     })
   }
+  await step('library motion', async () => {
+    await openLibrary()
+    await app.click(`Editar ${SOUNDS[11][0]}`)
+    await app.waitForText('Usar o áudio inteiro')
+    await find('Movimento 3D (Binaural HRTF)', true)
+    await app.evaluate(() => {
+      const select = [...document.querySelectorAll('select')].find(({ options }) => [...options].some(({ value }) => value === 'stalk_nape'))
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'stalk_nape')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await shot('library', 'editor-motion', { enter: () => find('Velocidade do Movimento') })
+  })
   await step('library remove', async () => {
     await openLibrary()
     await app.click(`Remover ${SOUNDS[1][0]}`)
@@ -619,6 +631,7 @@ async function captureLibrary() {
     }, [soundIds[8], soundIds[11]])
     await app.click('Ajustes de Fobia')
     await shot('library', 'psychological-bout', { enter: () => find('Adicionar sting a Fobia') })
+    await shot('library', 'psychological-path', { enter: () => find('Trajetória 3D dos golpes') })
     await shot('library', 'psychological-mix', { enter: () => find('No máximo') })
     await app.click('Restaurar padrão de Fobia')
     await app.waitForText('Restaurar Fobia?')
@@ -792,6 +805,7 @@ async function capturePrep() {
     await app.click(`Editar ${CONTINUOUS[0]}`)
     await app.waitForText('Camadas de ambiente')
     await shot('prep', 'modal-scene-continuous')
+    await shot('prep', 'modal-scene-stings', { enter: () => find('Espalhar stings') })
   })
   await step('prep layered scene', async () => {
     await openSession(MASKS, 'Cenas')
