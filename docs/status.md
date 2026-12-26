@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/discord-direct-voice-stream`, com a transmissão direta no Discord, a partir da `main` (`b1311e0`). Commits: `git log origin/main..`.
+**Branch:** `main`, com o anel de andamento (#39) e a transmissão direta no Discord (#38).
 
 ## Fase 1 (defeitos críticos)
 
@@ -212,7 +212,14 @@
 - [x] Modo Diálogo em um clique ou pela tecla `L`, no Preparo e no Ao Vivo: só a música cai 15 dB
 - [x] Medido na saída do app durante uma Cena Contínua: cada canal some sem mexer nos outros (margem de 1 dB), e os volumes voltam ao reabrir (`e2e/submix.e2e.mjs`). Nada se move em 800x600, 1024x768, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
 
-## Fase 23 (transmissão direta no Discord)
+## Fase 23 (anel de andamento)
+
+- [x] `AssetPlayer.getProgress(id)` e `AssetPreview.getProgress(id)`: de 0 a 1, lidos a cada quadro, sem avisar ninguém. Cada fonte de áudio diz o trecho que toca (`ReadPosition.range`), também quando a biblioteca não sabe a duração do arquivo
+- [x] `PlaybackRing` em efeitos, falas, loops, playlists e na prévia da linha do Liber. Um só `requestAnimationFrame` move todos, sem renderizar o React, e para quando não há anel à vista
+- [x] Nada muda de lugar nem de tamanho em 800x600, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+- Limite conhecido: numa playlist de uma vez só com transição, o anel da última faixa se completa no ponto em que a próxima entraria, e a música ainda toca o tempo da transição
+
+## Fase 24 (transmissão direta no Discord)
 
 - [x] Um bot do Guardião entra no canal de voz e toca a soma do app em estéreo, Opus de 48 kHz e 128 kbps, sem cabo virtual. Nada é compilado na instalação ([ADR 0006](adr/0006-discord-voice-bot.md))
 - [x] Token cifrado pelo sistema, que nunca volta à tela. Bot com duas permissões (Conectar e Falar) e nenhuma intent privilegiada

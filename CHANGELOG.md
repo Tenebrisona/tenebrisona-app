@@ -20,6 +20,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Submix: volumes separados para a música, o ambiente e os efeitos da sessão, com silenciar um a um. O Modo Diálogo, na tecla L, baixa só a música enquanto os investigadores conversam.
 - Sons que se movem em volta da cabeça, para quem ouve com fones: atravessam pelas costas, rondam, chegam pela nuca, fogem para o escuro ou passam pelo teto. Vale para efeitos, falas, ambientes, surtos e stings das cenas, também no celular dos jogadores. Na perseguição, quem persegue vem por trás.
 - Capas dos sons no fundo dos botões de efeitos, loops, playlists e cenas, no Preparo e no Ao Vivo.
+- Um anel de luz na borda dos botões mostra quanto falta para o efeito ou a faixa acabar, e em que ponto do ciclo está cada loop.
 
 ### Liber Azathoth
 - Biblioteca de sons com corte, volume, marcadores, BPM e tom; os arquivos originais nunca mudam.

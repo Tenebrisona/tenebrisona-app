@@ -8,6 +8,7 @@ import { FileScan } from './peaks/FileScan'
 import { playScan } from './peaks/play-scan'
 import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
+import { progressOf } from './playback-progress'
 import { rampTo } from './ramp'
 import { earsReady } from './spatial-dsp'
 import type { Asset } from '../shared/types/investigation.types'
@@ -240,6 +241,13 @@ class AssetPreviewClass {
   position(): number | null {
     const { playback } = this
     return (playback?.read ?? playback?.replaces?.read)?.() ?? null
+  }
+
+  /** How far the preview of this sound is, as `AssetPlayer.getProgress`. */
+  getProgress = (id: number): number | null => {
+    const { playback } = this
+    if (playback?.asset.id !== id) return null
+    return progressOf(playback.read ? playback : playback.replaces ?? playback)
   }
 
   close(): void {
