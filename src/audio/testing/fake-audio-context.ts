@@ -240,7 +240,9 @@ export class FakeAnalyser extends FakeNode {
   heard = 0
 
   getFloatTimeDomainData(samples: Float32Array): void {
-    samples.fill(this.heard)
+    // The ears have their measures from the start
+    const hasEars = this.context.nodes.some((node) => node instanceof FakeEars && node.outputs.has(this))
+    samples.fill(hasEars ? 1 : this.heard)
   }
 }
 

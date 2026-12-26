@@ -44,20 +44,36 @@ export function createEars(ctx: BaseAudioContext, distance: Partial<PannerOption
   }
 }
 
+/** The measures take about 0.2 s to be read. Before the first gesture the context is stopped, and nothing would ever be heard. */
+const LONGEST_WAIT_MS = 1000
+const LOOK_AGAIN_MS = 10
+
 let loading: Promise<void> | null = null
 
 /**
  * The browser reads its measures of the ears once, with the first panner that needs them, and that panner is silent
  * until then. Await it before a sound that cannot lose its attack. Without any sound that moves, nobody calls it.
+ *
+ * It listens to a silent corner of the only context. A context of its own, without a clock, would tell the exact moment,
+ * but Chromium freezes when a page is closed or loaded again in the middle of that.
  */
 export function earsReady(): Promise<void> {
   loading ??= (async () => {
-    // The context holds on to the measures from here on
-    createEars(AudioEngine.ctx)
-    // Only a context without a clock tells when they are there
-    const offline = new OfflineAudioContext(2, 128, AudioEngine.ctx.sampleRate)
-    createEars(offline).node.connect(offline.destination)
-    await offline.startRendering()
+    const { ctx } = AudioEngine
+    const source = new ConstantSourceNode(ctx)
+    const ears = createEars(ctx).node
+    const meter = new AnalyserNode(ctx, { fftSize: 32 })
+    source.connect(ears).connect(meter)
+    source.start()
+    const samples = new Float32Array(32)
+    const deadline = performance.now() + LONGEST_WAIT_MS
+    for (;;) {
+      meter.getFloatTimeDomainData(samples)
+      if (samples.some((sample) => sample !== 0) || performance.now() > deadline) break
+      await new Promise((resolve) => setTimeout(resolve, LOOK_AGAIN_MS))
+    }
+    source.stop()
+    for (const node of [source, ears, meter]) node.disconnect()
   })().catch(() => {})
   return loading
 }
