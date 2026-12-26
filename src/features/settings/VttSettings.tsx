@@ -16,7 +16,7 @@ type Note = { kind: 'success' | 'error'; text: () => string }
 /** The bridge with the virtual tabletop. The token is never shown: it only goes to the clipboard. */
 export default function VttSettings() {
   useLocale()
-  const { status, autoCombatMythos, configure, rotateToken } = useVttStore()
+  const { status, autoCombatMythos, autoChase, configure, rotateToken } = useVttStore()
   /** What is being typed, or null while the field shows the port in use. */
   const [draft, setDraft] = useState<string | null>(null)
   const [isPortInvalid, setIsPortInvalid] = useState(false)
@@ -71,6 +71,11 @@ export default function VttSettings() {
         onChange={(enabled) => attempt(configure({ enabled }), 'vtt.notSaved')}
       />
       <Indicator status={status} />
+      {status.hasOutdatedModule && (
+        <p className="message settings-vtt-outdated" role="status">
+          <PiWarningFill aria-hidden="true" /> {t('vtt.outdated')}
+        </p>
+      )}
       <form className="field settings-port" onSubmit={submit} noValidate>
         <label htmlFor="settings-vtt-port">{t('vtt.port')}</label>
         <input
@@ -95,6 +100,13 @@ export default function VttSettings() {
         description={t('vtt.combatHint')}
         checked={autoCombatMythos}
         onChange={(autoCombatMythos) => attempt(configure({ autoCombatMythos }), 'vtt.notSaved')}
+      />
+      <Check
+        id="settings-vtt-chase"
+        label={t('vtt.chase')}
+        description={t('vtt.chaseHint')}
+        checked={autoChase}
+        onChange={(autoChase) => attempt(configure({ autoChase }), 'vtt.notSaved')}
       />
       <div className="settings-buttons">
         <button type="button" onClick={() => attempt(window.api.copyVttToken(), 'vtt.copyFailed', () => t('vtt.copied'))}>

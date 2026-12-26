@@ -9,8 +9,9 @@ const MAX_PARTY = 50
 const MAX_POINTS = 99
 const EVENT_TYPES = [
   'party.sync', 'investigator.upsert', 'sanity.loss', 'sanity.gain', 'sanity.int_check', 'sanity.bout', 'sanity.bout_end',
+  'sanity.mythos', 'sanity.temporary_end', 'sanity.indefinite_end', 'sanity.day_end', 'investigator.status',
   'roll.push_start', 'roll.push_end', 'mythos.level', 'mythos.vacuum', 'combat.start', 'combat.end',
-  'chase.start', 'chase.distance', 'chase.obstacle', 'chase.end', 'scene.play', 'audio.stop_all'
+  'chase.start', 'chase.distance', 'chase.obstacle', 'chase.end', 'scene.play', 'audio.stop_all', 'session.pause'
 ] as const satisfies readonly VttIncomingEvent['type'][]
 
 const isAbsent = (value: unknown): value is undefined | null => value === undefined || value === null
@@ -24,11 +25,12 @@ function asMember(value: unknown): Required<VttTarget> {
 }
 
 function asPartyMember(value: unknown): VttPartyMember {
-  const { sanity, mythos, playerName } = asRecord(value, 'member')
+  const { sanity, mythos, isDead, playerName } = asRecord(value, 'member')
   return {
     ...asMember(value),
     ...(!isAbsent(sanity) && { sanity: asInteger(sanity, 'sanity', 0, MAX_POINTS) }),
     ...(!isAbsent(mythos) && { mythos: asInteger(mythos, 'mythos', 0, MAX_POINTS) }),
+    ...(!isAbsent(isDead) && { isDead: asBoolean(isDead, 'isDead') }),
     ...(!isAbsent(playerName) && { playerName: asText(playerName, 'playerName', TITLE_MAX_LENGTH) })
   }
 }
@@ -52,6 +54,8 @@ function asMove({ delta, distance }: Record<string, unknown>): { delta: -1 | 1 }
   return { delta }
 }
 
+const asSource = ({ auto }: Record<string, unknown>): { auto?: boolean } => (isAbsent(auto) ? {} : { auto: asBoolean(auto, 'auto') })
+
 /** What a tabletop sent, which is not trusted. Returns only the fields of the contract. */
 export function parseVttEvent(value: unknown): VttIncomingEvent {
   const data = asRecord(value, 'event')
@@ -73,6 +77,13 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
         ...(!isAbsent(data.kind) && { kind: asOneOf(data.kind, 'kind', BOUT_KINDS) }),
         ...(!isAbsent(data.rounds) && { rounds: asInteger(data.rounds, 'rounds', 1, 10) })
       }
+    case 'sanity.mythos':
+      return { type, ...asTarget(data), mythos: asInteger(data.mythos, 'mythos', 0, MAX_POINTS) }
+    case 'investigator.status':
+      return { type, ...asTarget(data), isDead: asBoolean(data.isDead, 'isDead') }
+    case 'sanity.temporary_end':
+    case 'sanity.indefinite_end':
+    case 'sanity.day_end':
     case 'sanity.bout_end':
       return { type, ...asTarget(data) }
     case 'roll.push_end':
@@ -86,18 +97,20 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
         type,
         ...(!isAbsent(data.role) && { role: asOneOf(data.role, 'role', CHASE_ROLES) }),
         ...(!isAbsent(data.style) && { style: asOneOf(data.style, 'style', CHASE_STYLES) }),
-        ...(!isAbsent(data.distance) && { distance: asDistance(data.distance) })
+        ...(!isAbsent(data.distance) && { distance: asDistance(data.distance) }),
+        ...asSource(data)
       }
     case 'chase.distance':
-      return { type, ...asMove(data) }
+      return { type, ...asMove(data), ...asSource(data) }
     case 'chase.obstacle':
       return {
         type,
         result: asOneOf(data.result, 'result', ['failed', 'cleared']),
-        ...(!isAbsent(data.movesDistance) && { movesDistance: asBoolean(data.movesDistance, 'movesDistance') })
+        ...(!isAbsent(data.movesDistance) && { movesDistance: asBoolean(data.movesDistance, 'movesDistance') }),
+        ...asSource(data)
       }
     case 'chase.end':
-      return { type, outcome: asOneOf(data.outcome, 'outcome', CHASE_OUTCOMES) }
+      return { type, outcome: asOneOf(data.outcome, 'outcome', CHASE_OUTCOMES), ...asSource(data) }
     case 'scene.play':
       return {
         type,
@@ -105,6 +118,8 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
           ? asInteger(data.nameOrId, 'nameOrId', 1, Number.MAX_SAFE_INTEGER)
           : asText(data.nameOrId, 'nameOrId', TITLE_MAX_LENGTH)
       }
+    case 'session.pause':
+      return { type, paused: asBoolean(data.paused, 'paused') }
     default:
       return { type }
   }

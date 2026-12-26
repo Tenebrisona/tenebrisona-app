@@ -6,10 +6,9 @@ import type { ChaseEvent } from './chase-rules'
 import { useChaseStore } from './chase.store'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
-import { maxSanity } from './sanity-rules'
 import { useScenesStore } from './scenes.store'
 import { useVttStore } from './vtt.store'
-import { findTarget, plainName, toSanityEvent, toSnapshot } from './vtt-rules'
+import { findTarget, followSheet, plainName, toSanityEvents, toSnapshot } from './vtt-rules'
 
 const COMBAT_LEVEL: MythosLevel = 2
 
@@ -27,17 +26,16 @@ export interface VttLinkOptions {
   startChase: (options: Pick<Extract<ChaseEvent, { type: 'chase_started' }>, 'role' | 'style' | 'distance'>) => void
   /** What the buttons that end the chase do. */
   endChase: (outcome: ChaseOutcome) => void
+  /** Whether the chase tracker of the tabletop moves the chase. */
+  followsChase: () => boolean
+  /** What the pause button of Ao Vivo does. */
+  setPaused: (isPaused: boolean) => void
   random?: () => number
 }
 
-/** Who was not imported yet keeps the Sanity of the sheet. */
-function followParty(event: VttIncomingEvent): void {
-  if (event.type !== 'sanity.loss' && event.type !== 'sanity.gain') return
-  const change = event.type === 'sanity.loss' ? -event.points : event.points
+function followParty(event: VttIncomingEvent & VttTarget): void {
   useVttStore.setState(({ party }) => ({
-    party: party.map((member) => (member.externalId === event.externalId && member.sanity !== undefined
-      ? { ...member, sanity: Math.min(maxSanity(0), Math.max(0, member.sanity + change)) }
-      : member))
+    party: party.map((member) => (member.externalId === event.externalId ? followSheet(member, event) : member))
   }))
 }
 
@@ -45,7 +43,7 @@ function followParty(event: VttIncomingEvent): void {
  * Takes the events of the virtual tabletop to the same stores that the buttons use, so
  * that the history of Ctrl+Z, the timeline and the sound see a click of the Keeper.
  */
-export function createVttLink({ playScene, stopAll, followsCombat, startChase, endChase, random }: VttLinkOptions): (event: VttIncomingEvent) => void {
+export function createVttLink({ playScene, stopAll, followsCombat, startChase, endChase, followsChase, setPaused, random }: VttLinkOptions): (event: VttIncomingEvent) => void {
   /** Finds who it is, and remembers the actor for when the name changes. */
   const resolve = (target: VttTarget) => {
     const found = findTarget(useInvestigatorsStore.getState().investigators, target)
@@ -56,12 +54,16 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
   }
 
   return (event) => {
+    if ('auto' in event && event.auto && !followsChase()) return
     const { dispatch, level } = useMythosStore.getState()
     switch (event.type) {
       case 'party.sync':
         useVttStore.setState({ party: event.members })
         for (const member of event.members) {
-          if (resolve(member)) continue
+          const paired = resolve(member)
+          // Never the other way around: the Keeper may have marked a death only in the app
+          if (paired && member.isDead) useInvestigatorsStore.getState().setDead(paired.id, true)
+          if (paired) continue
           // The actor was made again in the tabletop, with another id: the old one is in no member
           const orphans = useInvestigatorsStore.getState().investigators.map((investigator) =>
             event.members.some(({ externalId }) => externalId === investigator.external_id) ? investigator : { ...investigator, external_id: null })
@@ -76,11 +78,20 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
       case 'sanity.gain':
       case 'sanity.int_check':
       case 'sanity.bout':
-      case 'sanity.bout_end': {
+      case 'sanity.bout_end':
+      case 'sanity.mythos':
+      case 'sanity.temporary_end':
+      case 'sanity.indefinite_end':
+      case 'sanity.day_end': {
         followParty(event)
         const investigator = resolve(event)
-        const change = toSanityEvent(event, random)
-        if (investigator && change) useInvestigatorsStore.getState().dispatchSanity(investigator.id, change)
+        if (investigator) useInvestigatorsStore.getState().dispatchSanity(investigator.id, toSanityEvents(event, investigator.mind, random))
+        return
+      }
+      case 'investigator.status': {
+        followParty(event)
+        const investigator = resolve(event)
+        if (investigator) useInvestigatorsStore.getState().setDead(investigator.id, event.isDead)
         return
       }
       case 'roll.push_start':
@@ -92,6 +103,8 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
       case 'mythos.vacuum':
         return dispatch({ type: event.active ? 'vacuum_started' : 'vacuum_ended' })
       case 'combat.start':
+        // A second combat at the same time: the first one already knows the level to give back
+        if (calmLevel !== null && level === COMBAT_LEVEL) return
         calmLevel = null
         // A silence of the Keeper is worth more than an automatic event
         if (!followsCombat() || level >= COMBAT_LEVEL || useMythosStore.getState().isVacuum) return
@@ -125,6 +138,8 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
       }
       case 'audio.stop_all':
         return stopAll()
+      case 'session.pause':
+        return setPaused(event.paused)
     }
   }
 }
@@ -136,7 +151,7 @@ export function publishSession(publish: typeof window.api.publishVttState): () =
   const send = () => {
     isQueued = false
     if (isOver) return
-    const snapshot = toSnapshot(useInvestigatorsStore.getState(), useMythosStore.getState(), useChaseStore.getState())
+    const snapshot = toSnapshot(useInvestigatorsStore.getState(), useMythosStore.getState(), useChaseStore.getState(), useScenesStore.getState().scenes)
     publish(snapshot).catch((error: unknown) => console.error('[VTT]', error))
   }
   // One event may change several stores, and it is a single change for the tabletop
@@ -145,7 +160,7 @@ export function publishSession(publish: typeof window.api.publishVttState): () =
     isQueued = true
     queueMicrotask(send)
   }
-  const unsubscribe = [useInvestigatorsStore.subscribe(queue), useMythosStore.subscribe(queue), useChaseStore.subscribe(queue)]
+  const unsubscribe = [useInvestigatorsStore.subscribe(queue), useMythosStore.subscribe(queue), useChaseStore.subscribe(queue), useScenesStore.subscribe(queue)]
   queue()
   return () => {
     isOver = true

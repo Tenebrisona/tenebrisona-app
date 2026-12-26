@@ -926,7 +926,7 @@ async function captureTabletop() {
         tableSinkId: 'cable', monitorSinkId: 'headset', isMonitorLost: true
       })
       const { useVttStore } = await import('/src/state/vtt.store.ts')
-      useVttStore.setState({ status: { state: 'connected', port: 6768, failure: null, clients: ['Foundry VTT'] } })
+      useVttStore.setState({ status: { state: 'connected', port: 6768, failure: null, clients: ['Foundry VTT 13.350 (CoC7 9.2) · v1.2.0'], hasOutdatedModule: false } })
     })
     await shot('settings', 'devices', { enter: () => toHeading('Dispositivos de áudio') })
     await shot('settings', 'devices-end', { enter: () => find('Microfone do Guardião') })

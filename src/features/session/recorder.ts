@@ -49,7 +49,9 @@ export function groupEvents(before: Group, after: Group): RecordedEvent[] {
       })
     }
     const { phase } = next.mind
-    if (phase.name === 'bout' && previous.mind.phase.name !== 'bout') {
+    const old = previous.mind.phase
+    // The tabletop may put a bout in the place of another
+    if (phase.name === 'bout' && (old.name !== 'bout' || old.bout.kind !== phase.bout.kind || old.bout.rounds !== phase.bout.rounds)) {
       const cause = boutCause(after.losses, next.id)
       // `lossAt` is how the timeline knows that undoing the loss undid the bout too
       events.push({ type: 'madness_triggered', payload: { ...who, ...phase.bout, insanity: phase.insanity.type, ...(cause && { lossAt: cause.at }) } })

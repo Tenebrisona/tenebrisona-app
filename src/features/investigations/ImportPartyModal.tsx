@@ -53,7 +53,7 @@ export default function ImportPartyModal({ strangers, onCreate, onClose }: Impor
         await onCreate({
           character_name: member.characterName,
           player_name: member.playerName ?? t('investigations.importedPlayer'),
-          status: statusOf(mind, false),
+          status: statusOf(mind, member.isDead === true),
           mind,
           external_id: member.externalId
         })

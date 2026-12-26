@@ -6,13 +6,55 @@
       "insecure": "Tenebrisona fora do alcance: o navegador só deixa uma página http chegar a ele em http://localhost:30000. Abra o Foundry por esse endereço, por https ou no app do Foundry.",
       "unauthorized": "O Tenebrisona recusou o token. Copie o token atual nas configurações do app e cole-o nas do módulo."
     },
+    "Scene": {
+      "keep": "Manter atual",
+      "sceneName": { "name": "Tenebrisona: Cena ao ativar mapa", "hint": "O nome de uma Cena da investigação aberta no Tenebrisona." },
+      "mythosLevel": { "name": "Nível do Mythos ao ativar", "hint": "A tensão da mesa quando este mapa é ativado." },
+      "stopsPlaylist": { "name": "Parar a playlist do Foundry ao ativar", "hint": "Para que a trilha deste mapa não toque junto com o Tenebrisona." }
+    },
+    "Cue": {
+      "broken": "O Tenebrisona não conhece esta ação.",
+      "notKeeper": "Este botão não foi escrito por um Guardião, e não faz nada."
+    },
+    "Hud": {
+      "open": "Painel do Tenebrisona",
+      "live": "Sessão aberta no Tenebrisona.",
+      "noSession": "Conectado. Abra uma investigação no Tenebrisona.",
+      "disconnected": "Sem ligação com o Tenebrisona neste navegador.",
+      "failed": "O Tenebrisona não fez o que foi pedido. Confira se ele está aberto e com uma investigação.",
+      "sanity": "Sanidade",
+      "threshold_normal": "som limpo",
+      "threshold_stressed": "som abalado",
+      "threshold_broken": "som quebrado",
+      "threshold_abyss": "no abismo",
+      "mythos": "Mythos",
+      "vacuum": "Vácuo",
+      "chase": "Perseguição",
+      "style": "Onde é a perseguição",
+      "style_foot": "A pé",
+      "style_vehicle": "Veículo",
+      "style_underground": "Subterrâneo",
+      "style_cosmic": "Cósmico",
+      "start": "Começar",
+      "distance": "Distância",
+      "closer": "Diminuir a distância",
+      "farther": "Aumentar a distância",
+      "escaped": "Escaparam",
+      "caught": "Capturados",
+      "aborted": "Encerrar",
+      "scene": "Cena",
+      "play": "Tocar",
+      "stop": "Parar tudo"
+    },
     "Settings": {
       "enabled": { "name": "Ligar ao Tenebrisona", "hint": "Só neste navegador, que precisa estar no mesmo computador do Tenebrisona." },
       "port": { "name": "Porta", "hint": "A mesma das configurações do Tenebrisona." },
       "token": { "name": "Token", "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador." },
-      "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "Quando a Sanidade de um personagem de jogador muda na ficha." },
+      "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "O que muda na ficha de um personagem de jogador, os Mythos de Cthulhu, as condições e a carta de teste de Sanidade, com a rolagem de INT e o surto." },
       "autoCombat": { "name": "Enviar o começo e o fim do combate", "hint": "O Mythos Meter só muda se o Tenebrisona permitir." },
       "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas." },
+      "autoChase": { "name": "Sincronizar rastreador de perseguição do CoC7", "hint": "O começo, a distância, os obstáculos e o fim da perseguição do sistema. O Tenebrisona também precisa permitir." },
+      "autoPause": { "name": "Pausar o Tenebrisona quando o Foundry estiver pausado", "hint": "Só o relógio da sessão para. O som continua." },
       "whisperVolume": { "name": "Volume dos sussurros", "hint": "O que só você ouve: use fones de ouvido." }
     }
   }

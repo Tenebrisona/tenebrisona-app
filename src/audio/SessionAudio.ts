@@ -84,7 +84,9 @@ class SessionAudioClass {
     const started = startedBouts(this.last, state)
     for (const [id, { kind }] of state.bouts) {
       // The dead who come back are still in the same bout
-      if (!this.last.bouts.has(id)) BoutSounds.start(id, kind, { isResumed: !started.has(id) })
+      const before = this.last.bouts.get(id)
+      // The tabletop may put a bout in the place of another
+      if (before?.kind !== kind) BoutSounds.start(id, kind, { isResumed: !before && !started.has(id) })
     }
     this.last = state
   }

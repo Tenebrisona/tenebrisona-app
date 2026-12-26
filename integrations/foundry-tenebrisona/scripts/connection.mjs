@@ -7,7 +7,7 @@ const BLOCKED_WAIT_MS = 61_000
 const ANSWER_MS = 5000
 
 /** `onStatus` receives 'connected', 'disconnected' or 'unauthorized'; the last one does not try again. `onWhisper` receives a sound for one player, or its stop. */
-export function createConnection({ port, token, client, onState, onStatus, onWhisper, WebSocket = globalThis.WebSocket }) {
+export function createConnection({ port, token, client, moduleVersion, onState, onStatus, onWhisper, WebSocket = globalThis.WebSocket }) {
   let socket = null
   let isConnected = false
   let isOver = false
@@ -57,7 +57,7 @@ export function createConnection({ port, token, client, onState, onStatus, onWhi
       onStatus('disconnected')
       return
     }
-    socket.onopen = () => socket.send(JSON.stringify({ type: 'auth', token, client }))
+    socket.onopen = () => socket.send(JSON.stringify({ type: 'auth', token, client, moduleVersion }))
     socket.onmessage = ({ data }) => receive(JSON.parse(data))
     socket.onclose = () => {
       for (const id of [...waiting.keys()]) settle(id, 'not_connected')

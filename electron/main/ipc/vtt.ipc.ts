@@ -1,9 +1,10 @@
 import { app, clipboard, ipcMain } from 'electron'
 import { createVttBridge } from '../../services/vtt-bridge.service.js'
-import { writeVttModule } from '../../services/vtt-module.service.js'
+import { findFoundryModules, vttModuleVersion, writeVttModule } from '../../services/vtt-module.service.js'
 import { readVttToken, rotateVttToken } from '../../services/vtt-token.js'
 import { t } from '../../../src/shared/i18n/index.js'
 import { CHASE_ROLES, CHASE_STYLES } from '../../../src/shared/types/chase.types.js'
+import { SCENE_KINDS, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
 import type { VttBridgeStatus, VttModuleExport, VttStateSnapshot } from '../../../src/shared/types/vtt.types.js'
 import { broadcast } from '../broadcast.js'
 import { findWhisperSound } from './whisper-cue.js'
@@ -16,6 +17,7 @@ const PHASES = ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent'] 
 const THRESHOLDS = ['normal', 'stressed', 'broken', 'abyss'] as const
 const MAX_INVESTIGATORS = 200
 const MAX_ROUND = 99
+const MAX_SCENES = 1000
 
 export function parseVttState(value: unknown): VttStateSnapshot | null {
   if (value === null) return null
@@ -46,7 +48,11 @@ export function parseVttState(value: unknown): VttStateSnapshot | null {
       style: asOneOf(chase.style, 'style', CHASE_STYLES),
       distance: asDistance(chase.distance),
       round: asInteger(chase.round, 'round', 0, MAX_ROUND)
-    }
+    },
+    scenes: asList(data.scenes, 'scenes', MAX_SCENES).map((item) => {
+      const scene = asRecord(item, 'scene')
+      return { id: asId(scene.id), name: asText(scene.name, 'name', TITLE_MAX_LENGTH), kind: asOneOf(scene.kind, 'kind', SCENE_KINDS) }
+    })
   }
 }
 
@@ -58,7 +64,8 @@ const bridge = createVttBridge({
   onStatus: (status) => broadcast('vtt:status', status),
   findSound: findWhisperSound,
   onWhispers: () => whisperListeners.forEach((listener) => listener()),
-  onWhisperLost: (loss) => broadcast('whisper:lost', loss)
+  onWhisperLost: (loss) => broadcast('whisper:lost', loss),
+  moduleVersion: vttModuleVersion
 })
 
 /** The players that listen by the tabletop. */
@@ -74,12 +81,13 @@ function currentStatus(): VttBridgeStatus {
 }
 
 async function configure(value: unknown): Promise<VttBridgeStatus> {
-  const { enabled, port, autoCombatMythos } = asRecord(value, 'change')
+  const { enabled, port, autoCombatMythos, autoChase } = asRecord(value, 'change')
   const before = readSettings()
   saveSettings({
     ...(enabled !== undefined && { vttBridgeEnabled: asBoolean(enabled, 'enabled') }),
     ...(port !== undefined && { vttBridgePort: asPort(port, 'port') }),
-    ...(autoCombatMythos !== undefined && { vttAutoCombatMythos: asBoolean(autoCombatMythos, 'autoCombatMythos') })
+    ...(autoCombatMythos !== undefined && { vttAutoCombatMythos: asBoolean(autoCombatMythos, 'autoCombatMythos') }),
+    ...(autoChase !== undefined && { vttAutoChase: asBoolean(autoChase, 'autoChase') })
   })
   const { vttBridgeEnabled, vttBridgePort } = readSettings()
   // Turning it on again is how the Keeper tries a port that was in use
@@ -110,7 +118,9 @@ export function registerVttHandlers(): void {
   })
   ipcMain.handle('vtt:publishState', (_event, snapshot: unknown) => bridge.publish(parseVttState(snapshot)))
   ipcMain.handle('vtt:exportModule', async (event): Promise<VttModuleExport> => {
-    const parent = await choosePath(event, { title: t('vtt.exportTitle'), properties: ['openDirectory', 'createDirectory'] })
+    const parent = await choosePath(event, {
+      title: t('vtt.exportTitle'), defaultPath: findFoundryModules(), properties: ['openDirectory', 'createDirectory']
+    })
     if (parent === null) return { status: 'canceled' }
     try {
       const folder = writeVttModule(parent)

@@ -60,11 +60,13 @@ export interface AppSettings {
   monitorLiveVoice: boolean
   /** Empty for the default of the system. */
   micDeviceId: string
-  /** The next three change with `configureVtt`, which also opens and closes the socket. */
+  /** The next four change with `configureVtt`, which also opens and closes the socket. */
   vttBridgeEnabled: boolean
   vttBridgePort: number
   /** A combat in the tabletop raises the Mythos Meter. */
   vttAutoCombatMythos: boolean
+  /** The chase tracker of the tabletop moves the chase. */
+  vttAutoChase: boolean
   /** From 0 to 1: how loud the bot is in the call. The general volume is only for the table. */
   discordStreamVolume: number
   /** The bot also sends the live microphone, and not only the recorded voices. */
@@ -109,6 +111,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   vttBridgeEnabled: false,
   vttBridgePort: VTT_DEFAULT_PORT,
   vttAutoCombatMythos: false,
+  vttAutoChase: true,
   discordStreamVolume: 1,
   discordIncludeLiveVoice: false,
   discordMuteLocalTable: false,

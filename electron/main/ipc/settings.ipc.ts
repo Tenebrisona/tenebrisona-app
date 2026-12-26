@@ -80,6 +80,7 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   vttBridgeEnabled: boolean('vtt_bridge_enabled'),
   vttBridgePort: port('vtt_bridge_port', { canBeAny: false }),
   vttAutoCombatMythos: boolean('vtt_auto_combat_mythos'),
+  vttAutoChase: boolean('vtt_auto_chase'),
   discordStreamVolume: number('discord_stream_volume', 0, 1),
   discordIncludeLiveVoice: boolean('discord_include_live_voice'),
   discordMuteLocalTable: boolean('discord_mute_local_table'),
