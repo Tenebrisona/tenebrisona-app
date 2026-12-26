@@ -81,7 +81,7 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
     for (const user of readUsers()) if (cue.users.has(user.id)) deliver(user, { type: 'stop', id })
   }
 
-  async function play({ id, externalId, code, seconds, file }) {
+  async function play({ id, externalId, code, seconds, trajectory, file }) {
     const actor = [...readActors()].find(({ uuid }) => uuid === externalId)
     const users = actor ? listening(actor) : []
     if (users.length === 0) return tell({ type: 'whisper.failed', cueId: id })
@@ -107,7 +107,7 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
     for (const user of users.filter(isWanted)) void give(user)
 
     async function give(user) {
-      deliver(user, { type: 'cue', id, externalId, code, seconds, file: shape })
+      deliver(user, { type: 'cue', id, externalId, code, seconds, trajectory, file: shape })
       for (const [index, data] of pieces.entries()) {
         if (!isWanted(user)) return
         await deliver(user, { type: 'piece', id, index, data })
@@ -212,15 +212,15 @@ export function createWhisperListener({ owns, answer, createPlayer }) {
         entry.pieces[message.index] = message.data
         settle(id, entry)
       } else if (type === 'cue') {
-        const { externalId, code, seconds, file } = message
+        const { externalId, code, seconds, trajectory, file } = message
         if (!player || !owns(externalId)) return answer({ type: 'failed', id })
-        if (!file) return player.play({ id, code, seconds })
+        if (!file) return player.play({ id, code, seconds, trajectory })
         const entry = fileOf(id)
         entry.total = file.pieces
         const data = entry.promise.then(fromPieces)
         data.catch(() => {})
         settle(id, entry)
-        player.play({ id, code, seconds, file: { ...file, data } })
+        player.play({ id, code, seconds, trajectory, file: { ...file, data } })
       }
     }
   }
