@@ -227,6 +227,23 @@ describe('sanity_corrected', () => {
   })
 })
 
+describe('bout_forced', () => {
+  const event = { type: 'bout_forced', kind: 'flee', rounds: 3, hours: 5 } as const
+
+  it('brings the bout and a temporary insanity, without a loss', () => {
+    expect(sanityReducer(createMind(60), event)).toEqual({
+      ...createMind(60), phase: { name: 'bout', insanity: { type: 'temporary', hours: 5 }, bout: { kind: 'flee', rounds: 3 } }
+    })
+  })
+
+  it('is only for who is sane, with dice that exist', () => {
+    const waiting = sanityReducer(createMind(60), { type: 'sanity_lost', amount: 5 })
+    for (const mind of [waiting, createMind(0)]) expect(sanityReducer(mind, event)).toBe(mind)
+    const sane = createMind(60)
+    for (const wrong of [{ rounds: 0 }, { rounds: 11 }, { hours: 0 }, { hours: 1.5 }]) expect(sanityReducer(sane, { ...event, ...wrong })).toBe(sane)
+  })
+})
+
 describe('mythos_changed', () => {
   const change = (state: Mind, mythos: number) => reduce(state, { type: 'mythos_changed', mythos })
 

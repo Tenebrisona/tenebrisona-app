@@ -38,6 +38,8 @@ it('records a bout once, when it starts', () => {
     { type: 'madness_triggered', payload: { investigatorId: 1, name: 'P1', kind: 'paranoia', rounds: 3, insanity: 'indefinite' } }
   ])
   expect(groupEvents(group(bout), group(sanityReducer(bout, { type: 'bout_ended' })))).toEqual([])
+  const other = [{ type: 'bout_ended' }, { type: 'bout_started', kind: 'mania', rounds: 3 }] as const
+  expect(groupEvents(group(bout), group(other.reduce(sanityReducer, bout)))).toMatchObject([{ type: 'madness_triggered', payload: { kind: 'mania' } }])
   expect(groupEvents(group(), group(bout))).toEqual([
     { type: 'threshold_crossed', payload: { from: 'normal', to: 'stressed', groupSanity: 40 } }
   ])

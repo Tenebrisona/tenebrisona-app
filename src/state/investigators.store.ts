@@ -50,7 +50,10 @@ interface InvestigatorsState {
   editInvestigator: (id: number, edit: InvestigatorEdit) => void
   /** Whoever is away leaves Ao Vivo and the Sanity of the group, and comes back as they were. */
   setInSession: (id: number, isPresent: boolean) => void
-  dispatchSanity: (id: number, event: SanityEvent) => void
+  /** Several events are a single change: nobody hears what is in between. */
+  dispatchSanity: (id: number, event: SanityEvent | readonly SanityEvent[]) => void
+  /** The mind stays as it was, for when they come back. */
+  setDead: (id: number, isDead: boolean) => void
   /** Pairs with an actor of the virtual tabletop. Whoever had it before loses it. */
   linkExternal: (id: number, externalId: string) => void
   /** Gives back the newest loss of the group, with the insanity that it caused. */
@@ -125,7 +128,7 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
   const withMind = (investigator: Investigator, mind: Mind, isDead: boolean): Investigator =>
     ({ ...investigator, mind, sanity: mind.sanity, status: statusOf(mind, isDead) })
 
-  const applyEvents = ({ id, mind: before }: Investigator, events: SanityEvent[]) => {
+  const applyEvents = ({ id, mind: before }: Investigator, events: readonly SanityEvent[]) => {
     const at = new Date().toISOString()
     return events.reduce(({ mind, losses }, event) => {
       const after = sanityReducer(mind, event)
@@ -180,8 +183,13 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
     dispatchSanity: (id, event) => {
       const current = get().investigators.find((i) => i.id === id)
       if (!current || current.status === 'dead') return
-      const { mind, losses } = applyEvents(current, [event])
+      const { mind, losses } = applyEvents(current, 'type' in event ? [event] : event)
       if (mind !== current.mind) replace(withMind(current, mind, false), { losses })
+    },
+
+    setDead: (id, isDead) => {
+      const current = get().investigators.find((i) => i.id === id)
+      if (current && (current.status === 'dead') !== isDead) replace(withMind(current, current.mind, isDead), {})
     },
 
     linkExternal: (id, externalId) => {

@@ -138,6 +138,17 @@ describe('bouts', () => {
     expectClean()
   })
 
+  it('start over when the tabletop puts another in the place of the first', () => {
+    session.enter(CALM)
+    session.apply({ ...CALM, bouts: bouts(1) })
+    audio.advance(10)
+    expect(heard('madnessBus')).toBe(0)
+    const [[id, bout]] = bouts(1)
+    session.apply({ ...CALM, bouts: new Map([[id, { ...bout, kind: bout.kind === 'violence' ? 'paranoia' : 'violence' }]]) })
+    audio.advance(1)
+    expect(heard('madnessBus')).toBeGreaterThan(0)
+  })
+
   it('start and end with the bout, and nothing else that changes starts one over', () => {
     session.enter(CALM)
     session.apply({ ...CALM, bouts: bouts(1) })

@@ -101,6 +101,12 @@ export function sanityReducer(mind: Mind, event: SanityEvent): Mind {
       return { ...mind, phase: { name: 'bout', insanity: phase.insanity, bout } }
     }
 
+    case 'bout_forced': {
+      if (phase.name !== 'sane' || !isD10(event.rounds) || !isD10(event.hours)) return mind
+      const bout = { kind: event.kind, rounds: event.rounds }
+      return { ...mind, phase: { name: 'bout', insanity: { type: 'temporary', hours: event.hours }, bout } }
+    }
+
     case 'bout_ended':
       return phase.name === 'bout'
         ? { ...mind, phase: { name: 'latent', insanity: phase.insanity } }
