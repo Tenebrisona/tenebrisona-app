@@ -10,6 +10,8 @@ const keyOf = ({ id, file_path }: Asset) => `${id} ${file_path}`
 
 /** The ones that were already looked at since the app opened, by the file that they had. */
 const seen = new Set<string>()
+/** The ones that go on when a session is over. */
+const imported = new Set<string>()
 let waiting: Asset[] = []
 let current: { asset: Asset; scan: FileScan } | null = null
 
@@ -26,12 +28,23 @@ export function warmSeekIndexes(assets: readonly Asset[]): void {
   if (!current) void readNext()
 }
 
-/** The session is over: what was not read yet waits for the next one. */
+/** The same for a file that has just been imported, wherever the Keeper goes next. */
+export function warmImported(asset: Asset): void {
+  if (needsIndex(asset)) imported.add(keyOf(asset))
+  warmSeekIndexes([asset])
+}
+
+/** The session is over: what was not read yet waits for the next one, except what was imported. */
 export function stopSeekWarmup(): void {
-  for (const asset of [...waiting, ...(current ? [current.asset] : [])]) seen.delete(keyOf(asset))
-  waiting = []
-  current?.scan.close()
-  current = null
+  const isOver = (asset: Asset) => !imported.has(keyOf(asset))
+  for (const asset of waiting.filter(isOver)) seen.delete(keyOf(asset))
+  waiting = waiting.filter((asset) => !isOver(asset))
+  if (current && isOver(current.asset)) {
+    seen.delete(keyOf(current.asset))
+    current.scan.close()
+    current = null
+  }
+  if (!current) void readNext()
 }
 
 async function readNext(): Promise<void> {
@@ -46,6 +59,7 @@ async function readNext(): Promise<void> {
     if (current === mine) console.warn('[warmSeekIndexes]', asset.id, error)
   }
   if (current !== mine) return
+  imported.delete(keyOf(asset))
   mine.scan.close()
   current = null
   void readNext()
