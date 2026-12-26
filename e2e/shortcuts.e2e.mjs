@@ -165,7 +165,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSession()
 
   const { kbd, aria, titles } = await hints()
-  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+E', 'Alt+N', 'Alt+Q', 'Alt+R', 'Alt+V', 'Alt+W', 'F1'])
+  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
   for (const label of ['Alt+1', 'Alt+Q', 'Alt+R', 'Alt+V', 'Alt+N', 'S', 'F', 'F1']) assert.ok(kbd.includes(label), `${label} in ${kbd}`)
   assert.deepEqual(titles, ['Ou S, com R segurado', 'Ou F, com R segurado'])
 
@@ -251,6 +251,10 @@ for (const [width, height] of [[800, 600], [1280, 720]]) {
       await shot(`alt-${width}-${deck ?? 'all'}`)
       assert.deepEqual((await hints()).cut, [])
     }
+    await app.evaluate(() => document.querySelector('[data-station="chase"]').click())
+    await shot(`alt-${width}-chase`)
+    assert.deepEqual((await hints()).cut, [])
+    await app.evaluate(() => document.querySelector('[data-station="tension"]').click())
     await setSize(1280, 720)
   })
 }

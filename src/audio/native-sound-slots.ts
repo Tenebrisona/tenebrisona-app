@@ -3,7 +3,7 @@ import { MAX_NATIVE_VOLUME, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shar
 import type { NativeSoundId, NativeSoundRules } from '../shared/native-sounds'
 import type { AudioBus } from '../shared/types/audio.types'
 
-export const NATIVE_SOUND_MODULES = ['mythos', 'sanity', 'madness', 'psych', 'push'] as const
+export const NATIVE_SOUND_MODULES = ['mythos', 'sanity', 'madness', 'psych', 'push', 'chase'] as const
 export type NativeSoundModule = (typeof NATIVE_SOUND_MODULES)[number]
 
 export interface NativeSoundSlot extends NativeSoundRules {
@@ -42,6 +42,13 @@ const LEVELS: Partial<Record<NativeSoundId, Partial<Pick<NativeSoundSlot, 'peak'
   'push.tension_loop': { peak: 0.56, rms: 0.17 },
   'push.success_chord': { peak: 0.85, rms: 0.26 },
   'push.fail_impact': { peak: 0.85, rms: 0.26 },
+  // The two loops of a chase play together, over the music
+  'chase.pulse_loop': { peak: 0.5, rms: 0.15 },
+  'chase.pursuer_loop': { peak: 0.4, rms: 0.12 },
+  'chase.obstacle_crash': { peak: 0.8, rms: 0.24 },
+  'chase.maneuver_surge': { peak: 0.55, rms: 0.17 },
+  'chase.escape_relief': { peak: 0.6, rms: 0.18 },
+  'chase.caught_impact': { peak: 0.85, rms: 0.28 },
   'mythos.vacuum_hum': { peak: 0.025 },
   'madness.sensory_tinnitus': { peak: 0.1, maxVolume: 1.2 },
   // At 1% by default: with the usual 200%, the control would only have its first step
@@ -75,7 +82,14 @@ const BUSES: Record<NativeSoundId, NativeSoundSlot['bus']> = {
   'psych.loss_tension': 'madnessBus',
   'push.tension_loop': 'madnessBus',
   'push.success_chord': 'madnessBus',
-  'push.fail_impact': 'madnessBus'
+  'push.fail_impact': 'madnessBus',
+  // Out of the ambientBus and the sfxBus, which a stumble and a pushed roll lower
+  'chase.pulse_loop': 'madnessBus',
+  'chase.pursuer_loop': 'madnessBus',
+  'chase.obstacle_crash': 'madnessBus',
+  'chase.maneuver_surge': 'madnessBus',
+  'chase.escape_relief': 'madnessBus',
+  'chase.caught_impact': 'madnessBus'
 }
 
 /** In the order of the screens. */

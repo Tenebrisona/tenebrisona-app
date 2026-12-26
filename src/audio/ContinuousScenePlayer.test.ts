@@ -315,6 +315,42 @@ describe('the levels of the Mythos Meter', () => {
     expect(playing()).toEqual([31])
   })
 
+  it('come back together, at the level of now, after a music that took their place for a while', async () => {
+    await play(reactive())
+    audio.advance(3)
+    expect(player.hasStems()).toBe(true)
+    await assets.startLoop(sounds.get(10)!, { fade: 0.6, sync: false })
+    audio.advance(3)
+    expect(playing()).toEqual([1, 2, 10])
+    expect(player.hasStems()).toBe(false)
+    player.setMythosLevel(3)
+    assets.stopLoop(10, 3)
+    player.resumeStems(3)
+    // Asked twice, they start once
+    player.resumeStems(3)
+    await settle()
+    audio.advance(4)
+    expect(playing()).toEqual([2, 3, 31, 32])
+    expect(music()).toHaveLength(3)
+    expect(new Set(music().map(({ startedAt, offset }) => `${startedAt} ${offset}`)).size).toBe(1)
+    expect(gains()).toEqual([0, about(0.2), about(0.4)])
+    player.stop()
+    audio.advance(3)
+    expect(music()).toEqual([])
+  })
+
+  it('overlap with the playlist that they replace, until they are heard', async () => {
+    await play(scene(2, { music_mode: 'playlist', playlist_id: 5 }))
+    audio.advance(3)
+    await play(reactive())
+    expect(playlists.getState().playback).toBeNull()
+    expect(playing()).toEqual([1, 2, 11, 30])
+    audio.advance(0.5)
+    await settle()
+    audio.advance(3)
+    expect(playing()).toEqual([1, 2, 30])
+  })
+
   it('do not come in after another music was chosen while they loaded', async () => {
     const track = scene(1, { music_mode: 'track', music_asset_id: 10 })
     const layered = reactive({ music_stems: [at(30, 1, 7)], ambience_layers: [] })

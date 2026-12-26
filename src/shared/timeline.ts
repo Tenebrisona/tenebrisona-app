@@ -1,5 +1,7 @@
 import { BOUT_KINDS } from './types/sanity.types.js'
 import type { BoutKind } from './types/sanity.types.js'
+import { CHASE_ROLES, CHASE_STYLES } from './types/chase.types.js'
+import type { ChaseRole, ChaseStyle } from './types/chase.types.js'
 import type { Investigation, SessionEventType, SessionLog } from './types/investigation.types.js'
 import type { SanityThreshold } from './types/audio.types.js'
 import { boutLabel, thresholdLabel } from './game-labels.js'
@@ -34,7 +36,11 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   session_pause: 'session',
   session_resume: 'session',
   sanity_undone: 'sanity',
-  whisper_sent: 'madness'
+  whisper_sent: 'madness',
+  chase_started: 'tension',
+  chase_obstacle: 'tension',
+  chase_escaped: 'tension',
+  chase_caught: 'tension'
 }
 
 const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
@@ -140,6 +146,21 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return typeof payload.title === 'string' && payload.title !== ''
         ? t('timeline.whisperSound', { name, title: payload.title })
         : t('timeline.whisper', { name })
+    case 'chase_started': {
+      const { role, style } = payload
+      return CHASE_ROLES.includes(role as ChaseRole) && CHASE_STYLES.includes(style as ChaseStyle)
+        ? t('timeline.chaseStartedAs', { role: t(`chase.role_${role as ChaseRole}`), style: t(`chase.style_${style as ChaseStyle}`) })
+        : t('timeline.chaseStarted')
+    }
+    case 'chase_obstacle': {
+      const { result, distance } = payload
+      const what = t(result === 'cleared' ? 'timeline.chaseCleared' : 'timeline.chaseFailed')
+      return typeof distance === 'number' ? t('timeline.chaseAt', { what, distance }) : what
+    }
+    case 'chase_escaped':
+      return t(payload.role === 'pursue' ? 'timeline.chasePreyEscaped' : 'timeline.chaseEscaped')
+    case 'chase_caught':
+      return t(payload.role === 'pursue' ? 'timeline.chasePreyCaught' : 'timeline.chaseCaught')
   }
 }
 

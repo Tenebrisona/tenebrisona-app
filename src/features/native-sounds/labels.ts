@@ -5,7 +5,7 @@ import { NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../../shared/native-sounds
 import type { NativeSoundConfig, NativeSoundId, NativeSoundParam } from '../../shared/native-sounds'
 
 /** What Efeitos Nativos shows. The rest is in Efeitos Psicológicos. */
-export const NATIVE_TAB_MODULES = ['mythos', 'push'] as const
+export const NATIVE_TAB_MODULES = ['mythos', 'push', 'chase'] as const
 const isInNativeTab = (id: NativeSoundId) => (NATIVE_TAB_MODULES as readonly string[]).includes(slotOf(id).module)
 export const NATIVE_TAB_SLOTS = NATIVE_SOUND_IDS.filter(isInNativeTab)
 export const PSYCHOLOGICAL_TAB_SLOTS = NATIVE_SOUND_IDS.filter((id) => !isInNativeTab(id))

@@ -267,6 +267,31 @@ test('a tabletop that comes or goes moves nothing in Ao Vivo', async () => {
   }
 })
 
+test('a chase goes from its start to its end, and the tabletop follows it', async () => {
+  const table = await connect(readToken())
+  await waitFor(async () => table.state(), 'the state')
+  const { level } = await session()
+  const chaseIs = (expected, what) => waitFor(async () => {
+    const { chase } = table.state()
+    return Object.entries(expected).every(([key, value]) => chase[key] === value)
+  }, what)
+  const send = async (event) => assert.equal((await table.send(event)).type, 'ack')
+
+  await send({ type: 'chase.start', role: 'flee', style: 'vehicle', distance: 3 })
+  await chaseIs({ isActive: true, role: 'flee', style: 'vehicle', distance: 3, round: 1 }, 'the chase')
+  await send({ type: 'chase.distance', delta: 1 })
+  await chaseIs({ distance: 4 }, 'one step away')
+  await send({ type: 'chase.distance', distance: 2 })
+  await chaseIs({ distance: 2 }, 'the new distance')
+  assert.equal((await table.send({ type: 'chase.distance', delta: 1, distance: 2 })).error, 'invalid_event')
+  await send({ type: 'chase.obstacle', result: 'failed', movesDistance: true })
+  await chaseIs({ distance: 1 }, 'the obstacle')
+  await send({ type: 'chase.end', outcome: 'escaped' })
+  await chaseIs({ isActive: false, round: 0 }, 'the end')
+  assert.equal((await session()).level, level)
+  table.socket.close()
+})
+
 test('turning it off sends the tabletops away and closes the port', async () => {
   const table = await connect(readToken())
   await waitFor(async () => table.state(), 'the state')

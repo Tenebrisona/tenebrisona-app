@@ -1,10 +1,11 @@
 import {
-  playCollapse, playFuneralBell, playGlassShard, playImpact, playLostTune, playReliefChord, playScare, playShiver, playSobbingWind,
-  playTrauma, startDrone, startFootsteps, startGrowl, startHeartbeat, startIndustrialPulse, startLaughter, startResidualHum,
+  playCaughtImpact, playCollapse, playEscapeRelief, playFuneralBell, playGlassShard, playImpact, playLostTune, playManeuverSurge, playObstacleCrash, playReliefChord, playScare, playShiver, playSobbingWind,
+  playTrauma, startChasePulse, startChasePursuer, startDrone, startFootsteps, startGrowl, startHeartbeat, startIndustrialPulse, startLaughter, startResidualHum,
   startRoomTone, startRunning, startSpiral, startSuspense, startTinnitus, startWhispers
 } from './sounds'
-import type { SoundHandle } from './sounds'
+import type { PacedHandle, SoundHandle } from './sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
+import type { ChaseStyle } from '../shared/types/chase.types'
 
 export interface SynthOptions {
   /** A parameter of the slot. */
@@ -13,10 +14,12 @@ export interface SynthOptions {
   seconds: number
   /** Seconds since the sound began, when it starts again with other parameters. */
   elapsed: number
+  /** Left out when the Keeper listens to the slot alone. */
+  chase?: { style: ChaseStyle; pace: number }
   onEnded: () => void
 }
 
-type Synth = (ctx: BaseAudioContext, to: AudioNode, options: SynthOptions) => SoundHandle
+type Synth = (ctx: BaseAudioContext, to: AudioNode, options: SynthOptions) => SoundHandle & Partial<PacedHandle>
 
 /** Several sounds as one. It ends with the last of them. */
 function together(onEnded: () => void, ...starts: ((onEnded: () => void) => SoundHandle)[]): SoundHandle {
@@ -39,6 +42,9 @@ const ENCOUNTER = 0.75
 const BLOW = 0.6
 /** A little drive gives the strokes a body that small speakers play too, and the panting is heard from the first breath. */
 const SUSPENSE = { drive: 0.2, level: 0.82, breath: true, breathLevel: 2 }
+
+/** A slot of a chase, heard alone. */
+const HALFWAY = { style: 'foot', pace: 0.5 } as const
 
 /** What each slot plays without a file nor a recording. */
 export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
@@ -105,5 +111,12 @@ export const NATIVE_SYNTHS: Record<SoundSlotId, Synth> = {
   'push.fail_impact': (ctx, to, { onEnded }) => together(onEnded,
     (onEnded) => playImpact(ctx, to, { onEnded, level: BLOW }),
     (onEnded) => playFuneralBell(ctx, to, { onEnded, level: BLOW })
-  )
+  ),
+  'chase.pulse_loop': (ctx, to, { param, chase = HALFWAY }) =>
+    startChasePulse(ctx, to, { ...chase, farBpm: param('far_bpm'), nearBpm: param('near_bpm') }),
+  'chase.pursuer_loop': (ctx, to, { chase = HALFWAY }) => startChasePursuer(ctx, to, chase),
+  'chase.obstacle_crash': (ctx, to, { chase = HALFWAY, onEnded }) => playObstacleCrash(ctx, to, { style: chase.style, onEnded }),
+  'chase.maneuver_surge': (ctx, to, { chase = HALFWAY, onEnded }) => playManeuverSurge(ctx, to, { style: chase.style, onEnded }),
+  'chase.escape_relief': (ctx, to, { param, onEnded }) => playEscapeRelief(ctx, to, { onEnded, seconds: param('length_seconds') }),
+  'chase.caught_impact': (ctx, to, { onEnded }) => playCaughtImpact(ctx, to, { onEnded })
 }

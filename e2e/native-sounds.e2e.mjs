@@ -21,7 +21,7 @@ before(async () => {
   app = await launchApp(join(dir, 'data'), { openFrom: choices, width: 800, height: 600 })
   await app.click('Liber Azathoth')
   await app.click('Efeitos Nativos')
-  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 8), 'the 8 slots')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('.native-list li').length === 14), 'the 14 slots')
   await app.evaluate(async () => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { MythosScheduler } = await import('/src/audio/MythosScheduler.ts')
@@ -123,7 +123,7 @@ test('volume, switch and parameters are saved, and one slot goes back to the def
     const { volume, enabled, dsp_params } = await saved(DRONE)
     return volume === 0.99 && !enabled && dsp_params.pitch_hz === 37
   }, 'the changes to be saved')
-  await waitForIn('.liber-status', '1 de 8 mudados')
+  await waitForIn('.liber-status', '1 de 14 mudados')
   await pressOn('Restaurar padrão', row(DRONE))
   await waitForIn('.liber-status', 'Tudo no padrão')
   assert.equal(await focused(), 'Restaurar padrão')

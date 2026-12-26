@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createVttLink, publishSession } from './vtt-link'
+import { useChaseStore } from './chase.store'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
 import { useScenesStore } from './scenes.store'
 import { useVttStore } from './vtt.store'
 import { strangersOf } from './vtt-rules'
 import { createMind, statusOf } from './sanity-rules'
+import type { VttLinkOptions } from './vtt-link'
 import type { Investigator, Scene } from '../shared/types/investigation.types'
 
 const person = (id: number, character_name: string, external_id: string | null = null): Investigator => {
@@ -16,14 +18,17 @@ const group = () => useInvestigatorsStore.getState()
 const mindOf = (id: number) => group().investigators.find((i) => i.id === id)!.mind
 const playScene = vi.fn<(scene: Scene) => void>()
 const stopAll = vi.fn()
+const startChase = vi.fn<VttLinkOptions['startChase']>()
+const endChase = vi.fn<VttLinkOptions['endChase']>()
 let followsCombat = false
-const send = createVttLink({ playScene, stopAll, followsCombat: () => followsCombat, random: () => 0.35 })
+const send = createVttLink({ playScene, stopAll, startChase, endChase, followsCombat: () => followsCombat, random: () => 0.35 })
 
 beforeEach(() => {
   vi.stubGlobal('window', { api: { updateInvestigator: vi.fn(async () => {}) } })
   useInvestigatorsStore.setState(useInvestigatorsStore.getInitialState(), true)
   useMythosStore.setState(useMythosStore.getInitialState(), true)
   useVttStore.setState(useVttStore.getInitialState(), true)
+  useChaseStore.setState(useChaseStore.getInitialState(), true)
   group().setInvestigators([person(1, 'Zoé  Ávila'), person(2, 'Harvey', 'a2')])
   followsCombat = false
   playScene.mockClear()
@@ -142,7 +147,7 @@ it('respects the silence of the Keeper, and gives the level back after the sessi
   expect(useMythosStore.getState()).toMatchObject({ level: 1, isVacuum: true })
   send({ type: 'mythos.vacuum', active: false })
   send({ type: 'combat.start' })
-  createVttLink({ playScene, stopAll, followsCombat: () => true })({ type: 'combat.end' })
+  createVttLink({ playScene, stopAll, startChase, endChase, followsCombat: () => true })({ type: 'combat.end' })
   expect(useMythosStore.getState().level).toBe(1)
 })
 
@@ -157,6 +162,36 @@ it('plays a scene by its id or by its name, and stops everything', () => {
   expect(stopAll).toHaveBeenCalledOnce()
 })
 
+describe('a chase', () => {
+  const chase = () => useChaseStore.getState()
+
+  it('starts and ends as the buttons do, with what came', () => {
+    send({ type: 'chase.start', role: 'pursue', distance: 2 })
+    send({ type: 'chase.start' })
+    expect(startChase.mock.calls).toEqual([[{ role: 'pursue', distance: 2 }], [{}]])
+    send({ type: 'chase.end', outcome: 'caught' })
+    expect(endChase.mock.calls).toEqual([['caught']])
+  })
+
+  it('moves by a step or to a place, and an obstacle moves it when it says so', () => {
+    chase().dispatch({ type: 'chase_started', role: 'flee', distance: 3 })
+    send({ type: 'chase.distance', delta: 1 })
+    expect(chase().distance).toBe(4)
+    send({ type: 'chase.distance', distance: 2 })
+    expect(chase().distance).toBe(2)
+    send({ type: 'chase.obstacle', result: 'failed' })
+    expect(chase()).toMatchObject({ distance: 2, lastEvent: 'obstacle_failed', happenings: 1 })
+    send({ type: 'chase.obstacle', result: 'failed', movesDistance: true })
+    expect(chase()).toMatchObject({ distance: 1, happenings: 2 })
+    // What did not come is the choice of the Keeper
+    chase().dispatch({ type: 'obstacles_move_set', obstaclesMove: true })
+    send({ type: 'chase.obstacle', result: 'cleared' })
+    expect(chase()).toMatchObject({ distance: 2, lastEvent: 'obstacle_cleared' })
+    send({ type: 'chase.obstacle', result: 'cleared', movesDistance: false })
+    expect(chase().distance).toBe(2)
+  })
+})
+
 describe('publishSession', () => {
   it('sends the state at once, once for each change, and null at the end', async () => {
     const publish = vi.fn(async () => {})
@@ -167,13 +202,15 @@ describe('publishSession', () => {
         { id: 1, externalId: null, characterName: 'Zoé  Ávila', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' },
         { id: 2, externalId: 'a2', characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' }
       ],
-      groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false
+      groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
+      chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }
     }])
     send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
     send({ type: 'mythos.level', level: 2 })
+    useChaseStore.getState().dispatch({ type: 'chase_started', style: 'cosmic' })
     await Promise.resolve()
     expect(publish).toHaveBeenCalledTimes(2)
-    expect(publish.mock.lastCall).toMatchObject([{ groupSanity: 58, mythosLevel: 2 }])
+    expect(publish.mock.lastCall).toMatchObject([{ groupSanity: 58, mythosLevel: 2, chase: { isActive: true, role: 'flee', style: 'cosmic', distance: 3, round: 1 } }])
     send({ type: 'mythos.level', level: 1 })
     stop()
     await Promise.resolve()

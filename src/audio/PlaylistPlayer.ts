@@ -54,6 +54,8 @@ interface StartOptions extends LoopMix {
 }
 
 export interface PlaylistMix extends LoopMix {
+  /** The track to start from. */
+  itemId?: number
   /** Called when the first track is heard, or when none can be. */
   onStart?: () => void
 }
@@ -95,8 +97,10 @@ class PlaylistPlayerClass {
 
   getState = (): PlaylistState => this.state
 
-  /** Starts a playlist from its first track, in place of the one that is playing. */
-  play(source: PlaylistSource, { gain = 1, fade, sync, onStart }: PlaylistMix = {}): void {
+  getGain = (): number => this.gain
+
+  /** Starts a playlist in place of the one that is playing. Without `itemId`, or if it is gone, from the first track. */
+  play(source: PlaylistSource, { gain = 1, fade, sync, itemId, onStart }: PlaylistMix = {}): void {
     this.leaveCurrent()
     this.gain = gain
     this.source = source
@@ -104,7 +108,7 @@ class PlaylistPlayerClass {
     this.onStart = onStart ?? null
     this.failuresInARow = 0
     this.update({ playback: null, skipped: null })
-    this.start(0, { fade, sync })
+    this.start(Math.max(0, source.read()?.tracks.findIndex((track) => track.itemId === itemId) ?? 0), { fade, sync })
   }
 
   /** For the track that plays and the next ones. */

@@ -32,12 +32,16 @@ export interface ContinuousSceneState {
 
 const SILENT: ContinuousSceneState = { scene: null, layerIds: [], stemIds: [], hasStings: false }
 
-/** The music that the scenes put on, to take away with them. */
-type OwnMusic =
-  | { kind: 'playlist' | 'track'; id: number }
+interface StemMusic {
+  kind: 'stems'
   /** The time that they share, for a layer that comes in later. */
-  | { kind: 'stems'; clock: StemClock; stems: readonly SceneLayer[]; volume: number }
-  | null
+  clock: StemClock
+  stems: readonly SceneLayer[]
+  volume: number
+}
+
+/** The music that the scenes put on, to take away with them. */
+type OwnMusic = { kind: 'playlist' | 'track'; id: number } | StemMusic | null
 
 /**
  * ContinuousScenePlayer — holds the atmosphere of a place: its ambiences, its music
@@ -129,6 +133,17 @@ class ContinuousScenePlayerClass {
     this.update(this.describe(scene))
   }
 
+  /** The layers that the scenes put on still play, heard or not. */
+  hasStems(): boolean {
+    return this.music?.kind === 'stems' && AssetPlayer.stemsOf(this.music.clock).length > 0
+  }
+
+  /** Puts on again, in step and at the level of now, the layers that another music took away. */
+  resumeStems(seconds: number): void {
+    if (this.music?.kind !== 'stems' || !this.library || this.hasStems()) return
+    this.startStems({ ...this.music, clock: new StemClock() }, this.library, seconds, false)
+  }
+
   /** The scene that is on takes the place of what the app plays at levels II and III. Without any file to play, it does not. */
   replacesMythosLayers(): boolean {
     const { scene } = this.state
@@ -183,8 +198,8 @@ class ContinuousScenePlayerClass {
     }
   }
 
-  private loop(asset: Asset, gain: number, fade: number, onHeard = () => {}, stems?: StemClock): void {
-    AssetPlayer.startLoop(asset, { gain, fade, stems }).then(onHeard, (cause: unknown) => this.library?.onError(asset, cause))
+  private loop(asset: Asset, gain: number, fade: number, onHeard = () => {}, stems?: StemClock, sync?: boolean): void {
+    AssetPlayer.startLoop(asset, { gain, fade, stems, sync }).then(onHeard, (cause: unknown) => this.library?.onError(asset, cause))
   }
 
   /** All of them start, on the same sample. The level only tells which ones are heard. */
@@ -200,10 +215,15 @@ class ContinuousScenePlayerClass {
     // With a layer in common it is the same music, which goes on
     const clock = stems.map(({ asset_id }) => AssetPlayer.clockOf(asset_id)).find((one) => one !== null) ?? new StemClock()
     for (const id of AssetPlayer.stemsOf(clock)) if (!wanted.has(id)) AssetPlayer.stopLoop(id, seconds)
+    this.startStems({ clock, stems, volume: scene.music_volume }, library, seconds)
+  }
+
+  private startStems({ clock, stems, volume }: Pick<StemMusic, 'clock' | 'stems' | 'volume'>, library: SceneLibrary, seconds: number, sync?: boolean): void {
+    const wanted = new Set(stems.map(({ asset_id }) => asset_id))
     // What plays stays until the layers are heard, for the two to overlap
     const left = PlaylistPlayer.release()
     if (left !== null) this.tracks.add(left)
-    const own: OwnMusic = { kind: 'stems', clock, stems, volume: scene.music_volume }
+    const own: OwnMusic = { kind: 'stems', clock, stems, volume }
     this.music = own
     const onHeard = (id: number) => {
       // Given up before it was heard, it took nothing away
@@ -212,7 +232,10 @@ class ContinuousScenePlayerClass {
       for (const id of this.tracks) if (!wanted.has(id)) AssetPlayer.stopLoop(id, seconds)
       this.tracks.clear()
     }
-    for (const stem of stems) this.loop(library.find(stem.asset_id)!, stemGain(stem, this.level, scene.music_volume), seconds, () => onHeard(stem.asset_id), clock)
+    for (const stem of stems) {
+      const asset = library.find(stem.asset_id)
+      if (asset) this.loop(asset, stemGain(stem, this.level, volume), seconds, () => onHeard(stem.asset_id), clock, sync)
+    }
   }
 
   private playMusic(scene: ContinuousScene, library: SceneLibrary, seconds: number): void {
