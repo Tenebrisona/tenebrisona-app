@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/foundry-coc7-deep-integration`, com a integração profunda do Foundry e do CoC7 9.2, a partir da `main` (`b1311e0`). Commits: `git log origin/main..`.
+**Branch:** `main`, com o anel de andamento (#39), a transmissão direta no Discord (#38) e a integração profunda do Foundry e do CoC7 9.2 (#40).
 
 ## Fase 1 (defeitos críticos)
 
@@ -212,7 +212,22 @@
 - [x] Modo Diálogo em um clique ou pela tecla `L`, no Preparo e no Ao Vivo: só a música cai 15 dB
 - [x] Medido na saída do app durante uma Cena Contínua: cada canal some sem mexer nos outros (margem de 1 dB), e os volumes voltam ao reabrir (`e2e/submix.e2e.mjs`). Nada se move em 800x600, 1024x768, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
 
-## Fase 23 (Foundry e CoC7 9.2 a fundo)
+## Fase 23 (anel de andamento)
+
+- [x] `AssetPlayer.getProgress(id)` e `AssetPreview.getProgress(id)`: de 0 a 1, lidos a cada quadro, sem avisar ninguém. Cada fonte de áudio diz o trecho que toca (`ReadPosition.range`), também quando a biblioteca não sabe a duração do arquivo
+- [x] `PlaybackRing` em efeitos, falas, loops, playlists e na prévia da linha do Liber. Um só `requestAnimationFrame` move todos, sem renderizar o React, e para quando não há anel à vista
+- [x] Nada muda de lugar nem de tamanho em 800x600, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+- Limite conhecido: numa playlist de uma vez só com transição, o anel da última faixa se completa no ponto em que a próxima entraria, e a música ainda toca o tempo da transição
+
+## Fase 24 (transmissão direta no Discord)
+
+- [x] Um bot do Guardião entra no canal de voz e toca a soma do app em estéreo, Opus de 48 kHz e 128 kbps, sem cabo virtual. Nada é compilado na instalação ([ADR 0006](adr/0006-discord-voice-bot.md))
+- [x] Token cifrado pelo sistema, que nunca volta à tela. Bot com duas permissões (Conectar e Falar) e nenhuma intent privilegiada
+- [x] Configurações > Transmissão direta no Discord: token, convite, servidor, canal, volume próprio, voz ao vivo (desligada de início), silenciar a mesa durante a transmissão e entrar sozinho ao abrir (desligado de início)
+- [x] Sinal no cabeçalho do Preparo e aviso na sessão quando a transmissão cai. No Ao Vivo, nada se move
+- [x] Medido no app contra um Discord falso local (`e2e/discord.e2e.mjs`): os dois lados chegam separados, um pacote a cada 20 ms, a voz ao vivo só entra quando ligada, a mesa volta quando a conexão cai e o bot sai ao fechar o app
+
+## Fase 25 (Foundry e CoC7 9.2 a fundo)
 
 - [x] Mythos lido de `system.value` e pelos itens da ficha, sem perda falsa quando o máximo cai; surto direto em qualquer fase; rolagem forçada com botões do Guardião, fumble, dificuldade impossível e um só aviso por rolagem; espera pelos dados do Dice So Nice; consultas registradas no `init`
 - [x] Carta de Sanidade (INT, surto com tipo e rodadas, fim), condições da ficha, fim do dia e morte
@@ -223,6 +238,13 @@
 - [x] Dois combates ao mesmo tempo não prendem mais o Mythos Meter no nível 2
 
 ## Decisões
+
+- O volume da transmissão não depende do volume geral. Prévias, música do menu e sons da interface vão para a chamada, como vão para a mesa.
+- Com "Silenciar a mesa" ligado, a mesa volta a ouvir enquanto o bot reconecta ou enquanto o Discord o deixa mudo: silêncio em todo lugar pareceria defeito.
+- Se a transmissão cai, o app tenta voltar por 1 minuto e depois avisa. Só entra sozinho ao abrir com a opção ligada.
+- Depois de 1 s de silêncio, o app para de enviar pacotes, como o Discord pede, até o próximo som.
+- Num palco, o bot pede a palavra; um moderador precisa aceitar. Até lá, a tela avisa que ele está mudo.
+- O sinal do Discord no cabeçalho só informa: sair do canal fica em Configurações, longe de um clique perdido.
 
 - Um canal silenciado e o Modo Diálogo nunca são salvos: acabam ao encerrar a investigação ou abrir outra. Ir ao menu ou ao Liber no meio da noite os mantém.
 - Tudo o que toca numa playlist é música para o Submix, também um ambiente. Um efeito ou uma fala dentro dela segue o canal do seu tipo.
@@ -318,6 +340,7 @@
 - O módulo do Foundry precisa ser exportado e instalado de novo (1.2.0). O app avisa quando o conectado é mais antigo.
 - O `yt-dlp` real não foi testado, só um simulado.
 
+- Discord: só um Discord falso foi testado, e ele não fala a criptografia de ponta a ponta (DAVE). A biblioteca carrega e o pacote do Windows leva o binário certo, mas falta um canal de voz real.
 - Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
 - Mesa Conectada: os formatos de carta do CoC7 foram lidos no código do sistema, e nada foi testado num Foundry real. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
 - Mesa Conectada: os navegadores do Foundry confiam uns nos outros. Um jogador que escreva código no console pode se passar por outra pessoa e fazer um colega ouvir um som ou deixar de ouvir; não consegue ouvir o que é de outro. É um limite do Foundry 13: a consulta entre navegadores chega sem dizer quem a enviou.
@@ -350,3 +373,4 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.
 19. Perseguição: ouvir os quatro terrenos da distância 5 à 1, nas caixas e no fone, com e sem música; os golpes de tropeço, captura e alívio; a volta da música em 3 s. O peso de cada som só foi medido, não ouvido.
 20. Submix: com uma Cena Contínua ligada, entrar e sair do Modo Diálogo enquanto a mesa conversa (15 dB bastam?), e silenciar cada canal, nas caixas da mesa.
+21. Discord real: rodar `npm install`, criar o bot pelo guia da tela, colar o token, convidar o bot e entrar no canal. Em outro computador ou celular: ouvir a trilha em estéreo por alguns minutos, com e sem a voz ao vivo; tirar o bot do canal pelo Discord; desligar a internet por 10 s; fechar o app e ver o bot sair na hora.

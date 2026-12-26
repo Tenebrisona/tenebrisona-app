@@ -5,6 +5,7 @@ import { command, loadSplicer, releaseMedia, returnSlot, takeSlot } from './stre
 import { assetUrl } from '../shared/local-audio'
 import { isTrimmed } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
+import type { ReadPosition } from './AssetSource'
 import type { SplicerEvent } from './LoopSplicer'
 
 export interface StreamOptions {
@@ -82,7 +83,7 @@ export async function streamAsset(
   asset: Asset,
   destination: AudioNode,
   { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt, startAt }: StreamOptions
-): Promise<() => number> {
+): Promise<ReadPosition> {
   await loadSplicer()
   signal.throwIfAborted()
 
@@ -379,7 +380,7 @@ export async function streamAsset(
   if (loops && !Number.isFinite(elements[0].duration)) findDuration()
   tellEnd()
 
-  return () => {
+  const read = () => {
     if (held) return held.start + (Math.max(AudioEngine.currentTime - held.at, 0) % held.length) * speed
     const { start, end } = cut(heard)
     // The element may be over while its last second is still to be heard, so the audio clock tells
@@ -388,6 +389,7 @@ export async function streamAsset(
       : end - (endsAt - AudioEngine.currentTime) * speed
     return Math.min(Math.max(position, start), end)
   }
+  return Object.assign(read, { range: () => cut(heard) })
 }
 
 /** Waits for a time of the AudioContext. */

@@ -10,6 +10,7 @@ import { useShortcutsStore } from '../../state/shortcuts.store'
 import { NO_FILTERS, filterSounds, isFiltering } from '../../shared/sounds'
 import type { SoundFilters } from '../../shared/sounds'
 import { missingFileMessage } from '../../shared/missing-file'
+import PlaybackRing from '../../shared/ui/playback-ring/PlaybackRing'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
 import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
@@ -204,6 +205,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
           {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           <span className="loop-title">{asset.title}{noteOf(asset)}</span>
           {swatch(asset)}
+          {playing && <PlaybackRing id={asset.id} read={AssetPlayer.getProgress} />}
           <CoverBackdrop cover={soundCover(asset)} />
         </button>
         <VolumeSlider
@@ -284,6 +286,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
                 {effectKey(i) && <kbd>{effectKey(i)}</kbd>}
                 <SoundIcon type={asset.type} />
               </span>
+              {playingIds.has(asset.id) && <PlaybackRing id={asset.id} read={AssetPlayer.getProgress} />}
               <CoverBackdrop cover={soundCover(asset)} />
             </button>
           ))}

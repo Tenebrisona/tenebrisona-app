@@ -4,6 +4,7 @@ import type { DatabaseFailure } from '../../shared/types/ipc'
 import CoverKeySettings from './CoverKeySettings'
 import CreditsSettings from './CreditsSettings'
 import DeviceSettings from './DeviceSettings'
+import DiscordSettings from './DiscordSettings'
 import Diagnostics from './Diagnostics'
 import LanguageSettings from './LanguageSettings'
 import LibrarySettings from './LibrarySettings'
@@ -30,6 +31,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
         <div className="settings-choices">
           <SoundSettings hasMenuMusic={hasMenuMusic} />
           <DeviceSettings />
+          <DiscordSettings />
           <VoiceDuckingSettings />
         </div>
         <div className="settings-choices">

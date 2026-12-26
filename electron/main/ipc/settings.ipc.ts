@@ -5,6 +5,7 @@ import {
 } from '../../../src/shared/types/settings.types.js'
 import { GROUP_SANITY_MODES } from '../../../src/shared/types/sanity.types.js'
 import { LOCALES, setLocale } from '../../../src/shared/i18n/index.js'
+import { isSnowflake } from '../../../src/shared/types/discord.types.js'
 import type { AppSettings } from '../../../src/shared/types/settings.types.js'
 import { WHISPER_ROUTINGS } from '../../../src/shared/types/whisper.types.js'
 import { asBoolean, asId, asNumber, asOneOf, asOptionalText, asPort, asRecord } from './validate.js'
@@ -42,6 +43,16 @@ const port = (key: string, { canBeAny }: { canBeAny: boolean }): Field<number> =
   check: (value, name) => (canBeAny && value === 0 ? 0 : asPort(value, name))
 })
 
+/** Empty before the first one. */
+const snowflake = (key: string): Field<string> => ({
+  key,
+  read: (stored) => stored,
+  check: (value, name) => {
+    if (value !== '' && !isSnowflake(value)) throw new TypeError(`${name} must be an id of Discord`)
+    return value
+  }
+})
+
 const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   motion: oneOf('motion', MOTION_PREFERENCES),
   masterVolume: number('masterVolume', 0, 1),
@@ -70,6 +81,12 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   vttBridgePort: port('vtt_bridge_port', { canBeAny: false }),
   vttAutoCombatMythos: boolean('vtt_auto_combat_mythos'),
   vttAutoChase: boolean('vtt_auto_chase'),
+  discordStreamVolume: number('discord_stream_volume', 0, 1),
+  discordIncludeLiveVoice: boolean('discord_include_live_voice'),
+  discordMuteLocalTable: boolean('discord_mute_local_table'),
+  discordAutoConnect: boolean('discord_auto_connect'),
+  discordLastGuildId: snowflake('discord_last_guild_id'),
+  discordLastChannelId: snowflake('discord_last_channel_id'),
   whisperLanPort: port('whisper_lan_port', { canBeAny: true }),
   whisperDefaultRouting: oneOf('whisper_default_routing', WHISPER_ROUTINGS)
 }

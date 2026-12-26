@@ -119,7 +119,7 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 
 ### Primary
 - **Bronze** (`--color-brass`): ação principal, seleção, foco de atenção. Um botão primário por tela ou modal.
-- **Lampião** (`--color-lamp`): o que está acontecendo agora (tocando, rodando) e o anel de foco.
+- **Lampião** (`--color-lamp`): o que está acontecendo agora (tocando, rodando) e o anel de foco. `--ring-track` é o lampião apagado, no trecho que falta do anel de andamento.
 
 ### Neutral
 - **Superfícies**: `--surface-sunken` (campos, trilhas), `--color-leather` (modais, recados), `--surface` (painel), `--surface-raised` (botões, fichas), `--surface-selected` (escolhido).
@@ -194,6 +194,7 @@ Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 
 Classes em `components.css`, com especificidade zero (`:where`).
 
 - **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`, com fundo aceso e borda de espessura dobrada.
+- **Anel de andamento** (`src/shared/ui/playback-ring`): a borda do botão de um som que toca. A luz do lampião parte do topo, no sentido horário, e anda na mesma velocidade em todos os lados; o trecho que falta fica em `--ring-track`. Num efeito, fala ou faixa, uma volta vai até o fim, ou até a próxima faixa entrar; num loop, é um ciclo, e a introdução tem uma volta só dela. Um efeito disparado de novo recomeça o anel. Vale para efeitos, loops e playlists, no Preparo e no Ao Vivo, e para a prévia na linha do Liber. É só desenho (`aria-hidden`): ícone, fundo e cor do texto já dizem que toca. Fica antes da capa, com 2 px por dentro, e não muda o tamanho do botão. Com movimento reduzido, anda em 12 marcas, como as horas de um relógio.
 - **Aba**: `.index-tab`, em IM Fell, como as divisões de um índice; a aberta usa `--surface-selected` e borda de latão. Vale no Liber e no Preparo.
 - **Placa**: `src/shared/ui/plaque-button`, um selo pequeno com o nome numa placa de couro. Nos cantos da tela inicial e na barra de baixo ("Menu principal" e "Parar tudo"), sempre fora do painel. "Parar tudo" tem o anel de brasa e a borda `--danger-line`; nunca `--live`.
 - **Escolha única**: `.segments` com `aria-pressed`.
@@ -229,6 +230,8 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Tecla de atalho fora de um botão**: desenho de tecla (`kbd` com borda e relevo, em `components.css`) e uma palavra do que ela faz, como "`C` alterna". A letra sem moldura só existe dentro de um botão. Todo atalho aparece em Configurações > Atalhos e obedece ao modo escolhido lá.
 - **Grupos de Configurações**: três colunas a partir de `100rem` (som; biblioteca, idioma e movimento; atalhos, VTT e créditos), duas abaixo disso, uma em janela estreita.
 - **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
+- **Transmissão direta no Discord** (Configurações, depois de Dispositivos): o estado usa o mesmo `.settings-indicator`, com ícone e palavra. O campo do token é de senha e some depois de salvo; ficam "Trocar token" e "Remover token". Um canal sem permissão continua na lista, desligado, com o motivo escrito. O guia de criação do bot fica fechado (`<details>`).
+- **Sinal do Discord** (`.signal-discord`): no Preparo, junto dos outros sinais, com o nome do canal na dica. É um `<p>`, não um botão, porque só informa. O Ao Vivo não o mostra; uma queda aparece como recado sobre os decks, sem mover nada.
 - **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (conectado, sinal fraco ou sem fone, "QR e link", "Sussurrar").
 - **Importar elenco do VTT** (Investigadores): botão secundário, só quando a mesa tem atores sem investigador. Abre uma lista em que cada ator vira um investigador novo, se liga a um que já existe ou fica de fora; nada é criado antes de confirmar.
 - **QR Code**: escuro sobre `--bone-bright`, a única área clara do app, porque a câmera precisa do contraste. Tem margem de 4 módulos e o link escrito ao lado.
@@ -251,7 +254,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 | --- | --- | --- |
 | Parado | `--cover-rest` | `--cover-veil`, de couro para tinta |
 | Cursor ou foco | inteira | o mesmo |
-| Tocando | `--cover-on`, também sob o cursor | `--cover-veil-on`, quente, com a borda dobrada do lampião por cima |
+| Tocando | `--cover-on`, também sob o cursor | `--cover-veil-on`, quente, com o anel de andamento por cima (nas cenas, a borda dobrada do lampião) |
 
 **Regras**
 - `--cover-tone` escurece e dessatura toda imagem, para o couro, o latão e o osso continuarem sendo as cores da tela.

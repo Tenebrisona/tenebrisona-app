@@ -21,6 +21,7 @@ import { earsReady } from './spatial-dsp'
 import { assetUrl } from '../shared/local-audio'
 import type { SpatialMotion } from '../shared/spatial'
 import { resolveLoop } from './loop-range'
+import { progressOf, shareOf } from './playback-progress'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
@@ -243,6 +244,33 @@ class AssetPlayerClass {
   }
 
   getPlayingIds = (): PlayingIds => this.playingIds
+
+  /**
+   * How far a sound is, from 0 to 1, or null when there is nothing to tell. For whoever draws it: it is read on
+   * every frame, and nobody is told when it changes. Of an effect fired many times, the last shot that is heard.
+   */
+  getProgress = (id: number): number | null => {
+    const now = AudioEngine.currentTime
+    let last: OneShot | null = null
+    for (const oneShot of this.oneShots) {
+      if (oneShot.asset.id !== id || !isPlaying(oneShot)) continue
+      // A scene fires ahead of time, and what is heard goes first
+      if (!last || last.startsAt > now || (oneShot.startsAt <= now && oneShot.startsAt >= last.startsAt)) last = oneShot
+    }
+    if (last) return shareOf(now - last.startsAt, last.endsAt - last.startsAt)
+
+    const loop = this.loops.get(id)
+    if (!loop) return null
+    // While a new cut loads, the old one is heard
+    const heard = loop.read ? loop : loop.replaces ?? loop
+    const { options, approach } = heard
+    // For the music, a track is over when the next one comes in
+    const crossfadeMs = isLooped(heard.asset.type) ? (approach ?? options).crossfadeMs ?? 0 : 0
+    return progressOf(heard, {
+      lead: crossfadeMs > 0 && heard.endsAt !== Infinity ? leadOf(heard, crossfadeMs) : 0,
+      repeats: options.isEndless || heard.endsAt === Infinity
+    })
+  }
 
   /**
    * Starts a loop. Ambiences add up; a new music replaces the current one.

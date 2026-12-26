@@ -30,6 +30,8 @@ it('follows the system until the user chooses', () => {
     analogGrainEnabled: true, lastInvestigationId: null,
     tableSinkId: '', monitorSinkId: null, monitorVolume: 1, monitorLiveVoice: false, micDeviceId: '',
     vttBridgeEnabled: false, vttBridgePort: 6768, vttAutoCombatMythos: false, vttAutoChase: true,
+    discordStreamVolume: 1, discordIncludeLiveVoice: false, discordMuteLocalTable: false, discordAutoConnect: false,
+    discordLastGuildId: '', discordLastChannelId: '',
     whisperLanPort: 0, whisperDefaultRouting: 'private'
   })
 })
@@ -159,4 +161,16 @@ it('keeps the ports, and only the one of the whispers can be any', () => {
 it('never gives the secret of the bridge to the page', () => {
   connection.db.prepare("INSERT INTO settings (key, value) VALUES ('vtt_token', 'secret')").run()
   expect(JSON.stringify(invoke('settings:get'))).not.toContain('secret')
+})
+
+it('keeps how the bot of Discord sounds, and where it was heard last', () => {
+  const chosen = {
+    discordStreamVolume: 0.5, discordIncludeLiveVoice: true, discordMuteLocalTable: true, discordAutoConnect: true,
+    discordLastGuildId: '123456789012345678', discordLastChannelId: '223456789012345678'
+  }
+  invoke('settings:update', chosen)
+  expect(invoke('settings:get')).toMatchObject(chosen)
+  for (const [name, value] of [['discordStreamVolume', 1.1], ['discordMuteLocalTable', 1], ['discordLastGuildId', '12'], ['discordLastChannelId', 'https://x']]) {
+    expect(() => invoke('settings:update', { [name as string]: value }), String(name)).toThrow(String(name))
+  }
 })

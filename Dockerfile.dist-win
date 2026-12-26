@@ -5,6 +5,11 @@ FROM ghcr.io/electron-userland/builder:24-wine-27.0.0-alpha.2@sha256:6b2cbd63bb2
 WORKDIR /project
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm npm ci
+# npm only installs the ready-made binaries of the system where it runs. This one, of the encryption that Discord
+# requires in a call, has to be the one of Windows. better-sqlite3 brings every system in the same package.
+RUN --mount=type=cache,target=/root/.npm mkdir /windows && cp package.json package-lock.json .npmrc /windows \
+    && cd /windows && npm ci --os=win32 --cpu=x64 --omit=dev \
+    && cp -r node_modules/@snazzah/davey-win32-x64-msvc /project/node_modules/@snazzah/ && rm -rf /windows
 COPY . .
 # The installer is not signed
 CMD ["sh", "-c", "npm run dist:win -- --publish never && cp dist/*.exe /out/"]

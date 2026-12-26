@@ -5,6 +5,7 @@ import { StingerPools } from '../../audio/StingerPools'
 import { isNativeSoundId } from '../../shared/native-sounds'
 import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
+import { useDiscordStore } from '../../state/discord.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
@@ -95,9 +96,11 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useEffect(() => touchInvestigation(investigation.id), [investigation.id])
 
   const failedLoop = useFailedLoop()
+  const discordNotice = useDiscordNotice()
 
   const notices = [
     failedLoop,
+    discordNotice,
     investigatorError?.(),
     logError?.(),
     isVolumeSaved && isSubmixSaved ? null : t('session.volumeNotSaved'),
@@ -127,6 +130,15 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
       )}
     </div>
   )
+}
+
+/** Only for a transmission that stopped by itself: the table hears nothing, and nothing on this side tells it. */
+function useDiscordNotice(): string | null {
+  const { state, error, isInterrupted } = useDiscordStore((s) => s.status)
+  const hasEncoderFailed = useDiscordStore((s) => s.hasEncoderFailed)
+  if (hasEncoderFailed) return t('discord.encoderFailed')
+  if (state === 'reconnecting') return t('discord.lostNotice')
+  return isInterrupted && error ? t('discord.endedNotice', { reason: t(`discord.error_${error}`) }) : null
 }
 
 /** The table hears the sound of the app where the Keeper expects a file. */

@@ -67,6 +67,17 @@ export interface AppSettings {
   vttAutoCombatMythos: boolean
   /** The chase tracker of the tabletop moves the chase. */
   vttAutoChase: boolean
+  /** From 0 to 1: how loud the bot is in the call. The general volume is only for the table. */
+  discordStreamVolume: number
+  /** The bot also sends the live microphone, and not only the recorded voices. */
+  discordIncludeLiveVoice: boolean
+  /** While the bot transmits, nothing comes out of the device of the table. */
+  discordMuteLocalTable: boolean
+  /** When the app opens, the bot goes back to the last channel. */
+  discordAutoConnect: boolean
+  /** The last channel where the bot was heard. Empty before the first one. */
+  discordLastGuildId: string
+  discordLastChannelId: string
   /** 0 for any free port. */
   whisperLanPort: number
   /** Of an investigator who was not given another one. It only matters with a phone connected. */
@@ -101,6 +112,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   vttBridgePort: VTT_DEFAULT_PORT,
   vttAutoCombatMythos: false,
   vttAutoChase: true,
+  discordStreamVolume: 1,
+  discordIncludeLiveVoice: false,
+  discordMuteLocalTable: false,
+  discordAutoConnect: false,
+  discordLastGuildId: '',
+  discordLastChannelId: '',
   whisperLanPort: 0,
   whisperDefaultRouting: 'private'
 }

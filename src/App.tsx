@@ -31,6 +31,8 @@ import { followWhispers, isWhisperPlaying, leaveWhisperRoom, useWhisperStore } f
 import { PlaylistPlayer } from './audio/PlaylistPlayer.ts';
 import { AudioEngine } from './audio/AudioEngine.ts';
 import { followAudioDevices } from './audio/audio-devices.ts';
+import { followDiscord } from './audio/follow-discord.ts';
+import { loadDiscord } from './state/discord.store';
 import { loadAudioDevices } from './audio/audio-devices.store.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
@@ -212,6 +214,7 @@ function App() {
   useEffect(followVtt, []);
   useEffect(followWhispers, []);
   useEffect(followAudioDevices, []);
+  useEffect(followDiscord, []);
 
   useEffect(() => window.api.onBeforeClose(async () => {
     changeSessionMode('prep');
@@ -249,7 +252,7 @@ function App() {
       if (!(await loadData())) return;
       focusView();
       await Promise.all([
-        recoverVolume(), loadMotionPreference(), loadVoiceDucking(), loadAudioDevices(), loadLocale(), useMenuStore.getState().load(),
+        recoverVolume(), loadMotionPreference(), loadVoiceDucking(), loadAudioDevices(), loadLocale(), loadDiscord(), useMenuStore.getState().load(),
       ]);
     } catch (error) {
       console.error('Could not check the database', error);
