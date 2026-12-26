@@ -211,3 +211,61 @@ describe('the table and the monitor', () => {
     vi.restoreAllMocks()
   })
 })
+
+describe('the broadcast', () => {
+  const OPTIONS = { volume: 1, includesLiveVoice: false, mutesTable: false }
+  const heardBy = (output: AudioNode | null, name: BusName | 'liveVoiceInput') => levelBetween(audio.bus[name], output as never)
+
+  it('takes every bus, and the live voice only when asked', () => {
+    const { AudioEngine, advance } = audio
+    const output = AudioEngine.setBroadcast(OPTIONS)
+    for (const name of BUSES) expect(heardBy(output, name), name).toBeGreaterThan(0)
+    expect(heardBy(output, 'liveVoiceInput')).toBe(0)
+    expect(AudioEngine.setBroadcast({ ...OPTIONS, includesLiveVoice: true })).toBe(output)
+    advance(1)
+    expect(heardBy(output, 'liveVoiceInput')).toBeCloseTo(heardBy(output, 'sfxBus'))
+  })
+
+  it('has its own volume, that the general one does not touch', () => {
+    const { AudioEngine, ctx, bus, advance } = audio
+    const output = AudioEngine.setBroadcast(OPTIONS)
+    const full = heardBy(output, 'sfxBus')
+    const table = levelBetween(bus.sfxBus, ctx.destination)
+    AudioEngine.setBroadcast({ ...OPTIONS, volume: 0.5 })
+    advance(1)
+    expect(heardBy(output, 'sfxBus')).toBeCloseTo(full / 2)
+    expect(levelBetween(bus.sfxBus, ctx.destination)).toBeCloseTo(table)
+    AudioEngine.setMasterVolume(0)
+    advance(1)
+    expect(heardBy(output, 'sfxBus')).toBeCloseTo(full / 2)
+  })
+
+  it('silences only the table, and gives its sound back when it ends', async () => {
+    const { AudioEngine, ctx, bus, advance } = audio
+    await AudioEngine.setMonitor({ sinkId: 'headphones', volume: 1, hearsLiveVoice: false })
+    const monitor = ctx.nodes.find((node) => node instanceof FakeStreamDestination)!
+    const levels = () => [ctx.destination, monitor].map((end) => levelBetween(bus.ambientBus, end))
+    const before = levels()
+    const output = AudioEngine.setBroadcast({ ...OPTIONS, mutesTable: true })
+    advance(1)
+    expect(levels()[0]).toBeCloseTo(0)
+    expect(levels()[1]).toBeCloseTo(before[1])
+    expect(heardBy(output, 'ambientBus')).toBeGreaterThan(0)
+    AudioEngine.setBroadcast(null)
+    advance(1)
+    levels().forEach((level, i) => expect(level).toBeCloseTo(before[i]))
+  })
+
+  it('leaves nothing connected when it ends, even with an effect that came in the middle', () => {
+    const { AudioEngine, ctx, bus } = audio
+    const output = AudioEngine.setBroadcast(OPTIONS)
+    const effect = new FakeGain(ctx, { gain: 0.5 })
+    const full = heardBy(output, 'madnessBus')
+    AudioEngine.insertEffect('madnessBus', asNode(effect))
+    expect(heardBy(output, 'madnessBus')).toBeCloseTo(full / 2)
+    expect(AudioEngine.setBroadcast(null)).toBeNull()
+    for (const name of [...BUSES, 'liveVoiceInput'] as const) expect(pathsBetween(bus[name], output as never), name).toEqual([])
+    expect([...effect.outputs]).toEqual([bus.masterOutput])
+    expect(AudioEngine.setBroadcast(OPTIONS)).not.toBe(output)
+  })
+})

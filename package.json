@@ -26,8 +26,12 @@
     "devops:validate": "node scripts/devops/validate-devops.mjs"
   },
   "dependencies": {
+    "@discordjs/rest": "^2.6.3",
+    "@discordjs/voice": "^0.19.2",
+    "@discordjs/ws": "^2.0.4",
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^13.2.0",
+    "discord-api-types": "^0.38.65",
     "motion": "^15.0.3",
     "ogl": "^1.0.11",
     "react": "^19.3.1",

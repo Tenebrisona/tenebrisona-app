@@ -160,6 +160,21 @@
   color: var(--color-bone-bright);
 }
 
+/* Um aviso, não um botão: sem fundo nem relevo */
+.signal-discord {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0 var(--space-1);
+  color: var(--success);
+  white-space: nowrap;
+}
+
+.signal-discord.is-muted {
+  color: var(--danger-text);
+}
+
 .signal-mic,
 .signal-mic:hover {
   border-color: var(--live-text);

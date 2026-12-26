@@ -108,6 +108,17 @@ const api: TenebrisonaAPI = {
   onVttEvent: (listener) => listenTo('vtt:event', listener),
   onVttStatus: (listener) => listenTo('vtt:status', listener),
 
+  // --- Bot of Discord ---
+  getDiscordStatus: () => ipcRenderer.invoke('discord:getStatus'),
+  setDiscordToken: (token) => ipcRenderer.invoke('discord:setToken', token),
+  connectDiscordBot: () => ipcRenderer.invoke('discord:connectBot'),
+  joinDiscordChannel: (guildId, channelId) => ipcRenderer.invoke('discord:joinChannel', guildId, channelId),
+  leaveDiscordChannel: () => ipcRenderer.invoke('discord:leaveChannel'),
+  disconnectDiscordBot: () => ipcRenderer.invoke('discord:disconnectBot'),
+  copyDiscordInviteUrl: () => ipcRenderer.invoke('discord:copyInviteUrl'),
+  sendDiscordFrame: (frame) => ipcRenderer.send('discord:opusFrame', frame),
+  onDiscordStatus: (listener) => listenTo('discord:status', listener),
+
   // --- Private whispers ---
   getWhisperStatus: () => ipcRenderer.invoke('whisper:getStatus'),
   openWhisperRoom: (investigationId) => ipcRenderer.invoke('whisper:open', investigationId),

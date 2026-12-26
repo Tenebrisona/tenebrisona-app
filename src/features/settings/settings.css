@@ -286,6 +286,7 @@
 }
 
 .settings-devices,
+.settings-discord,
 .settings-vtt {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -293,11 +294,13 @@
 }
 
 .settings-devices h3,
+.settings-discord h3,
 .settings-vtt h3 {
   margin-bottom: 0;
 }
 
-.settings-devices select {
+.settings-devices select,
+.settings-discord select {
   width: 100%;
 }
 
@@ -306,11 +309,13 @@
 }
 
 .settings-devices ol,
+.settings-discord :is(ol, p.hint),
 .settings-devices .hint p {
   margin: 0;
 }
 
-.settings-devices ol {
+.settings-devices ol,
+.settings-discord ol {
   padding-left: 1.25rem;
 }
 
@@ -327,8 +332,16 @@
   overflow-wrap: anywhere;
 }
 
-.settings-indicator svg {
+.settings-indicator :is(svg, img) {
   flex: none;
+}
+
+.settings-indicator img {
+  border-radius: 50%;
+}
+
+.settings-discord details button {
+  margin-top: var(--space-2);
 }
 
 .settings-indicator.is-connected {

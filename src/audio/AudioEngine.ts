@@ -12,16 +12,28 @@ export interface MonitorOptions {
   hearsLiveVoice: boolean
 }
 
-/** The nodes that exist only while the Keeper has headphones of their own. */
-interface Monitor {
-  sinkId: string
+/** The nodes of an output besides the table. They exist only while something hears it. */
+interface Branch {
   master: GainNode
   liveVoice: GainNode
   limiter: { input: AudioNode; output: AudioNode }
+}
+
+/** While the Keeper has headphones of their own. */
+interface Monitor extends Branch {
+  sinkId: string
   stream: MediaStreamAudioDestinationNode
   element: HTMLAudioElement
   /** The element is in its device. Before that, it would play in the default one. */
   isReady: boolean
+}
+
+export interface BroadcastOptions {
+  /** From 0 to 1. The general volume is only for the table. */
+  volume: number
+  includesLiveVoice: boolean
+  /** Nothing comes out of the device of the table. The monitor stays. */
+  mutesTable: boolean
 }
 
 /** Not in the types of the DOM yet. */
@@ -70,6 +82,10 @@ function faceForward(listener: AudioListener | undefined): void {
  *                                                                  ↓
  *                       limiter → MediaStream → <audio>: the headphones of the Keeper
  *
+ * While the bot is in a call of Discord there is one more branch, as the one of the monitor: the busTail and
+ * the live voice (0 or 1) → broadcast master → limiter → what DiscordTap connects. The general volume does not
+ * reach it, and `tableGate`, after the limiter of the table, can silence the table alone.
+ *
  * The right side exists only with a monitor in another device. The live voice has an input
  * of its own because the Keeper, hearing themselves late in the headphones, could not speak.
  * What is inserted in the voiceBus does not reach it: today, nothing is.
@@ -87,6 +103,8 @@ class AudioEngineClass {
   private tableSinkId = ''
   private tableChange: Promise<void> = Promise.resolve()
   private monitor: Monitor | null = null
+  private broadcast: Branch | null = null
+  private readonly tableGate: GainNode
 
   private constructor() {
     this.ctx = new AudioContext()
@@ -109,8 +127,9 @@ class AudioEngineClass {
     this.liveVoiceInput.connect(masterOutput)
     const limiter = createLimiter(this.ctx)
     masterOutput.connect(limiter.input)
-    limiter.output.connect(this.ctx.destination)
-    this.output = limiter.output
+    this.tableGate = make()
+    limiter.output.connect(this.tableGate).connect(this.ctx.destination)
+    this.output = this.tableGate
 
     this.bus = { ambientBus, sfxBus, voiceBus, madnessBus, masterOutput }
     this.busTail = { ambientBus, sfxBus, voiceBus, madnessBus }
@@ -193,6 +212,26 @@ class AudioEngineClass {
     return this.monitor !== null
   }
 
+  /**
+   * One more output, for who sends the sound somewhere else. Returns its last node, the same one until null
+   * takes the branch away. Then the table is heard again, whatever the reason was.
+   */
+  setBroadcast(options: BroadcastOptions | null): AudioNode | null {
+    this.glide(this.tableGate.gain, options?.mutesTable ? 0 : 1)
+    if (!options) {
+      this.unmountBroadcast()
+      return null
+    }
+    const liveLevel = options.includesLiveVoice ? 1 : 0
+    if (this.broadcast) {
+      this.glide(this.broadcast.master.gain, options.volume)
+      this.glide(this.broadcast.liveVoice.gain, liveLevel)
+    } else {
+      this.broadcast = this.branch(options.volume, liveLevel)
+    }
+    return this.broadcast.limiter.output
+  }
+
   /** A soft tone in only one of the two outputs, to tell them apart. `at` is a time of the context. */
   playTone(output: 'table' | 'monitor', frequency: number, at = this.currentTime): void {
     const to = output === 'table' ? this.bus.masterOutput : this.monitor?.master
@@ -249,7 +288,7 @@ class AudioEngineClass {
 
   /** Where the end of each bus is connected now. */
   private get outputsOfBuses(): AudioNode[] {
-    return this.monitor ? [this.bus.masterOutput, this.monitor.master] : [this.bus.masterOutput]
+    return [this.bus.masterOutput, ...[this.monitor, this.broadcast].flatMap((branch) => (branch ? [branch.master] : []))]
   }
 
   private glide(gain: AudioParam, value: number): void {
@@ -257,31 +296,48 @@ class AudioEngineClass {
     gain.setTargetAtTime(value, this.currentTime, VOLUME_SECONDS)
   }
 
-  private mountMonitor(sinkId: string, volume: number, liveLevel: number): Monitor {
+  /** Every bus and the live microphone, with a volume and a limiter that nobody else uses. */
+  private branch(volume: number, liveLevel: number): Branch {
     const { ctx } = this
     const master = new GainNode(ctx, { gain: volume })
     const liveVoice = new GainNode(ctx, { gain: liveLevel })
     const limiter = createLimiter(ctx)
-    const stream = new MediaStreamAudioDestinationNode(ctx)
-    const element = new Audio()
-    element.srcObject = stream.stream
     for (const tail of Object.values(this.busTail)) tail.connect(master)
     this.liveVoiceInput.connect(liveVoice).connect(master)
     master.connect(limiter.input)
-    limiter.output.connect(stream)
-    this.monitor = { sinkId, master, liveVoice, limiter, stream, element, isReady: false }
-    return this.monitor
+    return { master, liveVoice, limiter }
   }
 
-  private unmountMonitor(): void {
-    if (!this.monitor) return
-    const { master, liveVoice, limiter, stream, element } = this.monitor
-    this.monitor = null
+  private cutBranch({ master, liveVoice, limiter }: Branch): void {
     for (const tail of Object.values(this.busTail)) tail.disconnect(master)
     this.liveVoiceInput.disconnect(liveVoice)
     liveVoice.disconnect()
     master.disconnect()
     limiter.output.disconnect()
+  }
+
+  private unmountBroadcast(): void {
+    if (!this.broadcast) return
+    const branch = this.broadcast
+    this.broadcast = null
+    this.cutBranch(branch)
+  }
+
+  private mountMonitor(sinkId: string, volume: number, liveLevel: number): Monitor {
+    const branch = this.branch(volume, liveLevel)
+    const stream = new MediaStreamAudioDestinationNode(this.ctx)
+    const element = new Audio()
+    element.srcObject = stream.stream
+    branch.limiter.output.connect(stream)
+    this.monitor = { ...branch, sinkId, stream, element, isReady: false }
+    return this.monitor
+  }
+
+  private unmountMonitor(): void {
+    if (!this.monitor) return
+    const { stream, element, ...branch } = this.monitor
+    this.monitor = null
+    this.cutBranch(branch)
     element.pause()
     element.srcObject = null
     stream.stream.getTracks().forEach((track) => track.stop())
