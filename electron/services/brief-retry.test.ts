@@ -11,7 +11,7 @@ it('waits longer each time, and stops at the first success', () => {
     return 'open'
   })
   expect(retryBriefly(attempt, isBusy, sleep)).toBe('open')
-  expect(sleep.mock.calls).toEqual([[50], [150], [350]])
+  expect(sleep.mock.calls).toEqual([[50], [150], [350], [700], [1200]])
   sleep.mockClear()
   expect(retryBriefly(() => 'at once', isBusy, sleep)).toBe('at once')
   expect(sleep).not.toHaveBeenCalled()
@@ -20,7 +20,7 @@ it('waits longer each time, and stops at the first success', () => {
 it('gives the last failure, and does not insist with one that stays', () => {
   const sleep = vi.fn()
   expect(() => retryBriefly(() => { throw busy }, isBusy, sleep)).toThrow(busy)
-  expect(sleep).toHaveBeenCalledTimes(3)
+  expect(sleep).toHaveBeenCalledTimes(5)
   const broken = vi.fn(() => { throw new Error('broken') })
   expect(() => retryBriefly(broken, isBusy, sleep)).toThrow('broken')
   expect(broken).toHaveBeenCalledTimes(1)

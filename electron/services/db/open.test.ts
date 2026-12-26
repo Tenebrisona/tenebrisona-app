@@ -60,7 +60,7 @@ describe('openDatabase', () => {
     db.close()
     attempts.length = 0
     expect(() => openDatabase(path, failWith('EBUSY', 9))).toThrow(DatabaseError)
-    expect(attempts).toEqual([250, 250, 250, 5000])
+    expect(attempts).toEqual([250, 250, 250, 250, 250, 5000])
     attempts.length = 0
     expect(() => openDatabase(path, failWith('SQLITE_CORRUPT', 9))).toThrow(DatabaseError)
     expect(attempts).toHaveLength(1)
