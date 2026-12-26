@@ -338,6 +338,121 @@ it('changes the volume of the loop and of every copy of that asset only', async 
   expect(volumes('sfxBus')).toEqual([isAbout(0.2), isAbout(0.2), isAbout(0.9)])
 })
 
+describe('how far a sound is', () => {
+  const at = (id = 1) => player.getProgress(id)
+
+  it('follows an effect to its end, without telling anyone', async () => {
+    expect(at()).toBeNull()
+    await player.fire(asset(1, 'sfx', 4))
+    const listener = vi.fn()
+    player.subscribe(listener)
+    expect(at()).toBeCloseTo(0)
+    audio.advance(1)
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(2)
+    expect(at()).toBeCloseTo(0.75)
+    expect(listener).not.toHaveBeenCalled()
+    audio.advance(1.5)
+    expect(at()).toBeNull()
+  })
+
+  it('starts again with each copy, and goes back to the one that is left', async () => {
+    const shot = asset(1, 'sfx', 4)
+    await player.fire(shot)
+    audio.advance(2)
+    await player.fire(shot)
+    expect(at()).toBeCloseTo(0)
+    audio.advance(1)
+    expect(at()).toBeCloseTo(0.25)
+    await player.fire(shot, { at: audio.ctx.currentTime + 2 })
+    // The one of a scene that is not heard yet does not take the place of the one that is
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(2.5)
+    expect(at()).toBeCloseTo(0.125)
+    player.stopEffect(1)
+    expect(at()).toBeNull()
+  })
+
+  it('counts the cut and the speed of an effect', async () => {
+    await player.fire(asset(1, 'sfx', 10, { start_ms: 2000, end_ms: 6000, pitch_semitones: 12 }))
+    audio.advance(1)
+    expect(at()).toBeCloseTo(0.5)
+  })
+
+  it('follows a track of a playlist to its end', async () => {
+    await player.playTrack(asset(1, 'music', 60, { start_ms: 2000, end_ms: 12_000 }), () => {})
+    expect(at()).toBeCloseTo(0)
+    audio.advance(2.5)
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(5)
+    expect(at()).toBeCloseTo(0.75)
+  })
+
+  it('is over when the next track comes in, and not at the end of the file', async () => {
+    const track = asset(1, 'music', 60, { start_ms: 2000, end_ms: 12_000 })
+    await player.playTrack(track, () => {}, { crossfadeMs: 2000, onApproachingEnd: () => {} })
+    audio.advance(4)
+    expect(at()).toBeCloseTo(0.5)
+    audio.advance(4)
+    expect(at()).toBeCloseTo(1)
+    audio.advance(1)
+    expect(at()).toBe(1)
+  })
+
+  it('goes around with each pass of a loop, inside its cut', async () => {
+    await player.startLoop(asset(1, 'ambience', 60, { start_ms: 2000, end_ms: 10_000 }))
+    audio.advance(2)
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(4)
+    expect(at()).toBeCloseTo(0.75)
+    audio.advance(4)
+    expect(at()).toBeCloseTo(0.25)
+    player.stopLoop(1)
+    expect(at()).toBeNull()
+  })
+
+  it('gives the introduction a turn of its own, and then only repeats the rest', async () => {
+    await player.startLoop(asset(1, 'music', 60, { start_ms: 2000, end_ms: 10_000, intro_end_ms: 6000 }))
+    audio.advance(1)
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(4)
+    expect(at()).toBeCloseTo(0.25)
+    audio.advance(2)
+    expect(at()).toBeCloseTo(0.75)
+    // Back to the end of the introduction
+    audio.advance(2)
+    expect(at()).toBeCloseTo(0.25)
+  })
+
+  it('keeps following the old cut of a loop while the new one loads', async () => {
+    const rain = asset(1, 'ambience', 60, { end_ms: 10_000 })
+    await player.startLoop(rain)
+    audio.advance(5)
+    const release = library.hold(1)
+    player.applyTrim({ ...rain, end_ms: 20_000 })
+    await settle()
+    expect(at()).toBeCloseTo(0.5)
+    release()
+    await settle()
+    expect(at()).toBeCloseTo(0)
+  })
+
+  it('has nothing to tell while a loop loads', async () => {
+    const rain = asset(1, 'ambience', 60, { end_ms: 10_000 })
+    const release = library.hold(1)
+    const start = player.startLoop(rain)
+    await settle()
+    expect(at()).toBeNull()
+    release()
+    await start
+    expect(at()).toBeCloseTo(0)
+    // Also when the library never knew how long the file is
+    expect(rain.duration_ms).toBeNull()
+    audio.advance(2.5)
+    expect(at()).toBeCloseTo(0.25)
+  })
+})
+
 it('tells its listeners with a new set only when something changes', async () => {
   const listener = vi.fn()
   const unsubscribe = player.subscribe(listener)

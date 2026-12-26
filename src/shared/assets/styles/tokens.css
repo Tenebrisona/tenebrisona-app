@@ -28,6 +28,8 @@
   --color-brass-bright: #d3b594;
   --color-brass-dim: #6b5842;
   --color-lamp: #e6bd7d;
+  /* O que falta do anel de um som que toca */
+  --ring-track: color-mix(in srgb, var(--color-lamp) 38%, transparent);
 
   /* Acabamento de latão e couro. O Ao Vivo desliga os que valem para controles (session.css) */
   --edge-light: rgba(236, 226, 208, 0.08);

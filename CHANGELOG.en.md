@@ -20,6 +20,7 @@
 - Submix: separate volumes for the music, the ambience and the effects of the session, each with its own mute. Dialogue Mode, on the L key, lowers only the music while the investigators talk.
 - Sounds that move around the head, for those who listen with headphones: they cross behind the back, prowl around, creep up to the nape, flee into the dark or pass over the ceiling. It works for effects, voice lines, ambiences, bouts and the stings of scenes, also on the players' phones. In a chase, the pursuer comes from behind.
 - Sound covers behind the buttons of effects, loops, playlists and scenes, in Prep and Live.
+- A ring of light on the edge of the buttons shows how much is left of an effect or a track, and where each loop is in its cycle.
 
 ### Liber Azathoth
 - Sound library with cut, volume, tags, BPM and key; the original files never change.
