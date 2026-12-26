@@ -5,24 +5,25 @@ import { clipBuffer } from './clip'
 import { assertEffectLength, EffectTooLongError } from './effect-limit'
 import { APP_STINGER_IDS, APP_STINGER_VOLUME, APP_STINGERS } from '../shared/app-stingers'
 import type { AppStingerId } from '../shared/app-stingers'
-import { drawShot } from '../shared/asset-shape'
+import { drawShot, moved } from '../shared/asset-shape'
 import type { Draw } from '../shared/asset-shape'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import type { AssetSound } from '../shared/asset-sound'
 import { fileKey, NativeSounds } from './NativeSounds'
 import type { FileProblem, ProblemKey } from './NativeSounds'
+import { earsReady } from './spatial-dsp'
 import { appStingerUrl, assetUrl } from '../shared/local-audio'
 import { MAX_NATIVE_VOLUME } from '../shared/native-sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
-import { defaultBoutEffect, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
+import { boutMotion, defaultBoutEffect, MAX_STING_SECONDS, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
 import type { BoutEffect, PsychologicalConfig, Stinger, StingerPoolId } from '../shared/psychological'
+import { NO_MOTION } from '../shared/spatial'
+import type { SpatialMotion } from '../shared/spatial'
 import { resolveTrim } from '../shared/trim'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { Asset } from '../shared/types/investigation.types'
 
-/** Longer files are faded out here, and only this much of each one is kept in memory. */
-export const MAX_STING_SECONDS = 30
 /** About 4 minutes of 48 kHz stereo. */
 const CACHE_BYTES = 96 * 1024 * 1024
 /** Past this, a file is only read when its pool is about to need it. */
@@ -120,9 +121,16 @@ class StingerPoolsClass {
     return APP_STINGER_IDS[-1 - id]
   }
 
-  /** What is done to the file of the stinger while it plays. */
+  /** How the blows of a pool move around the head. The ones of a loss stay where they are. */
+  motionOf(poolId: StingerPoolId): SpatialMotion {
+    const kind = BOUT_KINDS.find((bout) => bout === poolId)
+    return kind ? boutMotion(kind, this.effectOf(kind).spatial_path) : NO_MOTION
+  }
+
+  /** What is done to the file of the stinger while it plays. Its own way around the head wins over the one of its pool. */
   soundOf(id: number): AssetSound {
-    return this.fileOf(id) ?? DEFAULT_ASSET_SOUND
+    const stinger = this.stingerOf(id)
+    return moved<AssetSound>(this.fileOf(id) ?? DEFAULT_ASSET_SOUND, stinger && this.motionOf(stinger.pool_id))
   }
 
   /** The name of the file behind a problem of `NativeSounds.getProblems`. */
@@ -279,6 +287,8 @@ class StingerPoolsClass {
   private async preload(): Promise<void> {
     this.preloading?.abort()
     const { signal } = (this.preloading = new AbortController())
+    // A blow does not wait for them
+    if (BOUT_KINDS.some((kind) => this.motionOf(kind).spatial_path !== 'off')) void earsReady()
     const pools = STINGER_POOL_IDS.map((poolId) => {
       const chosen = this.config.stingers.filter(({ pool_id, enabled }) => pool_id === poolId && enabled)
       return chosen.length > 0 ? chosen : this.appStingersOf(poolId)

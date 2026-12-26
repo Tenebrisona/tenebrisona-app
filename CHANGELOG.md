@@ -16,6 +16,8 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Fones da Mesa: cada jogador lê um QR Code com o celular e ouve só ele os surtos e sussurros do seu investigador. Funciona com a tela apagada. O celular toca os mesmos sons da mesa, com o mesmo tratamento. Se ele cair, o som volta para a mesa.
 - Integração com o Foundry VTT (CoC7) e outros VTTs neste computador: Sanidade, rolagens forçadas, tensão, combate e cenas chegam ao app como um clique do Guardião. O elenco pode ser importado de lá, e surtos privados e sussurros tocam só no navegador do dono do personagem.
 - Troca de música no compasso, com volume constante e um véu entre os tons que não combinam, nas cenas, nos loops e nas playlists.
+- Submix: volumes separados para a música, o ambiente e os efeitos da sessão, com silenciar um a um. O Modo Diálogo, na tecla L, baixa só a música enquanto os investigadores conversam.
+- Sons que se movem em volta da cabeça, para quem ouve com fones: atravessam pelas costas, rondam, chegam pela nuca, fogem para o escuro ou passam pelo teto. Vale para efeitos, falas, ambientes, surtos e stings das cenas, também no celular dos jogadores. Na perseguição, quem persegue vem por trás.
 - Capas dos sons no fundo dos botões de efeitos, loops, playlists e cenas, no Preparo e no Ao Vivo.
 
 ### Liber Azathoth

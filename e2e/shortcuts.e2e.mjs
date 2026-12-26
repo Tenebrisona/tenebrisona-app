@@ -157,7 +157,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSettings()
   await chooseMode('alt')
   const list = await listed()
-  for (const label of ['Alt+Q', 'Alt+V', 'Alt+R', 'S', 'F', 'Alt+1 a 9', 'Alt+N', 'F1 a F9', 'Esc']) assert.ok(list.includes(label), `${label} in ${list}`)
+  for (const label of ['Alt+Q', 'Alt+V', 'Alt+L', 'Alt+R', 'S', 'F', 'Alt+1 a 9', 'Alt+N', 'F1 a F9', 'Esc']) assert.ok(list.includes(label), `${label} in ${list}`)
   await shot('settings-1280')
   await setSize(800, 600)
   await shot('settings-800')
@@ -165,7 +165,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSession()
 
   const { kbd, aria, titles } = await hints()
-  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
+  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+L', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
   for (const label of ['Alt+1', 'Alt+Q', 'Alt+R', 'Alt+V', 'Alt+N', 'S', 'F', 'F1']) assert.ok(kbd.includes(label), `${label} in ${kbd}`)
   assert.deepEqual(titles, ['Ou S, com R segurado', 'Ou F, com R segurado'])
 

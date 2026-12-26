@@ -38,6 +38,7 @@ import SessionHeader from './SessionHeader'
 import Station from './Station'
 import TensionStation from './TensionStation'
 import type { TensionTab } from './TensionStation'
+import { SUBMIX_HOTKEYS } from './submix-hotkeys'
 import { TABS } from './tabs'
 import type { TabId } from './tabs'
 import { useFailedLoop } from './useFailedLoop'
@@ -67,6 +68,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const investigatorError = useInvestigatorsStore((s) => s.saveError)
   const logError = useSessionLogStore((s) => s.saveError)
   const [isVolumeSaved, setIsVolumeSaved] = useState(true)
+  const [isSubmixSaved, setIsSubmixSaved] = useState(true)
   const [tab, setTab] = useState<TabId>('investigators')
   const [stationTab, setStationTab] = useState<TensionTab>('tension')
   const { mic } = useVoice()
@@ -82,6 +84,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useEffect(() => void useShortcutsStore.getState().load(), [])
   useHotkeys(MYTHOS_HOTKEYS, shortcuts)
   useHotkeys(CHASE_HOTKEYS, shortcuts)
+  useHotkeys(SUBMIX_HOTKEYS, shortcuts)
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
   useEffect(() => {
     void usePlaylistsStore.getState().load(investigation.id)
@@ -97,7 +100,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     failedLoop,
     investigatorError?.(),
     logError?.(),
-    isVolumeSaved ? null : t('session.volumeNotSaved'),
+    isVolumeSaved && isSubmixSaved ? null : t('session.volumeNotSaved'),
     // The tab of the voice says it next to the button
     mic === 'failed' && (mode === 'live' || tab !== 'voice') ? t('voice.micFailed') : null,
     isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? t('voice.duckingNotSaved') : null,
@@ -112,6 +115,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         onExit={onExit}
         onOpenTension={() => setTab('tension')}
         onVolumeSaved={setIsVolumeSaved}
+        onSubmixSaved={setIsSubmixSaved}
       />
       {mode === 'live' ? (
         <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} stationTab={stationTab} onStationTab={setStationTab} />

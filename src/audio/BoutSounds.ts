@@ -4,11 +4,12 @@ import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
 import { between } from './sounds'
 import type { SoundHandle } from './sounds'
-import { CUT_SECONDS, drawSting, playDrawnSting } from './sting'
+import { CUT_SECONDS, drawSting, motionOf, playDrawnSting } from './sting'
 import type { DrawnSting } from './sting'
-import { MAX_STING_SECONDS, StingerPools } from './StingerPools'
+import { StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
 import { listenerOf, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
+import { MAX_STING_SECONDS } from '../shared/psychological'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { WhisperCue } from '../shared/types/whisper.types'
 
@@ -49,13 +50,17 @@ interface Whisper {
 }
 
 /** The main process only sends short sounds: for any other file, the phone makes its own burst. */
-function cueOf({ file }: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
-  if (!file) return { kind: 'bout', bout, seconds }
-  const playback = { volume: StingerPools.volumeOf(file.id), draw: file.draw }
+function cueOf(sting: DrawnSting, bout: BoutKind, seconds: number): WhisperCue {
+  const { file, draw } = sting
+  const { spatial_path, spatial_depth, spatial_speed } = motionOf(sting)
+  const way = spatial_path === 'off' ? {} : { motion: { spatial_path, spatial_depth, spatial_speed } }
+  const burst: WhisperCue = { kind: 'bout', bout, seconds, ...(way.motion && { ...way, draw }) }
+  if (!file) return burst
+  const playback = { volume: StingerPools.volumeOf(file.id), draw, ...way }
   const stingerId = StingerPools.appStingerOf(file.id)
   if (stingerId) return { kind: 'app_stinger', stingerId, seconds, ...playback }
   const asset = StingerPools.assetOf(file.id)
-  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, ...playback } : { kind: 'bout', bout, seconds }
+  return asset && ['sfx', 'voice'].includes(asset.type) ? { kind: 'asset', assetId: asset.id, ...playback } : burst
 }
 
 /** How long the file is heard, with its speed and its echo. */

@@ -2,6 +2,7 @@
  * What the app and the phone say to each other. A curious player can read it all, so the
  * sounds have neutral codes: the table of codes stays here, and never goes to the phone.
  */
+import type { TrajectoryPoint } from '../../src/shared/spatial.js'
 import type { AssetFilterType } from '../../src/shared/asset-sound.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
@@ -30,6 +31,8 @@ export interface PhoneShape {
   fadeOutMs: number
   room: number
   vintage: number
+  /** Where it goes from its start to its end, in equal times. Null for a sound that does not move. Only numbers: the name of the way would tell what comes. */
+  trajectory: readonly TrajectoryPoint[] | null
 }
 
 export interface PhoneFile extends PhoneShape {
@@ -43,9 +46,9 @@ export type ToPhone =
   | { type: 'name'; name: string }
   /** The page itself answers it: a page that the phone froze still has a live connection. */
   | { type: 'ping' }
-  | { type: 'cue'; id: string; code: string; seconds?: number }
+  | { type: 'cue'; id: string; code: string; seconds?: number; trajectory?: readonly TrajectoryPoint[] }
   /** The code is for a phone that cannot read the file. */
-  | { type: 'cue'; id: string; file: PhoneFile; code?: string; seconds?: number }
+  | { type: 'cue'; id: string; file: PhoneFile; code?: string; seconds?: number; trajectory?: readonly TrajectoryPoint[] }
   | { type: 'stop'; id: string }
 
 export type FromPhone =

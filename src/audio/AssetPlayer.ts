@@ -6,8 +6,9 @@ import type { ReadPosition } from './AssetSource'
 import { ClipCache } from './ClipCache'
 import type { StemClock } from './StemClock'
 import { startStem } from './stem-source'
+import { Submix } from './Submix'
 import { SpeedClock } from './SpeedClock'
-import { AssetChain, NO_DRAW, drawShot, fadeOr, placed, speedOf, volumeOf } from './asset-chain'
+import { AssetChain, NO_DRAW, drawShot, fadeOr, moved, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
 import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
@@ -16,7 +17,9 @@ import type { LinkedVoice } from './linked-voice'
 import { BRIDGE_SHAPES, leadSeconds, OPEN_HZ, planMusicTransition } from './music-transition-plan'
 import type { Sweep, TransitionPlan } from './music-transition-plan'
 import { glideTo, rampEqualPowerIn, rampEqualPowerOut, rampTo, sweepTo } from './ramp'
+import { earsReady } from './spatial-dsp'
 import { assetUrl } from '../shared/local-audio'
+import type { SpatialMotion } from '../shared/spatial'
 import { resolveLoop } from './loop-range'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
@@ -97,6 +100,8 @@ interface OneShot {
   asset: Asset
   /** Of the scene that fired it, over the volume of the sound. */
   mix: number
+  /** For a sound that has no way of its own. */
+  motion?: SpatialMotion
   draw: Draw
   source: AudioBufferSourceNode
   gain: GainNode
@@ -132,6 +137,8 @@ export interface FireOptions {
   at?: number
   /** Aborting it before the effect is heard gives the effect up. */
   signal?: AbortSignal
+  /** The way around the head of a sound that has none of its own. */
+  motion?: SpatialMotion
   /** From 0 to 1, for the pitch, then the volume and then the side of this shot. */
   random?: () => number
   /** From 0 to 1, over the volume of the sound. */
@@ -182,7 +189,7 @@ export type PlayingIds = ReadonlySet<number>
 /**
  * AssetPlayer — plays the imported files.
  *
- * Music and ambience loop on the ambientBus. They are streamed, because decoding
+ * Music and ambience loop on the ambientBus, each through its input of the Submix. They are streamed, because decoding
  * a one-hour track would take over 1 GB of memory, unless they are cut and short
  * enough to loop from memory. Effects and voice lines are decoded ahead and kept
  * in a ClipCache, so they fire without delay, and duck the ambientBus.
@@ -204,7 +211,12 @@ class AssetPlayerClass {
   /** Effects still loading; a cancelled one never plays. */
   private pending = new Set<PendingShot>()
 
-  private constructor() {}
+  private constructor() {
+    // An effect that nobody hears does not keep the music down, and one that comes back does
+    Submix.onHeardChange(() => {
+      if ([...this.oneShots].some((oneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot))) this.holdDucking()
+    })
+  }
 
   static getInstance(): AssetPlayerClass {
     if (!AssetPlayerClass.instance) {
@@ -418,18 +430,19 @@ class AssetPlayerClass {
   }
 
   /** Fires an effect. Returns false if it was stopped while it loaded, or if this shot was the one that stops it. */
-  async fire(asset: Asset, { at, signal, random = Math.random, gain: mix = 1 }: FireOptions = {}): Promise<boolean> {
+  async fire(asset: Asset, { at, signal, random = Math.random, gain: mix = 1, motion }: FireOptions = {}): Promise<boolean> {
     const isScene = at !== undefined
     if (asset.retrigger_mode === 'toggle' && !isScene && this.toggleOff(asset)) return false
     // The last shot asked for is the one that is heard, whichever loads first
     if (asset.retrigger_mode === 'restart') this.cancelPending(asset.id)
+    const isMoving = moved(asset, motion).spatial_path !== 'off'
     const request: PendingShot = { assetId: asset.id, isScene, cancelled: false, isStale: false }
     this.pending.add(request)
     let buffer: AudioBuffer
     let voiceParams: Awaited<ReturnType<typeof readLinkedVoice>>
     try {
       await AudioEngine.resume()
-      ;[buffer, voiceParams] = await Promise.all([this.loadClip(asset), readLinkedVoice(asset)])
+      ;[buffer, voiceParams] = await Promise.all([this.loadClip(asset), readLinkedVoice(asset), isMoving && earsReady()])
     } finally {
       this.pending.delete(request)
     }
@@ -439,8 +452,8 @@ class AssetPlayerClass {
 
     const source = AudioEngine.createBufferSource(buffer)
     const gain = AudioEngine.ctx.createGain()
-    const hasJitter = asset.pitch_jitter_cents > 0 || asset.volume_jitter_db > 0 || asset.pan_jitter > 0
-    const draw = hasJitter ? drawShot(random) : NO_DRAW
+    const hasDraw = isMoving || asset.pitch_jitter_cents > 0 || asset.volume_jitter_db > 0 || asset.pan_jitter > 0
+    const draw = hasDraw ? drawShot(random) : NO_DRAW
     const speed = speedOf(asset, draw)
     if (speed !== 1) source.playbackRate.value = speed
     gain.gain.value = volumeOf(asset, draw) * mix
@@ -451,8 +464,8 @@ class AssetPlayerClass {
     const startsAt = Math.max(at ?? 0, now)
     const clock = new SpeedClock(0, speed, startsAt)
     const oneShot: OneShot = {
-      asset, mix, draw, source, gain, voice, clock, startsAt,
-      chain: new AssetChain(gain, busFor(asset.type), placed(asset, draw)),
+      asset, mix, motion, draw, source, gain, voice, clock, startsAt,
+      chain: new AssetChain(gain, busFor(asset.type), placed(moved(asset, motion), draw)),
       endsAt: clock.timeOf(buffer.duration),
       isStopping: false,
       stopsAt: Infinity,
@@ -461,7 +474,7 @@ class AssetPlayerClass {
     fadeShot(oneShot)
     source.onended = () => this.endShot(oneShot)
 
-    if (asset.duck_ambient) DuckingController.duck(oneShot.endsAt - now)
+    if (isDucking(oneShot)) DuckingController.duck(oneShot.endsAt - now)
     source.start(startsAt)
     this.oneShots.add(oneShot)
     // Once it is heard, it plays to the end
@@ -588,10 +601,10 @@ class AssetPlayerClass {
         oneShot.endsAt = oneShot.clock.timeOf(oneShot.source.buffer!.duration)
       }
       rampTo(oneShot.gain.gain, volumeOf(asset, oneShot.draw) * oneShot.mix, STOP_FADE)
-      oneShot.chain.update(placed(asset, oneShot.draw))
+      oneShot.chain.update(placed(moved(asset, oneShot.motion), oneShot.draw))
       fadeShot(oneShot)
     }
-    if (wasDucking || asset.duck_ambient) this.holdDucking()
+    if (wasDucking || shots.some(isDucking)) this.holdDucking()
   }
 
   private async loadClip(asset: Asset): Promise<AudioBuffer> {
@@ -681,11 +694,11 @@ class AssetPlayerClass {
     volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
     mix.gain.value = gain
-    const chain = new AssetChain(volume, fade, placed(asset, draw))
+    const chain = new AssetChain(volume, fade, placed(asset, draw), { isLoop: isLooped(asset.type) })
     const veil = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: ctx.sampleRate / 2, Q: FLAT_Q })
     fade.connect(veil)
     veil.connect(mix)
-    mix.connect(busFor(asset.type))
+    mix.connect(busFor(asset.type, { isTrack: onDone !== undefined }))
 
     const loop: Loop = {
       asset, draw, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset, draw), read: null,
@@ -704,6 +717,7 @@ class AssetPlayerClass {
 
     try {
       await AudioEngine.resume()
+      if (asset.spatial_path !== 'off') await earsReady()
       const voiceParams = await readLinkedVoice(asset)
       loop.abort.signal.throwIfAborted()
       if (voiceParams) loop.voice = openLinkedVoice(voiceParams, asset, volume)
@@ -1047,7 +1061,8 @@ const reachable = (hz: number) => (hz >= OPEN_HZ ? AudioEngine.ctx.sampleRate / 
 const isSameMusic = (one: Loop, other: Loop) => one.stems !== null && one.stems === other.stems
 const isHeard = ({ stems, gain }: Loop) => stems === null || gain > 0
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
-const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)
+const isDucking = (oneShot: OneShot) =>
+  oneShot.asset.duck_ambient === 1 && isPlaying(oneShot) && (oneShot.asset.type !== 'sfx' || Submix.isHeard('sfx'))
 /** When nothing of it is heard anymore. */
 const goneAt = ({ stopsAt, endsAt, asset, voice }: OneShot) => Math.min(stopsAt, endsAt + echoOf(asset, voice))
 const quickFadeOf = ({ asset }: Loop) => Math.min(FADE_OUT, fadeOr(asset.fade_out_ms, FADE_OUT))

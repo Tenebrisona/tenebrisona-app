@@ -1,5 +1,5 @@
 export const session = {
-  volumeNotSaved: 'O volume geral mudou, mas não foi salvo para a próxima vez.',
+  volumeNotSaved: 'O volume mudou, mas não foi salvo para a próxima vez.',
   nativeFileFailed: 'O arquivo de “{name}” não abriu: toca o som do app. Veja em Efeitos Nativos, no Liber Azathoth.',
   nativeFilesFailed: 'Os arquivos de {count} efeitos nativos não abriram: toca o som do app. Veja em Efeitos Nativos, no Liber Azathoth.',
   loopStopped: '"{title}" parou: não foi possível continuar a ler o arquivo.',

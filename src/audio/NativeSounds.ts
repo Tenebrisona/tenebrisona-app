@@ -10,7 +10,9 @@ import type { SoundSlotId } from './native-synths'
 import { resolveLoop } from './loop-range'
 import { rampTo } from './ramp'
 import { highestLift } from './asset-chain'
+import type { Draw } from './asset-chain'
 import { playShapedClip } from './shaped-clip'
+import { earsReady } from './spatial-dsp'
 import type { PacedHandle, SoundHandle } from './sounds'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
 import { NATIVE_RECORDINGS } from '../shared/native-recordings'
@@ -56,6 +58,8 @@ export interface NativeSoundOptions {
   seconds?: number
   /** Called once, when a sound that does not repeat reaches its end. */
   onEnded?: () => void
+  /** What the jitter of a file drew, for a phone to hear the same. Left out, it draws. */
+  draw?: Draw
   /** For the Keeper to hear a slot that is turned off. */
   evenIfOff?: boolean
   /** For the sounds of a chase: where it is, and how close they are, from 0 to 1. */
@@ -72,7 +76,8 @@ export const fileKey = ({ id, file_path, start_ms, end_ms, intro_end_ms }: Asset
 
 /** What is done to the file while it plays. A change is heard as another sound in the place of this one. */
 const soundKey = (asset: Asset) =>
-  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.room_mix, asset.vintage, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter].join()
+  [asset.fade_in_ms, asset.fade_out_ms, asset.pitch_semitones, asset.filter_type, asset.filter_hz, asset.pan, asset.room_mix, asset.vintage, asset.pitch_jitter_cents, asset.volume_jitter_db, asset.pan_jitter,
+    asset.spatial_path, asset.spatial_depth, asset.spatial_speed].join()
 
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
@@ -307,6 +312,7 @@ class NativeSoundsClass {
   private async preload(): Promise<void> {
     this.preloading?.abort()
     const { signal } = (this.preloading = new AbortController())
+    if (NATIVE_SOUND_IDS.some((id) => this.config(id).enabled && (this.fileOf(id)?.spatial_path ?? 'off') !== 'off')) void earsReady()
     for (const id of NATIVE_SOUND_IDS) {
       if (signal.aborted) return
       const asset = this.config(id).enabled ? this.fileOf(id) : null
@@ -414,7 +420,7 @@ class NativeSound implements PacedHandle {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
       this.replace(ready.gain, (to, onEnded) => {
-        const clip = playShapedClip(to, { clip: ready.clip, loopStart: ready.loopStart, sound: asset, loop: isLoop, onEnded })
+        const clip = playShapedClip(to, { clip: ready.clip, loopStart: ready.loopStart, sound: asset, loop: isLoop, draw: this.options.draw, onEnded })
         const setPace = (pace: number, seconds = 0) => clip.setSpeed(speedAt(pace), seconds)
         // Only what repeats follows the chase
         if (!isLoop || this.pace === null) return clip

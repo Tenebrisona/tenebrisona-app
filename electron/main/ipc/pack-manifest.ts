@@ -20,7 +20,7 @@ import { parseNewVoice } from './voice-preset.ipc.js'
 /** How a sound is cut and played. The rest of what the library knows about it is of the Keeper, and stays out of the pack. */
 export const PACK_SOUND_FIELDS = [
   'volume', 'start_ms', 'end_ms', ...(Object.keys(ASSET_SOUND_RANGES) as (keyof typeof ASSET_SOUND_RANGES)[]),
-  'filter_type', 'retrigger_mode', 'duck_ambient'
+  'filter_type', 'retrigger_mode', 'duck_ambient', 'spatial_path'
 ] as const satisfies (keyof AssetSound | 'volume' | 'start_ms' | 'end_ms')[]
 
 /** Version 2: everything that the Keeper changed in the effects, and the voices. What it does not say stays as it is. */

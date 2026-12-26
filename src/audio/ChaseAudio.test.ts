@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
-import { FakeBufferSource, FakeGain, FakeFilter, FakeOscillator, pathsBetween } from './testing/fake-audio-context'
+import { FakeBufferSource, FakeEars, FakeGain, FakeFilter, FakeOscillator, pathsBetween } from './testing/fake-audio-context'
 import type { FakeNode, FakeParam, FakeSource } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import { defaultNativeSound } from '../shared/native-sounds'
@@ -52,11 +52,21 @@ function loops() {
   const output = into(layers).at(-1) as FakeGain
   const [pulseGain, pursuerGain] = into(output) as FakeGain[]
   const [pulse] = into(pulseGain) as FakeFilter[]
-  const [panner] = into(pursuerGain) as (FakeNode & { pan: FakeParam })[]
+  // The last one, while one panner takes the place of another
+  const place = into(pursuerGain).at(-1) as FakeGain
+  const [panner] = into(place) as (FakeEars | (FakeNode & { pan: FakeParam }))[]
   const [pursuer] = into(panner) as FakeFilter[]
-  const [width] = into(panner.pan) as FakeGain[]
+  const [width] = into(panner instanceof FakeEars ? panner.positionX : panner.pan) as FakeGain[]
   const [turn] = into(width) as FakeOscillator[]
-  return { output, pulse, pulseGain, pursuer, pursuerGain, width, turn }
+  return { output, pulse, pulseGain, pursuer, pursuerGain, place, panner, width, turn }
+}
+/** Without the one that only makes the browser read its measures. */
+const ears = () => audio.ctx.nodes.filter((node): node is FakeEars => node instanceof FakeEars && pathsBetween(node, layers).length > 0)
+/** Meters: the most to each side, above and behind. */
+const whereabouts = () => {
+  const [{ positionX, positionY, positionZ }] = ears()
+  const [width] = into(positionX) as FakeGain[]
+  return [positionX.value + width.gain.value, positionY.value, positionZ.value]
 }
 const isLooping = () => into(layers).length > 0
 const looping = () => [...audio.ctx.sources].filter((source) => pathsBetween(source, layers).length > 0)
@@ -102,8 +112,10 @@ describe('the distance', () => {
   it('opens the filters, raises the volume and tightens the orbit with each step, and goes back', () => {
     start(5)
     const read = () => {
-      const { pulse, pulseGain, pursuer, pursuerGain, width, turn } = loops()
-      return [pulse.frequency, pulseGain.gain, pursuer.frequency, pursuerGain.gain, width.gain, turn.frequency].map((param) => param.value)
+      const { pulse, pulseGain, pursuer, pursuerGain, turn } = loops()
+      const [side, , behind] = whereabouts()
+      // The orbit as it is heard: how far to the side for each meter behind
+      return [pulse.frequency.value, pulseGain.gain.value, pursuer.frequency.value, pursuerGain.gain.value, side / behind, turn.frequency.value]
     }
     const far = read()
     expect(far[2]).toBeLessThan(420)
@@ -177,7 +189,101 @@ it('puts who hunts them close and wide, and what they hunt behind a narrow pulse
   expect(flee.pulse.frequency.value).toBeGreaterThan(cutoff)
   expect(flee.pulse.Q.value).toBeGreaterThan(q)
   expect(flee.pursuerGain.gain.value).toBeLessThan(presence * 0.7)
-  expect(flee.width.gain.value).toBeLessThan(width / 2)
+  expect(loops().width.gain.value).toBeLessThan(width)
+})
+
+describe('the place of the pursuer', () => {
+  const BEHIND: [ChaseDistance, number][] = [[5, 4.5], [4, 3.4], [3, 2.3], [2, 1.2], [1, 0.42]]
+
+  it.each(BEHIND)('at %i is %f meters behind the head', (distance, meters) => {
+    start(distance)
+    expect(ears()).toHaveLength(1)
+    const [side, above, behind] = whereabouts()
+    expect(behind).toBeCloseTo(meters)
+    expect(above).toBe(0)
+    expect(side).toBeLessThan(behind)
+    expect(ears()[0]).toMatchObject({ panningModel: 'HRTF', rolloffFactor: 0, channelCount: 1 })
+    expect(loops().place.gain.value).toBe(1.25)
+  })
+
+  it('glides from one distance to the next with the same panner', () => {
+    start(5)
+    const [panner] = ears()
+    goTo(1)
+    audio.advance(0.5)
+    expect(whereabouts()[2]).toBeCloseTo((4.5 + 0.42) / 2)
+    audio.advance(0.6)
+    expect(whereabouts()[2]).toBeCloseTo(0.42)
+    expect(ears()).toEqual([panner])
+  })
+
+  it('is above them in the cosmic style, at any distance', () => {
+    send({ type: 'chase_started', distance: 5, role: 'flee', style: 'cosmic' })
+    expect(whereabouts()[1]).toBe(1.6)
+    goTo(1)
+    audio.advance(1.2)
+    expect(whereabouts()[1]).toBe(1.6)
+  })
+
+  it('is only a side for who hunts, without any panner of three dimensions', () => {
+    start(1, 'pursue')
+    goTo(3)
+    audio.advance(1.2)
+    expect(audio.ctx.nodes.filter((node) => node instanceof FakeEars && node.outputs.size > 0)).toEqual([])
+    expect(loops().width.gain.value).toBeCloseTo(0.4 * 0.35)
+    expect(loops().place.gain.value).toBe(1)
+  })
+
+  it('is only a side where the browser has no ears', () => {
+    vi.stubGlobal('PannerNode', class { constructor() { throw new Error('NotSupportedError') } })
+    start(1)
+    goTo(3)
+    audio.advance(1.2)
+    expect(ears()).toEqual([])
+    expect(loops().width.gain.value).toBeCloseTo(0.4)
+    expect(loops().place.gain.value).toBe(1)
+  })
+
+  it('crosses from one panner to the other when the role changes, and back', () => {
+    start(2)
+    audio.advance(1)
+    const flee = loops()
+    send({ type: 'role_set', role: 'pursue' })
+    const hunt = loops()
+    expect(hunt.panner).not.toBe(flee.panner)
+    expect(hunt.turn).toBe(flee.turn)
+    expect(hunt.place.gain.value).toBe(0)
+    audio.advance(0.025)
+    expect(flee.place.gain.value).toBeCloseTo(0.625)
+    expect(hunt.place.gain.value).toBeCloseTo(0.5)
+    audio.advance(0.6)
+    expect(ears()).toEqual([])
+    for (const node of [flee.panner, flee.place, flee.width]) {
+      expect(node.outputs.size).toBe(0)
+      expect(into(node)).toEqual([])
+    }
+    send({ type: 'role_set', role: 'flee' })
+    audio.advance(0.6)
+    expect(ears()).toHaveLength(1)
+    expect(whereabouts()[2]).toBeCloseTo(1.2)
+    expect(into(loops().pursuerGain)).toHaveLength(1)
+  })
+
+  it.each([0, 0.02, 1])('leaves nothing connected when the chase ends %f s after the role changes', (seconds) => {
+    start(1)
+    audio.advance(1)
+    const before = loops()
+    send({ type: 'role_set', role: 'pursue' })
+    const after = loops()
+    audio.advance(seconds)
+    // The shortest fade: the loops are gone before the old panner would be
+    send({ type: 'chase_ended', outcome: 'caught' })
+    audio.advance(10)
+    for (const { turn, width, panner, place, pursuer, pursuerGain, output } of [before, after]) {
+      for (const node of [turn, width, panner, place, pursuer, pursuerGain, output]) expect(node.outputs.size).toBe(0)
+    }
+    expectClean()
+  })
 })
 
 describe('an obstacle', () => {

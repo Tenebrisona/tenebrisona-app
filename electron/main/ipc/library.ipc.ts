@@ -16,6 +16,7 @@ import {
 import type { AssetMeasures, AssetMetadata, Intensity } from '../../../src/shared/asset-metadata.js'
 import { ASSET_SOUND_RANGES, FILTER_TYPES, RETRIGGER_MODES } from '../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../src/shared/asset-sound.js'
+import { SPATIAL_PATHS } from '../../../src/shared/spatial.js'
 import { MAX_SEEK_INDEX_BYTES } from '../../../src/shared/seek-index.js'
 import { asBoolean, asBytes, asFlag, asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
@@ -42,6 +43,7 @@ function parseSound(data: Record<string, unknown>): Partial<AssetSound> {
     if (data[id] !== undefined) sound[id] = (id === 'fade_in_ms' || id === 'fade_out_ms' ? asInteger : asNumber)(data[id], id, min, max)
   }
   if (data.filter_type !== undefined) sound.filter_type = asOneOf(data.filter_type, 'filter_type', FILTER_TYPES)
+  if (data.spatial_path !== undefined) sound.spatial_path = asOneOf(data.spatial_path, 'spatial_path', SPATIAL_PATHS)
   if (data.retrigger_mode !== undefined) sound.retrigger_mode = asOneOf(data.retrigger_mode, 'retrigger_mode', RETRIGGER_MODES)
   if (data.duck_ambient !== undefined) sound.duck_ambient = asInteger(data.duck_ambient, 'duck_ambient', 0, 1) as 0 | 1
   return sound
