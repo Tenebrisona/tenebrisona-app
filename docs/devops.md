@@ -63,6 +63,8 @@ Medido em 23/12/2026 no contêiner, com 2 CPUs, em 16 minutos: 76 de 85 testes p
 
 As causas não foram investigadas.
 
+Em 26/12/2026, fora do Docker, num contêiner Ubuntu com 4 CPUs, as 41 suítes passaram. O Electron não abre como root: rode com um usuário comum e `xvfb-run -a npm run e2e`. A saída de som ali é de 44,1 kHz, e `loops` e `long-loops` escrevem os seus arquivos na taxa que o app usa. `waveform` precisa do `ffmpeg`, porque o Electron de Linux não grava AAC. Falta repetir no contêiner do projeto.
+
 ## Release
 
 1. Atualize `version` no `package.json`. O nome dos arquivos vem dele, não da tag.
