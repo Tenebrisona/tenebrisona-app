@@ -562,8 +562,8 @@ async function captureLibrary() {
     await openLibrary()
     await app.click(`Editar ${SOUNDS[11][0]}`)
     await app.waitForText('Usar o áudio inteiro')
-    await find('Movimento 3D (Binaural HRTF)', true)
     await app.evaluate(() => {
+      document.querySelector('dialog .sound-shaping summary').click()
       const select = [...document.querySelectorAll('select')].find(({ options }) => [...options].some(({ value }) => value === 'stalk_nape'))
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, 'stalk_nape')
       select.dispatchEvent(new Event('change', { bubbles: true }))
