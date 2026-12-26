@@ -55,7 +55,7 @@ const FAR_AIR_HZ = 1100
 /** From here on, the air takes nothing more. */
 const FAR_METERS = 6
 /** Of a sound beside the head. Measured in Chromium, both ears together lose about 3 dB, and the nearest one alone almost nothing. */
-const EARS_GAIN = 1.25
+export const EARS_GAIN = 1.25
 /** The highest peak of the nearest ear over the one of the file, with the gain above. Only a sound full of highs gets there. */
 export const SPATIAL_LIFT = 2
 

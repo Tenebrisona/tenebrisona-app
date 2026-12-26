@@ -199,6 +199,19 @@ class FakePanner extends FakeNode {
   }
 }
 
+/** A point around the head. Without a listener that turns, only its place matters. */
+export class FakeEars extends FakeNode {
+  panningModel: PanningModelType = 'equalpower'
+  readonly positionX = new FakeParam(this.context, 0)
+  readonly positionY = new FakeParam(this.context, 0)
+  readonly positionZ = new FakeParam(this.context, 0)
+
+  constructor(ctx: FakeAudioContext, options: object = {}) {
+    super(ctx)
+    this.configure(options)
+  }
+}
+
 class FakeShaper extends FakeNode {
   curve: Float32Array | null = null
   oversample: OverSampleType = 'none'
@@ -413,6 +426,9 @@ export class FakeAudioContext extends EventTarget {
   readonly sources = new Set<FakeSource>()
   readonly audioWorklet = { addModule: () => Promise.resolve() }
   currentTime = 0
+  readonly listener = Object.fromEntries(
+    ['positionX', 'positionY', 'positionZ', 'forwardX', 'forwardY', 'forwardZ', 'upX', 'upY', 'upZ'].map((name) => [name, new FakeParam(this, 0)])
+  )
   state: AudioContextState = 'running'
   /** As before the first gesture: a resume waits instead of failing. */
   isBlocked = false
@@ -481,6 +497,7 @@ export const WEB_AUDIO_GLOBALS = {
   GainNode: FakeGain,
   MediaStreamAudioDestinationNode: FakeStreamDestination,
   OscillatorNode: FakeOscillator,
+  PannerNode: FakeEars,
   StereoPannerNode: FakePanner,
   WaveShaperNode: FakeShaper
 }
