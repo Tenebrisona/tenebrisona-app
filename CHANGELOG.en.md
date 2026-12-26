@@ -13,6 +13,7 @@
 - The Keeper's voice transformed live into five voices, a 1920 radio among them, with the music going down while they speak.
 - Session timeline, exported to Markdown and JSON.
 - Table output and Keeper's headphones on different devices, with separate volumes and without the Keeper's own voice coming back, plus a choice of microphone.
+- Direct streaming to Discord: a bot of your own joins the voice channel and plays the music, the effects and the voice lines in stereo, without a virtual cable. It has its own volume, can carry your transformed voice, and can silence the table while it streams.
 - Table Headphones: each player reads a QR code with their phone and is the only one to hear the bouts and whispers of their investigator. It works with the screen off. The phone plays the same sounds as the table, with the same treatment. If it drops, the sound goes back to the table.
 - Integration with Foundry VTT (CoC7) and other virtual tabletops on this computer: Sanity, pushed rolls, tension, combat and scenes reach the app like a click of the Keeper. The party can be imported from there, and private bouts and whispers play only in the browser of the character's owner.
 - Music that changes on the bar, at a constant volume and with a veil between keys that clash, in scenes, loops and playlists.
