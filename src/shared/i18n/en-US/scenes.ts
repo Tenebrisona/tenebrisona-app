@@ -91,6 +91,7 @@ export const scenes = {
   lastLevel: 'Last level. To turn the sound off, clear its checkbox.',
   scalesStings: 'Make them more frequent at Levels II and III',
   scaledWaits: 'Level I: {min1} to {max1} s. Level II: {min2} to {max2} s. Level III: {min3} to {max3} s.',
+  spreadsStings: 'Spread stings in 3D movement around the room',
   summaryStems: 'Layered music',
   summaryReplaces: 'Replaces the Mythos drone',
   summaryScales: 'More frequent at Levels II and III',

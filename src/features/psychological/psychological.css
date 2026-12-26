@@ -51,6 +51,19 @@
   gap: var(--space-5);
 }
 
+.bout-path {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.bout-path select {
+  min-width: 0;
+  max-width: 100%;
+}
+
 .bout-details h4,
 .shock-app-sound h4,
 .stinger-pool h4 {

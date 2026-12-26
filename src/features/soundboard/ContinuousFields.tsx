@@ -4,6 +4,8 @@ import { useAssetPreview } from '../../audio/useAssetPreview'
 import { hasMythosLevel, MYTHOS_LEVELS, stingWait, toggleMythosLevel } from '../../state/continuous-scene'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
+import { moved } from '../../shared/asset-shape'
+import { drawMotion } from '../../shared/spatial'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { missingFileMessage } from '../../shared/missing-file'
 import { SCENE_CROSSFADE_MS, SCENE_MAX_LAYERS, SCENE_MAX_STEMS, SCENE_MAX_STINGS } from '../../shared/types/investigation.types'
@@ -68,7 +70,7 @@ export default function ContinuousFields({ draft, sounds, idOf, invalid, onEdit 
     if (!asset) return
     // The same one again starts over, and does not stop
     stop()
-    listen(asset, volume)
+    listen(draft.spreadsStings ? moved(asset, drawMotion(Math.random)) : asset, volume)
   }
   const pick = (kind: LayerKind) => {
     stop()
@@ -218,6 +220,10 @@ export default function ContinuousFields({ draft, sounds, idOf, invalid, onEdit 
               {t('scenes.scalesStings')}
             </label>
             {waits && <p className="hint">{t('scenes.scaledWaits', waits)}</p>}
+            <label className="deck-check">
+              <input type="checkbox" checked={draft.spreadsStings} onChange={(e) => onEdit({ spreadsStings: e.target.checked })} />
+              {t('scenes.spreadsStings')}
+            </label>
           </>
         )}
       </fieldset>
