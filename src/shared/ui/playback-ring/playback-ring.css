@@ -1,0 +1,26 @@
+/*
+ * O andamento de um som na borda do botão dele: um cone de luz, recortado em um anel de 2 px.
+ * `--progress` é escrito a cada quadro por ring-clock.ts, de 0 a 1 volta, já corrigido
+ * para a luz andar na mesma velocidade em todos os lados.
+ */
+.playback-ring {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(from 0deg, var(--color-lamp) calc(var(--progress, 0) * 1turn), var(--ring-track) 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+
+/* A linha de fora acompanha o trilho, e o anel toma o lugar da borda dobrada */
+button:has(> .playback-ring):is([aria-pressed='true'], .is-playing) {
+  position: relative;
+  border-color: var(--ring-track);
+  box-shadow: none;
+}
