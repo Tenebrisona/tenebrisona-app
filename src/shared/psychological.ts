@@ -42,6 +42,8 @@ export interface Stinger {
 }
 export type StingerUpdate = Partial<Pick<Stinger, 'enabled' | 'volume'>>
 
+/** Longer files are faded out here, at the table and in a phone. */
+export const MAX_STING_SECONDS = 30
 export const MAX_STINGERS_PER_POOL = 50
 
 /** `auto` is the way of the bout itself. */

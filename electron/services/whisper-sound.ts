@@ -4,6 +4,7 @@ import { NO_DRAW, drawShot, filterStages, levelOf, moved, placed, speedOf, volum
 import { shotTrajectory } from '../../src/shared/spatial.js'
 import type { TrajectoryPoint } from '../../src/shared/spatial.js'
 import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
+import { MAX_STING_SECONDS } from '../../src/shared/psychological.js'
 import type { AssetSound } from '../../src/shared/asset-sound.js'
 import type { BoutKind } from '../../src/shared/types/sanity.types.js'
 import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
@@ -65,6 +66,14 @@ export interface PreparedCue {
   code: { code: string; seconds?: number; trajectory?: TrajectoryPoint[] } | null
 }
 
+/** The file as this cue plays it. One of a bout, the only one with a draw, is cut as at the table, where its way around the head ends. */
+function playbackOf(sound: WhisperSound, cue: FileCue): Omit<PhoneFile, 'ticket'> {
+  const { startMs, endMs } = sound
+  const shape = shapeOf(sound, cue)
+  const isCut = cue.draw !== undefined && shape.trajectory !== null
+  return { startMs, endMs: isCut ? Math.min(endMs ?? Infinity, startMs + MAX_STING_SECONDS * 1000) : endMs, ...shape }
+}
+
 /** Everything of a cue but the way to its file. Null when it has nothing to play. */
 export function prepareCue(cue: WhisperCue, findSound: (cue: FileCue) => WhisperSound | null, maxBytes: number): PreparedCue | null {
   const found = isFileCue(cue) ? findSound(cue) : null
@@ -74,7 +83,7 @@ export function prepareCue(cue: WhisperCue, findSound: (cue: FileCue) => Whisper
   if (cue.kind === 'asset' && !sound) return null
   const spoken = cue.kind === 'asset' ? null : cue.kind === 'app_stinger' ? burstOf(cue) : cue
   return {
-    file: sound && isFileCue(cue) ? { cue, bytes, playback: { startMs: sound.startMs, endMs: sound.endMs, ...shapeOf(sound, cue) } } : null,
+    file: sound && isFileCue(cue) ? { cue, bytes, playback: playbackOf(sound, cue) } : null,
     code: spoken && { code: codeOf(spoken), ...(spoken.kind === 'bout' && { seconds: spoken.seconds, ...burstTrajectory(spoken) }) }
   }
 }

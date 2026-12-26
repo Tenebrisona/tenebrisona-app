@@ -15,7 +15,7 @@ import { earsReady } from './spatial-dsp'
 import { appStingerUrl, assetUrl } from '../shared/local-audio'
 import { MAX_NATIVE_VOLUME } from '../shared/native-sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
-import { boutMotion, defaultBoutEffect, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
+import { boutMotion, defaultBoutEffect, MAX_STING_SECONDS, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
 import type { BoutEffect, PsychologicalConfig, Stinger, StingerPoolId } from '../shared/psychological'
 import { NO_MOTION } from '../shared/spatial'
 import type { SpatialMotion } from '../shared/spatial'
@@ -24,8 +24,6 @@ import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { Asset } from '../shared/types/investigation.types'
 
-/** Longer files are faded out here, and only this much of each one is kept in memory. */
-export const MAX_STING_SECONDS = 30
 /** About 4 minutes of 48 kHz stereo. */
 const CACHE_BYTES = 96 * 1024 * 1024
 /** Past this, a file is only read when its pool is about to need it. */
