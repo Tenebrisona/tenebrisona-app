@@ -1,7 +1,8 @@
-import { PiCaretLeftBold, PiDiceFiveFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiDiscordLogoFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { useChaseStore } from '../../state/chase.store'
 import type { ChaseState } from '../../state/chase-rules'
+import { useDiscordStore } from '../../state/discord.store'
 import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
@@ -137,11 +138,28 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
                 <PiMicrophoneFill aria-hidden="true" />{t('session.micOpen')}
               </button>
             )}
+            <DiscordSignal />
           </div>
         )}
         <MasterVolume onSaved={onVolumeSaved} />
       </div>
     </header>
+  )
+}
+
+/** Only tells: the bot is stopped in the settings, where a stray click costs nothing. */
+function DiscordSignal() {
+  useLocale()
+  const channel = useDiscordStore((s) => (s.status.state === 'streaming' ? s.status.current?.channelName : undefined))
+  const isMuted = useDiscordStore((s) => s.status.isMuted)
+  if (channel === undefined) return null
+  const label = t(isMuted ? 'discord.signalMuted' : 'discord.signalLabel', { channel })
+  return (
+    <p className={`signal-discord ${isMuted ? 'is-muted' : ''}`} title={label}>
+      {isMuted ? <PiSpeakerSlashFill aria-hidden="true" /> : <PiDiscordLogoFill aria-hidden="true" />}
+      <span className="signal-long" aria-hidden="true">{t('discord.signal')}</span>
+      <span className="visually-hidden">{label}</span>
+    </p>
   )
 }
 
