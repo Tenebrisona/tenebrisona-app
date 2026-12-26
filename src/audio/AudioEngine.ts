@@ -54,7 +54,9 @@ function faceForward(listener: AudioListener | undefined): void {
  * and the master bus hierarchy. All other core modules connect to this bus.
  *
  * Signal graph:
- *   sources → GainNode (track) → ambientBus / sfxBus / voiceBus / madnessBus
+ *   sources → GainNode (track) → Submix (music, ambience, effects)
+ *                                        ↓
+ *                       ambientBus / sfxBus / voiceBus / madnessBus
  *                                        ↓
  *                                inserted effects, in series
  *                                        ↓

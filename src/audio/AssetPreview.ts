@@ -1,7 +1,7 @@
 import { AudioEngine } from './AudioEngine'
 import { AssetChain, NO_DRAW, drawShot, placed, speedOf, volumeOf } from './asset-chain'
 import type { Draw } from './asset-chain'
-import { MAX_DECODED_SECONDS, busFor, isLooped, openMedia, releaseMedia, startSource } from './AssetSource'
+import { MAX_DECODED_SECONDS, isLooped, openMedia, previewBusFor, releaseMedia, startSource } from './AssetSource'
 import type { ReadPosition } from './AssetSource'
 import { computePeaks } from './clip'
 import { FileScan } from './peaks/FileScan'
@@ -177,7 +177,7 @@ class AssetPreviewClass {
     volume.gain.value = volumeOf(asset, draw)
     fade.gain.value = 0
     const chain = new AssetChain(volume, fade, placed(asset, draw), { isLoop: isLooped(asset.type) })
-    fade.connect(busFor(asset.type))
+    fade.connect(previewBusFor(asset.type))
     const playback: Playback = {
       asset, started: asset, draw, abort, volume, chain, fade, voice: null, speed: speedOf(asset, draw),
       read: null, startedAt: 0, endsAt: Infinity, fadeIn, replaces
