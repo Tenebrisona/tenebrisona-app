@@ -14,6 +14,7 @@ export const shortcuts = {
   chaseFarther: 'Chase: the distance grows',
   chaseFailed: 'Chase: stumble or hazard',
   chaseCleared: 'Chase: barrier cleared',
+  dialogue: 'Dialogue Mode: lower only the music, or bring it back',
   effects: 'Play one of the first nine effects in sight',
   scenes: 'Start or cancel one of the first nine scenes',
   cancelScene: 'Cancel the running scene',
