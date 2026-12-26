@@ -191,7 +191,7 @@
 - [x] Criador de Vozes: o "C" solto virou uma tecla com o que ela faz, aparece em Configurações > Atalhos e obedece ao modo escolhido ali, até "Desligados"
 - [x] Um MP3 ou AAC longo é preparado logo depois de importado, e não só ao abrir a investigação
 - [x] Migração 23: `assets.first_sound_ms`, onde acaba o silêncio do começo do arquivo. A análise o mede, e os compassos são contados dali. Um corte feito depois desse ponto vale mais
-- [x] Reabrir logo depois de fechar: a espera pela trava, pela pasta e pelo banco passou de 0,55 para 2,45 s
+- [x] Reabrir logo depois de fechar: a espera pela trava e pela pasta passou de 0,55 para 2,45 s. A do banco não mudou
 - [x] `loops`, `long-loops` e `waveform` passam no Linux. As duas primeiras supunham uma saída de 48 kHz, e a do contêiner é de 44,1; a terceira precisava de um codificador AAC, que agora vem do `ffmpeg`
 
 ## Decisões
@@ -268,7 +268,7 @@
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
 - E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
-- Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 2,45 s pela trava, pela pasta e pelo banco. Falta conferir no Windows se isso basta para o Chromium soltar a pasta.
+- Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 2,45 s pela trava e pela pasta. Falta conferir no Windows se isso basta para o Chromium soltar a pasta.
 - O disparo repetido não vale para efeitos tocados dentro de uma playlist, que toca um item por vez.
 - O compasso é contado a partir do começo do corte ou, se ele for silencioso, do primeiro som, com o BPM fixo. Uma introdução sem batida, ou o BPM errado, ainda troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor. As músicas analisadas antes da migração 23 só ganham essa medida com uma nova análise: limpe o BPM e o tom no editor e use "Analisar".
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
