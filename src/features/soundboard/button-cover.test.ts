@@ -21,7 +21,7 @@ const playlist = (...ids: number[]) => ({ id: 7, items: ids.map((asset_id, posit
 const layer = (asset_id: number, enabled: 0 | 1 = 1): SceneLayer => ({ asset_id, volume: 1, enabled, levels_mask: 7 })
 const base = { id: 1, investigation_id: 1, name: 'Porto', notes: '', show_in_live: 1, position: 0 } as const
 const continuous = (data: Partial<ContinuousScene>): ContinuousScene => ({
-  ...base, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: null,
+  ...base, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, spatial_stings: 0, mythos_level: null,
   ambience_layers: [], stings: [], sting_min_interval_s: 30, sting_max_interval_s: 60, crossfade_ms: 2500, ...data
 })
 const sequential = (steps: SequentialScene['steps']): SequentialScene => ({ ...base, kind: 'sequential', steps })

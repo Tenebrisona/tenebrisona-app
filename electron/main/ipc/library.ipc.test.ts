@@ -55,13 +55,15 @@ describe('asset channels', () => {
     const before = AssetRepo.getById(id)!
     const sound = {
       fade_in_ms: 200, fade_out_ms: 1500, pitch_semitones: -3.5, filter_type: 'bandpass', filter_hz: 1800, pan: -0.4,
-      pitch_jitter_cents: 60, volume_jitter_db: 2, pan_jitter: 0.5, retrigger_mode: 'toggle', duck_ambient: 0
+      pitch_jitter_cents: 60, volume_jitter_db: 2, pan_jitter: 0.5, retrigger_mode: 'toggle', duck_ambient: 0,
+      spatial_path: 'stalk_nape', spatial_depth: 0.4, spatial_speed: 2.5
     }
     for (const [name, value] of Object.entries(sound)) invoke('asset:update', id, { [name]: value })
     expect(AssetRepo.getById(id)).toEqual({ ...before, ...sound })
     for (const change of [
       { fade_in_ms: 1.5 }, { fade_out_ms: -1 }, { pitch_semitones: 13 }, { filter_type: 'notch' }, { filter_hz: 10 }, { pan: 2 },
-      { retrigger_mode: '' }, { duck_ambient: true }, { duck_ambient: 2 }, { volume_jitter_db: null }
+      { retrigger_mode: '' }, { duck_ambient: true }, { duck_ambient: 2 }, { volume_jitter_db: null },
+      { spatial_path: 'auto' }, { spatial_path: null }, { spatial_depth: 1.1 }, { spatial_speed: 0.1 }, { spatial_speed: '1' }
     ]) expect(() => invoke('asset:update', id, change), JSON.stringify(change)).toThrow(Object.keys(change)[0])
     invoke('asset:update', id, { is_native_only: 1, cover_file: '../x.png' })
     expect(AssetRepo.getById(id)).toEqual({ ...before, ...sound })

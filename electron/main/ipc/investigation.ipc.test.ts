@@ -200,7 +200,7 @@ it('duplicates the preparation, and neither the people nor the files', () => {
   invoke('scene:create', {
     investigation_id: id, name: 'Cais', kind: 'continuous', notes: 'neblina', show_in_live: 0, music_mode: 'playlist', playlist_id: playlist.id, music_asset_id: null,
     music_volume: 0.5, mythos_level: 2, ambience_layers: [{ asset_id: 3, volume: 0.4, enabled: 1, levels_mask: 1 }], stings: [{ asset_id: 2, volume: 1, enabled: 0, levels_mask: 4 }],
-    use_music_stems: 1, music_stems: [{ asset_id: 1, volume: 0.7, enabled: 1, levels_mask: 6 }], replaces_mythos_layers: 1, sting_mythos_scale: 1,
+    use_music_stems: 1, music_stems: [{ asset_id: 1, volume: 0.7, enabled: 1, levels_mask: 6 }], replaces_mythos_layers: 1, sting_mythos_scale: 1, spatial_stings: 1,
     sting_min_interval_s: 8, sting_max_interval_s: 20, crossfade_ms: 3000
   })
   invoke('investigation:setSoundboard', id, [2, 3])
@@ -214,7 +214,7 @@ it('duplicates the preparation, and neither the people nor the files', () => {
   const [steps, atmosphere] = (invoke('scene:getByInvestigation', id) as Scene[]).map(plain)
   expect((invoke('scene:getByInvestigation', copy.id) as Scene[]).map(plain)).toEqual([steps, { ...atmosphere, playlist_id: copied.id }])
   expect(atmosphere).toMatchObject({
-    use_music_stems: 1, replaces_mythos_layers: 1, sting_mythos_scale: 1, music_stems: [{ asset_id: 1, volume: 0.7, levels_mask: 6 }],
+    use_music_stems: 1, replaces_mythos_layers: 1, sting_mythos_scale: 1, spatial_stings: 1, music_stems: [{ asset_id: 1, volume: 0.7, levels_mask: 6 }],
     ambience_layers: [{ levels_mask: 1 }], stings: [{ levels_mask: 4 }]
   })
   expect(invoke('investigation:getLoadout', copy.id)).toEqual({ asset_ids: [2, 3], voice_preset_ids: [] })

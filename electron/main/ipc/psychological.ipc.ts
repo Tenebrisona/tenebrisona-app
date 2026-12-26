@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PsychologicalRepo } from '../../services/db/repositories/psychological.repo.js'
 import { MAX_NATIVE_VOLUME } from '../../../src/shared/native-sounds.js'
-import { BOUT_EFFECT_RANGES, MAX_STINGERS_PER_POOL, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
+import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, MAX_STINGERS_PER_POOL, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
 import type { BoutEffectUpdate, StingerPoolId, StingerUpdate } from '../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
@@ -20,6 +20,7 @@ export function parseBoutEffectUpdate(value: unknown): BoutEffectUpdate {
   for (const id of ['level', 'cutoff_hz', 'distortion'] as const) {
     if (data[id] !== undefined) update[id] = asEffectNumber(data, id)
   }
+  if (data.spatial_path !== undefined) update.spatial_path = asOneOf(data.spatial_path, 'spatial_path', BOUT_SPATIAL_PATHS)
   if (data.min_interval_s === undefined && data.max_interval_s === undefined) return update
   const min_interval_s = asEffectNumber(data, 'min_interval_s')
   const max_interval_s = asEffectNumber(data, 'max_interval_s')

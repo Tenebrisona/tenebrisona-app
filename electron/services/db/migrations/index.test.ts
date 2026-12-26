@@ -7,6 +7,8 @@ import { DEFAULT_ASSET_METADATA } from '../../../../src/shared/asset-metadata.js
 import { DEFAULT_ASSET_SOUND } from '../../../../src/shared/asset-sound.js'
 import { backupPath, openDatabase } from '../open.js'
 import { appliedVersion, LATEST_VERSION, runMigrations } from './index.js'
+import { BOUT_SPATIAL_PATHS } from '../../../../src/shared/psychological.js'
+import { SPATIAL_PATHS } from '../../../../src/shared/spatial.js'
 
 /** What the later versions add to an asset. */
 const NEW_COLUMNS = {
@@ -565,5 +567,43 @@ describe('version 22, over a full database of version 21', () => {
     db.exec('DELETE FROM playlists; DELETE FROM assets')
     expect(investigations(db)[0]).toMatchObject({ chase_style: 'cosmic', chase_music_mode: 'track', chase_playlist_id: null, chase_music_asset_id: null })
     expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+})
+
+describe('version 24, over a full database of version 23', () => {
+  const open = () => {
+    const db = new Database(':memory:')
+    db.pragma('foreign_keys = ON')
+    runMigrations(db, 23)
+    db.exec(`
+      INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign');
+      INSERT INTO assets (id, title, type, pan, room_mix, first_sound_ms) VALUES (1, 'Passos', 'sfx', -0.5, 0.3, 40), (2, 'Chuva', 'ambience', 0, 0, NULL);
+      INSERT INTO bout_effect_configs (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s) VALUES ('phobia', 0.3, 900, 0, 10, 20);
+      INSERT INTO scenes (id, investigation_id, name, kind) VALUES (1, 1, 'Cais', 'continuous');
+      INSERT INTO scene_stings (scene_id, asset_id, volume) VALUES (1, 1, 0.7);
+    `)
+    return db
+  }
+  const rows = (db: Database.Database, table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY rowid`).all() as Record<string, unknown>[]
+
+  it('leaves every sound and scene where it was, and lets each bout choose its way', () => {
+    const db = open()
+    const before = ['assets', 'bout_effect_configs', 'scenes', 'scene_stings'].map((table) => rows(db, table))
+    runMigrations(db)
+    const added = [{ spatial_path: 'off', spatial_depth: 0.7, spatial_speed: 1 }, { spatial_path: 'auto' }, { spatial_stings: 0 }, {}]
+    expect(['assets', 'bout_effect_configs', 'scenes', 'scene_stings'].map((table) => rows(db, table)))
+      .toEqual(before.map((list, i) => list.map((row) => ({ ...row, ...added[i] }))))
+    expect(db.pragma('foreign_key_check')).toEqual([])
+  })
+
+  it('takes every way that the app knows, and nothing else', () => {
+    const db = open()
+    runMigrations(db)
+    for (const path of SPATIAL_PATHS) db.prepare('UPDATE assets SET spatial_path = ?').run(path)
+    for (const path of BOUT_SPATIAL_PATHS) db.prepare('UPDATE bout_effect_configs SET spatial_path = ?').run(path)
+    for (const change of [
+      "assets SET spatial_path = 'auto'", 'assets SET spatial_depth = 1.1', 'assets SET spatial_speed = 0.1', 'assets SET spatial_speed = 3.1',
+      "bout_effect_configs SET spatial_path = 'x'", 'scenes SET spatial_stings = 2'
+    ]) expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
   })
 })

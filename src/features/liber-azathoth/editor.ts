@@ -1,4 +1,4 @@
-import { ASSET_SOUND_RANGES, DEFAULT_ASSET_SOUND } from '../../shared/asset-sound'
+import { ASSET_SOUND_RANGES, DEFAULT_ASSET_SOUND, isPlainSound } from '../../shared/asset-sound'
 import type { AssetFilterType, AssetSound } from '../../shared/asset-sound'
 import { MAX_BPM, MIN_BPM } from '../../shared/harmony'
 import { formatNumber, t } from '../../shared/i18n'
@@ -74,7 +74,7 @@ export function changedSound(saved: AssetSound, draft: AssetSound): Partial<Asse
   return Object.fromEntries(SOUND_KEYS.filter((key) => draft[key] !== saved[key]).map((key) => [key, draft[key]]))
 }
 
-export const isOriginalSound = (sound: AssetSound) => Object.keys(changedSound(DEFAULT_ASSET_SOUND, sound)).length === 0
+export const isOriginalSound = isPlainSound
 
 /** Where each filter is easy to hear, when it is chosen. */
 export const FILTER_START_HZ: Record<AssetFilterType, number> = {

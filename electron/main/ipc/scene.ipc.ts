@@ -71,6 +71,7 @@ function parseContinuous(data: Record<string, unknown>, investigationId: number)
     sting_min_interval_s,
     sting_max_interval_s: asNumber(data.sting_max_interval_s, 'sting_max_interval_s', sting_min_interval_s, max),
     sting_mythos_scale: asOption(data.sting_mythos_scale, 'sting_mythos_scale'),
+    spatial_stings: asOption(data.spatial_stings, 'spatial_stings'),
     crossfade_ms: asInteger(data.crossfade_ms, 'crossfade_ms', SCENE_CROSSFADE_MS.min, SCENE_CROSSFADE_MS.max)
   }
 }
