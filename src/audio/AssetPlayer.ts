@@ -13,8 +13,11 @@ import { clipBuffer } from './clip'
 import { assertEffectLength } from './effect-limit'
 import { echoOf, fadeOutAt, openLinkedVoice, readLinkedVoice } from './linked-voice'
 import type { LinkedVoice } from './linked-voice'
-import { rampTo } from './ramp'
+import { BRIDGE_SHAPES, leadSeconds, OPEN_HZ, planMusicTransition } from './music-transition-plan'
+import type { Sweep, TransitionPlan } from './music-transition-plan'
+import { glideTo, rampEqualPowerIn, rampEqualPowerOut, rampTo, sweepTo } from './ramp'
 import { assetUrl } from '../shared/local-audio'
+import { resolveLoop } from './loop-range'
 import { isTrimmed, resolveTrim } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
 
@@ -22,6 +25,15 @@ import type { Asset } from '../shared/types/investigation.types'
 const FADE_IN = 0.5
 const FADE_OUT = 0.8
 const STOP_FADE = 0.03 // short enough to feel immediate, long enough not to click
+
+/** The next track of a playlist is asked for this long before it comes in, for its file to open. */
+const OPEN_AHEAD = 3
+/** What a music takes to come back when the one that would replace it was given up. */
+const COME_BACK = 0.1
+/** For the sweep of the filter to be surely over before it is set to let everything through. */
+const SETTLED = 0.1
+/** The slope of a filter without a peak at the cut, in the dB that Web Audio asks for. */
+const FLAT_Q = -3
 
 /** Why a playlist track is over: it reached its end, someone stopped it, or its file broke. */
 export type TrackEnd = 'ended' | 'stopped' | 'failed'
@@ -56,6 +68,29 @@ interface Loop {
   /** The same asset with its old cut, heard until this loop is ready. */
   replaces?: Loop
   onDone?: (end: TrackEnd) => void
+  /**
+   * Between the fade and the mix. At half the sample rate it lets everything through, and only a change of music
+   * closes it. It is there from the start: the audio thread may run between a connect and a disconnect, and the
+   * sound would be heard twice in that block, as a click.
+   */
+  veil: BiquadFilterNode
+  /** Gives the music its own speed back. */
+  settling?: ReturnType<typeof setTimeout>
+  /** Another music comes over it, and its fade is already on the way. */
+  isLeaving: boolean
+  /** It waits for the beat of the music that it replaces, which nothing has stopped yet. */
+  waiting: { outgoing: Loop[]; stop: () => void } | null
+  /** Still in the fade that this one brought. Whoever stops this one stops them too. */
+  leftovers: Loop[]
+  /** As it was asked for, to be asked again when it changes before it is heard. */
+  options: LaunchOptions
+  /** Saved while it was leaving. It only matters if it comes back. */
+  changed?: { asset: Asset; keepsPlace: boolean }
+  /** For a track: when to ask for the next one. */
+  approach: { crossfadeMs: number; tell: () => void } | null
+  approachTimer?: ReturnType<typeof setTimeout>
+  /** Ends an endless track. */
+  endless?: ReturnType<typeof setTimeout>
 }
 
 interface OneShot {
@@ -114,6 +149,32 @@ export interface LoopMix {
    * with a gain of 0, which wait for their moment in silence. Any other music takes the place of all of them.
    */
   stems?: StemClock
+  /** False changes the music at once, without waiting for the beat. */
+  sync?: boolean
+}
+
+export interface TrackOptions extends Omit<LoopMix, 'stems'> {
+  /** Repeats until it is stopped, as a playlist with only this track. See `finishPass`. */
+  isEndless?: boolean
+  /** The track that this one replaces, of any type. */
+  after?: number
+  /** `after` is near its end, and this one comes in before it. Left out, the Keeper asked for this one. */
+  isAtEnd?: boolean
+  /** How long the tracks of the playlist overlap. */
+  crossfadeMs?: number
+  /** Called right before the one that it replaces is over. */
+  onHeard?: () => void
+  /** Called a little before the next track must come in. Not for a crossfade of 0. */
+  onApproachingEnd?: () => void
+}
+
+interface LaunchOptions extends Pick<Loop, 'replaces' | 'onDone'>, TrackOptions, Pick<LoopMix, 'stems'> {
+  draw?: Draw
+  /** Seconds of the file. */
+  from?: number
+  /** The same sound with other settings: nothing changes for the others. */
+  isRelaunch?: boolean
+  approach?: Loop['approach']
 }
 
 export type PlayingIds = ReadonlySet<number>
@@ -131,6 +192,8 @@ class AssetPlayerClass {
   private loops = new Map<number, Loop>()
   /** Stopped, and still heard in their last fade. */
   private retiring = new Set<Loop>()
+  /** How each music in layers came in over another one. */
+  private stemChanges = new WeakMap<StemClock, { at: number; plan: TransitionPlan }>()
   private oneShots = new Set<OneShot>()
   private clips = new ClipCache()
   private preloading: AbortController | null = null
@@ -173,13 +236,13 @@ class AssetPlayerClass {
    * Starts a loop. Ambiences add up; a new music replaces the current one.
    * Returns false if it was already on, and then only its mix changes, or was stopped while it loaded.
    */
-  async startLoop(asset: Asset, { gain, fade, stems }: LoopMix = {}): Promise<boolean> {
+  async startLoop(asset: Asset, { gain, fade, sync, stems }: LoopMix = {}): Promise<boolean> {
     const current = this.loops.get(asset.id)
     if (current && !current.onDone && current.stems === (stems ?? null)) {
       if (gain !== undefined) this.setLoopGain(asset.id, gain, fade)
       return false
     }
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, seconds: fade, stems })
+    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), gain, fade, sync, stems })
   }
 
   /** The layers of a music that still play, heard or not. */
@@ -218,11 +281,29 @@ class AssetPlayerClass {
    * Plays a sound of any type once, as part of a playlist. It is stopped like a
    * loop. `onDone` is called once, unless this rejects because the file cannot be read.
    */
-  async playTrack(
-    asset: Asset, onDone: (end: TrackEnd) => void, { gain, fade, random = Math.random }: Omit<LoopMix, 'stems'> & Pick<FireOptions, 'random'> = {}
-  ): Promise<boolean> {
+  async playTrack(asset: Asset, onDone: (end: TrackEnd) => void, { random = Math.random, ...options }: TrackOptions & Pick<FireOptions, 'random'> = {}): Promise<boolean> {
     const draw = isLooped(asset.type) ? NO_DRAW : drawShot(random)
-    return this.launchLoop(asset, { replaces: this.takeOver(asset.id), onDone, draw, gain, seconds: fade })
+    return this.launchLoop(asset, { ...options, draw, replaces: this.takeOver(asset.id), onDone })
+  }
+
+  /** An endless track ends with the pass that is heard, and says so. False when nobody knows how long it is. */
+  finishPass(id: number): boolean {
+    const loop = this.loops.get(id)
+    const { duration_ms, end_ms } = loop?.asset ?? {}
+    const duration = duration_ms ?? end_ms
+    if (!loop?.read || duration === null || duration === undefined) return false
+    const { end } = resolveLoop(loop.asset, duration / 1000, true)
+    const seconds = Math.max(0, end - loop.read()) / loop.speed
+    loop.endsAt = AudioEngine.currentTime + seconds
+    loop.endless = setTimeout(() => {
+      if (this.loops.get(id) !== loop) return
+      const { onDone } = loop
+      loop.onDone = undefined
+      this.endLoop(loop, STOP_FADE)
+      onDone?.('ended')
+    }, seconds * 1000)
+    this.watchEnd(loop)
+    return true
   }
 
   /**
@@ -266,7 +347,22 @@ class AssetPlayerClass {
   /** Fades out in the time of the sound, or in `seconds`. */
   stopLoop(id: number, seconds?: number): void {
     const loop = this.loops.get(id)
-    if (loop) this.endLoop(loop, seconds ?? fadeOr(loop.asset.fade_out_ms, FADE_OUT))
+    if (!loop) return
+    if (seconds === undefined) this.endLoop(loop, fadeOr(loop.asset.fade_out_ms, FADE_OUT))
+    // Another sound may come in during that time
+    else this.endLoop(loop, seconds, true)
+  }
+
+  /** The Keeper pressed stop: at once, unless the sound has a fade of its own. */
+  cutLoop(id: number): void {
+    const loop = this.loops.get(id)
+    if (loop) this.endLoop(loop, fadeOr(loop.asset.fade_out_ms, STOP_FADE))
+  }
+
+  /** Shortens the last fade of what was already stopped. What leaves for a music that goes on keeps its crossfade. */
+  hurryStopped(seconds: number): void {
+    const kept = new Set([...this.loops.values()].flatMap(({ leftovers }) => leftovers))
+    for (const loop of this.retiring) if (!kept.has(loop)) this.retireLoop(loop, seconds)
   }
 
   /** Every music that loops by itself. A track belongs to its playlist. */
@@ -401,8 +497,11 @@ class AssetPlayerClass {
   /** Fast, however long the sounds take to fade out. */
   stopAll(): void {
     for (const request of this.pending) request.cancelled = true
-    for (const loop of [...this.loops.values()]) this.endLoop(loop)
-    this.hurryRetiring()
+    for (const loop of [...this.loops.values()]) {
+      // Stopping one may already have stopped another
+      if (this.loops.get(loop.asset.id) === loop) this.endLoop(loop, STOP_FADE)
+    }
+    this.hurryRetiring(undefined, STOP_FADE)
     this.stopOneShots(() => true)
     AssetPreview.stop()
     this.stopAllListeners.forEach((listener) => listener())
@@ -540,20 +639,35 @@ class AssetPlayerClass {
 
   /** Crossfades a loop into the same asset with other settings. `from` is in seconds of the file. */
   private relaunch(current: Loop, asset: Asset, from?: number): void {
+    // Another music is about to take its place, and holds on to it
+    if (current.isLeaving) {
+      current.changed = { asset, keepsPlace: from !== undefined }
+      return
+    }
+    const { onDone, gain, draw } = current
+    const isHeard = current.read !== null && !current.waiting
     // A replacement that is still loading is dropped; the audible loop stays.
     if (current.replaces) this.retireLoop(current)
-    const { onDone, draw } = current
-    this.launchLoop(asset, { replaces: current.replaces ?? current, onDone, draw, from, stems: current.stems ?? undefined }).catch((error: unknown) => {
+    const replaces = current.replaces ?? current
+    // Whoever asked for one that was not heard yet still waits for it
+    const options: LaunchOptions = isHeard
+      ? { replaces, onDone, draw, stems: current.stems ?? undefined, from, isRelaunch: true, approach: current.approach }
+      : { ...current.options, replaces, onDone, gain, from: from ?? current.options.from }
+    this.launchLoop(asset, options).catch((error: unknown) => {
       console.error('[AssetPlayer]', error)
       if (!this.loops.has(asset.id)) onDone?.('failed')
     })
   }
 
-  private async launchLoop(
-    asset: Asset,
-    { replaces, onDone, draw = NO_DRAW, from, gain = replaces?.gain ?? 1, seconds, stems }:
-      Pick<Loop, 'replaces' | 'onDone'> & Pick<LoopMix, 'gain' | 'stems'> & { draw?: Draw; from?: number; seconds?: number }
-  ): Promise<boolean> {
+  private async launchLoop(asset: Asset, options: LaunchOptions): Promise<boolean> {
+    // One that was not heard yet gives its place, and the music that it would replace goes on
+    if (options.replaces?.waiting) {
+      this.retireLoop(options.replaces)
+      if (options.replaces.stems !== (options.stems ?? null)) this.loops.delete(asset.id)
+      return this.launchLoop(asset, { gain: options.replaces.gain, ...options, replaces: undefined })
+    }
+    const { replaces, onDone, draw = NO_DRAW, stems, from, gain = replaces?.gain ?? 1, fade: seconds } = options
+    const { isEndless = false, onHeard, crossfadeMs = 0, onApproachingEnd } = options
     // The same sound in a long fade would be heard under this one
     this.hurryRetiring(asset.id)
     const ctx = AudioEngine.ctx
@@ -564,14 +678,21 @@ class AssetPlayerClass {
     fade.gain.value = 0
     mix.gain.value = gain
     const chain = new AssetChain(volume, fade, placed(asset, draw))
-    fade.connect(mix)
+    const veil = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: ctx.sampleRate / 2, Q: FLAT_Q })
+    fade.connect(veil)
+    veil.connect(mix)
     mix.connect(busFor(asset.type))
 
     const loop: Loop = {
       asset, draw, abort: new AbortController(), volume, chain, fade, mix, gain, stems: stems ?? null, voice: null, speed: speedOf(asset, draw), read: null,
-      startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone
+      startedAt: 0, endsAt: Infinity, fadeIn: replaces?.read ? 0 : asset.fade_in_ms / 1000, goneAt: Infinity, replaces, onDone,
+      veil, isLeaving: false, waiting: null, leftovers: replaces?.leftovers ?? [], options,
+      approach: options.approach ?? (onApproachingEnd && crossfadeMs > 0 ? { crossfadeMs, tell: onApproachingEnd } : null)
     }
-    const seat = stems?.join(loop.abort.signal)
+    let plan: TransitionPlan | null = null
+    let startsAt = 0
+    // The first one that is ready chooses the moment for all of them
+    const seat = stems?.join(loop.abort.signal, (earliest) => this.planStems(stems, earliest))
     // Replacing a loop keeps its place in the map. A layer that leaves its music, or goes into one, is a new start.
     if (replaces && replaces.stems !== loop.stems) this.loops.delete(asset.id)
     this.loops.set(asset.id, loop)
@@ -585,24 +706,36 @@ class AssetPlayerClass {
       const input = loop.voice?.input ?? volume
       const { signal } = loop.abort
       const onError = () => this.finishLoop(loop, 'failed')
-      if (seat) {
+      if (seat && stems) {
         const read = await startStem(asset, input, { signal, onError, speed: loop.speed, seat })
         loop.startedAt = read.startsAt
         loop.read = read
+        const change = this.stemChanges.get(stems)
+        // One that is late finds the change already made
+        if (!options.isRelaunch && change && change.at >= read.startsAt) plan = change.plan
       } else {
-        loop.read = await startSource(asset, input, {
+        const read = await startSource(asset, input, {
           signal,
-          once: onDone !== undefined,
+          once: onDone !== undefined && !isEndless,
           from,
           speed: loop.speed,
           onEndsAt: (time) => {
             loop.endsAt = time
-            if (loop.read) this.scheduleFades(loop)
+            if (!loop.read) return
+            this.scheduleFades(loop)
+            this.watchEnd(loop)
+          },
+          startAt: (earliest) => {
+            plan = this.planChange(loop, options, earliest)
+            if (!plan) return undefined
+            startsAt = AudioEngine.currentTime + plan.wait
+            return startsAt
           },
           onError,
           onEnded: () => this.finishLoop(loop, 'ended')
         })
-        loop.startedAt = AudioEngine.currentTime
+        loop.startedAt = Math.max(startsAt, AudioEngine.currentTime)
+        loop.read = read
       }
     } catch (error) {
       // The other layers do not wait for this one
@@ -621,13 +754,19 @@ class AssetPlayerClass {
     }
 
     if (this.loops.get(asset.id) !== loop) return false
+    if (plan) return this.changeMusic(loop, plan, options)
+    this.watchEnd(loop)
     this.scheduleFades(loop)
-    const fadeSeconds = seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN)
-    if (seat) {
-      // It is only heard in a moment, with the others
-      loop.fade.gain.setValueAtTime(0, loop.startedAt)
-      loop.fade.gain.linearRampToValueAtTime(1, loop.startedAt + fadeSeconds)
-    } else rampTo(loop.fade.gain, 1, fadeSeconds)
+    if (seconds !== undefined && isLooped(asset.type)) rampEqualPowerIn(loop.fade.gain, 1, loop.startedAt, seconds)
+    else {
+      const fadeSeconds = seconds ?? (loop.fadeIn > 0 ? STOP_FADE : FADE_IN)
+      if (seat) {
+        // It is only heard in a moment, with the others
+        loop.fade.gain.setValueAtTime(0, loop.startedAt)
+        loop.fade.gain.linearRampToValueAtTime(1, loop.startedAt + fadeSeconds)
+      } else rampTo(loop.fade.gain, 1, fadeSeconds)
+    }
+    onHeard?.()
     if (loop.replaces) {
       this.retireLoop(loop.replaces)
       loop.replaces = undefined
@@ -639,34 +778,225 @@ class AssetPlayerClass {
         if (other.asset.type === 'music' && !(stems && other.stems === stems)) this.stopLoop(other.asset.id, seconds)
       }
     }
+    if (options.after !== undefined && options.after !== asset.id) this.stopLoop(options.after, seconds)
     return true
   }
 
+  /** What goes away when this one is heard. The map is in the order of start: a music started after this one must win. */
+  private replacedBy(loop: Loop, after?: number): Loop[] {
+    const older = new Set<Loop>()
+    for (const other of this.loops.values()) {
+      if (other === loop) break
+      if (loop.asset.type === 'music' && other.asset.type === 'music' && !isSameMusic(loop, other)) older.add(other)
+    }
+    // A layer that becomes a music of its own, or the other way around, is another music with the same file
+    if (loop.replaces && loop.replaces.stems !== loop.stems) older.add(loop.replaces)
+    const previous = after === undefined ? undefined : after === loop.asset.id ? loop.replaces : this.loops.get(after)
+    if (previous) older.add(previous)
+    return [...older]
+  }
+
+  /** Null when no music is heard for this one to follow. */
+  private planChange(loop: Loop, options: LaunchOptions, earliest: number, replaced = this.replacedBy(loop, options.after)): TransitionPlan | null {
+    const { isRelaunch, isAtEnd, fade, sync, crossfadeMs = 0 } = options
+    if (isRelaunch || !isLooped(loop.asset.type)) return null
+    const last = replaced.filter((other) => other.read && !other.waiting && isLooped(other.asset.type)).at(-1)
+    if (!last) return null
+    const outgoing = last.stems ? this.mainStem(last.stems) ?? last : last
+    return planMusicTransition({
+      outgoing: outgoing.asset,
+      incoming: loop.asset,
+      position: outgoing.read!(),
+      speed: outgoing.speed,
+      remaining: Math.max(0, outgoing.endsAt - AudioEngine.currentTime),
+      lead: isAtEnd ? leadOf(outgoing, crossfadeMs) : undefined,
+      seconds: fade,
+      sync,
+      earliest
+    })
+  }
+
+  /** The layer that gives a music its key and its beat: the first one that is heard, or the first one. */
+  private mainStem(clock: StemClock, isReady = (loop: Loop) => loop.read !== null): Loop | undefined {
+    const layers = [...this.loops.values()].filter((loop) => loop.stems === clock && isReady(loop))
+    return layers.find(isHeard) ?? layers[0]
+  }
+
+  /** One change for all the layers that come in together. Returns the time of their first sample. */
+  private planStems(clock: StemClock, earliest: number): number {
+    const now = AudioEngine.currentTime
+    const main = this.mainStem(clock, () => true)
+    const layers = [...this.loops.values()].filter((loop) => loop.stems === clock)
+    const replaced = [...new Set(layers.flatMap((loop) => this.replacedBy(loop)))]
+    const plan = main ? this.planChange(main, main.options, earliest, replaced) : null
+    const at = now + Math.max(earliest, plan?.wait ?? 0)
+    // A layer never changes its speed, for all of them to stay in step
+    if (plan) this.stemChanges.set(clock, { at, plan: { ...plan, speedRatio: 1 } })
+    return at
+  }
+
+  /**
+   * From one music to another. The ramps are set ahead on the audio clock, and the old one only counts as
+   * stopped when the new one is heard: until then, giving the new one up leaves everything as it was.
+   */
+  private async changeMusic(loop: Loop, plan: TransitionPlan, { after, onHeard }: LaunchOptions): Promise<boolean> {
+    const { startedAt } = loop
+    const { seconds } = plan
+    const replaced = this.replacedBy(loop, after)
+    const outgoing = replaced.filter((other) => other.read && !other.waiting)
+    for (const other of replaced) if (!outgoing.includes(other)) this.endLoop(other)
+    // Whoever heard that may have stopped this one
+    if (this.loops.get(loop.asset.id) !== loop) return false
+    if (loop.replaces && !outgoing.includes(loop.replaces)) {
+      this.retireLoop(loop.replaces)
+      loop.replaces = undefined
+    }
+    const { rise, ...sweeps } = BRIDGE_SHAPES[plan.bridge]
+    const veil = (one: Loop, sweep: Sweep | null) => {
+      if (!sweep) return
+      // One that was still opening closes from where it is
+      const from = Math.min(sweep.from, one.veil.frequency.value)
+      sweepTo(one.veil.frequency, reachable(from), reachable(sweep.to), startedAt + sweep.start * seconds, (sweep.end - sweep.start) * seconds)
+    }
+
+    for (const other of outgoing) {
+      other.isLeaving = true
+      clearTimeout(other.settling)
+      // Its own fade would come on top of this one, unless it is already heard
+      const { end, fadeOut } = fadeOutAt(other.asset, other.voice, other.endsAt)
+      if (fadeOut > 0 && end !== Infinity && end - fadeOut > AudioEngine.currentTime) {
+        other.chain.setFades({ start: other.startedAt, end: Infinity, fadeIn: other.fadeIn, fadeOut: 0 })
+      }
+      rampEqualPowerOut(other.fade.gain, other.fade.gain.value, startedAt, seconds)
+      veil(other, sweeps.outgoing)
+    }
+    // The change is its fade
+    loop.fadeIn = 0
+    this.scheduleFades(loop)
+    rampEqualPowerIn(loop.fade.gain, 1, startedAt + rise * seconds, (1 - rise) * seconds)
+    // Nothing of it is heard yet
+    if (sweeps.incoming) loop.veil.frequency.value = reachable(sweeps.incoming.from)
+    veil(loop, sweeps.incoming)
+    // Only a sound in memory can change its speed while it plays
+    if (plan.speedRatio !== 1 && loop.read?.setSpeed) {
+      loop.speed *= plan.speedRatio
+      loop.read.setSpeed(loop.speed)
+    }
+
+    const wait = startedAt - AudioEngine.currentTime
+    if (wait > 0) {
+      const isOn = await new Promise<boolean>((resolve) => {
+        const timer = setTimeout(() => resolve(true), wait * 1000)
+        loop.waiting = {
+          outgoing,
+          stop: () => {
+            clearTimeout(timer)
+            resolve(false)
+          }
+        }
+      })
+      if (!isOn || this.loops.get(loop.asset.id) !== loop) return false
+      loop.waiting = null
+    }
+    loop.leftovers = outgoing.flatMap((other) => [other, ...other.leftovers.filter((one) => this.retiring.has(one))])
+    onHeard?.()
+    for (const other of outgoing) {
+      if (this.loops.get(other.asset.id) === other) this.loops.delete(other.asset.id)
+      else if (loop.replaces !== other) continue // It is already over
+      this.retireAt(other, startedAt + seconds)
+      tellStopped(other)
+    }
+    // Whoever heard that may have stopped this one
+    if (this.loops.get(loop.asset.id) !== loop) return false
+    loop.replaces = undefined
+    this.settle(loop, startedAt + seconds - AudioEngine.currentTime, plan.glideSeconds)
+    this.watchEnd(loop)
+    this.notify()
+    return true
+  }
+
+  /** The new music was given up before it was heard. */
+  private comeBack(loop: Loop): void {
+    if (!loop.isLeaving || this.loops.get(loop.asset.id) !== loop) return
+    loop.isLeaving = false
+    rampTo(loop.fade.gain, 1, COME_BACK)
+    this.scheduleFades(loop)
+    glideTo(loop.veil.frequency, AudioEngine.ctx.sampleRate / 2, COME_BACK)
+    this.settle(loop, COME_BACK, 0)
+    this.watchEnd(loop)
+    const { changed } = loop
+    loop.changed = undefined
+    if (changed) this.relaunch(loop, changed.asset, changed.keepsPlace ? loop.read?.() : undefined)
+  }
+
+  /** After a change: the filter is transparent, and the music has its own speed. */
+  private settle(loop: Loop, seconds: number, glideSeconds: number): void {
+    clearTimeout(loop.settling)
+    loop.settling = setTimeout(() => {
+      const speed = speedOf(loop.asset, loop.draw)
+      if (loop.speed === speed || !loop.read?.setSpeed) return
+      loop.speed = speed
+      loop.read.setSpeed(speed, glideSeconds || undefined)
+    }, (seconds + SETTLED) * 1000)
+  }
+
+  /** Tells the playlist in time for the next track to open. Called again when the end moves. */
+  private watchEnd(loop: Loop): void {
+    clearTimeout(loop.approachTimer)
+    const { approach, endsAt } = loop
+    // One that waits for its beat has nothing to hand over yet
+    if (!approach || endsAt === Infinity || loop.waiting) return
+    const seconds = endsAt - AudioEngine.currentTime - leadOf(loop, approach.crossfadeMs) - OPEN_AHEAD
+    loop.approachTimer = setTimeout(() => {
+      if (this.loops.get(loop.asset.id) !== loop || loop.isLeaving) return
+      loop.approach = null
+      approach.tell()
+    }, Math.max(0, seconds) * 1000)
+  }
+
   /** Only a track has an end to fade before. A loop fades out when it is stopped. */
-  private scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn }: Loop): void {
+  private scheduleFades({ chain, voice, asset, startedAt, endsAt, fadeIn, isLeaving }: Loop): void {
+    if (isLeaving) return
     chain.setFades({ start: startedAt, fadeIn, ...fadeOutAt(asset, voice, endsAt) })
   }
 
-  private endLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
+  private endLoop(loop: Loop, seconds = quickFadeOf(loop), isEqualPower = false): void {
     this.loops.delete(loop.asset.id)
-    this.retireLoop(loop, seconds)
-    if (loop.replaces) this.retireLoop(loop.replaces, seconds)
-    loop.onDone?.('stopped')
+    this.retireLoop(loop, seconds, isEqualPower)
+    // The music that leaves goes on while another layer comes in over it
+    const leftovers = [...this.loops.values()].some((other) => isSameMusic(loop, other)) ? [] : loop.leftovers
+    for (const other of [loop.replaces, ...leftovers]) if (other) this.retireLoop(other, seconds, isEqualPower)
+    tellStopped(loop)
     this.notify()
   }
 
-  private hurryRetiring(id?: number): void {
-    for (const loop of this.retiring) if (id === undefined || loop.asset.id === id) this.retireLoop(loop)
+  private hurryRetiring(id?: number, seconds?: number): void {
+    for (const loop of this.retiring) if (id === undefined || loop.asset.id === id) this.retireLoop(loop, seconds)
   }
 
-  private retireLoop(loop: Loop, seconds = quickFadeOf(loop)): void {
-    const goneAt = AudioEngine.currentTime + seconds
-    if (goneAt >= loop.goneAt) return
-    loop.goneAt = goneAt
+  private retireLoop(loop: Loop, seconds = quickFadeOf(loop), isEqualPower = false): void {
+    const now = AudioEngine.currentTime
+    if (now + seconds >= loop.goneAt) return
+    const { waiting } = loop
+    loop.waiting = null
+    waiting?.stop()
+    if (isEqualPower) rampEqualPowerOut(loop.fade.gain, loop.fade.gain.value, now, seconds)
+    else rampTo(loop.fade.gain, 0, seconds)
+    this.retireAt(loop, now + seconds)
+    // Unless another layer still comes in over it
+    const isExpected = (other: Loop) => [...this.loops.values()].some((one) => one !== loop && one.waiting?.outgoing.includes(other))
+    waiting?.outgoing.forEach((other) => {
+      if (!isExpected(other)) this.comeBack(other)
+    })
+  }
+
+  /** Its fade is already set, and is over at `time`. */
+  private retireAt(loop: Loop, time: number): void {
+    loop.goneAt = time
     clearTimeout(loop.disposal)
+    clearTimeout(loop.settling)
     this.retiring.add(loop)
-    rampTo(loop.fade.gain, 0, seconds)
-    loop.disposal = setTimeout(() => this.disposeLoop(loop), seconds * 1000 + 100)
+    loop.disposal = setTimeout(() => this.disposeLoop(loop), (time - AudioEngine.currentTime) * 1000 + 100)
   }
 
   /** The file ended, and its echo did not. */
@@ -677,12 +1007,13 @@ class AssetPlayerClass {
   }
 
   private disposeLoop(loop: Loop): void {
-    clearTimeout(loop.disposal)
+    for (const timer of [loop.disposal, loop.settling, loop.approachTimer, loop.endless]) clearTimeout(timer)
     this.retiring.delete(loop)
     loop.abort.abort()
     const disconnect = () => {
       loop.chain.disconnect()
       loop.fade.disconnect()
+      loop.veil.disconnect()
       loop.mix.disconnect()
     }
     if (loop.voice) loop.voice.close(disconnect)
@@ -696,6 +1027,20 @@ class AssetPlayerClass {
   }
 }
 
+/** Once, however many times it is stopped. */
+function tellStopped(loop: Loop): void {
+  const { onDone } = loop
+  loop.onDone = undefined
+  onDone?.('stopped')
+}
+
+/** Never more than half of the track, for a short one to be heard. */
+const leadOf = ({ asset, speed, startedAt, endsAt }: Loop, crossfadeMs: number) =>
+  Math.min(leadSeconds(asset, crossfadeMs, speed), (endsAt - startedAt) / 2)
+/** A filter cannot go over half the sample rate. */
+const reachable = (hz: number) => (hz >= OPEN_HZ ? AudioEngine.ctx.sampleRate / 2 : Math.min(hz, AudioEngine.ctx.sampleRate / 2))
+/** Two layers of one music. */
+const isSameMusic = (one: Loop, other: Loop) => one.stems !== null && one.stems === other.stems
 const isHeard = ({ stems, gain }: Loop) => stems === null || gain > 0
 const isPlaying = ({ isStopping, isOver }: OneShot) => !isStopping && !isOver
 const isDucking = (oneShot: OneShot) => oneShot.asset.duck_ambient === 1 && isPlaying(oneShot)

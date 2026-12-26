@@ -341,7 +341,10 @@ const MIGRATIONS: string[] = [
   ALTER TABLE assets ADD COLUMN room_mix REAL NOT NULL DEFAULT 0 CHECK (room_mix BETWEEN 0 AND 1);
   ALTER TABLE assets ADD COLUMN vintage REAL NOT NULL DEFAULT 0 CHECK (vintage BETWEEN 0 AND 1);
   ALTER TABLE voice_presets ADD COLUMN radio_mix REAL NOT NULL DEFAULT 0 CHECK (radio_mix BETWEEN 0 AND 1);
-  `
+  `,
+
+  // Version 21: how long two tracks of a playlist overlap. 0 is a dry cut.
+  `ALTER TABLE playlists ADD COLUMN crossfade_ms INTEGER NOT NULL DEFAULT 3000 CHECK(crossfade_ms BETWEEN 0 AND 10000)`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

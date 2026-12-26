@@ -1,4 +1,5 @@
 import { getDb } from '../connection.js'
+import { PLAYLIST_CROSSFADE_MS } from '../../../../src/shared/types/investigation.types.js'
 import type { Playlist, PlaylistItem } from '../../../../src/shared/types/investigation.types.js'
 import { copyName } from './copy-name.js'
 import { reorderRows } from './reorder.js'
@@ -27,9 +28,9 @@ export const PlaylistRepo = {
   create(data: PlaylistInput): Playlist {
     const db = getDb()
     const result = db
-      .prepare(`INSERT INTO playlists (investigation_id, name, mode, show_in_live, position)
-        VALUES (@investigation_id, @name, @mode, @show_in_live, (SELECT COALESCE(MAX(position) + 1, 0) FROM playlists WHERE investigation_id = @investigation_id))`)
-      .run({ show_in_live: 1, ...data })
+      .prepare(`INSERT INTO playlists (investigation_id, name, mode, show_in_live, crossfade_ms, position)
+        VALUES (@investigation_id, @name, @mode, @show_in_live, @crossfade_ms, (SELECT COALESCE(MAX(position) + 1, 0) FROM playlists WHERE investigation_id = @investigation_id))`)
+      .run({ show_in_live: 1, crossfade_ms: PLAYLIST_CROSSFADE_MS.default, ...data })
     return PlaylistRepo.get(result.lastInsertRowid as number)
   },
 
@@ -40,10 +41,10 @@ export const PlaylistRepo = {
   },
 
   /** What is left out keeps its value. */
-  update(id: number, { name, mode, show_in_live }: PlaylistUpdate): void {
+  update(id: number, { name, mode, show_in_live, crossfade_ms }: PlaylistUpdate): void {
     const { changes } = getDb()
-      .prepare('UPDATE playlists SET name = ?, mode = ?, show_in_live = COALESCE(?, show_in_live) WHERE id = ?')
-      .run(name, mode, show_in_live ?? null, id)
+      .prepare('UPDATE playlists SET name = ?, mode = ?, show_in_live = COALESCE(?, show_in_live), crossfade_ms = COALESCE(?, crossfade_ms) WHERE id = ?')
+      .run(name, mode, show_in_live ?? null, crossfade_ms ?? null, id)
     assertFound(changes, id)
   },
 
@@ -55,9 +56,9 @@ export const PlaylistRepo = {
   duplicate(id: number, investigationId?: number): Playlist {
     const db = getDb()
     return db.transaction(() => {
-      const { investigation_id, name, mode, show_in_live, items } = PlaylistRepo.get(id)
+      const { investigation_id, name, mode, show_in_live, crossfade_ms, items } = PlaylistRepo.get(id)
       const copy = PlaylistRepo.create({
-        investigation_id: investigationId ?? investigation_id, name: investigationId === undefined ? copyName(name) : name, mode, show_in_live
+        investigation_id: investigationId ?? investigation_id, name: investigationId === undefined ? copyName(name) : name, mode, show_in_live, crossfade_ms
       })
       for (const { asset_id, position } of items) PlaylistRepo.addItem({ playlist_id: copy.id, asset_id, position })
       return PlaylistRepo.get(copy.id)

@@ -69,9 +69,15 @@ export class StemClock {
   private readonly ready = new Gathering([], () => this.begin())
   private isDecoded = false
   private start: GroupStart | null = null
+  private chooseStart: ((earliest: number) => number) | undefined
 
-  /** Call before anything is awaited: the group waits for who is already here. */
-  join(signal: AbortSignal): StemSeat {
+  /**
+   * Call before anything is awaited: the group waits for who is already here. `chooseStart` is asked once, when
+   * they are ready, for the time of the first sample, which may be the next bar of the music before. `earliest`
+   * is how many seconds they need.
+   */
+  join(signal: AbortSignal, chooseStart?: (earliest: number) => number): StemSeat {
+    this.chooseStart ??= chooseStart
     const seat: StemSeat = {
       length: 0,
       measure: async (length) => {
@@ -105,8 +111,9 @@ export class StemClock {
 
   private begin(): void {
     const lengths = [...this.seats].map(({ length }) => length).filter((length) => length > 0)
+    const earliest = this.isDecoded ? LEAD.decoded : LEAD.read
     this.start = {
-      at: AudioEngine.currentTime + (this.isDecoded ? LEAD.decoded : LEAD.read),
+      at: this.chooseStart?.(earliest) ?? AudioEngine.currentTime + earliest,
       length: Math.min(...lengths)
     }
   }

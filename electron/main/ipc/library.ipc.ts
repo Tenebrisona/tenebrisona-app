@@ -4,7 +4,7 @@ import { deleteSeekIndex, saveSeekIndex } from '../../services/seek-index.servic
 import { VoicePresetRepo } from '../../services/db/repositories/voice-preset.repo.js'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
-import { ASSET_TYPES, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
+import { ASSET_TYPES, PLAYLIST_CROSSFADE_MS, PLAYLIST_MODES } from '../../../src/shared/types/investigation.types.js'
 import type { AssetBatchPatch, AssetUpdate, PlaylistUpdate } from '../../../src/shared/types/ipc.js'
 import type { Trim } from '../../../src/shared/trim.js'
 import { isValidTrim, MAX_TRIM_MS } from '../../../src/shared/trim.js'
@@ -107,7 +107,8 @@ function parsePlaylist(data: Record<string, unknown>): PlaylistUpdate {
   return {
     name: asText(data.name, 'name'),
     mode: asOneOf(data.mode, 'mode', PLAYLIST_MODES),
-    ...(data.show_in_live !== undefined && { show_in_live: asFlag(data.show_in_live, 'show_in_live') })
+    ...(data.show_in_live !== undefined && { show_in_live: asFlag(data.show_in_live, 'show_in_live') }),
+    ...(data.crossfade_ms !== undefined && { crossfade_ms: asInteger(data.crossfade_ms, 'crossfade_ms', PLAYLIST_CROSSFADE_MS.min, PLAYLIST_CROSSFADE_MS.max) })
   }
 }
 

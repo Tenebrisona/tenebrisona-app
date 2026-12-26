@@ -446,6 +446,17 @@ describe('version 19, over a full database of version 18', () => {
   })
 })
 
+it('gives every playlist of version 20 a transition of 3 s, and refuses one out of range', () => {
+  const db = new Database(':memory:')
+  runMigrations(db, 20)
+  db.exec("INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign'); INSERT INTO playlists (id, investigation_id, name) VALUES (1, 1, 'A')")
+  const before = db.prepare('SELECT * FROM playlists').get() as object
+  runMigrations(db, 21)
+  expect(appliedVersion(db)).toBe(21)
+  expect(db.prepare('SELECT * FROM playlists').get()).toEqual({ ...before, crossfade_ms: 3000 })
+  for (const value of [-1, 10_001]) expect(() => db.exec(`UPDATE playlists SET crossfade_ms = ${value}`)).toThrow('CHECK')
+})
+
 it('gives a slot back when its sound is removed, and drops the credit with it', () => {
   const db = new Database(':memory:')
   db.pragma('foreign_keys = ON')

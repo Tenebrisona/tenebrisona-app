@@ -167,10 +167,29 @@
 
 ## Decisões
 
+- Os stems trocam de música juntos: entram no mesmo compasso da música anterior, e o tom da troca vem do primeiro que se ouve. A velocidade deles nunca muda, para não se desencontrarem.
 - Os stems são a música da cena: outra faixa ou playlist toma o lugar de todos, e o contrário também. Duas cenas com um stem em comum continuam a mesma música; sem nenhum em comum, a nova começa do início.
 - Um stem mudo continua tocando em silêncio e não conta como camada ativa. Arquivos que diferem em até 0,1 s são cortados no tamanho do menor; com mais que isso, o formulário avisa que eles vão se desencontrar.
 - Até 15 min somados, os stems ficam decodificados na memória (cerca de 350 MB no pior caso); acima disso, são lidos aos poucos. Um arquivo de mais de 10 min que só o navegador lê entra com alguns milissegundos de diferença.
 - A cena que troca as camadas do Mythos conserva o ambiente do Nível I e só silencia as dos Níveis II e III. Se nenhum arquivo dela existe, o drone volta.
+
+## Fase 18 (transições musicais no compasso e no tom)
+
+- [x] Migração 21: `playlists.crossfade_ms` (3 s por padrão, de 0 a 10 s), também na cópia da investigação
+- [x] A música nova entra no compasso da que toca, ou no tempo quando o compasso está longe, em no máximo 1,25 s, e as duas se cruzam com a mesma potência. O plano é puro, em `src/audio/music-transition-plan.ts`
+- [x] Tons que não combinam: um filtro fecha a música que sai antes de a outra se abrir. Andamentos a menos de 4% se igualam durante a troca
+- [x] Playlists: a próxima faixa entra antes do fim da atual, nos compassos inteiros mais próximos do tempo escolhido
+- [x] Cortes de emergência em 30 a 50 ms, também enquanto a música nova espera o compasso e no meio da troca: "Parar tudo", o botão de parar o som e sair da sessão
+- [x] Preparo > Playlists: selo de como cada par de faixas se encontra, "Ordenar por harmonia" e "Transição entre faixas". Nenhum botão novo no Ao Vivo
+- [x] Som medido no app (`e2e/music-transitions.e2e.mjs`): entrada a menos de 1 ms do tempo, volume que varia menos de 0,2 dB e agudos dos dois tons nunca juntos (-41 dB)
+
+## Decisões
+
+- A troca no fim da faixa dura os compassos inteiros mais próximos do tempo pedido: com 3 s, um ou dois; com 10 s a 120 BPM, cinco. Uma faixa curta cede no máximo a metade dela.
+- Só músicas e ambientes se sobrepõem numa playlist. Falas e efeitos são ouvidos até o fim.
+- Só a música tocada da memória (com corte curto) acerta o andamento durante a troca. Num arquivo tocado inteiro, a emenda do loop conta amostras e não admite outra velocidade.
+- O botão de parar um som corta em 30 ms, a não ser que o som tenha o seu próprio fade de saída. O passo "Parar loop" de uma cena continua com 0,8 s.
+- O filtro da troca fica sempre no caminho do loop, aberto: ligá-lo na hora dava um estalo raro.
 
 - Detalhes da ponte e da sala: `docs/adr/0005-local-network-services.md`. Das duas saídas: `docs/adr/0001-audio-engine-singleton.md`.
 - O VTT nunca cria um investigador sozinho: sem o clique em "Importar elenco do VTT", só liga atores aos que já existem.
@@ -226,10 +245,11 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Com as cenas por nível, na mesma data, 35 de 38: `waveform`, `loops` e `long-loops`, que falham também na `main`; `horror` falhou com três suítes ao mesmo tempo e passou inteira na repetição. Com a Fase 17, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos erros da `main` no mesmo contêiner. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: 76 de 85 passam no Docker; o job `e2e-linux` saiu do CI até eles passarem. Em 25/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, 31 de 34 suítes passaram. `waveform` precisa de um codificador que o Electron de Linux não tem; `loops` e `long-loops` (saltos nas emendas em Ogg) falham também sem o Grimório v2. Com a Mesa Conectada, na mesma data, 32 de 36: as três de antes e `menu-music`, que perde um bloco de som de vez em quando (também sem este trabalho). `sound-shaping` falha de vez em quando nesse contêiner, também na `main`: um estalo ou um nível fora da margem de 1%. Com as capas nos botões, na mesma data, 34 de 38: `waveform`, `loops`, `long-loops` e `sound-shaping`. As três primeiras falham igual na `main`; a última passou ao rodar sozinha. Com as cenas por nível, na mesma data, 35 de 38: `waveform`, `loops` e `long-loops`, que falham também na `main`; `horror` falhou com três suítes ao mesmo tempo e passou inteira na repetição. Com a Fase 17, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos erros da `main` no mesmo contêiner. Com as transições no compasso, na mesma data, 36 de 39: `waveform`, `loops` e `long-loops`, com os mesmos testes falhando na `main` na mesma máquina; `sound-shaping` falhou com o processador ocupado e passou sozinha. Falta rodá-las no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 0,55 s pela trava, pela pasta e pelo banco, mas o Chromium pode levar mais que isso para soltar a pasta. Falta conferir no Windows.
 - O disparo repetido não vale para efeitos tocados dentro de uma playlist, que toca um item por vez.
+- O compasso é contado a partir do início do corte, com o BPM fixo. Uma música com silêncio antes do primeiro tempo, ou com o BPM errado, troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor.
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 
 - As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
@@ -265,3 +285,4 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
 16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
 17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
+18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.

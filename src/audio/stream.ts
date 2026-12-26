@@ -16,6 +16,8 @@ export interface StreamOptions {
   /** As in SourceOptions. */
   speed?: number
   onEndsAt?: (time: number) => void
+  /** As in SourceOptions. */
+  startAt?: (earliest: number) => number | undefined
 }
 
 /** The next pass starts this long before it is heard, and must fit in the recording of the splicer. */
@@ -50,6 +52,10 @@ const NEXT_READY_TIMEOUT_MS = 800
 const DURATION_ERROR = 0.3
 /** A sound that is still heard this long after its end is longer than its file declared. */
 const OVERTIME = 1
+/** An element takes about this long from being asked to play to being heard. */
+const START_LATENCY = 0.15
+/** An element that must start on time plays this long before, and the splicer holds it until then. */
+const HEAD_START = 0.6
 const PADDED = /\.(ogg|oga|opus|webm)$/i
 
 interface Pass {
@@ -75,7 +81,7 @@ interface Pass {
 export async function streamAsset(
   asset: Asset,
   destination: AudioNode,
-  { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt }: StreamOptions
+  { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt, startAt }: StreamOptions
 ): Promise<() => number> {
   await loadSplicer()
   signal.throwIfAborted()
@@ -156,6 +162,8 @@ export async function streamAsset(
     await untilReady(element, signal, hasStarted ? NEXT_READY_TIMEOUT_MS : READY_TIMEOUT_MS)
     signal.throwIfAborted()
     if (isGivenUp()) return
+    const at = hasStarted ? undefined : startAt?.(START_LATENCY)
+    if (at !== undefined) await until(at - HEAD_START, signal)
     const armed = new Promise<void>((resolve) => (pass.onArmed = resolve))
     command(slot, { type: 'arm', input })
     await armed
@@ -181,7 +189,8 @@ export async function streamAsset(
       toFileEnd: isWhole,
       padding: isFromStart ? (PADDED.test(asset.file_path ?? '') ? Math.round(PADDING / speed) : 0) : Math.round(SEEK_ERROR * rate),
       once: !loops,
-      speed
+      speed,
+      notBefore: at === undefined ? undefined : Math.round(at * sampleRate)
     })
     if (loops && isFromStart) void correctArrival(input, preroll)
   }
@@ -379,6 +388,21 @@ export async function streamAsset(
       : end - (endsAt - AudioEngine.currentTime) * speed
     return Math.min(Math.max(position, start), end)
   }
+}
+
+/** Waits for a time of the AudioContext. */
+async function until(time: number, signal: AbortSignal): Promise<void> {
+  const seconds = time - AudioEngine.currentTime
+  if (seconds > 0) {
+    await new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, seconds * 1000)
+      signal.addEventListener('abort', () => {
+        clearTimeout(timer)
+        resolve()
+      }, { once: true })
+    })
+  }
+  signal.throwIfAborted()
 }
 
 /**

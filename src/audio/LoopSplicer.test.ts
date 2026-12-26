@@ -325,3 +325,22 @@ describe('at another speed', () => {
     expect(types()).toEqual(['pass', 'pass'])
   })
 })
+
+it('holds the first pass until the frame it is given, and loses nothing of it nor of the joint', () => {
+  const file = counting(LENGTH)
+  const hear = (changes: Partial<PassOptions>) => {
+    frame = 0
+    heard = []
+    splicer.handle({ type: 'reset', run: 1 })
+    play(0, file, changes)
+    run(LENGTH - 5000)
+    play(1, file)
+    run(16_000)
+    return sound().slice(0, LENGTH + 4000)
+  }
+  const right = hear({})
+  events = []
+  expect(hear({ notBefore: 6000 })).toEqual(right)
+  expect(events[0]).toMatchObject({ type: 'pass', frame: 6000 })
+  expect(heard.findIndex((sample) => sample !== 0)).toBe(6000)
+})

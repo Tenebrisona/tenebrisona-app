@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { FakeLibrary } from './testing/fake-media'
-import { FakeBufferSource, FakeExternalSource, levelBetween } from './testing/fake-audio-context'
+import { cutoffBetween, FakeBufferSource, FakeExternalSource, levelBetween } from './testing/fake-audio-context'
 import type { FakeParam } from './testing/fake-audio-context'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
@@ -51,7 +51,7 @@ describe('loops', () => {
     expect(playing()).toEqual([1, 2, 3])
     await player.startLoop(asset(4, 'music'))
     expect(playing()).toEqual([1, 2, 4])
-    wait()
+    audio.advance(2.2)
     expect(library.open.size).toBe(3)
   })
 
@@ -717,14 +717,81 @@ describe('the layers of one music', () => {
 
   it('give their place to another music, and take the place of one', async () => {
     await player.startLoop(asset(9, 'music'))
-    await Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+    const starts = Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+    await settle()
+    audio.advance(0.5)
+    expect(await starts).toEqual([true, true])
     wait()
     expect(playing()).toEqual([1])
     await player.startLoop(asset(9, 'music'))
-    wait()
+    audio.advance(3) // A change takes 2 s
     expect(playing()).toEqual([9])
     expect(player.stemsOf(clock)).toEqual([])
     expect(buffers()).toEqual([])
+  })
+
+  describe('over another music', () => {
+    const old = (changes: Partial<Asset> = {}) => asset(9, 'music', 60, { start_ms: 0, end_ms: 50_000, bpm: 120, time_signature: '4/4', key: 'Am', ...changes })
+    const levels = () => buffers().map((source) => levelBetween(source, audio.bus.ambientBus))
+    const HALF = Math.SQRT1_2
+
+    it('come in together on its next bar, with the loudness of one', async () => {
+      await player.startLoop(old())
+      audio.advance(9.2) // The bar is at 10 s
+      const starts = Promise.all([start(asset(1, 'music')), start(asset(2, 'music'), 0)])
+      await settle()
+      const [, one, two] = buffers()
+      expect([one.startedAt, two.startedAt]).toEqual([expect.closeTo(10), one.startedAt])
+      audio.advance(0.7)
+      expect(levels()).toEqual([isAbout(1), 0, 0])
+      audio.advance(0.6) // The middle of the change of 1 s
+      expect(await starts).toEqual([true, true])
+      expect(levels()).toEqual([isAbout(HALF), isAbout(HALF), 0])
+      expect(playing()).toEqual([1])
+      audio.advance(1)
+      expect(levels()).toEqual([isAbout(1), 0])
+    })
+
+    it('never change their speed, and take the key of the first one that is heard', async () => {
+      await player.startLoop(old({ bpm: 100 }))
+      audio.advance(9)
+      const starts = Promise.all([start(asset(1, 'music', 60, { key: 'F#', bpm: 98 }), 0), start(asset(2, 'music', 60, { key: 'C', bpm: 98 }))])
+      await settle()
+      audio.advance(1)
+      await starts
+      expect(buffers().map(({ playbackRate }) => playbackRate.value)).toEqual([1, 1, 1])
+      // Am and C fit: no veil
+      expect(buffers().map((source) => cutoffBetween(source, audio.bus.ambientBus))).toEqual([4000, 4000, 4000])
+    })
+
+    it('bring it back only when the last of them is given up before the bar', async () => {
+      await player.startLoop(old())
+      audio.advance(9.2)
+      const starts = Promise.all([start(asset(1, 'music')), start(asset(2, 'music'))])
+      await settle()
+      player.cutLoop(1)
+      audio.advance(0.3)
+      player.cutLoop(2)
+      expect(await starts).toEqual([false, false])
+      audio.advance(3)
+      expect(playing()).toEqual([9])
+      expect(levels()).toEqual([isAbout(1)])
+    })
+
+    it('let it go on leaving when one of them is stopped in the middle of the change', async () => {
+      await player.startLoop(old())
+      audio.advance(9.2)
+      const starts = Promise.all([start(asset(1, 'music')), start(asset(2, 'music'))])
+      await settle()
+      audio.advance(1.3)
+      await starts
+      player.cutLoop(1)
+      audio.advance(0.1)
+      expect(levels()[0]).toBeGreaterThan(0.5)
+      player.cutLoop(2)
+      audio.advance(0.05)
+      expect(levels().filter((level) => level > 0)).toEqual([])
+    })
   })
 
   it('become a music of its own when the Keeper starts one of them', async () => {
@@ -768,5 +835,311 @@ describe('the layers of one music', () => {
     expect(audio.playingOn('ambientBus')).toEqual([])
     expect(library.open.size).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('from one music to another', () => {
+  /** From memory, so that its place in the file is known. */
+  const music = (id: number, changes: Partial<Asset> = {}, seconds = 50) => asset(id, 'music', 60, { start_ms: 0, end_ms: seconds * 1000, ...changes })
+  const levels = () => buffers().map((source) => levelBetween(source, audio.bus.ambientBus))
+  const cutoffs = () => buffers().map((source) => cutoffBetween(source, audio.bus.ambientBus))
+  const HALF = Math.SQRT1_2
+  /** Half the sample rate, where the filter lets everything through. */
+  const OPEN = 4000
+
+  it('opens the new one at the click, and lets it in on the next bar', async () => {
+    await player.startLoop(music(1, { bpm: 120, time_signature: '4/4' }))
+    audio.advance(9.2) // The bar is at 10 s
+    const done = player.startLoop(music(2))
+    await settle()
+    expect(library.decoded).toEqual([1, 2])
+    expect(buffers()[1].startedAt).toBeCloseTo(10)
+    audio.advance(0.75)
+    expect(levels()).toEqual([isAbout(1), 0])
+    expect(playing()).toEqual([1, 2])
+    audio.advance(1.05) // The middle of 2 s
+    await settle()
+    expect(await done).toBe(true)
+    expect(playing()).toEqual([2])
+    expect(levels()).toEqual([isAbout(HALF), isAbout(HALF)])
+    audio.advance(2)
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  it('goes back to the first one when the second is stopped before its bar', async () => {
+    await player.startLoop(music(1, { bpm: 120, key: 'Cm' }))
+    audio.advance(9.2)
+    const done = player.startLoop(music(2, { key: 'F#m' }))
+    await settle()
+    audio.advance(0.3)
+    player.cutLoop(2)
+    expect(await done).toBe(false)
+    audio.advance(3)
+    expect(playing()).toEqual([1])
+    expect(levels()).toEqual([isAbout(1)])
+    expect(cutoffs()).toEqual([OPEN])
+  })
+
+  it('lets the last of three win, and none is left behind', async () => {
+    await player.startLoop(music(1, { bpm: 120 }))
+    audio.advance(9.2)
+    const starts = [player.startLoop(music(2))]
+    await settle()
+    audio.advance(0.1)
+    starts.push(player.startLoop(music(3)))
+    await settle()
+    audio.advance(1)
+    await settle()
+    audio.advance(3)
+    expect(await Promise.all(starts)).toEqual([false, true])
+    expect(playing()).toEqual([3])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  it.each([['no tempo', { bpm: null }], ['a free time', { bpm: 120, time_signature: 'free' as const }]])('does not wait after a music with %s', async (_name, changes) => {
+    await player.startLoop(music(1, changes))
+    audio.advance(9.2)
+    expect(await player.startLoop(music(2))).toBe(true)
+    expect(playing()).toEqual([2])
+  })
+
+  it('changes at once when told not to wait', async () => {
+    await player.startLoop(music(1, { bpm: 120 }))
+    audio.advance(9.2)
+    expect(await player.startLoop(music(2), { fade: 0.6, sync: false })).toBe(true)
+    audio.advance(0.3)
+    expect(levels()).toEqual([isAbout(HALF), isAbout(HALF)])
+  })
+
+  it('closes the old one before the new one opens when their keys clash', async () => {
+    await player.startLoop(music(1, { key: 'Cm' }))
+    audio.advance(5)
+    await player.startLoop(music(2, { key: 'F#m' }), { fade: 4 })
+    audio.advance(1)
+    expect(cutoffs()).toEqual([expect.closeTo(Math.sqrt(4000 * 260), 0), 550])
+    audio.advance(1)
+    expect(cutoffs()).toEqual([expect.closeTo(260, 0), expect.closeTo(550, 0)])
+    // One of them is always heard
+    const [old, next] = levels()
+    expect(old ** 2 + next ** 2).toBeGreaterThan(0.7)
+    audio.advance(1)
+    expect(cutoffs()[1]).toBeGreaterThan(1400)
+    audio.advance(2)
+    expect(cutoffs()).toEqual([OPEN])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  it('has no filter between keys that fit', async () => {
+    await player.startLoop(music(1, { key: 'Am' }))
+    audio.advance(5)
+    await player.startLoop(music(2, { key: 'C' }))
+    audio.advance(1)
+    expect(cutoffs()).toEqual([OPEN, OPEN])
+  })
+
+  it('plays the new one at the tempo of the old one while both are heard, and then at its own', async () => {
+    await player.startLoop(music(1, { key: 'Am', bpm: 100 }))
+    audio.advance(4.8)
+    await player.startLoop(music(2, { key: 'C', bpm: 98 }))
+    audio.advance(1)
+    const [, next] = buffers()
+    expect(next.playbackRate.value).toBeCloseTo(100 / 98)
+    audio.advance(3.5) // The change, and part of the two bars
+    expect(next.playbackRate.value).toBeGreaterThan(1)
+    expect(next.playbackRate.value).toBeLessThan(100 / 98)
+    audio.advance(5)
+    expect(next.playbackRate.value).toBe(1)
+  })
+
+  it.each([
+    ['before the bar', 0.3],
+    ['in the middle of the change', 1.8]
+  ])('is cut in 50 ms by "stop everything", %s', async (_name, seconds) => {
+    await player.startLoop(music(1, { bpm: 120, key: 'Cm', fade_out_ms: 8000 }))
+    audio.advance(9.2)
+    void player.startLoop(music(2, { key: 'F#m' }))
+    await settle()
+    audio.advance(seconds)
+    await settle()
+    player.stopAll()
+    audio.advance(0.05)
+    expect(levels().filter((level) => level > 0)).toEqual([])
+    expect(playing()).toEqual([])
+    wait()
+    expect(buffers()).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('cuts one sound in 50 ms when the Keeper stops it, unless it has a fade of its own', async () => {
+    await player.startLoop(music(1, { bpm: 120 }))
+    audio.advance(1.3)
+    player.cutLoop(1)
+    audio.advance(0.05)
+    expect(levels()).toEqual([0])
+    await player.startLoop(asset(2, 'ambience', 60, { end_ms: 50_000, fade_out_ms: 2000 }))
+    wait()
+    player.cutLoop(2)
+    audio.advance(1)
+    expect(levels()).toEqual([isAbout(0.5)])
+  })
+
+  it('takes both away in 50 ms when the new one is stopped in the middle of the change', async () => {
+    await player.startLoop(music(1))
+    audio.advance(5)
+    await player.startLoop(music(2), { fade: 10 })
+    audio.advance(5)
+    expect(levels()).toEqual([isAbout(HALF), isAbout(HALF)])
+    player.cutLoop(2)
+    audio.advance(0.05)
+    expect(levels()).toEqual([0, 0])
+  })
+
+  it('also takes away the ones that two changes in a row left behind', async () => {
+    for (const id of [1, 2, 3]) {
+      await player.startLoop(music(id), { fade: 10 })
+      audio.advance(2)
+    }
+    player.stopLoop(3, 0.05)
+    audio.advance(0.06)
+    expect(levels().every((level) => level === 0)).toBe(true)
+  })
+
+  it('shortens the fade of what was stopped, and not of what leaves for a music that goes on', async () => {
+    await player.startLoop(music(1))
+    await player.startLoop(asset(3, 'ambience', 60, { end_ms: 50_000 }))
+    audio.advance(5)
+    await player.startLoop(music(2), { fade: 10 })
+    player.stopLoop(3, 10)
+    audio.advance(5)
+    player.hurryStopped(0.05)
+    audio.advance(0.05)
+    const [old, ambience, next] = levels()
+    expect(ambience).toBe(0)
+    expect(old ** 2 + next ** 2).toBeCloseTo(1, 2)
+  })
+
+  it('changes a sound that is leaving only if it comes back', async () => {
+    const first = music(1, { bpm: 120 })
+    await player.startLoop(first)
+    audio.advance(9.2)
+    const done = player.startLoop(music(2))
+    await settle()
+    player.applyTrim({ ...first, start_ms: 1000 })
+    await settle()
+    expect(buffers()).toHaveLength(2)
+    audio.advance(4)
+    await done
+    expect(playing()).toEqual([2])
+    // And now the second is given up
+    await player.startLoop(music(3, { bpm: 120 }))
+    audio.advance(9.2)
+    void player.startLoop(music(4))
+    await settle()
+    player.applyTrim(music(3, { bpm: 120, start_ms: 1000 }))
+    player.cutLoop(4)
+    await settle()
+    audio.advance(3)
+    await settle()
+    expect(playing()).toEqual([3])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  it('still tells who asked for it when it changes while it waits for the bar', async () => {
+    const onHeard = vi.fn()
+    const onDone = vi.fn()
+    await player.startLoop(music(1, { bpm: 120 }))
+    audio.advance(9.2)
+    void player.playTrack(music(2), onDone, { after: 1, onHeard })
+    await settle()
+    player.applyTrim(music(2, { start_ms: 1000 }))
+    await settle()
+    expect(onHeard).not.toHaveBeenCalled()
+    audio.advance(4)
+    await settle()
+    audio.advance(0.2)
+    expect(onHeard).toHaveBeenCalledOnce()
+    expect(onDone).not.toHaveBeenCalled()
+    expect(playing()).toEqual([2])
+    expect(levels()).toEqual([isAbout(1)])
+  })
+
+  describe('at the end of a track', () => {
+    const next = vi.fn()
+    beforeEach(() => next.mockReset())
+    const track = (item: Asset, options = {}) => {
+      const onDone = vi.fn()
+      void player.playTrack(item, onDone, { crossfadeMs: 3000, onApproachingEnd: next, ...options })
+      return onDone
+    }
+
+    it('asks for the next one in time, and starts it on the last bars', async () => {
+      const onDone = track(music(1, { bpm: 90, fade_out_ms: 1000 }, 32)) // 12 bars of 2.67 s
+      await settle()
+      audio.advance(26.3)
+      expect(next).not.toHaveBeenCalled()
+      audio.advance(0.1)
+      expect(next).toHaveBeenCalledOnce()
+      track(music(2), { after: 1, isAtEnd: true })
+      await settle()
+      expect(buffers()[1].startedAt).toBeCloseTo((60 / 90) * 44)
+      audio.advance(2.9)
+      expect(levels()).toEqual([isAbout(1), 0])
+      audio.advance(1.4)
+      await settle()
+      // Its own fade does not make a hole
+      const [old, new_] = levels()
+      expect(old ** 2 + new_ ** 2).toBeCloseTo(1, 2)
+      expect(onDone.mock.calls).toEqual([['stopped']])
+      audio.advance(2)
+      expect(playing()).toEqual([2])
+    })
+
+    it('asks for nothing while a short one still waits for the bar', async () => {
+      await player.startLoop(music(1, { bpm: 120 }))
+      audio.advance(9.2)
+      track(music(2, {}, 4), { after: 1 })
+      await settle()
+      audio.advance(0.5)
+      expect(next).not.toHaveBeenCalled()
+      audio.advance(0.5)
+      await settle()
+      audio.advance(0.1)
+      expect(next).toHaveBeenCalledOnce()
+    })
+
+    it('says only once that it stopped, with another one on the way', async () => {
+      const first = track(music(1, { bpm: 120 }))
+      await settle()
+      audio.advance(9.2)
+      const second = track(music(2), { after: 1 })
+      await settle()
+      first.mockImplementation(() => player.cutLoop(2))
+      player.stopAll()
+      expect(first).toHaveBeenCalledOnce()
+      expect(second).toHaveBeenCalledOnce()
+    })
+
+    it('does not overlap in a dry cut', async () => {
+      const onDone = track(music(1, {}, 10), { crossfadeMs: 0 })
+      await settle()
+      audio.advance(10.1)
+      expect(next).not.toHaveBeenCalled()
+      expect(onDone.mock.calls).toEqual([['ended']])
+    })
+
+    it('repeats the only track from memory, until its pass is asked to be the last', async () => {
+      const onDone = track(music(1, { duration_ms: 60_000 }, 10), { isEndless: true })
+      await settle()
+      audio.advance(23)
+      expect(library.decoded).toEqual([1])
+      expect(next).not.toHaveBeenCalled()
+      expect(player.finishPass(1)).toBe(true)
+      audio.advance(1.1)
+      expect(next).toHaveBeenCalledOnce()
+      audio.advance(5.8)
+      expect(onDone).not.toHaveBeenCalled()
+      audio.advance(0.2)
+      expect(onDone.mock.calls).toEqual([['ended']])
+    })
   })
 })
