@@ -1,5 +1,6 @@
 import { playStream } from './stream-playback'
 import { speedOf } from '../asset-chain'
+import type { ReadPosition } from '../AssetSource'
 import { resolveLoop } from '../loop-range'
 import type { Asset } from '../../shared/types/investigation.types'
 import type { StreamOptions } from '../stream'
@@ -14,8 +15,9 @@ export function playScan(
   asset: Asset,
   destination: AudioNode,
   { signal, loops, onError, onEnded, from, speed = speedOf(asset), onEndsAt, startAt, at }: StreamOptions & { at?: number }
-): Promise<() => number> {
-  const { start, end, repeat } = resolveLoop(asset, scan.duration, loops)
+): Promise<ReadPosition> {
+  const range = resolveLoop(asset, scan.duration, loops)
+  const { start, end, repeat } = range
   return new Promise((resolve, reject) => {
     signal.throwIfAborted()
     let hasStarted = false
@@ -27,7 +29,7 @@ export function playScan(
       {
         onStart: () => {
           hasStarted = true
-          resolve(stream.position)
+          resolve(Object.assign(() => stream.position(), { range: () => range }))
         },
         onEndsAt,
         startAt,

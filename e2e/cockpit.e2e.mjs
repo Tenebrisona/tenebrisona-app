@@ -87,6 +87,12 @@ const openTab = async (name) => {
   await app.evaluate((id) => document.querySelector(`[data-station="${id}"]`).click(), STATION[name])
   await sleep(150)
 }
+/** What the main process would tell about the bot. Nothing goes out of here. */
+const discord = (change) => app.evaluate(async (change) => {
+  const { useDiscordStore } = await import('/src/state/discord.store.ts')
+  useDiscordStore.setState({ status: { ...useDiscordStore.getInitialState().status, ...change } })
+}, change)
+const IN_CALL = { state: 'streaming', hasToken: true, current: { guildId: '1', channelId: '2', channelName: 'Sala de voz com um nome bem comprido' } }
 const chase = (...events) => app.evaluate(async (events) => {
   const control = await import('/src/features/chase/chase-control.ts')
   const { useChaseStore } = await import('/src/state/chase.store.ts')
@@ -238,6 +244,47 @@ for (const [width, height] of SIZES) {
     await tension({ type: 'reset' })
     await sleep(200)
     assert.deepEqual(await moved(), [])
+  })
+}
+
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: the ring of what plays goes around, and moves nothing`, async () => {
+    await setSize(width, height)
+    /** The progress of every ring in sight, by the selector of its button. */
+    const rings = () => app.evaluate(() => Object.fromEntries(['.sfx-button.is-playing', '.loop-button[aria-pressed="true"]', '.playlist-strip [aria-pressed="true"]'].map((selector) => [
+      selector, [...document.querySelectorAll(`${selector} > .playback-ring`)].filter((node) => node.checkVisibility()).map((node) => Number(node.style.getPropertyValue('--progress')))
+    ])))
+    /** One effect with a cover and one without, a loop of each kind and a playlist. */
+    const play = (selector, indexes) => app.evaluate((selector, indexes) => {
+      for (const index of indexes) document.querySelectorAll(selector)[index].click()
+    }, selector, indexes)
+    const decks = { Playlists: ['.playlist-strip button', [0], '.playlist-strip [aria-pressed="true"]'], Loops: ['.loop-button', [4, 5], '.loop-button[aria-pressed="true"]'] }
+    for (const [deck, [selector, indexes, on]] of Object.entries(decks)) {
+      if (width === 800) await app.click(deck, '.deck-tabs')
+      await mark(deck)
+      await play(selector, indexes)
+      await waitFor(async () => (await rings())[on].length >= indexes.length, `the rings of ${deck}`)
+      await play('.sfx-button', [1, 2])
+      await waitFor(async () => (await rings())['.sfx-button.is-playing'].length === 2, 'the rings of the effects')
+      const seen = []
+      for (let i = 0; i < 5; i++) {
+        seen.push(await rings())
+        await sleep(60)
+      }
+      await shot(`${width}-ring-${deck}`)
+      assert.deepEqual(await moved(deck), [], deck)
+      assert.deepEqual((await audit()).problems, [], deck)
+      for (const one of [on, '.sfx-button.is-playing']) {
+        for (const index of seen[0][one].keys()) {
+          assert.ok(new Set(seen.map((state) => state[one][index])).size > 2, `${one} stands still: ${JSON.stringify(seen)}`)
+        }
+      }
+      const shots = seen.map((state) => state['.sfx-button.is-playing'][0]).filter((value) => value !== undefined)
+      assert.deepEqual(shots, [...shots].sort((a, b) => a - b), 'an effect only goes forward')
+    }
+    await app.click('Parar tudo')
+    await waitFor(() => app.evaluate(() => !document.querySelector('.playback-ring')), 'the rings to leave')
+    if (width === 800) await app.click('Cenas', '.deck-tabs')
   })
 }
 
@@ -645,7 +692,8 @@ test('a double click ends or starts a bout once', async () => {
   }
 })
 
-test('Preparo shows the vacuum, the level, the chase and the microphone in every tab', async () => {
+test('Preparo shows the vacuum, the level, the chase, the microphone and the call in every tab', async () => {
+  await discord(IN_CALL)
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.evaluate(async () => (await import('/src/audio/VoiceModulator.ts')).VoiceModulator.start())
   await chase({ type: 'start' })
@@ -654,20 +702,21 @@ test('Preparo shows the vacuum, the level, the chase and the microphone in every
     await setSize(width, height)
     for (const tab of ['Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz', 'Dossiê', 'Linha do tempo']) {
       await app.click(tab, '.session-tabs')
-      const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals button')].map((node) => {
+      const signals = await app.evaluate(() => [...document.querySelectorAll('.session-signals > *')].map((node) => {
         const box = node.getBoundingClientRect()
         const others = [...document.querySelectorAll('.session-header button, .session-tabs button, .session-group, .master-volume')]
         const isCovered = others.some((other) => {
           const { left, right, top, bottom } = other.getBoundingClientRect()
           return other !== node && box.left < right && left < box.right && box.top < bottom && top < box.bottom
         })
-        return !isCovered && box.left >= 0 && box.right <= innerWidth && node.textContent
+        return !isCovered && box.left >= 0 && box.right <= innerWidth && (node.matches('.signal-discord') ? 'Discord' : node.textContent)
       }))
-      assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Perseguição ativa (Dist. 3)', 'Microfone aberto'], `${tab} at ${width}`)
+      assert.deepEqual(signals, ['Vácuo ativo', 'Nível III', 'Perseguição ativa (Dist. 3)', 'Microfone aberto', 'Discord'], `${tab} at ${width}`)
       if (tab === 'Tensão') await shot(`prep-${width}-signals`)
     }
   }
   await chase({ type: 'end', outcome: 'aborted' })
+  await discord({})
   await setSize(1280, 720)
   await app.click('Nível III', '.session-signals')
   assert.equal(await app.evaluate(() => document.querySelector('[role=tab][aria-selected=true]').textContent), 'Tensão')
@@ -699,7 +748,34 @@ test('1280x720: the header of Preparo is one line, and a signal moves nothing', 
   await tension({ type: 'level_set', level: 3 }, { type: 'vacuum_started' })
   await app.waitForText('Nível III')
   assert.deepEqual(await moved(), [])
+  await discord(IN_CALL)
+  await waitFor(() => app.evaluate(() => document.querySelector('.signal-discord') !== null), 'the call')
+  assert.deepEqual(await moved(), [])
+  await discord({})
   await tension({ type: 'reset' })
+})
+
+test('a call that starts, falls and ends moves nothing in Ao Vivo, and only a fall is told', async () => {
+  await app.click('Ao Vivo', '.session-modes')
+  const notice = () => app.evaluate(() => document.querySelector('.live-decks .session-notices [role=alert]')?.textContent ?? null)
+  for (const [width, height] of SIZES) {
+    await setSize(width, height)
+    await mark()
+    await discord(IN_CALL)
+    await sleep(100)
+    assert.equal(await notice(), null)
+    assert.deepEqual(await moved(), [], `in the call at ${width}`)
+    await discord({ ...IN_CALL, state: 'reconnecting', isInterrupted: true })
+    await waitFor(async () => (await notice())?.includes('A transmissão no Discord caiu'), 'the fall')
+    assert.deepEqual(await moved(), [], `the fall at ${width}`)
+    await shot(`${width}-discord-lost`)
+    await discord({ hasToken: true, state: 'ready', error: 'removed', isInterrupted: true })
+    await waitFor(async () => (await notice())?.includes('Alguém tirou o Bot'), 'the end')
+    assert.deepEqual(await moved(), [], `the end at ${width}`)
+    await discord({})
+    await waitFor(async () => (await notice()) === null, 'the notice to go away')
+  }
+  await app.click('Preparo', '.session-modes')
 })
 
 test('1280x720: the playlist that plays shows its whole name', async () => {
