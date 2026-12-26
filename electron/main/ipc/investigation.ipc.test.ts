@@ -10,6 +10,7 @@ const { handlers, connection } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
+  app: { getPath: () => '/no-user-data' },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -169,11 +170,12 @@ describe('what goes to Ao Vivo', () => {
       INSERT INTO assets (id, title, type, missing_flag) VALUES (1, 'A', 'music', 1), (2, 'B', 'sfx', 1), (3, 'C', 'sfx', 0), (4, 'D', 'sfx', 1);
       INSERT INTO scenes (id, investigation_id, name, kind, music_asset_id) VALUES (1, ${id}, 'X', 'continuous', 1);
       INSERT INTO scene_stings (scene_id, asset_id) VALUES (1, 2), (1, 3);
+      INSERT INTO scene_music_stems (scene_id, asset_id) VALUES (1, 4);
     `)
     invoke('investigation:setSoundboard', id, [2, 3])
     const start = (timestamp: string) => ({ investigation_id: id, event_type: 'session_start', payload_json: null, timestamp })
     invoke('session:log', [start('2026-12-22T20:00:00.000Z'), start('2026-12-20T20:00:00.000Z')])
-    expect(getAll()).toMatchObject([{ missing_asset_count: 2, last_session_at: '2026-12-22 20:00:00.000' }])
+    expect(getAll()).toMatchObject([{ missing_asset_count: 3, last_session_at: '2026-12-22 20:00:00.000' }])
   })
 
   it('takes who is away out of the session without touching the sheet', () => {
@@ -197,7 +199,8 @@ it('duplicates the preparation, and neither the people nor the files', () => {
   invoke('scene:create', { investigation_id: id, name: 'Porta', steps: [{ delay_ms: 0, kind: 'effect', asset_id: 2 }] })
   invoke('scene:create', {
     investigation_id: id, name: 'Cais', kind: 'continuous', notes: 'neblina', show_in_live: 0, music_mode: 'playlist', playlist_id: playlist.id, music_asset_id: null,
-    music_volume: 0.5, mythos_level: 2, ambience_layers: [{ asset_id: 3, volume: 0.4, enabled: 1 }], stings: [{ asset_id: 2, volume: 1, enabled: 0 }],
+    music_volume: 0.5, mythos_level: 2, ambience_layers: [{ asset_id: 3, volume: 0.4, enabled: 1, levels_mask: 1 }], stings: [{ asset_id: 2, volume: 1, enabled: 0, levels_mask: 4 }],
+    use_music_stems: 1, music_stems: [{ asset_id: 1, volume: 0.7, enabled: 1, levels_mask: 6 }], replaces_mythos_layers: 1, sting_mythos_scale: 1,
     sting_min_interval_s: 8, sting_max_interval_s: 20, crossfade_ms: 3000
   })
   invoke('investigation:setSoundboard', id, [2, 3])
@@ -210,7 +213,46 @@ it('duplicates the preparation, and neither the people nor the files', () => {
   const plain = (scene: Scene) => ({ ...scene, id: 0, investigation_id: 0 })
   const [steps, atmosphere] = (invoke('scene:getByInvestigation', id) as Scene[]).map(plain)
   expect((invoke('scene:getByInvestigation', copy.id) as Scene[]).map(plain)).toEqual([steps, { ...atmosphere, playlist_id: copied.id }])
+  expect(atmosphere).toMatchObject({
+    use_music_stems: 1, replaces_mythos_layers: 1, sting_mythos_scale: 1, music_stems: [{ asset_id: 1, volume: 0.7, levels_mask: 6 }],
+    ambience_layers: [{ levels_mask: 1 }], stings: [{ levels_mask: 4 }]
+  })
   expect(invoke('investigation:getLoadout', copy.id)).toEqual({ asset_ids: [2, 3], voice_preset_ids: [] })
   expect(connection.db.prepare('SELECT COUNT(*) FROM assets').pluck().get()).toBe(3)
   expect(() => invoke('investigation:duplicate', 99)).toThrow('not found')
+})
+
+describe('the chase of an investigation', () => {
+  beforeEach(() => void connection.db.exec("INSERT INTO assets (id, title, type, missing_flag) VALUES (1, 'Corrida', 'music', 1), (2, 'Porta', 'sfx', 0)"))
+  const playlistOf = (investigation_id: number) => (invoke('playlist:create', { investigation_id, name: 'Fuga', mode: 'loop' }) as Playlist).id
+
+  it('starts on foot and with the music of the scene, and saves what was chosen', () => {
+    const { id } = create()
+    expect(getAll()).toMatchObject([{ chase_style: 'foot', chase_music_mode: 'keep', chase_playlist_id: null, chase_music_asset_id: null, missing_asset_count: 0 }])
+    const chase = { chase_style: 'vehicle', chase_music_mode: 'track', chase_playlist_id: playlistOf(id), chase_music_asset_id: 1 }
+    invoke('investigation:update', id, chase)
+    invoke('investigation:update', id, { title: 'B' })
+    expect(getAll()).toMatchObject([{ title: 'B', ...chase, missing_asset_count: 1 }])
+  })
+
+  it('refuses what cannot be played', () => {
+    const { id } = create()
+    const other = playlistOf(create('Outra').id)
+    const refused: [Record<string, unknown>, string][] = [
+      [{ chase_style: 'boat' }, 'chase_style'], [{ chase_music_mode: 'loud' }, 'chase_music_mode'],
+      [{ chase_playlist_id: other }, `playlist ${other} not found`], [{ chase_playlist_id: '1' }, 'chase_playlist_id'],
+      [{ chase_music_asset_id: 9 }, 'asset 9 not found'], [{ chase_music_asset_id: 2 }, 'not music']
+    ]
+    for (const [change, reason] of refused) expect(() => invoke('investigation:update', id, change), reason).toThrow(reason)
+  })
+
+  it('goes to the copy, which plays its own playlist', () => {
+    const { id } = create()
+    const playlist = playlistOf(id)
+    invoke('investigation:update', id, { chase_style: 'cosmic', chase_music_mode: 'playlist', chase_playlist_id: playlist, chase_music_asset_id: 1 })
+    const copy = invoke('investigation:duplicate', id) as InvestigationSummary
+    const [copied] = invoke('playlist:getByInvestigation', copy.id) as Playlist[]
+    expect(copied.id).not.toBe(playlist)
+    expect(copy).toMatchObject({ chase_style: 'cosmic', chase_music_mode: 'playlist', chase_playlist_id: copied.id, chase_music_asset_id: 1 })
+  })
 })

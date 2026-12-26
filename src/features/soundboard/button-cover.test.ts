@@ -18,10 +18,10 @@ const cello = { assetId: CELLO, file: 'cello.jpg' }
 const thunder = { assetId: THUNDER, file: 'thunder.webp' }
 
 const playlist = (...ids: number[]) => ({ id: 7, items: ids.map((asset_id, position) => ({ id: position + 1, playlist_id: 7, asset_id, position })) })
-const layer = (asset_id: number, enabled: 0 | 1 = 1): SceneLayer => ({ asset_id, volume: 1, enabled })
+const layer = (asset_id: number, enabled: 0 | 1 = 1): SceneLayer => ({ asset_id, volume: 1, enabled, levels_mask: 7 })
 const base = { id: 1, investigation_id: 1, name: 'Porto', notes: '', show_in_live: 1, position: 0 } as const
 const continuous = (data: Partial<ContinuousScene>): ContinuousScene => ({
-  ...base, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, mythos_level: null,
+  ...base, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, mythos_level: null,
   ambience_layers: [], stings: [], sting_min_interval_s: 30, sting_max_interval_s: 60, crossfade_ms: 2500, ...data
 })
 const sequential = (steps: SequentialScene['steps']): SequentialScene => ({ ...base, kind: 'sequential', steps })
@@ -64,6 +64,7 @@ describe('sceneCover, continuous', () => {
   it('falls back to the track or to the playlist', () => {
     expect(cover({ ambience_layers: [layer(PLAIN)], music_mode: 'track', music_asset_id: CELLO, stings: [layer(THUNDER)] })).toEqual(cello)
     expect(cover({ music_mode: 'playlist', playlist_id: 7, stings: [layer(THUNDER)] })).toEqual(cello)
+    expect(cover({ use_music_stems: 1, music_stems: [layer(RAIN, 0), layer(CELLO)], stings: [layer(THUNDER)] })).toEqual(cello)
   })
 
   it('ignores a music that the mode does not play, and a playlist that is gone', () => {

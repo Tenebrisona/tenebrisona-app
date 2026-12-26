@@ -1,6 +1,9 @@
 /** The phone of a player: a browser of its own, in another process, that knows only the link. See phone.mjs. */
 const { app, BrowserWindow } = require('electron')
 
+// Several of them may be open, one over the other, and each one is a screen of its own
+app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+
 app.whenReady().then(() => {
   const window = new BrowserWindow({ width: 390, height: 844, show: false, webPreferences: { sandbox: true } })
   // Not the switch that mutes the browser, which would never count the page as one that plays

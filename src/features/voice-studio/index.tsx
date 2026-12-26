@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom'
 import { PiCopyFill, PiDownloadSimpleBold, PiPlusBold, PiTrashFill, PiUploadSimpleBold } from 'react-icons/pi'
 import { useVoiceLibrary } from '../../audio/useVoiceLibrary'
 import { VoiceModulator } from '../../audio/VoiceModulator'
-import { copyVoice, customVoiceId, isCopyExact, newVoice, VOICE_PRESETS } from '../../audio/voice-presets'
+import { copyVoice, customVoiceId, newVoice, VOICE_PRESETS } from '../../audio/voice-presets'
 import type { Voice } from '../../audio/voice-presets'
 import type { CustomVoiceData, CustomVoicePreset } from '../../shared/voice-presets'
 import { t } from '../../shared/i18n'
@@ -162,7 +162,7 @@ export default function VoiceStudio() {
           )}
           {saved
             ? <VoiceEditor key={saved.id} voice={saved} onChange={(next) => change(saved.id, next)} />
-            : <p className="hint">{t(isCopyExact(selected) ? 'voiceStudio.nativeFixed' : 'voiceStudio.nativeNear')}</p>}
+            : <p className="hint">{t('voiceStudio.nativeFixed')}</p>}
         </div>
       </div>
 

@@ -2,7 +2,7 @@ import { AudioEngine } from './AudioEngine'
 import { SpeedClock } from './SpeedClock'
 import { speedOf } from './asset-chain'
 import { recordedVoice } from './RecordedVoice'
-import { clipBuffer } from './clip'
+import { clipBuffer, MAX_DECODED_SECONDS } from './clip'
 import { hasIntro, resolveLoop } from './loop-range'
 import type { LoopRange } from './loop-range'
 import { FileScan } from './peaks/FileScan'
@@ -13,16 +13,13 @@ import { assetUrl } from '../shared/local-audio'
 import { isTrimmed } from '../shared/trim'
 import type { Asset, AssetType } from '../shared/types/investigation.types'
 
-/** Longer files are streamed: decoded, they would take too much memory. */
-export const MAX_DECODED_SECONDS = 600
-
 /**
  * Formats without an index of where each moment is. A media element guesses it from the bitrate: tens of
  * milliseconds away in a constant one, seconds or minutes in a variable one.
  */
 const GUESSED_SEEK = /\.(mp3|aac)$/i
 
-export { releaseMedia }
+export { MAX_DECODED_SECONDS, releaseMedia }
 
 // Ahead of the first loop, which would wait for it. That loop tries again and reports a failure.
 loadSplicer().catch(() => {})
@@ -40,17 +37,24 @@ export interface SourceOptions {
   buffer?: AudioBuffer | null
   /** Where to start, in seconds of the original file. */
   from?: number
+  /** When to start, as a time of the AudioContext, for a decoded clip. Left out, now. */
+  at?: number
   /** 1 is the speed of the file. Left out, it is the one that the pitch of the asset gives. */
   speed?: number
   /** When a sound that does not loop ends, as a time of the AudioContext. Called again when that moves. */
   onEndsAt?: (time: number) => void
+  /**
+   * Asked once, when the sound is ready to start: the time of the AudioContext of its first sample. `earliest`
+   * is how many seconds this source needs. Undefined, or left out, it starts at once.
+   */
+  startAt?: (earliest: number) => number | undefined
 }
 
 /** Position in seconds of the original file. */
 export interface ReadPosition {
   (): number
   /** Changes the speed while it plays. A stream cannot: it has to start again from where it is. */
-  setSpeed?: (speed: number) => void
+  setSpeed?: (speed: number, seconds?: number) => void
 }
 
 export function isLooped(type: AssetType): boolean {
@@ -141,14 +145,14 @@ export async function openMedia(id: number, signal: AbortSignal): Promise<HTMLAu
   return element
 }
 
-function playClip(
+export function playClip(
   asset: Asset,
   clip: AudioBuffer,
   { start: clipStart, repeat }: LoopRange,
   destination: AudioNode,
   options: SourceOptions
 ): ReadPosition {
-  const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt } = options
+  const { signal, from = clipStart, speed = speedOf(asset), onEnded, onEndsAt, startAt } = options
   const loops = shouldLoop(asset, options)
   const source = AudioEngine.createBufferSource(clip)
   source.loop = loops
@@ -162,11 +166,12 @@ function playClip(
     if (!signal.aborted) onEnded?.()
   }
   const offset = Math.min(Math.max(from - clipStart, 0), clip.duration)
-  const clock = new SpeedClock(offset, speed, AudioEngine.currentTime)
+  const at = options.at ?? startAt?.(0)
+  const clock = new SpeedClock(offset, speed, Math.max(at ?? 0, AudioEngine.currentTime))
   const tellEnd = () => {
     if (!loops) onEndsAt?.(clock.timeOf(clip.duration))
   }
-  source.start(0, offset)
+  source.start(at ?? 0, offset)
   tellEnd()
   signal.addEventListener('abort', () => source.stop(), { once: true })
 
@@ -176,8 +181,8 @@ function playClip(
     return clipStart + (loops ? loopStart + ((position - loopStart) % (clip.duration - loopStart)) : clip.duration)
   }
   return Object.assign(read, {
-    setSpeed: (next: number) => {
-      clock.change(source.playbackRate, next)
+    setSpeed: (next: number, seconds?: number) => {
+      clock.change(source.playbackRate, next, seconds)
       tellEnd()
     }
   })

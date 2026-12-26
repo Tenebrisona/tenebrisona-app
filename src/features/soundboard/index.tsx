@@ -117,7 +117,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
   // The timeline keeps the time of the click: a loop takes longer to load than an effect fired after it
   const toggleLoop = (asset: Asset) => {
     if (playingIds.has(asset.id)) {
-      AssetPlayer.stopLoop(asset.id)
+      AssetPlayer.cutLoop(asset.id)
       return
     }
     const askedAt = new Date()

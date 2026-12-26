@@ -10,8 +10,8 @@ import type { WebRequest } from './cover-search.js'
 export const requestWithoutRedirect: WebRequest = (url, { headers, signal }) => new Promise((resolve, reject) => {
   signal.throwIfAborted()
   const call = net.request({ url, redirect: 'manual', credentials: 'omit' })
-  // The name and the version of the app, and nothing about who uses it
-  call.setHeader('User-Agent', `Tenebrisona/${app.getVersion()}`)
+  // What Wikimedia and MusicBrainz ask of a client: a name, a version and where it comes from. Nothing about who uses it
+  call.setHeader('User-Agent', `Tenebrisona/${app.getVersion()} (Desktop Tabletop Audio Manager; https://github.com/Jeraross/Tenebrisona)`)
   for (const [name, value] of Object.entries(headers)) call.setHeader(name, value)
   const giveUp = () => {
     call.abort()
@@ -23,9 +23,12 @@ export const requestWithoutRedirect: WebRequest = (url, { headers, signal }) => 
   call.on('response', (message) => {
     const status = message.statusCode
     const hasBody = status !== 204 && status !== 205 && status !== 304
-    const length = message.headers['content-length']
     const body = hasBody ? (Readable.toWeb(message as unknown as Readable) as ReadableStream<Uint8Array> as unknown as BodyInit) : null
-    resolve(new Response(body, { status, headers: length ? { 'content-length': String(length) } : {} }))
+    const headers = Object.fromEntries(['content-length', 'retry-after'].flatMap((name) => {
+      const value = message.headers[name]
+      return value ? [[name, String(value)]] : []
+    }))
+    resolve(new Response(body, { status, headers }))
   })
   call.on('error', reject)
   call.end()

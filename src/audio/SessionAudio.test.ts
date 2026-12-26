@@ -6,13 +6,17 @@ import type { BusName } from './AudioEngine'
 import { FakeSource } from './testing/fake-audio-context'
 import type { FakeGain, FakeParam } from './testing/fake-audio-context'
 import type { SanityLoss } from '../state/loss-history'
+import { NO_CHASE } from '../state/chase-rules'
+import type { ChaseState } from '../state/chase-rules'
 import { createMind } from '../state/sanity-rules'
+import type { ContinuousScene } from '../shared/types/investigation.types'
 import type { Mind } from '../shared/types/sanity.types'
 
 const BUSES: BusName[] = ['ambientBus', 'sfxBus', 'voiceBus', 'madnessBus']
 const CALM: SessionSoundState = {
   threshold: 'normal', isScarred: false, bouts: new Map(), silentBouts: new Set(), level: 1, isVacuum: false, isPushing: false, lastPush: null
 }
+const CHASE: ChaseState = { ...NO_CHASE, isActive: true, distance: 1, round: 1 }
 const bouts = (...ids: number[]): SessionSoundState['bouts'] =>
   new Map(ids.map((id) => [id, { kind: 'paranoia', rounds: 5 }]))
 
@@ -44,7 +48,9 @@ describe('leaving the session', () => {
     ['a pushed roll', { isPushing: true }],
     ['two bouts', { bouts: bouts(1, 2) }],
     ['a decision to make', { undecided: new Set([1]) }],
-    ['everything at once', { threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1), undecided: new Set([2]) }]
+    ['a chase within reach', { chase: CHASE }],
+    ['a stumble in a chase', { chase: { ...CHASE, lastEvent: 'obstacle_failed', happenings: 1 } }],
+    ['everything at once', { chase: CHASE, threshold: 'broken', isScarred: true, level: 3, isPushing: true, bouts: bouts(1), undecided: new Set([2]) }]
   ])('leaves no effect and no source from %s', (_name, state) => {
     session.enter(CALM)
     session.apply({ ...CALM, ...state })
@@ -284,6 +290,16 @@ describe('a loss of Sanity', () => {
   })
 })
 
+it('plays a chase from the state of the game, and stops it when the state has none', () => {
+  session.enter(CALM)
+  session.apply({ ...CALM, chase: CHASE })
+  audio.advance(1)
+  expect(heard('madnessBus')).toBeGreaterThan(0)
+  session.apply(CALM)
+  audio.advance(1.5)
+  expectClean()
+})
+
 it('keeps the effects apart: ending one does not undo the others', () => {
   session.enter(CALM)
   session.apply({ ...CALM, isPushing: true, isVacuum: true, bouts: bouts(1) })
@@ -325,4 +341,64 @@ it('recovers from the abyss slowly, with a relapse on the way', () => {
   expect(better).toBeGreaterThan(200)
   expect(relapse).toBeLessThan(better)
   expect(at(20)).toBeCloseTo(20000)
+})
+
+describe('a continuous scene that follows the meter', () => {
+  const scene = (replaces_mythos_layers: 0 | 1): ContinuousScene => ({
+    id: 1, investigation_id: 1, name: 'Cais', notes: '', show_in_live: 1, position: 0, kind: 'continuous', music_mode: 'keep', playlist_id: null, music_asset_id: null,
+    music_volume: 1, use_music_stems: 0, music_stems: [], replaces_mythos_layers, sting_mythos_scale: 0, mythos_level: null, ambience_layers: [], stings: [],
+    sting_min_interval_s: 10, sting_max_interval_s: 20, crossfade_ms: 500
+  })
+  const play = async (replaces: 0 | 1) => {
+    const { ContinuousScenePlayer } = await import('./ContinuousScenePlayer')
+    ContinuousScenePlayer.play(scene(replaces), { find: () => undefined, playlist: () => undefined, onError: () => {} })
+    return ContinuousScenePlayer
+  }
+
+  it('takes the place of the drone while it is on, and gives it back at the end or to a scene that does not', async () => {
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(3)
+    expect(heard('sfxBus')).toBeGreaterThan(0)
+    const player = await play(1)
+    audio.advance(3.1)
+    expect(heard('sfxBus')).toBe(0)
+    session.apply({ ...CALM, level: 3 })
+    audio.advance(1)
+    expect(heard('sfxBus')).toBe(0)
+    player.stop()
+    audio.advance(1)
+    expect(heard('sfxBus')).toBeGreaterThan(0)
+    await play(1)
+    audio.advance(4)
+    await play(0)
+    audio.advance(1)
+    expect(heard('sfxBus')).toBeGreaterThan(0)
+  })
+
+  it('hears of the level and of the vacuum, and leaves the next session as it was', async () => {
+    session.enter(CALM)
+    const player = await play(1)
+    const moved = vi.spyOn(player, 'applySession')
+    session.apply({ ...CALM, level: 3, isVacuum: true })
+    expect(moved).toHaveBeenCalledWith(expect.objectContaining({ level: 3, isVacuum: true }))
+    session.leave()
+    audio.advance(4)
+    expectClean()
+    session.enter({ ...CALM, level: 2 })
+    audio.advance(1)
+    expect(heard('sfxBus')).toBeGreaterThan(0)
+  })
+})
+
+it.each(['caught', 'escaped'] as const)('breaks the vacuum at once when they are %s, so that the end is heard', (lastEvent) => {
+  session.enter({ ...CALM, chase: CHASE })
+  session.apply({ ...CALM, chase: CHASE, isVacuum: true })
+  audio.advance(1)
+  expect(audio.level('madnessBus')).toBeCloseTo(0)
+  const chase: ChaseState = { ...NO_CHASE, lastEvent, happenings: 1 }
+  // The end of the chase comes first, and then the level that ends the vacuum
+  session.apply({ ...CALM, chase, isVacuum: true })
+  session.apply({ ...CALM, chase, level: 3 })
+  audio.advance(0.05)
+  expect(audio.level('madnessBus')).toBeCloseTo(1)
 })

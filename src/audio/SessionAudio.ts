@@ -1,4 +1,5 @@
 import { BoutSounds } from './BoutSounds'
+import { ChaseAudio } from './ChaseAudio'
 import { ContinuousScenePlayer } from './ContinuousScenePlayer'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
@@ -7,6 +8,8 @@ import { ShockSounds } from './ShockSounds'
 import { VoiceModulator } from './VoiceModulator'
 import { startedBouts } from '../state/group-sanity'
 import type { GroupBouts } from '../state/group-sanity'
+import { NO_CHASE } from '../state/chase-rules'
+import type { ChaseState } from '../state/chase-rules'
 import type { SanityLoss } from '../state/loss-history'
 import { newShock } from '../state/shock-rules'
 import type { MythosLevel, SanityThreshold } from '../shared/types/audio.types'
@@ -26,6 +29,8 @@ export interface SessionSoundState extends GroupBouts {
   away?: ReadonlySet<number>
   /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
   undecided?: ReadonlySet<number>
+  /** Left out, there is no chase. */
+  chase?: ChaseState
 }
 
 /**
@@ -38,7 +43,9 @@ class SessionAudioClass {
   private isActive = false
   private last: GroupBouts & Pick<SessionSoundState, 'losses'> = { bouts: new Map(), silentBouts: new Set() }
 
-  private constructor() {}
+  private constructor() {
+    ContinuousScenePlayer.subscribe(() => MythosScheduler.setReplaced(ContinuousScenePlayer.replacesMythosLayers()))
+  }
 
   static getInstance(): SessionAudioClass {
     if (!SessionAudioClass.instance) {
@@ -59,7 +66,9 @@ class SessionAudioClass {
     if (!this.isActive) return
     SanityDistortion.applyThreshold(state.threshold, isUndo)
     SanityDistortion.setScar(state.isScarred)
-    MythosScheduler.apply(state)
+    ChaseAudio.apply(state.chase ?? NO_CHASE, state)
+    // The end of a chase also ends the vacuum, and its blow must not come in with the slow return
+    MythosScheduler.apply(state, ChaseAudio.isEnding())
     PushSuspense.apply(state)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
@@ -68,7 +77,7 @@ class SessionAudioClass {
     ShockSounds.wait(state.undecided ?? new Set(), isUndo)
 
     BoutSounds.hold(state.isVacuum)
-    ContinuousScenePlayer.hold(state.isVacuum)
+    ContinuousScenePlayer.applySession(state)
     for (const id of this.last.bouts.keys()) {
       if (!state.bouts.has(id)) BoutSounds.end(id, { isCut: isUndo })
     }
@@ -85,6 +94,7 @@ class SessionAudioClass {
     SanityDistortion.suspend()
     MythosScheduler.suspend()
     PushSuspense.suspend()
+    ChaseAudio.suspend()
     BoutSounds.suspend()
     ShockSounds.suspend()
     VoiceModulator.stop()

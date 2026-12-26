@@ -47,7 +47,8 @@ const statusWith = (port: number, token: string) =>
 
 const SNAPSHOT = {
   investigators: [{ id: 1, externalId: null, characterName: 'Harvey', sanity: 50, maxSanity: 99, isDead: false, phase: 'sane' }],
-  groupSanity: 50, groupThreshold: 'normal', mythosLevel: 2, isVacuum: false, isPushing: true
+  groupSanity: 50, groupThreshold: 'normal', mythosLevel: 2, isVacuum: false, isPushing: true,
+  chase: { isActive: true, role: 'pursue', style: 'vehicle', distance: 4, round: 99 }
 }
 
 beforeEach(() => {
@@ -94,12 +95,16 @@ describe('the bridge', () => {
 
 describe('the state for the tabletop', () => {
   it('keeps only the fields of the contract', () => {
-    expect(parseVttState({ ...SNAPSHOT, secret: 1, investigators: [{ ...SNAPSHOT.investigators[0], player_name: 'Ana' }] })).toEqual(SNAPSHOT)
+    expect(parseVttState({ ...SNAPSHOT, secret: 1, chase: { ...SNAPSHOT.chase, memory: {} }, investigators: [{ ...SNAPSHOT.investigators[0], player_name: 'Ana' }] })).toEqual(SNAPSHOT)
     expect(parseVttState(null)).toBeNull()
   })
 
   it('refuses what is not a state', async () => {
-    for (const change of [{ mythosLevel: 4 }, { groupThreshold: 'x' }, { isVacuum: 1 }, { investigators: {} }, { groupSanity: 100 }]) {
+    const chases = [{ isActive: 1 }, { role: 'x' }, { style: 'x' }, { distance: 0 }, { distance: 6 }, { round: -1 }, { round: 100 }, { round: 1.5 }]
+      .map((change) => ({ chase: { ...SNAPSHOT.chase, ...change } }))
+    for (const change of [
+      { mythosLevel: 4 }, { groupThreshold: 'x' }, { isVacuum: 1 }, { investigators: {} }, { groupSanity: 100 }, { chase: undefined }, ...chases
+    ]) {
       await expect(invoke('vtt:publishState', { ...SNAPSHOT, ...change })).rejects.toThrow(TypeError)
     }
   })

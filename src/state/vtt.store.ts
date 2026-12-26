@@ -1,10 +1,12 @@
 import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
-import type { VttBridgeChange, VttBridgeStatus } from '../shared/types/vtt.types'
+import type { VttBridgeChange, VttBridgeStatus, VttPartyMember } from '../shared/types/vtt.types'
 
 interface VttState {
   status: VttBridgeStatus
   autoCombatMythos: boolean
+  /** The characters that the tabletop last told, while it is connected. */
+  party: readonly VttPartyMember[]
   load: () => Promise<void>
   /** Rejects when it could not be saved. A port in use is in the status, and does not reject. */
   configure: (change: VttBridgeChange) => Promise<void>
@@ -16,6 +18,7 @@ interface VttState {
 export const useVttStore = create<VttState>((set) => ({
   status: { state: 'off', port: DEFAULT_SETTINGS.vttBridgePort, failure: null, clients: [] },
   autoCombatMythos: DEFAULT_SETTINGS.vttAutoCombatMythos,
+  party: [],
 
   load: async () => {
     try {
@@ -37,5 +40,5 @@ export const useVttStore = create<VttState>((set) => ({
 /** Call it once, with the app. */
 export function followVtt(): () => void {
   void useVttStore.getState().load()
-  return window.api.onVttStatus((status) => useVttStore.setState({ status }))
+  return window.api.onVttStatus((status) => useVttStore.setState({ status, ...(status.state !== 'connected' && { party: [] }) }))
 }

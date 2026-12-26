@@ -1,6 +1,9 @@
-import { cpSync, existsSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app } from 'electron'
+import { createAcoustics } from '../../src/shared/acoustics.js'
+import { createWhisperPlayer } from './whisper-player.js'
+import { createSynth } from './whisper-synth.js'
 
 /** The folder name that Foundry VTT asks for: the id of the module. */
 export const VTT_MODULE_ID = 'tenebrisona-vtt'
@@ -17,6 +20,10 @@ function idOf(folder: string): unknown {
   }
 }
 
+/** The same player and the same sounds as in the page of the phones, from the same source. */
+const playerScript = () =>
+  `export const createWhisperPlayer = ${createWhisperPlayer}\nexport const createSynth = ${createSynth}\nexport const createAcoustics = ${createAcoustics}\n`
+
 /**
  * Writes the module in a folder of its own inside `parent`, and returns it. It only takes
  * the place of an older copy of itself: null when another thing has that name.
@@ -29,5 +36,6 @@ export function writeVttModule(parent: string, source = sourceFolder()): string 
   }
   // In the repository, the tests are next to the scripts
   cpSync(source, folder, { recursive: true, filter: (path) => !path.endsWith('.test.mjs') })
+  writeFileSync(join(folder, 'scripts', 'player.mjs'), playerScript())
   return folder
 }

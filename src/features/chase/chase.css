@@ -1,0 +1,316 @@
+/* Cada controle tem o seu lugar. A base é a coluna estreita e baixa do Ao Vivo */
+.chase-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  min-height: 0;
+}
+
+.chase-panel button,
+.chase-panel select {
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+.chase-head,
+.chase-terrain {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+}
+
+.chase-roles {
+  flex: 1;
+  min-width: 0;
+}
+
+.chase-roles button {
+  flex: 1;
+  padding: 0 2px;
+  font-size: var(--text-s);
+}
+
+.chase-round {
+  display: grid;
+  flex: none;
+  align-content: center;
+  justify-items: center;
+  width: 3rem;
+  padding: 0;
+  font-size: var(--text-s);
+  line-height: 1.1;
+}
+
+.chase-round .numeric {
+  color: var(--color-bone-bright);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.chase-terrain select {
+  flex: 1;
+  width: 0;
+  padding: 0 var(--space-1);
+}
+
+.chase-cancel {
+  flex: none;
+  width: 2.75rem;
+}
+
+/* A escada e, ao lado, o que a move */
+.chase-track {
+  display: grid;
+  flex: 1 0 auto;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--space-1);
+  max-height: 26rem;
+}
+
+.chase-ladder,
+.chase-actions {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chase-ladder {
+  grid-template-rows: repeat(5, minmax(2.75rem, 1fr));
+}
+
+.chase-actions {
+  grid-template-rows: repeat(4, minmax(2.75rem, 1fr));
+}
+
+.chase-panel .chase-rung {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-1);
+  padding: 0 var(--space-1);
+  font-size: var(--text-s);
+  line-height: 1.1;
+  text-align: left;
+}
+
+.chase-rung-number {
+  flex: none;
+  width: 1.125rem;
+  color: var(--color-brass);
+  font-size: var(--text-l);
+  font-weight: 600;
+  text-align: center;
+}
+
+/* O que ainda separa os dois: os degraus abaixo do atual */
+.chase-panel .chase-rung[aria-pressed='true'] ~ .chase-rung {
+  background: var(--surface-selected);
+}
+
+/* Ao alcance: sempre marcado, mesmo longe */
+.chase-panel .chase-rung[data-danger='reach'] {
+  border-color: var(--danger-line);
+  color: var(--danger-text);
+}
+
+.chase-panel .chase-rung[data-danger='reach'] .chase-rung-number {
+  color: var(--danger-text);
+}
+
+/* Onde estão: antes de começar é só a partida; em curso, o degrau enche com a cor do risco */
+.chase-panel .chase-rung[aria-pressed='true'] {
+  border-color: var(--color-bone-bright);
+  box-shadow: inset 0 0 0 2px var(--color-bone-bright);
+  color: var(--color-bone-bright);
+  font-weight: 600;
+}
+
+.chase-panel .chase-rung[aria-pressed='true'] .chase-rung-number {
+  color: inherit;
+}
+
+.chase-panel.is-active .chase-rung[aria-pressed='true'] {
+  border-color: var(--color-lamp);
+  box-shadow: inset 0 0 0 2px var(--color-lamp);
+}
+
+.chase-panel.is-active .chase-rung[aria-pressed='true'][data-danger='near'] {
+  background: var(--mythos-2);
+}
+
+.chase-panel.is-active .chase-rung[aria-pressed='true'][data-danger='reach'] {
+  background: var(--mythos-3);
+  color: var(--danger-text-strong);
+}
+
+.chase-actions button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  padding: 0 2px;
+  font-size: var(--text-s);
+  line-height: 1.1;
+}
+
+.chase-step {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--color-bone-bright);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+/* Nas colunas estreitas, a tecla fica no título do botão */
+.chase-panel.is-live kbd {
+  display: none;
+}
+
+.chase-command {
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin-top: auto;
+}
+
+.chase-command button {
+  grid-row: 1;
+  padding: 0 2px;
+}
+
+.is-live .chase-command :is(.chase-escaped, .chase-caught) {
+  font-size: var(--text-s);
+}
+
+.chase-start {
+  grid-column: 1 / 3;
+}
+
+.chase-escaped {
+  grid-column: 1;
+}
+
+.chase-caught {
+  grid-column: 2;
+}
+
+.chase-command .chase-caught {
+  border-color: var(--danger-line);
+}
+
+.chase-panel.is-active .chase-start,
+.chase-panel:not(.is-active) :is(.chase-escaped, .chase-caught) {
+  visibility: hidden;
+}
+
+/* Com folga, +1 e −1 ganham tamanho, e os obstáculos, uma linha própria */
+@media (min-width: 75.0625rem) and (min-height: 43.0625rem) {
+  .chase-panel.is-live {
+    gap: var(--space-2);
+  }
+
+  .is-live .chase-track {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(7.25rem, 1fr)) minmax(3.5rem, auto);
+    max-height: 28rem;
+  }
+
+  .is-live .chase-ladder {
+    grid-row: 1 / 3;
+    grid-column: 1;
+  }
+
+  .is-live .chase-actions {
+    display: contents;
+  }
+
+  .is-live :is(.chase-farther, .chase-closer) {
+    grid-column: 2;
+  }
+
+  .is-live :is(.chase-farther, .chase-closer) .chase-step {
+    font-size: var(--text-2xl);
+  }
+
+  .is-live .chase-failed {
+    grid-row: 3;
+    grid-column: 1;
+  }
+
+  .is-live .chase-cleared {
+    grid-row: 3;
+    grid-column: 2;
+  }
+
+  .chase-panel.is-live kbd {
+    display: inline;
+  }
+}
+
+/* Preparo: os mesmos controles, com folga */
+.chase-panel.is-prep {
+  gap: var(--space-2);
+}
+
+.chase-panel.is-prep h3 {
+  margin: 0;
+  padding-bottom: var(--space-1);
+}
+
+.is-prep .chase-track {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex: none;
+}
+
+.is-prep .chase-rung {
+  font-size: var(--text-m);
+}
+
+.chase-panel.is-prep .chase-actions button {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  padding: 0 var(--space-2);
+  font-size: var(--text-m);
+}
+
+.chase-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+}
+
+.chase-music {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.chase-music h4 {
+  margin: 0;
+  color: var(--color-bone-dim);
+  font-family: var(--font-ui);
+  font-size: var(--text-s);
+}
+
+.chase-music .segments button {
+  flex: 1;
+  min-width: 0;
+  padding: var(--space-1);
+}
+
+.chase-music .message svg {
+  vertical-align: -0.125em;
+}
+
+.chase-command .chase-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}

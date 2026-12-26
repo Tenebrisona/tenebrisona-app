@@ -303,6 +303,8 @@ export class FakeBufferSource extends FakeSource {
   loop = false
   loopStart = 0
   loopEnd = 0
+  /** Seconds of the buffer where it started. */
+  offset = 0
   readonly playbackRate: FakeParam
 
   constructor(ctx: FakeAudioContext, options: object = {}) {
@@ -313,6 +315,7 @@ export class FakeBufferSource extends FakeSource {
 
   override start(when = 0, offset = 0): void {
     super.start(when)
+    this.offset = offset
     if (!this.loop && this.buffer) this.endsAt = this.startedAt! + Math.max(0, this.buffer.duration - offset) / this.playbackRate.value
   }
 }

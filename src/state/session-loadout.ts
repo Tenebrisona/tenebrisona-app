@@ -1,3 +1,4 @@
+import { musicSourceOf } from './continuous-scene'
 import { selectEffects, selectLibrary } from './audio.store'
 import type { Asset, ContinuousScene, InvestigationLoadout, Playlist, Scene, SoundboardScope } from '../shared/types/investigation.types'
 
@@ -40,8 +41,15 @@ export function isPlayableScene(scene: Scene): boolean {
 }
 
 function changesSomething(scene: ContinuousScene): boolean {
-  return scene.ambience_layers.length > 0 || scene.stings.length > 0 || scene.mythos_level !== null || scene.music_mode === 'silence' ||
-    (scene.music_mode === 'playlist' && scene.playlist_id !== null) || (scene.music_mode === 'track' && scene.music_asset_id !== null)
+  const { ambience_layers, stings, mythos_level, playlist_id, music_asset_id, music_stems } = scene
+  const hasMusic = {
+    stems: music_stems.length > 0,
+    playlist: playlist_id !== null,
+    track: music_asset_id !== null,
+    silence: true,
+    keep: false
+  }[musicSourceOf(scene)]
+  return hasMusic || ambience_layers.length > 0 || stings.length > 0 || mythos_level !== null
 }
 
 const byPosition = (a: { position: number; id: number }, b: { position: number; id: number }) => a.position - b.position || a.id - b.id

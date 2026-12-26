@@ -1,4 +1,5 @@
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
+import { hasMythosLevel, MYTHOS_LEVELS } from '../../state/continuous-scene'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
 import type { Asset, SceneStep, SceneStepKind, SequentialScene } from '../../shared/types/investigation.types'
@@ -74,6 +75,14 @@ export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | DraftP
     }
   }
   return { steps }
+}
+
+/** The levels of a sound, as "II–III" or "I, III". Null when it is heard at all of them. */
+export function levelsLabel(mask: number): string | null {
+  const levels = MYTHOS_LEVELS.filter((level) => hasMythosLevel(mask, level))
+  if (levels.length === MYTHOS_LEVELS.length) return null
+  const isRun = levels.length === 2 && levels[1] - levels[0] === 1
+  return levels.map((level) => MYTHOS_NUMERALS[level]).join(isRun ? '–' : ', ')
 }
 
 /** The same as `describeStep`, for the few words that fit on the button of a running scene. */

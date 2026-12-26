@@ -22,6 +22,8 @@ export const VOICE_PARAM_RANGES = {
   /** From 0 (every echo in the center) to 1 (they cross from side to side). */
   stereo_spread: { min: 0, max: 1, step: 0.01, neutral: 0 },
   reverb_mix: { min: 0, max: 1, step: 0.01, neutral: 0 },
+  /** The band and the hiss of a radio of the 1920s, in the place of the clean voice. */
+  radio_mix: { min: 0, max: 1, step: 0.01, neutral: 0 },
   eq_low_db: { min: -12, max: 12, step: 0.5, neutral: 0 },
   eq_mid_db: { min: -12, max: 12, step: 0.5, neutral: 0 },
   eq_high_db: { min: -12, max: 12, step: 0.5, neutral: 0 },
@@ -33,6 +35,9 @@ export const VOICE_PARAM_RANGES = {
 
 export type VoiceParamId = keyof typeof VOICE_PARAM_RANGES
 export const VOICE_PARAM_IDS = Object.keys(VOICE_PARAM_RANGES) as VoiceParamId[]
+
+/** Voices from before these existed do not say them. */
+export const LATER_VOICE_PARAMS: Partial<Record<VoiceParamId, number>> = { radio_mix: VOICE_PARAM_RANGES.radio_mix.neutral }
 
 export const VOICE_NAME_MAX_LENGTH = 60
 /** How many knobs stay at hand during the session. */

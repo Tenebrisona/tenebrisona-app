@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import type { Asset, SequentialScene, SceneStep } from '../../shared/types/investigation.types'
-import { describeStep, describeStepBriefly, offeredSounds, parseDelay, readDrafts, toDraft } from './scene-form'
+import { describeStep, describeStepBriefly, levelsLabel, offeredSounds, parseDelay, readDrafts, toDraft } from './scene-form'
 
 const assets = [{ id: 1, title: 'Porta', type: 'sfx' }, { id: 2, title: 'Chuva', type: 'ambience' }] as Asset[]
 const STEPS: SceneStep[] = [
@@ -46,4 +46,8 @@ it('describes each step', () => {
   ])
   expect(STEPS.map((step) => describeStepBriefly(step, assets))).toEqual(['Vácuo', 'Porta', 'Iniciar Chuva', 'Nível III'])
   expect(describeStep({ delay_ms: 0, kind: 'loop_stop', asset_id: 9 }, assets)).toBe('Parar som removido')
+})
+
+it('names the levels of a sound, unless it has them all', () => {
+  expect([7, 1, 4, 3, 6, 5].map(levelsLabel)).toEqual([null, 'I', 'III', 'I–II', 'II–III', 'I, III'])
 })

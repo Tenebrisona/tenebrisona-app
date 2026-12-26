@@ -66,7 +66,7 @@ const person = (character_name, player_name, sanity, { mythos = 0, dayStart = sa
   mind: { sanity, mythos, dayStart, dayLoss: dayStart - sanity, phase }
 })
 
-const PLAYLISTS = [['Viagem a Innsmouth', 'loop', [0, 3, 5]], ['Noite de tempestade na velha casa da família Corbitt', 'oneshot', [1, 4]]]
+const PLAYLISTS = [['Viagem a Innsmouth', 'loop', [2, 0, 1, 3]], ['Noite de tempestade na velha casa da família Corbitt', 'oneshot', [1, 4]]]
 /** The waits are long, so the scene is still running in every size. */
 const SCENE_STEPS = [
   { delay_ms: 0, kind: 'effect', asset: 6 },
@@ -76,6 +76,8 @@ const SCENE_STEPS = [
 ]
 /** A continuous scene: layers, a track and stings, by the position of their sounds. */
 const CONTINUOUS = ['Porto de Innsmouth ao amanhecer', { music: 0, layers: [[3, 0.6], [4, 0.4], [5, 0.8]], stings: [[9, 0.7], [10, 1]], pace: [45, 90] }]
+/** One that follows the Mythos Meter: the third number of each sound is the levels where it is heard. */
+const LAYERED = ['O chamado sob o recife', { stems: [[0, 0.8, 1], [1, 0.7, 6], [2, 1, 4]], layers: [[3, 0.6], [5, 0.8, 6]], stings: [[9, 0.7, 6], [10, 1, 1]], pace: [20, 45] }]
 const SCENES = [['A porta do porão', SCENE_STEPS], ['O ritual começa quando a última vela se apaga no altar', SCENE_STEPS.slice(0, 3)]]
 
 const MASKS = 'As Máscaras de Nyarlathotep'
@@ -92,7 +94,7 @@ const INVESTIGATIONS = [
       person('Padre Inácio', 'Davi', 52, { isDead: true }),
       person('Lavínia Whateley', 'Elisa', 0, { dayStart: 9, mythos: 31, phase: { name: 'permanent' } })
     ],
-    playlists: PLAYLISTS, scenes: SCENES, continuous: CONTINUOUS
+    playlists: PLAYLISTS, scenes: SCENES, continuous: [CONTINUOUS, LAYERED]
   },
   {
     title: LONG, type: 'campaign', created_at: '2026-10-11 18:05:00',
@@ -119,7 +121,7 @@ const BOUT = 'O Assombro das Trevas'
 const SCAR = 'Os Ratos nas Paredes'
 const FULL = 'Os Sonhos na Casa da Bruxa'
 const DIARY = 'O Caso de Charles Dexter Ward'
-const live = (title, people) => ({ curated: true, title, type: 'campaign', created_at: '2026-12-01 20:00:00', notes: '', people, playlists: PLAYLISTS, scenes: SCENES, continuous: CONTINUOUS })
+const live = (title, people) => ({ curated: true, title, type: 'campaign', created_at: '2026-12-01 20:00:00', notes: '', people, playlists: PLAYLISTS, scenes: SCENES, continuous: [CONTINUOUS] })
 /** Created after the pictures of the list, which they would fill. */
 const LIVE_INVESTIGATIONS = [
   live(CALM, [person('Henry Armitage', 'Ana', 72), person('Francis Morgan', 'Caio', 65), person('Warren Rice', 'Elisa', 58)]),
@@ -420,7 +422,7 @@ async function importSounds(list) {
 async function createInvestigations(list) {
   const ids = await app.evaluate(async (list, sounds) => {
     const ids = []
-    for (const { title, type, notes, archived, curated, people = [], playlists = [], scenes = [], continuous, events = [] } of list) {
+    for (const { title, type, notes, archived, curated, people = [], playlists = [], scenes = [], continuous = [], events = [] } of list) {
       const { id } = await window.api.createInvestigation({ title, type, notes })
       const investigation_id = id
       for (const data of people) await window.api.createInvestigator({ investigation_id, ...data })
@@ -434,11 +436,12 @@ async function createInvestigations(list) {
         const saved = steps.map(({ asset, ...step }) => (asset === undefined ? step : { ...step, asset_id: sounds[asset] }))
         await window.api.createScene({ investigation_id, name, steps: saved })
       }
-      if (continuous) {
-        const [name, { music, layers, stings, pace }] = continuous
-        const layer = ([sound, volume]) => ({ asset_id: sounds[sound], volume, enabled: 1 })
+      for (const [name, { music, stems = [], layers, stings, pace }] of continuous) {
+        const layer = ([sound, volume, levels_mask = 7]) => ({ asset_id: sounds[sound], volume, enabled: 1, levels_mask })
+        const isLayered = stems.length > 0 ? 1 : 0
         await window.api.createScene({
-          investigation_id, kind: 'continuous', name, music_mode: 'track', playlist_id: null, music_asset_id: sounds[music], music_volume: 0.7, mythos_level: null,
+          investigation_id, kind: 'continuous', name, music_mode: isLayered ? 'keep' : 'track', playlist_id: null, music_asset_id: isLayered ? null : sounds[music], music_volume: 0.7, mythos_level: null,
+          use_music_stems: isLayered, music_stems: stems.map(layer), replaces_mythos_layers: isLayered, sting_mythos_scale: isLayered,
           ambience_layers: layers.map(layer), stings: stings.map(layer), sting_min_interval_s: pace[0], sting_max_interval_s: pace[1], crossfade_ms: 2500
         })
       }
@@ -702,6 +705,18 @@ async function capturePrep() {
       await shot('prep', state, options)
     })
   }
+  await step('prep chase', async () => {
+    await openSession(MASKS, 'Tensão')
+    await app.press('p', 'KeyP', 80)
+    await app.waitForText('Perseguição ativa')
+    await shot('prep', 'chase-active')
+    await app.click('Tocar Playlist')
+    await app.waitForText('Nada escolhido')
+    await shot('prep', 'chase-no-playlist', { enter: () => find('Playlist da perseguição') })
+    await app.click('Tocar Faixa')
+    await shot('prep', 'chase-track', { enter: () => find('Faixa da perseguição') })
+    await app.click('Manter música da cena')
+  })
   await step('prep voice', async () => {
     await openSession(MASKS, 'Voz')
     await shot('prep', 'voice-closed')
@@ -778,6 +793,18 @@ async function capturePrep() {
     await app.waitForText('Camadas de ambiente')
     await shot('prep', 'modal-scene-continuous')
   })
+  await step('prep layered scene', async () => {
+    await openSession(MASKS, 'Cenas')
+    await app.click(`Testar ${LAYERED[0]}`)
+    await app.click('Testar no Nível III, Encontro')
+    await sleep(3000)
+    await shot('prep', 'scene-levels', { enter: () => app.evaluate(() => document.querySelector('.deck-test').scrollIntoView({ block: 'end' })) })
+    await app.click('Testar no Nível I, Investigação')
+    await app.click(`Encerrar ${LAYERED[0]}`)
+    await app.click(`Editar ${LAYERED[0]}`)
+    await app.waitForText('Escolher camadas musicais')
+    await shot('prep', 'modal-scene-stems', { enter: () => app.evaluate(() => document.querySelector('dialog[open] .scene-part').scrollIntoView()) })
+  })
   await step('prep repertoire', async () => {
     await openSession(CALM, 'Sons')
     await app.click('Montar repertório')
@@ -819,6 +846,14 @@ async function captureLive() {
   await liveStep('paused', CALM, async () => {
     await app.click('Pausar')
     await app.waitForText('Retomar')
+  })
+  const station = () => app.evaluate(() => document.querySelector('[data-station="chase"]').click())
+  await liveStep('chase-idle', CALM, station)
+  await liveStep('chase-reach', CALM, async () => {
+    await station()
+    await app.press('p', 'KeyP', 80)
+    for (let i = 0; i < 4; i++) await app.press('a', 'KeyA', 65)
+    await app.waitForText('Dist. 1')
   })
   await liveStep('mic-open', CALM, async () => {
     await app.click('Abrir o microfone')
@@ -899,7 +934,7 @@ async function captureTabletop() {
     assets.filter(({ type }) => type === 'sfx' || type === 'voice').slice(0, 9).forEach(({ id }) => updateAsset(id, { favorite: 1 }))
     const seats = investigators.map(({ id }, i) => {
       const joinUrl = `http://192.168.0.104:51234/#s=${id}-Vq3xLm8TgRb2NcYp7KdHfA`
-      return { investigatorId: id, connectedCount: i % 2 === 0 ? 1 : 0, isWeak: i === 2, routingMode: 'private', joinUrl, qrSvgMatrix: encodeQr(joinUrl) }
+      return { investigatorId: id, connectedCount: i % 2 === 0 ? 1 : 0, isWeak: i === 2, isPlaying: false, routingMode: 'private', joinUrl, qrSvgMatrix: encodeQr(joinUrl) }
     })
     useWhisperStore.setState({ status: {
       state: 'on', failure: null, investigationId: investigators[0].investigation_id, address: '192.168.0.104', port: 51234,

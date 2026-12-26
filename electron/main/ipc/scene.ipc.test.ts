@@ -10,6 +10,7 @@ const { handlers, connection } = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
+  app: { getPath: () => '/no-user-data' },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
@@ -100,7 +101,8 @@ it('rejects invalid steps, and ignores fields of another kind', () => {
 
 const ATMOSPHERE = {
   name: 'Cais', kind: 'continuous', notes: 'Ao chegar', show_in_live: 1, music_mode: 'track', playlist_id: null, music_asset_id: 3, music_volume: 0.6, mythos_level: 2,
-  ambience_layers: [{ asset_id: 2, volume: 0.4, enabled: 1 }], stings: [{ asset_id: 1, volume: 0.9, enabled: 0 }],
+  use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0,
+  ambience_layers: [{ asset_id: 2, volume: 0.4, enabled: 1, levels_mask: 3 }], stings: [{ asset_id: 1, volume: 0.9, enabled: 0, levels_mask: 7 }],
   sting_min_interval_s: 8, sting_max_interval_s: 20.5, crossfade_ms: 3000
 } as const
 const createAtmosphere = (change: object = {}) => invoke('scene:create', { investigation_id: 1, ...ATMOSPHERE, ...change }) as ContinuousScene
@@ -119,6 +121,31 @@ it('saves a continuous scene, and turns it into a sequence and back', () => {
   expect(read()).toMatchObject([{ music_asset_id: null, ambience_layers: [], stings: [] }])
 })
 
+const STEMS = {
+  music_mode: 'keep', music_asset_id: null, use_music_stems: 1, replaces_mythos_layers: 1, sting_mythos_scale: 1,
+  music_stems: [{ asset_id: 4, volume: 0.5, enabled: 1, levels_mask: 6 }, { asset_id: 3, volume: 1, enabled: 0, levels_mask: 1 }]
+} as const
+
+it('saves the layers of the music in order, copies them, and lets go of one that left the library', () => {
+  connection.db.exec("INSERT INTO assets (id, title, type) VALUES (3, 'Valsa', 'music'), (4, 'Coral', 'music')")
+  const scene = createAtmosphere(STEMS)
+  expect(scene).toMatchObject(STEMS)
+  expect(invoke('scene:duplicate', scene.id)).toMatchObject({ ...STEMS, ambience_layers: ATMOSPHERE.ambience_layers })
+  invoke('asset:delete', 4)
+  expect(read()).toMatchObject([{ music_stems: [STEMS.music_stems[1]] }, { music_stems: [STEMS.music_stems[1]] }])
+  // Another music takes them away
+  expect(invoke('scene:update', scene.id, { ...ATMOSPHERE, music_stems: STEMS.music_stems })).toMatchObject({ use_music_stems: 0, music_stems: [] })
+})
+
+it('plays at every level a scene that says nothing about them', () => {
+  connection.db.exec("INSERT INTO assets (id, title, type) VALUES (3, 'Valsa', 'music')")
+  const scene = createAtmosphere({
+    use_music_stems: undefined, music_stems: undefined, replaces_mythos_layers: undefined, sting_mythos_scale: undefined,
+    ambience_layers: [{ asset_id: 2, volume: 0.4, enabled: 1 }]
+  })
+  expect(scene).toMatchObject({ use_music_stems: 0, music_stems: [], replaces_mythos_layers: 0, sting_mythos_scale: 0, ambience_layers: [{ levels_mask: 7 }] })
+})
+
 it('refuses a continuous scene that makes no sense', () => {
   connection.db.exec(`
     INSERT INTO assets (id, title, type) VALUES (3, 'Valsa', 'music');
@@ -126,10 +153,14 @@ it('refuses a continuous scene that makes no sense', () => {
     INSERT INTO playlists (id, investigation_id, name) VALUES (7, 2, 'De outra');
   `)
   const layer = { asset_id: 2, volume: 0.4, enabled: 1 }
+  const stems = (...music_stems: object[]) => ({ use_music_stems: 1, music_stems })
   for (const [name, change] of [
     ['kind', { kind: 'x' }], ['music_mode', { music_mode: 'loud' }], ['music_volume', { music_volume: 1.5 }], ['mythos_level', { mythos_level: 4 }],
     ['sting_max_interval_s', { sting_min_interval_s: 30 }], ['sting_min_interval_s', { sting_min_interval_s: 0 }], ['crossfade_ms', { crossfade_ms: 60_000 }],
     ['volume', { ambience_layers: [{ ...layer, volume: 2 }] }], ['repeat', { ambience_layers: [layer, layer] }], ['enabled', { stings: [{ ...layer, enabled: true }] }],
+    ...[0, 8, 1.5, '7', null].map((levels_mask) => ['levels_mask', { ambience_layers: [{ ...layer, levels_mask }] }] as const),
+    ['up to 8', stems(...Array(9).fill(layer))], ['repeat', stems(layer, layer)], ['levels_mask', stems({ ...layer, levels_mask: 9 })], ['music_stems', { use_music_stems: 1, music_stems: 'x' }],
+    ['use_music_stems', { use_music_stems: true }], ['replaces_mythos_layers', { replaces_mythos_layers: 2 }], ['sting_mythos_scale', { sting_mythos_scale: 'x' }],
     ['up to 12', { ambience_layers: Array(13).fill(layer) }], ['same investigation', { music_mode: 'playlist', playlist_id: 7 }], ['notes', { notes: 'x'.repeat(301) }]
   ] as const) expect(() => createAtmosphere(change), name).toThrow(name)
   expect(read()).toEqual([])

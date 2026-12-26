@@ -3,6 +3,7 @@ import type { SanityLoss } from '../../state/loss-history'
 import type { UndoneLoss } from '../../state/investigators.store'
 import type { Investigator, SanityUndonePayload, SessionEventType } from '../../shared/types/investigation.types'
 import type { SanityThreshold } from '../../shared/types/audio.types'
+import type { ChaseState } from '../../state/chase-rules'
 import type { Tension } from '../../state/mythos-rules'
 
 export interface RecordedEvent {
@@ -76,4 +77,21 @@ export function tensionEvents(before: Tension, after: Tension): RecordedEvent[] 
     events.push({ type: after.lastPush === 'success' ? 'push_roll_success' : 'push_roll_fail', payload: {} })
   }
   return events
+}
+
+/** One that was called off leaves only its start. */
+export function chaseEvents(before: ChaseState, after: ChaseState): RecordedEvent[] {
+  const { role, style, distance } = after
+  if (!before.isActive && after.isActive) return [{ type: 'chase_started', payload: { role, style, distance } }]
+  if (before.happenings === after.happenings) return []
+  switch (after.lastEvent) {
+    case 'obstacle_failed':
+    case 'obstacle_cleared':
+      return [{ type: 'chase_obstacle', payload: { result: after.lastEvent === 'obstacle_failed' ? 'failed' : 'cleared', from: before.distance, distance } }]
+    case 'escaped':
+    case 'caught':
+      return [{ type: after.lastEvent === 'escaped' ? 'chase_escaped' : 'chase_caught', payload: { role, style, rounds: before.round } }]
+    case null:
+      return []
+  }
 }
