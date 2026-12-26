@@ -94,6 +94,8 @@ jobs:
             Windows SmartScreen avisa que o editor é desconhecido ("Mais informações" > "Executar assim mesmo").
           - A versão no nome dos arquivos vem do `package.json`, não da tag.
           - O pacote Linux (AppImage) nunca foi testado à mão.
+          - Estes pacotes saem **sem as gravações** e sem a música do menu, que não podem ficar no Git: os sons do
+            app são os sintetizados. O instalador completo é o do `npm run dist:win`, na máquina que tem os arquivos.
           NOTES
           gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
