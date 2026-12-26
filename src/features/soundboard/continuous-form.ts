@@ -31,11 +31,13 @@ export interface ContinuousDraft {
   minWait: string
   maxWait: string
   scalesStings: boolean
+  /** The stings without a way of their own move around the room. */
+  spreadsStings: boolean
 }
 
 const NEW_DRAFT: ContinuousDraft = {
   musicMode: 'keep', playlistId: null, musicId: null, musicVolume: 1, stems: [], replacesMythos: false, level: null, crossfadeMs: SCENE_CROSSFADE_MS.default,
-  layers: [], stings: [], minWait: String(STING_PACES[1].min), maxWait: String(STING_PACES[1].max), scalesStings: false
+  layers: [], stings: [], minWait: String(STING_PACES[1].min), maxWait: String(STING_PACES[1].max), scalesStings: false, spreadsStings: false
 }
 
 export function toContinuousDraft(scene: ContinuousScene | undefined, assets: readonly Asset[]): ContinuousDraft {
@@ -59,7 +61,8 @@ export function toContinuousDraft(scene: ContinuousScene | undefined, assets: re
     stings: kept(scene.stings, activeStings),
     minWait: String(scene.sting_min_interval_s),
     maxWait: String(scene.sting_max_interval_s),
-    scalesStings: scene.sting_mythos_scale === 1
+    scalesStings: scene.sting_mythos_scale === 1,
+    spreadsStings: scene.spatial_stings === 1
   }
 }
 
@@ -118,6 +121,7 @@ export function readContinuousDraft(draft: ContinuousDraft): { fields: Continuou
       sting_min_interval_s: min / 1000,
       sting_max_interval_s: max / 1000,
       sting_mythos_scale: draft.scalesStings ? 1 : 0,
+      spatial_stings: draft.spreadsStings ? 1 : 0,
       crossfade_ms: draft.crossfadeMs
     }
   }

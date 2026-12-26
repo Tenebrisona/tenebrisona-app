@@ -36,15 +36,15 @@ it('starts with the ten bouts at their defaults and empty pools', () => {
 })
 
 it('changes only what was sent of a bout', () => {
-  invoke('updateBout', 'phobia', { level: 0.2 })
+  invoke('updateBout', 'phobia', { level: 0.2, spatial_path: 'overhead' })
   expect(invoke('updateBout', 'phobia', { min_interval_s: 8, max_interval_s: 20 }))
-    .toEqual({ ...defaultBoutEffect('phobia'), level: 0.2, min_interval_s: 8, max_interval_s: 20 })
+    .toEqual({ ...defaultBoutEffect('phobia'), level: 0.2, spatial_path: 'overhead', min_interval_s: 8, max_interval_s: 20 })
   expect(getAll().bouts.filter(({ kind }) => kind !== 'phobia')).toEqual(DEFAULTS.bouts.filter(({ kind }) => kind !== 'phobia'))
 })
 
 it('refuses what is out of range or unknown', () => {
   for (const [kind, data, message] of [
-    ['loss_minor', {}, 'kind'], ['x', {}, 'kind'], ['phobia', null, 'object'], ['phobia', { level: 1.1 }, 'level'], ['phobia', { cutoff_hz: '900' }, 'cutoff_hz'],
+    ['loss_minor', {}, 'kind'], ['x', {}, 'kind'], ['phobia', null, 'object'], ['phobia', { level: 1.1 }, 'level'], ['phobia', { cutoff_hz: '900' }, 'cutoff_hz'], ['phobia', { spatial_path: 'x' }, 'spatial_path'],
     ['phobia', { min_interval_s: 8 }, 'max_interval_s'], ['phobia', { min_interval_s: 20, max_interval_s: 8 }, 'below'], ['phobia', { min_interval_s: 1, max_interval_s: 8 }, 'min_interval_s']
   ] as const) expect(() => invoke('updateBout', kind, data), JSON.stringify([kind, data])).toThrow(message)
   const asset = newAsset()
@@ -94,7 +94,7 @@ it('resets one pool or all, and keeps the files', () => {
 })
 
 it('ignores what is stored and is no longer valid', () => {
-  connection.db.exec("INSERT INTO bout_effect_configs VALUES ('phobia', 9, 1, 9, 60, 10), ('old', 1, 1, 1, 1, 1)")
+  connection.db.exec("INSERT INTO bout_effect_configs (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s) VALUES ('phobia', 9, 1, 9, 60, 10), ('old', 1, 1, 1, 1, 1)")
   newAsset()
   connection.db.exec("INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('old', 1)")
   expect(getAll()).toEqual({ ...DEFAULTS, bouts: DEFAULTS.bouts.map((bout) => (bout.kind === 'phobia' ? { ...bout, min_interval_s: 60, max_interval_s: 60 } : bout)) })

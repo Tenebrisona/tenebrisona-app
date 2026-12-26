@@ -1,6 +1,8 @@
 import { BOUT_KINDS } from './types/sanity.types.js'
 import type { BoutKind } from './types/sanity.types.js'
 import type { NativeSoundId } from './native-sounds.js'
+import { NO_MOTION, SPATIAL_PATHS } from './spatial.js'
+import type { SpatialMotion } from './spatial.js'
 
 /** The sound of the app for each result of the table. It plays when the pool of the bout is empty. */
 export const BOUT_SLOTS = {
@@ -40,7 +42,34 @@ export interface Stinger {
 }
 export type StingerUpdate = Partial<Pick<Stinger, 'enabled' | 'volume'>>
 
+/** Longer files are faded out here, at the table and in a phone. */
+export const MAX_STING_SECONDS = 30
 export const MAX_STINGERS_PER_POOL = 50
+
+/** `auto` is the way of the bout itself. */
+export const BOUT_SPATIAL_PATHS = ['auto', ...SPATIAL_PATHS] as const
+export type BoutSpatialPath = (typeof BOUT_SPATIAL_PATHS)[number]
+
+const way = (spatial_path: SpatialMotion['spatial_path'], spatial_depth = NO_MOTION.spatial_depth, spatial_speed = NO_MOTION.spatial_speed): SpatialMotion =>
+  ({ spatial_path, spatial_depth, spatial_speed })
+
+/** What each bout does with where its stings are. The ones that happen inside the head stay there. */
+const BOUT_MOTIONS: Record<BoutKind, SpatialMotion> = {
+  amnesia: way('retreat', 0.5, 0.7),
+  psychosomatic_disability: way('off'),
+  violence: way('stalk_nape', 0.8, 1.2),
+  paranoia: way('pass_behind'),
+  significant_person: way('stalk_nape', 0.4, 0.7),
+  faint: way('off'),
+  flee: way('retreat'),
+  hysteria: way('orbit'),
+  phobia: way('stalk_nape'),
+  mania: way('orbit', 0.6, 1.8)
+}
+
+/** For a sting that has no way of its own. */
+export const boutMotion = (kind: BoutKind, path: BoutSpatialPath): SpatialMotion => (path === 'auto' ? BOUT_MOTIONS[kind] : way(path))
+export const boutSpatialPath = (kind: BoutKind, path: BoutSpatialPath): SpatialMotion['spatial_path'] => boutMotion(kind, path).spatial_path
 
 /** What a bout does to the soundtrack for as long as it lasts, and how often it strikes. */
 export interface BoutEffect {
@@ -54,9 +83,11 @@ export interface BoutEffect {
   /** The wait between two stings is drawn between these two, in seconds. */
   min_interval_s: number
   max_interval_s: number
+  /** How its stings move around who listens. A file with a way of its own keeps it. */
+  spatial_path: BoutSpatialPath
 }
 /** The two ends of the interval always travel together. */
-export type BoutEffectUpdate = Partial<Pick<BoutEffect, 'level' | 'cutoff_hz' | 'distortion'>> &
+export type BoutEffectUpdate = Partial<Pick<BoutEffect, 'level' | 'cutoff_hz' | 'distortion' | 'spatial_path'>> &
   (Pick<BoutEffect, 'min_interval_s' | 'max_interval_s'> | { min_interval_s?: undefined; max_interval_s?: undefined })
 
 export const BOUT_EFFECT_RANGES = {
@@ -82,7 +113,7 @@ const DEFAULT_MIX: Record<BoutKind, Pick<BoutEffect, 'level' | 'cutoff_hz' | 'di
 }
 
 export const defaultBoutEffect = (kind: BoutKind): BoutEffect =>
-  ({ kind, ...DEFAULT_MIX[kind], min_interval_s: 12, max_interval_s: 30 })
+  ({ kind, ...DEFAULT_MIX[kind], min_interval_s: 12, max_interval_s: 30, spatial_path: 'auto' })
 
 export interface PsychologicalConfig {
   /** Every bout, in the order of the table, with the defaults filled in. */

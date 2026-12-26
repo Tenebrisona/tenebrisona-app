@@ -1,11 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { levelBetween } from './testing/fake-audio-context'
+import { FakeEars, levelBetween, pathsBetween } from './testing/fake-audio-context'
 import { FakeLibrary } from './testing/fake-media'
 import { FakePools, filesAmong } from './testing/fake-pools'
 import { loadAudio, settle, unloadAudio } from './testing/load-audio'
 import type { LoadedAudio } from './testing/load-audio'
 import { appStingerUrl } from '../shared/local-audio'
-import { defaultBoutEffect } from '../shared/psychological'
+import { boutMotion, defaultBoutEffect } from '../shared/psychological'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 import { WHISPER_OFF } from '../shared/types/whisper.types'
@@ -317,7 +317,7 @@ describe('with a phone', () => {
     seat({ 1: { routingMode: 'private' } })
     bouts.start(1, 'phobia')
     await settle()
-    expect(sent).toEqual([{ investigatorId: 1, cue: { kind: 'bout', bout: 'phobia', seconds: 8 } }])
+    expect(sent).toEqual([{ investigatorId: 1, cue: { kind: 'bout', bout: 'phobia', seconds: 8, motion: boutMotion('phobia', 'auto'), draw: expect.any(Object) as object } }])
     for (let i = 0; i < 100; i++) {
       audio.advance(0.1)
       expect(heard()).toBe(0)
@@ -348,6 +348,74 @@ describe('with a phone', () => {
     seat({ 1: { routingMode: 'both' } })
     useWhisperStore.setState(({ status }) => ({ status: { ...status, online: [online] } }))
     expect(listenerOf(useWhisperStore.getState(), 1)?.routingMode).toBe('both')
+  })
+
+  it('moves at the table as in the phone, unless the bout or the file says another thing', async () => {
+    const ears = () => audio.ctx.nodes.filter((node) => node instanceof FakeEars && pathsBetween(node, audio.bus.madnessBus).length > 0) as FakeEars[]
+    seat({ 1: { routingMode: 'both' } })
+    await pools.setBout('phobia', { spatial_path: 'pass_behind' })
+    bouts.start(1, 'phobia')
+    await settle()
+    const [{ cue }] = sent
+    expect(cue).toMatchObject({ kind: 'bout', motion: { spatial_path: 'pass_behind' } })
+    expect(ears()).toHaveLength(1)
+    const side = Math.sign((cue as { draw: { pan: number } }).draw.pan) || 1
+    expect(Math.sign(ears()[0].positionX.value)).toBe(side)
+    audio.advance(7.5)
+    expect(Math.sign(ears()[0].positionX.value)).toBe(-side)
+    bouts.end(1)
+    audio.advance(4)
+    expect(ears()).toEqual([])
+
+    await pools.setBout('phobia', { spatial_path: 'off' })
+    bouts.start(1, 'phobia')
+    await settle()
+    expect(sent.at(-1)!.cue).toEqual({ kind: 'bout', bout: 'phobia', seconds: 8 })
+    expect(ears()).toEqual([])
+    bouts.end(1)
+
+    pools.add('faint', 9, 2, { asset: { spatial_path: 'overhead' } })
+    await pools.send()
+    bouts.start(1, 'faint')
+    await settle()
+    expect(ears()).toHaveLength(1)
+    expect(ears()[0].positionY.value).toBeGreaterThan(0)
+  })
+
+  it('goes the way of the file of its slot in both places, and never over the peak of a slot that must stay quiet', async () => {
+    const { NativeSounds } = await import('./NativeSounds')
+    const { BOUT_SLOTS } = await import('../shared/psychological')
+    const { NEW_ASSET } = await import('../shared/testing/new-asset')
+    library.files.set(50, { duration: 2 })
+    NativeSounds.configure(
+      [{ ...NativeSounds.config(BOUT_SLOTS.phobia), mode: 'custom', custom_asset_id: 50 }],
+      [{ ...NEW_ASSET, id: 50, type: 'sfx', title: 'x', file_path: 'x', spatial_path: 'overhead' }]
+    )
+    await settle()
+    seat({ 1: { routingMode: 'both' } })
+    bouts.start(1, 'phobia')
+    await settle()
+    const cue = sent[0].cue as Extract<WhisperCue, { kind: 'bout' }>
+    expect(cue.motion?.spatial_path).toBe('overhead')
+    const connected = () => audio.ctx.nodes.filter((node) => node instanceof FakeEars && pathsBetween(node, audio.bus.madnessBus).length > 0) as FakeEars[]
+    expect(connected()).toHaveLength(1)
+    expect(Math.sign(connected()[0].positionX.value)).toBe(cue.draw!.pan < 0 ? -1 : 1)
+    bouts.end(1)
+    audio.advance(4)
+
+    const loudest = () => Math.max(...audio.playingOn('madnessBus').map((source) => levelBetween(source, audio.bus.madnessBus)))
+    await pools.setBout('psychosomatic_disability', { spatial_path: 'off' })
+    bouts.start(1, 'psychosomatic_disability')
+    await settle()
+    audio.advance(1)
+    const still = loudest()
+    bouts.end(1)
+    audio.advance(4)
+    await pools.setBout('psychosomatic_disability', { spatial_path: 'orbit' })
+    bouts.start(1, 'psychosomatic_disability')
+    await settle()
+    audio.advance(1)
+    expect(loudest()).toBeLessThanOrEqual(still * 1.25)
   })
 
   it('plays in both places', async () => {
@@ -382,7 +450,9 @@ describe('with a phone', () => {
     bouts.start(2, 'mania')
     bouts.start(3, 'phobia')
     await settle()
-    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4, draw: expect.any(Object) as object }, { kind: 'bout', bout: 'mania', seconds: 8 }])
+    expect(sent.map(({ cue }) => cue)).toEqual([{ kind: 'asset', assetId: 1, volume: 0.4, draw: expect.any(Object) as object }, {
+      kind: 'bout', bout: 'mania', seconds: 8, motion: boutMotion('mania', 'auto'), draw: expect.any(Object) as object
+    }])
     expect(heard()).toBe(0)
   })
 

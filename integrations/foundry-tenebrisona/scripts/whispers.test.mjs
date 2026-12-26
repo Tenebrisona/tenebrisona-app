@@ -86,6 +86,16 @@ describe('the browser of the Keeper', () => {
     expect(sent).toEqual([['rui', 'stop', 'c3']])
   })
 
+  it('passes on the numbers of a sound, of its file and of its code', async () => {
+    const deliver = vi.fn()
+    relay = createWhisperRelay({ readActors: () => actors, readUsers: () => users, tell: () => {}, load, deliver })
+    relay.hear('rui', { type: 'ready' })
+    const trajectory = [{ x: 1 }, { x: 2 }]
+    relay.receive({ ...cue, externalId: 'Actor.r', trajectory, file: { ticket: 't', trajectory } })
+    await vi.waitFor(() => expect(deliver).toHaveBeenCalled())
+    expect(deliver.mock.calls[0][1]).toMatchObject({ type: 'cue', trajectory, file: { trajectory, pieces: 2 } })
+  })
+
   it('waits for each piece to arrive, and sends no more of them once stopped', async () => {
     let arrive
     const pieces = []
@@ -148,6 +158,15 @@ describe('the browser of a player', () => {
     listener.receive({ ...cue, externalId: 'Actor.r' })
     expect(said).toEqual([{ type: 'failed', id: 'c1' }, { type: 'ready' }, { type: 'failed', id: 'c1' }])
     expect(player.play).not.toHaveBeenCalled()
+  })
+
+  it('gives the numbers of a sound to the player', () => {
+    const trajectory = [{ x: 1 }, { x: 2 }]
+    listener.start()
+    listener.receive({ ...cue, trajectory, file: { ...cue.file, trajectory } })
+    listener.receive({ ...cue, id: 'c2', trajectory, file: undefined })
+    expect(player.play).toHaveBeenNthCalledWith(1, expect.objectContaining({ trajectory, file: expect.objectContaining({ trajectory }) }))
+    expect(player.play).toHaveBeenNthCalledWith(2, expect.objectContaining({ id: 'c2', trajectory }))
   })
 
   it('joins the pieces in whatever order they come', async () => {
