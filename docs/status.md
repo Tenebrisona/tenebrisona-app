@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `claude/project-thread-juhlcg`, com os defeitos que ainda estavam abertos na `main` (`c909e45`). Commits: `git log origin/main..`.
+**Branch:** `feat/spatial-3d-hrtf-trajectories`, com o som em movimento 3D, a partir da `main` (`c7b526e`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -194,7 +194,23 @@
 - [x] Reabrir logo depois de fechar: a espera pela trava e pela pasta passou de 0,55 para 2,45 s. A do banco não mudou
 - [x] `loops`, `long-loops` e `waveform` passam no Linux. As duas primeiras supunham uma saída de 48 kHz, e a do contêiner é de 44,1; a terceira precisava de um codificador AAC, que agora vem do `ffmpeg`
 
+## Fase 21 (som em movimento 3D)
+
+- [x] Seis caminhos em `src/shared/spatial.ts`, só matemática: atravessar pelas costas, rondar, aproximar pela nuca, fugir para o escuro, sobre o teto e pelos cantos. Com a distância, o ar tira os agudos
+- [x] Migração 24: caminho, alcance e velocidade em cada som, caminho dos golpes em cada surto e stings espalhados em cada Cena Contínua. O Pacote de Sistema leva os do som e do surto
+- [x] `src/audio/spatial-dsp.ts`: um `PannerNode` HRTF por som, que só existe com um caminho escolhido. O caminho inteiro é agendado no relógio do áudio, sem timer; um loop é movido por uma tabela que se repete
+- [x] Os 10 surtos têm um caminho próprio no automático (desmaio e sintoma psicossomático ficam fixos). Um arquivo com caminho próprio fica com o dele
+- [x] Perseguição: para quem foge, o perseguidor vem de 4,5 m atrás até 0,42 m da nuca, e de cima no terreno cósmico
+- [x] Fones da Mesa e Foundry: o mesmo caminho e o mesmo lado da mesa. O celular recebe só números, nunca o nome do caminho
+- [x] Medido no app, em cada ouvido (`e2e/sound-shaping.e2e.mjs`): pelas costas, a diferença entre os ouvidos vai de +11 a -12 dB; pela nuca, o som sobe 12 dB e os agudos, 14 dB. Um som fixo não cria nenhum `PannerNode`
+
 ## Decisões
+
+- O som em movimento vira mono antes de se mover: um ponto no ar não tem lados. Um ambiente estéreo perde a largura.
+- O navegador lê as medidas dos ouvidos (cerca de 0,2 s) quando o primeiro som em movimento é preparado. Como os surtos se movem no automático, isso acontece ao abrir o app.
+- A espera por essas medidas usa um canto mudo do próprio `AudioContext`. Com um `OfflineAudioContext`, o Chromium congelava a página de vez em quando ao recarregá-la (1 em 157 recargas; depois da troca, 0 em 660).
+- Com movimento, "Lado" escolhe só de que lado o som vem; no centro, o lado é sorteado a cada disparo.
+- Num slot que precisa ficar baixo, como o zumbido, o movimento baixa o som em 6 dB, porque um ouvido pode levantar os agudos.
 
 - Os stems trocam de música juntos: entram no mesmo compasso da música anterior, e o tom da troca vem do primeiro que se ouve. A velocidade deles nunca muda, para não se desencontrarem.
 - Os stems são a música da cena: outra faixa ou playlist toma o lugar de todos, e o contrário também. Duas cenas com um stem em comum continuam a mesma música; sem nenhum em comum, a nova começa do início.
@@ -266,7 +282,7 @@
 - No Ao Vivo, nomes muito longos de cenas, playlists e investigadores (estes, em 800x600) terminam em reticências; o nome inteiro está na dica.
 - A lista longa do Liber só mantém na página as linhas perto da vista. Falta conferir com o Narrador, cujo modo de leitura depende de a rolagem acompanhar.
 - BPM e tom só foram conferidos em sinais sintetizados. A oitava do andamento sai certa em 54 de 61 ritmos que não serviram de ajuste (eram 44), sem perda em valsas e em músicas sem percussão; o ritmo `polyrhythm 70` piorou. O editor corrige com um clique (½ e ×2).
-- E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.md](devops.md).
+- E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. No mesmo dia passaram de novo com o som em movimento 3D, 40 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.md](devops.md).
 - Com o processador no máximo por vários segundos, um loop longo ainda pode ter um buraco na emenda: o som é decodificado em tempo real. Um loop de menos de cerca de 0,1 s não tem o relógio conferido e pode ganhar até 11 ms de silêncio.
 - Reabrir o app na mesma fração de segundo em que ele fecha: o app agora espera até 2,45 s pela trava e pela pasta. Falta conferir no Windows se isso basta para o Chromium soltar a pasta.
 - O disparo repetido não vale para efeitos tocados dentro de uma playlist, que toca um item por vez.
@@ -274,7 +290,8 @@
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 
 - As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
-- O eco de pedra e o aparelho antigo só foram conferidos por medição. Falta ouvir.
+- O eco de pedra, o aparelho antigo e o movimento 3D só foram conferidos por medição. Falta ouvir. O movimento só convence com fones: em caixas de som, resta a passagem de um lado ao outro.
+- O módulo do Foundry precisa ser exportado e instalado de novo para tocar os sons em movimento.
 - O `yt-dlp` real não foi testado, só um simulado.
 
 - Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
