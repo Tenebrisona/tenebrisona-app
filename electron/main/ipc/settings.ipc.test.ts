@@ -29,7 +29,7 @@ it('follows the system until the user chooses', () => {
     groupSanityMode: 'average', locale: 'pt-BR', menuMusicEnabled: true, menuMusicVolume: 0.6, uiSoundsEnabled: true,
     analogGrainEnabled: true, lastInvestigationId: null,
     tableSinkId: '', monitorSinkId: null, monitorVolume: 1, monitorLiveVoice: false, micDeviceId: '',
-    vttBridgeEnabled: false, vttBridgePort: 6768, vttAutoCombatMythos: false,
+    vttBridgeEnabled: false, vttBridgePort: 6768, vttAutoCombatMythos: false, vttAutoChase: true,
     whisperLanPort: 0, whisperDefaultRouting: 'private'
   })
 })

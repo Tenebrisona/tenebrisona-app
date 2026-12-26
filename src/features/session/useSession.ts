@@ -13,7 +13,7 @@ import { useSessionLogStore } from '../investigations/session-log.store'
 import { chaseEvents, groupEvents, tensionEvents } from './recorder'
 import { playScene } from '../soundboard/scene-player'
 import { stopEverything } from './stop-everything'
-import { closeInterrupted } from './session-mode'
+import { closeInterrupted, setPaused } from './session-mode'
 import type { RecordedEvent } from './recorder'
 
 function soundState(): SessionSoundState {
@@ -63,7 +63,9 @@ export function useSession(investigationId: number): void {
         stopAll: stopEverything,
         followsCombat: () => useVttStore.getState().autoCombatMythos,
         startChase,
-        endChase
+        endChase,
+        followsChase: () => useVttStore.getState().autoChase,
+        setPaused
       })),
       publishSession(window.api.publishVttState)
     ]

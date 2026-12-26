@@ -1,6 +1,6 @@
-import type { Investigator } from '../shared/types/investigation.types'
+import type { Investigator, Scene } from '../shared/types/investigation.types'
 import type { VttIncomingEvent, VttPartyMember, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
-import type { SanityEvent } from '../shared/types/sanity.types'
+import type { Mind, SanityEvent } from '../shared/types/sanity.types'
 import { boutFromRoll, rollD10 } from './bout-table'
 import type { ChaseState } from './chase-rules'
 import type { GroupSanity } from './group-sanity'
@@ -25,21 +25,69 @@ export function findTarget(investigators: readonly Investigator[], { externalId,
 export const strangersOf = (party: readonly VttPartyMember[], investigators: readonly Investigator[]): VttPartyMember[] =>
   party.filter((member) => findTarget(investigators, member) === undefined)
 
-/** What the event is for the rules of the game. The dice that it did not bring are rolled here. */
-export function toSanityEvent(event: VttIncomingEvent, random: () => number = Math.random): SanityEvent | null {
+/** The bout, from wherever the mind is: the tabletop already decided it, so the steps before it are taken here. */
+function toBout(event: Extract<VttIncomingEvent, { type: 'sanity.bout' }>, { phase }: Mind, random: () => number): SanityEvent[] {
+  const hours = phase.name === 'int_check' || phase.name === 'sane' ? rollD10(random) : 0
+  const bout = { kind: event.kind ?? boutFromRoll(rollD10(random)), rounds: event.rounds ?? rollD10(random) }
+  switch (phase.name) {
+    case 'sane':
+      return [{ type: 'bout_forced', ...bout, hours }]
+    case 'int_check':
+      return [{ type: 'int_check_passed', hours }, { type: 'bout_started', ...bout }]
+    case 'bout':
+      return [{ type: 'bout_ended' }, { type: 'bout_started', ...bout }]
+    default:
+      return [{ type: 'bout_started', ...bout }]
+  }
+}
+
+/**
+ * What the event is for the rules of the game, for who has this mind now. The dice that it did not bring are
+ * rolled here. Empty when it is not about the mind.
+ */
+export function toSanityEvents(event: VttIncomingEvent, mind: Mind, random: () => number = Math.random): SanityEvent[] {
   switch (event.type) {
     case 'sanity.loss':
-      return { type: 'sanity_lost', amount: event.points }
+      return [{ type: 'sanity_lost', amount: event.points }]
     case 'sanity.gain':
-      return { type: 'sanity_gained', amount: event.points }
+      return [{ type: 'sanity_gained', amount: event.points }]
+    case 'sanity.mythos':
+      return [{ type: 'mythos_changed', mythos: event.mythos }]
     case 'sanity.int_check':
-      return event.passed ? { type: 'int_check_passed', hours: rollD10(random) } : { type: 'int_check_failed' }
+      return [event.passed ? { type: 'int_check_passed', hours: rollD10(random) } : { type: 'int_check_failed' }]
     case 'sanity.bout':
-      return { type: 'bout_started', kind: event.kind ?? boutFromRoll(rollD10(random)), rounds: event.rounds ?? rollD10(random) }
+      return toBout(event, mind, random)
     case 'sanity.bout_end':
-      return { type: 'bout_ended' }
+      return [{ type: 'bout_ended' }]
+    case 'sanity.temporary_end':
+      // An indefinite insanity goes on without its bout, and who still had to roll INT has nothing left to roll
+      return [{ type: 'int_check_failed' }, { type: 'bout_ended' }, { type: 'temporary_insanity_ended' }]
+    case 'sanity.indefinite_end':
+      return [{ type: 'indefinite_insanity_cured' }]
+    case 'sanity.day_end':
+      return [{ type: 'day_ended' }]
     default:
-      return null
+      return []
+  }
+}
+
+/** Who was not imported yet follows the sheet: only what the event says of it changes. */
+export function followSheet(member: VttPartyMember, event: VttIncomingEvent): VttPartyMember {
+  switch (event.type) {
+    case 'sanity.loss':
+    case 'sanity.gain': {
+      if (member.sanity === undefined) return member
+      const change = event.type === 'sanity.loss' ? -event.points : event.points
+      return { ...member, sanity: Math.min(maxSanity(0), Math.max(0, member.sanity + change)) }
+    }
+    case 'sanity.mythos':
+      return {
+        ...member, mythos: event.mythos, ...(member.sanity !== undefined && { sanity: Math.min(member.sanity, maxSanity(event.mythos)) })
+      }
+    case 'investigator.status':
+      return { ...member, isDead: event.isDead }
+    default:
+      return member
   }
 }
 
@@ -52,7 +100,8 @@ interface Group {
 export function toSnapshot(
   { investigators, groupSanity, groupThreshold }: Group,
   { level, isVacuum, isPushing }: Tension,
-  { isActive, role, style, distance, round }: ChaseState
+  { isActive, role, style, distance, round }: ChaseState,
+  scenes: readonly Scene[]
 ): VttStateSnapshot {
   return {
     investigators: investigators.map(({ id, external_id, character_name, sanity, status, mind }) => ({
@@ -64,6 +113,7 @@ export function toSnapshot(
     mythosLevel: level,
     isVacuum,
     isPushing,
-    chase: { isActive, role, style, distance, round }
+    chase: { isActive, role, style, distance, round },
+    scenes: scenes.map(({ id, name, kind }) => ({ id, name, kind }))
   }
 }

@@ -20,8 +20,11 @@ const playScene = vi.fn<(scene: Scene) => void>()
 const stopAll = vi.fn()
 const startChase = vi.fn<VttLinkOptions['startChase']>()
 const endChase = vi.fn<VttLinkOptions['endChase']>()
+const setPaused = vi.fn()
 let followsCombat = false
-const send = createVttLink({ playScene, stopAll, startChase, endChase, followsCombat: () => followsCombat, random: () => 0.35 })
+let followsChase = true
+const options = { playScene, stopAll, startChase, endChase, setPaused, followsCombat: () => followsCombat, followsChase: () => followsChase }
+const send = createVttLink({ ...options, random: () => 0.35 })
 
 beforeEach(() => {
   vi.stubGlobal('window', { api: { updateInvestigator: vi.fn(async () => {}) } })
@@ -29,9 +32,12 @@ beforeEach(() => {
   useMythosStore.setState(useMythosStore.getInitialState(), true)
   useVttStore.setState(useVttStore.getInitialState(), true)
   useChaseStore.setState(useChaseStore.getInitialState(), true)
+  useScenesStore.setState(useScenesStore.getInitialState(), true)
   group().setInvestigators([person(1, 'Zoé  Ávila'), person(2, 'Harvey', 'a2')])
   followsCombat = false
+  followsChase = true
   playScene.mockClear()
+  startChase.mockClear()
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -91,9 +97,58 @@ describe('the rules of the game', () => {
     expect(group().lastUndone).toMatchObject({ from: 55, to: 60 })
   })
 
-  it('ends a bout, gives points back, and ignores a bout that the rules do not allow', () => {
+  it('takes a bout from who was sane, with an insanity and the same Sanity, and again over another bout', () => {
     send({ type: 'sanity.bout', externalId: 'a2', kind: 'mania', rounds: 1 })
-    expect(mindOf(2).phase).toEqual({ name: 'sane' })
+    expect(mindOf(2)).toMatchObject({ sanity: 60, dayLoss: 0, phase: { name: 'bout', insanity: { type: 'temporary', hours: 4 }, bout: { kind: 'mania', rounds: 1 } } })
+    send({ type: 'sanity.bout', externalId: 'a2', kind: 'faint', rounds: 2 })
+    expect(mindOf(2).phase).toMatchObject({ name: 'bout', bout: { kind: 'faint', rounds: 2 } })
+    send({ type: 'sanity.temporary_end', externalId: 'a2' })
+    expect(mindOf(2)).toEqual(createMind(60))
+  })
+
+  it('keeps, after Ctrl+Z, a bout that did not come from the loss', () => {
+    send({ type: 'sanity.loss', externalId: 'a2', points: 2 })
+    send({ type: 'sanity.bout', externalId: 'a2', kind: 'mania', rounds: 1 })
+    group().undoLastLoss()
+    expect(mindOf(2)).toMatchObject({ sanity: 60, phase: { name: 'bout', bout: { kind: 'mania', rounds: 1 } } })
+  })
+
+  it('takes a bout before the INT roll as a roll that passed, in one change', () => {
+    send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
+    const phases: string[] = []
+    const stop = useInvestigatorsStore.subscribe(() => phases.push(mindOf(2).phase.name))
+    send({ type: 'sanity.bout', externalId: 'a2', kind: 'phobia', rounds: 3 })
+    stop()
+    expect(new Set(phases)).toEqual(new Set(['bout']))
+    group().undoLastLoss()
+    expect(mindOf(2)).toEqual(createMind(60))
+  })
+
+  it('follows the Mythos, the day, the cure and the death of the sheet', () => {
+    send({ type: 'sanity.mythos', externalId: 'a2', mythos: 45 })
+    expect(mindOf(2)).toMatchObject({ mythos: 45, sanity: 54 })
+    expect(group().losses).toEqual([])
+    send({ type: 'sanity.loss', externalId: 'a2', points: 4 })
+    send({ type: 'sanity.day_end', externalId: 'a2' })
+    expect(mindOf(2)).toMatchObject({ sanity: 50, dayStart: 50, dayLoss: 0 })
+    send({ type: 'sanity.loss', externalId: 'a2', points: 12 })
+    send({ type: 'sanity.indefinite_end', externalId: 'a2' })
+    expect(mindOf(2)).toMatchObject({ dayLoss: 0, phase: { name: 'sane' } })
+
+    const status = () => group().investigators.find((i) => i.id === 2)!.status
+    send({ type: 'investigator.status', externalId: 'a2', isDead: true })
+    expect(status()).toBe('dead')
+    send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
+    expect(mindOf(2).sanity).toBe(38)
+    send({ type: 'party.sync', members: [{ externalId: 'a2', characterName: 'Harvey', isDead: false }] })
+    expect(status()).toBe('dead')
+    send({ type: 'investigator.status', externalId: 'a2', isDead: false })
+    expect(status()).toBe('alive')
+    send({ type: 'party.sync', members: [{ externalId: 'a2', characterName: 'Harvey', isDead: true }] })
+    expect(status()).toBe('dead')
+  })
+
+  it('ends a bout and gives points back', () => {
     send({ type: 'sanity.loss', externalId: 'a2', points: 12 })
     send({ type: 'sanity.bout', externalId: 'a2', kind: 'mania', rounds: 1 })
     send({ type: 'sanity.bout_end', externalId: 'a2' })
@@ -128,6 +183,7 @@ describe('a combat', () => {
     followsCombat = true
     send({ type: 'combat.start' })
     expect(level()).toBe(2)
+    send({ type: 'combat.start' })
     send({ type: 'combat.end' })
     expect(level()).toBe(1)
     send({ type: 'combat.start' })
@@ -147,7 +203,7 @@ it('respects the silence of the Keeper, and gives the level back after the sessi
   expect(useMythosStore.getState()).toMatchObject({ level: 1, isVacuum: true })
   send({ type: 'mythos.vacuum', active: false })
   send({ type: 'combat.start' })
-  createVttLink({ playScene, stopAll, startChase, endChase, followsCombat: () => true })({ type: 'combat.end' })
+  createVttLink(options)({ type: 'combat.end' })
   expect(useMythosStore.getState().level).toBe(1)
 })
 
@@ -160,6 +216,8 @@ it('plays a scene by its id or by its name, and stops everything', () => {
   expect(playScene.mock.calls).toEqual([[scene], [scene]])
   send({ type: 'audio.stop_all' })
   expect(stopAll).toHaveBeenCalledOnce()
+  send({ type: 'session.pause', paused: true })
+  expect(setPaused.mock.calls).toEqual([[true]])
 })
 
 describe('a chase', () => {
@@ -171,6 +229,14 @@ describe('a chase', () => {
     expect(startChase.mock.calls).toEqual([[{ role: 'pursue', distance: 2 }], [{}]])
     send({ type: 'chase.end', outcome: 'caught' })
     expect(endChase.mock.calls).toEqual([['caught']])
+  })
+
+  it('ignores the tracker of the tabletop when the Keeper turned it off, and never a macro', () => {
+    followsChase = false
+    send({ type: 'chase.start', style: 'vehicle', auto: true })
+    expect(startChase).not.toHaveBeenCalled()
+    send({ type: 'chase.start', style: 'vehicle' })
+    expect(startChase.mock.calls).toEqual([[{ style: 'vehicle' }]])
   })
 
   it('moves by a step or to a place, and an obstacle moves it when it says so', () => {
@@ -203,7 +269,8 @@ describe('publishSession', () => {
         { id: 2, externalId: 'a2', characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' }
       ],
       groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
-      chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }
+      chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 },
+      scenes: []
     }])
     send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
     send({ type: 'mythos.level', level: 2 })
@@ -211,10 +278,14 @@ describe('publishSession', () => {
     await Promise.resolve()
     expect(publish).toHaveBeenCalledTimes(2)
     expect(publish.mock.lastCall).toMatchObject([{ groupSanity: 58, mythosLevel: 2, chase: { isActive: true, role: 'flee', style: 'cosmic', distance: 3, round: 1 } }])
+    useScenesStore.setState({ scenes: [{ id: 4, investigation_id: 1, name: 'O Porão', notes: 'secret', show_in_live: 1, position: 0, kind: 'sequential', steps: [] }] })
+    await Promise.resolve()
+    expect(publish.mock.lastCall).toMatchObject([{ scenes: [{ id: 4, name: 'O Porão', kind: 'sequential' }] }])
+    expect(JSON.stringify(publish.mock.lastCall)).not.toContain('secret')
     send({ type: 'mythos.level', level: 1 })
     stop()
     await Promise.resolve()
-    expect(publish).toHaveBeenCalledTimes(3)
+    expect(publish).toHaveBeenCalledTimes(4)
     expect(publish).toHaveBeenLastCalledWith(null)
   })
 })
