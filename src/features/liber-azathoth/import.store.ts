@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { MAX_DECODED_SECONDS } from '../../audio/AssetSource'
 import { EffectTooLongError, readSeconds } from '../../audio/effect-limit'
+import { warmImported } from '../../audio/peaks/seek-warmup'
 import { AUDIO_MIME_TYPES } from '../../shared/local-audio'
 import type { Asset } from '../../shared/types/investigation.types'
 import { useAudioStore } from '../../state/audio.store'
@@ -72,6 +73,7 @@ async function importOne({ title, path, measure }: Source, type: ImportType): Pr
   }
   if (isNew) {
     addAsset(asset)
+    warmImported(asset)
     analyze()
     return { part: 'added', asset }
   }
@@ -80,6 +82,7 @@ async function importOne({ title, path, measure }: Source, type: ImportType): Pr
   const { file_path, file_size, missing_flag, is_native_only } = asset
   updateAsset(asset.id, { file_path, file_size, missing_flag, is_native_only, ...(wasNativeOnly && { type: asset.type }) })
   if (!wasNativeOnly) return { part: 'repeated', asset }
+  warmImported(asset)
   analyze()
   return { part: 'added', asset }
 }

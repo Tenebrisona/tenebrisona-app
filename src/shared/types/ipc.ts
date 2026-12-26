@@ -172,7 +172,7 @@ export interface AssetPlace {
 }
 
 /** The two cut points always travel together, and a new cut clears the measured levels. `tags` replaces the whole list. Null clears a field. */
-export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key'> & AssetSound & AssetMetadata & AssetMeasures> &
+export type AssetUpdate = Partial<Pick<Asset, 'title' | 'type' | 'volume' | 'tags' | 'bpm' | 'key' | 'first_sound_ms'> & AssetSound & AssetMetadata & AssetMeasures> &
   (Pick<Asset, 'start_ms' | 'end_ms'> | { start_ms?: undefined; end_ms?: undefined })
 /** The same change to many sounds. What belongs to one sound, such as its title and its cut, is not here. */
 export type AssetBatchPatch = Partial<

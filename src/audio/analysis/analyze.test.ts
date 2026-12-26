@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { MUSICAL_KEYS } from '../../shared/harmony'
 import { analyze } from './analyze'
-import { keepEvery, middleOf, reductionFor } from './excerpt'
+import { firstSoundOf, keepEvery, middleOf, reductionFor } from './excerpt'
 import { estimateKey } from './key'
 import { estimateTempo } from './tempo'
 import {
@@ -88,5 +88,23 @@ describe('excerpt', () => {
   it('reduces any common sample rate to about 12 kHz', () => {
     expect([8000, 44_100, 48_000, 96_000, 192_000].map(reductionFor)).toEqual([1, 4, 4, 8, 16])
     expect([...keepEvery(Float32Array.of(0, 1, 2, 3, 4, 5, 6), 3)]).toEqual([0, 3])
+  })
+})
+
+describe('the silence at the beginning', () => {
+  it('ends with the first sound of any side, whatever the hiss under it', () => {
+    const hiss = noise(3, 5, 0.002)
+    const late = hiss.map((sample, i) => (i >= 1.5 * RATE ? 0.8 : sample))
+    const early = hiss.map((sample, i) => (i >= 0.7 * RATE ? 0.8 : sample))
+    expect(firstSoundOf([late], RATE)).toBeCloseTo(1.5, 3)
+    expect(firstSoundOf([late, early], RATE)).toBeCloseTo(0.7, 3)
+  })
+
+  it('ends with the first beat', () => {
+    expect(firstSoundOf([clicks(120, 3)], RATE)).toBeCloseTo(0.1, 2)
+  })
+
+  it('is not told for a silent file', () => {
+    expect(firstSoundOf([silence(1), silence(1)], RATE)).toBeNull()
   })
 })

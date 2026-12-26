@@ -47,11 +47,31 @@ async function start({ from = 0, repeat = 0, end = 2, loop = true, speed = 1, at
       audio.advance(0.05)
     }
   }
-  /** What is scheduled, in order: when it starts and its samples. */
-  const pieces = () => audio.ctx.nodes.filter((node) => node instanceof FakeBufferSource)
-    .map((source) => ({ at: source.startedAt!, offset: source.offset, samples: source.buffer!.getChannelData(0) }))
-  return { audio, stream, passes, state, callbacks, wait, pieces }
+  const sources = () => audio.ctx.nodes.filter((node) => node instanceof FakeBufferSource)
+  /** What is scheduled, in order: when it starts and its samples, without the one that it repeats from the piece before. */
+  const pieces = () => sources().map((source, i) => {
+    const samples = source.buffer!.getChannelData(0)
+    const at = source.startedAt!
+    if (i === 0) return { at, offset: source.offset, samples }
+    const repeated = 1 / RATE
+    const isCut = source.offset > 0
+    return { at: isCut ? at : at + repeated / speed, offset: isCut ? source.offset - repeated : 0, samples: samples.subarray(1) }
+  })
+  return { audio, stream, passes, state, callbacks, wait, pieces, sources }
 }
+
+it('ends each piece on the sample where the next one starts, which both have', async () => {
+  const { wait, sources } = await start({ end: 60, speed: 1.06 })
+  await wait(3)
+  const all = sources()
+  for (const [i, source] of all.entries()) {
+    if (i === 0) continue
+    const before = all[i - 1]
+    // The very same number: two that differ by a rounding could leave a hole of one sample, or play it twice
+    expect(before.endsAt).toBe(source.startedAt)
+    expect(source.buffer!.getChannelData(0)[0]).toBe(before.buffer!.getChannelData(0).at(-1))
+  }
+})
 
 it('starts the next pass right after the last sample, and turns only the jump into a slope', async () => {
   const { wait, pieces } = await start()

@@ -84,6 +84,8 @@ export const settings = {
   shortcutsOff: 'Off',
   shortcutsOffHint: 'Letters and numbers do nothing. F1 to F9 and Esc still work.',
   shortcutsRest: 'The keys rest while you type or while a dialog is open.',
+  voiceShortcuts: 'In the Voice Creator',
+  voiceCompare: 'Switch between clean and modulated voice',
   homeShortcuts: 'On the home screen',
   homeMusic: 'Turn the menu music on or off',
   homeArrows: 'The left and right arrows move through the console seals.'

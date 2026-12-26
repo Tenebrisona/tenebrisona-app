@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useEffect, useSyncExternalStore } from 'react'
 import type { KeyboardEvent } from 'react'
 import { PiMicrophoneFill, PiMicrophoneSlashFill, PiPlayFill, PiRecordFill, PiStopFill } from 'react-icons/pi'
 import { VoiceModulator } from '../../audio/VoiceModulator'
@@ -6,10 +6,9 @@ import type { VoiceState } from '../../audio/VoiceModulator'
 import { TAKE_SECONDS } from '../../audio/voice-take'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import { COMPARE_KEY, isShortcutPress, keyLabel } from '../../shared/shortcuts'
+import { useShortcutsStore } from '../../state/shortcuts.store'
 import Meter from './Meter'
-
-/** Only with the focus in the test: elsewhere the letter is free. */
-const COMPARE_KEY = 'C'
 
 const readInput = () => VoiceModulator.readInputDb()
 const readOutput = () => VoiceModulator.readOutputLufs()
@@ -45,8 +44,11 @@ export default function VoiceTest() {
   const canRecord = mic !== 'starting' && take !== 'preparing'
   const canPlay = hasTake && mic !== 'on' && mic !== 'starting'
 
+  const { mode, load } = useShortcutsStore()
+  const compareKey = keyLabel(COMPARE_KEY, mode)
+  useEffect(() => void load(), [load])
   const compareByKey = (event: KeyboardEvent) => {
-    if (event.key.toUpperCase() !== COMPARE_KEY || event.ctrlKey || event.altKey || event.metaKey || event.repeat) return
+    if (event.key.toUpperCase() !== COMPARE_KEY || event.repeat || !isShortcutPress(event, mode)) return
     if (canPlay) VoiceModulator.setTakeClean(!isTakeClean)
   }
 
@@ -90,14 +92,14 @@ export default function VoiceTest() {
               type="button"
               aria-pressed={isTakeClean === isClean}
               aria-disabled={!canPlay}
-              aria-keyshortcuts={COMPARE_KEY}
+              aria-keyshortcuts={compareKey}
               onClick={() => canPlay && VoiceModulator.setTakeClean(isClean)}
             >
               {t(isClean ? 'voiceStudio.clean' : 'voiceStudio.modulated')}
             </button>
           ))}
         </div>
-        <kbd aria-hidden="true">{COMPARE_KEY}</kbd>
+        {compareKey && <span className="studio-compare-key" aria-hidden="true"><kbd>{compareKey}</kbd> {t('voiceStudio.compareKey')}</span>}
       </div>
       <div className="studio-meters">
         <Meter label={t('voiceStudio.input')} read={readInput} isOn={mic === 'on'} unit="dB" min={-65} max={-10} />

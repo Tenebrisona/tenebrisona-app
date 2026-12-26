@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, afterEach, before, test } from 'node:test'
@@ -77,6 +78,9 @@ const decodedLength = (path) => app.evaluate(async (base64) => {
   return (await new OfflineAudioContext(1, 1, 48_000).decodeAudioData(bytes.buffer)).duration
 }, readFileSync(path).toString('base64'))
 
+const writeAac = (file, seconds, ...options) =>
+  execFileSync('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', `sine=frequency=440:sample_rate=48000:duration=${seconds}`, '-c:a', 'aac', ...options, pathOf(file)])
+
 before(async () => {
   dir = createDataDir()
   vite = await startVite()
@@ -88,13 +92,21 @@ before(async () => {
   writeUnsizedWav(pathOf('zero.wav'), { seconds: 20, declared: 0, amplitudeAt: (t) => (t < 10 ? 0.8 : 0.05) })
   writeUnsizedWav(pathOf('maximo.wav'), { seconds: 20, declared: 0xffffffff })
   lengths.Zero = lengths.Maximo = 20
-  const aac = await encode(app, 'mp4a.40.2', 12, { aac: { format: 'adts' }, bitrate: 96_000 })
-  writeFileSync(pathOf('adts.aac'), Buffer.concat(aac.packets))
+  // The Electron of Linux reads AAC and does not write it
+  const writesAac = await app.evaluate(() => MediaRecorder.isTypeSupported('audio/mp4;codecs=mp4a.40.2'))
+  if (writesAac) {
+    const aac = await encode(app, 'mp4a.40.2', 12, { aac: { format: 'adts' }, bitrate: 96_000 })
+    writeFileSync(pathOf('adts.aac'), Buffer.concat(aac.packets))
+  } else {
+    writeAac('adts.aac', 12, '-b:a', '96k')
+  }
   writeOggOpus(pathOf('opus.ogg'), await encode(app, 'opus', 12, { bitrate: 64_000 }))
   lengths.Flac = writeFlac(pathOf('sem-perdas.flac'), { seconds: 12 })
   lengths.Aac = lengths.Ogg = 12
   await record(app, pathOf('gravacao.webm'), 'audio/webm;codecs=opus', 6)
-  await record(app, pathOf('gravacao.m4a'), 'audio/mp4;codecs=mp4a.40.2', 6)
+  if (writesAac) await record(app, pathOf('gravacao.m4a'), 'audio/mp4;codecs=mp4a.40.2', 6)
+  // In fragments, as a recorder leaves it: the header does not say how long it is
+  else writeAac('gravacao.m4a', 6, '-movflags', 'frag_keyframe+empty_moov+default_base_moof')
   lengths.Webm = await decodedLength(pathOf('gravacao.webm'))
   lengths.M4a = await decodedLength(pathOf('gravacao.m4a'))
   assert.ok(lengths.Webm > 1 && lengths.M4a > 1, `recorded ${lengths.Webm} and ${lengths.M4a} s`)

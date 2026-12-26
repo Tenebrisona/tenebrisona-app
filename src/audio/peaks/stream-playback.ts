@@ -65,6 +65,8 @@ export function playStream(
   output.connect(destination)
   const scheduled: Scheduled[] = []
   let edges: Edge[] = []
+  /** The last sample that was read, of each channel: it is played as the first one of the next piece. */
+  let kept: number[] = []
   let sampleRate = 0
   let next = startsAt ?? 0
   let first = from
@@ -77,8 +79,17 @@ export function playStream(
   let brokenAt: { time: number; received: number } | null = null
   let reading: Reading
 
-  const schedule = (planes: Float32Array[], time: number) => {
-    const buffer = ctx.createBuffer(planes.length, planes[0].length, sampleRate)
+  /**
+   * At another rate than the one of the file, the end of a piece falls between two samples, and the last moment of
+   * it needs the sample that comes after. So each piece ends one sample early, and the next one starts there.
+   */
+  const schedule = (read: Float32Array[], readAt: number) => {
+    const hasKept = kept.length === read.length
+    const planes = hasKept ? read.map((plane, channel) => withFirst(kept[channel], plane)) : read
+    const time = hasKept ? readAt - 1 / sampleRate : readAt
+    const { length } = planes[0]
+    kept = length > 1 ? planes.map((plane) => plane[length - 1]) : []
+    const buffer = ctx.createBuffer(planes.length, length, sampleRate)
     planes.forEach((plane, channel) => buffer.copyToChannel(plane as Float32Array<ArrayBuffer>, channel))
     const source = AudioEngine.createBufferSource(buffer)
     if (speed !== 1) source.playbackRate.value = speed
@@ -87,7 +98,7 @@ export function playStream(
     const soonest = ctx.currentTime + LEAD
     const at = startsAt === undefined ? Math.max(next, soonest, started ? 0 : (startAt?.(LEAD) ?? 0)) : next
     if (!loop && !drained && at > next) onEndsAt?.(at + (end - time) / speed)
-    const piece = { source, at, time, duration: buffer.duration / speed }
+    const piece = { source, at, time, duration: Math.max(1, length - 1) / sampleRate / speed }
     scheduled.push(piece)
     next = at + piece.duration
     source.onended = () => {
@@ -107,6 +118,8 @@ export function playStream(
     // Even one that is wholly missed ends, and its end asks for more
     if (startsAt !== undefined && missed > 0) source.start(soonest, Math.min(missed * speed, buffer.duration))
     else source.start(at)
+    // The same time as the start of the next one, for both to be rounded to the same sample
+    source.stop(Math.max(next, soonest))
   }
 
   /** Turns the jump into these samples into a slope. */
@@ -150,7 +163,7 @@ export function playStream(
         // Silence follows, and a cut may be anywhere in a wave
         const length = declickLength(sampleRate)
         const { time, duration } = scheduled[scheduled.length - 1]
-        schedule(edges.map(({ last }) => Float32Array.from({ length }, (_, i) => last * declickWeight(i, length))), time + duration * speed)
+        schedule(edges.map(({ last }) => Float32Array.from({ length }, (_, i) => last * declickWeight(i, length))), time + duration * speed + 1 / sampleRate)
       },
       onError: () => {
         if (scheduled.length > 0) brokenAt = { time: readTo, received }
@@ -184,6 +197,13 @@ export function playStream(
       setTimeout(() => output.disconnect(), STOP_FADE * 1000 + 50)
     }
   }
+}
+
+function withFirst(sample: number, plane: Float32Array): Float32Array {
+  const joined = new Float32Array(plane.length + 1)
+  joined[0] = sample
+  joined.set(plane, 1)
+  return joined
 }
 
 function edgeOf(plane: Float32Array): Edge {

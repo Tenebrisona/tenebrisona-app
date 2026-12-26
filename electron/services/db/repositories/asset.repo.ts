@@ -18,7 +18,7 @@ const SOUND_COLUMNS = [
 ] as const satisfies (keyof AssetSound)[]
 /** Every other column that is saved as it comes. */
 const PLAIN_COLUMNS = [
-  'bpm', 'key', ...SOUND_COLUMNS, ...(Object.keys(DEFAULT_ASSET_METADATA) as (keyof AssetMetadata)[]),
+  'bpm', 'key', 'first_sound_ms', ...SOUND_COLUMNS, ...(Object.keys(DEFAULT_ASSET_METADATA) as (keyof AssetMetadata)[]),
   ...(Object.keys(MEASURE_RANGES) as (keyof AssetMeasures)[])
 ] as const satisfies (keyof AssetUpdate)[]
 

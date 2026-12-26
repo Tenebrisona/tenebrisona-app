@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { keyLabel } from '../../shared/shortcuts'
+import { COMPARE_KEY, keyLabel } from '../../shared/shortcuts'
 import type { ShortcutMode } from '../../shared/types/settings.types'
 import { shortcutGroups } from './shortcuts'
 
@@ -19,6 +19,7 @@ export default function ShortcutSettings() {
   const { mode, load, setMode } = useShortcutsStore()
   const [failed, setFailed] = useState(false)
   const homeKey = keyLabel('M', mode)
+  const compareKey = keyLabel(COMPARE_KEY, mode)
   useEffect(() => void load(), [load])
 
   const change = (next: ShortcutMode) => {
@@ -68,6 +69,17 @@ export default function ShortcutSettings() {
           </dl>
         </div>
       ))}
+      {compareKey && (
+        <div className="settings-shortcuts">
+          <h4>{t('settings.voiceShortcuts')}</h4>
+          <dl>
+            <div>
+              <dt><kbd>{compareKey}</kbd></dt>
+              <dd>{t('settings.voiceCompare')}</dd>
+            </div>
+          </dl>
+        </div>
+      )}
       {/* A home screen has no list in shortcuts.ts, which is about the session */}
       <div className="settings-shortcuts">
         <h4>{t('settings.homeShortcuts')}</h4>
