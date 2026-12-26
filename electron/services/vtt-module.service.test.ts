@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const REPOSITORY = join(import.meta.dirname, '..', '..')
 vi.mock('electron', () => ({ app: { isPackaged: false, getAppPath: () => join(import.meta.dirname, '..', '..') } }))
-const { VTT_MODULE_ID, writeVttModule } = await import('./vtt-module.service.js')
+const { VTT_MODULE_ID, findFoundryModules, vttModuleVersion, writeVttModule } = await import('./vtt-module.service.js')
 
 let parent: string
 beforeEach(() => { parent = mkdtempSync(join(tmpdir(), 'tenebrisona-module-')) })
@@ -15,10 +15,10 @@ const readJson = (...path: string[]) => JSON.parse(readFileSync(join(...path), '
 it('writes a module that Foundry VTT can load', () => {
   const folder = writeVttModule(parent)!
   expect(folder).toBe(join(parent, VTT_MODULE_ID))
-  const manifest = readJson(folder, 'module.json') as { id: string; esmodules: string[]; languages: { path: string }[] }
+  const manifest = readJson(folder, 'module.json') as { id: string; esmodules: string[]; styles: string[]; languages: { path: string }[] }
   expect(manifest.id).toBe(VTT_MODULE_ID)
-  for (const path of [...manifest.esmodules, ...manifest.languages.map(({ path }) => path)]) expect(existsSync(join(folder, path)), path).toBe(true)
-  expect(readdirSync(join(folder, 'scripts')).sort()).toEqual(['connection.mjs', 'logic.mjs', 'main.mjs', 'player.mjs', 'whispers.mjs'])
+  for (const path of [...manifest.esmodules, ...manifest.styles, ...manifest.languages.map(({ path }) => path)]) expect(existsSync(join(folder, path)), path).toBe(true)
+  expect(readdirSync(join(folder, 'scripts')).sort()).toEqual(['connection.mjs', 'cues.mjs', 'dom.mjs', 'hud.mjs', 'logic.mjs', 'main.mjs', 'player.mjs', 'scenes.mjs', 'whispers.mjs'])
 })
 
 it('takes the place of an older copy, and of nothing else', () => {
@@ -32,6 +32,28 @@ it('takes the place of an older copy, and of nothing else', () => {
   writeFileSync(join(folder, 'mine.txt'), 'keep')
   expect(writeVttModule(parent)).toBeNull()
   expect(readFileSync(join(folder, 'mine.txt'), 'utf8')).toBe('keep')
+})
+
+it('knows its version, and speaks both languages', () => {
+  const source = join(REPOSITORY, 'integrations', 'foundry-tenebrisona')
+  expect(vttModuleVersion()).toBe(readJson(source, 'module.json').version)
+  const keysOf = (value: unknown, path = ''): string[] =>
+    typeof value === 'string' ? [path] : Object.entries(value as object).flatMap(([key, inner]) => keysOf(inner, `${path}.${key}`))
+  expect(keysOf(readJson(source, 'lang', 'en.json')).sort()).toEqual(keysOf(readJson(source, 'lang', 'pt-BR.json')).sort())
+})
+
+it('finds the modules of Foundry VTT where each system keeps them, or nothing', () => {
+  const places = [
+    ['win32', { LOCALAPPDATA: parent }, []], ['darwin', {}, ['Library', 'Application Support']],
+    ['linux', {}, ['.local', 'share']], ['linux', { XDG_DATA_HOME: join(parent, 'xdg') }, ['xdg']]
+  ] as const
+  for (const [platform, env, path] of places) {
+    const folder = join(parent, ...path, 'FoundryVTT', 'Data', 'modules')
+    expect(findFoundryModules(platform, env, parent)).toBeUndefined()
+    mkdirSync(folder, { recursive: true })
+    expect(findFoundryModules(platform, env, parent)).toBe(folder)
+  }
+  expect(findFoundryModules('win32', {}, parent)).toBeUndefined()
 })
 
 it('goes with the installed app, to where it is looked for', () => {

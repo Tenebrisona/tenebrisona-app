@@ -1,0 +1,89 @@
+/* The colours of Tenebrisona, whatever the theme of Foundry is. A state always has a shape or a word too. */
+.tenebrisona-cue,
+.tenebrisona-hud {
+  --tn-leather: #15110e;
+  --tn-raised: #26201a;
+  --tn-line: #806a52;
+  --tn-brass: #c0a080;
+  --tn-lamp: #e6bd7d;
+  --tn-bone: #d8cbb8;
+  --tn-bone-bright: #ece2d0;
+  --tn-level: #5c4326;
+  --tn-danger: #6e2f20;
+}
+
+.tenebrisona-hidden { display: none; }
+
+.tenebrisona-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  width: auto;
+  height: auto;
+  min-height: 1.7em;
+  margin: 0 0.15em;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--tn-line);
+  border-radius: 3px;
+  background: var(--tn-raised);
+  color: var(--tn-bone-bright);
+  font: inherit;
+  font-size: 0.92em;
+  line-height: 1.4;
+  vertical-align: baseline;
+  white-space: normal;
+}
+
+button.tenebrisona-cue { cursor: pointer; }
+.tenebrisona-cue i { color: var(--tn-brass); }
+button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--tn-level); }
+.tenebrisona-cue.is-sending { border-style: dashed; }
+.tenebrisona-cue.is-done { border-color: var(--tn-lamp); background: var(--tn-level); }
+.tenebrisona-cue.is-done::after { content: '✓'; color: var(--tn-lamp); }
+.tenebrisona-cue.is-failed { background: var(--tn-danger); }
+.tenebrisona-cue.is-failed::after { content: '✕'; }
+.tenebrisona-cue.is-broken { border-style: dashed; color: var(--tn-bone); }
+
+.tenebrisona-hud .window-content { padding: 0; background: var(--tn-leather); color: var(--tn-bone); }
+.tenebrisona-panel { display: grid; gap: 10px; padding: 12px; }
+.tenebrisona-panel [hidden] { display: none; }
+.tenebrisona-panel .tenebrisona-status { margin: 0; font-size: 13px; }
+.tenebrisona-panel .tenebrisona-body { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.tenebrisona-panel .tenebrisona-body:disabled { opacity: 0.55; }
+.tenebrisona-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px; }
+.tenebrisona-label { color: var(--tn-brass); font-size: 13px; }
+.tenebrisona-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.tenebrisona-controls strong { color: var(--tn-bone-bright); font-size: 20px; font-variant-numeric: tabular-nums; }
+.tenebrisona-distance { min-width: 2.5em; color: var(--tn-bone-bright); text-align: center; font-variant-numeric: tabular-nums; }
+
+.tenebrisona-panel :is(button, select) {
+  width: auto;
+  height: auto;
+  min-width: 36px;
+  min-height: 32px;
+  margin: 0;
+  padding: 4px 10px;
+  border: 1px solid var(--tn-line);
+  border-radius: 3px;
+  background: var(--tn-raised);
+  color: var(--tn-bone-bright);
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.tenebrisona-panel button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.tenebrisona-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.tenebrisona-panel select { flex: 1 1 110px; min-width: 0; }
+.tenebrisona-panel button:hover:enabled { border-color: var(--tn-lamp); }
+.tenebrisona-panel button[aria-pressed='true'] { border-color: var(--tn-lamp); background: var(--tn-level); box-shadow: inset 0 -3px 0 var(--tn-lamp); }
+.tenebrisona-panel .tenebrisona-stop { min-height: 40px; background: var(--tn-danger); }
+
+.tenebrisona-cue:focus-visible,
+.tenebrisona-panel :is(button, select):focus-visible { outline: 2px solid var(--tn-lamp); outline-offset: 2px; box-shadow: none; }
