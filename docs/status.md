@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/spatial-3d-hrtf-trajectories`, com o som em movimento 3D, a partir da `main` (`c7b526e`). Commits: `git log origin/main..`.
+**Branch:** `feat/live-submix-buses`, com o Submix e o Modo Diálogo, a partir da `main` (`873cfbc`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -204,8 +204,20 @@
 - [x] Fones da Mesa e Foundry: o mesmo caminho e o mesmo lado da mesa. O celular recebe só números, nunca o nome do caminho
 - [x] Medido no app, em cada ouvido (`e2e/sound-shaping.e2e.mjs`): pelas costas, a diferença entre os ouvidos vai de +11 a -12 dB; pela nuca, o som sobe 12 dB e os agudos, 14 dB. Um som fixo não cria nenhum `PannerNode`
 
+## Fase 22 (Submix e Modo Diálogo)
+
+- [x] `src/audio/Submix.ts`: uma entrada de volume para a música, uma para o ambiente e uma para os efeitos, antes dos barramentos. Sanidade, surtos, Vácuo, perseguição e a voz do Guardião continuam depois, sobre todas
+- [x] Regras em `src/state/submix-rules.ts`. Rampas: 20 ms no controle deslizante, 250 ms ao silenciar, 450 ms ao entrar no Modo Diálogo e 600 ms ao sair
+- [x] Volumes salvos (`music_volume`, `ambience_volume`, `sfx_volume`), sem migração
+- [x] Modo Diálogo em um clique ou pela tecla `L`, no Preparo e no Ao Vivo: só a música cai 15 dB
+- [x] Medido na saída do app durante uma Cena Contínua: cada canal some sem mexer nos outros (margem de 1 dB), e os volumes voltam ao reabrir (`e2e/submix.e2e.mjs`). Nada se move em 800x600, 1024x768, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
+
 ## Decisões
 
+- Um canal silenciado e o Modo Diálogo nunca são salvos: acabam ao encerrar a investigação ou abrir outra. Ir ao menu ou ao Liber no meio da noite os mantém.
+- Tudo o que toca numa playlist é música para o Submix, também um ambiente. Um efeito ou uma fala dentro dela segue o canal do seu tipo.
+- As falas gravadas não têm canal no Submix. As prévias do Liber e do Preparo também não passam por ele: soam como o arquivo é.
+- Um efeito silenciado não baixa a música, mesmo com "Baixar música ao tocar".
 - O som em movimento vira mono antes de se mover: um ponto no ar não tem lados. Um ambiente estéreo perde a largura.
 - O navegador lê as medidas dos ouvidos (cerca de 0,2 s) quando o primeiro som em movimento é preparado. Como os surtos se movem no automático, isso acontece ao abrir o app.
 - A espera por essas medidas usa um canto mudo do próprio `AudioContext`. Com um `OfflineAudioContext`, o Chromium congelava a página de vez em quando ao recarregá-la (1 em 157 recargas; depois da troca, 0 em 660).
@@ -325,3 +337,4 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
 18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.
 19. Perseguição: ouvir os quatro terrenos da distância 5 à 1, nas caixas e no fone, com e sem música; os golpes de tropeço, captura e alívio; a volta da música em 3 s. O peso de cada som só foi medido, não ouvido.
+20. Submix: com uma Cena Contínua ligada, entrar e sair do Modo Diálogo enquanto a mesa conversa (15 dB bastam?), e silenciar cada canal, nas caixas da mesa.

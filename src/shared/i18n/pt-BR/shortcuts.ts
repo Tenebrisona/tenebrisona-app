@@ -11,6 +11,7 @@ export const shortcuts = {
   chaseFarther: 'Perseguição: a distância aumenta',
   chaseFailed: 'Perseguição: tropeço ou perigo',
   chaseCleared: 'Perseguição: barreira superada',
+  dialogue: 'Modo Diálogo: baixar só a música, ou trazê-la de volta',
   effects: 'Tocar um dos nove primeiros efeitos à vista',
   scenes: 'Iniciar ou cancelar uma das nove primeiras cenas',
   cancelScene: 'Cancelar a cena em curso',

@@ -24,7 +24,7 @@ beforeEach(() => {
 
 it('follows the system until the user chooses', () => {
   expect(invoke('settings:get')).toEqual({
-    motion: 'auto', masterVolume: 1, voiceVolume: 1, singleKeyShortcuts: 'on',
+    motion: 'auto', masterVolume: 1, voiceVolume: 1, musicVolume: 1, ambienceVolume: 1, sfxVolume: 1, singleKeyShortcuts: 'on',
     voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
     groupSanityMode: 'average', locale: 'pt-BR', menuMusicEnabled: true, menuMusicVolume: 0.6, uiSoundsEnabled: true,
     analogGrainEnabled: true, lastInvestigationId: null,
@@ -42,6 +42,21 @@ it('keeps the general volume', () => {
   }
   connection.db.prepare("UPDATE settings SET value = 'loud' WHERE key = 'masterVolume'").run()
   expect(invoke('settings:get')).toMatchObject({ masterVolume: 1 })
+})
+
+it('keeps the volume of the music, of the ambiences and of the effects, each on its own', () => {
+  invoke('settings:update', { musicVolume: 0.4, sfxVolume: 0 })
+  expect(invoke('settings:get')).toMatchObject({ musicVolume: 0.4, ambienceVolume: 1, sfxVolume: 0, masterVolume: 1 })
+  for (const name of ['musicVolume', 'ambienceVolume', 'sfxVolume']) {
+    for (const value of [1.01, -0.1, NaN, '1', null]) expect(() => invoke('settings:update', { [name]: value }), name).toThrow(name)
+  }
+  connection.db.prepare("UPDATE settings SET value = 'loud' WHERE key = 'music_volume'").run()
+  expect(invoke('settings:get')).toMatchObject({ musicVolume: 1, sfxVolume: 0 })
+})
+
+it('has no place for a mute or for the dialogue mode, which end with the session', () => {
+  invoke('settings:update', { musicMuted: true, dialogueMode: true })
+  expect(connection.db.prepare('SELECT * FROM settings').all()).toEqual([])
 })
 
 it('keeps what the sound of the group follows, and ignores a value it does not know', () => {
