@@ -35,6 +35,7 @@ import { loadAudioDevices } from './audio/audio-devices.store.ts';
 import { MenuMusic } from './audio/MenuMusic.ts';
 import { NativeSounds } from './audio/NativeSounds.ts';
 import { StingerPools } from './audio/StingerPools.ts';
+import { Submix } from './audio/Submix.ts';
 import { VoiceDucking } from './audio/VoiceDucking.ts';
 import { loadVoiceDucking, useVoiceDuckingStore } from './audio/voice-ducking.store.ts';
 import { VoiceModulator } from './audio/VoiceModulator.ts';
@@ -46,7 +47,8 @@ import { useAudioStore } from './state/audio.store.ts';
 import { flushInvestigators, openInvestigators } from './state/investigators.store.ts';
 import { loadLocale } from './state/locale.store.ts';
 import { useMenuStore } from './state/menu.store.ts';
-import { recoverVolume, useVolumeStore } from './state/volume.store.ts';
+import { recoverVolume, resetSubmixSession, useVolumeStore } from './state/volume.store.ts';
+import type { VolumeState } from './state/volume.store.ts';
 import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
@@ -167,6 +169,11 @@ function App() {
       .catch((error: unknown) => console.error('Could not save the last investigation', error));
   }), []);
 
+  // Quem encerra ou troca de investigação não encontra um mudo esquecido. Uma ida ao menu ou ao Liber não encerra nada
+  useEffect(() => useInvestigationStore.subscribe(({ activeInvestigation: now }, { activeInvestigation: before }) => {
+    if (now?.id !== before?.id) resetSubmixSession();
+  }), []);
+
   // Enquanto a abertura toca, o console sobe com ela e qualquer clique ou tecla só a acelera.
   // Antes da primeira pintura: depois dela, o console piscaria inteiro. O estilo inicial vem no JSX, e sai com a abertura
   useLayoutEffect(() => {
@@ -187,9 +194,10 @@ function App() {
 
   // Fora do estado do React: arrastar o volume renderizaria a tela inteira a cada passo
   useEffect(() => {
-    const apply = ({ master, voice }: { master: number; voice: number }) => {
-      AudioEngine.setMasterVolume(master);
-      VoiceModulator.setVolume(voice);
+    const apply = (volume: VolumeState) => {
+      AudioEngine.setMasterVolume(volume.master);
+      VoiceModulator.setVolume(volume.voice);
+      Submix.apply(volume);
     };
     apply(useVolumeStore.getState());
     return useVolumeStore.subscribe(apply);
