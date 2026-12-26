@@ -3,14 +3,18 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { closeSync, openSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 
-export const RATE = 48_000
+/**
+ * Samples a second of the files. `prepareRecorder` changes it to what the app plays at (44,100 on many computers):
+ * a signal that is not resampled has nothing of its own at a joint.
+ */
+export let RATE = 48_000
 export const FREQUENCY = 440
 export const LONG = 620 // over the limit of what is decoded
 export const hasFfmpeg = spawnSync('ffmpeg', ['-version']).status === 0
 
-/** Puts in the page `importTest`, `listen`, `listenPreview` and `measure`. */
+/** Puts in the page `importTest`, `listen`, `listenPreview` and `measure`. Call it before the files are written. */
 export async function prepareRecorder(app, dir) {
-  await app.evaluate(async (dir) => {
+  RATE = await app.evaluate(async (dir) => {
     const { AudioEngine } = await import('/src/audio/AudioEngine.ts')
     const { startSource } = await import('/src/audio/AssetSource.ts')
     await AudioEngine.resume()
@@ -94,12 +98,13 @@ export async function prepareRecorder(app, dir) {
       const low = levels.reduce((min, level) => Math.min(min, level), Infinity)
       return { step: step / peak, stepAt: (offset + stepAt) / ctx.sampleRate, dip: 20 * Math.log10(Math.max(low / typical, 1e-6)), dipAt: (offset + levels.indexOf(low) * 24) / ctx.sampleRate }
     }
+    return ctx.sampleRate
   }, dir.replaceAll('\\', '/'))
 }
 
 /** A 16-bit mono WAV, written in parts because the long ones do not fit well in one piece. */
-export function writeWav(path, seconds, sampleAt) {
-  const frames = Math.round(seconds * RATE)
+export function writeWav(path, seconds, sampleAt, rate = RATE) {
+  const frames = Math.round(seconds * rate)
   const header = Buffer.alloc(44)
   header.write('RIFF', 0)
   header.writeUInt32LE(36 + frames * 2, 4)
@@ -107,21 +112,22 @@ export function writeWav(path, seconds, sampleAt) {
   header.writeUInt32LE(16, 16)
   header.writeUInt16LE(1, 20)
   header.writeUInt16LE(1, 22)
-  header.writeUInt32LE(RATE, 24)
-  header.writeUInt32LE(RATE * 2, 28)
+  header.writeUInt32LE(rate, 24)
+  header.writeUInt32LE(rate * 2, 28)
   header.writeUInt16LE(2, 32)
   header.writeUInt16LE(16, 34)
   header.write('data', 36)
   header.writeUInt32LE(frames * 2, 40)
   const file = openSync(path, 'w')
   writeSync(file, header)
-  for (let from = 0; from < frames; from += RATE * 10) {
-    const part = Int16Array.from({ length: Math.min(RATE * 10, frames - from) }, (_, i) => sampleAt(from + i) * 32_767)
+  for (let from = 0; from < frames; from += rate * 10) {
+    const part = Int16Array.from({ length: Math.min(rate * 10, frames - from) }, (_, i) => sampleAt(from + i) * 32_767)
     writeSync(file, Buffer.from(part.buffer))
   }
   closeSync(file)
 }
-export const sine = (i) => 0.5 * Math.sin((2 * Math.PI * FREQUENCY * i) / RATE)
+export const sineAt = (rate) => (i) => 0.5 * Math.sin((2 * Math.PI * FREQUENCY * i) / rate)
+export const sine = (i) => sineAt(RATE)(i)
 export const createNoise = () => {
   let seed = 7
   return () => {
@@ -130,8 +136,8 @@ export const createNoise = () => {
   }
 }
 /** Each format of a signal that has no joint of its own when it goes around. */
-export function writeFormats(dir, name, seconds, sampleAt) {
-  writeWav(join(dir, `${name}.wav`), seconds, sampleAt)
+export function writeFormats(dir, name, seconds, sampleAt, rate = RATE) {
+  writeWav(join(dir, `${name}.wav`), seconds, sampleAt, rate)
   if (!hasFfmpeg) return [`${name}.wav`]
   const encode = (extension, ...codec) => {
     execFileSync('ffmpeg', ['-v', 'error', '-i', join(dir, `${name}.wav`), ...codec, join(dir, `${name}.${extension}`)])
@@ -141,6 +147,6 @@ export function writeFormats(dir, name, seconds, sampleAt) {
 }
 
 /** The limit of a sine is under the step of its own wave; two samples of noise may be anywhere. */
-export const hasJoint = ({ step, dip }, signal) => dip < -3 || (signal === 'sine' && step > 0.05)
+export const hasJoint = ({ step, dip }, signal, limit = 0.05) => dip < -3 || (signal === 'sine' && step > limit)
 export const describeJoint = ({ step, stepAt, dip, dipAt }) =>
   `step ${step.toFixed(4)} at ${stepAt.toFixed(2)} s, dip ${dip.toFixed(1)} dB at ${dipAt.toFixed(2)} s`
