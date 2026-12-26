@@ -86,6 +86,9 @@ export function parseAssetUpdate(value: unknown): AssetUpdate {
   if (data.tags !== undefined) update.tags = asTags(data.tags)
   if (data.bpm !== undefined) update.bpm = data.bpm === null ? null : asNumber(data.bpm, 'bpm', MIN_BPM, MAX_BPM)
   if (data.key !== undefined) update.key = data.key === null ? null : asOneOf(data.key, 'key', MUSICAL_KEYS)
+  if (data.first_sound_ms !== undefined) {
+    update.first_sound_ms = data.first_sound_ms === null ? null : asInteger(data.first_sound_ms, 'first_sound_ms', 0, MAX_TRIM_MS)
+  }
   if (data.start_ms === undefined && data.end_ms === undefined) return update
   return { ...update, ...asTrim(data) }
 }

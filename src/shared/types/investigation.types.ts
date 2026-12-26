@@ -123,6 +123,8 @@ export interface Asset extends AssetSound, AssetMetadata, AssetMeasures {
   /** Null when unknown or when the sound has no clear pulse; the same for the key. */
   bpm: number | null
   key: MusicalKey | null
+  /** Where the silence at the beginning of the file ends. The bars are counted from here. Null until the sound is analysed. */
+  first_sound_ms: number | null
   tags: string[]
   /** 1 when the file was not found in the last check. */
   missing_flag: 0 | 1
