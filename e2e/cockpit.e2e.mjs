@@ -241,6 +241,47 @@ for (const [width, height] of SIZES) {
   })
 }
 
+for (const [width, height] of SIZES) {
+  test(`${width}x${height}: the ring of what plays goes around, and moves nothing`, async () => {
+    await setSize(width, height)
+    /** The progress of every ring in sight, by the selector of its button. */
+    const rings = () => app.evaluate(() => Object.fromEntries(['.sfx-button.is-playing', '.loop-button[aria-pressed="true"]', '.playlist-strip [aria-pressed="true"]'].map((selector) => [
+      selector, [...document.querySelectorAll(`${selector} > .playback-ring`)].filter((node) => node.checkVisibility()).map((node) => Number(node.style.getPropertyValue('--progress')))
+    ])))
+    /** One effect with a cover and one without, a loop of each kind and a playlist. */
+    const play = (selector, indexes) => app.evaluate((selector, indexes) => {
+      for (const index of indexes) document.querySelectorAll(selector)[index].click()
+    }, selector, indexes)
+    const decks = { Playlists: ['.playlist-strip button', [0], '.playlist-strip [aria-pressed="true"]'], Loops: ['.loop-button', [4, 5], '.loop-button[aria-pressed="true"]'] }
+    for (const [deck, [selector, indexes, on]] of Object.entries(decks)) {
+      if (width === 800) await app.click(deck, '.deck-tabs')
+      await mark(deck)
+      await play(selector, indexes)
+      await waitFor(async () => (await rings())[on].length >= indexes.length, `the rings of ${deck}`)
+      await play('.sfx-button', [1, 2])
+      await waitFor(async () => (await rings())['.sfx-button.is-playing'].length === 2, 'the rings of the effects')
+      const seen = []
+      for (let i = 0; i < 5; i++) {
+        seen.push(await rings())
+        await sleep(60)
+      }
+      await shot(`${width}-ring-${deck}`)
+      assert.deepEqual(await moved(deck), [], deck)
+      assert.deepEqual((await audit()).problems, [], deck)
+      for (const one of [on, '.sfx-button.is-playing']) {
+        for (const index of seen[0][one].keys()) {
+          assert.ok(new Set(seen.map((state) => state[one][index])).size > 2, `${one} stands still: ${JSON.stringify(seen)}`)
+        }
+      }
+      const shots = seen.map((state) => state['.sfx-button.is-playing'][0]).filter((value) => value !== undefined)
+      assert.deepEqual(shots, [...shots].sort((a, b) => a - b), 'an effect only goes forward')
+    }
+    await app.click('Parar tudo')
+    await waitFor(() => app.evaluate(() => !document.querySelector('.playback-ring')), 'the rings to leave')
+    if (width === 800) await app.click('Cenas', '.deck-tabs')
+  })
+}
+
 /** The mix of the table as it is now, and the change asked for. */
 const mix = (change) => app.evaluate(async (change) => {
   const { useVolumeStore } = await import('/src/state/volume.store.ts')
