@@ -60,7 +60,7 @@
     "vite": "^8.4.5",
     "vitest": "^5.1.2",
     "wait-on": "^9.5.1",
-    "wavesurfer.js": "^8.1.5",
+    "wavesurfer.js": "^8.1.6",
     "zustand": "^5.1.1"
   },
   "overrides": {
