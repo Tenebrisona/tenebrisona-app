@@ -1,6 +1,7 @@
 import { registerAppHandlers } from './app.ipc.js'
 import { registerCollectionHandlers } from './collection.ipc.js'
 import { registerCoverHandlers } from './cover.ipc.js'
+import { registerDiscordHandlers } from './discord.ipc.js'
 import { registerDatabaseHandlers } from './database.ipc.js'
 import { registerInvestigationHandlers } from './investigation.ipc.js'
 import { registerInvestigatorHandlers } from './investigator.ipc.js'
@@ -36,5 +37,6 @@ export function registerIpcHandlers(): void {
   registerSettingsHandlers()
   registerVoicePresetHandlers()
   registerVttHandlers()
+  registerDiscordHandlers()
   registerWhisperHandlers()
 }
