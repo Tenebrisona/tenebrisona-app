@@ -78,6 +78,7 @@ export const voiceStudio = {
   compare: 'Comparar a gravação',
   clean: 'Voz limpa',
   modulated: 'Modulada',
+  compareKey: 'alterna',
   input: 'Entrada',
   output: 'Saída',
   'group.acting': 'Interpretação',
