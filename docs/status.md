@@ -1,6 +1,6 @@
 # Status
 
-**Branch:** `feat/live-submix-buses`, com o Submix e o Modo Diálogo, a partir da `main` (`873cfbc`). Commits: `git log origin/main..`.
+**Branch:** `feat/foundry-coc7-deep-integration`, com a integração profunda do Foundry e do CoC7 9.2, a partir da `main` (`b1311e0`). Commits: `git log origin/main..`.
 
 ## Fase 1 (defeitos críticos)
 
@@ -212,6 +212,16 @@
 - [x] Modo Diálogo em um clique ou pela tecla `L`, no Preparo e no Ao Vivo: só a música cai 15 dB
 - [x] Medido na saída do app durante uma Cena Contínua: cada canal some sem mexer nos outros (margem de 1 dB), e os volumes voltam ao reabrir (`e2e/submix.e2e.mjs`). Nada se move em 800x600, 1024x768, 1280x720 e 1920x1080 (`e2e/cockpit.e2e.mjs`)
 
+## Fase 23 (Foundry e CoC7 9.2 a fundo)
+
+- [x] Mythos lido de `system.value` e pelos itens da ficha, sem perda falsa quando o máximo cai; surto direto em qualquer fase; rolagem forçada com botões do Guardião, fumble, dificuldade impossível e um só aviso por rolagem; espera pelos dados do Dice So Nice; consultas registradas no `init`
+- [x] Carta de Sanidade (INT, surto com tipo e rodadas, fim), condições da ficha, fim do dia e morte
+- [x] Perseguição do CoC7: começo, distância, obstáculos e fim, com ajuste no módulo e no app (`vttAutoChase`)
+- [x] Mapa que toca uma Cena, `@Tenebrisona[...]` em Journals e chat, painel do Guardião e pausa opcional
+- [x] Versão do módulo na conexão, aviso de módulo antigo e pasta padrão do Foundry ao exportar
+- [x] `e2e/foundry-module.e2e.mjs`: o módulo exportado, num navegador de verdade com um Foundry simulado, contra o app
+- [x] Dois combates ao mesmo tempo não prendem mais o Mythos Meter no nível 2
+
 ## Decisões
 
 - Um canal silenciado e o Modo Diálogo nunca são salvos: acabam ao encerrar a investigação ou abrir outra. Ir ao menu ou ao Liber no meio da noite os mantém.
@@ -243,6 +253,8 @@
 - O VTT nunca cria um investigador sozinho: sem o clique em "Importar elenco do VTT", só liga atores aos que já existem.
 - Um celular no assento tem prioridade sobre o navegador do Foundry, e os dois nunca tocam juntos.
 - O fade out de um som termina antes do eco de pedra, que se apaga sozinho depois.
+- Um surto que vem do Foundry vale em qualquer fase e traz a insanidade que faltava, sem mexer na Sanidade. Desfazer uma perda não desfaz um surto que não dependia dela. Quem perdeu toda a Sanidade não tem surto.
+- A pausa do Foundry só para o relógio da sessão, como o botão do Ao Vivo. O elenco nunca revive ninguém: só a condição da ficha, quando muda.
 - O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
 - Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 - Encerrar o dia não conta para quem está ausente: a perda do dia dele continua até a próxima sessão em que ele joga.
@@ -303,7 +315,7 @@
 
 - As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
 - O eco de pedra, o aparelho antigo e o movimento 3D só foram conferidos por medição. Falta ouvir. O movimento só convence com fones: em caixas de som, resta a passagem de um lado ao outro.
-- O módulo do Foundry precisa ser exportado e instalado de novo para tocar os sons em movimento.
+- O módulo do Foundry precisa ser exportado e instalado de novo (1.2.0). O app avisa quando o conectado é mais antigo.
 - O `yt-dlp` real não foi testado, só um simulado.
 
 - Mesa Conectada: o Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
@@ -333,7 +345,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 13. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 14. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
 15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
-16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
+16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Um teste de Sanidade até o fim do surto, subir Mythos de Cthulhu, uma perseguição do sistema, ativar um mapa com Cena, um botão num Journal e o painel, no Foundry 13 e no 14, com e sem Dice So Nice. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
 17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
 18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.
 19. Perseguição: ouvir os quatro terrenos da distância 5 à 1, nas caixas e no fone, com e sem música; os golpes de tropeço, captura e alívio; a volta da música em 3 s. O peso de cada som só foi medido, não ouvido.
