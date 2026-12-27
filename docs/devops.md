@@ -78,6 +78,12 @@ After the merge, `release-package.yml` sees that the version was never published
 
 Nobody opens these installers before they are published: follow the list below before the merge, with `npm run dist:win`.
 
+### How the app updates itself
+
+The installed app reads `latest.yml` (Windows) or `latest-linux.yml` (AppImage) from the latest release, downloads the package named there and checks its SHA-512, with [electron-updater](https://www.electron.build/auto-update). The `.blockmap` lets it download only what changed. The workflow publishes these files with the packages, and stops if a list points to a package that is not there. Do not rename or delete them in a published release.
+
+Without a signing certificate, the check proves that the package is the one in the release, not who made it: whoever can publish in this repository can update every copy. Keep two-factor authentication on in the accounts with that access.
+
 ### The first release
 
 While there is no published release, a merge publishes nothing. The first one is made by hand:

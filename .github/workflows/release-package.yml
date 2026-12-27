@@ -96,6 +96,8 @@ jobs:
           path: |
             dist/*.exe
             dist/*.AppImage
+            dist/latest*.yml
+            dist/*.blockmap
           retention-days: 7
           compression-level: 0
           if-no-files-found: error
@@ -146,6 +148,16 @@ jobs:
           for f in dist/*' '*; do
             if [ -e "$f" ]; then mv -- "$f" "${f// /.}"; fi
           done
+          # What the installed app reads to update itself. Without them, or with another name inside, it would stay behind
+          if [[ "$tag" != *-* ]]; then
+            for list in latest.yml latest-linux.yml; do
+              file="$(sed -n 's/^path: //p' "dist/$list")"
+              if [ -z "$file" ] || [ ! -f "dist/$file" ]; then
+                echo "::error::$list does not point to a package of this release"
+                exit 1
+              fi
+            done
+          fi
           (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
           node scripts/devops/release-plan.mjs notes notes.md
           gh release create "$tag" dist/* SHA256SUMS.txt \
