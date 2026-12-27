@@ -86,7 +86,6 @@ Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
 ## Só o dono do repositório pode fazer
 
-- **Proteger a `main`:** exigir `check (ubuntu-latest)` e `check (windows-latest)`. Em repositório privado, pede plano pago.
-- **Minutos:** acompanhar o uso e definir o orçamento em *Settings > Billing*. O Windows gasta mais que o Linux.
+- **Proteger a `main`:** exigir `check (ubuntu-latest)` e `check (windows-latest)`. O repositório é público, então não pede plano pago.
 - **Dependabot:** ligar os alertas e as atualizações de segurança em *Settings*.
 - **Certificado:** cadastrar `CSC_LINK` e `CSC_KEY_PASSWORD` nos segredos do Actions. Sem eles, o pacote sai sem assinatura.

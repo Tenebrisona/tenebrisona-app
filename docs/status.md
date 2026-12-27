@@ -2,6 +2,8 @@
 
 **Branch:** `main`, com o anel de andamento (#39), a transmissão direta no Discord (#38) e a integração profunda do Foundry e do CoC7 9.2 (#40).
 
+**Casa oficial:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. Site: [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026. Falta publicar a primeira release.
+
 ## Fase 1 (defeitos críticos)
 
 - [x] 1. Timeline com o horário real de cada evento
@@ -320,7 +322,7 @@
 - O instalador não tem assinatura digital; exige comprar um certificado.
 - A música do menu entra no instalador feito nesta máquina. Dar o crédito não é ter a licença: antes de distribuir, é preciso a autorização de quem detém os direitos.
 - A fonte do letreiro, Aon Cari Celtic, não traz licença no arquivo nem no repositório. Confirme-a antes de distribuir.
-- "Verificar atualizações" só responde quando houver releases públicas: com o repositório privado, o GitHub não diz nada sem senha.
+- "Verificar atualizações" só responde quando houver uma release publicada em `Tenebrisona/tenebrisona-app`.
 
 ## Ainda quebrado
 
@@ -335,7 +337,7 @@
 - O compasso é contado a partir do começo do corte ou, se ele for silencioso, do primeiro som, com o BPM fixo. Uma introdução sem batida, ou o BPM errado, ainda troca fora do compasso: 0,2 BPM de erro já dá mais de meio tempo em 3 minutos. O corte e o BPM se corrigem no editor. As músicas analisadas antes da migração 23 só ganham essa medida com uma nova análise: limpe o BPM e o tom no editor e use "Analisar".
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 
-- As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço do repositório, que é privado: quem administra o Commons não consegue abri-lo.
+- As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço público do repositório.
 - O eco de pedra, o aparelho antigo e o movimento 3D só foram conferidos por medição. Falta ouvir. O movimento só convence com fones: em caixas de som, resta a passagem de um lado ao outro.
 - O módulo do Foundry precisa ser exportado e instalado de novo (1.2.0). O app avisa quando o conectado é mais antigo.
 - O `yt-dlp` real não foi testado, só um simulado.
@@ -347,7 +349,7 @@
 
 ## Bloqueado (precisa de você)
 
-- Proteger a `main`: no GitHub, Settings > Rules > Rulesets > New branch ruleset; alvo `main`; marque *Require a pull request*, *Require status checks* (`check (ubuntu-latest)` e `check (windows-latest)`) e *Block force pushes*. Em repositório privado, exige plano pago.
+- Proteger a `main`: no GitHub, Settings > Rules > Rulesets > New branch ruleset; alvo `main`; marque *Require a pull request*, *Require status checks* (`check (ubuntu-latest)` e `check (windows-latest)`) e *Block force pushes*.
 
 ## Teste manual no Windows
 
