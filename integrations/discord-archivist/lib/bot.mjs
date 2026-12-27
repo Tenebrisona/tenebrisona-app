@@ -5,7 +5,7 @@ import { announcements } from './announcements.mjs'
 import { community, greetThread, welcomeMember } from './community.mjs'
 import { curation } from './curation.mjs'
 import { diagnose } from './diagnose.mjs'
-import { dice } from './dice.mjs'
+import { chance, dice } from './dice.mjs'
 import { madness } from './madness.mjs'
 import { createResponder } from './messages.mjs'
 import { playtest } from './playtest.mjs'
@@ -47,7 +47,7 @@ const CHANGES_SERVER = new Set([
 
 /** `deps`: rest, directory, state, warn, and the bot's own id once it is known. */
 export function createBot(deps) {
-  const base = { fetch: globalThis.fetch, random: Math.random, now: Date.now, warn: console.warn, once: createOnce(), ...deps }
+  const base = { fetch: globalThis.fetch, random: chance, now: Date.now, warn: console.warn, once: createOnce(), ...deps }
 
   async function handleInteraction(interaction) {
     const respond = createResponder(base.rest, interaction)

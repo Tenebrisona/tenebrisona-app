@@ -8,6 +8,7 @@ import { voiceStudio as pt } from '../../../src/shared/i18n/pt-BR/voiceStudio.ts
 import {
   LATER_VOICE_PARAMS, NO_VOICE_TEXTS, QUICK_KNOBS, VOICE_NAME_MAX_LENGTH, VOICE_PARAM_IDS, VOICE_PARAM_RANGES, VOICE_TEXT_IDS, VOICE_TEXTS
 } from '../../../src/shared/voice-presets.ts'
+import { chance } from './dice.mjs'
 import { COLORS, say } from './theme.mjs'
 
 /** As electron/main/ipc/voice-preset.ipc.ts writes and reads it: a test gives the files to that code. */
@@ -122,7 +123,7 @@ const pick = (items, random) => items[Math.floor(random() * items.length)]
 const join = (a, b, separator) => ({ en: `${a.en}${separator}${b.en}`, pt: `${a.pt}${separator}${b.pt}` })
 
 /** An archetype that nobody wrote, but whose parts go together. */
-export function randomArchetype(random = Math.random) {
+export function randomArchetype(random = chance) {
   const throat = pick(THROATS, random)
   const place = pick(PLACES.filter(({ not }) => not !== throat.id), random)
   const ranges = Object.entries({ ...throat.ranges, ...place.ranges })

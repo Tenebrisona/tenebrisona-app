@@ -2,7 +2,7 @@
  * `/phobia` and `/mania`. The lists are ours, with common words for each fear, and are not Tables IX and X of the
  * Keeper Rulebook, which belong to Chaosium: the bot also rolls the 1D100 for whoever has the book open.
  */
-import { rollDie } from './dice.mjs'
+import { chance, rollDie } from './dice.mjs'
 import { ambienceField } from './madness.mjs'
 import { COLORS, say } from './theme.mjs'
 
@@ -106,7 +106,7 @@ export const MANIAS = list([
   ['Mechanomania', 'Mecanomania', 'machines and how they work', 'máquinas e o seu funcionamento', 'machine']
 ])
 
-export const draw = (items, random = Math.random) => items[rollDie(items.length, random) - 1]
+export const draw = (items, random = chance) => items[rollDie(items.length, random) - 1]
 
 const buildAffliction = (locale, { item, number, prefix, table }) => ({
   embeds: [{

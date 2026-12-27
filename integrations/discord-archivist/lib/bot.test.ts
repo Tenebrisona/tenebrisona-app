@@ -3,6 +3,7 @@ import { WebSocketShardEvents } from '@discordjs/ws'
 import { GatewayDispatchEvents } from 'discord-api-types/v10'
 import { describe, expect, it, vi } from 'vitest'
 import { COMMANDS, createBot, createOnce } from './bot.mjs'
+import { rollDie } from './dice.mjs'
 import { fakeDiscord, GUILD, ROLES } from './fake-discord'
 import { wireGatewayManager } from './gateway.mjs'
 import { parseWhen } from './playtest.mjs'
@@ -74,6 +75,11 @@ describe('the commands', () => {
     expect(answer.data).toMatchObject({ flags: 64, content: expect.stringContaining('broke') })
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('roll'), 'dice lost')
   })
+})
+
+it('has fair dice: every face comes, and none beyond the last', () => {
+  const faces = new Set(Array.from({ length: 5000 }, () => rollDie(10)))
+  expect([...faces].toSorted((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 })
 
 describe('the pushed roll', () => {

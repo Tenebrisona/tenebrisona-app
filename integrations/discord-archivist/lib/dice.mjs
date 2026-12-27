@@ -1,8 +1,12 @@
 /** `/roll`: 1D100 against a skill, with the rules of the 7th edition, and the pushed roll. */
+import { randomInt } from 'node:crypto'
 import { ApplicationCommandOptionType } from 'discord-api-types/v10'
 import { button, COLORS, plainText, row, say } from './theme.mjs'
 
-export const rollDie = (sides, random = Math.random) => 1 + Math.floor(random() * sides)
+/** Like `Math.random`, but nobody can guess the next roll from the last ones. */
+export const chance = () => randomInt(2 ** 32) / 2 ** 32
+
+export const rollDie = (sides, random = chance) => 1 + Math.floor(random() * sides)
 
 export const thresholds = (skill) => ({ regular: skill, hard: Math.floor(skill / 2), extreme: Math.floor(skill / 5) })
 
