@@ -22,6 +22,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Fones da Mesa | Pronto; falta conferir com celulares reais |
 | Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
 | Discord | Pronto; falta conferir num canal real |
+| Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | Pronto; testado só com um Discord falso, falta rodar no servidor real |
 | Spotify | Não existe ainda ([ADR 0003](adr/0003-spotify-and-local-audio.pt-BR.md)) |
 
 ## Próxima tarefa

@@ -15,6 +15,7 @@
 - [Como contribuir](../CONTRIBUTING.pt-BR.md) e [Código de Conduta](../CODE_OF_CONDUCT.pt-BR.md).
 - [Status](status.pt-BR.md): o que funciona, o que está quebrado e o que vem depois.
 - [DevOps](devops.pt-BR.md): CI, contêineres e release.
+- [Tenebrisona Archivist](../integrations/discord-archivist/README.pt-BR.md): o bot do servidor da comunidade.
 - [Segurança](../.github/SECURITY.pt-BR.md): como avisar de uma vulnerabilidade.
 - [Sons base e música do menu](../resources/audio/README.pt-BR.md): arquivos que ficam fora do Git.
 

@@ -22,6 +22,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Table headphones | Done; still to be checked with real phones |
 | Foundry VTT (CoC7) | Done; still to be checked in a real Foundry |
 | Discord | Done; still to be checked in a real channel |
+| Community bot ([Archivist](../integrations/discord-archivist/README.md)) | Done; tested only with a fake Discord, still to be run on the real server |
 | Spotify | Does not exist yet ([ADR 0003](adr/0003-spotify-and-local-audio.md)) |
 
 ## Next task
