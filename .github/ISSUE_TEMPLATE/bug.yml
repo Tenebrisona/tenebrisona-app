@@ -1,30 +1,36 @@
-name: Problema
-description: Algo que não funciona como deveria
+name: Bug / Problema
+description: Something does not work as it should. / Algo que não funciona como deveria.
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Portuguese. / Escreva em português ou inglês.
+        This page is public: no `.env`, tokens, players' data or database. / Esta página é pública: não anexe `.env`, tokens, dados de jogadores nem o banco do app.
   - type: textarea
     id: what
     attributes:
-      label: O que aconteceu
-      description: E o que você esperava.
+      label: What happened / O que aconteceu
+      description: And what you expected. / E o que você esperava.
     validations:
       required: true
   - type: textarea
     id: steps
     attributes:
-      label: Como reproduzir
+      label: How to reproduce / Como reproduzir
       placeholder: |
-        1. Abrir o app
+        1. Open the app / Abrir o app
         2. ...
     validations:
       required: true
   - type: input
     id: environment
     attributes:
-      label: Ambiente
-      placeholder: Windows 11, instalador ou `npm run dev`, commit ou versão
+      label: Environment / Ambiente
+      placeholder: "Windows 11, installer or npm run dev, version or commit"
+    validations:
+      required: true
   - type: textarea
     id: logs
     attributes:
-      label: Logs e capturas
-      description: Não anexe `.env`, tokens nem o banco do app.
+      label: Logs and screenshots / Logs e capturas

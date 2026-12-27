@@ -1,21 +1,26 @@
-name: Ideia ou melhoria
-description: Algo novo ou um comportamento diferente
+name: Feature / Melhoria
+description: Something new or a different behavior. / Algo novo ou um comportamento diferente.
 labels: [enhancement]
 body:
   - type: textarea
     id: need
     attributes:
-      label: Que momento da mesa isso resolve
+      label: Which moment at the table does it solve? / Que momento da mesa isso resolve?
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: Como deveria funcionar
+      label: How should it work? / Como deveria funcionar?
     validations:
       required: true
-  - type: input
-    id: module
+  - type: dropdown
+    id: area
     attributes:
-      label: Módulo relacionado
-      placeholder: 1.1 a 2.5 (ver docs/product/), se houver
+      label: Area / Área
+      options:
+        - Audio / Áudio
+        - Interface
+        - Foundry VTT
+        - Translation / Tradução
+        - Other / Outra

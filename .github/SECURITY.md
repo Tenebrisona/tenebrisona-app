@@ -1,24 +1,40 @@
-# Segurança
+# Security / Segurança
 
-## Como avisar de um problema
+**English** · [Português](#português)
 
-Este repositório é privado. Avise o dono do repositório diretamente. Se abrir uma issue, descreva o problema
-sem colar segredos, tokens, dados de jogadores nem trechos do banco.
+## Report a vulnerability
 
-## O que nunca vai para o Git, issues, PRs ou logs de CI
+Use [GitHub Private Vulnerability Reporting](https://github.com/Tenebrisona/tenebrisona-app/security/advisories/new). Do not open an issue or a public discussion.
+
+Tell us the version or commit, the system, how to reproduce it and what an attacker could do. Do not include real tokens, players' data or your database. The project is kept by volunteers: we answer as soon as we can and publish an advisory when there is a fix.
+
+Fixes go to the latest release and to `main`.
+
+**Especially relevant:** the Foundry VTT bridge and the players' headphones (servers on the local network), importing files and links, IPC between the interface and Electron, and storage of tokens.
+
+## Português
+
+### Como avisar de uma vulnerabilidade
+
+Use o [relato privado do GitHub](https://github.com/Tenebrisona/tenebrisona-app/security/advisories/new). Não abra issue nem discussão pública.
+
+Diga a versão ou o commit, o sistema, como reproduzir e o que um atacante conseguiria fazer. Não inclua tokens reais, dados de jogadores nem o seu banco. O projeto é mantido por voluntários: respondemos assim que possível e publicamos um aviso quando houver correção.
+
+As correções entram na release mais recente e na `main`.
+
+### O que nunca vai para o Git, issues, PRs ou logs de CI
 
 - Arquivos `.env*` (exceto `.env.example`, sem valores reais).
-- Tokens e segredos do Spotify: ficam só no processo principal do Electron.
+- Tokens e segredos: ficam só no processo principal do Electron.
 - Bancos locais (`*.db`, `*.sqlite*`, cópias `.bak`): contêm os dados das suas sessões.
 - Certificados de assinatura: só nos segredos do GitHub Actions (`CSC_LINK`, `CSC_KEY_PASSWORD`).
 
-## Se um segredo vazar
+### Se um segredo vazar
 
-1. Revogue ou gere outro no serviço de origem. Apagar o arquivo ou o commit não basta.
+1. Revogue ou gere outro no serviço de origem. O repositório é público: apagar o arquivo ou o commit não basta.
 2. Atualize o `.env` local e os segredos do GitHub.
 3. Só depois decida se vale reescrever o histórico.
 
-## O que é verificado automaticamente
+### O que é verificado automaticamente
 
-O workflow `Security` roda `npm audit` e procura segredos no histórico com o gitleaks. CodeQL e revisão de
-dependências não estão ativos: em repositório privado exigem o GitHub Code Security.
+O workflow `Security` roda `npm audit` e procura segredos no histórico com o gitleaks. PRs de forks rodam sem acesso aos segredos do repositório.

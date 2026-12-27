@@ -16,6 +16,8 @@ O Tenebrisona é um app desktop: não há servidor para publicar. Mesmo assim, f
 - **O instalador oficial sai do Windows do GitHub Actions.** O feito com Wine serve para conferência.
 - **Sem CodeQL nem revisão de dependências:** em repositório privado exigem o GitHub Code Security. Ficam o `npm audit` e o gitleaks.
 
+**Atualização de 26/12/2026:** o repositório agora é público (`Tenebrisona/tenebrisona-app`). Os minutos dos runners comuns do Actions deixam de contar, e o CodeQL e a revisão de dependências ficam disponíveis sem custo. Ligá-los é uma decisão à parte.
+
 ## Consequências
 
 - O E2E em Linux aparece no PR, mas não deve ser obrigatório até se provar estável.

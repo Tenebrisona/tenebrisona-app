@@ -75,14 +75,15 @@ async function connected(): Promise<Tabletop> {
 describe('where it listens', () => {
   it('is only 127.0.0.1', async () => {
     const others = Object.values(networkInterfaces()).flat().filter((info) => info && info.family === 'IPv4' && !info.internal).map((info) => info!.address)
-    for (const address of ['127.0.0.2', ...others]) {
+    // All at once: Windows takes about 2 s to refuse each one, and a computer can have many network adapters
+    await Promise.all(['127.0.0.2', ...others].map(async (address) => {
       const failure = await new Promise((resolve) => {
         const socket = connect({ port, host: address })
         socket.on('connect', () => { socket.destroy(); resolve('connected') })
         socket.on('error', (error: NodeJS.ErrnoException) => resolve(error.code))
       })
       expect(failure).toBe('ECONNREFUSED')
-    }
+    }))
     // The same port is free on another address, so the bridge did not take 0.0.0.0
     const neighbor = createServer()
     await new Promise<void>((resolve, reject) => neighbor.once('error', reject).listen(port, '127.0.0.2', resolve))

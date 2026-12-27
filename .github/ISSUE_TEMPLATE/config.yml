@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions and ideas / Dúvidas e ideias
+    url: https://github.com/Tenebrisona/tenebrisona-app/discussions
+    about: Talk with the community, in English or Portuguese. / Converse com a comunidade, em português ou inglês.
+  - name: Vulnerability / Vulnerabilidade
+    url: https://github.com/Tenebrisona/tenebrisona-app/security/advisories/new
+    about: Report it in private, never in an issue. / Avise em particular, nunca em uma issue.
+  - name: tenebrisona.com
+    url: https://tenebrisona.com
+    about: Official website. / Site oficial.

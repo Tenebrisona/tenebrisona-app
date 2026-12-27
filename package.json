@@ -3,6 +3,15 @@
   "productName": "Tenebrisona",
   "description": "Sonoplastia para sessões de Call of Cthulhu",
   "author": "Tenebrisona",
+  "license": "Apache-2.0",
+  "homepage": "https://tenebrisona.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Tenebrisona/tenebrisona-app.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Tenebrisona/tenebrisona-app/issues"
+  },
   "private": true,
   "version": "0.1.0",
   "type": "module",
