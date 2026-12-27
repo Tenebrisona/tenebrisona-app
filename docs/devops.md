@@ -49,7 +49,7 @@ docker compose --profile build-win run --rm --build build-win
 |---|---|---|
 | `ci.yml` | PR and `main` | Checks on Linux and Windows |
 | `security.yml` | PR, `main` and Mondays | `npm audit` and a search for secrets in the history |
-| `release-package.yml` | `v*` tag or by hand | Linux and Windows packages, for 7 days, and a draft release on the tag |
+| `release-package.yml` | `main`, `v*` tag or by hand | Publishes a release when `main` gets a new version. On a tag, a draft. By hand, only the packages, for 7 days |
 
 The `e2e-linux` job left `ci.yml` on December 24, 2026, because it still failed. E2E on Linux only runs by hand, with `docker compose --profile e2e run --rm --build e2e`. To bring the job back, take it from the history of the file after several green runs in the container.
 
@@ -69,11 +69,22 @@ On December 26, 2026, outside Docker, in an Ubuntu container with 4 CPUs, all 41
 
 ## Release
 
-1. Update `version` in `package.json`. The file names come from it, not from the tag.
-2. Merge into `main` with a green CI.
-3. Create and push the tag: `git tag v0.1.0` and `git push origin v0.1.0`.
-4. Download the installer from the draft, check `SHA256SUMS.txt` and follow the list below.
-5. Publish the draft by hand on GitHub.
+A pull request that changes what people use brings the new version with it:
+
+1. `npm version minor --no-git-tag-version` for a new feature, or `patch` for a fix. It changes `package.json` and `package-lock.json`.
+2. The text of the version at the top of `CHANGELOG.md` and `CHANGELOG.pt-BR.md`, as `## [0.2.0] - 2027-01-31`. The tests fail without it.
+
+After the merge, `release-package.yml` sees that the version was never published, runs the checks, makes the packages, creates the tag and publishes the release, with the notes from the two changelogs. [tenebrisona.com](https://tenebrisona.com) looks for a new release every 15 minutes and updates itself. Without a new version, as in a change to the documents, nothing is published.
+
+Nobody opens these installers before they are published: follow the list below before the merge, with `npm run dist:win`.
+
+### The first release
+
+While there is no published release, a merge publishes nothing. The first one is made by hand:
+
+1. Create and push the tag: `git tag v0.1.0` and `git push origin v0.1.0`. The workflow makes a draft.
+2. Download the installer from the draft, check `SHA256SUMS.txt` and follow the list below.
+3. Publish the draft by hand on GitHub. From then on, the releases are automatic.
 
 Without a certificate, Windows shows the SmartScreen warning. That is expected.
 
@@ -84,7 +95,9 @@ The first public release should ship with the menu music. Packages made by GitHu
 1. Check that the terms on the [Terra Fantasy channel](https://www.youtube.com/@terrafantasy) still allow it. They are in [the README of the audio](../resources/audio/README.md#terms-of-the-music).
 2. Put `menu-theme.ogg` and the `native/` folder in `resources/audio/`, as in [its README](../resources/audio/README.md).
 3. Run `npm run dist:win` on that machine, and replace the Windows files of the draft with the ones in `dist/`.
-4. Redo `SHA256SUMS.txt`, and take from the notes of the release the sentence that says the packages come without music and recordings.
+4. Redo `SHA256SUMS.txt`, and take from the notes of the release the two lines that say the packages come without music and recordings.
+
+**The automatic releases also come without the music and the recordings.** Until GitHub has a private place to take them from, an update made by it has fewer sounds than the first release.
 
 ### Check on Windows
 
