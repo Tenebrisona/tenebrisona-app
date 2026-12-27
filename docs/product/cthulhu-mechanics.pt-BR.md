@@ -1,6 +1,8 @@
 # Mecânicas de Call of Cthulhu
 
-> Fonte: [backlog original](../archive/Backlog%20do%20Projeto%20Tenebrisona.md). O que já funciona está em [status.md](../status.md).
+[English](cthulhu-mechanics.md) · **Português (Brasil)**
+
+> Fonte: [backlog original](../archive/Backlog%20do%20Projeto%20Tenebrisona.md). O que já funciona está em [status.pt-BR.md](../status.pt-BR.md).
 
 ## 2.1. Modulador de Voz do Guardião (Chamado) (Dentro da Investigação)
 
@@ -22,9 +24,10 @@
 **Ferramentas do Guardião (Funcionalidades)**
 
 * **Sanidade Ponderada:** O sistema calcula uma média da mesa, mas você pode ativar a degradação baseado na sanidade individual de quem está pior.
-* **Comportamento por Limiar:** \* Abaixo de 50%: A música desafina levemente e ganha um eco persistente.
-  * Abaixo de 20%: A música falha como um disco arranhado e pequenos sussurros aleatórios surgem no fundo.
-* **Isolamento Acústico (Ataque de Pânico):** Quando a sanidade cai abaixo de 10%, a música principal sofre um abafamento extremo (como estar debaixo d'água), enquanto os "sussurros" ficam agudos e limpos, soando como se estivessem dentro da cabeça do jogador.
+* **Comportamento por Limiar:**
+  * Abaixo de 50: A música desafina levemente e ganha um eco persistente.
+  * Abaixo de 20: A música falha como um disco arranhado e pequenos sussurros aleatórios surgem no fundo.
+* **Isolamento Acústico (Ataque de Pânico):** Quando a sanidade cai abaixo de 10, a música principal sofre um abafamento extremo (como estar debaixo d'água), enquanto os "sussurros" ficam agudos e limpos, soando como se estivessem dentro da cabeça do jogador.
 * **Recuperação Traumática:** Quando os investigadores recuperam sanidade, a música não volta ao normal imediatamente. Ela hesita e "tenta" se recuperar lentamente, refletindo a dificuldade de curar um trauma real.
 
 ## 2.3. O Medidor de Tensão do Mito (Mythos Meter) (Dentro da Investigação)
@@ -35,7 +38,8 @@
 
 **Ferramentas do Guardião (Funcionalidades)**
 
-* **Escalada em 3 Níveis:** \* *Nível 1:* Ambiente investigativo normal.
+* **Escalada em 3 Níveis:**
+  * *Nível 1:* Ambiente investigativo normal.
   * *Nível 2:* Adicionar um "drone" (zumbido) grave contínuo e perturbador.
   * *Nível 3 (Encontro):* Insere batimentos cardíacos opressivos sobre uma ambiência escura, que toma o lugar do drone. As batidas industriais saíram em 24/12/2026, a pedido do Guardião.
 * **Transições Perfeitas:** O aplicativo ajuda você a escolher músicas em tons musicais compatíveis na *Liber Azathoth*, para que os Níveis entrem sem gerar uma cacofonia dissonante acidental.

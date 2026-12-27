@@ -1,5 +1,7 @@
 # 0005. Ponte para VTT e sala de sussurros no processo principal
 
+[English](0005-local-network-services.md) · **Português (Brasil)**
+
 **Status:** aceito e implementado
 
 ## Contexto
@@ -14,7 +16,6 @@ O VTT precisa avisar o app do que acontece na mesa, e o celular de cada jogador 
 - O grupo que o VTT envia só liga atores a investigadores que já existem. Quem falta fica em memória, e o Guardião decide em **Importar elenco do VTT** se cria, liga ou ignora cada um. Nada é criado sem esse clique.
 - **Sala de sussurros** (`whisper-lan.service.ts`): escuta só no endereço de rede escolhido, com um link aleatório por investigador, que morre com a sala. A página só conhece o nome do personagem, e os sons chegam com códigos neutros. Um arquivo só sai por um ticket assinado, de uso único, ligado ao assento e ao som disparado naquele momento.
 - O surto privado que o celular não confirma, ou que se perde no meio, toca na mesa na hora. O sussurro manual não: tocá-lo na mesa entregaria o segredo.
-
 - **Sussurros pelo VTT** (`vtt-whispers.ts`): quem joga pela internet não alcança o computador do Guardião. O app entrega o som ao módulo no navegador do Guardião, pela conexão que já existe, e o módulo o repassa pelo socket do Foundry só aos donos do ator que não são Guardiões. O módulo diz ao app quem pode ouvir: o jogador precisa ter tocado na página uma vez, porque nenhum navegador toca antes disso. Um celular na sala tem prioridade, e nunca tocam os dois. Um arquivo sai por `GET /api/v1/whisper/<ticket>`, com as mesmas checagens de `Host`, `Origin` e token, uma vez só e até 8 MB, e vai aos jogadores em pedaços de 240 KB.
 - O tocador é o mesmo nos dois lugares (`whisper-player.ts`). A página do celular recebe o código dele, e o app o escreve em `scripts/player.mjs` quando exporta o módulo.
 
@@ -31,6 +32,9 @@ O VTT precisa avisar o app do que acontece na mesa, e o celular de cada jogador 
 - **Rádio por HTTP ou HLS**: o mais resistente com a tela apagada, mas com segundos de atraso, e um codificador a mais. Um susto não pode chegar atrasado.
 - **App nativo**: o único com garantia em segundo plano, mas cada jogador teria de instalar algo.
 - **https com certificado de verdade**: esconderia os sussurros de quem escuta o Wi-Fi, mas exige um domínio e internet na primeira conexão.
+
+## Detalhes que ajudam
+
 - O choque da perda e a tensão antes do surto continuam na mesa, assim como a deformação da trilha. Só os golpes do surto são privados.
 - No celular e no Foundry, um arquivo toca com o mesmo corte, volume, tom, filtro, lado, fades, eco e chiado do app, e um golpe do app vai como arquivo. Se ele não puder ser lido, o aparelho toca o golpe que ele mesmo faz.
 - No Foundry 13, cada som vai por [`User#query`](https://foundryvtt.com/api/classes/foundry.documents.User.html), só ao destinatário. Antes dele, o módulo pede o mesmo ao servidor pela opção `recipients` do socket, que não encontramos documentada. Se o servidor a ignorar, o pacote chega aos outros jogadores sem título nem nome do som, com o identificador do ator, e o módulo deles não o toca; um jogador que abra as ferramentas do navegador pode vê-lo.

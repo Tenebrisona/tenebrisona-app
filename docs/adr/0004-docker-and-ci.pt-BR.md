@@ -1,10 +1,12 @@
 # 0004. Docker só para testes e pacotes, não para publicar o app
 
+[English](0004-docker-and-ci.md) · **Português (Brasil)**
+
 **Status:** aceito. O E2E em Linux ainda não passa inteiro
 
 ## Contexto
 
-O Tenebrisona é um app desktop: não há servidor para publicar. Mesmo assim, faltava um jeito repetível de testar em Linux e de gerar pacotes sem depender de uma máquina. O repositório é privado, então cada minuto do GitHub Actions conta, e o Windows gasta mais.
+O Tenebrisona é um app desktop: não há servidor para publicar. Mesmo assim, faltava um jeito repetível de testar em Linux e de gerar pacotes sem depender de uma máquina. O repositório era privado, então cada minuto do GitHub Actions contava, e o Windows gasta mais.
 
 ## Decisão
 
@@ -20,6 +22,6 @@ O Tenebrisona é um app desktop: não há servidor para publicar. Mesmo assim, f
 
 ## Consequências
 
-- O E2E em Linux aparece no PR, mas não deve ser obrigatório até se provar estável.
+- O E2E em Linux não deve ser obrigatório até se provar estável.
 - As versões fixas não se atualizam sozinhas: Node, imagem do electron-builder e gitleaks precisam de revisão manual.
 - Wine e Linux não substituem o teste manual no Windows, sobretudo de som, microfone e instalação.

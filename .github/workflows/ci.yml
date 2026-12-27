@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # The check names are listed in docs/status.md as required checks for main
+  # The rules of main require these check names: renaming a job blocks every PR
   check:
     name: check (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

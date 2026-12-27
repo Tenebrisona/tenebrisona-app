@@ -1,5 +1,7 @@
 # Product
 
+[English](PRODUCT.md) · **Português (Brasil)**
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
@@ -30,7 +32,7 @@ Não é um soundboard genérico: conhece as regras de sanidade do Livro do Guard
 - Tudo é local: SQLite e arquivos do computador. O arquivo original nunca é alterado; corte, volume, BPM e tom são metadados.
 - Um só `AudioContext`; regras do jogo em `src/state/`; a tela envia eventos e mostra estado.
 - Sanidade é em pontos, nunca em porcentagem. Os termos são os do jogo em português: Guardião, investigador, surto, perícia Mythos.
-- Textos em português do Brasil.
+- Todo texto existe em português do Brasil e em inglês.
 
 ## Brand Commitments
 
@@ -41,7 +43,7 @@ Não é um soundboard genérico: conhece as regras de sanidade do Livro do Guard
 
 ## Evidence on Hand
 
-- Requisitos em `docs/product/`, decisões em `docs/adr/`, estado em `docs/status.md`.
+- Requisitos em `docs/product/`, decisões em `docs/adr/`, estado em `docs/status.pt-BR.md`.
 - Não há pesquisa com usuários, métricas de uso nem depoimentos: não invente.
 
 ## Product Principles

@@ -1,0 +1,101 @@
+# DevOps: CI, containers and release
+
+**English** · [Português (Brasil)](devops.pt-BR.md)
+
+Day-to-day development stays on Windows, with `npm run dev`. Nothing here is needed to use the app. The reasons are in [ADR 0004](adr/0004-docker-and-ci.md).
+
+## Local diagnosis
+
+| Command | What it does | Exit code |
+|---|---|---|
+| `node scripts/devops/verify-env.mjs` | Checks Node, dependencies and optional tools. It shows neither variables nor secrets | 1 if something required is missing |
+| `node scripts/devops/check-repo-hygiene.mjs` | Looks for `.env`, databases, certificates, audio above 1 MB and secrets in the Git index | 1 if it finds something, 2 if Git fails |
+| `node scripts/devops/validate-devops.mjs` | Validates JSON, YAML, `.gitattributes` and the compose file, and lists what it did not validate | 1 if there is an error |
+
+## Containers
+
+Docker must be running. The code is copied into the image; only the result comes back, in `dist/docker/`. No port is published.
+
+```text
+docker compose --profile checks run --rm --build checks
+docker compose --profile e2e run --rm --build e2e
+docker compose --profile build-linux run --rm --build build-linux
+docker compose --profile build-win run --rm --build build-win
+```
+
+- `checks`: types, lint, tests and build on Linux.
+- `e2e`: the real app on a virtual screen, with log and captures in `dist/docker/e2e`.
+- `build-linux` and `build-win`: AppImage and Windows installer, the latter through Wine and unsigned. To distribute, prefer the one from GitHub Actions, made on Windows.
+- Each container uses up to 2 CPUs and 4 GB. The image build has no such limit: do not run it while measuring the performance of the app.
+- The base images are fixed. When changing Node, update `.nvmrc` and `Dockerfile.ci` together; `validate-devops.mjs` reports the difference.
+- The `.devcontainer/` is for checks and tests. The window and the sound of the app belong to Windows.
+
+## E2E in parallel
+
+`npm run e2e` prepares the app once and runs several suites at the same time, each with its own Electron, port and temporary folder. The log of each one is in `.cache/e2e-logs/`.
+
+| Measured on December 23, 2026 (i5-9300H, 8 threads, 32 GB) | Time |
+|---|---|
+| One at a time, 23 suites | 1,509 s |
+| 4 at the same time, 26 suites (3 new) | 857 s |
+
+- The `loops` suite took 791 s in that run and sets the total time: more suites at once do not help until it is split.
+- Sound is generated in real time. With a busy processor, `loops` may report gaps of milliseconds that vanish when it runs alone: in the run above, two tests failed that way and passed on a second try. Before investigating, run `npm run e2e -- loops`.
+- `--retries=1` repeats a suite that failed and says so in the summary.
+
+## GitHub Actions
+
+| Workflow | When | What it does |
+|---|---|---|
+| `ci.yml` | PR and `main` | Checks on Linux and Windows |
+| `security.yml` | PR, `main` and Mondays | `npm audit` and a search for secrets in the history |
+| `release-package.yml` | `v*` tag or by hand | Linux and Windows packages, for 7 days, and a draft release on the tag |
+
+The `e2e-linux` job left `ci.yml` on December 24, 2026, because it still failed. E2E on Linux only runs by hand, with `docker compose --profile e2e run --rm --build e2e`. To bring the job back, take it from the history of the file after several green runs in the container.
+
+### E2E on Linux
+
+Measured on December 23, 2026 in the container, with 2 CPUs, in 16 minutes: 76 of 85 tests pass, with the `--enable-unsafe-swiftshader` option in `e2e/driver.mjs`. Without it there is no WebGL, and the tests that accept no warnings on the page fail. The 9 failures:
+
+| File | Tests | What was seen |
+|---|---|---|
+| `cockpit` | 5 | At 800x600, the text of two buttons is 1 px taller than its box. In the others, the rule is in a different state than expected; it may be an effect of the first failure |
+| `navigation` | 3 | The background draws fewer frames than the minimum of the test, and a lost WebGL warning is left over for the next test |
+| `database` | 1 | The "Investigations" button did not answer in 10 s |
+
+The causes were not investigated.
+
+On December 26, 2026, outside Docker, in an Ubuntu container with 4 CPUs, all 41 suites passed. Electron does not open as root: run it as a regular user, with `xvfb-run -a npm run e2e`. The sound output there is 44.1 kHz, and `loops` and `long-loops` write their files at the rate the app uses. `waveform` needs `ffmpeg`, because Electron on Linux does not record AAC. It has not been repeated in the project's container.
+
+## Release
+
+1. Update `version` in `package.json`. The file names come from it, not from the tag.
+2. Merge into `main` with a green CI.
+3. Create and push the tag: `git tag v0.1.0` and `git push origin v0.1.0`.
+4. Download the installer from the draft, check `SHA256SUMS.txt` and follow the list below.
+5. Publish the draft by hand on GitHub.
+
+Without a certificate, Windows shows the SmartScreen warning. That is expected.
+
+### Menu music in the first release
+
+The first public release should ship with the menu music. Packages made by GitHub come without it, because the file is not in Git. So:
+
+1. Get written permission from whoever owns the recording to distribute it inside a free, open-source app. The credit in the app is not a license.
+2. Put `menu-theme.ogg` and the `native/` folder in `resources/audio/`, as in [its README](../resources/audio/README.md).
+3. Run `npm run dist:win` on that machine, and replace the Windows files of the draft with the ones in `dist/`.
+4. Redo `SHA256SUMS.txt`, and take from the notes of the release the sentence that says the packages come without music and recordings.
+
+### Check on Windows
+
+- [ ] The installer and the portable version open.
+- [ ] A database from the previous version opens with its data, after a backup.
+- [ ] Import a sound, play on each bus and use **Stop everything**.
+- [ ] The microphone works in the Keeper's voice.
+- [ ] Prep and Live fit in 800x600.
+- [ ] Closing and reopening keeps the session.
+
+## Only the repository owner can do
+
+- **Dependabot:** turn on the security updates in *Settings*.
+- **Certificate:** register `CSC_LINK` and `CSC_KEY_PASSWORD` in the Actions secrets. Without them, the package comes out unsigned.

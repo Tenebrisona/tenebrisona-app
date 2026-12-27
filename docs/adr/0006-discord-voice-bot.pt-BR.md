@@ -1,5 +1,7 @@
 # 0006. O som do app entra no Discord por um bot do Guardião
 
+[English](0006-discord-voice-bot.md) · **Português (Brasil)**
+
 **Status:** aceito e implementado; falta conferir com um servidor real do Discord
 
 ## Contexto

@@ -1,0 +1,96 @@
+# Decisões de comportamento
+
+[English](app-decisions.md) · **Português (Brasil)**
+
+Como o app se comporta em casos que os requisitos não dizem, e por quê. As decisões de arquitetura estão em [docs/adr](../adr); as regras do jogo, em [cthulhu-mechanics.pt-BR.md](cthulhu-mechanics.pt-BR.md).
+
+## Sessão e Sanidade
+
+- O Eco do Mito dura 3 s, e não os 60 a 90 s do requisito original: na mesa, o nível anterior parecia não acabar.
+- A pausa da sessão só para a contagem do tempo; o som continua.
+- O Vácuo também cala as falas gravadas; só a voz ao vivo e o zumbido continuam.
+- Com uma mudança de investigador por salvar, nenhuma investigação abre: reler o banco a perderia.
+- O investigador escolhido no Ao Vivo continua escolhido mesmo fora de jogo, para a perda não ir a outra pessoa.
+- Soltar o botão de Forçar a Rolagem mantém o suspense; os botões, o sinal no cabeçalho ou "Parar tudo" encerram.
+- O Ao Vivo não tem botão de saída: sai-se pelo Preparo, para um clique perdido não encerrar a sessão.
+- Um surto que vem do Foundry vale em qualquer fase e traz a insanidade que faltava, sem mexer na Sanidade. Desfazer uma perda não desfaz um surto que não dependia dela. Quem perdeu toda a Sanidade não tem surto.
+- Encerrar o dia não conta para quem está ausente: a perda do dia dele continua até a próxima sessão em que ele joga.
+- Uma investigação nova sem coleção mostra a biblioteca inteira no Ao Vivo. Ligar uma coleção passa a mostrar só ela, a não ser que já haja um repertório escolhido.
+- Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
+- O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
+
+## Submix e Modo Diálogo
+
+- Um canal silenciado e o Modo Diálogo nunca são salvos: acabam ao encerrar a investigação ou abrir outra. Ir ao menu ou ao Liber no meio da noite os mantém.
+- Tudo o que toca numa playlist é música para o Submix, também um ambiente. Um efeito ou uma fala dentro dela segue o canal do seu tipo.
+- As falas gravadas não têm canal no Submix. As prévias do Liber e do Preparo também não passam por ele: soam como o arquivo é.
+- Um efeito silenciado não baixa a música, mesmo com "Baixar música ao tocar".
+
+## Cenas, stems e transições
+
+- Os stems trocam de música juntos: entram no mesmo compasso da música anterior, e o tom da troca vem do primeiro que se ouve. A velocidade deles nunca muda, para não se desencontrarem.
+- Os stems são a música da cena: outra faixa ou playlist toma o lugar de todos, e o contrário também. Duas cenas com um stem em comum continuam a mesma música; sem nenhum em comum, a nova começa do início.
+- Um stem mudo continua tocando em silêncio e não conta como camada ativa. Arquivos que diferem em até 0,1 s são cortados no tamanho do menor; com mais que isso, o formulário avisa que eles vão se desencontrar.
+- Até 15 min somados, os stems ficam decodificados na memória (cerca de 350 MB no pior caso); acima disso, são lidos aos poucos. Um arquivo de mais de 10 min que só o navegador lê entra com alguns milissegundos de diferença.
+- A cena que troca as camadas do Mythos conserva o ambiente do Nível I e só silencia as dos Níveis II e III. Se nenhum arquivo dela existe, o drone volta.
+- A troca no fim da faixa dura os compassos inteiros mais próximos do tempo pedido: com 3 s, um ou dois; com 10 s a 120 BPM, cinco. Uma faixa curta cede no máximo a metade dela.
+- Só músicas e ambientes se sobrepõem numa playlist. Falas e efeitos são ouvidos até o fim.
+- Só a música tocada da memória (com corte curto) acerta o andamento durante a troca. Num arquivo tocado inteiro, a emenda do loop conta amostras e não admite outra velocidade.
+- O botão de parar um som corta em 30 ms, a não ser que o som tenha o seu próprio fade de saída. O passo "Parar loop" de uma cena continua com 0,8 s.
+- O filtro da troca fica sempre no caminho do loop, aberto: ligá-lo na hora dava um estalo raro.
+- Uma playlist volta na faixa em que estava, do começo dela. Os stems de uma cena também: voltam juntos, do começo, no nível de agora.
+
+## Perseguição
+
+- No fim de uma perseguição, só volta a música que ela tirou. Se o Guardião trocou de cena ou de música no meio, a escolha dele fica; um ambiente que ele parou continua parado.
+- "Capturados" e "Escaparam" encerram o Vácuo, também quando vêm do VTT: sem isso, o golpe não seria ouvido.
+- Em 800x600, os quatro botões de ação da perseguição ficam empilhados ao lado dos degraus, porque lado a lado o texto não caberia.
+
+## Som em movimento 3D
+
+- O som em movimento vira mono antes de se mover: um ponto no ar não tem lados. Um ambiente estéreo perde a largura.
+- O navegador lê as medidas dos ouvidos (cerca de 0,2 s) quando o primeiro som em movimento é preparado. Como os surtos se movem no automático, isso acontece ao abrir o app.
+- A espera por essas medidas usa um canto mudo do próprio `AudioContext`. Com um `OfflineAudioContext`, o Chromium congelava a página de vez em quando ao recarregá-la (1 em 157 recargas; depois da troca, 0 em 660).
+- Com movimento, "Lado" escolhe só de que lado o som vem; no centro, o lado é sorteado a cada disparo.
+- Num slot que precisa ficar baixo, como o zumbido, o movimento baixa o som em 6 dB, porque um ouvido pode levantar os agudos.
+
+## Fones, VTT e Discord
+
+- Detalhes da ponte e da sala: [ADR 0005](../adr/0005-local-network-services.pt-BR.md). Das duas saídas: [ADR 0001](../adr/0001-audio-engine-singleton.pt-BR.md).
+- O VTT nunca cria um investigador sozinho: sem o clique em "Importar elenco do VTT", só liga atores aos que já existem.
+- Um celular no assento tem prioridade sobre o navegador do Foundry, e os dois nunca tocam juntos.
+- A pausa do Foundry só para o relógio da sessão, como o botão do Ao Vivo. O elenco nunca revive ninguém: só a condição da ficha, quando muda.
+- O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
+- Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
+- O volume da transmissão não depende do volume geral. Prévias, música do menu e sons da interface vão para a chamada, como vão para a mesa.
+- Com "Silenciar a mesa" ligado, a mesa volta a ouvir enquanto o bot reconecta ou enquanto o Discord o deixa mudo: silêncio em todo lugar pareceria defeito.
+- Se a transmissão cai, o app tenta voltar por 1 minuto e depois avisa. Só entra sozinho ao abrir com a opção ligada.
+- Depois de 1 s de silêncio, o app para de enviar pacotes, como o Discord pede, até o próximo som.
+- Num palco, o bot pede a palavra; um moderador precisa aceitar. Até lá, a tela avisa que ele está mudo.
+- O sinal do Discord no cabeçalho só informa: sair do canal fica em Configurações, longe de um clique perdido.
+
+## Liber Azathoth
+
+- O fade out de um som termina antes do eco de pedra, que se apaga sozinho depois.
+- As chaves do Pexels e do Pixabay ficam no processo principal, cifradas pelo sistema (`safeStorage`), e nunca voltam à tela. Num Linux sem chaveiro, ficam em texto simples no banco local.
+- O nivelamento só baixa o volume: um som mais baixo que o alvo fica como está.
+- O tipo padrão ao importar continua "Música"; "Automático (detectar tipo)" é uma opção.
+- Um número na busca casa com o começo da palavra: "192" acha "1920", e "20" não.
+- A busca automática de capas manda à internet só palavras tiradas do título (e, para música, o artista e o álbum). `TENEBRISONA_COVER_SEARCH=off` a desliga; não há opção na tela. `OPENVERSE_TOKEN` é opcional: sem ele, o Openverse informa 10 buscas por dia. Se um site falha, os outros continuam.
+- Fades, tom, filtro, pan e variação valem para um arquivo em um efeito do app; "Disparo repetido" e a redução do ambiente valem só na campanha.
+- Um pacote importado não liga sozinho o ambiente do nível I.
+
+## Tela inicial
+
+- O eclipse, os selos e o letreiro da tela inicial são exceções do [DESIGN.pt-BR.md](../../DESIGN.pt-BR.md); o detector as aponta em `dist-react/`.
+- A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
+- O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa quase o mesmo num computador sem placa de vídeo, e ainda não foi medido na UHD 630.
+
+## Sons do app
+
+- Os seis sons da perseguição ainda não têm gravação: são sintetizados.
+- Os 25 sons do app são gravações, em `resources/audio/native/`, fora do Git ([README de lá](../../resources/audio/README.pt-BR.md)). Sem os arquivos, cada um volta ao sintetizador.
+- Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
+- Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
+- O pacote v4 passou nos três filtros do validador. 8 sons mudaram depois de ouvidos (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
+- No celular de um jogador e no Foundry, o surto toca um sting do app. Sem as gravações, toca o som sintetizado.

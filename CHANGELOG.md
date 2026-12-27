@@ -1,5 +1,7 @@
 # Changelog
 
+**English** · [Português (Brasil)](CHANGELOG.pt-BR.md)
+
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
 ## [0.1.0]

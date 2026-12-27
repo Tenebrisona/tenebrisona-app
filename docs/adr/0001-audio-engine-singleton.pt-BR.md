@@ -1,5 +1,7 @@
 # 0001. Um único AudioEngine com quatro barramentos
 
+[English](0001-audio-engine-singleton.md) · **Português (Brasil)**
+
 **Status:** aceito e implementado
 
 ## Contexto

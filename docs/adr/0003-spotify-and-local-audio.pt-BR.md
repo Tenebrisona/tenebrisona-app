@@ -1,5 +1,7 @@
 # 0003. Spotify e áudio local se alternam, sem se sobrepor
 
+[English](0003-spotify-and-local-audio.md) · **Português (Brasil)**
+
 **Status:** aceito, ainda não implementado
 
 ## Contexto

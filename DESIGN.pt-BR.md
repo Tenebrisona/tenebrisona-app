@@ -101,6 +101,8 @@ components:
 
 # Design System: Tenebrisona
 
+[English](DESIGN.md) · **Português (Brasil)**
+
 Fonte da verdade: `src/shared/assets/styles/tokens.css` (tokens) e `components.css` (componentes). Este arquivo diz o que significam. Uma cor nova entra primeiro lá.
 
 ## Overview

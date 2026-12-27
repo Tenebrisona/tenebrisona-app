@@ -1,5 +1,7 @@
 # Tenebrisona para Foundry VTT
 
+[English](README.md) · **Português (Brasil)**
+
 Manda ao Tenebrisona o que acontece na mesa: Sanidade, surtos, Mythos de Cthulhu, combate, perseguições e rolagens forçadas. Um mapa pode tocar uma Cena, e o Guardião tem um painel e botões nos Journals. Funciona com o sistema `CoC7`, no Foundry 12 ou mais novo; o CoC7 9.2 exige o 13. Na volta, traz o estado da sessão para o Guardião e os sons privados de cada jogador: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry.
 
 ## Instalar
@@ -113,10 +115,12 @@ O andamento fica em `game.tenebrisona.state.chase`: `isActive`, `role`, `style`,
 
 ## Outros programas
 
-Com o token no cabeçalho, de qualquer linguagem:
+De qualquer linguagem, mande o token no cabeçalho `Authorization`, como `Bearer` seguido dele. No PowerShell:
 
-```sh
-curl http://127.0.0.1:6768/api/v1/event -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d '{"type":"sanity.loss","characterName":"Harvey Walters","points":3}'
+```powershell
+$token = Read-Host 'Token'
+$event = @{ type = 'sanity.loss'; characterName = 'Harvey Walters'; points = 3 } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:6768/api/v1/event -Method Post -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $event
 ```
 
 `202` é aceito, `409` quer dizer que não há sessão aberta, e `GET /api/v1/status` devolve o estado. Até 30 eventos por segundo e 16 KB cada um. Cinco tokens errados em um minuto bloqueiam, por um minuto, a página ou o programa que errou.

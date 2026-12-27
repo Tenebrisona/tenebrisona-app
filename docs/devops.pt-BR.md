@@ -1,6 +1,8 @@
 # DevOps: CI, contêineres e release
 
-O desenvolvimento diário continua no Windows, com `npm run dev`. Nada aqui é necessário para usar o app. Os motivos estão no [ADR 0004](adr/0004-docker-and-ci.md).
+[English](devops.md) · **Português (Brasil)**
+
+O desenvolvimento diário continua no Windows, com `npm run dev`. Nada aqui é necessário para usar o app. Os motivos estão no [ADR 0004](adr/0004-docker-and-ci.pt-BR.md).
 
 ## Diagnóstico local
 
@@ -75,6 +77,15 @@ Em 26/12/2026, fora do Docker, num contêiner Ubuntu com 4 CPUs, as 41 suítes p
 
 Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
+### Música do menu na primeira release
+
+A primeira release pública deve sair com a música do menu. Os pacotes feitos pelo GitHub saem sem ela, porque o arquivo não está no Git. Por isso:
+
+1. Consiga, por escrito, a autorização de quem detém a gravação para distribuí-la dentro de um app gratuito e de código aberto. O crédito no app não é uma licença.
+2. Ponha o `menu-theme.ogg` e a pasta `native/` em `resources/audio/`, como diz o [README de lá](../resources/audio/README.pt-BR.md).
+3. Rode `npm run dist:win` nessa máquina e troque os arquivos de Windows do rascunho pelos que saíram em `dist/`.
+4. Refaça o `SHA256SUMS.txt` e tire das notas da release a frase que diz que os pacotes saem sem música e sem gravações.
+
 ### Conferir no Windows
 
 - [ ] O instalador e a versão portátil abrem.
@@ -86,6 +97,5 @@ Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
 ## Só o dono do repositório pode fazer
 
-- **Proteger a `main`:** exigir `check (ubuntu-latest)` e `check (windows-latest)`. O repositório é público, então não pede plano pago.
-- **Dependabot:** ligar os alertas e as atualizações de segurança em *Settings*.
+- **Dependabot:** ligar as atualizações de segurança em *Settings*.
 - **Certificado:** cadastrar `CSC_LINK` e `CSC_KEY_PASSWORD` nos segredos do Actions. Sem eles, o pacote sai sem assinatura.

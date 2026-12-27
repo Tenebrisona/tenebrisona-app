@@ -1,5 +1,7 @@
 # 0002. Estado de jogo como máquina de estados explícita
 
+[English](0002-fsm-game-state.md) · **Português (Brasil)**
+
 **Status:** aceito e implementado
 
 ## Contexto
