@@ -26,11 +26,11 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 
 ## Próxima tarefa
 
-Publicar a primeira release, com a música do menu. Falta a autorização de quem detém a gravação e o teste manual abaixo. O roteiro está em [devops.pt-BR.md](devops.pt-BR.md#release).
+Publicar a primeira release, com a música do menu. O compositor permite, com crédito; faltam o arquivo da música no computador que gera o instalador e o teste manual abaixo. O roteiro está em [devops.pt-BR.md](devops.pt-BR.md#release).
 
 ## Para o dono do projeto decidir
 
-- **Música do menu:** entra na primeira release. Dar o crédito não é ter a licença: antes de distribuir, é preciso a autorização de quem detém os direitos.
+- **Música do menu:** entra na primeira release. O compositor permite o uso grátis em projetos não comerciais, com crédito ([termos](../resources/audio/README.pt-BR.md#termos-da-música)). Se um dia o app der dinheiro, é preciso pedir a ele antes.
 - **Instaladores do GitHub:** saem sem as gravações e sem a música, porque as licenças não deixam pôr os arquivos no Git. Só o `dist:win` da máquina que tem os arquivos os inclui.
 - **Assinatura digital:** o instalador não tem; exige comprar um certificado.
 - **Fonte do letreiro:** a Aon Cari Celtic não traz licença no arquivo nem no repositório. Confirme-a antes de distribuir.
