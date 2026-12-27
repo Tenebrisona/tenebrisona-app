@@ -1,0 +1,29 @@
+# The community bot (integrations/discord-archivist), to run day and night.
+# It only makes connections of its own: no port is open. Keep one container, and /data in a volume.
+FROM node:24.20.0-bookworm-slim@sha256:ba849c60be29959425b8734d57b8b4b7d56f98edd9504c9af091d5281095a71e AS base
+WORKDIR /app
+
+FROM base AS deps
+# .npmrc turns install scripts off and must be there before `npm ci`
+COPY package.json package-lock.json .npmrc ./
+RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
+# Only the window of the app uses these. Electron comes as a peer of another package, even without its binary
+WORKDIR /app/node_modules
+RUN rm -rf electron @electron @electron-internal @electron-toolkit better-sqlite3 react-icons react-dom motion framer-motion
+
+FROM base AS bot
+ENV NODE_ENV=production ARCHIVIST_STATE_PATH=/data/archivist-state.json
+# A named volume copies the ownership of this folder
+RUN mkdir /data && chown node:node /data
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+# What the bot takes from the app. A test follows the imports and compares them with this list
+COPY src/shared/voice-presets.ts ./src/shared/
+COPY src/shared/i18n/en-US/voiceStudio.ts ./src/shared/i18n/en-US/
+COPY src/shared/i18n/pt-BR/voiceStudio.ts ./src/shared/i18n/pt-BR/
+COPY src/state/sanity-rules.ts ./src/state/
+COPY integrations/discord-archivist/index.mjs ./integrations/discord-archivist/
+COPY integrations/discord-archivist/lib/*.mjs ./integrations/discord-archivist/lib/
+USER node
+# Without npm in between, SIGTERM reaches the bot
+CMD ["node", "integrations/discord-archivist/index.mjs"]
