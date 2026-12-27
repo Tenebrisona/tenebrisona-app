@@ -26,7 +26,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 
 ## Próxima tarefa
 
-Publicar a primeira release, com a música do menu. O compositor permite, com crédito; faltam o arquivo da música no computador que gera o instalador e o teste manual abaixo. O roteiro está em [devops.pt-BR.md](devops.pt-BR.md#release).
+Publicar a primeira release, com a música do menu. O compositor permite, com crédito; falta o teste manual abaixo, em um instalador feito com a música e as gravações. O roteiro está em [devops.pt-BR.md](devops.pt-BR.md#release).
 
 ## Para o dono do projeto decidir
 

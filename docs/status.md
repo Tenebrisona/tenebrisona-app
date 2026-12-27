@@ -26,7 +26,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 
 ## Next task
 
-Publish the first release, with the menu music. The composer allows it with credit; what is missing is the file of the music on the computer that makes the installer, and the manual test below. The steps are in [devops.md](devops.md#release).
+Publish the first release, with the menu music. The composer allows it with credit; what is missing is the manual test below, on an installer made with the music and the recordings. The steps are in [devops.md](devops.md#release).
 
 ## For the project owner to decide
 
