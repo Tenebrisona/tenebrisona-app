@@ -190,7 +190,7 @@ No. It has no text from the books, and you need them to play.
 <summary><b>Where does my data go?</b></summary>
 <br>
 
-Nowhere. Investigations, sheets and sounds stay on your computer. The app uses the internet to look for sound covers, using words from the titles, to check for updates when you ask, and for what you turn on, such as Discord.
+Nowhere. Investigations, sheets and sounds stay on your computer. The app uses the internet to look for sound covers, using words from the titles, to ask GitHub if there is a new version when it opens (you can turn it off in Settings), and for what you turn on, such as Discord.
 
 </details>
 

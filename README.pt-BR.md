@@ -190,7 +190,7 @@ Não. Ele não traz nenhum texto dos livros, e você precisa deles para jogar.
 <summary><b>Para onde vão os meus dados?</b></summary>
 <br>
 
-Para lugar nenhum. Investigações, fichas e sons ficam no seu computador. O app usa a internet para buscar capas de sons, com palavras dos títulos, para procurar atualizações quando você pede, e para o que você ligar, como o Discord.
+Para lugar nenhum. Investigações, fichas e sons ficam no seu computador. O app usa a internet para buscar capas de sons, com palavras dos títulos, para perguntar ao GitHub se há versão nova quando abre (dá para desligar em Configurações), e para o que você ligar, como o Discord.
 
 </details>
 
