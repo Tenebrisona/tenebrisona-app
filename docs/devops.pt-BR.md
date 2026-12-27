@@ -27,7 +27,7 @@ docker compose --profile build-win run --rm --build build-win
 - `e2e`: o app real em uma tela virtual, com log e capturas em `dist/docker/e2e`.
 - `build-linux` e `build-win`: AppImage e instalador para Windows, este por Wine e sem assinatura. Para distribuir, prefira o do GitHub Actions, gerado no Windows.
 - Cada contêiner usa até 2 CPUs e 4 GB. O build da imagem não tem esse limite: não o rode enquanto mede o desempenho do app.
-- As imagens base são fixas. Ao mudar o Node, atualize `.nvmrc` e `Dockerfile.ci` juntos; o `validate-devops.mjs` acusa a diferença.
+- As imagens base são fixas. Ao mudar o Node, atualize `.nvmrc`, `Dockerfile.ci` e `Dockerfile.archivist` juntos; o `validate-devops.mjs` acusa a diferença.
 - O `.devcontainer/` serve para checagens e testes. A janela e o som do app são do Windows.
 
 ## E2E em paralelo
@@ -113,6 +113,19 @@ Os arquivos ficam no repositório privado [tenebrisona-audio](https://github.com
 - [ ] O microfone funciona na voz do Guardião.
 - [ ] O Preparo e o Ao Vivo cabem em 800x600.
 - [ ] Fechar e reabrir mantém a sessão.
+
+## O bot da comunidade na nuvem
+
+O `Dockerfile.archivist` roda o [Archivist](../integrations/discord-archivist/README.pt-BR.md) dia e noite. Usa a mesma imagem do Node que o `Dockerfile.ci`, roda sem root, não abre portas e guarda a memória em `/data`.
+
+```powershell
+docker build -f Dockerfile.archivist -t tenebrisona-archivist .
+docker run -d --name archivist --restart unless-stopped --env-file ../archivist.env -v archivist-data:/data tenebrisona-archivist
+```
+
+- É um processo que fica conectado, e não um site: não use um Web Service HTTP que hiberna sem visitas. Rode uma cópia só.
+- A lista de arquivos de `src/` no Dockerfile precisa acompanhar o que o bot importa. Um teste do bot compara as duas.
+- As variáveis e os passos para Railway, Fly.io e um servidor com `systemd` estão no [README do bot](../integrations/discord-archivist/README.pt-BR.md#rodar-dia-e-noite).
 
 ## Só o dono do repositório pode fazer
 

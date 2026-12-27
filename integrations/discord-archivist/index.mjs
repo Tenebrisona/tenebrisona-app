@@ -5,53 +5,60 @@
  *   $env:DISCORD_BOT_TOKEN = "..."
  *   npm run archivist -- --with-members --with-reactions
  */
-import { parseArgs } from 'node:util'
 import { REST } from '@discordjs/rest'
-import { GatewayIntentBits, Routes } from 'discord-api-types/v10'
-import { COMMANDS, createBot } from './lib/bot.mjs'
+import { GatewayIntentBits } from 'discord-api-types/v10'
+import { createBot } from './lib/bot.mjs'
+import { syncCommands } from './lib/commands.mjs'
 import { postRolesPanel } from './lib/community.mjs'
+import { readConfig } from './lib/config.mjs'
 import { createGateway } from './lib/gateway.mjs'
-import { createFeed, DEFAULT_POLL_MINUTES } from './lib/github-feed.mjs'
+import { createFeed } from './lib/github-feed.mjs'
 import { createDirectory } from './lib/guild.mjs'
+import { ensureSealedArchive } from './lib/sealed-archive.mjs'
+import { createShutdown } from './lib/shutdown.mjs'
 import { openState } from './lib/state.mjs'
 
 const log = (...parts) => console.log('[Archivist]', ...parts)
 const warn = (...parts) => console.warn('[Archivist]', ...parts)
 
-const { values: options } = parseArgs({
-  options: {
-    'post-roles-panel': { type: 'boolean', default: false },
-    'with-members': { type: 'boolean', default: process.env.ARCHIVIST_MEMBERS_INTENT === '1' },
-    'with-reactions': { type: 'boolean', default: false },
-    'no-github': { type: 'boolean', default: false },
-    'poll-minutes': { type: 'string', default: String(DEFAULT_POLL_MINUTES) }
-  }
-})
-const token = process.env.DISCORD_BOT_TOKEN
-const pollMinutes = Number(options['poll-minutes'])
-if (!token || !Number.isFinite(pollMinutes)) {
-  console.error(token
-    ? '--poll-minutes needs a number.'
-    : 'DISCORD_BOT_TOKEN is missing. In PowerShell:\n  $env:DISCORD_BOT_TOKEN = "your_token"\n  npm run archivist')
+let config
+try {
+  config = readConfig(process.argv.slice(2), process.env)
+} catch (error) {
+  console.error(error.message)
   process.exit(1)
 }
+const { communityGuildId } = config
 
-const rest = new REST({ version: '10', timeout: 15_000, retries: 2 }).setToken(token)
+const rest = new REST({ version: '10', timeout: 15_000, retries: 2 }).setToken(config.token)
 const directory = createDirectory(rest)
-const state = await openState(undefined, warn)
-const bot = createBot({ rest, directory, state, warn })
-let feed
+const state = await openState(config.statePath, warn)
+// A disk that refuses to write is better known now than after a restart
+await state.flush().catch((error) => warn(`Cannot write ${config.statePath}, so nothing will be remembered after a restart: ${error.message}`))
+const bot = createBot({ rest, directory, state, warn, communityGuildId })
+const feed = communityGuildId && config.withGitHub
+  ? createFeed({ rest, directory, guildId: communityGuildId, state, token: config.githubToken, warn })
+  : undefined
 let isReady = false
 
+/** What only the community server gets. One that fails does not stop the others. */
+async function prepareCommunity(botId) {
+  const tasks = [
+    config.ensureChannels && ['#sealed-archive', () => ensureSealedArchive(communityGuildId, { rest, directory, botId, log })],
+    config.postRolesPanel && ['The panel of seals', () => postRolesPanel(communityGuildId, { rest, directory, botId, log })]
+  ].filter(Boolean)
+  for (const [name, task] of tasks) await task().catch((error) => warn(`${name}: ${error.message}`))
+}
+
 const gateway = createGateway({
-  token, rest,
+  token: config.token, rest,
   intents: GatewayIntentBits.Guilds |
-    (options['with-members'] ? GatewayIntentBits.GuildMembers : 0) |
-    (options['with-reactions'] ? GatewayIntentBits.GuildMessageReactions : 0),
+    (config.withMembers ? GatewayIntentBits.GuildMembers : 0) |
+    (config.withReactions ? GatewayIntentBits.GuildMessageReactions : 0),
   onWarning: warn,
   onFatal: (reason) => {
     console.error(`[Archivist] ${reason}`)
-    process.exit(1)
+    void shutdown(1)
   },
   onDispatch: (payload) => bot.dispatch(payload),
   async onReady({ user, application, guilds }) {
@@ -60,39 +67,21 @@ const gateway = createGateway({
     // It also comes after a connection that could not be resumed
     if (isReady) return
     isReady = true
-    const guildIds = process.env.DISCORD_GUILD_ID ? [process.env.DISCORD_GUILD_ID] : guilds.map(({ id }) => id)
-    for (const guildId of guildIds) {
-      try {
-        await rest.put(Routes.applicationGuildCommands(application.id, guildId), { body: COMMANDS })
-        log(`${COMMANDS.length} commands in the server ${guildId}.`)
-        if (options['post-roles-panel']) await postRolesPanel(guildId, { rest, directory, botId: user.id, log })
-      } catch (error) {
-        warn(`Could not prepare the server ${guildId}:`, error.message)
-      }
-    }
-    // The news go to one server only
-    if (!options['no-github'] && guildIds[0]) {
-      feed = createFeed({ rest, directory, guildId: guildIds[0], state, token: process.env.GITHUB_TOKEN, warn })
-      feed.start(pollMinutes)
-    }
+    await syncCommands({ rest, applicationId: application.id, guildIds: guilds.map(({ id }) => id), communityGuildId, log, warn })
+    if (communityGuildId) await prepareCommunity(user.id)
+    else warn('Without DISCORD_GUILD_ID, only the table commands work. The tools of the community are off.')
+    feed?.start(config.pollMinutes)
     log('Listening. Ctrl+C stops it.')
   }
 })
 
-let isClosing = false
-async function shutdown() {
-  if (isClosing) return
-  isClosing = true
-  feed?.stop()
-  await gateway.close()
-  process.exit(0)
-}
-process.on('SIGINT', shutdown)
-process.on('SIGTERM', shutdown)
+const shutdown = createShutdown({ parts: [() => feed?.stop(), () => gateway.close()], state, warn, exit: (code) => process.exit(code) })
+process.on('SIGINT', () => shutdown(0))
+process.on('SIGTERM', () => shutdown(0))
 
 try {
   await gateway.connect()
 } catch (error) {
   console.error('[Archivist] Could not connect:', error?.message ?? error)
-  process.exit(1)
+  await shutdown(1)
 }

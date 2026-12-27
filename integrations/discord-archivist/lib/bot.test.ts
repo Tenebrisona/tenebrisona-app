@@ -2,12 +2,15 @@ import { EventEmitter } from 'node:events'
 import { WebSocketShardEvents } from '@discordjs/ws'
 import { GatewayDispatchEvents } from 'discord-api-types/v10'
 import { describe, expect, it, vi } from 'vitest'
-import { COMMANDS, createBot, createOnce } from './bot.mjs'
+import { createBot, createOnce } from './bot.mjs'
+import { COMMUNITY_COMMANDS, GLOBAL_COMMANDS } from './commands.mjs'
 import { rollDie } from './dice.mjs'
 import { fakeDiscord, GUILD, ROLES } from './fake-discord'
 import { wireGatewayManager } from './gateway.mjs'
 import { parseWhen } from './playtest.mjs'
 import { ARCHETYPES, buildVoiceFile } from './voices.mjs'
+
+const COMMANDS = [...GLOBAL_COMMANDS, ...COMMUNITY_COMMANDS]
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const MANAGER = ['r-Maintainer']

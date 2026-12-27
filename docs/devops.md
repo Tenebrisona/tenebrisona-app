@@ -27,7 +27,7 @@ docker compose --profile build-win run --rm --build build-win
 - `e2e`: the real app on a virtual screen, with log and captures in `dist/docker/e2e`.
 - `build-linux` and `build-win`: AppImage and Windows installer, the latter through Wine and unsigned. To distribute, prefer the one from GitHub Actions, made on Windows.
 - Each container uses up to 2 CPUs and 4 GB. The image build has no such limit: do not run it while measuring the performance of the app.
-- The base images are fixed. When changing Node, update `.nvmrc` and `Dockerfile.ci` together; `validate-devops.mjs` reports the difference.
+- The base images are fixed. When changing Node, update `.nvmrc`, `Dockerfile.ci` and `Dockerfile.archivist` together; `validate-devops.mjs` reports the difference.
 - The `.devcontainer/` is for checks and tests. The window and the sound of the app belong to Windows.
 
 ## E2E in parallel
@@ -113,6 +113,19 @@ The files are in the private repository [tenebrisona-audio](https://github.com/T
 - [ ] The microphone works in the Keeper's voice.
 - [ ] Prep and Live fit in 800x600.
 - [ ] Closing and reopening keeps the session.
+
+## The community bot in the cloud
+
+`Dockerfile.archivist` runs the [Archivist](../integrations/discord-archivist/README.md) day and night. It uses the same Node image as `Dockerfile.ci`, runs without root, opens no port and keeps its memory in `/data`.
+
+```powershell
+docker build -f Dockerfile.archivist -t tenebrisona-archivist .
+docker run -d --name archivist --restart unless-stopped --env-file ../archivist.env -v archivist-data:/data tenebrisona-archivist
+```
+
+- It is a process that stays connected, not a website: do not use an HTTP Web Service that sleeps without visits. Run only one copy.
+- The list of `src/` files in the Dockerfile must follow what the bot imports. A test of the bot compares the two.
+- The variables and the steps for Railway, Fly.io and a server with `systemd` are in [the README of the bot](../integrations/discord-archivist/README.md#run-it-day-and-night).
 
 ## Only the repository owner can do
 

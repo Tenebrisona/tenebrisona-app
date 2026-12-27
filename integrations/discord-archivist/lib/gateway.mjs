@@ -6,7 +6,7 @@ import { GatewayCloseCodes } from 'discord-api-types/v10'
 const FATAL = new Map([
   [GatewayCloseCodes.AuthenticationFailed, 'Discord refused the token. Make another one in the Developer Portal, in Bot > Reset Token.'],
   [GatewayCloseCodes.InvalidIntents, 'Discord refused the intents.'],
-  [GatewayCloseCodes.DisallowedIntents, 'Turn on Server Members Intent in the Developer Portal, in Bot, or start without --with-members.']
+  [GatewayCloseCodes.DisallowedIntents, 'Turn on Server Members Intent in the Developer Portal, in Bot, or start without --with-members (ARCHIVIST_MEMBERS_INTENT).']
 ])
 
 /**

@@ -33,7 +33,7 @@ for (const path of ['package.json', 'electron-builder.json', '.devcontainer/devc
 }
 
 check('.gitattributes: atributos esperados', () => {
-  for (const [file, eol] of [['a.ts', 'lf'], ['a.yml', 'lf'], ['Dockerfile.ci', 'lf'], ['a.ps1', 'crlf']]) {
+  for (const [file, eol] of [['a.ts', 'lf'], ['a.yml', 'lf'], ['Dockerfile.ci', 'lf'], ['Dockerfile.archivist', 'lf'], ['a.ps1', 'crlf']]) {
     const output = execFileSync('git', ['check-attr', 'eol', '--', file], { cwd: root, encoding: 'utf8' })
     expect(output.trim().endsWith(`: ${eol}`), `${file} deveria usar ${eol}`)
   }
@@ -47,13 +47,19 @@ check('índice do git sem CRLF', () => {
   expect(!wrong.length, wrong.join('\n'))
 })
 
-check('.nvmrc igual ao Node do Dockerfile.ci', () => {
+const DOCKERFILES = ['Dockerfile.ci', 'Dockerfile.dist-win', 'Dockerfile.archivist']
+const nodeImage = (path) => /^FROM\s+(node:\S+)/m.exec(read(path))?.[1]
+
+check('.nvmrc igual ao Node do Dockerfile.ci e do Dockerfile.archivist', () => {
   const version = read('.nvmrc').trim()
-  expect(read('Dockerfile.ci').includes(`FROM node:${version}-`), `Dockerfile.ci não usa o Node ${version}`)
+  for (const path of ['Dockerfile.ci', 'Dockerfile.archivist']) {
+    expect(nodeImage(path)?.startsWith(`node:${version}-`), `${path} não usa o Node ${version}`)
+  }
+  expect(nodeImage('Dockerfile.ci') === nodeImage('Dockerfile.archivist'), 'Dockerfile.archivist não usa a mesma imagem do Dockerfile.ci')
 })
 
 check('imagens base fixadas por digest', () => {
-  for (const path of ['Dockerfile.ci', 'Dockerfile.dist-win']) {
+  for (const path of DOCKERFILES) {
     const stages = new Set()
     for (const [, image, stage] of read(path).matchAll(/^FROM\s+(\S+)(?:\s+AS\s+(\S+))?/gim)) {
       expect(stages.has(image) || /@sha256:[a-f0-9]{64}$/.test(image), `${path}: ${image} sem digest`)
@@ -108,7 +114,7 @@ function lint(tool, args, what) {
     expect(result.status === 0, result.stdout + result.stderr)
   })
 }
-lint('hadolint', ['--failure-threshold', 'error', 'Dockerfile.ci', 'Dockerfile.dist-win'], 'lint dos Dockerfiles')
+lint('hadolint', ['--failure-threshold', 'error', ...DOCKERFILES], 'lint dos Dockerfiles')
 lint('actionlint', [], 'semântica dos workflows')
 lint('yamllint', ['-d', '{extends: relaxed, rules: {new-lines: disable}}', ...yamlFiles], 'estilo do YAML')
 

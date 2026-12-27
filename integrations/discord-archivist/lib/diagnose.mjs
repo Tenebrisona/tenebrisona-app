@@ -130,7 +130,7 @@ export function buildAdvice(locale, id, symptomId) {
       title: say(locale, symptom.name),
       description: say(locale, symptom.steps).map((step, i) => `${i + 1}. ${step}`).join('\n'),
       color: COLORS.LAMP,
-      footer: { text: say(locale, { en: 'Still nothing? Open a post in #help-and-support, and say what you already tried.', pt: 'Nada ainda? Abra uma postagem em #help-and-support e conte o que já tentou.' }) }
+      footer: { text: say(locale, { en: 'Still nothing? Open a post in #help-and-support, in the Tenebrisona server, and say what you already tried.', pt: 'Nada ainda? Abra uma postagem em #help-and-support, no servidor do Tenebrisona, e conte o que já tentou.' }) }
     }],
     components: [
       select(`diagnose:symptom:${id}`, say(locale, { en: 'Another symptom', pt: 'Outro sintoma' }), optionsOf(locale, topic.symptoms)),
