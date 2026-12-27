@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="" width="112">
-
-# Tenebrisona
+<p align="center"><img src="docs\assets\og-image.png" alt="Tenebrisona: free, open-source horror soundboard for Call of Cthulhu" width="800"></p>
 
 **The soundboard that loses its mind along with your players.**
 
@@ -21,8 +19,6 @@ Free, open source, and no dark rituals involved (probably).
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 [Download](#download) · [See it](#see-it) · [Features](#features) · [User guide](docs/guide/README.md) · [Run from source](#run-from-source) · [Contribute](#contribute)
-
-<img src="docs/assets/screens/en-US/home.webp" alt="Home screen: an eclipse shaped like an eye, over the title Tenebrisona and the four seals of the menu" width="860">
 
 </div>
 

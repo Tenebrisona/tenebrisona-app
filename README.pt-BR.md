@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="" width="112">
+<p align="center"><img src="docs\assets\og-image.png" alt="Tenebrisona" width="800"></p>
 
 # Tenebrisona
 
@@ -21,8 +21,6 @@ Grátis, de código aberto e sem rituais sombrios envolvidos (provavelmente).
 [English](README.md) · **Português (Brasil)**
 
 [Download](#download) · [Veja](#veja) · [Funcionalidades](#funcionalidades) · [Guia de uso](docs/guide/README.pt-BR.md) · [Rodar do código](#rodar-do-código-fonte) · [Contribuir](#como-contribuir)
-
-<img src="docs/assets/screens/pt-BR/home.webp" alt="Tela inicial: um eclipse em forma de olho, sobre o título Tenebrisona e os quatro selos do menu" width="860">
 
 </div>
 
