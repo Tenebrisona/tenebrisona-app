@@ -1,6 +1,6 @@
 <div align="center">
 
-<p align="center"><img src="docs\assets\og-image.png" alt="Tenebrisona: free, open-source horror soundboard for Call of Cthulhu" width="800"></p>
+<p align="center"><img src="docs/assets/og-image.png" alt="Tenebrisona: free, open-source horror soundboard for Call of Cthulhu" width="800"></p>
 
 **The soundboard that loses its mind along with your players.**
 
