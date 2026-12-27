@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.1.0, ainda sem release pública.
+- **Versão:** 0.1.0, publicada em 27/12/2026.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -26,7 +26,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 
 ## Próxima tarefa
 
-Publicar a primeira release, com a música do menu. O compositor permite, com crédito; falta o teste manual abaixo, em um instalador feito com a música e as gravações. O roteiro está em [devops.pt-BR.md](devops.pt-BR.md#release).
+A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-BR.md#release).
 
 ## Para o dono do projeto decidir
 
@@ -34,7 +34,6 @@ Publicar a primeira release, com a música do menu. O compositor permite, com cr
 - **Instaladores do GitHub:** tiram a música e as gravações de um repositório privado e precisam do segredo `AUDIO_TOKEN` ([devops.pt-BR.md](devops.pt-BR.md#música-do-menu-e-gravações)).
 - **Assinatura digital:** o instalador não tem; exige comprar um certificado.
 - **Fonte do letreiro:** Aon Cari Celtic, de Cari Buziak. Em 27/12/2026, o [Font Meme](https://fontmeme.com/fontes/fonte-aon-cari-celtic/) a listava como grátis, com a etiqueta "uso comercial". Nem essa página nem o arquivo da fonte trazem o texto de uma licença, ou dizem se o arquivo pode ser redistribuído em um app, um repositório ou um site. O dono do projeto aceitou isso para a 0.1.0. Para resolver de vez, pergunte à autoria pelo [site oficial](https://aon-celtic.com/).
-- "Verificar atualizações" só responde quando houver uma release publicada.
 
 ## Ainda quebrado ou por conferir
 
