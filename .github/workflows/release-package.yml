@@ -1,165 +1,17 @@
 name: Release package
 
-# A push to main with a new version in package.json becomes a published release.
-# A tag makes a draft, for the first release. By hand, it only makes the packages.
 on:
-  push:
-    branches: [main]
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  plan:
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+  site:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    outputs:
-      tag: ${{ steps.plan.outputs.tag }}
-      publish: ${{ steps.plan.outputs.publish }}
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - id: plan
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName > "$RUNNER_TEMP/releases.json"
-          node scripts/devops/release-plan.mjs plan < "$RUNNER_TEMP/releases.json"
-
-  package:
-    name: package (${{ matrix.target }})
-    needs: plan
-    # A tag and a run by hand skip the plan, and always make the packages
-    if: ${{ !cancelled() && (needs.plan.result == 'skipped' || needs.plan.outputs.publish == 'true') }}
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: linux
-            os: ubuntu-24.04
-          - target: win
-            os: windows-latest
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # A tag can point to a commit that CI never saw
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run test
-      # The licenses allow the sounds inside the app, but not the files on their own: they live in a private
-      # repository, and AUDIO_TOKEN can only read it. After the tests, which expect a copy without them
-      - name: Get the menu music and the recordings
-        uses: actions/checkout@v7
-        with:
-          repository: Tenebrisona/tenebrisona-audio
-          token: ${{ secrets.AUDIO_TOKEN }}
-          path: .audio
-          persist-credentials: false
-      - name: Put them in the app
-        shell: bash
-        run: |
-          cp -r .audio/menu-theme.ogg .audio/native resources/audio/
-          node scripts/devops/check-audio.mjs
-      # --publish never: electron-builder would otherwise try to publish on a tag by itself.
-      # bash, because PowerShell can swallow the "--".
-      - name: Build installer
-        shell: bash
-        env:
-          CSC_LINK: ${{ matrix.target == 'win' && secrets.CSC_LINK || '' }}
-          CSC_KEY_PASSWORD: ${{ matrix.target == 'win' && secrets.CSC_KEY_PASSWORD || '' }}
-        run: |
-          # Without a certificate the variables must be absent, not empty
-          if [ -z "$CSC_LINK" ]; then unset CSC_LINK CSC_KEY_PASSWORD; fi
-          npm run dist:${{ matrix.target }} -- --publish never
-      - uses: actions/upload-artifact@v7
-        with:
-          name: tenebrisona-${{ matrix.target }}
-          path: |
-            dist/*.exe
-            dist/*.AppImage
-          retention-days: 7
-          compression-level: 0
-          if-no-files-found: error
-
-  release:
-    needs: [plan, package]
-    if: ${{ !cancelled() && needs.package.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || needs.plan.outputs.publish == 'true') }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - uses: actions/download-artifact@v8
-        with:
-          path: dist
-          pattern: tenebrisona-*
-          merge-multiple: true
-      - name: Create the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          # Empty on a tag
-          NEW_TAG: ${{ needs.plan.outputs.tag }}
-        run: |
-          tag="${NEW_TAG:-$GITHUB_REF_NAME}"
-          # gh does not refuse a second draft with the same tag
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $tag already exists"
-            exit 1
-          fi
-          if [ -n "$NEW_TAG" ]; then
-            # An older tag would publish these packages over the code of another commit
-            if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
-              echo "::error::Tag $tag already exists without a release"
-              exit 1
-            fi
-            options=(--target "$GITHUB_SHA")
-            if [[ "$tag" == *-* ]]; then options+=(--prerelease); fi
-          else
-            options=(--verify-tag --draft)
-          fi
-          # GitHub renames files with spaces, and the checksums must match what people download
-          for f in dist/*' '*; do
-            if [ -e "$f" ]; then mv -- "$f" "${f// /.}"; fi
-          done
-          (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
-          node scripts/devops/release-plan.mjs notes notes.md
-          gh release create "$tag" dist/* SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file notes.md "${options[@]}"
-      # The site also looks by itself, but GitHub may take hours to run a schedule.
-      # The release is already out: a problem here must not fail it
       - name: Tell the site
-        if: needs.plan.outputs.publish == 'true'
-        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.SITE_TOKEN }}
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::warning::No SITE_TOKEN: run the Deploy workflow of tenebrisona-web by hand (docs/devops.md)"
-            exit 0
-          fi
-          gh workflow run deploy.yml --repo Tenebrisona/tenebrisona-web --ref main
+        run: gh workflow run deploy.yml --repo Tenebrisona/tenebrisona-web --ref main
