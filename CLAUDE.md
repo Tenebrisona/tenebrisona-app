@@ -73,7 +73,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - O `better-sqlite3` 13 traz binários N-API que servem para o Electron e para o Node. Não precisa de recompilação, e os testes podem abrir um banco `:memory:`.
 - O `.npmrc` desliga os scripts de instalação. Sem isso, o npm tenta compilar o `better-sqlite3` e exige Visual Studio, mesmo com o binário pronto no pacote. Se uma dependência nova precisar de script, rode `npm rebuild <pacote> --ignore-scripts=false`.
 - O TypeScript fica na linha 6.0 até o `typescript-eslint` aceitar a 7, e `@types/node` acompanha o Node 24 do Electron.
-- Os `overrides` do `package.json` corrigem dependências vulneráveis do `electron-builder` 26. Ao atualizá-lo, tente removê-los e rode `npm audit`.
+- Os `overrides` do `package.json` trocam dependências vulneráveis ou obsoletas do `electron-builder` 26. Ao atualizá-lo, tente removê-los, rode `npm ci` e `npm audit` e gere o instalador.
 - O Electron baixa o próprio binário na primeira execução, não no `npm ci`.
 - `.env*`, lockfiles e `.git/` são protegidos por `.claude/hooks/protect-files.mjs`. Peça ao usuário para editar o `.env`.
 - `TENEBRISONA_PORT` troca a porta 6767, para rodar duas cópias do projeto ao mesmo tempo.
