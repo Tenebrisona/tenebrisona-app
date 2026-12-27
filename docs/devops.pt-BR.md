@@ -88,16 +88,13 @@ Enquanto não houver uma release publicada, um merge não publica nada. A primei
 
 Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
-### Música do menu na primeira release
+### Música do menu e gravações
 
-A primeira release pública deve sair com a música do menu. Os pacotes feitos pelo GitHub saem sem ela, porque o arquivo não está no Git. Por isso:
+Os arquivos ficam no repositório privado [tenebrisona-audio](https://github.com/Tenebrisona/tenebrisona-audio), porque as licenças permitem os sons dentro do app, mas não os arquivos soltos. Ele precisa continuar privado. O workflow os copia para `resources/audio/` e para se faltar algum: nenhuma release sai com menos sons.
 
-1. Confira se os termos do [canal Terra Fantasy](https://www.youtube.com/@terrafantasy) continuam permitindo. Eles estão no [README dos áudios](../resources/audio/README.pt-BR.md#termos-da-música).
-2. Ponha o `menu-theme.ogg` e a pasta `native/` em `resources/audio/`, como diz o [README de lá](../resources/audio/README.pt-BR.md).
-3. Rode `npm run dist:win` nessa máquina e troque os arquivos de Windows do rascunho pelos que saíram em `dist/`.
-4. Refaça o `SHA256SUMS.txt` e tire das notas da release as duas linhas que dizem que os pacotes saem sem música e sem gravações.
-
-**As releases automáticas também saem sem a música e sem as gravações.** Enquanto o GitHub não tiver um lugar privado de onde tirá-las, uma atualização feita por ele tem menos sons que a primeira release.
+- Ele os lê com o segredo `AUDIO_TOKEN` deste repositório: um [token fine-grained](https://github.com/settings/personal-access-tokens/new) da organização, só para o `tenebrisona-audio`, com **Contents: Read-only**. Quando ele vence, os pacotes falham até haver um novo.
+- Para trocar um som, envie o arquivo para aquele repositório com o mesmo nome, como diz o [README dos áudios](../resources/audio/README.pt-BR.md).
+- Antes da primeira release, confira se os [termos da música](../resources/audio/README.pt-BR.md#termos-da-música) continuam permitindo.
 
 ### Conferir no Windows
 

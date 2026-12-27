@@ -88,16 +88,13 @@ While there is no published release, a merge publishes nothing. The first one is
 
 Without a certificate, Windows shows the SmartScreen warning. That is expected.
 
-### Menu music in the first release
+### Menu music and recordings
 
-The first public release should ship with the menu music. Packages made by GitHub come without it, because the file is not in Git. So:
+The files are in the private repository [tenebrisona-audio](https://github.com/Tenebrisona/tenebrisona-audio), because the licenses allow the sounds inside the app, but not the files on their own. It must stay private. The workflow copies them to `resources/audio/`, and stops if one is missing: no release leaves with fewer sounds.
 
-1. Check that the terms on the [Terra Fantasy channel](https://www.youtube.com/@terrafantasy) still allow it. They are in [the README of the audio](../resources/audio/README.md#terms-of-the-music).
-2. Put `menu-theme.ogg` and the `native/` folder in `resources/audio/`, as in [its README](../resources/audio/README.md).
-3. Run `npm run dist:win` on that machine, and replace the Windows files of the draft with the ones in `dist/`.
-4. Redo `SHA256SUMS.txt`, and take from the notes of the release the two lines that say the packages come without music and recordings.
-
-**The automatic releases also come without the music and the recordings.** Until GitHub has a private place to take them from, an update made by it has fewer sounds than the first release.
+- It reads them with the `AUDIO_TOKEN` secret of this repository: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) of the organization, only for `tenebrisona-audio`, with **Contents: Read-only**. When it expires, the packages fail until there is a new one.
+- To change a sound, send the file to that repository with the same name, as in [the README of the audio](../resources/audio/README.md).
+- Before the first release, check that the [terms of the music](../resources/audio/README.md#terms-of-the-music) still allow it.
 
 ### Check on Windows
 

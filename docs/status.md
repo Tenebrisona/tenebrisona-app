@@ -31,7 +31,7 @@ Publish the first release, with the menu music. The composer allows it with cred
 ## For the project owner to decide
 
 - **Menu music:** it goes into the first release. The composer allows free use in non-commercial projects, with credit ([terms](../resources/audio/README.md#terms-of-the-music)). If the app ever makes money, ask him first.
-- **Installers from GitHub:** they come without the recordings and without the music, because the licenses do not allow the files in Git. Only `dist:win`, on the machine that has the files, includes them.
+- **Installers from GitHub:** they take the music and the recordings from a private repository, and need the `AUDIO_TOKEN` secret ([devops.md](devops.md#menu-music-and-recordings)).
 - **Digital signature:** the installer has none; it requires buying a certificate.
 - **Font of the wordmark:** Aon Cari Celtic brings no license in the file or in the repository. Confirm it before distributing.
 - "Check for updates" only answers once there is a published release.
