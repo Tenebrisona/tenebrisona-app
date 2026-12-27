@@ -3,6 +3,8 @@ import { needsAttribution, SOUND_SOURCES } from './sound-sources.js'
 /** Every page that the app opens in the browser. */
 export const EXTERNAL_LINKS = {
   menuMusic: 'https://open.spotify.com/intl-pt/track/0I0xut2kS1Z7dUJGpwc0x9',
+  // The composer asks for this link wherever the music is used
+  menuMusicChannel: 'https://www.youtube.com/@terrafantasy',
   gameIcons: 'https://game-icons.net/',
   gameIconsLicense: 'https://creativecommons.org/licenses/by/3.0/',
   ccBy4: 'https://creativecommons.org/licenses/by/4.0/',

@@ -53,6 +53,7 @@ export default function CreditsSettings() {
               <PiArrowSquareOutBold aria-hidden="true" />
               {t('credits.listen')}
             </button>
+            {link('menuMusicChannel', 'youtube.com/@terrafantasy')}
           </dd>
         </div>
         <div>
