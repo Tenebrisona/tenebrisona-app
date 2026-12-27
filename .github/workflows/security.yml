@@ -15,7 +15,7 @@ concurrency:
   group: security-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# No CodeQL or dependency review: both need GitHub Code Security on a private repository
+# No CodeQL or dependency review yet: both are free now that the repository is public (docs/adr/0004)
 jobs:
   audit:
     name: npm audit
