@@ -34,7 +34,7 @@ export async function fakeDiscord(answers: Record<string, Answer> = {}) {
   const rest = { get: request('get'), post: request('post'), put: request('put'), patch: request('patch'), delete: request('delete') }
   return {
     rest, calls, answers: all,
-    directory: createDirectory(rest), state: await openState(null), once: createOnce(), warn: () => {}, botId: 'bot',
+    directory: createDirectory(rest), state: await openState(null), once: createOnce(), warn: () => {}, botId: 'bot', communityGuildId: GUILD,
     sentTo: (name: string) => calls.filter(({ method, route }) => method === 'post' && route === `/channels/c-${name}/messages`).map(({ body }) => body),
     crossposts: () => calls.filter(({ route }) => route.endsWith('/crosspost')).map(({ route }) => route)
   }

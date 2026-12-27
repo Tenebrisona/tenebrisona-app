@@ -1,21 +1,12 @@
 /** Joins the parts of the bot, and takes each event of Discord to the one that handles it. */
 import { GatewayDispatchEvents, InteractionType } from 'discord-api-types/v10'
-import { afflictions } from './afflictions.mjs'
-import { announcements } from './announcements.mjs'
-import { community, greetThread, welcomeMember } from './community.mjs'
-import { curation } from './curation.mjs'
-import { diagnose } from './diagnose.mjs'
-import { chance, dice } from './dice.mjs'
-import { madness } from './madness.mjs'
+import { FEATURES, isForEveryone } from './commands.mjs'
+import { greetThread, welcomeMember } from './community.mjs'
+import { chance } from './dice.mjs'
 import { createResponder } from './messages.mjs'
-import { playtest } from './playtest.mjs'
 import { weighCandle } from './sealed-archive.mjs'
 import { say } from './theme.mjs'
-import { voices } from './voices.mjs'
 
-const FEATURES = [community, dice, madness, afflictions, voices, diagnose, announcements, playtest, curation]
-
-export const COMMANDS = FEATURES.flatMap(({ commands }) => commands)
 const merge = (part) => Object.assign({}, ...FEATURES.map((feature) => feature[part]))
 const onCommand = merge('onCommand')
 const onComponent = merge('onComponent')
@@ -40,14 +31,24 @@ const BROKEN = {
 }
 const RETIRED = { en: 'This seal no longer opens anything.', pt: 'Este selo não abre mais nada.' }
 
+const NOT_HERE = {
+  en: 'This tool only works in the Tenebrisona community server.',
+  pt: 'Esta ferramenta só funciona no servidor da comunidade do Tenebrisona.'
+}
+
 const CHANGES_SERVER = new Set([
   GatewayDispatchEvents.ChannelCreate, GatewayDispatchEvents.ChannelUpdate, GatewayDispatchEvents.ChannelDelete,
   GatewayDispatchEvents.GuildRoleCreate, GatewayDispatchEvents.GuildRoleUpdate, GatewayDispatchEvents.GuildRoleDelete
 ])
 
-/** `deps`: rest, directory, state, warn, and the bot's own id once it is known. */
+/**
+ * `deps`: rest, directory, state, warn, and the id of the community server. Without that id, or away from that server,
+ * the bot only answers the table commands: it never touches the roles, posts or channels of somebody else's server.
+ */
 export function createBot(deps) {
   const base = { fetch: globalThis.fetch, random: chance, now: Date.now, warn: console.warn, once: createOnce(), ...deps }
+
+  const isHome = (guildId) => Boolean(base.communityGuildId) && guildId === base.communityGuildId
 
   async function handleInteraction(interaction) {
     const respond = createResponder(base.rest, interaction)
@@ -62,6 +63,7 @@ export function createBot(deps) {
     }[type]
     try {
       if (!handler) await respond.whisper(say(locale, RETIRED))
+      else if (!isForEveryone(data.name ?? name) && !isHome(interaction.guild_id)) await respond.whisper(say(locale, NOT_HERE))
       else await handler({ ...base, interaction, args, options, locale, respond })
     } catch (error) {
       base.warn(`${data?.name ?? name} failed:`, error?.message ?? error)
@@ -72,9 +74,10 @@ export function createBot(deps) {
   return {
     setId: (id) => void (base.botId = id),
     async dispatch({ t, d }) {
+      if (t === GatewayDispatchEvents.InteractionCreate) return handleInteraction(d)
+      if (!isHome(d?.guild_id)) return
       if (CHANGES_SERVER.has(t)) return base.directory.forget(d.guild_id)
       switch (t) {
-        case GatewayDispatchEvents.InteractionCreate: return handleInteraction(d)
         case GatewayDispatchEvents.ThreadCreate: return greetThread(d, base)
         case GatewayDispatchEvents.GuildMemberAdd: return welcomeMember(d, base)
         case GatewayDispatchEvents.MessageReactionAdd: return weighCandle(d, base)

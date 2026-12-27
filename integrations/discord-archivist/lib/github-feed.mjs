@@ -113,6 +113,7 @@ export function buildPackPost(id, pack, forum, role) {
 export function createFeed({ rest, directory, guildId, state, fetch = globalThis.fetch, token, now = Date.now, warn = console.warn }) {
   const read = createGitHub({ fetch, state, token, now })
   let pausedUntil = 0
+  let isStopped = false
 
   async function post(name, data) {
     const channel = await directory.channel(guildId, name)
@@ -221,6 +222,7 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
     if (now() < pausedUntil) return
     const rounds = [...[APP_REPO, WEB_REPO].flatMap(sourcesOf).map((source) => [source.key, () => follow(source)]), ['packs', followPacks]]
     for (const [key, round] of rounds) {
+      if (isStopped) return
       try {
         await round()
       } catch (error) {
@@ -234,20 +236,23 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
   }
 
   let timer
-  let isStopped = false
+  let current
   return {
     poll,
     start(minutes = DEFAULT_POLL_MINUTES) {
       const wait = Math.max(MIN_POLL_MINUTES, minutes) * 60_000
       const next = async () => {
-        await poll()
+        current = poll()
+        await current
         if (!isStopped) timer = setTimeout(next, wait)
       }
       void next()
     },
-    stop() {
+    /** Waits for the card that is on its way, so that it is remembered. */
+    async stop() {
       isStopped = true
       clearTimeout(timer)
+      await current
     }
   }
 }

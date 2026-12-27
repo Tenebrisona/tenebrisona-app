@@ -49,6 +49,8 @@ export async function openState(path = DEFAULT_STATE_PATH, warn = console.warn) 
   }
 
   return {
+    /** Writes what is in memory, after whatever is still being written. */
+    flush: save,
     has: (kind, id) => (data.seen[kind] ?? []).includes(String(id)),
     add(kind, ...ids) {
       const known = new Set([...(data.seen[kind] ?? []), ...ids.map(String)])
