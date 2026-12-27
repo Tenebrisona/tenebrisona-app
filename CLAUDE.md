@@ -4,9 +4,12 @@ App desktop de sonoplastia para sessões de *Call of Cthulhu*: Electron, React 1
 
 ## Onde está o quê
 
-- `PRODUCT.md` e `DESIGN.md`: para quem é o app e o contrato visual. Leia antes de mexer em telas.
-- `docs/status.md`: o que funciona, o que está quebrado e a próxima tarefa. **Leia antes de começar.**
-- `docs/product/`: requisitos dos módulos 1.1 a 2.6 e regras do jogo.
+- `PRODUCT.pt-BR.md` e `DESIGN.pt-BR.md`: para quem é o app e o contrato visual. Leia antes de mexer em telas.
+- `docs/status.pt-BR.md`: o que funciona, o que está quebrado e a próxima tarefa. **Leia antes de começar.**
+- `docs/README.pt-BR.md`: índice de toda a documentação.
+- `docs/guide/`: tutoriais de uso, com imagens de `docs/assets/screens/`.
+- `docs/development.pt-BR.md`: ambiente, comandos e problemas comuns.
+- `docs/product/`: requisitos dos módulos 1.1 a 2.6, regras do jogo e decisões de comportamento (`app-decisions`).
 - `docs/adr/`: decisões de arquitetura e seus motivos.
 - `docs/archive/`: originais. Não edite e não use como referência atual.
 
@@ -32,6 +35,7 @@ npm run test                 Vitest, uma execução
 npm run e2e                  abre o app real por CDP (e2e/), com dados temporários, várias suítes ao mesmo tempo
 npm run e2e -- home voice    só essas suítes; --jobs=N, --serial, --fail-fast, --retries=N, --list
 node e2e/screens.mjs <pasta> captura todas as telas do app
+node e2e/docs-screens.mjs <idioma>  refaz as imagens dos tutoriais (pt-BR ou en-US)
 npm run build                tipos e bundle do renderer
 npm run transpile:electron   compila electron/ para dist-electron/
 npm run dist:win             instalador para Windows
@@ -56,6 +60,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 - Uma feature pode importar de `audio/`, `state/` e `shared/`. Entre features, evite; as exceções atuais são `useSessionLog`, a investigação aberta (`investigations/investigation.store.ts`) e `psychological`, que usa peças de `native-sounds`; `session` monta as telas das outras.
 - `shared/` não importa de nenhuma outra pasta de `src/`.
+- Todo documento tem duas versões: `X.md` em inglês e `X.pt-BR.md` em português, com o seletor de idioma no topo. Mude as duas no mesmo commit; `npm run test` confere os pares e os links. Ficam só em português `CLAUDE.md`, `.claude/` e `docs/archive/`.
 - Texto visível sai de `src/shared/i18n/` (`t`, `tn`), nos dois idiomas, e o componente chama `useLocale()`. Em constante ou store, guarde a chave, não o texto.
 - Em `electron/`, imports relativos terminam em `.js` (ESM com `nodenext`), e `__dirname` não existe. O preload é CommonJS (`.cts`).
 - Tipos usados pelos dois lados ficam em `src/shared/types/` e também importam com `.js`.
@@ -88,4 +93,4 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - Defina primeiro os contratos em `src/shared/types/`, a API do `AudioEngine` e os eventos da FSM. Depois, `src/audio/`, `src/state/` e `electron/services/` podem avançar em worktrees separados.
 - `claude --worktree <nome>` parte da `main` remota. Faça merge do que o worktree precisa antes de criá-lo e rode `npm ci` dentro dele.
 - Use `repo-explorer` para procurar e `qa-reviewer` antes de commitar áudio, estado ou IPC.
-- Ao terminar um bloco de trabalho, atualize `docs/status.md`.
+- Ao terminar um bloco de trabalho, atualize `docs/status.pt-BR.md` e `docs/status.md`.

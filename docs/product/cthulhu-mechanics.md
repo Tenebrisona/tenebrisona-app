@@ -1,122 +1,126 @@
-# Mecânicas de Call of Cthulhu
+# Call of Cthulhu mechanics
 
-> Fonte: [backlog original](../archive/Backlog%20do%20Projeto%20Tenebrisona.md). O que já funciona está em [status.md](../status.md).
+**English** · [Português (Brasil)](cthulhu-mechanics.pt-BR.md)
 
-## 2.1. Modulador de Voz do Guardião (Chamado) (Dentro da Investigação)
+> Source: [original backlog](../archive/Backlog%20do%20Projeto%20Tenebrisona.md) (in Portuguese). What already works is in [status.md](../status.md).
 
-*Incorpore as entidades do Mito com a sua própria voz em tempo real.*
+## 2.1. Keeper's Voice Modulator (Inside the Investigation)
 
-**Visão Geral** Uma ferramenta de interpretação para NPCs e monstros. Capta a voz do mestre pelo microfone, aplica processamento de áudio ao vivo e a devolve pelos alto-falantes da mesa completamente distorcida, garantindo imersão total ao interpretar criaturas inumanas.
+*Embody the entities of the Mythos with your own voice, in real time.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** A performance tool for NPCs and monsters. It takes the Keeper's voice from the microphone, processes it live and returns it, completely distorted, through the speakers of the table, for full immersion when playing inhuman creatures.
 
-* **Presets de Entidades do Mito:** Configurações pré-salvas. O preset "Profundo" (Deep One) simula uma voz borbulhante e submersa, enquanto "Nyarlathotep" faz sua voz ecoar estereofônicamente de todos os cantos da sala.
-* **Knobs de Personalidade:** Personalize o monstro na hora. Ajuste rapidamente 2 a 3 parâmetros (como "Profundidade do Eco" ou "Velocidade do Borbulho") sem sair do preset base, criando variações vocais para diferentes cultistas ou deuses.
+**Keeper's Tools (Features)**
 
-## 2.2. Controle de Sanidade (Sanity Distortion) (Dentro da Investigação)
+* **Mythos Entity Presets:** Saved settings. The "Deep One" preset gives a bubbling, underwater voice, while "Nyarlathotep" makes your voice echo in stereo from every corner of the room.
+* **Personality Knobs:** Customize the monster on the spot. Quickly adjust 2 or 3 parameters (such as "Echo depth" or "Bubble speed") without leaving the base preset, creating vocal variations for different cultists or gods.
 
-*A trilha sonora enlouquece junto com os investigadores.*
+## 2.2. Sanity Control (Sanity Distortion) (Inside the Investigation)
 
-**Visão Geral** Um sistema de degradação auditiva amarrado ao estado mental dos personagens. Conforme a sanidade da mesa desaba, a música que os jogadores estão ouvindo sofre distorções severas e progressivas, envolvendo o ambiente físico no mesmo pânico que os personagens sentem.
+*The soundtrack goes mad along with the investigators.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** A system of auditory decay tied to the mental state of the characters. As the Sanity of the table collapses, the music that the players hear suffers severe and progressive distortions, wrapping the physical room in the same panic the characters feel.
 
-* **Sanidade Ponderada:** O sistema calcula uma média da mesa, mas você pode ativar a degradação baseado na sanidade individual de quem está pior.
-* **Comportamento por Limiar:** \* Abaixo de 50%: A música desafina levemente e ganha um eco persistente.
-  * Abaixo de 20%: A música falha como um disco arranhado e pequenos sussurros aleatórios surgem no fundo.
-* **Isolamento Acústico (Ataque de Pânico):** Quando a sanidade cai abaixo de 10%, a música principal sofre um abafamento extremo (como estar debaixo d'água), enquanto os "sussurros" ficam agudos e limpos, soando como se estivessem dentro da cabeça do jogador.
-* **Recuperação Traumática:** Quando os investigadores recuperam sanidade, a música não volta ao normal imediatamente. Ela hesita e "tenta" se recuperar lentamente, refletindo a dificuldade de curar um trauma real.
+**Keeper's Tools (Features)**
 
-## 2.3. O Medidor de Tensão do Mito (Mythos Meter) (Dentro da Investigação)
+* **Weighted Sanity:** The system works out an average of the table, but you can base the decay on the individual Sanity of whoever is worst off.
+* **Behavior by Threshold:**
+  * Below 50: The music goes slightly out of tune and gains a persistent echo.
+  * Below 20: The music skips like a scratched record, and small random whispers rise in the background.
+* **Acoustic Isolation (Panic Attack):** When Sanity falls below 10, the main music is extremely muffled (like being underwater), while the "whispers" become sharp and clear, as if they were inside the player's head.
+* **Traumatic Recovery:** When the investigators regain Sanity, the music does not return to normal at once. It hesitates and "tries" to recover slowly, reflecting how hard it is to heal a real trauma.
 
-*O controle de batimentos cardíacos da sua narrativa.*
+## 2.3. The Mythos Tension Meter (Mythos Meter) (Inside the Investigation)
 
-**Visão Geral** Um controlador de 3 estágios desenhado para escalar o perigo de uma cena investigativa sem interromper a música ou causar cortes abruptos. A tensão sonora cresce organicamente de forma imperceptível até explodir em um encontro.
+*The heart rate control of your narrative.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** A 3-stage controller designed to escalate the danger of an investigative scene without interrupting the music or causing abrupt cuts. The tension of the sound grows organically and unnoticed until it explodes into an encounter.
 
-* **Escalada em 3 Níveis:** \* *Nível 1:* Ambiente investigativo normal.
-  * *Nível 2:* Adicionar um "drone" (zumbido) grave contínuo e perturbador.
-  * *Nível 3 (Encontro):* Insere batimentos cardíacos opressivos sobre uma ambiência escura, que toma o lugar do drone. As batidas industriais saíram em 24/12/2026, a pedido do Guardião.
-* **Transições Perfeitas:** O aplicativo ajuda você a escolher músicas em tons musicais compatíveis na *Liber Azathoth*, para que os Níveis entrem sem gerar uma cacofonia dissonante acidental.
-* **Gatilho de "Vácuo" (Drop to Silence):** Com um atalho, passe do caos do Nível 3 para o silêncio absoluto instantaneamente (deixando apenas um zumbido quase inaudível). Perfeito para o microssegundo antes do monstro atacar.
-* **Eco do Mito:** Ao diminuir a tensão (fugir do monstro), o áudio pesado do nível anterior some em 3 segundos. O recuo de 60 a 90 segundos foi abandonado em 23/12/2026: na mesa, parecia que o nível anterior nunca tinha acabado.
+**Keeper's Tools (Features)**
 
-## 2.4. Gatilhos de "Surtos de Loucura" (Madness) (Dentro do Controle de Sanidade)
+* **Escalation in 3 Levels:**
+  * *Level 1:* Normal investigative ambience.
+  * *Level 2:* Adds a continuous, disturbing low drone.
+  * *Level 3 (Encounter):* Brings an oppressive heartbeat over a dark ambience, which takes the place of the drone. The industrial beats left on December 24, 2026, at the Keeper's request.
+* **Seamless Transitions:** The app helps you choose music in compatible keys in *Liber Azathoth*, so that the Levels come in without an accidental dissonant cacophony.
+* **"Vacuum" Trigger (Drop to Silence):** With a shortcut, go from the chaos of Level 3 to absolute silence instantly (leaving only an almost inaudible hum). Perfect for the microsecond before the monster attacks.
+* **Echo of the Mythos:** When the tension goes down (fleeing from the monster), the heavy audio of the previous level fades in 3 seconds. The retreat of 60 to 90 seconds was abandoned on December 23, 2026: at the table, it felt as if the previous level had never ended.
 
-*O som da mente compreendendo o horror cósmico.*
+## 2.4. "Bouts of Madness" Triggers (Inside Sanity Control)
 
-**Visão Geral** Macros extremas de áudio pré-programadas para refletir as regras exatas de falha de sanidade do sistema. Mais do que simples "botões de susto", este módulo automatiza o temido Teste de Inteligência (INT), decidindo o destino auditivo do personagem de forma procedural e sobrepondo a atmosfera normal instantaneamente.
+*The sound of a mind grasping cosmic horror.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** Extreme audio macros, programmed in advance to reflect the exact rules of Sanity failure in the system. More than simple "scare buttons", this module automates the dreaded Intelligence (INT) roll, deciding the auditory fate of the character procedurally and overriding the normal atmosphere at once.
 
-* **O Gatilho de Inteligência (Auto-Surto):** Quando um investigador perde 5 ou mais pontos de Sanidade de uma vez, ele rola INT. Se ele *passar* no teste (compreendendo o horror), você simplesmente clica no botão "Acesso de Loucura". O próprio sistema sorteia o tipo de trauma (baseado na tabela de 1d10 do Livro do Guardião) e dispara a sonoplastia exata na mesma hora, poupando você de rolar dados e procurar sons no meio do clímax.
-* **Surtos Específicos do Sistema:** Cada resultado sorteado tem sua própria assinatura sonora caótica.
-  * *Paranoia:* Corta a música para um silêncio mortal, seguido de sons de passos rápidos circulando a mesa.
-  * *Cegueira/Surdez Psicossomática:* Abafa todo o áudio da aplicação severamente, deixando apenas um zumbido agudo ensurdecedor.
-  * *Violência/Fuga:* Dispara batimentos cardíacos a 180bpm com distorção pesada sobre a música.
-* **Loucura Temporária vs. Indefinida:** O aplicativo diferencia o nível de trauma. Um Acesso Temporário é uma explosão sonora curta (refletindo as rodadas de perda de controle). Porém, se o painel detectar que o jogador atingiu *Loucura Indefinida* (perdeu 20% da sanidade em um dia), o sistema vincula uma "Cicatriz Sonora" ao personagem: um sussurro ininteligível em volume 1% que tocará eternamente por baixo da trilha sonora até que a campanha acabe ou ele seja internado em um asilo.
-* **Alucinações Focadas (Para Fones/Online):** Caso a mesa utilize fones (ou integração via link web futuramente), o Guardião pode rotear a sonoplastia do Acesso de Loucura apenas para a máquina do jogador afetado. Só ele ouvirá os passos invisíveis e as vozes, criando o mais puro pavor psicológico enquanto o resto da mesa ouve a música normal.
+**Keeper's Tools (Features)**
 
-## 2.5. Efeito de Suspense para "Forçar a Rolagem" (Push the Roll) (Dentro da Investigação)
+* **The Intelligence Trigger (Auto-Bout):** When an investigator loses 5 or more points of Sanity at once, they roll INT. If they *pass* the roll (grasping the horror), you simply click the bout button. The system itself draws the type of trauma (from the 1D10 table of the Keeper Rulebook) and fires the exact sound at the same moment, saving you from rolling dice and looking for sounds at the climax.
+* **Bouts Specific to the System:** Each result has its own chaotic sound signature.
+  * *Paranoia:* Cuts the music to deadly silence, followed by quick footsteps circling the table.
+  * *Psychosomatic Blindness/Deafness:* Severely muffles all the audio of the app, leaving only a deafening high-pitched ringing.
+  * *Violence/Flight:* Fires a heartbeat at 180 BPM with heavy distortion over the music.
+* **Temporary vs. Indefinite Insanity:** The app tells the two levels of trauma apart. A Temporary bout is a short burst of sound. But if the panel detects that the player reached *Indefinite Insanity* (lost 20% of their Sanity in a day), the system ties a "Sonic Scar" to the character: an unintelligible whisper at 1% volume that plays forever under the soundtrack until the campaign ends or they are committed to an asylum.
+* **Focused Hallucinations (For Headphones/Online):** If the table uses headphones, the Keeper can route the sound of the bout only to the affected player. Only they hear the invisible footsteps and the voices, which creates the purest psychological dread while the rest of the table hears the normal music.
 
-*O som da aposta mais perigosa do jogo.*
+## 2.5. Suspense Effect for "Push the Roll" (Inside the Investigation)
 
-**Visão Geral** A mecânica de áudio baseada no conceito clássico do sistema (Forçar a Rolagem). Transforma o momento de rolar os dados novamente, correndo risco de morte, em uma escalada de tensão palpável para todos na sala.
+*The sound of the most dangerous bet in the game.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** An audio mechanic based on a classic concept of the system (the pushed roll). It turns the moment of rolling the dice again, at the risk of death, into an escalation of tension that everyone in the room can feel.
 
-* **Interação Contínua (Segure para a Tensão):** Pressione e segure o botão enquanto o jogador balança os dados nas mãos. A música abaixa e um batimento cardíaco com respiração ofegante começa a subir de volume e velocidade continuamente.
-* **A Resolução da Rolagem:** Ao soltar o botão para cima (Sucesso), os batimentos dissipam em um acorde de alívio suave. Soltar para baixo (Falha) silencia a sala e dispara um *jumpscare* violento ou um sino fúnebre.
+**Keeper's Tools (Features)**
 
-## 2.6. Maestro de Perseguição (Chase Mode) (Dentro da Investigação)
+* **Continuous Interaction (Hold for Tension):** Press and hold the button while the player shakes the dice in their hands. The music goes down, and a heartbeat with panting breath starts to rise in volume and speed continuously.
+* **The Resolution of the Roll:** Releasing the button upwards (Success) dissolves the heartbeat into a gentle chord of relief. Releasing it downwards (Failure) silences the room and fires a violent *jumpscare* or a funeral bell.
 
-*O som de quem corre com algo atrás.*
+## 2.6. Chase Conductor (Chase Mode) (Inside the Investigation)
 
-**Visão Geral** As perseguições do capítulo 7 do Livro do Guardião viram uma trilha que reage à distância. O Guardião só diz o que aconteceu na mesa; o app acelera, aproxima e encerra.
+*The sound of running with something behind you.*
 
-**Ferramentas do Guardião (Funcionalidades)**
+**Overview** The chases of chapter 7 of the Keeper Rulebook become a score that reacts to distance. The Keeper only says what happened at the table; the app speeds up, closes in and ends.
 
-* **Distância na rota (1 a 5):** de 5 (Distante) a 1 (Na nuca). Quanto menor, mais rápido o pulso (de 108 a 172 BPM), mais aberto o som do perseguidor e mais perto ele gira em volta da mesa.
-* **Papéis:** na Fuga, os investigadores correm; na Caçada, perseguem. Um tropeço sempre prejudica os investigadores: encurta a distância na Fuga e aumenta na Caçada, se a opção "Tropeço e barreira também mudam a distância" estiver ligada.
-* **Terrenos:** A pé, Veículo 1920, Subterrâneo e Cósmico, cada um com o seu pulso, o seu perseguidor e os seus golpes.
-* **Barreiras e perigos:** "Tropeço / Perigo" baixa o ambiente por 220 ms e bate; "Superou Barreira" dá um impulso sem cortar a música.
-* **Música:** manter a da cena, tocar uma playlist ou uma faixa, escolhida no Preparo e guardada na investigação.
-* **Desfechos:** "Escaparam" devolve em 3 s a música e o nível do Mito de antes. "Capturados" corta em 40 ms, golpeia e leva ao nível 3. Cancelar e "Parar tudo" encerram em 0,4 s, sem golpe.
+**Keeper's Tools (Features)**
 
-## Regras de referência (7ª edição)
+* **Distance on the route (1 to 5):** from 5 (Far) to 1 (At the heels). The smaller it is, the faster the pulse (from 108 to 172 BPM), the more open the sound of the pursuer and the closer it circles the table.
+* **Roles:** in an Escape, the investigators run; in a Hunt, they pursue. A stumble always harms the investigators: it shortens the distance in an Escape and lengthens it in a Hunt, if the option "Stumbles and barriers also change the distance" is on.
+* **Terrains:** On foot, 1920s vehicle, Underground and Cosmic, each with its own pulse, its own pursuer and its own strikes.
+* **Barriers and hazards:** "Stumble / Hazard" drops the ambience for 220 ms and hits; "Barrier cleared" gives a push without cutting the music.
+* **Music:** keep that of the scene, play a playlist or a track, chosen in Prep and saved in the investigation.
+* **Outcomes:** "Escaped" gives back in 3 s the music and the Mythos level from before. "Caught" cuts in 40 ms, strikes and goes to level 3. Canceling and "Stop everything" end it in 0.4 s, without a strike.
 
-Resumo conferido no Livro do Guardião, p. 155 a 157. Vale mais que o texto acima quando os dois divergirem.
+## Reference rules (7th edition)
 
-- **Sanidade é em pontos, não em porcentagem.** O máximo é 99 menos a perícia Mythos de Cthulhu. Os limiares de 50, 20 e 10 do app são uma escolha de design, não uma regra do livro.
-- **Insanidade temporária:** perda de 5 ou mais pontos de uma única fonte leva a um teste de INT. Se o teste **passar**, o investigador fica insano por 1D10 horas. Se falhar, a memória é reprimida.
-- **Insanidade indefinida:** perda de um quinto ou mais da Sanidade **atual** em um "dia" de jogo, definido pelo Guardião.
-- **Insanidade permanente:** Sanidade 0. O investigador deixa de ser personagem jogador.
-- **Insanidade latente:** depois do acesso e até a recuperação, qualquer nova perda traz outro acesso, sem teste de INT.
-- **Acesso de loucura:** é a primeira fase dos dois casos e dura 1D10 rodadas em tempo real. Durante o acesso, o investigador não perde mais Sanidade.
+A summary checked against the Keeper Rulebook, p. 155 to 157 of the Portuguese edition. It prevails over the text above when the two disagree.
 
-Decisões do app, onde o livro não define:
+- **Sanity is in points, not in percentage.** The maximum is 99 minus the Cthulhu Mythos skill. The app's thresholds of 50, 20 and 10 are a design choice, not a rule of the book.
+- **Temporary insanity:** a loss of 5 or more points from a single source calls for an INT roll. If the roll **succeeds**, the investigator is insane for 1D10 hours. If it fails, the memory is repressed.
+- **Indefinite insanity:** a loss of a fifth or more of **current** Sanity in one game "day", as defined by the Keeper.
+- **Permanent insanity:** Sanity 0. The investigator stops being a player character.
+- **Underlying insanity:** after the bout and until recovery, any new loss brings another bout, with no INT roll.
+- **Bout of madness:** it is the first phase of both cases and lasts 1D10 rounds in real time. During the bout, the investigator loses no more Sanity.
 
-- O quinto é comparado sem arredondar, com a Sanidade do início do dia: com 44, é preciso perder 9.
-- Se uma perda atinge o quinto do dia, a insanidade é indefinida direto, sem pedir INT.
-- "Abaixo de 50" exclui o 50: 50 ainda é normal. O mesmo vale para 20 e 10.
-- Mortos e permanentemente insanos não entram no valor do grupo.
-- Uma correção de valor pelo Guardião não causa surto e recomeça a contagem do dia.
-- O som de um surto dura até o Guardião encerrá-lo, e não 1D10 rodadas: abre com um golpe, deforma a trilha e repete golpes curtos, com espera sorteada entre os dois limites do surto. Com vários surtos, o mais novo decide a trilha, e a mesa nunca ouve mais de dois golpes ao mesmo tempo.
-- Entrar na sessão no meio de um surto, ou desmarcar "Morto", devolve a deformação e os golpes seguintes, sem o golpe de abertura.
-- "Parar tudo" cala os surtos e a tensão daquele momento até haver um novo, também quando é o passo de uma cena. Sair da sessão e voltar os traz de volta.
-- O Vácuo segura os golpes; a pausa da sessão não muda o som.
-- Um abalo é a perda de 1 a 4 pontos. Um trauma é a de 5 ou mais de uma vez, a que completa um quinto do dia ou a que leva à insanidade permanente. Depois que o quinto já foi atingido, uma perda pequena no mesmo dia volta a ser um abalo.
+Decisions of the app, where the book does not say:
 
-| 1D10 | Acesso em tempo real (Tabela VII) |
+- The fifth is compared without rounding, with the Sanity at the start of the day: with 44, it takes a loss of 9.
+- If a loss reaches the fifth of the day, the insanity is indefinite straight away, without asking for INT.
+- "Below 50" excludes 50: 50 is still normal. The same goes for 20 and 10.
+- The dead and the permanently insane do not count in the value of the group.
+- A correction of the value by the Keeper causes no bout and restarts the count of the day.
+- The sound of a bout lasts until the Keeper ends it, and not for 1D10 rounds: it opens with a strike, deforms the music and repeats short strikes, with a wait drawn between the two limits of the bout. With several bouts, the newest one decides the music, and the table never hears more than two strikes at the same time.
+- Entering the session in the middle of a bout, or clearing "Dead", brings back the deformation and the following strikes, without the opening one.
+- "Stop everything" silences the bouts and the tension of that moment until there is a new one, also when it is a step of a scene. Leaving the session and coming back restores them.
+- The Vacuum holds the strikes; pausing the session does not change the sound.
+- A shock is the loss of 1 to 4 points. A trauma is the loss of 5 or more at once, the one that completes a fifth of the day or the one that leads to permanent insanity. Once the fifth has been reached, a small loss on the same day is a shock again.
+
+| 1D10 | Bout in real time (Table VII) |
 |---|---|
-| 1 | Amnésia |
-| 2 | Deficiência psicossomática (cegueira, surdez ou perda de membro) |
-| 3 | Violência |
+| 1 | Amnesia |
+| 2 | Psychosomatic disability (blindness, deafness or loss of a limb) |
+| 3 | Violence |
 | 4 | Paranoia |
-| 5 | Pessoa significativa |
-| 6 | Desmaio |
-| 7 | Fuga em pânico |
-| 8 | Histeria |
-| 9 | Fobia |
+| 5 | Significant person |
+| 6 | Faint |
+| 7 | Flee in panic |
+| 8 | Physical hysterics or emotional outburst |
+| 9 | Phobia |
 | 10 | Mania |

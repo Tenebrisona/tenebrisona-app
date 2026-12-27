@@ -1,28 +1,30 @@
-# 0001. Um único AudioEngine com quatro barramentos
+# 0001. One AudioEngine with four buses
 
-**Status:** aceito e implementado
+**English** · [Português (Brasil)](0001-audio-engine-singleton.pt-BR.md)
 
-## Contexto
+**Status:** accepted and implemented
 
-Ducking, sanidade, Mythos Meter e voz agem sobre os mesmos sons. Com contextos de áudio separados, eles não conseguem se coordenar.
+## Context
 
-## Decisão
+Ducking, Sanity, the Mythos Meter and the voice act on the same sounds. With separate audio contexts, they cannot coordinate.
 
-- `src/audio/AudioEngine.ts` é o único lugar que cria um `AudioContext`. Se o Tone.js for usado, ele recebe esse contexto por `Tone.setContext`.
-- O áudio local passa por `ambientBus`, `sfxBus`, `voiceBus` ou `madnessBus`, e daí para `masterOutput`.
-- Cada efeito controla um `GainNode` próprio, em série no barramento. Nenhum efeito escreve no ganho de outro.
-- As duas saídas (mesa e fone do Guardião) nascem do mesmo contexto. A mesa é o destino dele, movido por `ctx.setSinkId`. O fone é um segundo ramo, a partir do fim de cada barramento, com volume e limitador próprios, até um `<audio>` com o seu `setSinkId`. Um segundo `AudioContext` teria outro relógio, e os dois se afastariam com o tempo.
-- O microfone ao vivo entra por `liveVoiceInput`, fora do `voiceBus`, e só chega ao fone se o Guardião pedir: ouvir a própria voz atrasada atrapalha falar. As falas gravadas continuam no `voiceBus`.
+## Decision
 
-## Consequências
+- `src/audio/AudioEngine.ts` is the only place that creates an `AudioContext`. If Tone.js is ever used, it receives this context through `Tone.setContext`.
+- Local audio goes through `ambientBus`, `sfxBus`, `voiceBus` or `madnessBus`, and from there to `masterOutput`.
+- Each effect controls a `GainNode` of its own, in series on the bus. No effect writes to the gain of another.
+- Both outputs (the table and the Keeper's headphones) are born from the same context. The table is its destination, moved with `ctx.setSinkId`. The headphones are a second branch, taken from the end of each bus, with their own volume and limiter, up to an `<audio>` with its own `setSinkId`. A second `AudioContext` would have another clock, and the two would drift apart over time.
+- The live microphone enters through `liveVoiceInput`, outside `voiceBus`, and only reaches the headphones if the Keeper asks: hearing your own voice late makes it hard to speak. Recorded voice lines stay on `voiceBus`.
 
-- Um efeito entra no barramento com `AudioEngine.insertEffect`, que troca a rota direta até o `masterOutput` pela rota em série.
-- Música e ambiente tocam por elemento de mídia, com leitura parcial do arquivo: uma faixa de uma hora decodificada ocuparia mais de 1 GB. Efeitos e falas são decodificados em memória, para disparar sem atraso.
-- Um loop com corte é a exceção: se o arquivo tem até 10 minutos, ele é decodificado e só o trecho fica em memória, para recomeçar na amostra exata. Os outros loops usam dois elementos de mídia que se alternam: o próximo começa antes, espera em um AudioWorklet (`loop-splicer.worklet.ts`) e entra na amostra exata. Com introdução marcada (`intro_end_ms`), a primeira passagem toca desde o começo do corte e as seguintes voltam ao fim da introdução, nos dois caminhos. Os elementos são reaproveitados, porque o Chromium não libera o nó de áudio deles.
-- Em MP3 e AAC puro (`.aac`) não há índice de tempo: o elemento de mídia adivinha a posição pela taxa de bits e erra de milissegundos a minutos. A prévia do editor e, nos arquivos com corte, a sessão leem esses arquivos por conta própria (`src/audio/peaks/`), na amostra exata.
-- A música do menu (`MenuMusic.ts`) liga-se direto ao `masterOutput`, fora dos barramentos: nenhum efeito da sessão a muda, e ela nunca toca com uma investigação aberta.
-- O volume percebido (LUFS, BS.1770) é medido pelo mesmo leitor da onda, em um worker, sem segurar a página. O resultado só vira volume: o arquivo não muda. Acima de 10 minutos, medem-se 20 trechos de 15 s.
-- Sem um fone em outro aparelho, o ramo do fone não existe e não custa nada. Se um aparelho some, a mesa volta para o padrão do sistema e o fone fica mudo; a escolha não muda, e volta a valer quando ele reaparece.
-- O volume geral é só da mesa. A música do menu, ligada direto ao `masterOutput`, não vai ao fone.
-- A onda de um MP3 é medida em trechos de 15 s, decodificados em paralelo por um `OfflineAudioContext`. Ele só decodifica; nenhum som sai por ele.
-- Os arquivos chegam ao renderer por `tenebris-asset://asset/<id>`. O processo principal só serve arquivos cadastrados no banco, e o caminho nunca faz parte do endereço.
+## Consequences
+
+- An effect enters the bus with `AudioEngine.insertEffect`, which replaces the direct route to `masterOutput` with the route in series.
+- Music and ambience play from a media element, which reads the file in parts: a decoded one-hour track would take more than 1 GB. Effects and voice lines are decoded in memory, to fire without delay.
+- A loop with a cut is the exception: if the file is up to 10 minutes long, it is decoded and only the excerpt stays in memory, to restart on the exact sample. The other loops use two media elements that take turns: the next one starts early, waits in an AudioWorklet (`loop-splicer.worklet.ts`) and enters on the exact sample. With an introduction marked (`intro_end_ms`), the first pass plays from the start of the cut and the next ones return to the end of the introduction, on both paths. The elements are reused, because Chromium does not release their audio nodes.
+- MP3 and raw AAC (`.aac`) have no time index: the media element guesses the position from the bit rate and misses by milliseconds or even minutes. The editor preview and, for files with a cut, the session read these files on their own (`src/audio/peaks/`), on the exact sample.
+- The menu music (`MenuMusic.ts`) connects straight to `masterOutput`, outside the buses: no session effect changes it, and it never plays with an investigation open.
+- Perceived loudness (LUFS, BS.1770) is measured by the same reader as the waveform, in a worker, without holding the page. The result only becomes a volume: the file does not change. Above 10 minutes, 20 excerpts of 15 s are measured.
+- Without headphones on another device, the headphones branch does not exist and costs nothing. If a device disappears, the table goes back to the system default and the headphones go silent; the choice does not change, and applies again when the device returns.
+- The main volume is only for the table. The menu music, connected straight to `masterOutput`, does not go to the headphones.
+- The waveform of an MP3 is measured in excerpts of 15 s, decoded in parallel by an `OfflineAudioContext`. It only decodes; no sound comes out of it.
+- Files reach the renderer through `tenebris-asset://asset/<id>`. The main process only serves files registered in the database, and the path is never part of the address.

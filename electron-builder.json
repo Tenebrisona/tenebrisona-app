@@ -5,11 +5,11 @@
         "dist-react",
         "dist-electron",
         "CHANGELOG.md",
-        "CHANGELOG.en.md"
+        "CHANGELOG.pt-BR.md"
     ],
     "extraResources": [
         { "from": "resources/audio", "to": "audio", "filter": ["menu-theme.*", "native/**/*.ogg"] },
-        { "from": "integrations/foundry-tenebrisona", "to": "foundry-tenebrisona", "filter": ["module.json", "README.md", "scripts/*.mjs", "!scripts/*.test.*", "lang/*.json"] }
+        { "from": "integrations/foundry-tenebrisona", "to": "foundry-tenebrisona", "filter": ["module.json", "README.md", "README.pt-BR.md", "scripts/*.mjs", "!scripts/*.test.*", "lang/*.json"] }
     ],
     "mac": {
         "target": "dmg",

@@ -114,7 +114,7 @@ lint('yamllint', ['-d', '{extends: relaxed, rules: {new-lines: disable}}', ...ya
 
 skipped.push(
   'build das imagens e execução dos contêineres: fora do escopo deste script',
-  'E2E em Linux: rode o perfil e2e do compose; as falhas conhecidas estão em docs/devops.md',
+  'E2E em Linux: rode o perfil e2e do compose; as falhas conhecidas estão em docs/devops.pt-BR.md',
   'devcontainer.json contra o esquema: só a sintaxe JSON'
 )
 

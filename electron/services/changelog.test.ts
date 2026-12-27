@@ -13,7 +13,7 @@ it('reads versions, groups and items that go on in the next line', () => {
 })
 
 it('has the version of the app in both languages, with the same shape', () => {
-  const [pt, en] = ['CHANGELOG.md', 'CHANGELOG.en.md'].map((name) => parseChangelog(readFileSync(name, 'utf8')))
+  const [pt, en] = ['CHANGELOG.pt-BR.md', 'CHANGELOG.md'].map((name) => parseChangelog(readFileSync(name, 'utf8')))
   const shape = (sections: typeof pt) => sections.map(({ version, date, groups }) => [version, date, groups.map(({ items }) => items.length)])
   expect(pt[0].version).toBe(packageJson.version)
   expect(shape(en)).toEqual(shape(pt))

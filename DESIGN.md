@@ -1,6 +1,6 @@
 ---
 name: Tenebrisona
-description: Sonoplastia de terror cósmico para o Guardião, com a clareza de um instrumento
+description: Cosmic horror sound for the Keeper, with the clarity of an instrument
 colors:
   ink: "#0a1416"
   surface-sunken: "#100d0b"
@@ -101,213 +101,214 @@ components:
 
 # Design System: Tenebrisona
 
-Fonte da verdade: `src/shared/assets/styles/tokens.css` (tokens) e `components.css` (componentes). Este arquivo diz o que significam. Uma cor nova entra primeiro lá.
+**English** · [Português (Brasil)](DESIGN.pt-BR.md)
+
+Source of truth: `src/shared/assets/styles/tokens.css` (tokens) and `components.css` (components). This file says what they mean. A new color goes there first.
 
 ## Overview
 
-**Creative North Star: "O grimório sobre a mesa, à luz de lampião"**
+**Creative North Star: "The grimoire on the table, by lamplight"**
 
-O fundo é petróleo quase preto, com névoa e luz âmbar. Os módulos são couro escuro sobre esse fundo, com bronze nas bordas e osso nas letras. Os títulos têm a irregularidade de um impresso antigo; os controles são sóbrios e exatos, porque o Guardião os usa no escuro, com pressa.
+The background is an almost black petrol, with mist and amber light. The modules are dark leather over it, with bronze on the edges and bone in the letters. Titles have the irregularity of old print; controls are sober and exact, because the Keeper uses them in the dark, in a hurry.
 
-A atmosfera mora no fundo e nos títulos. Dentro de um painel de trabalho não há brilho, textura nem ornamento: o que chama atenção ali é o estado do jogo.
+The atmosphere lives in the background and in the titles. Inside a working panel there is no glow, texture or ornament: what draws attention there is the state of the game.
 
-**Características:** escuro por necessidade da mesa · uma cor de acento · tons de couro no lugar de sombras · estado sempre com texto ou forma além da cor.
+**Characteristics:** dark because the table needs it · one accent color · tones of leather instead of shadows · state always with text or shape besides color.
 
 ## Colors
 
-Couro, bronze e osso; o vermelho é raro e quer dizer algo.
+Leather, bronze and bone; red is rare and means something.
 
 ### Primary
-- **Bronze** (`--color-brass`): ação principal, seleção, foco de atenção. Um botão primário por tela ou modal.
-- **Lampião** (`--color-lamp`): o que está acontecendo agora (tocando, rodando) e o anel de foco. `--ring-track` é o lampião apagado, no trecho que falta do anel de andamento.
+- **Brass** (`--color-brass`): main action, selection, focus of attention. One primary button per screen or modal.
+- **Lamp** (`--color-lamp`): what is happening now (playing, running) and the focus ring. `--ring-track` is the unlit lamp, in the part of the progress ring that is still to come.
 
 ### Neutral
-- **Superfícies**: `--surface-sunken` (campos, trilhas), `--color-leather` (modais, recados), `--surface` (painel), `--surface-raised` (botões, fichas), `--surface-selected` (escolhido).
-- **Texto**: `--color-bone-bright` (títulos e valores), `--color-bone` (corpo), `--color-bone-dim` (apoio; não usar sobre `--danger-surface` nem `--live`).
-- **Camadas sem conteúdo**: `--backdrop` (atrás de tudo), `--veil` (sob um modal), `--tint` (realce ao passar o cursor).
-- **Acabamento**: `--frame-line` (moldura de módulo e aba), `--rule-brass` e `--rule-brass-center` (filete que some na ponta), `--brass-face` (botão primário), `--tag-face` (fundo de badge) e `--plaque-face` (placa de couro).
-- **Linhas**: `--line-soft` e `--line` separam conteúdo; `--line-control` desenha botões e campos (3:1).
+- **Surfaces**: `--surface-sunken` (fields, tracks), `--color-leather` (modals, messages), `--surface` (panel), `--surface-raised` (buttons, cards), `--surface-selected` (chosen).
+- **Text**: `--color-bone-bright` (titles and values), `--color-bone` (body), `--color-bone-dim` (support; do not use over `--danger-surface` or `--live`).
+- **Layers without content**: `--backdrop` (behind everything), `--veil` (under a modal), `--tint` (highlight on hover).
+- **Finish**: `--frame-line` (frame of a module and of a tab), `--rule-brass` and `--rule-brass-center` (a rule that fades at the end), `--brass-face` (primary button), `--tag-face` (badge background) and `--plaque-face` (leather plaque).
+- **Lines**: `--line-soft` and `--line` separate content; `--line-control` draws buttons and fields (3:1).
 
-### Estados do jogo
+### States of the game
 
-| Estado | Como aparece |
+| State | How it appears |
 |---|---|
-| Sanidade do grupo 50 ou mais | `--sanity-normal`, "som limpo" |
-| Abaixo de 50 | `--sanity-stressed`, "som abalado" |
-| Abaixo de 20 | `--sanity-broken`, "som quebrado" |
-| Abaixo de 10 | `--sanity-abyss`, "no abismo", com borda própria |
-| Mythos I / II / III | seleção neutra / `--mythos-2` / `--mythos-3`, sempre com o numeral |
-| Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
-| Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
-| Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
-| Modo Diálogo | contorno `--color-lamp` de espessura dobrada no botão dele, e "Diálogo: reduzida" na linha da música, no Submix |
-| Canal do Submix mexido | um selo no canto do botão "Submix": seta para baixo com um volume abaixo de 100%, alto-falante cortado com um canal silenciado |
-| Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |
-| Erro e destruição | `--danger-*` |
-| Concluído | `--success` |
+| Group Sanity 50 or more | `--sanity-normal`, "clean sound" |
+| Below 50 | `--sanity-stressed`, "shaken sound" |
+| Below 20 | `--sanity-broken`, "broken sound" |
+| Below 10 | `--sanity-abyss`, "in the abyss", with its own border |
+| Mythos I / II / III | neutral selection / `--mythos-2` / `--mythos-3`, always with the numeral |
+| Vacuum | `--vacuum` background, bone border, text "Vacuum on"; visible anywhere in Live |
+| Pushed roll under way | `--color-lamp` outline; in Prep, a die and "Rolling" in the place of the Vacuum signal (the two never coincide) |
+| Open microphone | full `--live` background, icon and "Microphone open"; no other element uses this red |
+| Dialogue Mode | `--color-lamp` outline of double thickness on its button, and "Dialogue: reduced" on the music row, in the Submix |
+| Submix channel changed | a seal in the corner of the "Submix" button: down arrow with a volume below 100%, crossed speaker with a muted channel |
+| Sonic scar | text and icon of its own beside the group Sanity |
+| Error and destruction | `--danger-*` |
+| Done | `--success` |
 
-A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sanidade.
+The color comes from the state worked out in `src/state/`; the screen never compares points of Sanity.
 
 ### Named Rules
-**A regra do sinal.** Cor nunca é o único aviso: todo estado tem palavra, ícone ou forma.
+**The rule of the signal.** Color is never the only warning: every state has a word, an icon or a shape.
 
 ## Typography
 
-**Letreiro:** Aon Cari Celtic, só no `TENEBRISONA` da tela inicial.
-**Títulos:** IM Fell English, peso normal.
-**Interface:** Source Sans 3, para todo o resto.
+**Wordmark:** Aon Cari Celtic, only in the `TENEBRISONA` of the home screen.
+**Titles:** IM Fell English, normal weight.
+**Interface:** Source Sans 3, for everything else.
 
 ### Hierarchy
-- **Headline** (`--text-3xl`): nome da tela. Na sessão, `--text-2xl`, para sobrar altura.
-- **Title** (`--text-xl`): seções, fichas, modais.
-- **Ênfase** (`--text-l`): nomes em botões grandes do Ao Vivo.
-- **Body** (`--text-m`): textos e controles; até 70ch em parágrafos.
-- **Label** (`--text-s`): apoio e badges. Nada menor que isso.
+- **Headline** (`--text-3xl`): name of the screen. In the session, `--text-2xl`, to save height.
+- **Title** (`--text-xl`): sections, cards, modals.
+- **Emphasis** (`--text-l`): names on the large buttons of Live.
+- **Body** (`--text-m`): texts and controls; up to 70ch in paragraphs.
+- **Label** (`--text-s`): support and badges. Nothing smaller than this.
 
 ### Named Rules
-**A regra do número.** Sanidade, BPM, horário, volume, contagem e duração usam `.numeric`: algarismos alinhados, que não dançam ao mudar. IM Fell não escreve números de jogo.
-**Sem texto acima do título.** O título se sustenta sozinho; não há sobretítulo pequeno.
+**The rule of the number.** Sanity, BPM, time, volume, count and duration use `.numeric`: aligned digits, which do not dance when they change. IM Fell does not write game numbers.
+**No text above the title.** The title stands on its own; there is no small overline.
 
 ## Layout
 
-- Espaços `--space-1` a `--space-6`: apertado dentro do grupo, folgado entre grupos.
-- O módulo ocupa a janela, menos o console de baixo. Nada passa da largura; só listas rolam.
-- **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três estações, "Mesa e Sanidade", "Palco sonoro" e a da tensão, cada uma com moldura inteira (`.station`). As duas primeiras têm um título enxuto; a terceira tem no lugar dele as abas "Tensão" e "Perseguição", sem rolagem da página, de 800×600 para cima. Um conjunto sem nada para hoje (cenas, playlists, loops, voz) não ocupa lugar. Nada muda de lugar quando o estado muda. As saídas da investigação só existem no Preparo, longe dos botões de modo: um clique perdido não encerra a sessão.
-- Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
-- Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel. O tamanho das estações não depende do estado do jogo.
-- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba. Em janela pequena, só no Dossiê.
+- Spaces from `--space-1` to `--space-6`: tight inside a group, loose between groups.
+- The module fills the window, minus the console below. Nothing goes past the width; only lists scroll.
+- **Prep:** tabs, one subject at a time. From `78rem` on, the header has one row and the signals sit at the end of the row of tabs; below that, on the second row of the header. **Live:** three stations, "Table and Sanity", "Sound stage" and the tension one, each with a full frame (`.station`). The first two have a compact title; the third has in its place the tabs "Tension" and "Chase", with no page scrolling, from 800×600 up. A set with nothing for today (scenes, playlists, loops, voice) takes no space. Nothing changes place when the state changes. The exits of the investigation only exist in Prep, away from the mode buttons: a stray click does not end the session.
+- Targets: 40 px at least; 44 px or more in Live; the trigger ones, larger.
+- Breakpoint at `60rem`. Live goes to compact mode earlier, with less than `75rem` of width or `43rem` of height: scenes, playlists and loops share one panel. The size of the stations does not depend on the state of the game.
+- **Foot of Prep** (`Readiness`): one line says what Live is going to have, and each item leads to its tab. In a small window, only in the Dossier.
 
 ## Elevation & Depth
 
-Profundidade por tom: cada nível é um couro mais claro. Sombra só no que flutua, sempre neutra e deslocada: `--shadow-raised` (console, painel) e `--shadow-overlay` (modal). Sem halo colorido.
+Depth by tone: each level is a lighter leather. Shadow only on what floats, always neutral and offset: `--shadow-raised` (console, panel) and `--shadow-overlay` (modal). No colored halo.
 
-**Controles como peças de um instrumento de 1920.** Uma tecla tem um fio de luz no alto (`--key-light`); o que está apertado, escolhido ou é campo de texto tem sombra por dentro (`--key-sunk`). É só isso: sem textura nem relevo maior. No Ao Vivo os controles ficam lisos: `.feature-session.is-live` desliga esses tokens, para nada competir com o estado do jogo.
+**Controls as parts of a 1920 instrument.** A key has a thread of light at the top (`--key-light`); what is pressed, chosen or a text field has a shadow inside (`--key-sunk`). That is all: no texture or stronger relief. In Live the controls are flat: `.feature-session.is-live` turns these tokens off, so that nothing competes with the state of the game.
 
-**Filetes.** O cabeçalho de uma tela, o título de um modal e os títulos de seção têm embaixo um filete de latão que some para a direita (`.has-rule` ou `--rule-brass`). Um por título, nunca entre itens de uma lista: esses usam `--line-soft`.
+**Rules.** The header of a screen, the title of a modal and the section titles have below them a brass rule that fades to the right (`.has-rule` or `--rule-brass`). One per title, never between the items of a list: those use `--line-soft`.
 
 ## Shapes
 
-Cantos de `--radius` (controles, painéis) e `--radius-s` (badges). Bordas de 1 px por inteiro; nunca uma faixa de um lado só. Tracejado quer dizer "solte aqui" ou "ainda não".
+Corners of `--radius` (controls, panels) and `--radius-s` (badges). Borders of 1 px all around; never a stripe on one side only. Dashed means "drop here" or "not yet".
 
 ## Components
 
-Classes em `components.css`, com especificidade zero (`:where`).
+Classes in `components.css`, with zero specificity (`:where`).
 
-- **Botão**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (abre a confirmação), `.is-icon` (exige `aria-label`). Ligado: `aria-pressed`, com fundo aceso e borda de espessura dobrada.
-- **Anel de andamento** (`src/shared/ui/playback-ring`): a borda do botão de um som que toca. A luz do lampião parte do topo, no sentido horário, e anda na mesma velocidade em todos os lados; o trecho que falta fica em `--ring-track`. Num efeito, fala ou faixa, uma volta vai até o fim, ou até a próxima faixa entrar; num loop, é um ciclo, e a introdução tem uma volta só dela. Um efeito disparado de novo recomeça o anel. Vale para efeitos, loops e playlists, no Preparo e no Ao Vivo, e para a prévia na linha do Liber. É só desenho (`aria-hidden`): ícone, fundo e cor do texto já dizem que toca. Fica antes da capa, com 2 px por dentro, e não muda o tamanho do botão. Com movimento reduzido, anda em 12 marcas, como as horas de um relógio.
-- **Aba**: `.index-tab`, em IM Fell, como as divisões de um índice; a aberta usa `--surface-selected` e borda de latão. Vale no Liber e no Preparo.
-- **Placa**: `src/shared/ui/plaque-button`, um selo pequeno com o nome numa placa de couro. Nos cantos da tela inicial e na barra de baixo ("Menu principal" e "Parar tudo"), sempre fora do painel. "Parar tudo" tem o anel de brasa e a borda `--danger-line`; nunca `--live`.
-- **Escolha única**: `.segments` com `aria-pressed`.
-- **Campo**: `.field` com `label`; erro com `aria-invalid` e texto ligado por `aria-describedby`.
-- **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom, investigadores insanos ou mortos), com ícone quando ele ajuda a distinguir.
-- **Recado**: `.message`, `.is-error` (com `role="alert"`), `.is-success`.
-- **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
-- **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
+- **Button**: `button`; `.is-primary`, `.is-quiet`, `.is-danger`, `.is-quiet.is-danger` (opens the confirmation), `.is-icon` (requires `aria-label`). On: `aria-pressed`, with a lit background and a border of double thickness.
+- **Progress ring** (`src/shared/ui/playback-ring`): the border of the button of a sound that is playing. The lamplight starts at the top, clockwise, and moves at the same speed on every side; the part still to come is in `--ring-track`. For an effect, a voice line or a track, one lap goes to the end, or until the next track enters; for a loop, it is one cycle, and the introduction has a lap of its own. An effect fired again restarts the ring. It applies to effects, loops and playlists, in Prep and in Live, and to the preview in the Liber row. It is only a drawing (`aria-hidden`): icon, background and text color already say that it plays. It sits before the cover, 2 px inside, and does not change the size of the button. With reduced motion, it moves in 12 marks, like the hours of a clock.
+- **Tab**: `.index-tab`, in IM Fell, like the dividers of an index; the open one uses `--surface-selected` and a brass border. It applies in the Liber and in Prep.
+- **Plaque**: `src/shared/ui/plaque-button`, a small seal with the name on a leather plaque. In the corners of the home screen and in the bottom bar ("Main menu" and "Stop everything"), always outside the panel. "Stop everything" has the ember ring and the `--danger-line` border; never `--live`.
+- **Single choice**: `.segments` with `aria-pressed`.
+- **Field**: `.field` with a `label`; error with `aria-invalid` and text linked by `aria-describedby`.
+- **Badge**: `.badge`, for short facts (type, BPM, key, insane or dead investigators), with an icon when it helps to tell them apart.
+- **Message**: `.message`, `.is-error` (with `role="alert"`), `.is-success`.
+- **Empty**: `.empty-state`: what is going to appear here and the button to start.
+- **Modal**: `src/shared/ui/modal` (native `<dialog>`: `Esc`, focus trapped and given back), with `.actions` at the end: Cancel, then the action.
 - **Volume**: `src/shared/ui/volume-slider`.
-- **Modo Diálogo e Submix** (`SubmixControls`), entre a Sanidade e o volume geral no Ao Vivo e no Preparo largo; no Preparo estreito, no fim da primeira linha, em cima do volume. São dois botões de 44 px de altura e largura fixa. Até `100rem` são só o ícone, com a tecla `L` embaixo no do Diálogo; o nome dele volta no Ao Vivo a partir de `75rem`, e o do Submix acima de `100rem`. O selo do Submix fica por cima do canto e não muda a largura.
-- **Painel do Submix**: placa de couro (`--color-leather`, `--frame-line`) ancorada no botão, na camada de cima (`popover`), sem mover nada. Uma linha por canal, com botão de silenciar, nome e volume; a segunda linha do nome existe sempre, para "Silenciado" ou "Diálogo: reduzida". `Esc` fecha só o painel e devolve o foco, sem cancelar a cena. Um clique fora fecha e ainda faz o que faria: ao vivo, ninguém clica duas vezes. "Restaurar equilíbrio" fica `aria-disabled` quando não há o que restaurar, para o foco não se perder.
-- **Capa**: `SoundCover`, na lista e no editor do Liber: miniatura com lugar fixo, mesmo sem imagem, e sem nome próprio, porque o título está ao lado.
-- **Fundo de capa em botões de disparo** (`CoverBackdrop`), no Preparo e no Ao Vivo: a capa do som atrás do texto do botão, como atmosfera, nunca como informação. As regras estão em [Fundo de capa](#fundo-de-capa-em-botões-de-disparo).
-- **Linha da Biblioteca** (`rows.css`): colunas fixas, na mesma ordem para todos os sons: seleção, capa que toca a prévia, título, fatos, volume, favorito e ações. A partir de `75rem`, uma linha só; abaixo disso, duas. Tag é botão que filtra, com o alvo mais alto que o desenho.
-- **Barra de lote**: só existe com sons selecionados, acima da lista, e diz quantos deles os filtros escondem. Remover fica por último e abre a confirmação com os usos e o que se perde.
-- **Filtros**: a busca e os tipos sempre à vista; o resto num painel que o botão "Filtros (n)" abre. Cada tag escolhida vira uma peça que se tira com um clique.
-- **Ficha do Grimório**: uma gaveta (`<details>`) fechada no editor, só com os campos do tipo do som. A cor do marcador (`data-accent`) sempre vem com o nome dela, e no Preparo aparece como um quadrado pequeno, nunca como faixa.
-- **Dica**: o nome visível vem antes; dica só complementa ícones do console, ao lado da barra, sem cobrir o módulo.
-- **Agora no palco** (`NowPlaying`): caixa de altura fixa no topo do Palco sonoro, com o que toca e três botões que nunca somem: golpear um sting, encerrar a cena e próxima faixa. Sem espaço para tudo, a cena fica com a primeira linha e os loops viram uma contagem; o leitor de tela recebe os nomes.
-- **Cena**: Contínua com `PiWavesBold`, Sequencial com `PiListNumbersBold`; o ícone sempre acompanha o nome. Ativa, a Contínua diz quantas camadas se ouvem no nível atual, e a Sequencial mostra o passo.
-- **Níveis de um som na cena**: três teclas `I`, `II`, `III` (`.segments.layer-levels`) na linha de cada stem, ambiência e sting. São independentes, cada uma com `aria-pressed` e o nome do nível; a última ligada fica `aria-disabled`, porque um som sem nível nunca tocaria. Na lista estreita, o nome fica em cima e os controles embaixo.
-- **Ficha da Cena Contínua**: o som que não toca em todos os níveis leva os seus entre parênteses, "(II–III)" ou "(I, III)". Com a cena ligada, "Testar nível" muda o Mythos Meter ali mesmo; é a última linha, para nenhum botão sair do lugar. No Ao Vivo, quem muda a cena é o próprio medidor: ela não ganha botão nenhum.
-- **Encontro de faixas** (`HarmonyLink`, só no Preparo): entre duas músicas seguidas de uma playlist, uma linha com ícone e palavra diz como elas se encontram. Nunca é só cor, nem alerta: tons que não combinam também tocam, com o véu.
-- **Ordenar por harmonia**: ação comum da ficha da playlist, a partir de três músicas com BPM ou tom. Fica desligada quando elas já estão em ordem.
-- **Transição entre faixas**: um controle deslizante com o valor escrito ao lado; em zero, diz "Corte seco".
-- **Movimento 3D**: sempre um `<select>` com o nome do caminho escrito ("Aproximar pela nuca"), sem mapa nem animação. No editor, os dois controles de alcance e velocidade só existem com um caminho escolhido, e uma dica lembra que "Lado" passa a ser de onde o som vem. Num surto em "Automática do surto", o caminho que ela usa vem escrito ao lado. O Ao Vivo não mostra nada disso: o movimento é preparado antes.
-- **Escolher um som** (`SoundPickerModal`): busca, favoritos, tipo, coleção e época, com prévia na linha. Vale para cenas, playlists e repertório, no lugar de um `<select>` com a biblioteca inteira.
-- **Fora do Ao Vivo**: cartão tracejado, para o que está guardado no Preparo e para o investigador ausente.
-- **Abas da estação da direita** (`TensionStation`): `.segments` de 44 px, com "Tensão" aberta ao entrar. Os dois painéis ficam sempre montados, e o fechado só recebe `display: none`: trocar de aba não reinicia nada nem move as outras estações. A segunda linha de cada aba tem lugar fixo e mostra o que está ligado na aba escondida: microfone e rolagem forçada em "Tensão", a distância em "Perseguição".
-- **Perseguição** (`src/features/chase/`): cinco degraus de distância à esquerda, de "Distante" no alto a "Na nuca" embaixo, e as ações à direita. O degrau atual tem número, nome e borda dobrada, além da cor: lampião de 5 a 2 e `--danger` em 1. Antes de começar, o contorno de osso marca de onde ela vai partir. Os botões que não servem agora ficam no lugar, desligados. O pé troca "Iniciar Perseguição" por "Escaparam" e "Capturados", no mesmo espaço; os desfechos só respondem ao clique, porque uma tecla esbarrada encerraria a cena. No Preparo, o cabeçalho ganha um sinal que leva à aba Tensão.
-- **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
+- **Dialogue Mode and Submix** (`SubmixControls`), between Sanity and the main volume in Live and in wide Prep; in narrow Prep, at the end of the first row, above the volume. They are two buttons 44 px high and of fixed width. Up to `100rem` they are only the icon, with the `L` key below on the Dialogue one; its name returns in Live from `75rem`, and that of the Submix above `100rem`. The seal of the Submix sits over the corner and does not change the width.
+- **Submix panel**: a leather plaque (`--color-leather`, `--frame-line`) anchored to the button, on the top layer (`popover`), without moving anything. One row per channel, with mute button, name and volume; the second line of the name always exists, for "Muted" or "Dialogue: reduced". `Esc` closes only the panel and gives the focus back, without canceling the scene. A click outside closes it and still does what it would do: when live, nobody clicks twice. "Restore balance" is `aria-disabled` when there is nothing to restore, so that the focus is not lost.
+- **Cover**: `SoundCover`, in the list and in the editor of the Liber: a thumbnail with a fixed place, even without an image, and with no name of its own, because the title is beside it.
+- **Cover backdrop on trigger buttons** (`CoverBackdrop`), in Prep and in Live: the cover of the sound behind the text of the button, as atmosphere, never as information. The rules are in [Cover backdrop](#cover-backdrop-on-trigger-buttons).
+- **Library row** (`rows.css`): fixed columns, in the same order for every sound: selection, cover that plays the preview, title, facts, volume, favorite and actions. From `75rem`, a single line; below that, two. A tag is a button that filters, with a target taller than its drawing.
+- **Batch bar**: it only exists with sounds selected, above the list, and says how many of them the filters hide. Remove comes last and opens the confirmation with the uses and what is lost.
+- **Filters**: the search and the types always in sight; the rest in a panel that the "Filters (n)" button opens. Each chosen tag becomes a piece that is removed with one click.
+- **Grimoire card**: a drawer (`<details>`) closed in the editor, only with the fields of the type of the sound. The color of the marker (`data-accent`) always comes with its name, and in Prep it appears as a small square, never as a stripe.
+- **Tooltip**: the visible name comes first; a tooltip only complements icons of the console, beside the bar, without covering the module.
+- **On stage now** (`NowPlaying`): a box of fixed height at the top of the Sound stage, with what plays and three buttons that never vanish: strike a sting, end the scene and next track. Without room for everything, the scene keeps the first line and the loops become a count; the screen reader gets the names.
+- **Scene**: Continuous with `PiWavesBold`, Sequential with `PiListNumbersBold`; the icon always goes with the name. When active, the Continuous one says how many layers are heard at the current level, and the Sequential one shows the step.
+- **Levels of a sound in the scene**: three keys `I`, `II`, `III` (`.segments.layer-levels`) on the row of each stem, ambience and sting. They are independent, each with `aria-pressed` and the name of the level; the last one on is `aria-disabled`, because a sound without a level would never play. In a narrow list, the name goes above and the controls below.
+- **Continuous Scene card**: a sound that does not play at every level carries its levels in parentheses, "(II–III)" or "(I, III)". With the scene on, "Try level" changes the Mythos Meter right there; it is the last row, so that no button leaves its place. In Live, what changes the scene is the meter itself: it gets no button.
+- **Meeting of tracks** (`HarmonyLink`, only in Prep): between two pieces of music in a row in a playlist, a line with an icon and a word says how they meet. It is never only color, nor an alert: keys that clash also play, with the veil.
+- **Sort by harmony**: a common action of the playlist card, from three pieces of music with BPM or key. It is off when they are already in order.
+- **Transition between tracks**: a slider with the value written beside it; at zero, it says "Hard cut".
+- **3D movement**: always a `<select>` with the name of the path written ("Creep up to the nape"), with no map or animation. In the editor, the two controls of reach and speed only exist with a path chosen, and a hint recalls that "Side" becomes where the sound comes from. In a bout on "The bout's own", the path it uses is written beside it. Live shows none of this: the movement is prepared earlier.
+- **Choosing a sound** (`SoundPickerModal`): search, favorites, type, collection and era, with a preview on the row. It applies to scenes, playlists and the repertoire, in the place of a `<select>` with the whole library.
+- **Out of Live**: a dashed card, for what is kept in Prep and for the absent investigator.
+- **Tabs of the right station** (`TensionStation`): `.segments` of 44 px, with "Tension" open on entering. Both panels are always mounted, and the closed one only gets `display: none`: changing tabs restarts nothing and does not move the other stations. The second line of each tab has a fixed place and shows what is on in the hidden tab: microphone and pushed roll in "Tension", the distance in "Chase".
+- **Chase** (`src/features/chase/`): five steps of distance on the left, from "Far" at the top to "At the heels" at the bottom, and the actions on the right. The current step has a number, a name and a double border, besides the color: lamp from 5 to 2 and `--danger` at 1. Before it starts, the bone outline marks where it is going to start from. Buttons that are of no use now stay in place, off. The foot replaces "Start chase" with "Escaped" and "Caught", in the same space; the outcomes only answer to a click, because a bumped key would end the scene. In Prep, the header gains a signal that leads to the Tension tab.
+- **Icons**: filled Phosphor (`react-icons/pi`, ending in `Fill` or `Bold`), with `aria-hidden`. Seals, including those in the corners, use only Game Icons (`react-icons/gi`), at 37% of the size of the seal, or 48% on the small ones; on buttons, icons of 1.25rem. No emoji or Unicode signs as icons.
+- **Shortcut key outside a button**: the drawing of a key (`kbd` with border and relief, in `components.css`) and a word for what it does, such as "`C` switches". A letter without a frame only exists inside a button. Every shortcut appears in Settings > Shortcuts and follows the mode chosen there.
+- **Groups of Settings**: three columns from `100rem` (sound; library, language and motion; shortcuts, VTT and credits), two below that, one in a narrow window.
+- **Devices and VTT Integration** (Settings): common fields. The state of the bridge (`.settings-indicator`) always has an icon and a word, never only color. The token does not appear on screen: it goes straight to the clipboard.
+- **Direct stream to Discord** (Settings, after Devices): the state uses the same `.settings-indicator`, with an icon and a word. The token field is a password one and vanishes after it is saved; "Change token" and "Remove token" remain. A channel without permission stays in the list, off, with the reason written. The guide to creating the bot is closed (`<details>`).
+- **Discord signal** (`.signal-discord`): in Prep, together with the other signals, with the name of the channel in the tooltip. It is a `<p>`, not a button, because it only informs. Live does not show it; an outage appears as a message over the decks, without moving anything.
+- **Table headphones** (Prep): closed, the room is a button; open, a strip above the cards, and each card gains the row of the phone (connected, weak signal or no phone, "QR and link", "Whisper").
+- **Import the VTT party** (Investigators): a secondary button, only when the table has actors without an investigator. It opens a list in which each actor becomes a new investigator, is linked to one that already exists or is left out; nothing is created before confirming.
+- **QR code**: dark over `--bone-bright`, the only light area of the app, because the camera needs the contrast. It has a margin of 4 modules and the link written beside it.
+- **Whisper in Live**: a button with an ear, 44x44, beside the actions of the bout. Its place exists while the room or the VTT bridge is open, with or without a listener: whoever enters or leaves moves nothing.
+- **Phone page** (`whisper-page.ts`): it repeats the colors of `tokens.css`, with a test that compares the two. One column, one large button, the state in icon and text and the volume at the bottom, within reach of the thumb. It never says which sound is playing.
 
-- **Tecla de atalho fora de um botão**: desenho de tecla (`kbd` com borda e relevo, em `components.css`) e uma palavra do que ela faz, como "`C` alterna". A letra sem moldura só existe dentro de um botão. Todo atalho aparece em Configurações > Atalhos e obedece ao modo escolhido lá.
-- **Grupos de Configurações**: três colunas a partir de `100rem` (som; biblioteca, idioma e movimento; atalhos, VTT e créditos), duas abaixo disso, uma em janela estreita.
-- **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
-- **Transmissão direta no Discord** (Configurações, depois de Dispositivos): o estado usa o mesmo `.settings-indicator`, com ícone e palavra. O campo do token é de senha e some depois de salvo; ficam "Trocar token" e "Remover token". Um canal sem permissão continua na lista, desligado, com o motivo escrito. O guia de criação do bot fica fechado (`<details>`).
-- **Sinal do Discord** (`.signal-discord`): no Preparo, junto dos outros sinais, com o nome do canal na dica. É um `<p>`, não um botão, porque só informa. O Ao Vivo não o mostra; uma queda aparece como recado sobre os decks, sem mover nada.
-- **Fones da Mesa** (Preparo): fechada, a sala é um botão; aberta, uma faixa acima das fichas, e cada ficha ganha a linha do fone (conectado, sinal fraco ou sem fone, "QR e link", "Sussurrar").
-- **Importar elenco do VTT** (Investigadores): botão secundário, só quando a mesa tem atores sem investigador. Abre uma lista em que cada ator vira um investigador novo, se liga a um que já existe ou fica de fora; nada é criado antes de confirmar.
-- **QR Code**: escuro sobre `--bone-bright`, a única área clara do app, porque a câmera precisa do contraste. Tem margem de 4 módulos e o link escrito ao lado.
-- **Sussurro no Ao Vivo**: um botão de ouvido, de 44x44, ao lado das ações do surto. O lugar dele existe enquanto a sala ou a ponte VTT está aberta, com ou sem ouvinte: quem entra ou sai não move nada.
-- **Página do celular** (`whisper-page.ts`): repete as cores de `tokens.css`, com um teste que compara as duas. Uma coluna, um botão grande, o estado em ícone e texto e o volume no pé, ao alcance do polegar. Nunca diz que som toca.
+### Cover backdrop on trigger buttons
 
-### Fundo de capa em botões de disparo
+`src/features/soundboard/CoverBackdrop.tsx`, with the choice of the image in `button-cover.ts`. It applies to effects, voice lines, loops, playlists and scenes, and to the title of the cards of scenes and playlists in Prep. It does not apply to common actions, seals or the list of investigations.
 
-`src/features/soundboard/CoverBackdrop.tsx`, com a escolha da imagem em `button-cover.ts`. Vale para efeitos, falas, loops, playlists e cenas, e para o título das fichas de cenas e playlists no Preparo. Não vale para as ações comuns, os selos nem a lista de investigações.
+**Which cover**
+- Effect, voice line and loop: that of the sound itself.
+- Playlist: that of the track playing; when stopped, that of the first track that has a cover. A track without a cover leaves the button plain: the image of another would tell the wrong music.
+- Continuous Scene: the first ambience that is on and has a cover; then the track or the playlist; lastly, the stings. Sequential Scene: the first sound it plays that has a cover.
+- Without a cover, or if the image fails, the button stays as it always was, with no broken icon and no empty space.
 
-**Qual capa**
-- Efeito, fala e loop: a do próprio som.
-- Playlist: a da faixa que toca; parada, a da primeira faixa que tem capa. Uma faixa sem capa deixa o botão liso: a imagem de outra diria a música errada.
-- Cena Contínua: a primeira ambiência ligada com capa; depois, a faixa ou a playlist; por fim, os stings. Cena Sequencial: o primeiro som que ela toca e que tem capa.
-- Sem capa, ou se a imagem falhar, o botão fica como sempre foi, sem ícone quebrado e sem lugar vazio.
+**States**
 
-**Estados**
-
-| Estado | Imagem | Véu |
+| State | Image | Veil |
 | --- | --- | --- |
-| Parado | `--cover-rest` | `--cover-veil`, de couro para tinta |
-| Cursor ou foco | inteira | o mesmo |
-| Tocando | `--cover-on`, também sob o cursor | `--cover-veil-on`, quente, com o anel de andamento por cima (nas cenas, a borda dobrada do lampião) |
+| Still | `--cover-rest` | `--cover-veil`, from leather to ink |
+| Hover or focus | full | the same |
+| Playing | `--cover-on`, also under the cursor | `--cover-veil-on`, warm, with the progress ring on top (in scenes, the double border of the lamp) |
 
-**Regras**
-- `--cover-tone` escurece e dessatura toda imagem, para o couro, o latão e o osso continuarem sendo as cores da tela.
-- Texto e `kbd` têm 4.5:1 ou mais até sobre uma capa toda branca, em todos os estados. `e2e/button-covers.e2e.mjs` mede pixel a pixel; mudou um token `--cover-*`, rode essa suíte.
-- A camada é absoluta, `aria-hidden` e sem cursor: com ou sem capa, o botão tem o mesmo tamanho e o mesmo nome.
-- O andamento da cena (`.scene-progress`) fica sobre a capa e sob o texto.
-- A capa é o último filho do botão. A única animação é a opacidade, que `data-motion='reduced'` desliga.
+**Rules**
+- `--cover-tone` darkens and desaturates every image, so that leather, brass and bone go on being the colors of the screen.
+- Text and `kbd` have 4.5:1 or more even over an all-white cover, in every state. `e2e/button-covers.e2e.mjs` measures it pixel by pixel; if you change a `--cover-*` token, run that suite.
+- The layer is absolute, `aria-hidden` and without a cursor: with or without a cover, the button has the same size and the same name.
+- The progress of the scene (`.scene-progress`) sits over the cover and under the text.
+- The cover is the last child of the button. The only animation is the opacity, which `data-motion='reduced'` turns off.
 
-### Sons da interface
-`data-ui-sound` marca quem navega: `key` nos selos do console, `small` em placas, abas, segmentos, abrir, voltar e botões de modal. Não use em slider, em botão que dispara áudio nem em ação que se repete, como −1 de Sanidade. No Ao Vivo, nenhum toca.
+### Interface sounds
+`data-ui-sound` marks what navigates: `key` on the seals of the console, `small` on plaques, tabs, segments, open, back and modal buttons. Do not use it on a slider, on a button that fires audio or on an action that repeats, such as −1 Sanity. In Live, none plays.
 
-### Movimento
-De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada entra em cena sozinho dentro de um módulo. `:root[data-motion='reduced']` desliga. O fundo WebGL para com um módulo aberto.
+### Motion
+From 150 to 250 ms, with `--ease-out`, only to show a change of state. Nothing enters by itself inside a module. `:root[data-motion='reduced']` turns it off. The WebGL background stops with a module open.
 
-- **Abertura:** o primeiro quadro sai com o console, os cantos e o título invisíveis. A opacidade vem do relógio da cena (`intro-vars.ts`), nunca de um efeito depois da pintura.
-- **Console:** do menu para a barra e de volta, cada selo viaja em 440 ms de onde está (`console-morph.tsx`), também se a viagem for interrompida. Os textos somem antes de ele encolher e voltam depois de ele crescer. Com movimento reduzido, a troca é direta.
-- **Cursor parado não aponta:** depois da troca, um selo que chegou debaixo do cursor só acende quando o cursor se move (`data-still`, em `use-last-input.ts`). O anel de foco só aparece para quem usou o teclado.
+- **Opening:** the first frame comes out with the console, the corners and the title invisible. The opacity comes from the clock of the scene (`intro-vars.ts`), never from an effect after the paint.
+- **Console:** from the menu to the bar and back, each seal travels in 440 ms from where it is (`console-morph.tsx`), also if the trip is interrupted. The texts vanish before it shrinks and return after it grows. With reduced motion, the change is direct.
+- **A still cursor does not point:** after the change, a seal that arrived under the cursor only lights up when the cursor moves (`data-still`, in `use-last-input.ts`). The focus ring only appears for whoever used the keyboard.
 
 ## Do's and Don'ts
 
-- **Faça** o estado que muda o som aparecer sem procurar.
-- **Faça** erros dizerem o que houve e o que fazer.
-- **Não** use neon, vidro, brilho colorido em painel, texto com gradiente nem faixa lateral.
-- **Não** crie grade de cartões iguais quando uma lista resolve.
-- **Não** use cor crua no CSS de uma tela.
+- **Do** make the state that changes the sound appear without searching.
+- **Do** make errors say what happened and what to do.
+- **Don't** use neon, glass, colored glow on a panel, gradient text or a side stripe.
+- **Don't** create a grid of identical cards when a list will do.
+- **Don't** use a raw color in the CSS of a screen.
 
-### Exceções aprovadas da tela inicial
-Pedidas pelo dono do produto e restritas a `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` e `src/features/home`. Nunca dentro de um painel; da mesma família, só as placas ficam na barra de baixo dos módulos.
+### Approved exceptions of the home screen
+Requested by the product owner and restricted to `src/shared/ui/title-logo`, `src/shared/ui/abyss`, `src/shared/ui/seal`, `src/shared/ui/keeper-console` and `src/features/home`. Never inside a panel; of the same family, only the plaques are in the bottom bar of the modules.
 
-**A cena.** Uma queda entre estrelas e nuvens até algo enorme que as esconde, todo preto. Um olho se abre nele, e a pupila cresce até virar um eclipse com tentáculos, o fundo de repouso. São 9 s na primeira vez em cada janela, sem nenhum texto e sem tela vazia; qualquer clique ou tecla leva ao eclipse em 1 s, sem passar pelo olho. Nada pisca. Depois, o olho volta de vez em quando, e sempre que uma opção é apontada: ele olha para ela, mesmo quando ela foi escolhida pelo teclado. A luz acompanha o volume da música do menu.
+**The scene.** A fall between stars and clouds until something enormous hides them, all black. An eye opens in it, and the pupil grows until it becomes an eclipse with tentacles, the background at rest. It takes 9 s the first time in each window, with no text and no empty screen; any click or key leads to the eclipse in 1 s, without going through the eye. Nothing flashes. Afterwards the eye returns now and then, and whenever an option is pointed at: it looks at it, even when it was chosen by keyboard. The light follows the volume of the menu music.
 
-O olho do eclipse tem pupila em fenda, com pontas afiadas; fibras que saem dela; um anel de brasa em volta; e só um fio de reflexo na córnea, que anda menos do que a pupila. As pálpebras são o próprio escuro em volta: abrem por igual, num movimento só, e a luz da íris vem com elas; quase fechado, o olho não mostra nenhuma listra. Nenhuma tem contorno, dobra nem sombra própria. Um anel preto, de corte nítido, segura a íris. A pele em volta é fosca e escura como a dos tentáculos: no corpo, só a íris brilha.
+The eye of the eclipse has a slit pupil, with sharp ends; fibers that leave from it; an ember ring around it; and only a thread of reflection on the cornea, which moves less than the pupil. The eyelids are the dark itself around it: they open evenly, in a single movement, and the light of the iris comes with them; almost closed, the eye shows no stripe. Neither has an outline, a fold or a shadow of its own. A black ring, sharply cut, holds the iris. The skin around it is matte and dark like that of the tentacles: on the body, only the iris shines.
 
-Os tentáculos e o eclipse são um corpo só: as bases são largas, a pele se estica entre elas sem nenhum canto, e a mesma lâmpada sombreia tudo. A luz que escapa por trás segue esse contorno, com um fio aceso na borda.
+The tentacles and the eclipse are a single body: the bases are wide, the skin stretches between them without any corner, and the same lamp shades everything. The light that escapes from behind follows that outline, with a lit thread on the edge.
 
-**Selos** (`seal.tsx`), no lugar de botões comuns: um medalhão, com aro de latão fundido, graduado e iluminado de cima, e um prato côncavo de obsidiana com runas inventadas. Por dentro, todos são iguais: as runas, um anel e o ícone, sem figura. O que muda é a luz. O eclipse toma a mesma cor.
+**Seals** (`seal.tsx`), in the place of common buttons: a medallion, with a rim of cast brass, graduated and lit from above, and a concave dish of obsidian with invented runes. Inside, all are equal: the runes, a ring and the icon, with no figure. What changes is the light. The eclipse takes the same color.
 
-| Selo | Luz |
+| Seal | Light |
 |---|---|
-| Investigações | âmbar, `--aura-lantern` |
-| Liber Azathoth | verde-água, `--aura-depths` |
-| Configurações | violeta, `--aura-astral` |
-| Sair | brasa, `--aura-dusk`; nunca `--live` |
+| Investigations | amber, `--aura-lantern` |
+| Liber Azathoth | sea green, `--aura-depths` |
+| Settings | violet, `--aura-astral` |
+| Quit | ember, `--aura-dusk`; never `--live` |
 
-- Adormecido, é todo de latão. Com o cursor, o foco, ligado ou aberto, as runas e o anel acendem, e as runas giram. Com o cursor ou o foco, o medalhão também sobe, e os irmãos escurecem.
-- Ao clicar, só o prato afunda dentro do aro, em 65 ms, e solta um anel de luz.
-- Os quatro selos têm o mesmo aro e são as estrelas maiores de uma constelação: linhas finas passam por trás deles e ligam sete estrelas pequenas, que cintilam. As linhas param antes de cada estrela, também com ela acesa. As estrelas flutuam poucos pixels e levam as linhas com elas, e a cada dez segundos uma luz percorre o caminho todo e acende uma por uma. Com movimento reduzido, tudo fica parado. Investigações e Configurações ficam um pouco mais altos. Com um selo apontado, a cor dele acende as duas estrelas vizinhas e corre pelas linhas até ele. Na abertura, cada linha é traçada junto com o selo dela. Ao abrir um módulo, a constelação se apaga no mesmo tamanho. Uma sombra sem borda atrás dos selos garante a leitura do texto.
-- Nos cantos, o nome fica numa placa de couro escuro com filete de latão, que sai de trás do selo. Só o Continuar não tem placa: o texto fica solto, com sombra.
-- O alvo é o botão inteiro, só com o nome escrito embaixo, sem descrição nem enfeite, e não se move com o selo. Nos módulos e nos cantos, os selos são pequenos e sem runas.
-- O movimento pode passar um pouco do ponto e voltar. Com movimento reduzido, o selo só acende.
+- Asleep, it is all brass. With the cursor, the focus, on or open, the runes and the ring light up, and the runes turn. With the cursor or the focus, the medallion also rises, and its siblings darken.
+- On a click, only the dish sinks inside the rim, in 65 ms, and releases a ring of light.
+- The four seals have the same rim and are the largest stars of a constellation: thin lines pass behind them and link seven small stars, which twinkle. The lines stop before each star, also when it is lit. The stars float a few pixels and take the lines with them, and every ten seconds a light runs the whole path and lights them one by one. With reduced motion, everything is still. Investigations and Settings sit a little higher. With a seal pointed at, its color lights the two neighboring stars and runs along the lines to it. In the opening, each line is drawn together with its seal. When a module opens, the constellation fades at the same size. A borderless shadow behind the seals keeps the text readable.
+- In the corners, the name is on a plaque of dark leather with a brass rule, which comes out from behind the seal. Only Continue has no plaque: the text is loose, with a shadow.
+- The target is the whole button, with only the name written below, without a description or ornament, and it does not move with the seal. In the modules and in the corners, the seals are small and without runes.
+- The movement may go a little past the point and return. With reduced motion, the seal only lights up.
 
-**O título** é osso com luz em cima e sombra fria embaixo, a única exceção à regra do texto com gradiente. Perto da borda do eclipse, as letras pegam a cor dele. As letras são só letras: o único olho da tela é o do eclipse. De tempos em tempos, um clarão passa pelas letras. A sombra e o calor em volta são desenhados uma vez por tamanho (`title-glow.ts`): borrões grandes em `text-shadow` param a tela a cada volta ao menu.
+**The title** is bone with light on top and cold shadow below, the only exception to the rule about gradient text. Near the edge of the eclipse, the letters take its color. The letters are only letters: the only eye on the screen is that of the eclipse. From time to time, a flash passes over the letters. The shadow and the warmth around them are drawn once per size (`title-glow.ts`): large blurs in `text-shadow` stop the screen at every return to the menu.
 
-**A troca de tela.** O que sai apaga em 0,2 s, e o que entra começa pouco antes do fim disso. Só mudam `opacity` e `transform`, sem borrão. O eclipse fica parado durante a troca e volta a se mover 0,6 s depois da volta ao menu. O letreiro, o grão e o selo "Sair" não saem da página: ficam escondidos, sem foco nem clique, porque recriá-los custa caro bem no meio do movimento.
+**The change of screen.** What leaves fades in 0.2 s, and what enters starts shortly before the end of that. Only `opacity` and `transform` change, without blur. The eclipse stands still during the change and moves again 0.6 s after the return to the menu. The wordmark, the grain and the "Quit" seal do not leave the page: they are hidden, without focus or click, because recreating them is expensive right in the middle of the movement.
 
-As cores da cena ficam em `scene.ts`, porque não servem a mais nada. Uma camada de grão e vinheta cobre só o fundo da tela inicial, nunca as letras, e pode ser desligada.
+The colors of the scene are in `scene.ts`, because they serve nothing else. A layer of grain and vignette covers only the background of the home screen, never the letters, and can be turned off.

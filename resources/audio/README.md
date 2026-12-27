@@ -1,27 +1,31 @@
-# Música do menu
+# Menu music
 
-O app procura aqui `menu-theme.ogg` ou `menu-theme.mp3`. O arquivo tem dono e não entra no Git: sem ele, o menu fica em silêncio e nada mais muda. Com ele aqui, `npm run dist:win` o inclui no instalador.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-A versão usada saiu da gravação original, guardada em `source/` (também fora do Git), com ajuste de volume e sem as pontas: o silêncio do começo e o fim, em que a música some:
+The app looks here for `menu-theme.ogg` or `menu-theme.mp3`. The file has an owner and does not go into Git: without it, the menu is silent and nothing else changes. With it here, `npm run dist:win` includes it in the installer.
+
+The version in use came from the original recording, kept in `source/` (also outside Git), with the volume adjusted and the ends removed: the silence at the start and the ending, where the music fades away:
 
 ```text
 ffmpeg -ss 0.58 -to 175 -i "source/Call of Cthulhu.mp3" -map 0:a -map_metadata -1 -af volume=-4.81dB -ar 48000 -c:a libvorbis -q:a 6 menu-theme.ogg
 ```
 
-O original mede -13,2 LUFS com pico de +0,8 dBTP. O resultado fica perto de -18 LUFS e -4 dBTP. A emenda da repetição é feita pelo app, em `src/audio/MenuMusic.ts`.
+The original measures -13.2 LUFS with a peak of +0.8 dBTP. The result is close to -18 LUFS and -4 dBTP. The seam of the loop is made by the app, in `src/audio/MenuMusic.ts`.
 
-# Sons do app
+**The first public release should ship with this music.** That needs the permission of whoever owns the recording: the credit in the app is not a license. See [Release](../../docs/devops.md#release).
 
-A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 36 stings do app, três para cada surto e para cada choque de Sanidade: `native/stingers/phobia_01.ogg`. Sem um arquivo, o app toca o sintetizador daquele slot.
+# Sounds of the app
 
-- `src/shared/native-recordings.ts`: o volume e as fontes de cada slot.
-- `src/shared/app-stingers.ts`: os stings, com o volume de cada lista.
-- `src/shared/sound-sources.ts`: título, autor, licença e endereço de cada fonte. O que é CC BY aparece com link em Configurações → Créditos, e isso é exigência da licença.
+The `native/` folder keeps the recordings of the base sounds, one per slot, with its name: `native/mythos.level2_drone.ogg`. In `native/stingers/` are the 36 stings of the app, three for each bout and for each Sanity shock: `native/stingers/phobia_01.ogg`. Without a file, the app plays the synthesizer of that slot.
 
-Os arquivos ficam fora do Git: as licenças do Pixabay e do Mixkit permitem usar os sons dentro do app, mas não distribuí-los soltos. `npm run dist:win` os inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
+- `src/shared/native-recordings.ts`: the volume and the sources of each slot.
+- `src/shared/app-stingers.ts`: the stings, with the volume of each list.
+- `src/shared/sound-sources.ts`: title, author, license and address of each source. What is CC BY appears with a link in Settings → Credits, and the license requires it.
 
-Eles saem do pacote de áudio v4: `design_layers_v4.py` monta as camadas, `master_pack.py` masteriza e `contextual_validator.py --strict` confere. Para trocar um:
+The files stay outside Git: the licenses of Pixabay and Mixkit allow using the sounds inside the app, but not distributing them on their own. `npm run dist:win` includes them in the installer. `TENEBRISONA_NATIVE_SOUNDS` changes the folder when running from source; a path that does not exist turns the recordings off.
 
-- Ogg Vorbis a 48 kHz. O volume final é limitado por slot em `src/audio/native-sound-slots.ts`.
-- Um loop começa com uma cópia dos seus últimos 10 ms, que o app usa para emendar o fim no começo.
-- Se a fonte mudou, atualize as três tabelas acima.
+They come from audio pack v4: `design_layers_v4.py` builds the layers, `master_pack.py` masters them and `contextual_validator.py --strict` checks them. To replace one:
+
+- Ogg Vorbis at 48 kHz. The final volume is limited per slot in `src/audio/native-sound-slots.ts`.
+- A loop starts with a copy of its last 10 ms, which the app uses to join the end to the start.
+- If the source changed, update the three tables above.

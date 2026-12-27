@@ -1,0 +1,96 @@
+# Behavior decisions
+
+**English** · [Português (Brasil)](app-decisions.pt-BR.md)
+
+How the app behaves in cases the requirements do not cover, and why. Architecture decisions are in [docs/adr](../adr); the rules of the game are in [cthulhu-mechanics.md](cthulhu-mechanics.md).
+
+## Session and Sanity
+
+- The Echo of the Mythos lasts 3 s, and not the 60 to 90 s of the original requirement: at the table, the previous level seemed never to end.
+- Pausing the session only stops the counting of time; the sound goes on.
+- The Vacuum also silences recorded voice lines; only the live voice and the hum go on.
+- With an investigator change still to be saved, no investigation opens: reading the database again would lose it.
+- The investigator chosen in Live stays chosen even when out of play, so that the loss does not go to someone else.
+- Releasing the Push the Roll button keeps the suspense; the buttons, the signal in the header or "Stop everything" end it.
+- Live has no exit button: you leave through Prep, so that a stray click does not end the session.
+- A bout that comes from Foundry counts in any phase and brings the insanity that was missing, without touching Sanity. Undoing a loss does not undo a bout that did not depend on it. Whoever lost all their Sanity has no bouts.
+- Ending the day does not count for whoever is absent: their loss of the day goes on until the next session they play.
+- A new investigation without a collection shows the whole library in Live. Linking a collection makes it show only that one, unless a repertoire has already been chosen.
+- One continuous scene at a time; a sequence runs on top of it, and `Esc` ends the sequence first.
+- The microphone closes 50 ms after the click, so that the voice goes away without a pop.
+
+## Submix and Dialogue Mode
+
+- A muted channel and Dialogue Mode are never saved: they end when the investigation is closed or another one opens. Going to the menu or to the Liber in the middle of the night keeps them.
+- Everything that plays in a playlist is music to the Submix, even an ambience. An effect or a voice line inside it follows the channel of its type.
+- Recorded voice lines have no channel in the Submix. The previews of the Liber and of Prep do not go through it either: they sound as the file is.
+- A muted effect does not lower the music, even with "Lower the music when it plays".
+
+## Scenes, stems and transitions
+
+- Stems change music together: they enter on the same bar of the previous music, and the key of the change comes from the first one that is heard. Their speed never changes, so that they do not drift apart.
+- Stems are the music of the scene: another track or playlist takes the place of all of them, and the other way around. Two scenes with a stem in common continue the same music; with none in common, the new one starts from the beginning.
+- A silent stem keeps playing in silence and does not count as an active layer. Files that differ by up to 0.1 s are cut to the length of the shortest; with more than that, the form warns that they will drift apart.
+- Up to 15 minutes in total, stems stay decoded in memory (about 350 MB in the worst case); above that, they are read little by little. A file of more than 10 minutes that only the browser can read comes in with a few milliseconds of difference.
+- The scene that replaces the Mythos layers keeps the ambience of Level I and only silences those of Levels II and III. If none of its files exist, the drone returns.
+- The change at the end of a track lasts the whole bars closest to the time requested: with 3 s, one or two; with 10 s at 120 BPM, five. A short track gives up at most half of itself.
+- Only music and ambience overlap in a playlist. Voice lines and effects are heard to the end.
+- Only music played from memory (with a short cut) adjusts its tempo during the change. In a file played whole, the seam of the loop counts samples and allows no other speed.
+- The button that stops a sound cuts in 30 ms, unless the sound has its own fade-out. The "Stop loop" step of a scene stays at 0.8 s.
+- The filter of the change is always in the path of the loop, open: connecting it on the spot gave a rare pop.
+- A playlist returns to the track where it was, from its beginning. So do the stems of a scene: they return together, from the beginning, at the current level.
+
+## Chase
+
+- At the end of a chase, only the music that it took away returns. If the Keeper changed scene or music halfway, their choice stays; an ambience they stopped stays stopped.
+- "Caught" and "Escaped" end the Vacuum, also when they come from the VTT: without that, the strike would not be heard.
+- At 800x600, the four action buttons of the chase are stacked beside the steps, because side by side the text would not fit.
+
+## Sound in 3D movement
+
+- A moving sound becomes mono before it moves: a point in the air has no sides. A stereo ambience loses its width.
+- The browser reads the measurements of the ears (about 0.2 s) when the first moving sound is prepared. As the bouts move automatically, that happens when the app opens.
+- The wait for those measurements uses a silent corner of the `AudioContext` itself. With an `OfflineAudioContext`, Chromium froze the page now and then when reloading it (1 in 157 reloads; after the change, 0 in 660).
+- With movement, "Side" only chooses which side the sound comes from; in the center, the side is drawn at each shot.
+- In a slot that must stay low, such as the hum, movement lowers the sound by 6 dB, because one ear may raise the highs.
+
+## Headphones, VTT and Discord
+
+- Details of the bridge and of the room: [ADR 0005](../adr/0005-local-network-services.md). Of the two outputs: [ADR 0001](../adr/0001-audio-engine-singleton.md).
+- The VTT never creates an investigator by itself: without the click on "Import the VTT party", it only links actors to the ones that already exist.
+- A phone in the seat takes priority over the Foundry browser, and the two never play together.
+- The Foundry pause only stops the clock of the session, like the button in Live. The party never brings anyone back to life: only the condition on the sheet does, when it changes.
+- Combat in the VTT only changes the Meter if the Keeper turns the option on, and it respects the Vacuum.
+- Leaving the investigation closes the headphones room, and the old links stop working.
+- The stream volume does not depend on the main volume. Previews, menu music and interface sounds go to the call, as they go to the table.
+- With "Silence the table" on, the table hears again while the bot reconnects or while Discord has it muted: silence everywhere would look like a defect.
+- If the stream drops, the app tries to come back for 1 minute and then warns. It only joins by itself at startup when the option is on.
+- After 1 s of silence, the app stops sending packets, as Discord asks, until the next sound.
+- On a stage, the bot asks to speak; a moderator has to accept. Until then, the screen says that it is muted.
+- The Discord signal in the header only informs: leaving the channel is in Settings, away from a stray click.
+
+## Liber Azathoth
+
+- The fade-out of a sound ends before the stone echo, which dies away by itself afterwards.
+- The Pexels and Pixabay keys stay in the main process, encrypted by the system (`safeStorage`), and never return to the screen. On a Linux without a keyring, they are stored as plain text in the local database.
+- Leveling only lowers the volume: a sound below the target stays as it is.
+- The default type at import is still "Music"; "Automatic (detect type)" is an option.
+- A number in the search matches the start of the word: "192" finds "1920", and "20" does not.
+- The automatic search for covers only sends to the internet words taken from the title (and, for music, the artist and the album). `TENEBRISONA_COVER_SEARCH=off` turns it off; there is no option on screen. `OPENVERSE_TOKEN` is optional: without it, Openverse states 10 searches a day. If one site fails, the others go on.
+- Fades, pitch, filter, pan and variation apply to a file in an effect of the app; "Repeated trigger" and the lowering of the ambience only apply in the campaign.
+- An imported pack does not turn on the ambience of level I by itself.
+
+## Home screen
+
+- The eclipse, the seals and the wordmark of the home screen are exceptions in [DESIGN.md](../../DESIGN.md); the detector points them out in `dist-react/`.
+- The home screen no longer has "Ready to investigate" or "Credits and shortcuts": credits and shortcuts are in Settings, and "Continue" only appears when there is an investigation to continue.
+- The background of the home screen takes about 11 ms per frame on an Intel UHD 630 at 1600x900, the largest size at which it is drawn; if the card cannot keep up, it shrinks by itself (`draw-quality.ts`). The measurement is of the previous design; the current one, with the new eye, costs almost the same on a computer without a graphics card, and has not been measured on the UHD 630.
+
+## Sounds of the app
+
+- The six sounds of the chase have no recording yet: they are synthesized.
+- The 25 sounds of the app are recordings, in `resources/audio/native/`, outside Git (see [its README](../../resources/audio/README.md)). Without the files, each one goes back to the synthesizer.
+- Each bout and each Sanity shock has 3 stings of the app. They take turns with the sound of the slot until the Keeper adds their own. The volume of the slot applies to all of them; turning the slot off turns off the stings of the app.
+- Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
+- Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.
+- On a player's phone and in Foundry, the bout plays a sting of the app. Without the recordings, the synthesized sound plays.

@@ -1,5 +1,7 @@
 # Product
 
+**English** · [Português (Brasil)](PRODUCT.pt-BR.md)
+
 <!-- impeccable:product-schema 1 -->
 
 ## Platform
@@ -8,51 +10,51 @@ web
 
 ## Users
 
-O Guardião de uma mesa de *Call of Cthulhu* (7ª edição): narra, interpreta e controla o som sozinho, à noite, com pouca luz, olhando mais para os jogadores do que para a tela. Antes da sessão ele prepara sons e fichas com calma; durante a sessão tem um ou dois segundos por ação. Os jogadores ouvem o app, mas não o usam.
+The Keeper of a *Call of Cthulhu* table (7th edition): they narrate, act and run the sound alone, at night, in low light, looking more at the players than at the screen. Before the session they prepare sounds and sheets calmly; during the session they have one or two seconds per action. The players hear the app, but do not use it.
 
 ## Product Purpose
 
-Sonoplastia que segue o estado do jogo: a sanidade da mesa, o Mythos Meter e os surtos mudam a trilha sem ajuste manual. Deu certo quando o Guardião dispara o som ou registra a perda sem interromper a narração.
+Sound design that follows the state of the game: the Sanity of the table, the Mythos Meter and the bouts change the music with no manual adjustment. It works when the Keeper fires the sound or records the loss without interrupting the narration.
 
 ## Positioning
 
-Não é um soundboard genérico: conhece as regras de sanidade do Livro do Guardião (perda de 5 ou mais, um quinto no dia, Tabela VII) e deforma o som de acordo com elas.
+It is not a generic soundboard: it knows the Sanity rules of the Keeper Rulebook (a loss of 5 or more, a fifth in a day, Table VII) and deforms the sound accordingly.
 
 ## Operating Context
 
-- App desktop Electron, Windows 11; a janela vai de 800×600 a tela cheia.
-- Dois momentos: **Preparo** (importar, cortar, montar playlists e cenas, cadastrar fichas) e **Ao Vivo** (disparar, ajustar volume, registrar sanidade, mudar a tensão).
-- A mesa é ruidosa e escura; mouse, teclado e às vezes tela de toque.
+- Electron desktop app, Windows 11; the window goes from 800×600 to full screen.
+- Two moments: **Prep** (import, cut, build playlists and scenes, register sheets) and **Live** (fire, adjust volume, record Sanity, change the tension).
+- The table is noisy and dark; mouse, keyboard and sometimes a touch screen.
 
 ## Capabilities and Constraints
 
-- Módulos: Investigações, Liber Azathoth (biblioteca), Sessão (soundboard, playlists, cenas, sanidade, surtos, Mythos Meter, Forçar a Rolagem, voz) e Linha do tempo.
-- Tudo é local: SQLite e arquivos do computador. O arquivo original nunca é alterado; corte, volume, BPM e tom são metadados.
-- Um só `AudioContext`; regras do jogo em `src/state/`; a tela envia eventos e mostra estado.
-- Sanidade é em pontos, nunca em porcentagem. Os termos são os do jogo em português: Guardião, investigador, surto, perícia Mythos.
-- Textos em português do Brasil.
+- Modules: Investigations, Liber Azathoth (library), Session (soundboard, playlists, scenes, Sanity, bouts, Mythos Meter, Push the Roll, voice) and Timeline.
+- Everything is local: SQLite and files on the computer. The original file is never changed; cut, volume, BPM and key are metadata.
+- A single `AudioContext`; game rules in `src/state/`; the screen sends events and shows state.
+- Sanity is in points, never in percentage. The terms are those of the game: Keeper, investigator, bout of madness, Cthulhu Mythos skill.
+- Every text exists in Brazilian Portuguese and English.
 
 ## Brand Commitments
 
-- Nome e letreiro `TENEBRISONA` na tela inicial, com a fonte Aon Cari Celtic.
-- IM Fell English para títulos.
-- Terror cósmico de arquivo e grimório: petróleo, couro, bronze, âmbar e osso.
-- Recusas do dono do produto: painel SaaS genérico, neon, vidro decorativo, textinhos acima de títulos, grades de cartões idênticos.
+- Name and wordmark `TENEBRISONA` on the home screen, in the Aon Cari Celtic font.
+- IM Fell English for titles.
+- Cosmic horror of archive and grimoire: petrol, leather, bronze, amber and bone.
+- What the product owner refuses: generic SaaS dashboard, neon, decorative glass, small text above titles, grids of identical cards.
 
 ## Evidence on Hand
 
-- Requisitos em `docs/product/`, decisões em `docs/adr/`, estado em `docs/status.md`.
-- Não há pesquisa com usuários, métricas de uso nem depoimentos: não invente.
+- Requirements in `docs/product/`, decisions in `docs/adr/`, state in `docs/status.md`.
+- There is no user research, usage metrics or testimonials: do not make them up.
 
 ## Product Principles
 
-1. Ao vivo, o olho acha e a mão acerta: estado óbvio, alvo grande, nada se move sob o cursor.
-2. O estado que muda o som está sempre visível: tensão, Vácuo, sanidade, cicatriz, microfone.
-3. Nada destrutivo ao vivo; no Preparo, o que apaga pede confirmação e diz o que se perde.
-4. A regra do jogo é do livro, não da interface.
-5. Atmosfera no fundo e nos títulos; clareza nos controles.
+1. When live, the eye finds it and the hand hits it: obvious state, large target, nothing moves under the cursor.
+2. The state that changes the sound is always visible: tension, Vacuum, Sanity, scar, microphone.
+3. Nothing destructive when live; in Prep, whatever deletes asks for confirmation and says what is lost.
+4. The rule of the game belongs to the book, not to the interface.
+5. Atmosphere in the background and the titles; clarity in the controls.
 
 ## Accessibility & Inclusion
 
-- WCAG 2.2 AA: texto 4.5:1, controles 3:1, foco sempre visível, tudo pelo teclado, estado nunca só por cor.
-- Movimento reduzido: automático pelo sistema ou escolhido em Configurações.
+- WCAG 2.2 AA: text 4.5:1, controls 3:1, focus always visible, everything by keyboard, state never by color alone.
+- Reduced motion: automatic from the system or chosen in Settings.

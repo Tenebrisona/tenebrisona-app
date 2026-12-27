@@ -1,18 +1,20 @@
-# DevOps: CI, contêineres e release
+# DevOps: CI, containers and release
 
-O desenvolvimento diário continua no Windows, com `npm run dev`. Nada aqui é necessário para usar o app. Os motivos estão no [ADR 0004](adr/0004-docker-and-ci.md).
+**English** · [Português (Brasil)](devops.pt-BR.md)
 
-## Diagnóstico local
+Day-to-day development stays on Windows, with `npm run dev`. Nothing here is needed to use the app. The reasons are in [ADR 0004](adr/0004-docker-and-ci.md).
 
-| Comando | O que faz | Código de saída |
+## Local diagnosis
+
+| Command | What it does | Exit code |
 |---|---|---|
-| `node scripts/devops/verify-env.mjs` | Confere Node, dependências e ferramentas opcionais. Não mostra variáveis nem segredos | 1 se faltar algo obrigatório |
-| `node scripts/devops/check-repo-hygiene.mjs` | Procura `.env`, bancos, certificados, áudio acima de 1 MB e segredos no índice do Git | 1 se achar algo, 2 se o Git falhar |
-| `node scripts/devops/validate-devops.mjs` | Valida JSON, YAML, `.gitattributes` e o compose, e lista o que não validou | 1 se houver erro |
+| `node scripts/devops/verify-env.mjs` | Checks Node, dependencies and optional tools. It shows neither variables nor secrets | 1 if something required is missing |
+| `node scripts/devops/check-repo-hygiene.mjs` | Looks for `.env`, databases, certificates, audio above 1 MB and secrets in the Git index | 1 if it finds something, 2 if Git fails |
+| `node scripts/devops/validate-devops.mjs` | Validates JSON, YAML, `.gitattributes` and the compose file, and lists what it did not validate | 1 if there is an error |
 
-## Contêineres
+## Containers
 
-Precisa do Docker ligado. O código é copiado para a imagem; só o resultado volta, em `dist/docker/`. Nenhuma porta é publicada.
+Docker must be running. The code is copied into the image; only the result comes back, in `dist/docker/`. No port is published.
 
 ```text
 docker compose --profile checks run --rm --build checks
@@ -21,71 +23,79 @@ docker compose --profile build-linux run --rm --build build-linux
 docker compose --profile build-win run --rm --build build-win
 ```
 
-- `checks`: tipos, lint, testes e build no Linux.
-- `e2e`: o app real em uma tela virtual, com log e capturas em `dist/docker/e2e`.
-- `build-linux` e `build-win`: AppImage e instalador para Windows, este por Wine e sem assinatura. Para distribuir, prefira o do GitHub Actions, gerado no Windows.
-- Cada contêiner usa até 2 CPUs e 4 GB. O build da imagem não tem esse limite: não o rode enquanto mede o desempenho do app.
-- As imagens base são fixas. Ao mudar o Node, atualize `.nvmrc` e `Dockerfile.ci` juntos; o `validate-devops.mjs` acusa a diferença.
-- O `.devcontainer/` serve para checagens e testes. A janela e o som do app são do Windows.
+- `checks`: types, lint, tests and build on Linux.
+- `e2e`: the real app on a virtual screen, with log and captures in `dist/docker/e2e`.
+- `build-linux` and `build-win`: AppImage and Windows installer, the latter through Wine and unsigned. To distribute, prefer the one from GitHub Actions, made on Windows.
+- Each container uses up to 2 CPUs and 4 GB. The image build has no such limit: do not run it while measuring the performance of the app.
+- The base images are fixed. When changing Node, update `.nvmrc` and `Dockerfile.ci` together; `validate-devops.mjs` reports the difference.
+- The `.devcontainer/` is for checks and tests. The window and the sound of the app belong to Windows.
 
-## E2E em paralelo
+## E2E in parallel
 
-`npm run e2e` prepara o app uma vez e roda várias suítes ao mesmo tempo, cada uma com seu Electron, sua porta e sua pasta temporária. O log de cada uma fica em `.cache/e2e-logs/`.
+`npm run e2e` prepares the app once and runs several suites at the same time, each with its own Electron, port and temporary folder. The log of each one is in `.cache/e2e-logs/`.
 
-| Medida em 23/12/2026 (i5-9300H, 8 threads, 32 GB) | Tempo |
+| Measured on December 23, 2026 (i5-9300H, 8 threads, 32 GB) | Time |
 |---|---|
-| Uma por vez, 23 suítes | 1.509 s |
-| 4 ao mesmo tempo, 26 suítes (3 novas) | 857 s |
+| One at a time, 23 suites | 1,509 s |
+| 4 at the same time, 26 suites (3 new) | 857 s |
 
-- A suíte `loops` levou 791 s nessa rodada e define o tempo total: mais suítes ao mesmo tempo não ajudam enquanto ela não for dividida.
-- O som é gerado em tempo real. Com o processador cheio, `loops` pode acusar buracos de milissegundos que somem quando ela roda sozinha: na rodada acima, dois testes falharam assim e passaram na repetição. Antes de investigar, rode `npm run e2e -- loops`.
-- `--retries=1` repete uma suíte que falhou e informa isso no resumo.
+- The `loops` suite took 791 s in that run and sets the total time: more suites at once do not help until it is split.
+- Sound is generated in real time. With a busy processor, `loops` may report gaps of milliseconds that vanish when it runs alone: in the run above, two tests failed that way and passed on a second try. Before investigating, run `npm run e2e -- loops`.
+- `--retries=1` repeats a suite that failed and says so in the summary.
 
 ## GitHub Actions
 
-| Workflow | Quando | O que faz |
+| Workflow | When | What it does |
 |---|---|---|
-| `ci.yml` | PR e `main` | Checagens em Linux e Windows |
-| `security.yml` | PR, `main` e segundas-feiras | `npm audit` e busca de segredos no histórico |
-| `release-package.yml` | tag `v*` ou manual | Pacotes de Linux e Windows, por 7 dias, e release em rascunho na tag |
+| `ci.yml` | PR and `main` | Checks on Linux and Windows |
+| `security.yml` | PR, `main` and Mondays | `npm audit` and a search for secrets in the history |
+| `release-package.yml` | `v*` tag or by hand | Linux and Windows packages, for 7 days, and a draft release on the tag |
 
-O job `e2e-linux` saiu do `ci.yml` em 24/12/2026, porque ainda falhava. Os E2E no Linux rodam só à mão, com `docker compose --profile e2e run --rm --build e2e`. Para trazer o job de volta, recupere-o do histórico do arquivo depois de várias execuções verdes no contêiner.
+The `e2e-linux` job left `ci.yml` on December 24, 2026, because it still failed. E2E on Linux only runs by hand, with `docker compose --profile e2e run --rm --build e2e`. To bring the job back, take it from the history of the file after several green runs in the container.
 
-### E2E em Linux
+### E2E on Linux
 
-Medido em 23/12/2026 no contêiner, com 2 CPUs, em 16 minutos: 76 de 85 testes passam, com a opção `--enable-unsafe-swiftshader` no `e2e/driver.mjs`. Sem ela não há WebGL, e os testes que não aceitam avisos na página falham. As 9 falhas:
+Measured on December 23, 2026 in the container, with 2 CPUs, in 16 minutes: 76 of 85 tests pass, with the `--enable-unsafe-swiftshader` option in `e2e/driver.mjs`. Without it there is no WebGL, and the tests that accept no warnings on the page fail. The 9 failures:
 
-| Arquivo | Testes | O que se viu |
+| File | Tests | What was seen |
 |---|---|---|
-| `cockpit` | 5 | Em 800x600, o texto de dois botões passa 1 px da altura. Nos outros, a regra está em um estado diferente do esperado; pode ser efeito da primeira falha |
-| `navigation` | 3 | O fundo desenha menos quadros que o mínimo do teste, e um aviso de WebGL perdido sobra para o teste seguinte |
-| `database` | 1 | O botão "Investigações" não respondeu em 10 s |
+| `cockpit` | 5 | At 800x600, the text of two buttons is 1 px taller than its box. In the others, the rule is in a different state than expected; it may be an effect of the first failure |
+| `navigation` | 3 | The background draws fewer frames than the minimum of the test, and a lost WebGL warning is left over for the next test |
+| `database` | 1 | The "Investigations" button did not answer in 10 s |
 
-As causas não foram investigadas.
+The causes were not investigated.
 
-Em 26/12/2026, fora do Docker, num contêiner Ubuntu com 4 CPUs, as 41 suítes passaram. O Electron não abre como root: rode com um usuário comum e `xvfb-run -a npm run e2e`. A saída de som ali é de 44,1 kHz, e `loops` e `long-loops` escrevem os seus arquivos na taxa que o app usa. `waveform` precisa do `ffmpeg`, porque o Electron de Linux não grava AAC. Falta repetir no contêiner do projeto.
+On December 26, 2026, outside Docker, in an Ubuntu container with 4 CPUs, all 41 suites passed. Electron does not open as root: run it as a regular user, with `xvfb-run -a npm run e2e`. The sound output there is 44.1 kHz, and `loops` and `long-loops` write their files at the rate the app uses. `waveform` needs `ffmpeg`, because Electron on Linux does not record AAC. It has not been repeated in the project's container.
 
 ## Release
 
-1. Atualize `version` no `package.json`. O nome dos arquivos vem dele, não da tag.
-2. Faça o merge na `main` com o CI verde.
-3. Crie e envie a tag: `git tag v0.1.0` e `git push origin v0.1.0`.
-4. Baixe o instalador do rascunho, confira o `SHA256SUMS.txt` e siga a lista abaixo.
-5. Publique o rascunho à mão no GitHub.
+1. Update `version` in `package.json`. The file names come from it, not from the tag.
+2. Merge into `main` with a green CI.
+3. Create and push the tag: `git tag v0.1.0` and `git push origin v0.1.0`.
+4. Download the installer from the draft, check `SHA256SUMS.txt` and follow the list below.
+5. Publish the draft by hand on GitHub.
 
-Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
+Without a certificate, Windows shows the SmartScreen warning. That is expected.
 
-### Conferir no Windows
+### Menu music in the first release
 
-- [ ] O instalador e a versão portátil abrem.
-- [ ] Um banco da versão anterior abre com os dados, depois de uma cópia de segurança.
-- [ ] Importar um áudio, tocar em cada barramento e usar **Parar tudo**.
-- [ ] O microfone funciona na voz do Guardião.
-- [ ] O Preparo e o Ao Vivo cabem em 800x600.
-- [ ] Fechar e reabrir mantém a sessão.
+The first public release should ship with the menu music. Packages made by GitHub come without it, because the file is not in Git. So:
 
-## Só o dono do repositório pode fazer
+1. Get written permission from whoever owns the recording to distribute it inside a free, open-source app. The credit in the app is not a license.
+2. Put `menu-theme.ogg` and the `native/` folder in `resources/audio/`, as in [its README](../resources/audio/README.md).
+3. Run `npm run dist:win` on that machine, and replace the Windows files of the draft with the ones in `dist/`.
+4. Redo `SHA256SUMS.txt`, and take from the notes of the release the sentence that says the packages come without music and recordings.
 
-- **Proteger a `main`:** exigir `check (ubuntu-latest)` e `check (windows-latest)`. O repositório é público, então não pede plano pago.
-- **Dependabot:** ligar os alertas e as atualizações de segurança em *Settings*.
-- **Certificado:** cadastrar `CSC_LINK` e `CSC_KEY_PASSWORD` nos segredos do Actions. Sem eles, o pacote sai sem assinatura.
+### Check on Windows
+
+- [ ] The installer and the portable version open.
+- [ ] A database from the previous version opens with its data, after a backup.
+- [ ] Import a sound, play on each bus and use **Stop everything**.
+- [ ] The microphone works in the Keeper's voice.
+- [ ] Prep and Live fit in 800x600.
+- [ ] Closing and reopening keeps the session.
+
+## Only the repository owner can do
+
+- **Dependabot:** turn on the security updates in *Settings*.
+- **Certificate:** register `CSC_LINK` and `CSC_KEY_PASSWORD` in the Actions secrets. Without them, the package comes out unsigned.

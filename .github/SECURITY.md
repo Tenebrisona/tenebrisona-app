@@ -1,6 +1,6 @@
-# Security / Segurança
+# Security
 
-**English** · [Português](#português)
+**English** · [Português (Brasil)](SECURITY.pt-BR.md)
 
 ## Report a vulnerability
 
@@ -12,29 +12,19 @@ Fixes go to the latest release and to `main`.
 
 **Especially relevant:** the Foundry VTT bridge and the players' headphones (servers on the local network), importing files and links, IPC between the interface and Electron, and storage of tokens.
 
-## Português
+## What never goes to Git, issues, PRs or CI logs
 
-### Como avisar de uma vulnerabilidade
+- `.env*` files (except `.env.example`, without real values).
+- Tokens and secrets: they stay only in Electron's main process.
+- Local databases (`*.db`, `*.sqlite*`, `.bak` copies): they hold the data of your sessions.
+- Signing certificates: only in the GitHub Actions secrets (`CSC_LINK`, `CSC_KEY_PASSWORD`).
 
-Use o [relato privado do GitHub](https://github.com/Tenebrisona/tenebrisona-app/security/advisories/new). Não abra issue nem discussão pública.
+## If a secret leaks
 
-Diga a versão ou o commit, o sistema, como reproduzir e o que um atacante conseguiria fazer. Não inclua tokens reais, dados de jogadores nem o seu banco. O projeto é mantido por voluntários: respondemos assim que possível e publicamos um aviso quando houver correção.
+1. Revoke it, or make a new one, in the service it came from. The repository is public: deleting the file or the commit is not enough.
+2. Update the local `.env` and the GitHub secrets.
+3. Only then decide whether rewriting the history is worth it.
 
-As correções entram na release mais recente e na `main`.
+## What is checked automatically
 
-### O que nunca vai para o Git, issues, PRs ou logs de CI
-
-- Arquivos `.env*` (exceto `.env.example`, sem valores reais).
-- Tokens e segredos: ficam só no processo principal do Electron.
-- Bancos locais (`*.db`, `*.sqlite*`, cópias `.bak`): contêm os dados das suas sessões.
-- Certificados de assinatura: só nos segredos do GitHub Actions (`CSC_LINK`, `CSC_KEY_PASSWORD`).
-
-### Se um segredo vazar
-
-1. Revogue ou gere outro no serviço de origem. O repositório é público: apagar o arquivo ou o commit não basta.
-2. Atualize o `.env` local e os segredos do GitHub.
-3. Só depois decida se vale reescrever o histórico.
-
-### O que é verificado automaticamente
-
-O workflow `Security` roda `npm audit` e procura segredos no histórico com o gitleaks. PRs de forks rodam sem acesso aos segredos do repositório.
+The `Security` workflow runs `npm audit` and looks for secrets in the history with gitleaks. PRs from forks run without access to the secrets of the repository.

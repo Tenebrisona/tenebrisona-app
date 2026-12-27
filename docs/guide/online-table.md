@@ -1,0 +1,63 @@
+# Phones, Discord and Foundry
+
+**English** · [Português (Brasil)](online-table.pt-BR.md)
+
+[Guide index](README.md) · Before: [Voices and outputs](voices-and-outputs.md) · Next: [Shortcuts and help](shortcuts-and-help.md)
+
+Three ways to reach the players, and you can use them together.
+
+| Where the players are | Use | What they hear |
+|---|---|---|
+| At your table, on the same Wi-Fi | [Table headphones](#whisper-to-one-players-phone) | Private whispers and bouts, on their phone |
+| In a voice call | [Discord bot](#play-the-session-in-discord) | The whole soundtrack, in stereo |
+| In Foundry VTT | [Foundry module](#connect-foundry-vtt) | Private whispers and bouts, in the browser |
+
+> [!NOTE]
+> These three were tested with simulated phones, a simulated Discord and a simulated Foundry, and still need a real table. Try them before the night of the session, and [tell us](https://github.com/Tenebrisona/tenebrisona-app/issues) what happened.
+
+## Whisper to one player's phone
+
+Only one person hears footsteps behind them. The others see their face. It is the best effect in the app, and it costs one QR code.
+
+![Investigators tab with the headphones room open and the phones connected](../assets/screens/en-US/headphones.webp)
+
+1. In Prep, on the **Investigators** tab, press **Open table phones**. If Windows Firewall asks, allow private networks.
+2. On the card of the investigator, open **QR and link**. The player scans the code, taps the page and puts on headphones.
+3. Press **Test phone**. The player should hear it.
+4. Use **Whisper** to send a sound, in Prep or in Live. Bouts can also play only on the phone.
+
+Good to know:
+
+- Phones and computer must be on the same Wi-Fi.
+- The phone can stay with the screen off. On older iPhones, the sound stops with the screen.
+- If nobody is listening, a private bout plays on the table. A whisper does not, because it would give the secret away.
+- The page uses plain http. Someone who eavesdrops on your Wi-Fi could hear the whispers. Choose your cultists carefully.
+
+## Play the session in Discord
+
+A bot of your own joins the voice channel and plays the soundtrack, without the noise filter that Discord applies to microphones.
+
+1. Open **Settings > Direct stream to Discord** and follow **How to prepare the bot**. In the Developer Portal, create an application, open **Bot** and click **Reset Token**.
+2. Paste the token in the app and press **Save and connect**.
+3. Press **Copy invite link**, open it in the browser and add the bot to your server.
+4. Choose the server and the voice channel, and press **Join the channel**.
+
+> [!CAUTION]
+> The token is the password of the bot. Do not paste it in chats, screenshots or issues. The app encrypts it and never shows it again. If it leaks, reset it in the Developer Portal.
+
+Do you also hear the bot in the call? Turn on **Silence the table on this computer during the stream**, or lower the bot to 0% just for you. And if you send your modulated voice through the bot, mute your microphone in Discord, or there will be two of you. In this game, that is rarely good news.
+
+## Connect Foundry VTT
+
+With the `CoC7` system, a Sanity loss on the sheet changes the music by itself. Pushed rolls, combat, chases and maps also reach the app.
+
+1. In **Settings > VTT integration**, turn on **Turn on the local bridge (127.0.0.1)** and press **Copy token**.
+2. Press **Export Foundry VTT module** and choose Foundry's `Data/modules` folder. Restart Foundry.
+3. In the world, activate the **Tenebrisona** module, paste the token in its settings and check **Connect to Tenebrisona**.
+4. In Prep, use **Import the VTT party** to create or link the investigators.
+
+Open Foundry on the same computer as the app, in the Foundry app or at `http://localhost:30000`. The app never writes on your sheets.
+
+Buttons in Journals, macros and limits are in the [module guide](../../integrations/foundry-tenebrisona/README.md).
+
+Next: [Shortcuts and help](shortcuts-and-help.md)

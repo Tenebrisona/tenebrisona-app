@@ -1,19 +1,21 @@
-# 0002. Estado de jogo como máquina de estados explícita
+# 0002. Game state as an explicit state machine
 
-**Status:** aceito e implementado
+**English** · [Português (Brasil)](0002-fsm-game-state.pt-BR.md)
 
-## Contexto
+**Status:** accepted and implemented
 
-Antes desta decisão, os limiares de sanidade estavam duplicados em dois stores, e o nível do Mythos existe no store e no `MythosScheduler`, que podem divergir.
+## Context
 
-## Decisão
+Before this decision, the Sanity thresholds were duplicated in two stores, and the Mythos level lived both in the store and in the `MythosScheduler`, which could disagree.
 
-- As regras ficam em `src/state/` como funções puras em TypeScript: `(estado, evento) => estado`. Sem biblioteca de FSM.
-- O Zustand guarda o estado e o entrega ao React. Componentes enviam eventos e não comparam valores de sanidade.
-- O áudio assina as transições. A FSM não importa nada de `src/audio/`.
-- Sorteios (1D10) entram como parâmetro do evento, para os testes serem determinísticos.
-- A persistência continua no `better-sqlite3`, no processo principal.
+## Decision
 
-## Consequências
+- The rules live in `src/state/` as pure TypeScript functions: `(state, event) => state`. No FSM library.
+- Zustand keeps the state and hands it to React. Components send events and never compare Sanity values.
+- The audio subscribes to the transitions. The FSM imports nothing from `src/audio/`.
+- Dice (1D10) enter as a parameter of the event, so that tests are deterministic.
+- Persistence stays in `better-sqlite3`, in the main process.
 
-As regras do jogo podem ser testadas com Vitest, sem Electron nem áudio. Uma integração futura com VTT só precisa enviar os mesmos eventos.
+## Consequences
+
+The rules of the game can be tested with Vitest, without Electron or audio. A VTT integration only has to send the same events.

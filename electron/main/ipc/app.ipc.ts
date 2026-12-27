@@ -23,7 +23,7 @@ export function registerAppHandlers(): void {
     chrome: process.versions.chrome,
     node: process.versions.node,
     platform: process.platform,
-    changelog: { 'pt-BR': await readChangelog('CHANGELOG.md'), 'en-US': await readChangelog('CHANGELOG.en.md') }
+    changelog: { 'pt-BR': await readChangelog('CHANGELOG.pt-BR.md'), 'en-US': await readChangelog('CHANGELOG.md') }
   }))
 
   ipcMain.handle('app:checkUpdates', () => checkForUpdate(app.getVersion(), net.fetch as typeof fetch))

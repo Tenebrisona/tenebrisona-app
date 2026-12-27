@@ -1,6 +1,8 @@
 # Handoff: wt/devops-infra
 
-Commits, sobre `68d3b74`: `chore` (`.gitattributes`, `.editorconfig`, `.nvmrc`), `build` (`scripts/devops/`), `build` (Docker e devcontainer), `ci` (`.github/`) e `docs`. Runbook em [devops.md](devops.md); motivos no [ADR 0004](adr/0004-docker-and-ci.md).
+> Registro de uma branch já integrada. O runbook atual é o [devops.md](../devops.pt-BR.md).
+
+Commits, sobre `68d3b74`: `chore` (`.gitattributes`, `.editorconfig`, `.nvmrc`), `build` (`scripts/devops/`), `build` (Docker e devcontainer), `ci` (`.github/`) e `docs`. Runbook em [devops.md](../devops.pt-BR.md); motivos no [ADR 0004](../adr/0004-docker-and-ci.pt-BR.md).
 
 ## Patches em arquivos bloqueados
 

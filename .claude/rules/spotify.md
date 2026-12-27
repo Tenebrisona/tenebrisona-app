@@ -7,7 +7,7 @@ paths:
 
 # Spotify
 
-Leia `docs/adr/0003-spotify-and-local-audio.md` antes de mudar algo aqui.
+Leia `docs/adr/0003-spotify-and-local-audio.pt-BR.md` antes de mudar algo aqui.
 
 - Spotify e áudio local se alternam. Pause o Spotify antes de tocar qualquer som local.
 - Controle a reprodução pela Web API (Spotify Connect). Não adicione o Web Playback SDK.

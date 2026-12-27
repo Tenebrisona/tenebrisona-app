@@ -1,138 +1,142 @@
-# Tenebrisona para Foundry VTT
+# Tenebrisona for Foundry VTT
 
-Manda ao Tenebrisona o que acontece na mesa: Sanidade, surtos, Mythos de Cthulhu, combate, perseguições e rolagens forçadas. Um mapa pode tocar uma Cena, e o Guardião tem um painel e botões nos Journals. Funciona com o sistema `CoC7`, no Foundry 12 ou mais novo; o CoC7 9.2 exige o 13. Na volta, traz o estado da sessão para o Guardião e os sons privados de cada jogador: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-## Instalar
+It tells Tenebrisona what happens at the table: Sanity, bouts, Cthulhu Mythos, combat, chases and pushed rolls. A map can play a Scene, and the Keeper has a panel and buttons in Journals. It works with the `CoC7` system, on Foundry 12 or newer; CoC7 9.2 requires 13. On the way back, it brings the state of the session to the Keeper and the private sounds to each player: nothing you do in Tenebrisona, not even undoing, changes the sheets in Foundry.
 
-1. No Tenebrisona, abra as configurações, ligue a ponte do VTT e copie o token.
-2. Grave o módulo pelo botão do Tenebrisona na pasta `Data/modules` do Foundry e reinicie o Foundry. Se o Foundry usa a pasta padrão, a janela já abre nela.
-3. No mundo, ative o módulo **Tenebrisona**. Em *Configurar ajustes*, cole o token e marque **Ligar ao Tenebrisona**.
+## Install
 
-Já tinha uma versão anterior? Grave de novo por cima e reinicie o Foundry. O Tenebrisona avisa, nas configurações, quando o módulo conectado é mais antigo que o dele.
+1. In Tenebrisona, open Settings, turn on the VTT bridge and copy the token.
+2. Save the module with Tenebrisona's button in Foundry's `Data/modules` folder and restart Foundry. If Foundry uses the default folder, the window already opens there.
+3. In the world, activate the **Tenebrisona** module. In *Configure Settings*, paste the token and check **Connect to Tenebrisona**.
 
-O token fica só no seu navegador. Só envia o Guardião ativo do Foundry (`game.users.activeGM`), e o navegador dele precisa estar no mesmo computador do Tenebrisona.
+Already had an earlier version? Save it again on top and restart Foundry. Tenebrisona warns, in its settings, when the connected module is older than its own.
 
-### O endereço do Foundry importa
+The token stays only in your browser. Only the active Keeper of Foundry (`game.users.activeGM`) sends, and their browser must be on the same computer as Tenebrisona.
 
-A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
+### The address of Foundry matters
 
-| Como você abre o Foundry | Funciona? |
+The bridge only answers on `127.0.0.1`, and the browser decides who can get there:
+
+| How you open Foundry | Does it work? |
 |---|---|
-| No app do Foundry, ou em `http://localhost:30000` | Sim. É o jeito recomendado. |
-| `https://…` (The Forge, servidor próprio) | Chrome e Edge pedem permissão para acessar apps deste dispositivo: aceite. O Safari não abre `ws://127.0.0.1` numa página https. |
-| `http://192.168.…:30000` | O Chrome atual nega sem perguntar, porque a página não é segura. Use `localhost` no computador do Guardião. |
+| In the Foundry app, or at `http://localhost:30000` | Yes. This is the recommended way. |
+| `https://…` (The Forge, your own server) | Chrome and Edge ask for permission to access apps on this device: accept. Safari does not open `ws://127.0.0.1` on an https page. |
+| `http://192.168.…:30000` | Current Chrome denies without asking, because the page is not secure. Use `localhost` on the Keeper's computer. |
 
-## O que ele envia sozinho
+## What it sends by itself
 
-- **Sanidade:** a diferença de `system.attribs.san.value` dos personagens de jogadores. Corrigir a ficha à mão também conta como perda ou ganho. Tokens sem vínculo com a ficha não contam.
-- **Mythos de Cthulhu:** quando a perícia muda na ficha. Os pontos que o novo máximo (99 menos Mythos) tira não contam como perda.
-- **Carta de Sanidade do CoC7 9:** a rolagem de INT, o surto (tipo e rodadas, lidos da tabela do sistema em português ou inglês) e o fim dele. Se a tabela trouxer um surto que o Tenebrisona não conhece, ele sorteia o tipo. Um surto resumido começa e termina na hora.
-- **Condições da ficha:** morte e volta, fim da insanidade temporária e da indefinida, e fim do dia, quando as perdas do dia voltam a zero. Tudo isso segue o ajuste da Sanidade.
-- **Perseguição do CoC7 9:** começo, distância (a menor entre quem caça e a presa, de 1 a 5), obstáculos e fim. Termina em "capturados" se alguém foi alcançado, em "escaparam" se a presa estava no último local com *incluir quem escapou* ligado, e sem desfecho nos outros casos. Uma perseguição que já estava em curso quando você conecta é acompanhada, mas não começa sozinha. O Tenebrisona também tem um ajuste para ignorar o rastreador; as macros valem sempre.
-- **Pausa (desligada de início):** pausar o Foundry para o relógio da sessão. O som continua.
-- **Combate:** quando um combate começa e quando o último é apagado.
-- **Rolagem forçada:** quando a carta de uma rolagem do CoC7 recebe a segunda rolagem, de uma pessoa só, combinada ou oposta. O resultado vai 2,5 s depois; com o Dice So Nice, quando os dados daquela carta param, em até 8,5 s. Numa combinada sem a regra "todos" ou "qualquer um", com testes que terminaram diferente, o resultado fica com o Guardião.
-- **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Vão também a Sanidade, a perícia Cthulhu Mythos, se está morto e o nome do jogador, para o botão **Importar elenco do VTT** do modo Preparo. Ninguém é criado sem esse clique.
+- **Sanity:** the difference in `system.attribs.san.value` of the players' characters. Correcting the sheet by hand also counts as a loss or a gain. Tokens not linked to the sheet do not count.
+- **Cthulhu Mythos:** when the skill changes on the sheet. Points taken by the new maximum (99 minus Mythos) do not count as a loss.
+- **CoC7 9 Sanity card:** the INT roll, the bout (type and rounds, read from the system's table in Portuguese or English) and its end. If the table brings a bout that Tenebrisona does not know, it draws the type. A summarized bout starts and ends at once.
+- **Conditions of the sheet:** death and return, end of temporary and indefinite insanity, and end of the day, when the losses of the day go back to zero. All of this follows the Sanity setting.
+- **CoC7 9 chase:** start, distance (the smallest between a hunter and the prey, from 1 to 5), obstacles and end. It ends in "caught" if someone was reached, in "escaped" if the prey was at the last location with *include escaped* on, and without an outcome in the other cases. A chase that was already under way when you connect is followed, but does not start by itself. Tenebrisona also has a setting to ignore the tracker; macros always count.
+- **Pause (off at first):** pausing Foundry stops the clock of the session. The sound goes on.
+- **Combat:** when a combat starts and when the last one is deleted.
+- **Pushed roll:** when the card of a CoC7 roll gets its second roll, of a single person, combined or opposed. The result goes 2.5 s later; with Dice So Nice, when the dice of that card stop, within 8.5 s. In a combined roll without the "all" or "any" rule, with rolls that ended differently, the result is up to the Keeper.
+- **Party:** when connecting, the players' characters, to link each one to the investigator of the same name. It also sends Sanity, the Cthulhu Mythos skill, whether they are dead and the name of the player, for the **Import the VTT party** button of Prep mode. Nobody is created without that click.
 
-Cada um tem um ajuste para desligar, menos o grupo.
+Each one has a setting to turn it off, except the party.
 
-## Mapas
+## Maps
 
-Nas configurações de um mapa, só o Guardião vê três campos: a **Cena** do Tenebrisona, o **nível do Mythos** e se a **playlist do Foundry** deve parar. Valem quando o mapa é *ativado*, e não quando é só visto. A playlist só para se houver uma Cena ou um nível escolhido e uma sessão aberta.
+In the configuration of a map, only the Keeper sees three fields: the Tenebrisona **Scene**, the **Mythos level** and whether the **Foundry playlist** should stop. They apply when the map is *activated*, not when it is only viewed. The playlist only stops if a Scene or a level is chosen and a session is open.
 
-## Botões nos Journals e no chat
+## Buttons in Journals and in the chat
 
-Escreva no texto, com ou sem o rótulo entre chaves:
+Write in the text, with or without the label in braces:
 
-| Texto | O que faz |
+| Text | What it does |
 |---|---|
-| `@Tenebrisona[scene:O Porão]{Descer}` | Toca a Cena. |
-| `@Tenebrisona[mythos:2]` | Nível do Mythos, de 1 a 3. |
-| `@Tenebrisona[vacuum:on]` ou `off` | Vácuo. |
-| `@Tenebrisona[chase:foot:3]` | Começa a perseguição: `foot`, `vehicle`, `underground` ou `cosmic`, e a distância, que é opcional. |
-| `@Tenebrisona[chase:end]` | Encerra sem desfecho. Com `chase:end:escaped` ou `chase:end:caught`, com ele. |
-| `@Tenebrisona[stop]` | Para tudo. |
+| `@Tenebrisona[scene:The Cellar]{Go down}` | Plays the Scene. |
+| `@Tenebrisona[mythos:2]` | Mythos level, from 1 to 3. |
+| `@Tenebrisona[vacuum:on]` or `off` | Vacuum. |
+| `@Tenebrisona[chase:foot:3]` | Starts the chase: `foot`, `vehicle`, `underground` or `cosmic`, and the distance, which is optional. |
+| `@Tenebrisona[chase:end]` | Ends without an outcome. With `chase:end:escaped` or `chase:end:caught`, with one. |
+| `@Tenebrisona[stop]` | Stops everything. |
 
-Os jogadores não veem o botão, mas quem pode editar a página lê o texto original. No chat, só funciona o que um Guardião escreveu. Numa página que um jogador edita, confira a ação ao passar o mouse: o rótulo é o que ele quiser.
+Players do not see the button, but whoever can edit the page reads the original text. In the chat, only what a Keeper wrote works. On a page that a player edits, check the action by hovering over it: the label is whatever they like.
 
-## Painel do Guardião
+## Keeper's panel
 
-Nos controles de tokens, o botão com as máscaras abre o painel: Sanidade do grupo, nível, Vácuo, perseguição, Cenas e "Parar tudo". Por macro, `game.tenebrisona.openPanel()`. Ele funciona no navegador que está ligado ao Tenebrisona.
+In the token controls, the button with the masks opens the panel: group Sanity, level, Vacuum, chase, Scenes and "Stop everything". By macro, `game.tenebrisona.openPanel()`. It works in the browser that is connected to Tenebrisona.
 
-## Sons que só um jogador ouve
+## Sounds that only one player hears
 
-Um surto com áudio privado e o botão **Sussurrar** do Tenebrisona tocam no navegador de quem é dono do personagem (permissão *Dono* no ator), e nunca no dos Guardiões. Se o investigador tiver um celular conectado nos Fones da Mesa, o som vai para o celular.
+A bout with private audio and Tenebrisona's **Whisper** button play in the browser of whoever owns the character (*Owner* permission on the actor), and never in the Keepers'. If the investigator has a phone connected in the Table Headphones, the sound goes to the phone.
 
-- Cada jogador precisa clicar uma vez na página do Foundry depois de abri-la: antes disso, o navegador não toca nada, e o Tenebrisona não o conta como ouvinte.
-- O volume fica em *Configurar ajustes*, em **Volume dos sussurros**. Peça fones de ouvido.
-- Se ninguém ouvir um surto privado, ele toca na mesa. Um sussurro manual não toca na mesa.
-- Arquivos de até 8 MB. O app espera pelo som conforme o tamanho dele: de 6 s até 38 s para o maior.
-- Os navegadores da mesa confiam uns nos outros: um jogador que escreva código no console pode se passar por outra pessoa, e fazer um colega ouvir um som ou deixar de ouvir. Ele não consegue ouvir o que é de outro.
+- Each player has to click once on the Foundry page after opening it: before that, the browser plays nothing, and Tenebrisona does not count them as a listener.
+- The volume is in *Configure Settings*, under **Whisper volume**. Ask for headphones.
+- If nobody hears a private bout, it plays on the table. A manual whisper does not play on the table.
+- Files of up to 8 MB. The app waits for the sound according to its size: from 6 s to 38 s for the largest.
+- The browsers of the table trust each other: a player who writes code in the console can pose as someone else, and make a colleague hear a sound or stop hearing. They cannot hear what belongs to another.
 
 ## Macros
 
 ```js
 const t = game.tenebrisona
-await t.loseSanity(token.actor, 5)          // ator, uuid do ator ou nome do personagem
+await t.loseSanity(token.actor, 5)          // actor, uuid of the actor or name of the character
 await t.gainSanity('Harvey Walters', 2)
-await t.intCheck('Harvey Walters', true)    // passou no teste de INT
-await t.bout('Harvey Walters', { kind: 'paranoia', rounds: 4 })   // ou sem os dois: o app sorteia
-                                            // vale em qualquer fase, até em quem estava são; não em quem já perdeu toda a Sanidade
+await t.intCheck('Harvey Walters', true)    // passed the INT roll
+await t.bout('Harvey Walters', { kind: 'paranoia', rounds: 4 })   // or without both: the app draws them
+                                            // works in any phase, even on someone sane; not on someone who already lost all their Sanity
 await t.endBout('Harvey Walters')
-await t.startPush(); await t.endPush('fail')   // 'success', 'fail' ou nada
-await t.setMythosLevel(2)                   // de 1 a 3
+await t.startPush(); await t.endPush('fail')   // 'success', 'fail' or nothing
+await t.setMythosLevel(2)                   // from 1 to 3
 await t.setVacuum(true)
-await t.playScene('Porão')                  // nome ou número da cena
+await t.playScene('Cellar')                 // name or number of the scene
 await t.stopAll()
-await t.setPaused(true)                     // o relógio da sessão, não o som
+await t.setPaused(true)                     // the clock of the session, not the sound
 t.openPanel()
-await t.chase.start()                      // perseguição: veja abaixo
-t.state                                     // a sessão, ou null
+await t.chase.start()                       // chase: see below
+t.state                                     // the session, or null
 ```
 
-Cada chamada devolve uma promessa, que falha com o motivo se o Tenebrisona não aceitar. `t.send({ type: … })` envia qualquer evento. A cada mudança, roda o hook `tenebrisona.state`.
+Each call returns a promise, which fails with the reason if Tenebrisona does not accept it. `t.send({ type: … })` sends any event. At each change, the `tenebrisona.state` hook runs.
 
-### Perseguição
+### Chase
 
-O rastreador do CoC7 9 vai sozinho. Sem ele, use macros. Este exemplo começa uma fuga de carro, com quem caça a três locais de distância:
+The CoC7 9 tracker works by itself. Without it, use macros. This example starts an escape by car, with the hunter three locations away:
 
 ```js
 const { chase } = game.tenebrisona
 await chase.start({ role: 'flee', style: 'vehicle', distance: 3 })
 ```
 
-| Chamada | O que faz |
+| Call | What it does |
 |---|---|
-| `chase.start({ role, style, distance })` | Começa. `role`: `'flee'` (os investigadores fogem) ou `'pursue'` (perseguem). `style`: `'foot'`, `'vehicle'`, `'underground'` ou `'cosmic'`. `distance`: de 1 (ao alcance) a 5. O que faltar fica como está no Tenebrisona. |
-| `chase.setDistance(2)` | Põe a distância em um valor de 1 a 5. |
-| `chase.moveDistance(-1)` | Aproxima (`-1`) ou afasta (`1`) um local. |
-| `chase.obstacle('failed', { movesDistance: true })` | Obstáculo: `'failed'` ou `'cleared'`. Com `movesDistance`, os investigadores também perdem ou ganham um local; sem ele, vale o ajuste do Tenebrisona. |
-| `chase.end('escaped')` | Termina: `'escaped'` (a presa escapou), `'caught'` (foi alcançada) ou `'aborted'` (cancelada). |
+| `chase.start({ role, style, distance })` | Starts. `role`: `'flee'` (the investigators run) or `'pursue'` (they hunt). `style`: `'foot'`, `'vehicle'`, `'underground'` or `'cosmic'`. `distance`: from 1 (within reach) to 5. What is missing stays as it is in Tenebrisona. |
+| `chase.setDistance(2)` | Sets the distance to a value from 1 to 5. |
+| `chase.moveDistance(-1)` | One location closer (`-1`) or farther (`1`). |
+| `chase.obstacle('failed', { movesDistance: true })` | Obstacle: `'failed'` or `'cleared'`. With `movesDistance`, the investigators also lose or gain a location; without it, Tenebrisona's setting applies. |
+| `chase.end('escaped')` | Ends: `'escaped'` (the prey escaped), `'caught'` (it was reached) or `'aborted'` (canceled). |
 
-O andamento fica em `game.tenebrisona.state.chase`: `isActive`, `role`, `style`, `distance` e `round`. Para outros programas, os eventos são `chase.start`, `chase.distance` (com `delta` ou `distance`, nunca os dois), `chase.obstacle` e `chase.end`, com os mesmos campos.
+The progress is in `game.tenebrisona.state.chase`: `isActive`, `role`, `style`, `distance` and `round`. For other programs, the events are `chase.start`, `chase.distance` (with `delta` or `distance`, never both), `chase.obstacle` and `chase.end`, with the same fields.
 
-## Outros programas
+## Other programs
 
-Com o token no cabeçalho, de qualquer linguagem:
+From any language, send the token in the `Authorization` header, as `Bearer` followed by it. In PowerShell:
 
-```sh
-curl http://127.0.0.1:6768/api/v1/event -H "Authorization: Bearer SEU_TOKEN" -H "Content-Type: application/json" -d '{"type":"sanity.loss","characterName":"Harvey Walters","points":3}'
+```powershell
+$token = Read-Host 'Token'
+$event = @{ type = 'sanity.loss'; characterName = 'Harvey Walters'; points = 3 } | ConvertTo-Json
+Invoke-RestMethod http://127.0.0.1:6768/api/v1/event -Method Post -Headers @{ Authorization = "Bearer $token" } -ContentType 'application/json' -Body $event
 ```
 
-`202` é aceito, `409` quer dizer que não há sessão aberta, e `GET /api/v1/status` devolve o estado. Até 30 eventos por segundo e 16 KB cada um. Cinco tokens errados em um minuto bloqueiam, por um minuto, a página ou o programa que errou.
+`202` means accepted, `409` means that no session is open, and `GET /api/v1/status` returns the state. Up to 30 events per second and 16 KB each. Five wrong tokens in a minute block, for one minute, the page or the program that got them wrong.
 
 ### Roll20
 
-O Roll20 não tem API para isso nos planos gratuitos, e a API dos pagos roda no servidor deles, que não alcança o seu computador. A ligação só pode sair do navegador do Guardião, por um userscript (Tampermonkey, por exemplo). Este exemplo **não foi testado**, e lê a página do Roll20, que pode mudar:
+Roll20 has no API for this in the free plans, and the API of the paid ones runs on their server, which cannot reach your computer. The connection can only leave from the Keeper's browser, through a userscript (Tampermonkey, for example). This example **was not tested**, and it reads the Roll20 page, which may change:
 
 ```js
 // ==UserScript==
-// @name   Tenebrisona no Roll20
+// @name   Tenebrisona on Roll20
 // @match  https://app.roll20.net/editor/*
 // @grant  none
 // ==/UserScript==
-// Quem fala no chat ouve o que o script envia: escreva "!san Harvey Walters 3".
-const token = 'SEU_TOKEN'
+// The script sends what is said in the chat: write "!san Harvey Walters 3".
+const token = 'YOUR_TOKEN'
 const isOld = new WeakSet(document.querySelectorAll('#textchat .message'))
 new MutationObserver(() => {
   for (const message of document.querySelectorAll('#textchat .message')) {
@@ -149,13 +153,13 @@ new MutationObserver(() => {
 }).observe(document.body, { childList: true, subtree: true })
 ```
 
-Qualquer jogador que escreva isso no chat dispara o evento, e o token fica legível para os scripts da página do Roll20. Se isso incomodar, gere um token novo no fim da sessão.
+Any player who writes that in the chat fires the event, and the token is readable by the scripts of the Roll20 page. If that bothers you, make a new token at the end of the session.
 
-## O que não foi verificado
+## What was not verified
 
-- O módulo não rodou dentro de um Foundry de verdade. A leitura da ficha e da carta de rolagem vem do código do sistema CoC7 9.2; nas versões 7.24 a ficha guarda a Sanidade no mesmo lugar.
-- A carta de Sanidade, a de obstáculo, o item de perseguição e as condições seguem o código do CoC7 9.2. O painel, os botões e os campos do mapa foram testados numa página simulada, e não na interface do Foundry 13 ou 14.
-- O CoC7 9.2 não oferece forçar a rolagem na carta de obstáculo de perseguição. O módulo já a entende, se uma versão futura oferecer.
-- As cartas combinadas, opostas e as do CoC7 7 também vêm do código do sistema (7.20, 7.24 e 9.2), sem um mundo de verdade. Se uma falhar, use `startPush` e `endPush`.
-- Os sons privados foram testados com o módulo de verdade em três navegadores, mas numa mesa simulada, sem o servidor do Foundry. Do Foundry 13 em diante, cada som vai só para o destinatário. No 12, se o servidor ignorar a lista de destinatários, o pacote chega aos outros jogadores sem título, e eles não o ouvem.
-- A permissão do Chrome e o bloqueio do Safari vêm da documentação, e não de um teste.
+- The module did not run inside a real Foundry. The reading of the sheet and of the roll card comes from the code of the CoC7 9.2 system; in versions 7.24 the sheet keeps Sanity in the same place.
+- The Sanity card, the obstacle card, the chase item and the conditions follow the code of CoC7 9.2. The panel, the buttons and the fields of the map were tested on a simulated page, and not in the interface of Foundry 13 or 14.
+- CoC7 9.2 does not offer pushing the roll on the chase obstacle card. The module already understands it, if a future version offers it.
+- The combined and opposed cards and those of CoC7 7 also come from the code of the system (7.20, 7.24 and 9.2), without a real world. If one fails, use `startPush` and `endPush`.
+- Private sounds were tested with the real module in three browsers, but on a simulated table, without the Foundry server. From Foundry 13 on, each sound goes only to its recipient. In 12, if the server ignores the list of recipients, the packet reaches the other players without a title, and they do not hear it.
+- Chrome's permission and Safari's block come from the documentation, not from a test.
