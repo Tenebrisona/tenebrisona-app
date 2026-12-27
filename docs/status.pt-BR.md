@@ -33,7 +33,7 @@ Publicar a primeira release, com a música do menu. O compositor permite, com cr
 - **Música do menu:** entra na primeira release. O compositor permite o uso grátis em projetos não comerciais, com crédito ([termos](../resources/audio/README.pt-BR.md#termos-da-música)). Se um dia o app der dinheiro, é preciso pedir a ele antes.
 - **Instaladores do GitHub:** tiram a música e as gravações de um repositório privado e precisam do segredo `AUDIO_TOKEN` ([devops.pt-BR.md](devops.pt-BR.md#música-do-menu-e-gravações)).
 - **Assinatura digital:** o instalador não tem; exige comprar um certificado.
-- **Fonte do letreiro:** a Aon Cari Celtic não traz licença no arquivo nem no repositório. Confirme-a antes de distribuir.
+- **Fonte do letreiro:** Aon Cari Celtic, de Cari Buziak. Em 27/12/2026, o [Font Meme](https://fontmeme.com/fontes/fonte-aon-cari-celtic/) a listava como grátis, com a etiqueta "uso comercial". Nem essa página nem o arquivo da fonte trazem o texto de uma licença, ou dizem se o arquivo pode ser redistribuído em um app, um repositório ou um site. O dono do projeto aceitou isso para a 0.1.0. Para resolver de vez, pergunte à autoria pelo [site oficial](https://aon-celtic.com/).
 - "Verificar atualizações" só responde quando houver uma release publicada.
 
 ## Ainda quebrado ou por conferir

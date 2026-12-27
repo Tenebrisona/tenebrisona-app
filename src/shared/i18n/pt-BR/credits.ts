@@ -17,7 +17,7 @@ export const credits = {
   phosphor: 'Phosphor Icons, sob MIT',
   fonts: 'Letras',
   openFonts: 'IM Fell English e Source Sans 3, sob SIL Open Font License',
-  titleFont: 'Aon Cari Celtic, no letreiro',
+  titleFont: 'Aon Cari Celtic, de Cari Buziak, no letreiro',
   technology: 'Tecnologia',
   technologyList: 'Electron, React, Web Audio API e SQLite',
   site: 'Abrir Game-icons.net',
