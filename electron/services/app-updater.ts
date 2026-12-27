@@ -5,6 +5,7 @@ import type { checkForUpdate } from './update-check.js'
 export interface PackageUpdater {
   autoDownload: boolean
   autoInstallOnAppQuit: boolean
+  requestHeaders: Record<string, string | number | string[] | undefined> | null
   on: (event: 'download-progress', listener: (progress: { percent: number }) => void) => unknown
   checkForUpdates: () => Promise<{ isUpdateAvailable: boolean; updateInfo: { version: string } } | null>
   downloadUpdate: () => Promise<unknown>
@@ -42,6 +43,8 @@ export function createAppUpdater({ check, canInstall, loadUpdater, onChange }: D
     loaded.autoDownload = false
     // Whoever closes the app without choosing to restart also gets the new version
     loaded.autoInstallOnAppQuit = true
+    // It would send a random id of this copy, for releases in stages, which this app does not have
+    loaded.requestHeaders = { 'x-user-staging-id': 'none' }
     loaded.on('download-progress', ({ percent }) => {
       const rounded = Math.floor(percent)
       if (state.status === 'downloading' && state.percent !== rounded) set({ ...state, percent: rounded })
