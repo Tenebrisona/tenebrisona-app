@@ -30,6 +30,8 @@
     "typecheck": "tsc -b && tsc -p electron/tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "e2e": "node e2e/run-parallel.mjs",
+    "archivist": "node integrations/discord-archivist/index.mjs",
+    "archivist:announce": "node integrations/discord-archivist/cli.mjs announce-release",
     "devops:env": "node scripts/devops/verify-env.mjs",
     "devops:hygiene": "node scripts/devops/check-repo-hygiene.mjs",
     "devops:validate": "node scripts/devops/validate-devops.mjs"

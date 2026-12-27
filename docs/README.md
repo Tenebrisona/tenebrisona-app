@@ -15,6 +15,7 @@
 - [Contributing](../CONTRIBUTING.md) and [Code of Conduct](../CODE_OF_CONDUCT.md).
 - [Status](status.md): what works, what is broken and what comes next.
 - [DevOps](devops.md): CI, containers and release.
+- [Tenebrisona Archivist](../integrations/discord-archivist/README.md): the bot of the community server.
 - [Security](../.github/SECURITY.md): how to report a vulnerability.
 - [Base sounds and menu music](../resources/audio/README.md): files that stay outside Git.
 
