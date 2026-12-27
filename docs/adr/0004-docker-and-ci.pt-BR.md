@@ -20,6 +20,8 @@ O Tenebrisona é um app desktop: não há servidor para publicar. Mesmo assim, f
 
 **Atualização de 26/12/2026:** o repositório agora é público (`Tenebrisona/tenebrisona-app`). Os minutos dos runners comuns do Actions deixam de contar, e o CodeQL e a revisão de dependências ficam disponíveis sem custo. Ligá-los é uma decisão à parte.
 
+**Atualização de 27/12/2026:** o CodeQL está ligado, com a configuração padrão do GitHub. A revisão de dependências continua desligada.
+
 ## Consequências
 
 - O E2E em Linux não deve ser obrigatório até se provar estável.

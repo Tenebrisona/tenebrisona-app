@@ -209,6 +209,7 @@ Keepers, players, translators, sound designers and developers are all welcome. C
 - Start with [CONTRIBUTING.md](CONTRIBUTING.md) and the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Ask questions and share ideas in [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions).
 - Report bugs in [Issues](https://github.com/Tenebrisona/tenebrisona-app/issues), and vulnerabilities [in private](.github/SECURITY.md).
+- See where it is going in the [roadmap](docs/product/vision-and-roadmap.md), and what works for whom in [Accessibility](docs/accessibility.md).
 - Everything else is in the [documentation index](docs/README.md).
 
 If the app scared someone at your table, a ⭐ helps other Keepers find it.

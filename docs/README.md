@@ -6,6 +6,7 @@
 
 - [User guide](guide/README.md): from the first sound to a whole session, with pictures.
 - [Foundry VTT module](../integrations/foundry-tenebrisona/README.md): installation, buttons in Journals and macros.
+- [Accessibility](accessibility.md): what the app does, its known limits and how to report a problem.
 - [Changes](../CHANGELOG.md): what is new in each version.
 
 ## For whoever develops

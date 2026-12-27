@@ -10,6 +10,13 @@ Obrigado por ajudar. Não é preciso programar: relatos de uma mesa real, tradu�
 
 Antes de uma mudança grande, abra uma issue, para ninguém trabalhar à toa.
 
+## O que esperar
+
+- **Para onde o projeto vai:** o [roadmap](docs/product/vision-and-roadmap.pt-BR.md) e o [status](docs/status.pt-BR.md), com o que falta e o que ainda precisa de teste em uma mesa real.
+- **O que mais ajuda agora:** testes com celulares, Foundry, canal do Discord e leitores de tela de verdade. Nenhum deles exige código.
+- **Quando vem a resposta:** o projeto é mantido no tempo livre. Espere uma primeira resposta em cerca de uma semana. Depois de duas semanas de silêncio, comente de novo: foi esquecimento, não recusa.
+- **O que pode ser recusado:** o que contraria os [princípios](docs/product/vision-and-roadmap.pt-BR.md#princípios), como uma distração no modo Ao Vivo ou uma mudança nos arquivos originais. Dizemos o motivo.
+
 ## Ambiente
 
 O ambiente principal é o Windows 11. Com Git e Node.js 24.15 ou mais recente da linha 24:
@@ -42,7 +49,7 @@ Os motivos estão em [docs/adr/](docs/adr). Issues e PRs podem ser em português
 3. **O IPC tem um contrato validado.** Um canal novo exige o tipo em `src/shared/types/ipc.ts`, o preload e um handler no mesmo commit. O handler desconfia dos dados.
 4. **Disco, SQLite e processos externos só em `electron/`.** Segredos nunca chegam ao renderer.
 5. **Todo texto visível existe em `pt-BR` e `en-US`**, em `src/shared/i18n/`.
-6. **A interface segue o [DESIGN.pt-BR.md](DESIGN.pt-BR.md)**, cabe em 800x600, funciona pelo teclado e nunca mostra um estado só pela cor.
+6. **A interface segue o [DESIGN.pt-BR.md](DESIGN.pt-BR.md)**, cabe em 800x600, funciona pelo teclado e nunca mostra um estado só pela cor. Veja [Acessibilidade](docs/accessibility.pt-BR.md).
 7. **Arquivos de áudio originais nunca são alterados.**
 8. **Todo documento tem duas versões:** `X.md` em inglês e `X.pt-BR.md` em português. Mude as duas. Se você só fala um dos idiomas, diga no PR, e alguém ajuda com o outro.
 

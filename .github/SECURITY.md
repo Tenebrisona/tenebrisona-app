@@ -27,4 +27,4 @@ Fixes go to the latest release and to `main`.
 
 ## What is checked automatically
 
-The `Security` workflow runs `npm audit` and looks for secrets in the history with gitleaks. PRs from forks run without access to the secrets of the repository.
+The `Security` workflow runs `npm audit` and looks for secrets in the history with gitleaks. CodeQL, turned on in the settings of the repository, looks for vulnerabilities in the code. PRs from forks run without access to the secrets of the repository.
