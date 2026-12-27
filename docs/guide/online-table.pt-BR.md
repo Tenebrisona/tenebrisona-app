@@ -1,0 +1,63 @@
+# Celulares, Discord e Foundry
+
+[English](online-table.md) · **Português (Brasil)**
+
+[Índice do guia](README.pt-BR.md) · Antes: [Vozes e saídas](voices-and-outputs.pt-BR.md) · A seguir: [Atalhos e ajuda](shortcuts-and-help.pt-BR.md)
+
+Três jeitos de chegar aos jogadores, e dá para usar todos juntos.
+
+| Onde os jogadores estão | Use | O que eles ouvem |
+|---|---|---|
+| Na sua mesa, no mesmo Wi-Fi | [Fones da Mesa](#sussurrar-no-celular-de-um-jogador) | Sussurros e surtos em particular, no celular |
+| Em uma chamada de voz | [Bot do Discord](#tocar-a-sessão-no-discord) | A trilha inteira, em estéreo |
+| No Foundry VTT | [Módulo do Foundry](#ligar-o-foundry-vtt) | Sussurros e surtos em particular, no navegador |
+
+> [!NOTE]
+> Os três foram testados com celulares, Discord e Foundry simulados, e ainda precisam de uma mesa de verdade. Experimente antes da noite da sessão, e [conte para nós](https://github.com/Tenebrisona/tenebrisona-app/issues) o que aconteceu.
+
+## Sussurrar no celular de um jogador
+
+Só uma pessoa ouve os passos atrás dela. As outras veem a cara que ela faz. É o melhor efeito do app, e custa um QR code.
+
+![Aba Investigadores com a sala dos fones aberta e os celulares conectados](../assets/screens/pt-BR/headphones.webp)
+
+1. No Preparo, na aba **Investigadores**, aperte **Abrir Fones da Mesa**. Se o Firewall do Windows perguntar, permita redes privadas.
+2. No cartão do investigador, abra **QR e link**. O jogador lê o código, toca na página e põe o fone.
+3. Aperte **Testar fone**. O jogador deve ouvir.
+4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os surtos também podem tocar só no celular.
+
+Bom saber:
+
+- Os celulares e o computador precisam estar no mesmo Wi-Fi.
+- O celular pode ficar com a tela apagada. Em iPhones mais antigos, o som para junto com a tela.
+- Se ninguém estiver ouvindo, um surto particular toca na mesa. Um sussurro não, porque entregaria o segredo.
+- A página usa http simples. Quem espionar o seu Wi-Fi pode ouvir os sussurros. Escolha bem os seus cultistas.
+
+## Tocar a sessão no Discord
+
+Um bot seu entra no canal de voz e toca a trilha, sem o filtro de ruído que o Discord aplica aos microfones.
+
+1. Abra **Configurações > Transmissão direta no Discord** e siga **Como preparar o bot**. No Developer Portal, crie um aplicativo, abra **Bot** e clique em **Reset Token**.
+2. Cole o token no app e aperte **Salvar e conectar**.
+3. Aperte **Copiar link de convite**, abra-o no navegador e ponha o bot no seu servidor.
+4. Escolha o servidor e o canal de voz, e aperte **Entrar no canal**.
+
+> [!CAUTION]
+> O token é a senha do bot. Não o cole em conversas, capturas de tela nem issues. O app o cifra e nunca mais o mostra. Se vazar, gere outro no Developer Portal.
+
+Você também ouve o bot na chamada? Ligue **Silenciar a mesa neste computador durante a transmissão**, ou ponha o bot em 0% só para você. E, se mandar a sua voz modulada pelo bot, silencie o seu microfone no Discord, ou haverá dois de você. Neste jogo, isso raramente é boa notícia.
+
+## Ligar o Foundry VTT
+
+Com o sistema `CoC7`, uma perda de Sanidade na ficha muda a música sozinha. Rolagens forçadas, combate, perseguições e mapas também chegam ao app.
+
+1. Em **Configurações > Integração VTT**, ligue **Ativar ponte local (127.0.0.1)** e aperte **Copiar token**.
+2. Aperte **Exportar módulo Foundry VTT** e escolha a pasta `Data/modules` do Foundry. Reinicie o Foundry.
+3. No mundo, ative o módulo **Tenebrisona**, cole o token nas configurações dele e marque **Conectar ao Tenebrisona**.
+4. No Preparo, use **Importar elenco do VTT** para criar ou ligar os investigadores.
+
+Abra o Foundry no mesmo computador do app, no aplicativo dele ou em `http://localhost:30000`. O app nunca escreve nas suas fichas.
+
+Botões em Diários, macros e limites estão no [guia do módulo](../../integrations/foundry-tenebrisona/README.pt-BR.md).
+
+A seguir: [Atalhos e ajuda](shortcuts-and-help.pt-BR.md)
