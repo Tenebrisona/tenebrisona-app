@@ -33,7 +33,7 @@ Publish the first release, with the menu music. The composer allows it with cred
 - **Menu music:** it goes into the first release. The composer allows free use in non-commercial projects, with credit ([terms](../resources/audio/README.md#terms-of-the-music)). If the app ever makes money, ask him first.
 - **Installers from GitHub:** they take the music and the recordings from a private repository, and need the `AUDIO_TOKEN` secret ([devops.md](devops.md#menu-music-and-recordings)).
 - **Digital signature:** the installer has none; it requires buying a certificate.
-- **Font of the wordmark:** Aon Cari Celtic brings no license in the file or in the repository. Confirm it before distributing.
+- **Font of the wordmark:** Aon Cari Celtic, by Cari Buziak. On December 27, 2026, [Font Meme](https://fontmeme.com/fontes/fonte-aon-cari-celtic/) listed it as free, with the tag "commercial use". Neither that page nor the font file has the text of a license, or says whether the file may be redistributed in an app, in a repository or on a site. The project owner accepted this for 0.1.0. To settle it, ask the author through [the official site](https://aon-celtic.com/).
 - "Check for updates" only answers once there is a published release.
 
 ## Still broken or to be checked
