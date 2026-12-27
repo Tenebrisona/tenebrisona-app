@@ -3,12 +3,14 @@ import type { ComponentProps } from 'react'
 import { GiGlobe, GiMusicalNotes, GiOldLantern, GiRoundTable, GiWaxSeal } from 'react-icons/gi'
 import { saveLocale } from '../../state/locale.store'
 import { useMenuStore } from '../../state/menu.store'
+import { useUpdateStore } from '../../state/update.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import { EXTERNAL_LINKS } from '../../shared/external-links'
 import { LOCALES, t } from '../../shared/i18n'
 import type { Locale } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { keyLabel } from '../../shared/shortcuts'
+import type { UpdateState } from '../../shared/types/ipc'
 import type { Investigation } from '../../shared/types/investigation.types'
 import PlaqueButton from '../../shared/ui/plaque-button/plaque-button'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
@@ -19,6 +21,16 @@ import './home.css'
 
 /** Each language by its own name, so that whoever cannot read the other finds it. */
 const LANGUAGES: Record<Locale, string> = { 'pt-BR': 'Português', 'en-US': 'English' }
+
+/** What the seal of the version says instead, while there is a new one. */
+function updateSeal(update: UpdateState): { text: string; label: string } | null {
+  switch (update.status) {
+    case 'available': return { text: t('version.update'), label: t('version.updateBadge', { version: update.version }) }
+    case 'downloading': return { text: `${update.percent}%`, label: t('version.downloadingBadge', { version: update.version, percent: update.percent }) }
+    case 'ready': return { text: t('version.restart'), label: t('version.readyBadge', { version: update.version }) }
+    default: return null
+  }
+}
 
 /** `read` gives the text in the language of the moment. */
 type Notice = { read: () => string }
@@ -43,6 +55,9 @@ export default function HomeCorners({
   const [isVersionOpen, setIsVersionOpen] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   useEffect(() => void loadShortcuts(), [loadShortcuts])
+  const { update, follow } = useUpdateStore()
+  useEffect(follow, [follow])
+  const news = updateSeal(update)
 
   /** The notice is about the last action only. */
   const attempt = async (action: () => Promise<unknown>, failure: () => string) => {
@@ -134,12 +149,15 @@ export default function HomeCorners({
         {version && (
           <CornerSeal
             id="home-version"
+            className={news ? 'has-update' : ''}
             icon={<GiWaxSeal />}
-            aria-label={t('version.badge', { version: version.version })}
+            aria-label={news?.label ?? t('version.badge', { version: version.version })}
             aria-haspopup="dialog"
             onClick={() => setIsVersionOpen(true)}
           >
-            <span className="home-version numeric">v{version.version}</span>
+            {news
+              ? <span className="plaque-label">{news.text}</span>
+              : <span className="home-version numeric">v{version.version}</span>}
           </CornerSeal>
         )}
       </div>

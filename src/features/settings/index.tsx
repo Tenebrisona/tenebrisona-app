@@ -11,6 +11,7 @@ import LibrarySettings from './LibrarySettings'
 import MotionSettings from './MotionSettings'
 import ShortcutSettings from './ShortcutSettings'
 import SoundSettings from './SoundSettings'
+import UpdateSettings from './UpdateSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
 import VttSettings from './VttSettings'
 import './settings.css'
@@ -39,6 +40,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
           <CoverKeySettings />
           <LanguageSettings />
           <MotionSettings />
+          <UpdateSettings />
           <Diagnostics databaseFailure={databaseFailure} />
         </div>
         <div className="settings-choices">

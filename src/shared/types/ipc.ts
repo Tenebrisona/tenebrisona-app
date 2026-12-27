@@ -2,7 +2,7 @@
  * Contract between the renderer and the main process. The preload script
  * implements it and the IPC handlers use its data types.
  */
-import type { AppVersionInfo, UpdateCheckResult } from './app.types.js'
+import type { AppVersionInfo, UpdateState } from './app.types.js'
 import type { ContinuousScene, Investigation, InvestigationLoadout, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SequentialScene, SessionLog } from './investigation.types.js'
 import type { AppSettings } from './settings.types.js'
 import type { AppStingerId } from '../app-stingers.js'
@@ -210,7 +210,7 @@ export interface DatabaseFailure {
   backup: string | null
 }
 
-export type { AppVersionInfo, ChangelogSection, UpdateCheckResult } from './app.types.js'
+export type { AppVersionInfo, ChangelogSection, UpdateCheckResult, UpdateState } from './app.types.js'
 
 export interface TenebrisonaAPI {
   // Database
@@ -429,8 +429,14 @@ export interface TenebrisonaAPI {
 
   // App
   getVersionInfo: () => Promise<AppVersionInfo>
+  getUpdateState: () => Promise<UpdateState>
+  onUpdateState: (listener: (state: UpdateState) => void) => () => void
   /** Never rejects for the network: without an answer it is `offline_or_unavailable`. */
-  checkUpdates: () => Promise<UpdateCheckResult>
+  checkUpdates: () => Promise<UpdateState>
+  /** Ends when it is `ready`, or `available` again with `hasFailed`. */
+  downloadUpdate: () => Promise<void>
+  /** Closes the window as its own button does, installs, and opens the app again. */
+  installUpdate: () => Promise<void>
   /** In the browser. Rejects for what is not in external-links.ts. */
   openExternalUrl: (url: string) => Promise<void>
 

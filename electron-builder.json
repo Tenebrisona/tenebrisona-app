@@ -19,8 +19,13 @@
         "target": ["nsis", "portable"],
         "icon": "./icon.ico"
     },
+    "publish": { "provider": "github", "owner": "Tenebrisona", "repo": "tenebrisona-app" },
     "nsis": {
+        "artifactName": "Tenebrisona.Setup.${version}.${ext}",
         "deleteAppDataOnUninstall": false
+    },
+    "portable": {
+        "artifactName": "Tenebrisona.${version}.${ext}"
     },
     "linux": {
         "target": "AppImage",

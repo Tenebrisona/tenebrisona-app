@@ -51,6 +51,10 @@ export const settings = {
   grain: 'Textura analógica',
   grainHint: 'Grão de filme e bordas escuras no fundo da tela inicial.',
 
+  updates: 'Atualizações',
+  checkUpdates: 'Procurar versões novas ao abrir o app',
+  checkUpdatesHint: 'Pergunta uma vez ao GitHub e só avisa. Nada é baixado até você escolher.',
+
   diagnostics: 'Diagnóstico',
   background: 'Fundo do menu',
   webgl: 'WebGL ativo',

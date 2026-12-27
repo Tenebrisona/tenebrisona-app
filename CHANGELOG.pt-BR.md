@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.3.0] - 2026-12-27
+
+### Atualizações
+- O app avisa quando há uma versão nova: o selo da versão, na tela inicial, acende. Um clique baixa, e outro reinicia o app já atualizado, com o que estava aberto salvo antes. Nada fecha sozinho no meio de uma sessão.
+- Em Configurações, dá para desligar a procura por versões novas ao abrir o app.
+- A cópia portátil e o macOS só avisam, e abrem a página de versões. As versões 0.1.0 e 0.2.0 ainda não têm isso: esta ainda precisa ser baixada à mão.
+
 ## [0.2.0] - 2026-12-27
 
 ### Comunidade

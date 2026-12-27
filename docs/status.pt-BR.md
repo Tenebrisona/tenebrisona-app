@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.1.0, publicada em 27/12/2026.
+- **Versão:** 0.2.0, publicada em 27/12/2026. A próxima, 0.3.0, já se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -23,6 +23,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
 | Discord | Pronto; falta conferir num canal real |
 | Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | Pronto, com comandos globais e um contêiner para rodar dia e noite; testado só com um Discord falso, falta rodar no servidor real |
+| Atualização dentro do app | Pronta. No Windows, uma cópia de teste do instalador se atualizou e reabriu com os dados; falta conferir com uma release real, e com o AppImage no Linux |
 | Spotify | Não existe ainda ([ADR 0003](adr/0003-spotify-and-local-audio.pt-BR.md)) |
 
 ## Próxima tarefa

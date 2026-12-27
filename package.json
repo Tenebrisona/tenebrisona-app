@@ -13,7 +13,7 @@
     "url": "https://github.com/Tenebrisona/tenebrisona-app/issues"
   },
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "main": "dist-electron/electron/main/index.js",
   "scripts": {
@@ -43,6 +43,7 @@
     "@electron-toolkit/utils": "^4.0.0",
     "better-sqlite3": "^13.2.0",
     "discord-api-types": "^0.38.65",
+    "electron-updater": "^6.8.11",
     "motion": "^15.0.3",
     "ogl": "^1.0.11",
     "react": "^19.3.1",

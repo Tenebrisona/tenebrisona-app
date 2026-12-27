@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.3.0] - 2026-12-27
+
+### Updates
+- The app tells you when there is a new version: the version seal of the home screen lights up. One click downloads it, and another restarts the app already updated, with what was open saved first. Nothing closes by itself in the middle of a session.
+- In Settings, you can turn off the search for new versions when the app opens.
+- The portable copy and macOS only warn, and open the releases page. Versions 0.1.0 and 0.2.0 do not have this yet: this one still has to be downloaded by hand.
+
 ## [0.2.0] - 2026-12-27
 
 ### Community

@@ -206,6 +206,39 @@ test('the version comes from the app, and its window gives the focus back', asyn
   await isFocused('home-version')
 })
 
+const setUpdate = (update) => app.evaluate(async (update) => {
+  const { useUpdateStore } = await import('/src/state/update.store.ts')
+  useUpdateStore.setState({ update })
+}, update)
+
+test('a new version lights the seal, and its window says what to do in each step', async () => {
+  const buttons = () => app.evaluate(() => [...document.querySelectorAll('dialog .version-details button')].map((node) => node.textContent))
+  const available = { status: 'available', version: '9.9.9', canInstall: true, hasFailed: false }
+  await setUpdate(available)
+  await hasText('#home-version', 'Atualizar')
+  assert.equal(await app.evaluate(() => document.getElementById('home-version').ariaLabel), 'Versão 9.9.9 disponível: ver e atualizar')
+  await clickOn('home-version')
+  await hasText('dialog', 'A versão 9.9.9 está disponível.')
+  assert.deepEqual(await buttons(), ['Atualizar agora', 'Ver o que muda'])
+  await shot('update')
+  await setUpdate({ ...available, hasFailed: true })
+  await hasText('dialog [role=alert]', 'O download não terminou.')
+  await setUpdate({ ...available, canInstall: false })
+  await hasText('dialog', 'Esta cópia não se atualiza sozinha.')
+  assert.deepEqual(await buttons(), ['Abrir a página de versões'])
+  await setUpdate({ status: 'downloading', version: '9.9.9', percent: 42 })
+  await hasText('dialog', '42%')
+  assert.deepEqual(await buttons(), [])
+  await shot('downloading')
+  await setUpdate({ status: 'ready', version: '9.9.9' })
+  await hasText('dialog', 'A versão 9.9.9 está pronta.')
+  assert.deepEqual(await buttons(), ['Reiniciar e atualizar'])
+  await app.press(...ESCAPE)
+  await isGone('dialog')
+  // The longest name of the seal, for the sizes below
+  await setUpdate(available)
+})
+
 test('without its file, the music is off, says why, and M does nothing', async () => {
   const music = await app.evaluate(() => {
     const node = document.getElementById('home-music')

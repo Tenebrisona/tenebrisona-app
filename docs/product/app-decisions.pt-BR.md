@@ -86,6 +86,10 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - A tela inicial não tem mais "Pronto para investigar" nem "Créditos e atalhos": os créditos e os atalhos ficam em Configurações, e "Continuar" só aparece com uma investigação para continuar.
 - O fundo da tela inicial leva cerca de 11 ms por quadro numa Intel UHD 630 a 1600x900, o maior tamanho em que é desenhado; se a placa não acompanha, ele diminui sozinho (`draw-quality.ts`). A medida é do desenho anterior; o atual, com o olho novo, custa quase o mesmo num computador sem placa de vídeo, e ainda não foi medido na UHD 630.
 
+- O app instalado procura uma versão nova uma vez, ao abrir, e só acende o selo da versão: sem janela, sem som e sem nada no Ao Vivo. O download começa com um clique, e o reinício com outro. Quem fecha o app sem reiniciar também recebe a versão nova.
+- Reiniciar para atualizar fecha a janela pelo mesmo caminho do botão dela: a sessão é salva antes, e desistir de fechar também cancela a atualização.
+- A cópia portátil e o macOS não se atualizam sozinhos: abrem a página de versões.
+
 ## Sons do app
 
 - Os seis sons da perseguição ainda não têm gravação: são sintetizados.

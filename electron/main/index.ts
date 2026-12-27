@@ -7,6 +7,7 @@ const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
+import { lookForUpdate } from './ipc/app.ipc.js';
 import { registerIpcHandlers } from './ipc/register.js';
 import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
@@ -162,6 +163,7 @@ if (canStart) app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   configureSession();
   createWindow();
+  lookForUpdate();
 
   // Recria a janela no macOS se o app estiver aberto mas sem janelas ativas
   app.on('activate', () => {

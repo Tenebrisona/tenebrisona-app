@@ -86,6 +86,10 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - The home screen no longer has "Ready to investigate" or "Credits and shortcuts": credits and shortcuts are in Settings, and "Continue" only appears when there is an investigation to continue.
 - The background of the home screen takes about 11 ms per frame on an Intel UHD 630 at 1600x900, the largest size at which it is drawn; if the card cannot keep up, it shrinks by itself (`draw-quality.ts`). The measurement is of the previous design; the current one, with the new eye, costs almost the same on a computer without a graphics card, and has not been measured on the UHD 630.
 
+- The installed app looks for a new version once, when it opens, and only lights the version seal: no window, no sound, and nothing in Live mode. The download starts with a click, and the restart with another. Whoever closes the app without restarting also gets the new version.
+- Restarting to update closes the window by the same path as its button, so the session is saved first, and a refusal to close also cancels the update.
+- The portable copy and macOS do not update themselves: they open the releases page.
+
 ## Sounds of the app
 
 - The six sounds of the chase have no recording yet: they are synthesized.

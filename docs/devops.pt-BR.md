@@ -78,6 +78,12 @@ Depois do merge, o `release-package.yml` vê que a versão nunca foi publicada, 
 
 Ninguém abre esses instaladores antes de eles serem publicados: siga a lista abaixo antes do merge, com `npm run dist:win`.
 
+### Como o app se atualiza
+
+O app instalado lê o `latest.yml` (Windows) ou o `latest-linux.yml` (AppImage) da última release, baixa o pacote indicado ali e confere o SHA-512, com o [electron-updater](https://www.electron.build/auto-update). O `.blockmap` permite baixar só o que mudou. O workflow publica esses arquivos junto com os pacotes, e para se uma lista apontar para um pacote que não está lá. Não os renomeie nem apague numa release publicada.
+
+Sem certificado de assinatura, a conferência prova que o pacote é o da release, não quem o fez: quem pode publicar neste repositório pode atualizar todas as cópias. Mantenha a verificação em duas etapas nas contas com esse acesso.
+
 ### A primeira release
 
 Enquanto não houver uma release publicada, um merge não publica nada. A primeira é feita à mão:
