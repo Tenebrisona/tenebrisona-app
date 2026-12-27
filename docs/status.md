@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.1.0, with no public release yet.
+- **Version:** 0.1.0, published on December 27, 2026.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -26,7 +26,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 
 ## Next task
 
-Publish the first release, with the menu music. The composer allows it with credit; what is missing is the manual test below, on an installer made with the music and the recordings. The steps are in [devops.md](devops.md#release).
+To be chosen. The next version comes out by itself, as in [devops.md](devops.md#release).
 
 ## For the project owner to decide
 
@@ -34,7 +34,6 @@ Publish the first release, with the menu music. The composer allows it with cred
 - **Installers from GitHub:** they take the music and the recordings from a private repository, and need the `AUDIO_TOKEN` secret ([devops.md](devops.md#menu-music-and-recordings)).
 - **Digital signature:** the installer has none; it requires buying a certificate.
 - **Font of the wordmark:** Aon Cari Celtic, by Cari Buziak. On December 27, 2026, [Font Meme](https://fontmeme.com/fontes/fonte-aon-cari-celtic/) listed it as free, with the tag "commercial use". Neither that page nor the font file has the text of a license, or says whether the file may be redistributed in an app, in a repository or on a site. The project owner accepted this for 0.1.0. To settle it, ask the author through [the official site](https://aon-celtic.com/).
-- "Check for updates" only answers once there is a published release.
 
 ## Still broken or to be checked
 

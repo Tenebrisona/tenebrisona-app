@@ -74,7 +74,7 @@ O pull request que muda o que as pessoas usam já traz a versão nova:
 1. `npm version minor --no-git-tag-version` para uma novidade, ou `patch` para uma correção. Ele muda o `package.json` e o `package-lock.json`.
 2. O texto da versão no topo do `CHANGELOG.md` e do `CHANGELOG.pt-BR.md`, como `## [0.2.0] - 2027-01-31`. Os testes falham sem ele.
 
-Depois do merge, o `release-package.yml` vê que a versão nunca foi publicada, roda as checagens, monta os pacotes, cria a tag e publica a release, com as notas tiradas dos dois arquivos de mudanças. O [tenebrisona.com](https://tenebrisona.com) procura uma release nova a cada 15 minutos e se atualiza sozinho. Sem versão nova, como numa mudança só de documentos, nada é publicado.
+Depois do merge, o `release-package.yml` vê que a versão nunca foi publicada, roda as checagens, monta os pacotes, cria a tag e publica a release, com as notas tiradas dos dois arquivos de mudanças. Em seguida, manda o [tenebrisona.com](https://tenebrisona.com) se publicar de novo. Isso usa o segredo `SITE_TOKEN`: um [token fine-grained](https://github.com/settings/personal-access-tokens/new) da organização, só para o `tenebrisona-web`, com **Actions: Read and write**. Sem ele, ou quando ele vence, a release sai do mesmo jeito, e o site depende do agendamento dele, que o GitHub pode atrasar por horas. Sem versão nova, como numa mudança só de documentos, nada é publicado.
 
 Ninguém abre esses instaladores antes de eles serem publicados: siga a lista abaixo antes do merge, com `npm run dist:win`.
 

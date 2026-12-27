@@ -150,3 +150,16 @@ jobs:
           node scripts/devops/release-plan.mjs notes notes.md
           gh release create "$tag" dist/* SHA256SUMS.txt \
             --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file notes.md "${options[@]}"
+      # The site also looks by itself, but GitHub may take hours to run a schedule.
+      # The release is already out: a problem here must not fail it
+      - name: Tell the site
+        if: needs.plan.outputs.publish == 'true'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.SITE_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::No SITE_TOKEN: run the Deploy workflow of tenebrisona-web by hand (docs/devops.md)"
+            exit 0
+          fi
+          gh workflow run deploy.yml --repo Tenebrisona/tenebrisona-web --ref main
