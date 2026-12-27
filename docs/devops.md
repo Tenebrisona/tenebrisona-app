@@ -74,7 +74,7 @@ A pull request that changes what people use brings the new version with it:
 1. `npm version minor --no-git-tag-version` for a new feature, or `patch` for a fix. It changes `package.json` and `package-lock.json`.
 2. The text of the version at the top of `CHANGELOG.md` and `CHANGELOG.pt-BR.md`, as `## [0.2.0] - 2027-01-31`. The tests fail without it.
 
-After the merge, `release-package.yml` sees that the version was never published, runs the checks, makes the packages, creates the tag and publishes the release, with the notes from the two changelogs. [tenebrisona.com](https://tenebrisona.com) looks for a new release every 15 minutes and updates itself. Without a new version, as in a change to the documents, nothing is published.
+After the merge, `release-package.yml` sees that the version was never published, runs the checks, makes the packages, creates the tag and publishes the release, with the notes from the two changelogs. Then it tells [tenebrisona.com](https://tenebrisona.com) to publish itself again. That uses the `SITE_TOKEN` secret: a [fine-grained token](https://github.com/settings/personal-access-tokens/new) of the organization, only for `tenebrisona-web`, with **Actions: Read and write**. Without it, or when it expires, the release still comes out, and the site depends on its own schedule, which GitHub may delay for hours. Without a new version, as in a change to the documents, nothing is published.
 
 Nobody opens these installers before they are published: follow the list below before the merge, with `npm run dist:win`.
 
