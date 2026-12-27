@@ -16,6 +16,8 @@ export default defineConfig({
     watch: { ignored: ['**/.claude/**'] },
   },
   test: {
+    // The Windows machine of the CI stops for seconds when it writes to the disk. A test that hangs still fails
+    testTimeout: 20_000,
     // No test talks to the internet
     env: { TENEBRISONA_COVER_SEARCH: 'off' },
     exclude: [...configDefaults.exclude, '.claude/**'],
