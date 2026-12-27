@@ -14,7 +14,7 @@ it.each([
   expect(await checkForUpdate('0.1.0', answer({ tag_name }))).toEqual(expected)
 })
 
-it('is unavailable without a network, with a private repository or with a strange answer', async () => {
+it('is unavailable without a network, without a published release or with a strange answer', async () => {
   const unavailable = { status: 'offline_or_unavailable' }
   expect(await checkForUpdate('0.1.0', vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline')))).toEqual(unavailable)
   expect(await checkForUpdate('0.1.0', answer({ message: 'Not Found' }, 404))).toEqual(unavailable)
@@ -24,6 +24,7 @@ it('is unavailable without a network, with a private repository or with a strang
 it('sends nothing about who asks, and gives up after some time', async () => {
   const request = answer({ tag_name: 'v0.1.0' })
   await checkForUpdate('0.1.0', request)
+  expect(request.mock.calls[0][0]).toBe('https://api.github.com/repos/Tenebrisona/tenebrisona-app/releases/latest')
   const init = request.mock.calls[0][1]!
   expect(init.headers).toEqual({ Accept: 'application/vnd.github+json', 'User-Agent': 'update-check' })
   expect(init.credentials).toBe('omit')

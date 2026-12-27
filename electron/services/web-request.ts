@@ -11,7 +11,7 @@ export const requestWithoutRedirect: WebRequest = (url, { headers, signal }) => 
   signal.throwIfAborted()
   const call = net.request({ url, redirect: 'manual', credentials: 'omit' })
   // What Wikimedia and MusicBrainz ask of a client: a name, a version and where it comes from. Nothing about who uses it
-  call.setHeader('User-Agent', `Tenebrisona/${app.getVersion()} (Desktop Tabletop Audio Manager; https://github.com/Jeraross/Tenebrisona)`)
+  call.setHeader('User-Agent', `Tenebrisona/${app.getVersion()} (Desktop Tabletop Audio Manager; https://github.com/Tenebrisona/tenebrisona-app)`)
   for (const [name, value] of Object.entries(headers)) call.setHeader(name, value)
   const giveUp = () => {
     call.abort()

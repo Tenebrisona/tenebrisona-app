@@ -9,7 +9,7 @@ export const EXTERNAL_LINKS = {
   phosphorIcons: 'https://phosphoricons.com/',
   fontsLicense: 'https://openfontlicense.org/',
   discordDevelopers: 'https://discord.com/developers/applications',
-  releases: 'https://github.com/Jeraross/Tenebrisona/releases'
+  releases: 'https://github.com/Tenebrisona/tenebrisona-app/releases'
 } as const
 
 const LINKS: ReadonlySet<unknown> = new Set([

@@ -198,7 +198,7 @@ test('the version comes from the app, and its window gives the focus back', asyn
   await hasText('dialog', electron)
   await hasText('dialog', changelog['pt-BR'][0].groups[0].items[0])
   await shot('version')
-  // It can be anything, as the repository is private and the computer may be offline: it only must answer
+  // It can be anything, as there may be no release yet and the computer may be offline: it only must answer
   await app.click('Verificar atualizações')
   await waitFor(() => app.evaluate(() => document.querySelector('dialog [role=status]').textContent !== ''), 'an answer', 15_000)
   await app.press(...ESCAPE)

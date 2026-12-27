@@ -1,7 +1,7 @@
 import type { UpdateCheckResult } from '../../src/shared/types/ipc.js'
 
-/** Public address, without a token: while the repository is private, GitHub answers 404. */
-const LATEST_RELEASE = 'https://api.github.com/repos/Jeraross/Tenebrisona/releases/latest'
+/** Public address, without a token: until the first published release, GitHub answers 404. */
+const LATEST_RELEASE = 'https://api.github.com/repos/Tenebrisona/tenebrisona-app/releases/latest'
 const TIMEOUT_MS = 5000
 
 const parse = (version: unknown) => {
