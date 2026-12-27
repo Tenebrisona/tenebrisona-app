@@ -1,0 +1,37 @@
+name: Accessibility / Acessibilidade
+description: Something you cannot see, hear, read or operate. / Algo que você não consegue ver, ouvir, ler ou operar.
+labels: [accessibility]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Write in English or Portuguese. This page is public: you do not need to tell us about your health. / Escreva em português ou inglês. Esta página é pública: você não precisa contar nada sobre a sua saúde.
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What could you not do? / O que você não conseguiu fazer?
+      description: And on which screen. / E em qual tela.
+    validations:
+      required: true
+  - type: dropdown
+    id: impact
+    attributes:
+      label: Impact / Impacto
+      options:
+        - I cannot use the app / Não consigo usar o app
+        - I can, with difficulty / Consigo, com dificuldade
+        - It is only uncomfortable / É só desconfortável
+    validations:
+      required: true
+  - type: input
+    id: technology
+    attributes:
+      label: Assistive technology and settings / Tecnologia assistiva e configurações
+      placeholder: "NVDA, Narrator, magnifier, contrast theme, keyboard only..."
+  - type: input
+    id: environment
+    attributes:
+      label: Environment / Ambiente
+      placeholder: "Windows 11, version of the app / versão do app"
+    validations:
+      required: true

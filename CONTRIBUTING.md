@@ -10,6 +10,13 @@ Thank you for helping. You do not need to write code: bug reports from a real ta
 
 For a large change, open an issue first, so nobody works in vain.
 
+## What to expect
+
+- **Where the project is going:** the [roadmap](docs/product/vision-and-roadmap.md) and the [status](docs/status.md), with what is missing and what still has to be tested on a real table.
+- **What helps most now:** tests with real phones, a real Foundry, a real Discord channel and screen readers. None of them needs code.
+- **When you get an answer:** the project is kept in free time. Expect a first answer in about a week. After two weeks of silence, comment again: it was forgotten, not refused.
+- **What may be refused:** what goes against the [principles](docs/product/vision-and-roadmap.md#principles), such as a distraction in Live mode or a change to the original files. We say why.
+
 ## Setup
 
 Windows 11 is the main environment. With Git and Node.js 24.15 or newer in the 24 line:
@@ -42,7 +49,7 @@ The reasons are in [docs/adr/](docs/adr). You can write issues and PRs in Englis
 3. **IPC has a validated contract.** A new channel needs its type in `src/shared/types/ipc.ts`, the preload and a handler in the same commit. The handler treats the data as untrusted.
 4. **Disk, SQLite and external processes stay in `electron/`.** Secrets never reach the renderer.
 5. **Every visible text exists in `pt-BR` and `en-US`**, in `src/shared/i18n/`.
-6. **Interface follows [DESIGN.md](DESIGN.md)**, works from 800x600 and by keyboard, and never tells a state only by color.
+6. **Interface follows [DESIGN.md](DESIGN.md)**, works from 800x600 and by keyboard, and never tells a state only by color. See [Accessibility](docs/accessibility.md).
 7. **Original audio files are never changed.**
 8. **Every document has two versions:** `X.md` in English and `X.pt-BR.md` in Portuguese. Change both. If you only speak one of the languages, say so in the PR and somebody will help with the other.
 

@@ -27,4 +27,4 @@ As correções entram na release mais recente e na `main`.
 
 ## O que é verificado automaticamente
 
-O workflow `Security` roda `npm audit` e procura segredos no histórico com o gitleaks. PRs de forks rodam sem acesso aos segredos do repositório.
+O workflow `Security` roda `npm audit` e procura segredos no histórico com o gitleaks. O CodeQL, ligado nas configurações do repositório, procura vulnerabilidades no código. PRs de forks rodam sem acesso aos segredos do repositório.

@@ -6,6 +6,7 @@
 
 - [Guia de uso](guide/README.pt-BR.md): do primeiro som a uma sessão inteira, com imagens.
 - [Módulo do Foundry VTT](../integrations/foundry-tenebrisona/README.pt-BR.md): instalação, botões em Diários e macros.
+- [Acessibilidade](accessibility.pt-BR.md): o que o app faz, os limites conhecidos e como relatar um problema.
 - [Mudanças](../CHANGELOG.pt-BR.md): o que há de novo em cada versão.
 
 ## Para quem desenvolve

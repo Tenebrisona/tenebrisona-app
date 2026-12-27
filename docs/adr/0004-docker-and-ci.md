@@ -20,6 +20,8 @@ Tenebrisona is a desktop app: there is no server to deploy. Even so, there was n
 
 **Update of December 26, 2026:** the repository is now public (`Tenebrisona/tenebrisona-app`). Minutes of the standard Actions runners no longer count, and CodeQL and dependency review are available at no cost. Turning them on is a separate decision.
 
+**Update of December 27, 2026:** CodeQL is on, with the default setup of GitHub. Dependency review is still off.
+
 ## Consequences
 
 - E2E on Linux should not be a required check until it proves stable.

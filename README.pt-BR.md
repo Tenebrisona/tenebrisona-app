@@ -209,6 +209,7 @@ Guardiões, jogadores, tradutores, sound designers e programadores são bem-vind
 - Comece pelo [guia de contribuição](CONTRIBUTING.pt-BR.md) e pelo [Código de Conduta](CODE_OF_CONDUCT.pt-BR.md).
 - Tire dúvidas e traga ideias nas [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions).
 - Avise de problemas nas [Issues](https://github.com/Tenebrisona/tenebrisona-app/issues), e de vulnerabilidades [em particular](.github/SECURITY.pt-BR.md).
+- Veja para onde ele vai no [roadmap](docs/product/vision-and-roadmap.pt-BR.md), e o que funciona para quem em [Acessibilidade](docs/accessibility.pt-BR.md).
 - Todo o resto está no [índice da documentação](docs/README.pt-BR.md).
 
 Se o app assustou alguém da sua mesa, uma ⭐ ajuda outros Guardiões a encontrá-lo.
