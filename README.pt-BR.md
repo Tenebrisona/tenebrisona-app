@@ -1,8 +1,6 @@
 <div align="center">
 
-<p align="center"><img src="docs\assets\og-image.png" alt="Tenebrisona" width="800"></p>
-
-# Tenebrisona
+<p align="center"><img src="docs/assets/og-image.png" alt="Tenebrisona" width="800"></p>
 
 **A mesa de som que enlouquece junto com os seus jogadores.**
 

@@ -84,6 +84,7 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 - Conventional Commits: `feat`, `fix`, `refactor`, `docs`, `test`, `build`, `chore`. Escopos comuns: `audio`, `state`, `ipc`, `db`, `spotify`, `ui`.
 - Um commit, um assunto. Mover arquivos e mudar comportamento são commits separados.
 - Trabalhe em branch e abra PR para `main`.
+- **O merge publica.** Um PR com `feat` ou `fix` do app traz a versão nova (`npm version minor|patch --no-git-tag-version`) e o texto dela nos dois `CHANGELOG`. Na `main`, uma versão nunca publicada vira release sozinha, depois da primeira. Veja `docs/devops.pt-BR.md`.
 - **Regra inviolável de autoria:** Todos os commits e PRs pertencem exclusivamente ao mantenedor configurado no Git local (`git config user.name` / `user.email`). Jamais adicione `Co-Authored-By: Claude`, rodapés de IA ou `--author` customizado. O hook `.claude/hooks/protect-authorship.mjs` bloqueia.
 - `Tenebrisona/tenebrisona-app` é um projeto público e open-source (Apache-2.0): tudo o que entra no Git, inclusive no histórico, fica visível para todos. Nunca versione segredos, `.env`, bancos, PDFs de livros nem áudios, fontes ou imagens sem licença compatível.
 - O `"private": true` do `package.json` só impede publicar no npm por engano. Não o remova.

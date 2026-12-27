@@ -1,7 +1,10 @@
 name: Release package
 
+# A push to main with a new version in package.json becomes a published release.
+# A tag makes a draft, for the first release. By hand, it only makes the packages.
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -13,8 +16,32 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.plan.outputs.tag }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --limit 1000 --json tagName > "$RUNNER_TEMP/releases.json"
+          node scripts/devops/release-plan.mjs plan < "$RUNNER_TEMP/releases.json"
+
   package:
     name: package (${{ matrix.target }})
+    needs: plan
+    # A tag and a run by hand skip the plan, and always make the packages
+    if: ${{ !cancelled() && (needs.plan.result == 'skipped' || needs.plan.outputs.publish == 'true') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -59,44 +86,53 @@ jobs:
           compression-level: 0
           if-no-files-found: error
 
-  draft-release:
-    name: draft release
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
+  release:
+    needs: [plan, package]
+    if: ${{ !cancelled() && needs.package.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || needs.plan.outputs.publish == 'true') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: tenebrisona-*
           merge-multiple: true
-      - name: Create draft release
+      - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
+          # Empty on a tag
+          NEW_TAG: ${{ needs.plan.outputs.tag }}
         run: |
+          tag="${NEW_TAG:-$GITHUB_REF_NAME}"
           # gh does not refuse a second draft with the same tag
-          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "::error::Release $GITHUB_REF_NAME already exists"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::Release $tag already exists"
             exit 1
+          fi
+          if [ -n "$NEW_TAG" ]; then
+            # An older tag would publish these packages over the code of another commit
+            if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+              echo "::error::Tag $tag already exists without a release"
+              exit 1
+            fi
+            options=(--target "$GITHUB_SHA")
+            if [[ "$tag" == *-* ]]; then options+=(--prerelease); fi
+          else
+            options=(--verify-tag --draft)
           fi
           # GitHub renames files with spaces, and the checksums must match what people download
           for f in dist/*' '*; do
             if [ -e "$f" ]; then mv -- "$f" "${f// /.}"; fi
           done
           (cd dist && sha256sum -- * > ../SHA256SUMS.txt)
-          cat > notes.md <<'NOTES'
-          Pacotes gerados pelo CI. Revise antes de publicar.
-
-          - Sem certificado de assinatura configurado, o instalador sai **sem assinatura** e o
-            Windows SmartScreen avisa que o editor é desconhecido ("Mais informações" > "Executar assim mesmo").
-          - A versão no nome dos arquivos vem do `package.json`, não da tag.
-          - O pacote Linux (AppImage) nunca foi testado à mão.
-          - Estes pacotes saem **sem as gravações** e sem a música do menu, que não podem ficar no Git: os sons do
-            app são os sintetizados. O instalador completo é o do `npm run dist:win`, na máquina que tem os arquivos.
-          NOTES
-          gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS.txt \
-            --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "$GITHUB_REF_NAME" --notes-file notes.md
+          node scripts/devops/release-plan.mjs notes notes.md
+          gh release create "$tag" dist/* SHA256SUMS.txt \
+            --repo "$GITHUB_REPOSITORY" --title "$tag" --notes-file notes.md "${options[@]}"

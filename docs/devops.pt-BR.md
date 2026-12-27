@@ -49,7 +49,7 @@ docker compose --profile build-win run --rm --build build-win
 |---|---|---|
 | `ci.yml` | PR e `main` | Checagens em Linux e Windows |
 | `security.yml` | PR, `main` e segundas-feiras | `npm audit` e busca de segredos no histórico |
-| `release-package.yml` | tag `v*` ou manual | Pacotes de Linux e Windows, por 7 dias, e release em rascunho na tag |
+| `release-package.yml` | `main`, tag `v*` ou manual | Publica uma release quando a `main` recebe uma versão nova. Na tag, um rascunho. À mão, só os pacotes, por 7 dias |
 
 O job `e2e-linux` saiu do `ci.yml` em 24/12/2026, porque ainda falhava. Os E2E no Linux rodam só à mão, com `docker compose --profile e2e run --rm --build e2e`. Para trazer o job de volta, recupere-o do histórico do arquivo depois de várias execuções verdes no contêiner.
 
@@ -69,11 +69,22 @@ Em 26/12/2026, fora do Docker, num contêiner Ubuntu com 4 CPUs, as 41 suítes p
 
 ## Release
 
-1. Atualize `version` no `package.json`. O nome dos arquivos vem dele, não da tag.
-2. Faça o merge na `main` com o CI verde.
-3. Crie e envie a tag: `git tag v0.1.0` e `git push origin v0.1.0`.
-4. Baixe o instalador do rascunho, confira o `SHA256SUMS.txt` e siga a lista abaixo.
-5. Publique o rascunho à mão no GitHub.
+O pull request que muda o que as pessoas usam já traz a versão nova:
+
+1. `npm version minor --no-git-tag-version` para uma novidade, ou `patch` para uma correção. Ele muda o `package.json` e o `package-lock.json`.
+2. O texto da versão no topo do `CHANGELOG.md` e do `CHANGELOG.pt-BR.md`, como `## [0.2.0] - 2027-01-31`. Os testes falham sem ele.
+
+Depois do merge, o `release-package.yml` vê que a versão nunca foi publicada, roda as checagens, monta os pacotes, cria a tag e publica a release, com as notas tiradas dos dois arquivos de mudanças. O [tenebrisona.com](https://tenebrisona.com) procura uma release nova a cada 15 minutos e se atualiza sozinho. Sem versão nova, como numa mudança só de documentos, nada é publicado.
+
+Ninguém abre esses instaladores antes de eles serem publicados: siga a lista abaixo antes do merge, com `npm run dist:win`.
+
+### A primeira release
+
+Enquanto não houver uma release publicada, um merge não publica nada. A primeira é feita à mão:
+
+1. Crie e envie a tag: `git tag v0.1.0` e `git push origin v0.1.0`. O workflow monta um rascunho.
+2. Baixe o instalador do rascunho, confira o `SHA256SUMS.txt` e siga a lista abaixo.
+3. Publique o rascunho à mão no GitHub. Daí em diante, as releases são automáticas.
 
 Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
@@ -84,7 +95,9 @@ A primeira release pública deve sair com a música do menu. Os pacotes feitos p
 1. Consiga, por escrito, a autorização de quem detém a gravação para distribuí-la dentro de um app gratuito e de código aberto. O crédito no app não é uma licença.
 2. Ponha o `menu-theme.ogg` e a pasta `native/` em `resources/audio/`, como diz o [README de lá](../resources/audio/README.pt-BR.md).
 3. Rode `npm run dist:win` nessa máquina e troque os arquivos de Windows do rascunho pelos que saíram em `dist/`.
-4. Refaça o `SHA256SUMS.txt` e tire das notas da release a frase que diz que os pacotes saem sem música e sem gravações.
+4. Refaça o `SHA256SUMS.txt` e tire das notas da release as duas linhas que dizem que os pacotes saem sem música e sem gravações.
+
+**As releases automáticas também saem sem a música e sem as gravações.** Enquanto o GitHub não tiver um lugar privado de onde tirá-las, uma atualização feita por ele tem menos sons que a primeira release.
 
 ### Conferir no Windows
 
