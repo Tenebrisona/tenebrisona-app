@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.2.0] - 2026-12-27
+
+### Community
+- The home screen has a seal that opens the community server on Discord, in the browser.
+
 ## [0.1.0]
 
 ### At the table

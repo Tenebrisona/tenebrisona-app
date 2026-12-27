@@ -7,7 +7,7 @@
 Música adaptativa, efeitos e estúdio de voz para *Call of Cthulhu* 7ª Edição.<br>
 Grátis, de código aberto e sem rituais sombrios envolvidos (provavelmente).
 
-### [tenebrisona.com](https://tenebrisona.com)
+### [tenebrisona.com](https://tenebrisona.com) · [Discord](https://tenebrisona.com/discord)
 
 [![CI](https://github.com/Tenebrisona/tenebrisona-app/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Tenebrisona/tenebrisona-app/actions/workflows/ci.yml)
 [![Security](https://github.com/Tenebrisona/tenebrisona-app/actions/workflows/security.yml/badge.svg?branch=main)](https://github.com/Tenebrisona/tenebrisona-app/actions/workflows/security.yml)

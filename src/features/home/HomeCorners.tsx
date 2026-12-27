@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ComponentProps } from 'react'
-import { GiGlobe, GiMusicalNotes, GiOldLantern, GiWaxSeal } from 'react-icons/gi'
+import { GiGlobe, GiMusicalNotes, GiOldLantern, GiRoundTable, GiWaxSeal } from 'react-icons/gi'
 import { saveLocale } from '../../state/locale.store'
 import { useMenuStore } from '../../state/menu.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
+import { EXTERNAL_LINKS } from '../../shared/external-links'
 import { LOCALES, t } from '../../shared/i18n'
 import type { Locale } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -31,7 +32,7 @@ type HomeCornersProps = AppInfo & {
   onContinue: () => Promise<'opened' | 'pending'>
 }
 
-/** What the home screen has around the title: the version, the last investigation, the music and the language. */
+/** What the home screen has around the title: the community, the version, the last investigation, the music and the language. */
 export default function HomeCorners({
   version, hasMenuMusic, resume, isInert, onContinue
 }: HomeCornersProps) {
@@ -122,6 +123,14 @@ export default function HomeCorners({
       </div>
 
       <div className="home-corner is-top-right" inert={isInert}>
+        <CornerSeal
+          id="home-community"
+          icon={<GiRoundTable />}
+          aria-label={t('home.communityLabel')}
+          onClick={() => void attempt(() => window.api.openExternalUrl(EXTERNAL_LINKS.community), () => t('home.communityFailed'))}
+        >
+          <span key={locale} className="plaque-label">{t('home.community')}</span>
+        </CornerSeal>
         {version && (
           <CornerSeal
             id="home-version"

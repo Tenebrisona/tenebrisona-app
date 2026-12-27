@@ -19,5 +19,8 @@ export const home = {
   musicNotSaved: 'The music changed, but the choice was not saved. The previous one comes back when the app reopens.',
   translate: 'Translate to {language}',
   languageNotSaved: 'Could not save the language, so the previous one is still in use. Try again.',
+  community: 'Community',
+  communityLabel: 'Community on Discord, opens in the browser',
+  communityFailed: 'Could not open the browser. The address is tenebrisona.com/discord.',
   quitFailed: 'Could not quit. Close the app window instead.'
 } as const satisfies MessagesLike<typeof base>

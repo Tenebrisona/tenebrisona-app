@@ -11,6 +11,8 @@ export const EXTERNAL_LINKS = {
   phosphorIcons: 'https://phosphoricons.com/',
   fontsLicense: 'https://openfontlicense.org/',
   discordDevelopers: 'https://discord.com/developers/applications',
+  // A page of the site that leads to the invitation: a new one does not need a new version of the app
+  community: 'https://tenebrisona.com/discord',
   releases: 'https://github.com/Tenebrisona/tenebrisona-app/releases'
 } as const
 

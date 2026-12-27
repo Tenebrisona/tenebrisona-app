@@ -9,6 +9,8 @@
 .home-corner.is-top-right {
   top: 1.25rem;
   right: 2rem;
+  display: flex;
+  gap: var(--space-3);
 }
 
 .home-corner.is-bottom-left {

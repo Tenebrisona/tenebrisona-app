@@ -16,5 +16,8 @@ export const home = {
   musicNotSaved: 'A música mudou, mas a escolha não foi salva. Ao reabrir o app, volta a anterior.',
   translate: 'Traduzir para {language}',
   languageNotSaved: 'Não foi possível salvar o idioma, e o anterior continua valendo. Tente de novo.',
+  community: 'Comunidade',
+  communityLabel: 'Comunidade no Discord, abre no navegador',
+  communityFailed: 'Não foi possível abrir o navegador. O endereço é tenebrisona.com/discord.',
   quitFailed: 'Não foi possível sair. Feche pela janela do app.'
 } as const

@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.2.0] - 2026-12-27
+
+### Comunidade
+- A tela inicial tem um selo que abre o servidor da comunidade no Discord, no navegador.
+
 ## [0.1.0]
 
 ### Na mesa
