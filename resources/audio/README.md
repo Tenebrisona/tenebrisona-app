@@ -12,7 +12,15 @@ ffmpeg -ss 0.58 -to 175 -i "source/Call of Cthulhu.mp3" -map 0:a -map_metadata -
 
 The original measures -13.2 LUFS with a peak of +0.8 dBTP. The result is close to -18 LUFS and -4 dBTP. The seam of the loop is made by the app, in `src/audio/MenuMusic.ts`.
 
-**The first public release should ship with this music.** That needs the permission of whoever owns the recording: the credit in the app is not a license. See [Release](../../docs/devops.md#release).
+**The first public release should ship with this music.** See [Release](../../docs/devops.md#release).
+
+## Terms of the music
+
+"Call of Cthulhu" is by Steven Settinger (Terra Fantasy). On December 27, 2026, the description of [his channel](https://www.youtube.com/@terrafantasy) allowed free use in non-commercial projects, with his name and the link of the channel as credit. Commercial use has to be agreed with him.
+
+- The credit is in Settings → Credits, with the link. Do not remove it while the music is in the app.
+- The Apache-2.0 license of the project does not cover the music. Whoever sells a version of the app has to take it out or ask the composer.
+- The file stays outside Git, because the terms speak of using the music in a project, not of handing out the file on its own.
 
 # Sounds of the app
 

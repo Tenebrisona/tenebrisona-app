@@ -12,7 +12,15 @@ ffmpeg -ss 0.58 -to 175 -i "source/Call of Cthulhu.mp3" -map 0:a -map_metadata -
 
 O original mede -13,2 LUFS com pico de +0,8 dBTP. O resultado fica perto de -18 LUFS e -4 dBTP. A emenda da repetição é feita pelo app, em `src/audio/MenuMusic.ts`.
 
-**A primeira release pública deve sair com esta música.** Para isso é preciso a autorização de quem detém a gravação: o crédito no app não é uma licença. Veja [Release](../../docs/devops.pt-BR.md#release).
+**A primeira release pública deve sair com esta música.** Veja [Release](../../docs/devops.pt-BR.md#release).
+
+## Termos da música
+
+"Call of Cthulhu" é de Steven Settinger (Terra Fantasy). Em 27/12/2026, a descrição do [canal dele](https://www.youtube.com/@terrafantasy) permitia o uso grátis em projetos não comerciais, com o nome dele e o link do canal como crédito. O uso comercial precisa ser combinado com ele.
+
+- O crédito está em Configurações → Créditos, com o link. Não o remova enquanto a música estiver no app.
+- A licença Apache-2.0 do projeto não cobre a música. Quem vender uma versão do app precisa tirá-la ou pedir ao compositor.
+- O arquivo fica fora do Git, porque os termos falam de usar a música em um projeto, e não de distribuir o arquivo sozinho.
 
 # Sons do app
 

@@ -92,7 +92,7 @@ Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
 A primeira release pública deve sair com a música do menu. Os pacotes feitos pelo GitHub saem sem ela, porque o arquivo não está no Git. Por isso:
 
-1. Consiga, por escrito, a autorização de quem detém a gravação para distribuí-la dentro de um app gratuito e de código aberto. O crédito no app não é uma licença.
+1. Confira se os termos do [canal Terra Fantasy](https://www.youtube.com/@terrafantasy) continuam permitindo. Eles estão no [README dos áudios](../resources/audio/README.pt-BR.md#termos-da-música).
 2. Ponha o `menu-theme.ogg` e a pasta `native/` em `resources/audio/`, como diz o [README de lá](../resources/audio/README.pt-BR.md).
 3. Rode `npm run dist:win` nessa máquina e troque os arquivos de Windows do rascunho pelos que saíram em `dist/`.
 4. Refaça o `SHA256SUMS.txt` e tire das notas da release as duas linhas que dizem que os pacotes saem sem música e sem gravações.

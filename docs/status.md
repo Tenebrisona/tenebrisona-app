@@ -26,11 +26,11 @@ This file says how the app is today. What each phase delivered, as noted at the 
 
 ## Next task
 
-Publish the first release, with the menu music. What is missing is the permission of whoever owns the recording, and the manual test below. The steps are in [devops.md](devops.md#release).
+Publish the first release, with the menu music. The composer allows it with credit; what is missing is the manual test below, on an installer made with the music and the recordings. The steps are in [devops.md](devops.md#release).
 
 ## For the project owner to decide
 
-- **Menu music:** it goes into the first release. Giving credit is not the same as having a license: before distributing, the permission of the rights holder is needed.
+- **Menu music:** it goes into the first release. The composer allows free use in non-commercial projects, with credit ([terms](../resources/audio/README.md#terms-of-the-music)). If the app ever makes money, ask him first.
 - **Installers from GitHub:** they come without the recordings and without the music, because the licenses do not allow the files in Git. Only `dist:win`, on the machine that has the files, includes them.
 - **Digital signature:** the installer has none; it requires buying a certificate.
 - **Font of the wordmark:** Aon Cari Celtic brings no license in the file or in the repository. Confirm it before distributing.

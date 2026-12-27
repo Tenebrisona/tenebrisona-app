@@ -92,7 +92,7 @@ Without a certificate, Windows shows the SmartScreen warning. That is expected.
 
 The first public release should ship with the menu music. Packages made by GitHub come without it, because the file is not in Git. So:
 
-1. Get written permission from whoever owns the recording to distribute it inside a free, open-source app. The credit in the app is not a license.
+1. Check that the terms on the [Terra Fantasy channel](https://www.youtube.com/@terrafantasy) still allow it. They are in [the README of the audio](../resources/audio/README.md#terms-of-the-music).
 2. Put `menu-theme.ogg` and the `native/` folder in `resources/audio/`, as in [its README](../resources/audio/README.md).
 3. Run `npm run dist:win` on that machine, and replace the Windows files of the draft with the ones in `dist/`.
 4. Redo `SHA256SUMS.txt`, and take from the notes of the release the two lines that say the packages come without music and recordings.
