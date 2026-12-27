@@ -88,6 +88,15 @@ Enquanto não houver uma release publicada, um merge não publica nada. A primei
 
 Sem certificado, o Windows mostra o aviso do SmartScreen. Isso é esperado.
 
+### Aviso no Discord
+
+No fim, o workflow anuncia a versão no servidor da comunidade, com o [Archivist](../integrations/discord-archivist/README.pt-BR.md): as notas em `#changelog` e um convite em `#announcements`. Ele precisa de dois segredos deste repositório:
+
+- `DISCORD_BOT_TOKEN`: o token do bot, do [Discord Developer Portal](https://discord.com/developers/applications).
+- `DISCORD_GUILD_ID`: o id do servidor.
+
+Eles são opcionais. Sem eles, ou se o Discord falhar, a release sai do mesmo jeito e a execução mostra um aviso. Para anunciar à mão, defina as duas variáveis e rode `npm run archivist:announce -- --tag v0.2.0`. Ele não repete o que já está lá.
+
 ### Música do menu e gravações
 
 Os arquivos ficam no repositório privado [tenebrisona-audio](https://github.com/Tenebrisona/tenebrisona-audio), porque as licenças permitem os sons dentro do app, mas não os arquivos soltos. Ele precisa continuar privado. O workflow os copia para `resources/audio/` e para se faltar algum: nenhuma release sai com menos sons.

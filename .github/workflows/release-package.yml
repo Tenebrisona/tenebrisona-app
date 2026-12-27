@@ -163,3 +163,20 @@ jobs:
             exit 0
           fi
           gh workflow run deploy.yml --repo Tenebrisona/tenebrisona-web --ref main
+      # The same rule: the server hears about it when it can, and never holds the release
+      - name: Tell the Discord server
+        if: needs.plan.outputs.publish == 'true'
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          if [ -z "$DISCORD_BOT_TOKEN" ] || [ -z "$DISCORD_GUILD_ID" ]; then
+            echo "::warning::No DISCORD_BOT_TOKEN or DISCORD_GUILD_ID: announce the release by hand (docs/devops.md)"
+            exit 0
+          fi
+          # Without the token in reach of what npm installs
+          env -u DISCORD_BOT_TOKEN npm ci --omit=dev
+          node integrations/discord-archivist/cli.mjs announce-release --tag "$TAG"

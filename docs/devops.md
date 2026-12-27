@@ -88,6 +88,15 @@ While there is no published release, a merge publishes nothing. The first one is
 
 Without a certificate, Windows shows the SmartScreen warning. That is expected.
 
+### Discord notice
+
+At the end, the workflow announces the release in the community server, with the [Archivist](../integrations/discord-archivist/README.md): the notes in `#changelog` and an invitation in `#announcements`. It needs two secrets of this repository:
+
+- `DISCORD_BOT_TOKEN`: the token of the bot, from the [Discord Developer Portal](https://discord.com/developers/applications).
+- `DISCORD_GUILD_ID`: the id of the server.
+
+They are optional. Without them, or if Discord fails, the release still comes out and the run shows a warning. To announce by hand, set both variables and run `npm run archivist:announce -- --tag v0.2.0`. It does not repeat what is already there.
+
 ### Menu music and recordings
 
 The files are in the private repository [tenebrisona-audio](https://github.com/Tenebrisona/tenebrisona-audio), because the licenses allow the sounds inside the app, but not the files on their own. It must stay private. The workflow copies them to `resources/audio/`, and stops if one is missing: no release leaves with fewer sounds.
