@@ -48,6 +48,8 @@ export interface AppSettings {
   uiSoundsEnabled: boolean
   /** The film grain and the vignette of the menu. */
   analogGrainEnabled: boolean
+  /** Asks GitHub for the latest version, once, when the app opens. */
+  checkUpdatesOnOpen: boolean
   /** The one that "Continuar" opens. It may have been deleted or archived since. */
   lastInvestigationId: number | null
   /** Where the table hears: speakers, or the virtual cable of a call. Empty for the default of the system. */
@@ -102,6 +104,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   menuMusicVolume: 0.6,
   uiSoundsEnabled: true,
   analogGrainEnabled: true,
+  checkUpdatesOnOpen: true,
   lastInvestigationId: null,
   tableSinkId: '',
   monitorSinkId: null,

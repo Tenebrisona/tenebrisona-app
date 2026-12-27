@@ -71,6 +71,7 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   menuMusicVolume: number('menu_music_volume', 0, 1),
   uiSoundsEnabled: boolean('ui_sounds_enabled'),
   analogGrainEnabled: boolean('analog_grain_enabled'),
+  checkUpdatesOnOpen: boolean('check_updates_on_open'),
   lastInvestigationId: optionalId('last_investigation_id'),
   tableSinkId: deviceId('table_sink_id'),
   monitorSinkId: optionalDeviceId('monitor_sink_id'),

@@ -5,6 +5,29 @@ import { t } from '../../../src/shared/i18n/index.js'
 /** A page that hung or never loaded cannot answer, and must not block the exit. */
 const ANSWER_TIMEOUT_MS = 3000
 
+interface CloseActions {
+  next: (() => void) | null
+  current: (() => void) | null
+}
+const closeActions = new WeakMap<BrowserWindow, CloseActions>()
+
+/** Closes as its own button does. If the Keeper gives up on closing, a later close does not run the action. */
+export function closeAndThen(window: BrowserWindow, action: () => void): void {
+  let actions = closeActions.get(window)
+  if (!actions) {
+    const created: CloseActions = { next: null, current: null }
+    window.on('close', () => {
+      created.current = created.next
+      created.next = null
+    })
+    window.once('closed', () => created.current?.())
+    closeActions.set(window, created)
+    actions = created
+  }
+  actions.next = action
+  window.close()
+}
+
 /**
  * Holds the window open until the renderer saves what it still has in memory.
  * Quitting the app closes the window first, so it goes through here too.

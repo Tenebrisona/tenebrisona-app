@@ -22,3 +22,12 @@ export interface AppVersionInfo {
 export type UpdateCheckResult =
   | { status: 'up_to_date' | 'offline_or_unavailable' }
   | { status: 'update_available'; version: string }
+
+/** Where the update of the app is. The main process has it, and the pages follow. */
+export type UpdateState =
+  | { status: 'idle' | 'checking' | 'up_to_date' | 'offline_or_unavailable' }
+  /** Without `canInstall`, such as in the portable copy, the way is the page of the releases. */
+  | { status: 'available'; version: string; canInstall: boolean; hasFailed: boolean }
+  | { status: 'downloading'; version: string; percent: number }
+  /** Installs when the app closes. */
+  | { status: 'ready'; version: string }

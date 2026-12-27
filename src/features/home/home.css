@@ -79,6 +79,15 @@
   font-size: var(--text-m);
 }
 
+/* Há versão nova: a placa acende, e o texto diz o que fazer */
+.home-seal.has-update .plaque {
+  border-color: var(--color-lamp);
+}
+
+.home-seal.has-update .plaque-label {
+  color: var(--color-lamp);
+}
+
 .home-tip {
   display: none;
   position: absolute;
@@ -186,8 +195,22 @@
   min-width: 13rem;
 }
 
-.version-releases {
+.version-update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-3);
+}
+
+.version-update + .hint {
+  margin-top: var(--space-2);
+}
+
+.version-update progress {
+  flex: 1;
+  height: 0.75rem;
+  accent-color: var(--color-lamp);
 }
 
 .version-details .message {

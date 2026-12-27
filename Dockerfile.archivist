@@ -9,7 +9,7 @@ COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 # Only the window of the app uses these. Electron comes as a peer of another package, even without its binary
 WORKDIR /app/node_modules
-RUN rm -rf electron @electron @electron-internal @electron-toolkit better-sqlite3 react-icons react-dom motion framer-motion
+RUN rm -rf electron electron-updater @electron @electron-internal @electron-toolkit better-sqlite3 react-icons react-dom motion framer-motion
 
 FROM base AS bot
 ENV NODE_ENV=production ARCHIVIST_STATE_PATH=/data/archivist-state.json

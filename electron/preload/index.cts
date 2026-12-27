@@ -164,7 +164,11 @@ const api: TenebrisonaAPI = {
 
   // --- App ---
   getVersionInfo: () => ipcRenderer.invoke('app:getVersionInfo'),
+  getUpdateState: () => ipcRenderer.invoke('app:getUpdateState'),
+  onUpdateState: (listener) => listenTo('app:updateState', listener),
   checkUpdates: () => ipcRenderer.invoke('app:checkUpdates'),
+  downloadUpdate: () => ipcRenderer.invoke('app:downloadUpdate'),
+  installUpdate: () => ipcRenderer.invoke('app:installUpdate'),
   openExternalUrl: (url) => ipcRenderer.invoke('app:openExternalUrl', url),
 
   // --- Lifecycle ---

@@ -45,7 +45,7 @@ beforeAll(async () => {
   api = electron.exposed.get('api') as TenebrisonaAPI
 })
 
-const NOT_A_CALL = ['onBeforeClose', 'onCoverFound', 'onVttEvent', 'onVttStatus', 'onDiscordStatus', 'sendDiscordFrame', 'onWhisperStatus', 'onWhisperLost', 'getPathForFile']
+const NOT_A_CALL = ['onBeforeClose', 'onUpdateState', 'onCoverFound', 'onVttEvent', 'onVttStatus', 'onDiscordStatus', 'sendDiscordFrame', 'onWhisperStatus', 'onWhisperLost', 'getPathForFile']
 const calls = () =>
   Object.entries(api).filter(([name]) => !NOT_A_CALL.includes(name)) as [string, (...args: unknown[]) => Promise<unknown[]>][]
 
@@ -93,6 +93,7 @@ it('tells the page of each cover that is found, without the event, until it unsu
 })
 
 it.each([
+  ['onUpdateState', 'app:updateState'],
   ['onVttEvent', 'vtt:event'], ['onVttStatus', 'vtt:status'], ['onDiscordStatus', 'discord:status'], ['onWhisperStatus', 'whisper:status'], ['onWhisperLost', 'whisper:lost']
 ] as const)('gives %s only what the main process sent, until it unsubscribes', (name, channel) => {
   const listener = vi.fn()

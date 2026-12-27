@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
 import type { AppSettings } from '../shared/types/settings.types'
 
-const NAMES = ['menuMusicEnabled', 'menuMusicVolume', 'uiSoundsEnabled', 'analogGrainEnabled', 'lastInvestigationId'] as const
+const NAMES = ['menuMusicEnabled', 'menuMusicVolume', 'uiSoundsEnabled', 'analogGrainEnabled', 'checkUpdatesOnOpen', 'lastInvestigationId'] as const
 export type MenuSettings = Pick<AppSettings, (typeof NAMES)[number]>
 
 const pick = (settings: AppSettings) =>

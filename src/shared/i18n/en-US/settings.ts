@@ -54,6 +54,10 @@ export const settings = {
   grain: 'Analog texture',
   grainHint: 'Film grain and dark edges behind the home screen.',
 
+  updates: 'Updates',
+  checkUpdates: 'Look for new versions when the app opens',
+  checkUpdatesHint: 'It asks GitHub once, and only tells you. Nothing is downloaded until you choose it.',
+
   diagnostics: 'Diagnostics',
   background: 'Menu background',
   webgl: 'WebGL active',
