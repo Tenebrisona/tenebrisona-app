@@ -65,6 +65,20 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run test
+      # The licenses allow the sounds inside the app, but not the files on their own: they live in a private
+      # repository, and AUDIO_TOKEN can only read it. After the tests, which expect a copy without them
+      - name: Get the menu music and the recordings
+        uses: actions/checkout@v7
+        with:
+          repository: Tenebrisona/tenebrisona-audio
+          token: ${{ secrets.AUDIO_TOKEN }}
+          path: .audio
+          persist-credentials: false
+      - name: Put them in the app
+        shell: bash
+        run: |
+          cp -r .audio/menu-theme.ogg .audio/native resources/audio/
+          node scripts/devops/check-audio.mjs
       # --publish never: electron-builder would otherwise try to publish on a tag by itself.
       # bash, because PowerShell can swallow the "--".
       - name: Build installer

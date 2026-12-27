@@ -37,8 +37,8 @@ ${changelogSection(portuguese, version)}
 
 - The installer is not signed, so Windows SmartScreen warns about an unknown publisher: **More info > Run anyway**. Compare the file with \`SHA256SUMS.txt\`.
 - *O instalador não tem assinatura, e o Windows SmartScreen avisa que o editor é desconhecido: **Mais informações > Executar assim mesmo**. Compare o arquivo com o \`SHA256SUMS.txt\`.*
-- These packages come without the recordings and the menu music, which cannot be in Git: the app uses its synthesized sounds. The Linux package was never tested by hand.
-- *Estes pacotes saem sem as gravações e sem a música do menu, que não podem ficar no Git: o app usa os sons sintetizados. O pacote de Linux nunca foi testado à mão.*
+- The Linux package was never tested by hand.
+- *O pacote de Linux nunca foi testado à mão.*
 `
 }
 
