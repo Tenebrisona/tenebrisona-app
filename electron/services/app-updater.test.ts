@@ -7,7 +7,7 @@ const NEW: UpdateCheckResult = { status: 'update_available', version: '0.4.0' }
 
 let progress: (value: { percent: number }) => void
 const packages = {
-  autoDownload: true, autoInstallOnAppQuit: false,
+  autoDownload: true, autoInstallOnAppQuit: false, requestHeaders: null,
   on: vi.fn((_event: string, listener: typeof progress) => void (progress = listener)),
   checkForUpdates: vi.fn(async () => ({ isUpdateAvailable: true, updateInfo: { version: '0.4.0' } }) as Awaited<ReturnType<PackageUpdater['checkForUpdates']>>),
   downloadUpdate: vi.fn(async () => {}),
@@ -50,6 +50,7 @@ it('downloads, tells how much is done, and installs only after it is ready', asy
   packages.downloadUpdate.mockImplementationOnce(async () => [0.4, 41.2, 41.9, 100].forEach((percent) => progress({ percent })))
   await app.download()
   expect(packages).toMatchObject({ autoDownload: false, autoInstallOnAppQuit: true })
+  expect(packages.requestHeaders, 'nothing that tells one copy from another').toEqual({ 'x-user-staging-id': 'none' })
   expect(app.states.slice(2)).toEqual([
     { status: 'downloading', version: '0.4.0', percent: 0 },
     { status: 'downloading', version: '0.4.0', percent: 41 },

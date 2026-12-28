@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.3.1] - 2026-12-27
+
+### Privacy
+- The download of a new version no longer sends GitHub a random number of this copy of the app.
+
 ## [0.3.0] - 2026-12-27
 
 ### Updates
