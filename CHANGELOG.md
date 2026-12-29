@@ -10,6 +10,11 @@
 - Four tabs instead of one long page: Audio & Voice, Connected Table, Library & Shortcuts, and System & About. A tab with a problem, such as headphones that were unplugged, shows a warning in its name.
 - In Connected Table, you can choose where hallucinations play when the room of the table headphones opens: only on the phone, on the phone and the table, or only on the table.
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- The module exported by the installed app has its look again: the style file of the panel and of the `@Tenebrisona[...]` buttons of the journals was missing. Export and install the module again (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacy

@@ -10,6 +10,11 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - Quatro abas no lugar de uma página comprida: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Uma aba com problema, como um fone desconectado, mostra um aviso no nome.
 - Em Mesa Conectada, dá para escolher onde as alucinações tocam quando a sala de Fones da Mesa abre: só no fone, no fone e na mesa, ou só na mesa.
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- O módulo exportado pelo app instalado volta a ter o seu visual: faltava nele o arquivo de estilos do painel e dos botões `@Tenebrisona[...]` dos diários. Exporte e instale o módulo de novo (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacidade

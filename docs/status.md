@@ -57,7 +57,7 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Discord, phones and Foundry
 
-- The Foundry module has to be exported and installed again (1.2.0). The app warns when the connected one is older.
+- The Foundry module has to be exported and installed again (1.2.1): up to 0.3.1, the installed app exported it without the CSS. The app warns when the connected one is older.
 - Discord: only a fake Discord was tested, and it does not speak end-to-end encryption (DAVE). The library loads and the Windows package carries the right binary, but a real voice channel is missing.
 - Chrome denies the bridge to a Foundry page opened at `http://192.168…`. The bridge already answers with `Access-Control-Allow-Private-Network`, but current Chrome only asks for permission on secure pages, and no header changes that. The module warns; use `http://localhost:30000` or HTTPS.
 - The formats of the CoC7 cards were read in the code of the system, and nothing was tested in a real Foundry. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.

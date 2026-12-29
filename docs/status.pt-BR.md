@@ -57,7 +57,7 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 
 ### Discord, celulares e Foundry
 
-- O módulo do Foundry precisa ser exportado e instalado de novo (1.2.0). O app avisa quando o conectado é mais antigo.
+- O módulo do Foundry precisa ser exportado e instalado de novo (1.2.1): até a 0.3.1, o app instalado o exportava sem o CSS. O app avisa quando o conectado é mais antigo.
 - Discord: só um Discord falso foi testado, e ele não fala a criptografia de ponta a ponta (DAVE). A biblioteca carrega e o pacote do Windows leva o binário certo, mas falta um canal de voz real.
 - O Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
 - Os formatos de carta do CoC7 foram lidos no código do sistema, e nada foi testado num Foundry real. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
