@@ -15,10 +15,10 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
 | Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
-| Sanity, bouts and scar | Done, with undo for the last loss |
+| Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
-| Chase | Done; its six sounds are recordings |
+| Chase | Done; five sounds are recordings, and the escape is synthesized until its new recording is approved |
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
 | Settings | Done, in four tabs; on December 29, 2026, the E2E suites that go through them were run on Linux, and Windows is still to be checked |
 | Table headphones | Done; still to be checked with real phones |
