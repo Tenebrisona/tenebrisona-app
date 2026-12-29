@@ -6,6 +6,7 @@ export const DEFAULT_STATE_PATH = join(import.meta.dirname, '..', '..', '..', '.
 
 /** The oldest leave first. The lists that GitHub returns are much shorter. */
 const MAX_IDS = 5000
+const MAX_NOTES = 1000
 
 const isRecord = (value) => typeof value === 'object' && value !== null && !Array.isArray(value)
 
@@ -18,7 +19,10 @@ function clean(value) {
     etags: strings(data.etags),
     /** When each source was first read. What is older than that is never news. */
     since: strings(data.since),
-    seen: Object.fromEntries(lists.map(([kind, ids]) => [kind, ids.map(String)]))
+    seen: Object.fromEntries(lists.map(([kind, ids]) => [kind, ids.map(String)])),
+    /** What each part follows: `notes[kind][id]` is a small record. */
+    notes: Object.fromEntries(Object.entries(isRecord(data.notes) ? data.notes : {}).filter(([, records]) => isRecord(records))
+      .map(([kind, records]) => [kind, Object.fromEntries(Object.entries(records).filter(([, record]) => isRecord(record)))]))
   }
 }
 
@@ -55,6 +59,17 @@ export async function openState(path = DEFAULT_STATE_PATH, warn = console.warn) 
     add(kind, ...ids) {
       const known = new Set([...(data.seen[kind] ?? []), ...ids.map(String)])
       data.seen[kind] = [...known].slice(-MAX_IDS)
+      return save()
+    },
+    note: (kind, id) => data.notes[kind]?.[id],
+    notes: (kind) => Object.entries(data.notes[kind] ?? {}),
+    write(kind, id, record) {
+      data.notes[kind] = Object.fromEntries(Object.entries({ ...data.notes[kind], [id]: record }).slice(-MAX_NOTES))
+      return save()
+    },
+    erase(kind, ...ids) {
+      if (!ids.some((id) => data.notes[kind]?.[id])) return Promise.resolve()
+      data.notes[kind] = Object.fromEntries(Object.entries(data.notes[kind]).filter(([id]) => !ids.includes(id)))
       return save()
     },
     since: (source) => data.since[source],

@@ -7,16 +7,22 @@
  */
 import { REST } from '@discordjs/rest'
 import { GatewayIntentBits } from 'discord-api-types/v10'
+import { heraldRelease, keepBoard, tendPlaytests, writeDigest } from './lib/almanac.mjs'
 import { createBot } from './lib/bot.mjs'
+import { followIssues } from './lib/bridge.mjs'
+import { tendForums } from './lib/care.mjs'
 import { syncCommands } from './lib/commands.mjs'
 import { postRolesPanel } from './lib/community.mjs'
 import { readConfig } from './lib/config.mjs'
 import { createGateway } from './lib/gateway.mjs'
 import { createFeed } from './lib/github-feed.mjs'
 import { createDirectory } from './lib/guild.mjs'
+import { watchHealth } from './lib/health.mjs'
+import { createRounds } from './lib/rounds.mjs'
 import { ensureSealedArchive } from './lib/sealed-archive.mjs'
 import { createShutdown } from './lib/shutdown.mjs'
 import { openState } from './lib/state.mjs'
+import { raiseWards } from './lib/wards.mjs'
 
 const log = (...parts) => console.log('[Archivist]', ...parts)
 const warn = (...parts) => console.warn('[Archivist]', ...parts)
@@ -35,7 +41,9 @@ const directory = createDirectory(rest)
 const state = await openState(config.statePath, warn)
 // A disk that refuses to write is better known now than after a restart
 await state.flush().catch((error) => warn(`Cannot write ${config.statePath}, so nothing will be remembered after a restart: ${error.message}`))
-const bot = createBot({ rest, directory, state, warn, communityGuildId })
+const shared = { rest, directory, state, warn, log, communityGuildId, isAutopilot: config.isAutopilot, githubToken: config.githubToken, fetch: globalThis.fetch, now: Date.now }
+const bot = createBot(shared)
+let rounds
 const feed = communityGuildId && config.withGitHub
   ? createFeed({ rest, directory, guildId: communityGuildId, state, token: config.githubToken, warn })
   : undefined
@@ -45,6 +53,7 @@ let isReady = false
 async function prepareCommunity(botId) {
   const tasks = [
     config.ensureChannels && ['#sealed-archive', () => ensureSealedArchive(communityGuildId, { rest, directory, botId, log })],
+    config.isAutopilot && ['AutoMod', () => raiseWards(shared)],
     config.postRolesPanel && ['The panel of seals', () => postRolesPanel(communityGuildId, { rest, directory, botId, log })]
   ].filter(Boolean)
   for (const [name, task] of tasks) await task().catch((error) => warn(`${name}: ${error.message}`))
@@ -71,11 +80,22 @@ const gateway = createGateway({
     if (communityGuildId) await prepareCommunity(user.id)
     else warn('Without DISCORD_GUILD_ID, only the table commands work. The tools of the community are off.')
     feed?.start(config.pollMinutes)
+    if (communityGuildId) {
+      const own = { ...shared, botId: user.id }
+      const everyRound = { Forums: tendForums, Issues: followIssues, Playtests: tendPlaytests }
+      const onAutopilot = { Release: heraldRelease, Board: keepBoard, Week: writeDigest }
+      rounds = createRounds({
+        // The repair comes first, so that the others find the doors open
+        tasks: Object.entries({ Health: watchHealth, ...everyRound, ...(config.isAutopilot && onAutopilot) }).map(([name, task]) => [name, () => task(own)]),
+        warn
+      })
+      rounds.start()
+    }
     log('Listening. Ctrl+C stops it.')
   }
 })
 
-const shutdown = createShutdown({ parts: [() => feed?.stop(), () => gateway.close()], state, warn, exit: (code) => process.exit(code) })
+const shutdown = createShutdown({ parts: [() => feed?.stop(), () => rounds?.stop(), () => gateway.close()], state, warn, exit: (code) => process.exit(code) })
 process.on('SIGINT', () => shutdown(0))
 process.on('SIGTERM', () => shutdown(0))
 

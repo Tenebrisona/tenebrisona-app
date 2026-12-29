@@ -79,6 +79,8 @@ async function schedule(ctx) {
       scheduled_start_time: start.toISOString(), scheduled_end_time: new Date(start.getTime() + (options.hours ?? 3) * 3_600_000).toISOString()
     }
   })
+  // From here on, the bot reminds, opens and closes it by itself: almanac.mjs
+  await ctx.state.write('playtests', event.id, { title: options.title, channel: channelName, ping: options.ping ?? 'none' })
   const url = `https://discord.com/events/${guildId}/${event.id}`
   try {
     const pinged = PINGS[options.ping ?? 'none']
