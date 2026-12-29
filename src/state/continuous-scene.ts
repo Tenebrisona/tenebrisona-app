@@ -59,6 +59,65 @@ export function stingWait(
   return { minSeconds: scale(sting_min_interval_s), maxSeconds: scale(sting_max_interval_s) }
 }
 
+/** What the Keeper changed in the scene that is on. It ends with the scene, which stays as it was saved. */
+export interface LiveMix {
+  /** By sound. The ones that are not here are as the scene has them. */
+  layers: Readonly<Record<number, LayerMix>>
+  /** From 0 to 1: how loud the layers and the stings are, and how often the stings come. */
+  intensity: number
+  /** None is drawn. One that the Keeper asks for still strikes. */
+  areStingsPaused: boolean
+}
+
+export interface LayerMix {
+  volume: number
+  isOn: boolean
+}
+
+/** Here the scene is as it was prepared. */
+export const PREPARED_INTENSITY = 0.5
+export const PREPARED_MIX: LiveMix = { layers: {}, intensity: PREPARED_INTENSITY, areStingsPaused: false }
+
+export const layerMix = ({ asset_id, volume, enabled }: SceneLayer, { layers }: LiveMix): LayerMix =>
+  layers[asset_id] ?? { volume, isOn: enabled === 1 }
+
+/** The layers go from a quarter of their volume to 1.6 times it. */
+const intensityGain = (intensity: number) => (intensity < PREPARED_INTENSITY ? 4 : 1.6) ** (2 * intensity - 1)
+/** The waits go from 2.5 times as long to 0.4. */
+const intensityWait = (intensity: number) => 2.5 ** (1 - 2 * intensity)
+
+/** The scene as it is heard now. */
+export function mixScene(scene: ContinuousScene, mix: LiveMix): ContinuousScene {
+  const gain = intensityGain(mix.intensity)
+  const wait = intensityWait(mix.intensity)
+  const louder = (volume: number) => Math.min(1, volume * gain)
+  return {
+    ...scene,
+    ambience_layers: scene.ambience_layers.map((layer) => {
+      const { volume, isOn } = layerMix(layer, mix)
+      return { ...layer, volume: louder(volume), enabled: isOn ? 1 : 0 }
+    }),
+    // One that is muted goes on in silence, to come back in step with the others
+    music_stems: scene.music_stems.map((stem) => {
+      const { volume, isOn } = layerMix(stem, mix)
+      return { ...stem, volume: isOn || stem.enabled === 0 ? louder(volume) : 0, enabled: isOn ? 1 : stem.enabled }
+    }),
+    stings: scene.stings.map((sting) => ({ ...sting, volume: louder(sting.volume) })),
+    sting_min_interval_s: scene.sting_min_interval_s * wait,
+    sting_max_interval_s: scene.sting_max_interval_s * wait
+  }
+}
+
+/** What the button of the mix has to tell while its panel is closed. */
+export function mixSignal(scene: ContinuousScene, mix: LiveMix): 'prepared' | 'changed' | 'paused' {
+  if (mix.areStingsPaused) return 'paused'
+  const isChanged = [...scene.ambience_layers, ...scene.music_stems].some((layer) => {
+    const { volume, isOn } = layerMix(layer, mix)
+    return volume !== layer.volume || isOn !== (layer.enabled === 1)
+  })
+  return isChanged || mix.intensity !== PREPARED_INTENSITY ? 'changed' : 'prepared'
+}
+
 export interface LayerChange {
   /** Only in the scene before. */
   leaving: number[]
@@ -118,13 +177,15 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
   let pool: StingPool | null = null
   let bag = NEW_BAG
   let isHeld = false
+  /** Nothing is drawn, but what is asked for strikes. */
+  let isPaused = false
   let timer: ReturnType<typeof setTimeout> | undefined
   /** The wait under way: when it began, and where it was drawn between both ends. Null while there is none. */
   let waiting: { since: number; draw: number } | null = null
 
   const schedule = () => {
     clearTimeout(timer)
-    if (!pool || pool.ids.length === 0 || isHeld) {
+    if (!pool || pool.ids.length === 0 || isHeld || isPaused) {
       waiting = null
       return
     }
@@ -153,9 +214,10 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
   }
 
   return {
-    /** In place of the pool before. */
+    /** In place of the pool before, and without its pause. */
     start: (next: StingPool) => {
       pool = next
+      isPaused = false
       wait()
     },
     /**
@@ -177,9 +239,16 @@ export function createStingScheduler({ random, strike }: StingSchedulerOptions) 
       isHeld = isHolding
       wait()
     },
+    /** As with the silence, there is a whole wait after it. */
+    pause: (isPausing: boolean) => {
+      if (isPausing === isPaused) return
+      isPaused = isPausing
+      wait()
+    },
     strikeNow,
     stop: () => {
       pool = null
+      isPaused = false
       bag = NEW_BAG
       wait()
     }
