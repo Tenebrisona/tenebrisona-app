@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.4.0] - 2026-12-29
+
+### At the table
+- Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacy

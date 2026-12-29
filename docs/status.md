@@ -17,6 +17,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Prep and Live | Done: effects, loops, playlists, Continuous and Sequential Scenes, Submix |
 | Sanity, bouts and scar | Done, with undo for the last loss |
 | Mythos Meter, Vacuum and Push the Roll | Done |
+| Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
 | Chase | Done; its six sounds are synthesized |
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
 | Table headphones | Done; still to be checked with real phones |
@@ -91,3 +92,4 @@ Nothing below was verified: the tests simulate the save window and the microphon
 19. Chase: listen to the four terrains from distance 5 to 1, on speakers and headphones, with and without music; the strikes of stumble, capture and relief; the return of the music in 3 s. The weight of each sound was only measured, not heard.
 20. Submix: with a Continuous Scene on, enter and leave Dialogue Mode while the table talks (are 15 dB enough?), and mute each channel, on the speakers of the table.
 21. Real Discord: run `npm install`, create the bot following the guide on screen, paste the token, invite the bot and join the channel. On another computer or phone: listen to the music in stereo for a few minutes, with and without the live voice; remove the bot from the channel in Discord; turn the internet off for 10 s; close the app and see the bot leave at once.
+22. Shortcuts outside the app: turn on `Alt+Shift` in Settings, open an investigation and, with Foundry and then the PDF reader in focus, use each key; hold `Alt+Shift+V` for 3 s (the Vacuum must not flicker); check that the menu of the other program does not open when `Alt` is let go, and that the keyboard language does not change.

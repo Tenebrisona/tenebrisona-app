@@ -26,6 +26,14 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - As falas gravadas não têm canal no Submix. As prévias do Liber e do Preparo também não passam por ele: soam como o arquivo é.
 - Um efeito silenciado não baixa a música, mesmo com "Baixar música ao tocar".
 
+## Atalhos fora do app
+
+- Vêm desligados, e o app só segura as teclas do sistema enquanto uma investigação está na tela. No menu, no Liber e em Configurações, elas voltam aos outros programas.
+- Não há opção só com `Ctrl+Alt`: no Windows, isso é o `AltGr`, que digita `/` e `?` em teclados brasileiros.
+- O sistema não avisa quando uma tecla é solta. Por isso, fora do app, Forçar a Rolagem não é segurar: um toque começa, `S` ou `F` responde, e outro toque desiste.
+- Uma tecla segurada se repete. Os comandos ignoram um segundo toque por 1,1 s, para o Vácuo não ligar e desligar. Os efeitos aceitam toques rápidos, então segurar um pode tocá-lo duas vezes.
+- Eles valem mesmo com uma janela do app aberta: o Guardião está em outro programa e não a vê.
+
 ## Cenas, stems e transições
 
 - Os stems trocam de música juntos: entram no mesmo compasso da música anterior, e o tom da troca vem do primeiro que se ouve. A velocidade deles nunca muda, para não se desencontrarem.

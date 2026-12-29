@@ -25,7 +25,7 @@ beforeEach(() => {
 it('follows the system until the user chooses', () => {
   expect(invoke('settings:get')).toEqual({
     motion: 'auto', masterVolume: 1, voiceVolume: 1, musicVolume: 1, ambienceVolume: 1, sfxVolume: 1, singleKeyShortcuts: 'on',
-    voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
+    globalShortcuts: 'off', voiceDuckingEnabled: true, voiceDuckingThresholdDb: -45, voiceDuckingReductionDb: 9, copyImportsToLibrary: false,
     groupSanityMode: 'average', locale: 'pt-BR', menuMusicEnabled: true, menuMusicVolume: 0.6, uiSoundsEnabled: true,
     analogGrainEnabled: true, checkUpdatesOnOpen: true, lastInvestigationId: null,
     tableSinkId: '', monitorSinkId: null, monitorVolume: 1, monitorLiveVoice: false, micDeviceId: '',
