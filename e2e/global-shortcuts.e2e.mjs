@@ -53,6 +53,7 @@ const setSize = async (width, height) => {
 }
 const openSettings = async () => {
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await app.waitForText('Atalhos fora do app')
 }
 

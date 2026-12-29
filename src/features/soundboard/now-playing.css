@@ -2,9 +2,37 @@
 .now-playing {
   display: grid;
   flex: none;
-  grid-template-columns: minmax(0, 1fr) repeat(3, 2.75rem);
+  grid-template-columns: minmax(0, 1fr) repeat(4, 2.75rem);
   gap: var(--space-1);
   height: 2.75rem;
+}
+
+/* Só quando alguma cena da noite espera por uma deixa */
+.now-playing.has-go {
+  grid-template-columns: minmax(0, 1fr) repeat(5, 2.75rem);
+}
+
+/* Sem largura para os cinco: o golpe sorteado sai, e os stings continuam no painel da Atmosfera, pelo nome */
+@media (max-width: 60rem) {
+  .now-playing.has-go {
+    grid-template-columns: minmax(0, 1fr) repeat(4, 2.75rem);
+  }
+
+  .has-go > .now-strike {
+    display: none;
+  }
+}
+
+.now-go-word {
+  font-weight: 600;
+}
+
+/* Aguardando: além do tom, a borda dobra, como no Modo Diálogo */
+.now-button.now-go.is-waiting {
+  border-color: var(--color-lamp);
+  background: var(--surface-selected);
+  box-shadow: inset 0 0 0 1px var(--color-lamp);
+  color: var(--color-lamp);
 }
 
 .now-items {

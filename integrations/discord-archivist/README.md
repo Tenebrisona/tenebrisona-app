@@ -5,7 +5,7 @@
 The bot of the Tenebrisona community on Discord. It announces releases, looks after the forums and keeps the tools of *Call of Cthulhu* close at hand. It uses the Discord libraries the app already has, so it adds no dependency.
 
 > [!NOTE]
-> The bot that plays your table's music in stereo is another one, and lives inside the app: **Settings > Discord**. This one belongs to the community server.
+> The bot that plays your table's music in stereo is another one, and lives inside the app: **Settings > Connected Table > Discord**. This one belongs to the community server.
 
 ## Commands
 

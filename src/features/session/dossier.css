@@ -1,0 +1,228 @@
+.dossier {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-3);
+  height: 100%;
+}
+
+.dossier h3 {
+  margin: 0 0 var(--space-1);
+}
+
+.dossier-notes {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: 0;
+}
+
+.dossier-notes textarea {
+  flex: 1;
+  width: 100%;
+  min-height: 6rem;
+  resize: none;
+  line-height: 1.5;
+}
+
+.dossier-notes p {
+  margin: 0;
+}
+
+/* Uma linha só: com muitas seções, ela rola para o lado e o texto não perde altura */
+.notes-index {
+  display: flex;
+  flex: none;
+  gap: var(--space-1);
+  overflow-x: auto;
+  /* A folga do anel de foco, sem mudar o alinhamento */
+  margin: -4px;
+  padding: 4px;
+  scrollbar-width: thin;
+}
+
+.notes-index button {
+  flex: none;
+  max-width: 14rem;
+  overflow: hidden;
+  padding: 0 var(--space-2);
+  font-size: var(--text-s);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* No Ao Vivo, exatamente sobre o Palco sonoro: a Sanidade e a tensão continuam à vista.
+   Fora do fluxo, usa a área da coluna do meio sem mover nenhuma estação */
+.live-dossier {
+  position: absolute;
+  z-index: 2;
+  inset: 0;
+  grid-column: 2 / 3;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1px solid var(--color-brass-dim);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+}
+
+.live-dossier > header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-1);
+  background: var(--rule-brass) bottom left / 100% 1px no-repeat;
+}
+
+.live-dossier > header h3 {
+  flex: 1;
+  margin: 0;
+}
+
+.live-dossier > header button {
+  gap: var(--space-1);
+}
+
+.live-dossier button,
+.live-dossier input {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.live-dossier > .message {
+  flex: none;
+  margin: 0;
+}
+
+/* O rótulo já é o título do painel */
+.live-dossier .dossier-notes h3 {
+  display: none;
+}
+
+.dossier-reader {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-2);
+  line-height: 1.5;
+}
+
+.dossier-reader h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--color-bone-bright);
+  font-family: var(--font-display);
+  font-size: var(--text-l);
+  font-weight: normal;
+}
+
+.dossier-reader p {
+  max-width: 70ch;
+  margin: 0 0 var(--space-4);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dossier-scenes {
+  flex: none;
+  max-height: 30%;
+  margin: 0;
+  padding: 0 var(--space-2);
+  overflow-y: auto;
+}
+
+.dossier-scenes dt {
+  color: var(--color-lamp);
+  font-size: var(--text-s);
+}
+
+.dossier-scenes dd {
+  margin: 0 0 var(--space-1);
+  color: var(--color-bone-bright);
+}
+
+.dossier-jot {
+  display: flex;
+  flex: none;
+  gap: var(--space-2);
+}
+
+.dossier-jot input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* O nome da investigação, no cabeçalho do Ao Vivo, abre o Dossiê: nenhum controle a mais */
+.is-live .session-title .session-dossier {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  /* A largura não depende do texto, que o Vácuo troca */
+  width: 100%;
+  min-width: 2.75rem;
+  /* Fixa: com o nome em duas linhas ou com o Vácuo, o cabeçalho tem a mesma altura */
+  height: 2.75rem;
+  padding: 0 var(--space-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.session-dossier > svg {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  color: var(--color-bone-dim);
+}
+
+.is-live .session-title .session-dossier[aria-expanded='true'] {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+}
+
+.session-dossier-name {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+
+.session-dossier kbd {
+  flex: none;
+}
+
+.session-dossier .session-vacuum {
+  font-family: var(--font-ui);
+}
+
+@media (max-width: 100rem) {
+  .session-dossier-name {
+    line-height: 1.25rem;
+    -webkit-line-clamp: 2;
+  }
+}
+
+@media (max-width: 75rem) {
+  .is-live .session-title .session-dossier {
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
+  }
+
+  .session-dossier kbd,
+  .session-dossier:has(.session-vacuum) > svg {
+    display: none;
+  }
+
+  .session-dossier .session-vacuum {
+    gap: var(--space-1);
+  }
+
+  .live-dossier {
+    padding: var(--space-1) var(--space-2) var(--space-2);
+  }
+}

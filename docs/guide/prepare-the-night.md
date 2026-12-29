@@ -45,7 +45,7 @@ A scene puts a whole place in one button, from `F1` to `F9`.
 | | Continuous scene | Sequential scene |
 |---|---|---|
 | **For** | A place: the manor in the rain | A moment: silence, creak, footsteps, knock |
-| **Has** | Music, layers of ambience and stings drawn now and then | Steps in time |
+| **Has** | Music, layers of ambience and stings drawn now and then | Steps in time, which can wait for your GO |
 | **Ends** | When you end it, or go to another | By itself, after the last step |
 
 ### Your first continuous scene
@@ -56,6 +56,10 @@ A scene puts a whole place in one button, from `F1` to `F9`.
 4. In **Stings**, add three or four short effects, such as a creak and a distant bell. The app draws one now and then, never the same twice in a row.
 5. Save, press **Test**, and listen for a minute.
 
+### A scene that waits for you
+
+In a sequential scene, the step **Wait for cue (GO)** stops everything until you say so. Put one before the knock on the door, and it never talks over anybody. The step **Change the continuous scene** takes the background to another place in the same gesture.
+
 ### Music that grows with the danger
 
 If you have the separate layers of a piece (stems), choose **Music layers** and mark at which levels each one plays. The strings stay at level I, the percussion enters at III, and nobody notices the seam. Use stems of the same length and BPM.
@@ -64,7 +68,7 @@ If you have the separate layers of a piece (stems), choose **Music layers** and 
 
 - **Tension** tries the levels and prepares the terrain and music of a chase.
 - **Voice** tries the voices and marks the ones that go to Live. See [Voices and outputs](voices-and-outputs.md).
-- **Dossier** gathers what the investigation has.
+- **Dossier** gathers what the investigation has and keeps your notes. Start a line with `#` to create a section: it becomes a button that goes straight there. In Live, `J` opens the same notes.
 - **Timeline** keeps what happened: losses, bouts, tension and sounds. Export it to Markdown or JSON and let it write half of your recap.
 
 ![Timeline with the events of a session](../assets/screens/en-US/timeline.webp)

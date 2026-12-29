@@ -17,7 +17,8 @@ const { useInvestigationStore } = await import('../investigations/investigation.
 const { useMythosStore } = await import('../../state/mythos.store')
 const { useSessionLogStore } = await import('../investigations/session-log.store')
 const { ContinuousScenePlayer } = await import('../../audio/ContinuousScenePlayer')
-const { cancelNewestScene, refreshAtmosphere, sceneError, strikeSting, toggleScene, useScenePlayer } = await import('./scene-player')
+const { useScenesStore } = await import('../../state/scenes.store')
+const { cancelNewestScene, goScene, refreshAtmosphere, sceneError, strikeSting, toggleScene, useScenePlayer } = await import('./scene-player')
 
 const scene: SequentialScene = {
   id: 1, investigation_id: 1, name: 'Porão', notes: '', show_in_live: 1, position: 0, kind: 'sequential',
@@ -112,5 +113,25 @@ describe('an atmosphere', () => {
     refreshAtmosphere(2, null)
     expect(active()).toBeNull()
     expect(logged()).toEqual(['continuous_scene_started', 'continuous_scene_stopped'])
+  })
+
+  it('goes to another scene from a step, once the Keeper gives the GO', async () => {
+    useScenesStore.setState({ scenes: [harbor, scene] })
+    const go = (scene_id: number): SequentialScene => ({ ...scene, id: 3, steps: [{ kind: 'cue', delay_ms: 0 }, { kind: 'atmosphere', scene_id, delay_ms: 0 }, { kind: 'cue', delay_ms: 0 }] })
+    toggleScene(go(2))
+    await vi.waitFor(() => expect(useScenePlayer.getState().running?.run.status).toBe('waiting'))
+    expect(active()).toBeNull()
+    goScene()
+    expect([active(), useMythosStore.getState().level, running()]).toEqual([2, 2, 3])
+    // The sequence goes, and the atmosphere stays
+    cancelNewestScene()
+    expect([active(), running()]).toEqual([2, null])
+    open(1)
+    // The target became a sequence
+    toggleScene(go(1))
+    await vi.waitFor(() => expect(useScenePlayer.getState().running?.run.status).toBe('waiting'))
+    goScene()
+    expect(shown()).toContain('cena contínua')
+    cancelNewestScene()
   })
 })

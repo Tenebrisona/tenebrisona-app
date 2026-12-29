@@ -63,7 +63,12 @@ export const useScenesStore = create<ScenesState>((set, get) => ({
 
   remove: async (id) => {
     await window.api.deleteScene(id)
-    set((state) => ({ scenes: state.scenes.filter((scene) => scene.id !== id) }))
+    // The database already took the steps that went to it out of the sequences
+    set((state) => ({
+      scenes: state.scenes.filter((scene) => scene.id !== id).map((scene) => (
+        scene.kind === 'sequential' ? { ...scene, steps: scene.steps.filter((step) => step.kind !== 'atmosphere' || step.scene_id !== id) } : scene
+      ))
+    }))
   },
 
   forgetPlaylist: (playlistId) =>

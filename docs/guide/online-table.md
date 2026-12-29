@@ -24,7 +24,7 @@ Only one person hears footsteps behind them. The others see their face. It is th
 1. In Prep, on the **Investigators** tab, press **Open table phones**. If Windows Firewall asks, allow private networks.
 2. On the card of the investigator, open **QR and link**. The player scans the code, taps the page and puts on headphones.
 3. Press **Test phone**. The player should hear it.
-4. Use **Whisper** to send a sound, in Prep or in Live. Bouts can also play only on the phone.
+4. Use **Whisper** to send a sound, in Prep or in Live. Bouts can also play only on the phone: **Settings > Connected Table > Table headphones (LAN)** says how each investigator starts.
 
 Good to know:
 
@@ -37,7 +37,7 @@ Good to know:
 
 A bot of your own joins the voice channel and plays the soundtrack, without the noise filter that Discord applies to microphones.
 
-1. Open **Settings > Direct stream to Discord** and follow **How to prepare the bot**. In the Developer Portal, create an application, open **Bot** and click **Reset Token**.
+1. Open **Settings > Connected Table > Direct stream to Discord** and follow **How to prepare the bot**. In the Developer Portal, create an application, open **Bot** and click **Reset Token**.
 2. Paste the token in the app and press **Save and connect**.
 3. Press **Copy invite link**, open it in the browser and add the bot to your server.
 4. Choose the server and the voice channel, and press **Join the channel**.
@@ -51,7 +51,7 @@ Do you also hear the bot in the call? Turn on **Silence the table on this comput
 
 With the `CoC7` system, a Sanity loss on the sheet changes the music by itself. Pushed rolls, combat, chases and maps also reach the app.
 
-1. In **Settings > VTT integration**, turn on **Turn on the local bridge (127.0.0.1)** and press **Copy token**.
+1. In **Settings > Connected Table > VTT integration**, turn on **Turn on the local bridge (127.0.0.1)** and press **Copy token**.
 2. Press **Export Foundry VTT module** and choose Foundry's `Data/modules` folder. Restart Foundry.
 3. In the world, activate the **Tenebrisona** module, paste the token in its settings and check **Connect to Tenebrisona**.
 4. In Prep, use **Import the VTT party** to create or link the investigators.

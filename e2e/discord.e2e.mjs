@@ -26,6 +26,7 @@ const choose = (index, value) => app.evaluate((index, value) => {
 }, index, value)
 const openSettings = async () => {
   await app.click('Configurações')
+  await app.click('Mesa Conectada', '.settings-tabs')
   await waitFor(() => app.evaluate(() => document.querySelector('.settings-discord') !== null), 'the settings')
 }
 /** How loud each of these is in each ear of the call, over the last second. The page has the decoder. */

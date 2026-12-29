@@ -91,6 +91,7 @@ after(async () => {
 test('it is closed until the Keeper turns it on, and the page never sees the token', async () => {
   await assert.rejects(fetch('http://127.0.0.1:6768/api/v1/status'))
   await app.click('Configurações')
+  await app.click('Mesa Conectada', '.settings-tabs')
   await app.waitForText('Integração VTT')
   await app.waitForText('Desligada')
   await app.fill('#settings-vtt-port', port)

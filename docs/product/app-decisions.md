@@ -18,6 +18,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - A new investigation without a collection shows the whole library in Live. Linking a collection makes it show only that one, unless a repertoire has already been chosen.
 - One continuous scene at a time; a sequence runs on top of it, and `Esc` ends the sequence first.
 - The microphone closes 50 ms after the click, so that the voice goes away without a pop.
+- The Dossier of Live opens for reading: a focused text field would swallow the keys of the session. After a quick note, the focus goes back to the reading for the same reason. A note that does not fit is refused, never cut.
 
 ## Submix and Dialogue Mode
 
@@ -47,6 +48,13 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - The button that stops a sound cuts in 30 ms, unless the sound has its own fade-out. The "Stop loop" step of a scene stays at 0.8 s.
 - The filter of the change is always in the path of the loop, open: connecting it on the spot gave a rare pop.
 - A playlist returns to the track where it was, from its beginning. So do the stems of a scene: they return together, from the beginning, at the current level.
+- What the Keeper changes in the Atmosphere lasts until the scene ends and is never saved. Starting the scene again, saving it in Prep or going to another one brings back what was prepared, the pause of the stings included.
+- Macro-Intensity at 50% is the scene as it was prepared. At 0%, the layers and the stings have a quarter of the volume, and the wait between stings is 2.5 times longer; at 100%, 1.6 times the volume, never above 100%, and the wait falls to 0.4. The track or the playlist of the scene does not change: the Submix is there for it.
+- A stem turned off in the Atmosphere goes on in silence, to come back in step with the others. An ambience turned off stops, and comes back from its beginning.
+- Pausing the stings only stops the drawn ones: one that the Keeper asks for by name plays. In the Vacuum, none does.
+- The GO only counts while the scene waits for a cue; pressed before, it skips nothing. The wait of the next step counts from it.
+- The step that changes the Continuous Scene does not restart the one that already plays. Canceling the sequence leaves the new scene playing. Deleting a scene removes the steps that went to it.
+- The key of the GO is `O`: `G` belongs to the chase, and the space bar would press the focused button.
 
 ## Chase
 

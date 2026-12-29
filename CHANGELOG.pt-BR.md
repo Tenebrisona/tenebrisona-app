@@ -4,6 +4,23 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.4.1] - 2026-12-29
+
+### Ao Vivo
+- Um botão de Atmosfera mexe na Cena Contínua sem sair do Ao Vivo: liga, desliga e ajusta cada camada, pausa os stings automáticos, golpeia um sting pelo nome e muda a Macro-Intensidade da cena, de 0% a 100%. Vale até a cena acabar; o que foi preparado não muda.
+- As Cenas Sequenciais ganharam o passo "Aguardar deixa (GO)": a cena para ali até o clique no botão GO ou a tecla O.
+- Outro passo novo troca a Cena Contínua de fundo.
+- O Dossiê abre sobre o Palco sonoro, pela tecla J ou pelo nome da investigação, sem mover nenhum controle. A Sanidade, a tensão e os atalhos continuam funcionando, e as notas da cena em curso aparecem no topo.
+- Anotação rápida: escreva, aperte Enter, e ela vai para o fim do Dossiê com a data e a hora.
+
+### Dossiê
+- Uma linha que começa com # vira uma seção, com um botão que leva até ela.
+- O limite passou de 4.000 para 20.000 caracteres.
+
+### Configurações
+- Quatro abas no lugar de uma página comprida: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Uma aba com problema, como um fone desconectado, mostra um aviso no nome.
+- Em Mesa Conectada, dá para escolher onde as alucinações tocam quando a sala de Fones da Mesa abre: só no fone, no fone e na mesa, ou só na mesa.
+
 ## [0.4.0] - 2026-12-29
 
 ### Na mesa

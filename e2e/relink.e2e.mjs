@@ -131,6 +131,7 @@ test('one file is found from its row, and a wrong choice is explained', async ()
 
 test('the option copies the next imports, and stays after the app opens again', async () => {
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   const isChecked = () => app.evaluate(() => document.querySelector('.settings-check input:not(:disabled)')?.checked)
   await waitFor(async () => (await isChecked()) === false, 'the option to be read')
   // The whole label is the target, as for any checkbox
@@ -151,6 +152,7 @@ test('the option copies the next imports, and stays after the app opens again', 
   await app.close()
   await open()
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await waitFor(async () => (await isChecked()) === true, 'the option to still be on')
 })
 

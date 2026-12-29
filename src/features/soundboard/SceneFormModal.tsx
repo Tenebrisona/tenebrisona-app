@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom'
 import { PiListNumbersBold, PiPlusBold, PiWavesBold, PiXBold } from 'react-icons/pi'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { stepAccepts } from '../../state/scene-rules'
+import { useScenesStore } from '../../state/scenes.store'
 import { swapWithNeighbour } from '../../state/playlists.store'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SCENE_MAX_STEPS, SCENE_NOTES_MAX_LENGTH, SCENE_STEP_KINDS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
@@ -31,7 +32,7 @@ type Problem = DraftProblem & { isName?: boolean; field?: ContinuousField }
 
 const KINDS: { kind: SceneKind; Icon: typeof PiWavesBold }[] = [{ kind: 'continuous', Icon: PiWavesBold }, { kind: 'sequential', Icon: PiListNumbersBold }]
 
-const emptyStep = (key: number): StepDraft => ({ key, delay: '0', kind: 'effect', asset: '', level: '1' })
+const emptyStep = (key: number): StepDraft => ({ key, delay: '0', kind: 'effect', asset: '', level: '1', scene: '' })
 
 /** SceneFormModal — a scene of either kind. What was filled in for one stays while the Keeper looks at the other. */
 export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModalProps) {
@@ -39,13 +40,16 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
   const assets = useAudioStore((s) => s.assets)
   const offered = offeredSounds(assets, scene?.kind === 'sequential' ? scene : undefined)
   const library = selectLibrary(assets)
+  const scenes = useScenesStore((s) => s.scenes)
+  // Not itself, which may have been one until now
+  const targets = scenes.filter(({ id, kind }) => kind === 'continuous' && id !== scene?.id)
   const [name, setName] = useState(scene?.name ?? '')
   const [notes, setNotes] = useState(scene?.notes ?? '')
   const [isLive, setIsLive] = useState(scene?.show_in_live !== 0)
   const [kind, setKind] = useState<SceneKind>(scene?.kind ?? 'continuous')
   const [atmosphere, setAtmosphere] = useState<ContinuousDraft>(() => toContinuousDraft(scene?.kind === 'continuous' ? scene : undefined, assets))
   const [drafts, setDrafts] = useState<StepDraft[]>(() =>
-    scene?.kind === 'sequential' && scene.steps.length > 0 ? scene.steps.map((step, key) => toDraft(step, key, assets)) : [emptyStep(0)]
+    scene?.kind === 'sequential' && scene.steps.length > 0 ? scene.steps.map((step, key) => toDraft(step, key, assets, scenes)) : [emptyStep(0)]
   )
   const [problem, setProblem] = useState<Problem | null>(null)
   const [saving, setSaving] = useState(false)
@@ -152,6 +156,7 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
                   index={index}
                   count={drafts.length}
                   assets={offered}
+                  targets={targets}
                   idOf={(field) => stepId(index, field)}
                   invalid={problem?.at?.step === index ? { field: problem.at.field, describedBy: `${id}-problem` } : null}
                   onEdit={(change) => edit(draft.key, change)}
@@ -189,17 +194,19 @@ type StepRowProps = {
   index: number
   count: number
   assets: Asset[]
+  /** The continuous scenes that a step may go to. */
+  targets: Scene[]
   idOf: (field: string) => string
-  invalid: { field: 'delay' | 'asset'; describedBy: string } | null
+  invalid: { field: 'delay' | 'asset' | 'scene'; describedBy: string } | null
   onEdit: (change: Partial<StepDraft>) => void
   onMove: (step: -1 | 1) => void
   onRemove: () => void
 }
 
-function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, idOf, invalid, onEdit, onMove, onRemove }: StepRowProps) {
+function StepRow({ draft: { delay, kind, asset, level, scene }, index, count, assets, targets, idOf, invalid, onEdit, onMove, onRemove }: StepRowProps) {
   useLocale()
   const step = t('sounds.stepName', { number: index + 1 })
-  const describe = (field: 'delay') => ({
+  const describe = (field: 'delay' | 'scene') => ({
     id: idOf(field),
     ...(invalid?.field === field && { 'aria-invalid': true, 'aria-describedby': invalid.describedBy })
   })
@@ -211,11 +218,11 @@ function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, i
 
   return (
     <li>
-      <label className="scene-delay">
+      {kind === 'cue' ? <span className="scene-delay is-cue">{t('sounds.cueWait')}</span> : <label className="scene-delay">
         {t('sounds.wait')}{' '}
         <input {...describe('delay')} type="text" inputMode="decimal" aria-label={t('sounds.waitLabel', { step })} value={delay} maxLength={7} autoComplete="off" onChange={(e) => onEdit({ delay: e.target.value })} />
         {' '}s
-      </label>
+      </label>}
       <select className="scene-kind" aria-label={t('sounds.actionLabel', { step })} value={kind} onChange={(e) => changeKind(e.target.value as SceneStepKind)}>
         {SCENE_STEP_KINDS.map((option) => <option key={option} value={option}>{stepLabel(option)}</option>)}
       </select>
@@ -229,6 +236,13 @@ function StepRow({ draft: { delay, kind, asset, level }, index, count, assets, i
             problemId={invalid?.field === 'asset' ? invalid.describedBy : undefined}
             onChange={({ id }) => onEdit({ asset: String(id) })}
           />
+        )}
+        {kind === 'cue' && <span className="hint">{t('sounds.cueHint')}</span>}
+        {kind === 'atmosphere' && (
+          <select {...describe('scene')} aria-label={t('sounds.sceneLabel', { step })} value={scene} onChange={(e) => onEdit({ scene: e.target.value })}>
+            <option value="" disabled>{t(targets.length > 0 ? 'sounds.chooseScene' : 'sounds.noTargets')}</option>
+            {targets.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+          </select>
         )}
         {kind === 'level' && (
           <select aria-label={t('sounds.levelLabel', { step })} value={level} onChange={(e) => onEdit({ level: e.target.value })}>

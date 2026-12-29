@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.3.0, published on December 27, 2026, the first that updates itself.
+- **Version:** 0.4.1, with the Settings in tabs, the Dossier and the Atmosphere mixer in Live and the scenes with GO. 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -14,12 +14,13 @@ This file says how the app is today. What each phase delivered, as noted at the 
 |---|---|
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
-| Prep and Live | Done: effects, loops, playlists, Continuous and Sequential Scenes, Submix |
+| Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
 | Sanity, bouts and scar | Done, with undo for the last loss |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
 | Chase | Done; its six sounds are synthesized |
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
+| Settings | Done, in four tabs; on December 29, 2026, the E2E suites that go through them were run on Linux, and Windows is still to be checked |
 | Table headphones | Done; still to be checked with real phones |
 | Foundry VTT (CoC7) | Done; still to be checked in a real Foundry |
 | Discord | Done; still to be checked in a real channel |
@@ -93,3 +94,4 @@ Nothing below was verified: the tests simulate the save window and the microphon
 20. Submix: with a Continuous Scene on, enter and leave Dialogue Mode while the table talks (are 15 dB enough?), and mute each channel, on the speakers of the table.
 21. Real Discord: run `npm install`, create the bot following the guide on screen, paste the token, invite the bot and join the channel. On another computer or phone: listen to the music in stereo for a few minutes, with and without the live voice; remove the bot from the channel in Discord; turn the internet off for 10 s; close the app and see the bot leave at once.
 22. Shortcuts outside the app: turn on `Alt+Shift` in Settings, open an investigation and, with Foundry and then the PDF reader in focus, use each key; hold `Alt+Shift+V` for 3 s (the Vacuum must not flicker); check that the menu of the other program does not open when `Alt` is let go, and that the keyboard language does not change.
+23. Atmosphere: with a scene of rain and stings on, move the Macro-Intensity from 0% to 100% and hear if both ends convince; pause the stings in a monologue. A scene with a GO in the middle of a conversation.

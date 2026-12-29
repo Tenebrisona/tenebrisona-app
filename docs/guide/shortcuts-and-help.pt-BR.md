@@ -14,8 +14,10 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 | `V` | Liga e desliga o Vácuo |
 | Segure `R`, depois `S` ou `F` | Forçar a Rolagem, depois sucesso ou falha |
 | `L` | Modo Diálogo |
+| `J` | Abre ou fecha o Dossiê, no Ao Vivo |
 | `1` a `9` | Os nove primeiros efeitos à vista |
 | `F1` a `F9` | As nove primeiras cenas |
+| `O` | GO: segue com a cena que aguarda uma deixa |
 | `N` | Próxima faixa da playlist |
 | `P` | Inicia a perseguição |
 | `A` `D` | A distância diminui, ou aumenta |
@@ -23,11 +25,11 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 | `Esc` | Cancela a cena em curso |
 | `Ctrl+Z` | Desfaz a última perda de Sanidade |
 
-Você dita textos, ou tem um gato? Em **Configurações > Atalhos do teclado**, letras e números podem exigir `Alt`, ou ser desligados. As teclas descansam enquanto você digita ou com uma janela aberta.
+Você dita textos, ou tem um gato? Em **Configurações > Biblioteca & Atalhos > Atalhos do teclado**, letras e números podem exigir `Alt`, ou ser desligados. As teclas descansam enquanto você digita ou com uma janela aberta.
 
 ### Com o Foundry ou o PDF em foco
 
-Em **Configurações > Atalhos fora do app**, escolha **Alt+Shift**. As teclas do Mythos, do Vácuo, do Modo Diálogo, de Forçar a Rolagem e dos efeitos passam a responder em qualquer programa, enquanto a investigação está aberta na tela: `Alt+Shift+V` é o Vácuo, `Alt+Shift+1` é o primeiro efeito.
+Em **Configurações > Biblioteca & Atalhos > Atalhos fora do app**, escolha **Alt+Shift**. As teclas do Mythos, do Vácuo, do Modo Diálogo, de Forçar a Rolagem e dos efeitos passam a responder em qualquer programa, enquanto a investigação está aberta na tela: `Alt+Shift+V` é o Vácuo, `Alt+Shift+1` é o primeiro efeito.
 
 - `Alt+Shift+R` começa a rolagem, sem segurar. Depois, `Alt+Shift+S` é sucesso, `Alt+Shift+F` é falha, e `Alt+Shift+R` de novo desiste.
 - Os efeitos respondem no Ao Vivo e na aba de sons do Preparo, onde eles estão à vista.
@@ -37,7 +39,7 @@ Em **Configurações > Atalhos fora do app**, escolha **Alt+Shift**. As teclas d
 
 | O que acontece | O que fazer |
 |---|---|
-| Nada toca | Confira o volume geral e se o **Vácuo** está ligado. Depois aperte **Testar saídas** em **Configurações > Dispositivos de áudio** |
+| Nada toca | Confira o volume geral e se o **Vácuo** está ligado. Depois aperte **Testar saídas** em **Configurações > Áudio & Voz > Dispositivos de áudio** |
 | **Arquivo não encontrado** em um som | O original foi movido ou apagado. Use **Localizar arquivo**, ou **Localizar pasta** para vários de uma vez. Corte, volume e tags continuam |
 | **Mais de 10 minutos** ao importar | Efeitos e vozes têm esse limite. Importe como Música ou Ambiente |
 | A música troca fora do compasso | O BPM está errado. Corrija em **Editar**; metade e dobro ficam a um clique |

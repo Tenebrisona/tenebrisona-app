@@ -45,7 +45,7 @@ Uma cena põe um lugar inteiro em um botão, de `F1` a `F9`.
 | | Cena Contínua | Cena Sequencial |
 |---|---|---|
 | **Para** | Um lugar: a mansão na chuva | Um momento: silêncio, rangido, passos, batida |
-| **Tem** | Trilha, camadas de ambiente e stings sorteados de vez em quando | Passos no tempo |
+| **Tem** | Trilha, camadas de ambiente e stings sorteados de vez em quando | Passos no tempo, que podem esperar o seu GO |
 | **Acaba** | Quando você encerra ou vai para outra | Sozinha, depois do último passo |
 
 ### A sua primeira cena contínua
@@ -56,6 +56,10 @@ Uma cena põe um lugar inteiro em um botão, de `F1` a `F9`.
 4. Em **Stings**, ponha três ou quatro efeitos curtos, como um rangido e um sino distante. O app sorteia um de vez em quando, sem repetir o anterior.
 5. Salve, aperte **Testar** e escute por um minuto.
 
+### Uma cena que espera por você
+
+Numa Cena Sequencial, o passo **Aguardar deixa (GO)** para tudo até você mandar seguir. Ponha um antes da batida na porta, e ela não atropela a fala de ninguém. O passo **Trocar a cena contínua** leva o fundo para outro lugar no mesmo gesto.
+
 ### Música que cresce com o perigo
 
 Se você tem as camadas separadas de uma música (stems), escolha **Camadas musicais** e marque em que níveis cada uma toca. As cordas ficam no nível I, a percussão entra no III, e ninguém percebe a emenda. Use stems com a mesma duração e o mesmo BPM.
@@ -64,7 +68,7 @@ Se você tem as camadas separadas de uma música (stems), escolha **Camadas musi
 
 - **Tensão** testa os níveis e prepara o terreno e a música de uma perseguição.
 - **Voz** testa as vozes e marca as que vão para o Ao Vivo. Veja [Vozes e saídas](voices-and-outputs.pt-BR.md).
-- **Dossiê** reúne o que a investigação tem.
+- **Dossiê** reúne o que a investigação tem e guarda as suas notas. Comece uma linha com `#` para criar uma seção: ela vira um botão que leva direto até lá. No Ao Vivo, `J` abre as mesmas notas.
 - **Linha do tempo** guarda o que aconteceu: perdas, surtos, tensão e sons. Exporte em Markdown ou JSON e deixe que ela escreva metade do seu resumo.
 
 ![Linha do tempo com os eventos de uma sessão](../assets/screens/pt-BR/timeline.webp)

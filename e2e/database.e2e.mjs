@@ -43,7 +43,9 @@ test('an unreadable database is reported, kept as it was, and opens after it is 
     await app.click(name, '.app-console')
     assert.deepEqual(await covered(), [], name)
   }
+  await app.click('Sistema & Sobre', '.settings-tabs')
   await app.waitForText('Não abriu: arquivo danificado ou em uso')
+  await app.click('Áudio & Voz', '.settings-tabs')
 
   await app.evaluate(() => {
     const input = document.querySelector('input[aria-label="Volume geral"]')

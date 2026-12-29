@@ -3,6 +3,10 @@ import type { settings as base } from '../pt-BR/settings.js'
 
 export const settings = {
   title: 'Settings',
+  tab_audio: 'Audio & Voice',
+  tab_table: 'Connected Table',
+  tab_library: 'Library & Shortcuts',
+  tab_system: 'System & About',
   choiceNotSaved: 'Could not save the choice, so the previous one is still in use. Try again.',
   changeNotSaved: 'The change is in use, but was not saved. The previous one comes back when the app reopens.',
 
@@ -24,6 +28,10 @@ export const settings = {
   duckingHint:
     'If the music does not go down, lower the volume that counts as speech. If it goes down when nobody speaks, raise it. Effects and madness sounds do not change.',
   duckingNotSaved: 'The adjustment is in use, but was not saved. The previous one comes back when the app reopens.',
+
+  whispersOff: 'Room closed',
+  whispersWhere: 'The room opens inside the investigation, in Prep > Investigators.',
+  whispersRoutingHint: 'Applies to each investigator when the room opens. After that, you can change them one by one in "QR and link".',
 
   library: 'Library',
   copyImports: 'Copy imported files to the app folder',

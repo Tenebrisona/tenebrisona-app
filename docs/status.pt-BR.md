@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.3.0, publicada em 27/12/2026, a primeira que se atualiza sozinha.
+- **Versão:** 0.4.1, com as Configurações em abas, o Dossiê e o mixer da Atmosfera no Ao Vivo e as cenas com GO. A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -14,12 +14,13 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 |---|---|
 | Investigações, investigadores e Linha do tempo | Pronto, com exportação em Markdown e JSON |
 | Liber Azathoth | Pronto: importação, corte, volume, tags, coleções, capas, BPM e tom |
-| Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas e Sequenciais, Submix |
+| Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas (com mixer ao vivo) e Sequenciais (com GO), Submix, Dossiê sobre o Palco |
 | Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
 | Atalhos fora do app | Prontos, desligados de fábrica; conferidos com teclas do sistema no Linux (X11), falta no Windows |
 | Perseguição | Pronta; os seis sons são sintetizados |
 | Voz do Guardião e Criador de Vozes | Pronto; falta conferir com microfone real |
+| Configurações | Pronto, em quatro abas; em 29/12/2026, as suítes E2E que passam por elas foram rodadas no Linux, e falta conferir no Windows |
 | Fones da Mesa | Pronto; falta conferir com celulares reais |
 | Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
 | Discord | Pronto; falta conferir num canal real |
@@ -93,3 +94,4 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 20. Submix: com uma Cena Contínua ligada, entrar e sair do Modo Diálogo enquanto a mesa conversa (15 dB bastam?), e silenciar cada canal, nas caixas da mesa.
 21. Discord real: rodar `npm install`, criar o bot pelo guia da tela, colar o token, convidar o bot e entrar no canal. Em outro computador ou celular: ouvir a trilha em estéreo por alguns minutos, com e sem a voz ao vivo; tirar o bot do canal pelo Discord; desligar a internet por 10 s; fechar o app e ver o bot sair na hora.
 22. Atalhos fora do app: ligar `Alt+Shift` em Configurações, abrir uma investigação e, com o Foundry e depois o leitor de PDF em foco, usar cada tecla; segurar `Alt+Shift+V` por 3 s (o Vácuo não pode piscar); conferir que o menu do outro programa não abre ao soltar o `Alt` e que o idioma do teclado não troca.
+23. Atmosfera: com uma cena de chuva e stings ligada, mover a Macro-Intensidade de 0% a 100% e ouvir se os extremos convencem; pausar os stings num monólogo. Uma cena com GO no meio de uma conversa.

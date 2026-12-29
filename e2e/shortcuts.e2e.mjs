@@ -98,6 +98,7 @@ const choose = async (label) => {
   await app.click('Preparo', '.session-modes')
   await app.click('Menu principal')
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await app.click(label === 'Uma tecla' ? 'shortcuts-on' : label)
 }
 const chooseMode = async (mode) => {
@@ -112,6 +113,7 @@ const toSettings = async () => {
   await app.click('Preparo', '.session-modes')
   await app.click('Menu principal')
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await app.waitForText('Atalhos do teclado')
 }
 const toSession = async () => {
@@ -165,7 +167,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSession()
 
   const { kbd, aria, titles } = await hints()
-  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+L', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
+  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+J', 'Alt+L', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
   for (const label of ['Alt+1', 'Alt+Q', 'Alt+R', 'Alt+V', 'Alt+N', 'S', 'F', 'F1']) assert.ok(kbd.includes(label), `${label} in ${kbd}`)
   assert.deepEqual(titles, ['Ou S, com R segurado', 'Ou F, com R segurado'])
 

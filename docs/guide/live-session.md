@@ -63,6 +63,12 @@ The app also counts the losses of the day. A fifth of the current Sanity in one 
 
 The **Vacuum** cuts everything to an almost inaudible hum. Your live voice still comes through, so whisper something. Use it once a night: the second time it is a trick, and the third it is a bug report.
 
+## Change the scene that plays
+
+The **Atmosphere** button, next to what is on stage, opens the layers of the continuous scene. Raise the rain, turn on the fire you kept aside, pause the stings during a monologue, or strike one by its name. **Macro-Intensity** moves everything at once: 50% is the scene as you prepared it; below, it calms down, and above it gets stronger, with stings more often. When the scene ends, everything goes back to what was prepared.
+
+If a sequential scene has a cue, the **GO** button lights up when it stops there. Click it or press `O` to carry on. `Esc` cancels.
+
 ## Push the Roll
 
 1. The player decides to push. Hold `R`, or the button.
@@ -89,6 +95,12 @@ Open the **Chase** tab, choose **Escape** or **Hunt** and the terrain, and press
 ## When people are talking
 
 `L` turns on **Dialogue Mode**, which lowers only the music. The **Submix**, beside it, has a volume for the music, the ambience and the effects. Dialogue Mode and muted channels are not saved: they return to normal when you close the investigation.
+
+## When you forget the caretaker's name
+
+Press `J`, or click the name of the investigation at the top of the screen. The **Dossier** opens over the Sound stage, with the notes of the running scene at the top. Sanity, tension and shortcuts keep working.
+
+To keep something the players just made up, write it in **Quick note** and press `Enter`: it goes to the end of the Dossier, with the date and time. **Edit** opens the whole text. `J` or `Esc` closes it.
 
 ## Three habits of a calm Keeper
 

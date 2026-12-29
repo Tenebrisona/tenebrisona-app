@@ -56,7 +56,7 @@ window.ui = { notifications: Object.fromEntries(['info', 'warn', 'error'].map((k
 const words = await (await fetch('/lang/' + (options.get('language') ?? 'en') + '.json')).json()
 window.game = {
   user: users.get(me), users, actors: [actor('abc', 'Harvey Walters', 'ana'), actor('def', 'Irene Castro', 'rui')],
-  combats: [], items: [], paused: false, modules: new Map([['tenebrisona-vtt', { version: options.get('module') ?? '1.2.0' }]]), system: { id: 'CoC7', version: '9.2' }, version: options.get('version'), i18n: { localize: (key) => key.split('.').reduce((value, part) => value?.[part], options.has('language') ? words : null) ?? key },
+  combats: [], items: [], paused: false, modules: new Map([['tenebrisona-vtt', { version: options.get('module') ?? '1.2.1' }]]), system: { id: 'CoC7', version: '9.2' }, version: options.get('version'), i18n: { localize: (key) => key.split('.').reduce((value, part) => value?.[part], options.has('language') ? words : null) ?? key },
   socket: { on: (channel, listener) => { listeners[channel] = listener }, emit: (channel, data) => void post({ from: me, channel, data }) },
   settings: { register: (_, key, { default: value }) => { settings[key] ??= value }, get: (_, key) => settings[key] }
 }

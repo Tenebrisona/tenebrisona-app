@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { NEW_BAG, activeLayers, activeStems, activeStings, changeLayers, createStingScheduler, drawSting, hasMythosLevel, levelFadeSeconds, musicSourceOf, stemGain, stingWait, toggleMythosLevel } from './continuous-scene'
+import { NEW_BAG, activeLayers, activeStems, activeStings, changeLayers, createStingScheduler, drawSting, hasMythosLevel, levelFadeSeconds, mixScene, mixSignal, musicSourceOf, PREPARED_MIX, stemGain, stingWait, toggleMythosLevel } from './continuous-scene'
 import { ALL_MYTHOS_MASK } from '../shared/types/investigation.types'
-import type { AssetType, SceneLayer } from '../shared/types/investigation.types'
+import type { AssetType, ContinuousScene, SceneLayer } from '../shared/types/investigation.types'
 
 const layer = (asset_id: number, enabled: 0 | 1 = 1, levels_mask = 7): SceneLayer => ({ asset_id, volume: 0.5, enabled, levels_mask })
 const TYPES: Record<number, AssetType> = { 1: 'ambience', 2: 'music', 3: 'sfx', 4: 'voice', 5: 'ambience' }
@@ -185,4 +185,51 @@ describe('the scheduler', () => {
     expect(strike).not.toHaveBeenCalled()
     expect(vi.getTimerCount()).toBe(0)
   })
+})
+
+describe('the mix of the Keeper', () => {
+  const prepared = {
+    ambience_layers: [layer(1), layer(5, 0)], music_stems: [layer(2), layer(6, 0)], stings: [layer(3)], sting_min_interval_s: 20, sting_max_interval_s: 50
+  } as ContinuousScene
+
+  it('changes nothing until it is touched', () => {
+    expect(mixScene(prepared, PREPARED_MIX)).toEqual(prepared)
+    expect(mixSignal(prepared, PREPARED_MIX)).toBe('prepared')
+  })
+
+  it('turns ambiences on and off, and keeps a stem that it mutes in step', () => {
+    const mix = { ...PREPARED_MIX, layers: { 1: { volume: 0.5, isOn: false }, 5: { volume: 0.9, isOn: true }, 2: { volume: 0.5, isOn: false }, 6: { volume: 0.3, isOn: true } } }
+    const { ambience_layers, music_stems } = mixScene(prepared, mix)
+    expect(ambience_layers).toMatchObject([{ enabled: 0 }, { enabled: 1, volume: 0.9 }])
+    expect(music_stems).toMatchObject([{ enabled: 1, volume: 0 }, { enabled: 1, volume: 0.3 }])
+    expect(mixSignal(prepared, mix)).toBe('changed')
+    expect(mixSignal(prepared, { ...mix, areStingsPaused: true })).toBe('paused')
+    // Put back by hand, it is as it was prepared
+    expect(mixSignal(prepared, { ...PREPARED_MIX, layers: { 1: { volume: 0.5, isOn: true } } })).toBe('prepared')
+  })
+
+  it('makes it all louder and more frequent, or calmer, and never over the whole volume', () => {
+    const at = (intensity: number) => mixScene(prepared, { ...PREPARED_MIX, intensity })
+    expect(at(0)).toMatchObject({ ambience_layers: [{ volume: 0.125 }, {}], stings: [{ volume: 0.125 }], sting_min_interval_s: 50, sting_max_interval_s: 125 })
+    expect(at(1)).toMatchObject({ ambience_layers: [{ volume: 0.8 }, {}], sting_min_interval_s: 8, sting_max_interval_s: 20 })
+    const loud = { ...prepared, stings: [{ ...layer(3), volume: 0.9 }] }
+    expect(mixScene(loud, { ...PREPARED_MIX, intensity: 1 }).stings[0].volume).toBe(1)
+  })
+})
+
+it('draws no sting while the Keeper pauses them, but strikes the one that is asked for', () => {
+  vi.useFakeTimers()
+  const strike = vi.fn<(id: number) => void>()
+  const scheduler = createStingScheduler({ random: () => 0.5, strike })
+  scheduler.start({ ids: [1, 2], minSeconds: 10, maxSeconds: 20 })
+  scheduler.pause(true)
+  vi.advanceTimersByTime(100_000)
+  expect(scheduler.strikeNow(2)).toBe(2)
+  vi.advanceTimersByTime(100_000)
+  expect(strike).toHaveBeenCalledTimes(1)
+  scheduler.pause(false)
+  vi.advanceTimersByTime(15_000)
+  expect(strike).toHaveBeenCalledTimes(2)
+  scheduler.stop()
+  vi.useRealTimers()
 })

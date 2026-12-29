@@ -63,6 +63,12 @@ O app também conta as perdas do dia. Um quinto da Sanidade atual em um dia traz
 
 O **Vácuo** corta tudo até um zumbido quase inaudível. A sua voz ao vivo continua passando, então sussurre alguma coisa. Use uma vez por noite: na segunda é truque, e na terceira é relato de bug.
 
+## Mexer na cena que toca
+
+O botão **Atmosfera**, ao lado do que está em cena, abre as camadas da Cena Contínua. Suba a chuva, ligue o incêndio que estava guardado, pause os stings durante um monólogo ou golpeie um pelo nome. A **Macro-Intensidade** move tudo de uma vez: 50% é a cena como você preparou; abaixo, ela se acalma, e acima fica mais forte, com stings mais frequentes. Quando a cena acaba, tudo volta ao preparado.
+
+Se uma Cena Sequencial tem uma deixa, o botão **GO** acende quando ela para. Clique nele ou aperte `O` para seguir. `Esc` cancela.
+
 ## Forçar a Rolagem
 
 1. O jogador decide forçar. Segure `R`, ou o botão.
@@ -89,6 +95,12 @@ Abra a aba **Perseguição**, escolha **Fuga** ou **Caçada** e o terreno, e ape
 ## Quando as pessoas estão conversando
 
 `L` liga o **Modo Diálogo**, que baixa só a música. O **Submix**, ao lado, tem um volume para a música, um para o ambiente e um para os efeitos. O Modo Diálogo e os canais silenciados não são salvos: voltam ao normal quando você fecha a investigação.
+
+## Quando você esquece o nome do zelador
+
+Aperte `J`, ou clique no nome da investigação, no alto da tela. O **Dossiê** abre sobre o Palco sonoro, com as notas da cena em curso no topo. Sanidade, tensão e atalhos continuam funcionando.
+
+Para guardar algo que os jogadores acabaram de inventar, escreva em **Anotação rápida** e aperte `Enter`: ela vai para o fim do Dossiê, com a data e a hora. **Editar** abre o texto inteiro. `J` ou `Esc` fecha.
 
 ## Três hábitos de um Guardião calmo
 

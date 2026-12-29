@@ -24,6 +24,8 @@ export const SESSION_SHORTCUTS = {
   pushFail: { keys: ['F'], actionKey: 'shortcuts.pushFail' },
   /** Far from the V of the Vácuo: a slip between them would silence the table. */
   dialogue: { keys: ['L'], actionKey: 'shortcuts.dialogue' },
+  /** Of "journal". Its neighbours do nothing, so a slip makes no sound. */
+  dossier: { keys: ['J'], actionKey: 'shortcuts.dossier' },
   /** No key ends a chase: that takes a click. */
   chaseStart: { keys: ['P'], actionKey: 'shortcuts.chaseStart' },
   chaseCloser: { keys: ['A'], actionKey: 'shortcuts.chaseCloser' },
@@ -34,6 +36,8 @@ export const SESSION_SHORTCUTS = {
   /** F10 and up belong to the window and to the system. */
   scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], actionKey: 'shortcuts.scenes' },
   cancelScene: { keys: ['Esc'], actionKey: 'shortcuts.cancelScene' },
+  /** Of the sequence that waits for it. G is taken by the chase, and the space bar would press the focused button. */
+  go: { keys: ['O'], actionKey: 'shortcuts.go' },
   undoLoss: { keys: ['Ctrl+Z'], actionKey: 'shortcuts.undoLoss' },
   nextTrack: { keys: ['N'], actionKey: 'shortcuts.nextTrack' }
 } as const satisfies Record<string, SessionShortcut>
