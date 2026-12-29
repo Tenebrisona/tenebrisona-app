@@ -1,5 +1,5 @@
 import { getDb } from '../connection.js'
-import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, defaultBoutEffect, STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
+import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, defaultBoutEffect, STING_MOMENTS, STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
 import type {
   BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate
 } from '../../../../src/shared/psychological.js'
@@ -8,8 +8,10 @@ import type { BoutKind } from '../../../../src/shared/types/sanity.types.js'
 
 type StingerRow = Omit<Stinger, 'enabled'> & { enabled: 0 | 1 }
 
-const SELECT_STINGER = 'SELECT id, pool_id, asset_id, enabled, volume FROM psychological_stingers'
-const toStinger = (row: StingerRow): Stinger => ({ ...row, enabled: row.enabled === 1 })
+const SELECT_STINGER = 'SELECT id, pool_id, asset_id, enabled, volume, moment FROM psychological_stingers'
+const toStinger = (row: StingerRow): Stinger => ({
+  ...row, enabled: row.enabled === 1, moment: STING_MOMENTS.includes(row.moment) ? row.moment : 'any'
+})
 const NUMBERS = Object.keys(BOUT_EFFECT_RANGES) as (keyof typeof BOUT_EFFECT_RANGES)[]
 
 /** A stored number that is no longer valid, as after a change of range, falls back to the default. */
@@ -22,6 +24,7 @@ function toEffect(kind: BoutKind, row: BoutEffect | undefined): BoutEffect {
   }
   // A database of a newer version may have ways that this one does not know
   if (BOUT_SPATIAL_PATHS.includes(row.spatial_path)) effect.spatial_path = row.spatial_path
+  if (BOUT_RHYTHMS.includes(row.rhythm)) effect.rhythm = row.rhythm
   return effect.min_interval_s <= effect.max_interval_s ? effect : { ...effect, max_interval_s: effect.min_interval_s }
 }
 
@@ -43,8 +46,8 @@ export const PsychologicalRepo = {
     const next = { ...PsychologicalRepo.getBout(kind), ...data }
     getDb()
       .prepare(`INSERT OR REPLACE INTO bout_effect_configs
-        (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s, spatial_path) VALUES (?, ?, ?, ?, ?, ?, ?)`)
-      .run(kind, next.level, next.cutoff_hz, next.distortion, next.min_interval_s, next.max_interval_s, next.spatial_path)
+        (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s, spatial_path, rhythm, first_wait_s) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .run(kind, next.level, next.cutoff_hz, next.distortion, next.min_interval_s, next.max_interval_s, next.spatial_path, next.rhythm, next.first_wait_s)
     return PsychologicalRepo.getBout(kind)
   },
 
@@ -81,10 +84,10 @@ export const PsychologicalRepo = {
   },
 
   /** Omitted fields keep their value. */
-  updateStinger(id: number, { enabled, volume }: StingerUpdate): Stinger {
+  updateStinger(id: number, { enabled, volume, moment }: StingerUpdate): Stinger {
     const { changes } = getDb()
-      .prepare('UPDATE psychological_stingers SET enabled = COALESCE(?, enabled), volume = COALESCE(?, volume) WHERE id = ?')
-      .run(enabled === undefined ? null : Number(enabled), volume ?? null, id)
+      .prepare('UPDATE psychological_stingers SET enabled = COALESCE(?, enabled), volume = COALESCE(?, volume), moment = COALESCE(?, moment) WHERE id = ?')
+      .run(enabled === undefined ? null : Number(enabled), volume ?? null, moment ?? null, id)
     if (changes === 0) throw new Error(`stinger ${id} not found`)
     return PsychologicalRepo.getStinger(id)!
   },

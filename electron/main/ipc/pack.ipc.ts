@@ -153,7 +153,7 @@ async function importV2(folder: string, pack: CheckedPack): Promise<PackImportRe
         PsychologicalRepo.updateBout(kind, update)
         result.bouts++
       }
-      for (const { index, pool_id, file, enabled, volume } of pack.stingers) {
+      for (const { index, pool_id, file, enabled, volume, moment } of pack.stingers) {
         const disk = prepared.get(file)
         const refuse = (reason: string) => refused.push({ list: 'stingers', index, slot_id: pool_id, reason })
         if (!disk) {
@@ -167,7 +167,7 @@ async function importV2(folder: string, pack: CheckedPack): Promise<PackImportRe
           continue
         }
         const { id } = existing ?? PsychologicalRepo.addStinger(pool_id, linkOf(file)!.id)
-        PsychologicalRepo.updateStinger(id, { enabled, volume })
+        PsychologicalRepo.updateStinger(id, { enabled, volume, moment })
         if (!existing) result.stingers++
       }
       const known = new Set(VoicePresetRepo.getAll().map((voice) => JSON.stringify(voiceData(voice))))
@@ -238,9 +238,9 @@ async function collectPack(pack_name: string): Promise<{ manifest: PackManifestV
   }
   const { bouts, stingers: pools } = PsychologicalRepo.getAll()
   const stingers: PackManifestV2['stingers'] = []
-  for (const { pool_id, asset_id, enabled, volume } of pools) {
+  for (const { pool_id, asset_id, enabled, volume, moment } of pools) {
     const file = await fileOf(asset_id)
-    if (file !== null) stingers.push({ pool_id, enabled, volume, file })
+    if (file !== null) stingers.push({ pool_id, enabled, volume, moment, file })
   }
   return {
     manifest: {

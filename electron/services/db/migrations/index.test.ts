@@ -590,7 +590,7 @@ describe('version 24, over a full database of version 23', () => {
     const db = open()
     const before = ['assets', 'bout_effect_configs', 'scenes', 'scene_stings'].map((table) => rows(db, table))
     runMigrations(db)
-    const added = [{ spatial_path: 'off', spatial_depth: 0.7, spatial_speed: 1 }, { spatial_path: 'auto' }, { spatial_stings: 0 }, {}]
+    const added = [{ spatial_path: 'off', spatial_depth: 0.7, spatial_speed: 1 }, { spatial_path: 'auto', rhythm: null, first_wait_s: null }, { spatial_stings: 0 }, {}]
     expect(['assets', 'bout_effect_configs', 'scenes', 'scene_stings'].map((table) => rows(db, table)))
       .toEqual(before.map((list, i) => list.map((row) => ({ ...row, ...added[i] }))))
     expect(db.pragma('foreign_key_check')).toEqual([])
@@ -629,4 +629,21 @@ it('version 25 keeps every step of the scenes, and takes the new ones', () => {
   db.exec('DELETE FROM scenes WHERE id = 2; DELETE FROM assets')
   expect(steps()).toMatchObject([{ kind: 'level' }, { kind: 'cue' }])
   expect(db.pragma('foreign_key_check')).toEqual([])
+})
+
+it('version 26 keeps the bouts and the stings, which may play at any moment', () => {
+  const db = new Database(':memory:')
+  runMigrations(db, 25)
+  db.exec(`
+    INSERT INTO assets (id, title, type) VALUES (1, 'Queda', 'sfx');
+    INSERT INTO psychological_stingers (id, pool_id, asset_id, enabled, volume) VALUES (3, 'faint', 1, 0, 0.5);
+    INSERT INTO bout_effect_configs (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s) VALUES ('faint', 0.3, 900, 0, 10, 20);
+  `)
+  runMigrations(db)
+  expect(db.prepare('SELECT * FROM psychological_stingers').get()).toMatchObject({ id: 3, enabled: 0, volume: 0.5, moment: 'any' })
+  // Null is the default of the kind
+  expect(db.prepare('SELECT * FROM bout_effect_configs').get()).toMatchObject({ level: 0.3, min_interval_s: 10, rhythm: null, first_wait_s: null })
+  for (const change of ["psychological_stingers SET moment = 'x'", "bout_effect_configs SET rhythm = 'x'", 'bout_effect_configs SET first_wait_s = 0']) {
+    expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
+  }
 })

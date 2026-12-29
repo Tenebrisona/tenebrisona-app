@@ -4,8 +4,8 @@ import type { FileProblem } from '../../audio/NativeSounds'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { MAX_NATIVE_VOLUME } from '../../shared/native-sounds'
-import { MAX_STINGERS_PER_POOL } from '../../shared/psychological'
-import type { Stinger, StingerPoolId } from '../../shared/psychological'
+import { MAX_STINGERS_PER_POOL, SHOCK_KINDS, STING_MOMENTS } from '../../shared/psychological'
+import type { Stinger, StingerPoolId, StingMoment } from '../../shared/psychological'
 import type { Asset } from '../../shared/types/investigation.types'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { usePsychologicalStore } from '../../state/psychological.store'
@@ -152,13 +152,14 @@ type StingerRowProps = {
   onGone: () => void
 }
 
-function StingerRow({ stinger: { id, asset_id, enabled, volume }, context, onGone }: StingerRowProps) {
+function StingerRow({ stinger: { id, pool_id, asset_id, enabled, volume, moment }, context, onGone }: StingerRowProps) {
   const { files, fileActions, problems, playing, isLocked, onListen, attempt } = context
   const { updateStinger, removeStinger } = usePsychologicalStore()
   const asset = files.find((file) => file.id === asset_id)
   const title = asset?.title ?? t('psychological.unknownFile')
   const problem = problems.get(id)
   const isPlaying = playing === id
+  const isOfBout = !SHOCK_KINDS.some((kind) => kind === pool_id)
 
   const remove = () => {
     if (asset && isLastUse(asset)) fileActions.onRemove(asset, onGone)
@@ -185,6 +186,17 @@ function StingerRow({ stinger: { id, asset_id, enabled, volume }, context, onGon
           disabled={isLocked}
           onChange={(next) => void attempt(updateStinger(id, { volume: next }))}
         />
+        {isOfBout && (
+          <select
+            className="stinger-moment"
+            aria-label={t('psychological.momentOf', { name: title })}
+            value={moment}
+            disabled={isLocked}
+            onChange={(e) => void attempt(updateStinger(id, { moment: e.target.value as StingMoment }))}
+          >
+            {STING_MOMENTS.map((option) => <option key={option} value={option}>{t(`psychological.moment_${option}`)}</option>)}
+          </select>
+        )}
         <label className="native-switch">
           <input
             type="checkbox"

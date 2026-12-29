@@ -2,7 +2,7 @@ import { ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PsychologicalRepo } from '../../services/db/repositories/psychological.repo.js'
 import { MAX_NATIVE_VOLUME } from '../../../src/shared/native-sounds.js'
-import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, MAX_STINGERS_PER_POOL, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
+import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, MAX_STINGERS_PER_POOL, STING_MOMENTS, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
 import type { BoutEffectUpdate, StingerPoolId, StingerUpdate } from '../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
@@ -17,10 +17,11 @@ function asEffectNumber(data: Record<string, unknown>, id: keyof typeof BOUT_EFF
 export function parseBoutEffectUpdate(value: unknown): BoutEffectUpdate {
   const data = asRecord(value, 'bout effect')
   const update: BoutEffectUpdate = {}
-  for (const id of ['level', 'cutoff_hz', 'distortion'] as const) {
+  for (const id of ['level', 'cutoff_hz', 'distortion', 'first_wait_s'] as const) {
     if (data[id] !== undefined) update[id] = asEffectNumber(data, id)
   }
   if (data.spatial_path !== undefined) update.spatial_path = asOneOf(data.spatial_path, 'spatial_path', BOUT_SPATIAL_PATHS)
+  if (data.rhythm !== undefined) update.rhythm = asOneOf(data.rhythm, 'rhythm', BOUT_RHYTHMS)
   if (data.min_interval_s === undefined && data.max_interval_s === undefined) return update
   const min_interval_s = asEffectNumber(data, 'min_interval_s')
   const max_interval_s = asEffectNumber(data, 'max_interval_s')
@@ -33,6 +34,7 @@ export function parseStingerUpdate(value: unknown): StingerUpdate {
   const update: StingerUpdate = {}
   if (data.enabled !== undefined) update.enabled = asBoolean(data.enabled, 'enabled')
   if (data.volume !== undefined) update.volume = asNumber(data.volume, 'volume', 0, MAX_NATIVE_VOLUME)
+  if (data.moment !== undefined) update.moment = asOneOf(data.moment, 'moment', STING_MOMENTS)
   return update
 }
 

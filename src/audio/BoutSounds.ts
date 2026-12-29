@@ -2,14 +2,14 @@ import { AssetPlayer } from './AssetPlayer'
 import { roomTail, speedOf } from './asset-chain'
 import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
-import { between } from './sounds'
 import type { SoundHandle } from './sounds'
 import { CUT_SECONDS, drawSting, motionOf, playDrawnSting } from './sting'
 import type { DrawnSting } from './sting'
 import { StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
 import { listenerOf, onWhisperLost, routingOf, sendWhisper, stopWhisper, useWhisperStore } from '../state/whisper.store'
-import { MAX_STING_SECONDS } from '../shared/psychological'
+import { boutWait, MAX_STING_SECONDS } from '../shared/psychological'
+import type { BoutMoment } from '../shared/psychological'
 import type { BoutKind } from '../shared/types/sanity.types'
 import type { WhisperCue } from '../shared/types/whisper.types'
 
@@ -28,6 +28,8 @@ const RETURN_SECONDS = 3
 
 interface Playing {
   kind: BoutKind
+  /** Time of the context. Its rhythm changes from here. */
+  startedAt: number
   /** The wait in use, to notice when the Keeper changes it. */
   wait: string
   timer?: ReturnType<typeof setTimeout>
@@ -70,14 +72,14 @@ function lengthOf({ id, clip, draw }: DrawnStinger): number {
 }
 
 const waitKey = (kind: BoutKind) => {
-  const { min_interval_s, max_interval_s } = StingerPools.effectOf(kind)
-  return `${min_interval_s}-${max_interval_s}`
+  const { min_interval_s, max_interval_s, rhythm, first_wait_s } = StingerPools.effectOf(kind)
+  return `${min_interval_s}-${max_interval_s} ${rhythm} ${first_wait_s}`
 }
 
 /**
  * BoutSounds — Surtos de Loucura. For as long as a bout lasts, it deforms the
- * soundtrack and strikes now and then with a file of its pool, or with the
- * sounds of the app.
+ * soundtrack: it opens with a blow, and then strikes now and then, in a rhythm of its own, with a
+ * file of its pool or with the sounds of the app. What only opens a bout, as a fall, is not heard again in it.
  *
  * "Parar tudo" silences the bouts of that moment for good: they give the soundtrack
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
@@ -131,15 +133,16 @@ class BoutSoundsClass {
     clearTimeout(this.playing.get(investigatorId)?.timer)
     // The newest goes to the end
     this.playing.delete(investigatorId)
-    const bout: Playing = { kind, wait: '' }
+    const bout: Playing = { kind, startedAt: AudioEngine.currentTime, wait: '' }
     this.playing.set(investigatorId, bout)
     BoutMix.hold(investigatorId, kind, ATTACK_SECONDS)
-    if (!isResumed && !this.isHeld) {
+    const hasOpening = !isResumed && !this.isHeld
+    if (hasOpening) {
       // Never late and never missing
       if (routingOf(investigatorId) !== 'private') this.makeRoom()
-      this.strike(investigatorId, kind, OPENING_SECONDS)
+      this.strike(investigatorId, kind, OPENING_SECONDS, 'opening')
     }
-    this.schedule(investigatorId, bout)
+    this.schedule(investigatorId, bout, hasOpening ? StingerPools.effectOf(kind).first_wait_s : undefined)
   }
 
   /** `isCut`: the bout never happened. */
@@ -194,13 +197,13 @@ class BoutSoundsClass {
     bout.wait = waitKey(bout.kind)
     if (seconds === undefined) bout.dueAt = undefined
     if (this.isHeld) return
-    const { min_interval_s, max_interval_s } = StingerPools.effectOf(bout.kind)
+    const wait = seconds ?? boutWait(StingerPools.effectOf(bout.kind), AudioEngine.currentTime - bout.startedAt, StingerPools.random())
     bout.timer = setTimeout(() => {
       bout.dueAt ??= AudioEngine.currentTime
       const hasRoom = this.hasRoomFor(investigatorId, bout.dueAt)
-      if (hasRoom) this.strike(investigatorId, bout.kind, BURST_SECONDS)
+      if (hasRoom) this.strike(investigatorId, bout.kind, BURST_SECONDS, 'after')
       this.schedule(investigatorId, bout, hasRoom ? undefined : RETRY_SECONDS)
-    }, (seconds ?? between(StingerPools.random, min_interval_s, max_interval_s)) * 1000)
+    }, wait * 1000)
   }
 
   /** Who has waited longer goes first, or two bouts could take every turn. A private sting takes no turn of the table. */
@@ -221,8 +224,8 @@ class BoutSoundsClass {
     for (const { sound } of this.sounding.splice(0, extra)) sound.stop(0.3)
   }
 
-  private strike(investigatorId: number, kind: BoutKind, seconds: number): void {
-    const sting = drawSting(kind)
+  private strike(investigatorId: number, kind: BoutKind, seconds: number, moment: BoutMoment): void {
+    const sting = drawSting(kind, { moment })
     if (!sting) return
     const routing = routingOf(investigatorId)
     if (routing !== 'private') this.playAtTable(investigatorId, sting, seconds)

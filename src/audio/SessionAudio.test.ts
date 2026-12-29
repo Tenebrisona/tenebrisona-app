@@ -128,7 +128,7 @@ describe('bouts', () => {
     expect(heard('madnessBus')).toBe(0)
     expect(audio.level('ambientBus')).toBeCloseTo(PARANOIA)
     let strikes = 0
-    for (let i = 0; i < 40; i++) {
+    for (let i = 0; i < 46; i++) {
       audio.advance(1)
       if (heard('madnessBus') > 0) strikes++
     }

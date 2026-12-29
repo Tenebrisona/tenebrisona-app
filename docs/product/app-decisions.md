@@ -108,8 +108,8 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 
 ## Sounds of the app
 
-- The 31 sounds of the app are recordings, in `resources/audio/native/`, outside Git (see [its README](../../resources/audio/README.md)). Without the files, each one goes back to the synthesizer.
-- Each bout and each Sanity shock has 3 stings of the app. They take turns with the sound of the slot until the Keeper adds their own. The volume of the slot applies to all of them; turning the slot off turns off the stings of the app.
+- 30 of the 31 sounds of the app are recordings, in `resources/audio/native/`, outside Git (see [its README](../../resources/audio/README.md)). Without the files, each one goes back to the synthesizer. The escape of a chase (`chase.escape_relief`) is still synthesized.
+- Each bout and each Sanity shock has 3 stings of the app, and the faint has 5. In a bout, each sound of the app has a moment: only the start, only after it, or any (`src/shared/app-stingers.ts` and `BOUT_SLOT_MOMENTS`). What happens once, such as a fall, only opens the bout. A moment without a sting of the Keeper plays the ones of the app; a file that the Keeper gave to the slot plays in all of them. They take turns with the sound of the slot until the Keeper adds their own. The volume of the slot applies to all of them; turning the slot off turns off the stings of the app.
 - Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
 - Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.
 - On a player's phone and in Foundry, the bout plays a sting of the app. Without the recordings, the synthesized sound plays.

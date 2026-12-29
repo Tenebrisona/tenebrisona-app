@@ -2,8 +2,8 @@ import { EntryError, MAX_NATIVE_VOLUME, NATIVE_SOUND_IDS, NATIVE_SOUND_MODES, re
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackList, PackProblem } from '../../../src/shared/native-sounds.js'
 import { ASSET_SOUND_RANGES } from '../../../src/shared/asset-sound.js'
 import type { AssetSound } from '../../../src/shared/asset-sound.js'
-import { MAX_STINGERS_PER_POOL, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
-import type { BoutEffect, BoutEffectUpdate, Stinger, StingerPoolId } from '../../../src/shared/psychological.js'
+import { MAX_STINGERS_PER_POOL, STING_MOMENTS, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
+import type { BoutEffect, BoutEffectUpdate, Stinger, StingerPoolId, StingMoment } from '../../../src/shared/psychological.js'
 import { ASSET_TYPES } from '../../../src/shared/types/investigation.types.js'
 import type { Asset, AssetCredit, AssetType } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
@@ -31,7 +31,7 @@ export interface PackManifestV2 {
   files: { file: string; title: string; type: AssetType; sound: Pick<Asset, (typeof PACK_SOUND_FIELDS)[number]>; credit: AssetCredit | null }[]
   slots: (Omit<NativeSoundConfig, 'custom_asset_id'> & { file: string | null })[]
   bouts: BoutEffect[]
-  stingers: (Pick<Stinger, 'pool_id' | 'enabled' | 'volume'> & { file: string })[]
+  stingers: (Pick<Stinger, 'pool_id' | 'enabled' | 'volume' | 'moment'> & { file: string })[]
   voices: CustomVoiceData[]
 }
 
@@ -52,7 +52,7 @@ export interface CheckedPack {
   pack_name: string | null
   slots: (Item & { slot_id: NativeSoundId; update: NativeSoundUpdate; file: PackSound | null })[]
   bouts: (Item & { kind: BoutKind; update: BoutEffectUpdate })[]
-  stingers: (Item & { pool_id: StingerPoolId; enabled: boolean; volume: number; file: PackSound })[]
+  stingers: (Item & { pool_id: StingerPoolId; enabled: boolean; volume: number; moment: StingMoment; file: PackSound })[]
   voices: CustomVoiceData[]
   problems: PackProblem[]
 }
@@ -143,7 +143,9 @@ export function checkPack(value: Record<string, unknown>): CheckedPack {
   each('stingers', (item, index) => {
     const pool_id = known(item.pool_id, STINGER_POOL_IDS)
     pack.stingers.push({
-      index, pool_id, file: fileOf(item.file), enabled: asBoolean(item.enabled, 'enabled'), volume: asNumber(item.volume, 'volume', 0, MAX_NATIVE_VOLUME)
+      index, pool_id, file: fileOf(item.file), enabled: asBoolean(item.enabled, 'enabled'), volume: asNumber(item.volume, 'volume', 0, MAX_NATIVE_VOLUME),
+      // A pack of an older version does not say it
+      moment: item.moment === undefined ? 'any' : asOneOf(item.moment, 'moment', STING_MOMENTS)
     })
   })
   each('voices', (item) => pack.voices.push(parseNewVoice(item)))

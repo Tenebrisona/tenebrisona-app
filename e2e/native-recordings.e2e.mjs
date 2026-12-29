@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
 const RECORDED = ['mythos.level3_ambience', 'mythos.level3_heartbeat', 'push.tension_loop']
-const STINGS = ['phobia_01', 'phobia_02']
+const STINGS = ['faint_01', 'faint_02', 'faint_03', 'faint_04', 'faint_05']
 let dir, vite, app
 before(async () => {
   dir = createDataDir()
@@ -50,11 +50,15 @@ test('level 3 plays the two recordings, and level 2 its synthesizer', async () =
 })
 
 test('a bout strikes with the stings of the app', async () => {
-  const seconds = await waitFor(() => app.evaluate(async () => {
+  const heard = await waitFor(() => app.evaluate(async () => {
     const { StingerPools } = await import('/src/audio/StingerPools.ts')
-    const drawn = new Set(Array.from({ length: 9 }, () => Math.round(StingerPools.drawOfApp('phobia')?.clip.duration ?? 0)))
-    return drawn.size === 3 ? [...drawn].sort() : null
+    const drawnAt = (moment) => {
+      const drawn = Array.from({ length: 24 }, () => StingerPools.drawOfApp('faint', moment))
+      return drawn.includes(null) ? [] : [...new Set(drawn.map((sting) => sting === 'slot' ? sting : StingerPools.appStingerOf(sting.id)))].sort()
+    }
+    const heard = { opening: drawnAt('opening'), after: drawnAt('after') }
+    return heard.opening.length === 3 && heard.after.length === 3 ? heard : null
   }), 'the stings to be read')
-  // 0 is the turn of the slot
-  assert.deepEqual(seconds, [0, 2, 3])
+  // The fall only opens the faint
+  assert.deepEqual(heard, { opening: ['faint_01', 'faint_02', 'slot'], after: ['faint_03', 'faint_04', 'faint_05'] })
 })

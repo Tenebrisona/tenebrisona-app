@@ -9,7 +9,7 @@ const { usePsychologicalStore } = await import('../../state/psychological.store'
 const { useStingerImportStore } = await import('./stinger-import.store')
 
 const files = (...names: string[]) => names.map((name) => ({ name }) as File)
-const stinger = (id: number, pool_id: StingerPoolId = 'phobia'): Stinger => ({ id, pool_id, asset_id: id, enabled: true, volume: 1 })
+const stinger = (id: number, pool_id: StingerPoolId = 'phobia'): Stinger => ({ id, pool_id, asset_id: id, enabled: true, volume: 1, moment: 'any' })
 const addStinger = vi.fn(async (pool_id: StingerPoolId, id: number) => stinger(id, pool_id))
 const store = () => useStingerImportStore.getState()
 

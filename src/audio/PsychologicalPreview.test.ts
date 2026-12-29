@@ -37,7 +37,7 @@ function expectNothingLeft(): void {
   expect(vi.getTimerCount()).toBe(idleTimers)
 }
 
-it.each(BOUT_KINDS)('%s is heard over an old record for about 10 s', async (kind) => {
+it.each(BOUT_KINDS)('%s is heard over an old record for about 18 s', async (kind) => {
   const target = { type: 'bout', kind } as const
   await preview.play(target)
   audio.advance(1)
@@ -47,7 +47,24 @@ it.each(BOUT_KINDS)('%s is heard over an old record for about 10 s', async (kind
   expect(audio.playingOn('madnessBus')).toEqual([])
   audio.advance(2)
   expect(audio.playingOn('madnessBus').length).toBeGreaterThan(0)
-  audio.advance(8.5)
+  audio.advance(16.5)
+  expectNothingLeft()
+})
+
+it('hears a bout from its opening to what follows it', async () => {
+  pools.add('faint', 1, 2.5, { moment: 'opening' })
+  pools.add('faint', 2, 4, { moment: 'after' })
+  await pools.send()
+  await preview.play({ type: 'bout', kind: 'faint' })
+  const playing = () => files().map(({ buffer }) => buffer!.duration)
+  audio.advance(2)
+  expect(playing()).toEqual([2.5])
+  audio.advance(3)
+  expect(playing()).toEqual([])
+  audio.advance(1)
+  expect(playing()).toEqual([4])
+  preview.stop()
+  audio.advance(2)
   expectNothingLeft()
 })
 

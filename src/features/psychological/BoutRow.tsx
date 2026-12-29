@@ -3,8 +3,8 @@ import type { ReactNode } from 'react'
 import { PiCaretDownBold, PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { formatNumber, t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { BOUT_EFFECT_RANGES, BOUT_SPATIAL_PATHS, boutSpatialPath } from '../../shared/psychological'
-import type { BoutEffect, BoutEffectUpdate, BoutSpatialPath } from '../../shared/psychological'
+import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, boutSpatialPath } from '../../shared/psychological'
+import type { BoutEffect, BoutEffectUpdate, BoutRhythm, BoutSpatialPath } from '../../shared/psychological'
 import type { BoutKind } from '../../shared/types/sanity.types'
 import ParamSlider from '../native-sounds/ParamSlider'
 import { revealRow } from '../native-sounds/reveal'
@@ -121,7 +121,27 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
           </section>
           <section aria-labelledby={`${id}-interval`}>
             <h4 id={`${id}-interval`}>{t('psychological.interval')}</h4>
+            <div className="bout-path">
+              <label htmlFor={`${id}-rhythm`}>{t('psychological.rhythm')}</label>
+              <select
+                id={`${id}-rhythm`}
+                value={bout.rhythm}
+                disabled={isLocked}
+                onChange={(e) => onChange({ rhythm: e.target.value as BoutRhythm })}
+              >
+                {BOUT_RHYTHMS.map((rhythm) => <option key={rhythm} value={rhythm}>{t(`psychological.rhythm_${rhythm}`)}</option>)}
+              </select>
+            </div>
             <div className="native-params">
+              <ParamSlider
+                label={t('psychological.firstWait')}
+                {...BOUT_EFFECT_RANGES.first_wait_s}
+                step={1}
+                value={bout.first_wait_s}
+                text={`${formatNumber(bout.first_wait_s)} s`}
+                isLocked={isLocked}
+                onChange={(first_wait_s) => onChange({ first_wait_s })}
+              />
               {(['min_interval_s', 'max_interval_s'] as const).map((end) => (
                 <ParamSlider
                   key={end}
@@ -138,7 +158,7 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
           </section>
           <section aria-labelledby={`${id}-app`}>
             <h4 id={`${id}-app`}>{t('psychological.appSound')}</h4>
-            <p className="hint">{t('psychological.appSoundHint')}</p>
+            <p className="hint">{t('psychological.appSoundHintBout')} {t(`psychological.appBout.${kind}`)}</p>
             <ul className="bout-app-sound">{appSound}</ul>
           </section>
           <div className="actions">

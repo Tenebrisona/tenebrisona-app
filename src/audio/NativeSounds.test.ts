@@ -438,9 +438,10 @@ describe('sounds that play once', () => {
 
   it('limits a long file that opens a bout, and gives the music back when the bout ends', async () => {
     addFile(1, 60)
-    await useFile('madness.phobia_sting', 1)
+    await useFile('madness.paranoia_steps', 1)
     session.enter(CALM)
-    session.apply({ ...CALM, bouts: new Map([[1, { kind: 'phobia', rounds: 1 }]]) })
+    // The next sound of the paranoia only comes at 12 s
+    session.apply({ ...CALM, bouts: new Map([[1, { kind: 'paranoia', rounds: 1 }]]) })
     audio.advance(2)
     expect(files('madnessBus')).toHaveLength(1)
     expect(synths('madnessBus')).toEqual([])

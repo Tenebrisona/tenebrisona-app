@@ -106,11 +106,25 @@ Decisions of the app, where the book does not say:
 - "Below 50" excludes 50: 50 is still normal. The same goes for 20 and 10.
 - The dead and the permanently insane do not count in the value of the group.
 - A correction of the value by the Keeper causes no bout and restarts the count of the day.
-- The sound of a bout lasts until the Keeper ends it, and not for 1D10 rounds: it opens with a strike, deforms the music and repeats short strikes, with a wait drawn between the two limits of the bout. With several bouts, the newest one decides the music, and the table never hears more than two strikes at the same time.
+- The sound of a bout lasts until the Keeper ends it, and not for 1D10 rounds: it opens with a strike, deforms the music and goes on with other short sounds, with a wait drawn between the two limits of the bout. What opens a bout, such as the fall of a faint, does not repeat in it. With several bouts, the newest one decides the music, and the table never hears more than two strikes at the same time.
 - Entering the session in the middle of a bout, or clearing "Dead", brings back the deformation and the following strikes, without the opening one.
 - "Stop everything" silences the bouts and the tension of that moment until there is a new one, also when it is a step of a scene. Leaving the session and coming back restores them.
 - The Vacuum holds the strikes; pausing the session does not change the sound.
 - A shock is the loss of 1 to 4 points. A trauma is the loss of 5 or more at once, the one that completes a fifth of the day or the one that leads to permanent insanity. Once the fifth has been reached, a small loss on the same day is a shock again.
+- The default shape of each bout is below. The rhythm takes the wait from one limit to the other in 2 minutes, always with a bit of chance.
+
+| Bout | Start | After it | First wait | Interval | Rhythm |
+|---|---|---|---|---|---|
+| Amnesia | Music box or void | Clock, hum, whispers, void | 10 s | 14–40 s | Spreads out |
+| Psychosomatic disability | Ringing ears | Short breath, shivers, ringing | 8 s | 12–26 s | Irregular |
+| Violence | Furniture breaking or a blow | Heart, growl, metal | 6 s | 8–20 s | Irregular |
+| Paranoia | Door | Steps, whispers | 12 s | 15–45 s | Irregular |
+| Significant person | Sob | Distant crying, violin, wind | 10 s | 16–36 s | Irregular |
+| Faint | The fall, once | Breath, heart, ringing ears | 5 s | 9–24 s | Spreads out |
+| Flee in panic | Door thrown open | Running, breath | 5 s | 8–18 s | Speeds up |
+| Hysterics | Breaking glass | Laughter, crying, voices | 6 s | 9–24 s | Irregular |
+| Phobia | Scare of strings or piano | Scratches, another scare | 8 s | 12–32 s | Speeds up |
+| Mania | Whispers or the pulse | Writing, clocks, the pulse | 6 s | 7–24 s | Speeds up |
 
 | 1D10 | Bout in real time (Table VII) |
 |---|---|
