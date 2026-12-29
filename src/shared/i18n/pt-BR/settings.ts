@@ -1,5 +1,9 @@
 export const settings = {
   title: 'Configurações',
+  tab_audio: 'Áudio & Voz',
+  tab_table: 'Mesa Conectada',
+  tab_library: 'Biblioteca & Atalhos',
+  tab_system: 'Sistema & Sobre',
   choiceNotSaved: 'Não foi possível salvar a escolha, e a anterior continua valendo. Tente de novo.',
   changeNotSaved: 'A mudança está valendo, mas não foi salva. Ao reabrir o app, volta a anterior.',
 
@@ -21,6 +25,10 @@ export const settings = {
   duckingHint:
     'Se a música não baixar, diminua o volume que conta como fala. Se ela baixar sem ninguém falar, aumente. Efeitos e sons de loucura não mudam.',
   duckingNotSaved: 'O ajuste está valendo, mas não foi salvo. Ao reabrir o app, volta o anterior.',
+
+  whispersOff: 'Sala fechada',
+  whispersWhere: 'A sala abre dentro da investigação, em Preparo > Investigadores.',
+  whispersRoutingHint: 'Vale para cada investigador ao abrir a sala. Depois, dá para mudar um por um em "QR e link".',
 
   library: 'Biblioteca',
   copyImports: 'Copiar arquivos importados para a pasta do app',

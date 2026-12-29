@@ -1,6 +1,11 @@
+import { useState } from 'react'
+import { useAudioDevicesStore } from '../../audio/audio-devices.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { DatabaseFailure } from '../../shared/types/ipc'
+import IndexTabs from '../../shared/ui/index-tabs/index-tabs'
+import { useDiscordStore } from '../../state/discord.store'
+import { useVttStore } from '../../state/vtt.store'
 import CoverKeySettings from './CoverKeySettings'
 import CreditsSettings from './CreditsSettings'
 import DeviceSettings from './DeviceSettings'
@@ -14,7 +19,11 @@ import SoundSettings from './SoundSettings'
 import UpdateSettings from './UpdateSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
 import VttSettings from './VttSettings'
+import WhisperSettings from './WhisperSettings'
 import './settings.css'
+
+const TABS = ['audio', 'table', 'library', 'system'] as const
+type TabId = (typeof TABS)[number]
 
 type SettingsProps = {
   /** Null while the database is working. */
@@ -23,31 +32,78 @@ type SettingsProps = {
   hasMenuMusic: boolean | null
 }
 
+/** The tabs with something broken inside, which would be out of sight in the others. */
+function useProblems(databaseFailure: DatabaseFailure | null): Record<TabId, boolean> {
+  const isDeviceLost = useAudioDevicesStore((s) => s.isTableLost || s.isMonitorLost || s.isMicLost)
+  const hasDiscordFailed = useDiscordStore((s) => s.status.state === 'error' || s.hasEncoderFailed || s.status.isMuted)
+  const hasVttFailed = useVttStore((s) => s.status.state === 'failed' || s.status.hasOutdatedModule)
+  return { audio: isDeviceLost, table: hasDiscordFailed || hasVttFailed, library: false, system: databaseFailure !== null }
+}
+
 export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProps) {
   useLocale()
+  const [tab, setTab] = useState<TabId>('audio')
+  const problems = useProblems(databaseFailure)
   return (
     <div className="feature-settings">
-      <h2 className="has-rule">{t('settings.title')}</h2>
-      <div className="settings-columns">
-        <div className="settings-choices">
-          <SoundSettings hasMenuMusic={hasMenuMusic} />
-          <DeviceSettings />
-          <DiscordSettings />
-          <VoiceDuckingSettings />
-        </div>
-        <div className="settings-choices">
-          <LibrarySettings />
-          <CoverKeySettings />
-          <LanguageSettings />
-          <MotionSettings />
-          <UpdateSettings />
-          <Diagnostics databaseFailure={databaseFailure} />
-        </div>
-        <div className="settings-choices">
-          <ShortcutSettings />
-          <VttSettings />
-          <CreditsSettings />
-        </div>
+      <header className="has-rule">
+        <h2>{t('settings.title')}</h2>
+        <IndexTabs
+          name="settings"
+          className="settings-tabs"
+          label={t('settings.title')}
+          tabs={TABS.map((id) => ({ id, label: t(`settings.tab_${id}`), warning: problems[id] ? t('library.tabWarning') : null }))}
+          open={tab}
+          onOpen={setTab}
+        />
+      </header>
+      <div id="settings-tabpanel" className="settings-columns" role="tabpanel" aria-labelledby={`settings-tab-${tab}`} tabIndex={-1}>
+        {tab === 'audio' && (
+          <>
+            <div className="settings-choices">
+              <SoundSettings hasMenuMusic={hasMenuMusic} />
+              <VoiceDuckingSettings />
+            </div>
+            <div className="settings-choices">
+              <DeviceSettings />
+            </div>
+          </>
+        )}
+        {tab === 'table' && (
+          <>
+            <div className="settings-choices">
+              <DiscordSettings />
+            </div>
+            <div className="settings-choices">
+              <VttSettings />
+              <WhisperSettings />
+            </div>
+          </>
+        )}
+        {tab === 'library' && (
+          <>
+            <div className="settings-choices">
+              <LibrarySettings />
+              <CoverKeySettings />
+            </div>
+            <div className="settings-choices">
+              <ShortcutSettings />
+            </div>
+          </>
+        )}
+        {tab === 'system' && (
+          <>
+            <div className="settings-choices">
+              <LanguageSettings />
+              <MotionSettings />
+              <UpdateSettings />
+              <Diagnostics databaseFailure={databaseFailure} />
+            </div>
+            <div className="settings-choices">
+              <CreditsSettings />
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

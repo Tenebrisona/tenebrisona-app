@@ -481,11 +481,14 @@ async function captureEmpty() {
   })
   await step('settings', async () => {
     await app.click('Configurações')
-    await app.waitForText('Diagnóstico')
-    await shot('settings', 'normal')
+    for (const [tab, state] of [['Áudio & Voz', 'normal'], ['Mesa Conectada', 'table'], ['Biblioteca & Atalhos', 'library'], ['Sistema & Sobre', 'system']]) {
+      await app.click(tab, '.settings-tabs')
+      await shot('settings', state)
+    }
   })
   await step('settings keys', async () => {
     await app.click('Configurações')
+    await app.click('Biblioteca & Atalhos', '.settings-tabs')
     await shot('settings', 'keys', {
       enter: () => app.evaluate(() => [...document.querySelectorAll('h2, h3')].find(({ textContent }) => textContent === 'Fotos para capas').scrollIntoView())
     })
@@ -493,7 +496,7 @@ async function captureEmpty() {
 
   await step('home dock', async () => {
     await app.click('Configurações')
-    await app.waitForText('Diagnóstico')
+    await app.waitForText('Dispositivos de áudio')
     await shot('home', 'dock-focus', { enter: () => focusByKeyboard('Liber Azathoth') })
     await shot('home', 'dock-tooltip', { enter: () => hover('Liber Azathoth') })
   })
@@ -916,7 +919,7 @@ async function captureTabletop() {
   const toHeading = (text) => app.evaluate((text) => [...document.querySelectorAll('h3')].find(({ textContent }) => textContent === text).scrollIntoView(), text)
   await step('tabletop settings', async () => {
     await app.click('Configurações')
-    await app.waitForText('Diagnóstico')
+    await app.waitForText('Dispositivos de áudio')
     await sleep(500) // what the main process says arrives first
     await app.evaluate(async () => {
       const { useAudioDevicesStore } = await import('/src/audio/audio-devices.store.ts')
@@ -930,6 +933,7 @@ async function captureTabletop() {
     })
     await shot('settings', 'devices', { enter: () => toHeading('Dispositivos de áudio') })
     await shot('settings', 'devices-end', { enter: () => find('Microfone do Guardião') })
+    await app.click('Mesa Conectada', '.settings-tabs')
     await shot('settings', 'vtt', { enter: () => toHeading('Integração VTT') })
     await type('Porta', '80')
     await app.press('Enter', 'Enter', 13)

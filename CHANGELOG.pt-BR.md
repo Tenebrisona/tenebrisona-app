@@ -4,6 +4,12 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-29
+
+### Configurações
+- Quatro abas no lugar de uma página comprida: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Uma aba com problema, como um fone desconectado, mostra um aviso no nome.
+- Em Mesa Conectada, dá para escolher onde as alucinações tocam quando a sala de Fones da Mesa abre: só no fone, no fone e na mesa, ou só na mesa.
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacidade

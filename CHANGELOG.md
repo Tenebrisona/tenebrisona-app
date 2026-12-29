@@ -4,6 +4,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.4.0] - 2026-12-29
+
+### Settings
+- Four tabs instead of one long page: Audio & Voice, Connected Table, Library & Shortcuts, and System & About. A tab with a problem, such as headphones that were unplugged, shows a warning in its name.
+- In Connected Table, you can choose where hallucinations play when the room of the table headphones opens: only on the phone, on the phone and the table, or only on the table.
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacy
