@@ -12,6 +12,7 @@ export const shortcuts = {
   chaseFailed: 'Perseguição: tropeço ou perigo',
   chaseCleared: 'Perseguição: barreira superada',
   dialogue: 'Modo Diálogo: baixar só a música, ou trazê-la de volta',
+  dossier: 'Abrir ou fechar o Dossiê sobre o Palco sonoro',
   effects: 'Tocar um dos nove primeiros efeitos à vista',
   scenes: 'Iniciar ou cancelar uma das nove primeiras cenas',
   cancelScene: 'Cancelar a cena em curso',

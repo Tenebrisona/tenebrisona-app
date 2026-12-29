@@ -2,6 +2,7 @@ import Database from 'better-sqlite3'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
 import type { InvestigationLoadout, InvestigationSummary, Playlist, Scene } from '../../../src/shared/types/investigation.types.js'
+import { NOTES_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
 const { handlers, connection } = vi.hoisted(() => ({
@@ -58,7 +59,7 @@ describe('investigation channels', () => {
     const { id } = create()
     expect(() => invoke('investigation:create', { title: '   ', type: 'oneshot', notes: '' })).toThrow('title')
     expect(() => invoke('investigation:create', { title: 'x', type: 'saga', notes: '' })).toThrow('type')
-    expect(() => invoke('investigation:update', id, { notes: 'x'.repeat(4001) })).toThrow('notes')
+    expect(() => invoke('investigation:update', id, { notes: 'x'.repeat(NOTES_MAX_LENGTH + 1) })).toThrow('notes')
     expect(() => invoke('investigation:setArchived', id, 1)).toThrow('archived')
     expect(() => invoke('investigation:delete', '1 OR 1=1')).toThrow('id')
   })

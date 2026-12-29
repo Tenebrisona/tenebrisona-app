@@ -7,7 +7,7 @@ import type { Mind } from './sanity.types.js'
 
 export const TITLE_MAX_LENGTH = 200
 /** The dossier of an investigation. */
-export const NOTES_MAX_LENGTH = 4000
+export const NOTES_MAX_LENGTH = 20_000
 
 /** Which sounds go to Ao Vivo: the ones the Keeper chose, the ones of the linked collection, or the whole library. */
 export const SOUNDBOARD_SCOPES = ['curated', 'collection', 'all'] as const

@@ -18,6 +18,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - A new investigation without a collection shows the whole library in Live. Linking a collection makes it show only that one, unless a repertoire has already been chosen.
 - One continuous scene at a time; a sequence runs on top of it, and `Esc` ends the sequence first.
 - The microphone closes 50 ms after the click, so that the voice goes away without a pop.
+- The Dossier of Live opens for reading: a focused text field would swallow the keys of the session. After a quick note, the focus goes back to the reading for the same reason. A note that does not fit is refused, never cut.
 
 ## Submix and Dialogue Mode
 

@@ -14,7 +14,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 |---|---|
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
-| Prep and Live | Done: effects, loops, playlists, Continuous and Sequential Scenes, Submix |
+| Prep and Live | Done: effects, loops, playlists, Continuous and Sequential Scenes, Submix, Dossier over the stage |
 | Sanity, bouts and scar | Done, with undo for the last loss |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Chase | Done; its six sounds are synthesized |

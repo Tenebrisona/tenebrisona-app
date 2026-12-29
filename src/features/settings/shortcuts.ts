@@ -10,7 +10,7 @@ export interface ShortcutGroup {
   items: Shortcut[]
 }
 
-const { cancelScene, chaseCleared, chaseCloser, chaseFailed, chaseFarther, chaseStart, dialogue, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, undoLoss, vacuum } = SESSION_SHORTCUTS
+const { cancelScene, chaseCleared, chaseCloser, chaseFailed, chaseFarther, chaseStart, dialogue, dossier, effects, level1, level2, level3, nextTrack, push, pushFail, pushSuccess, scenes, undoLoss, vacuum } = SESSION_SHORTCUTS
 
 /** Without the keys that the mode turned off, and without the line that lost all of them. */
 function inMode({ keys, actionKey }: SessionShortcut, mode: ShortcutMode): Shortcut[] {
@@ -53,7 +53,7 @@ export function shortcutGroups(mode: ShortcutMode): ShortcutGroup[] {
     {
       title: t('shortcuts.groupLive'),
       // F1 to F9 are not character keys, so the range is the same in every mode
-      items: [...asRange(scenes, 'on'), ...inMode(cancelScene, 'on'), ...inMode(nextTrack, mode)]
+      items: [...asRange(scenes, 'on'), ...inMode(cancelScene, 'on'), ...inMode(nextTrack, mode), ...inMode(dossier, mode)]
     }
   ]
 }

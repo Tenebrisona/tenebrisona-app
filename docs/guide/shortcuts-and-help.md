@@ -14,6 +14,7 @@ Print it, fold it, hide it behind the Keeper screen.
 | `V` | Vacuum, on and off |
 | Hold `R`, then `S` or `F` | Push the Roll, then success or failure |
 | `L` | Dialogue Mode |
+| `J` | Opens or closes the Dossier, in Live |
 | `1` to `9` | The first nine effects in sight |
 | `F1` to `F9` | The first nine scenes |
 | `N` | Next track of the playlist |

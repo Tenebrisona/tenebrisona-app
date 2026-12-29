@@ -1,4 +1,4 @@
-import { PiCaretLeftBold, PiDiceFiveFill, PiDiscordLogoFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
+import { PiCaretLeftBold, PiDiceFiveFill, PiDiscordLogoFill, PiEarFill, PiGaugeFill, PiMicrophoneFill, PiNotebookFill, PiPauseFill, PiPersonSimpleRunFill, PiPlayFill, PiSpeakerSlashFill } from 'react-icons/pi'
 import { useAudioStore } from '../../state/audio.store'
 import { useChaseStore } from '../../state/chase.store'
 import type { ChaseState } from '../../state/chase-rules'
@@ -7,11 +7,14 @@ import { hasGroupScar } from '../../state/group-sanity'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import { isTense } from '../../state/mythos-rules'
 import { useMythosStore } from '../../state/mythos.store'
+import { useShortcutsStore } from '../../state/shortcuts.store'
 import { useVolumeStore } from '../../state/volume.store'
 import { MYTHOS_NUMERALS, thresholdLabel } from '../../shared/game-labels'
+import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { toggleVacuum } from '../mythos-meter/levels'
 import MasterVolume from '../soundboard/MasterVolume'
 import { toggleMicrophone, useVoice } from '../voice-modulator/voice'
+import { LIVE_DOSSIER_ID } from './LiveDossier'
 import SubmixControls from './SubmixControls'
 import { changeSessionMode, togglePause, usePauseStore } from './session-mode'
 import { t } from '../../shared/i18n'
@@ -24,6 +27,9 @@ type SessionHeaderProps = {
   /** To the main menu; the investigation stays open. */
   onExit: () => void
   onOpenTension: () => void
+  /** In Ao Vivo. */
+  isDossierOpen: boolean
+  onToggleDossier: () => void
   onVolumeSaved: (isSaved: boolean) => void
   onSubmixSaved: (isSaved: boolean) => void
 }
@@ -50,7 +56,7 @@ function chaseStatus({ isActive, distance, lastEvent }: ChaseState): string {
  * Ao Vivo has one row, whose parts never move; Preparo has the ways out and
  * what Ao Vivo shows in its columns.
  */
-export default function SessionHeader({ title, onClose, onExit, onOpenTension, onVolumeSaved, onSubmixSaved }: SessionHeaderProps) {
+export default function SessionHeader({ title, onClose, onExit, onOpenTension, isDossierOpen, onToggleDossier, onVolumeSaved, onSubmixSaved }: SessionHeaderProps) {
   useLocale()
   const mode = useAudioStore((s) => s.sessionMode)
   const level = useMythosStore((s) => s.level)
@@ -62,6 +68,7 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
   const chase = useChaseStore()
   const { isActive: isChasing, distance } = chase
   const isPaused = usePauseStore((s) => s.isPaused)
+  const dossierKey = keyLabel(SESSION_SHORTCUTS.dossier.keys[0], useShortcutsStore((s) => s.mode))
 
   return (
     <header className={`session-header ${isVacuum ? 'is-vacuum' : ''}`}>
@@ -70,8 +77,27 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, o
         <button type="button" data-ui-sound="small" aria-pressed={isLive} onClick={() => changeSessionMode('live')}>{t('session.live')}</button>
       </div>
       <div className="session-title">
-        <h2 className={isLive && isVacuum ? 'visually-hidden' : ''} title={title}>{title}</h2>
-        {isLive && isVacuum && <p className="session-vacuum" aria-hidden="true"><PiSpeakerSlashFill />{t('session.vacuumOn')}</p>}
+        {isLive ? (
+          // The name opens the dossier, so that Ao Vivo gets no other control
+          <h2>
+            <button
+              type="button"
+              className="session-dossier is-quiet"
+              aria-expanded={isDossierOpen}
+              aria-controls={isDossierOpen ? LIVE_DOSSIER_ID : undefined}
+              aria-label={t('dossier.openLabel', { title })}
+              aria-keyshortcuts={dossierKey}
+              title={t('dossier.openLabel', { title })}
+              onClick={onToggleDossier}
+            >
+              <PiNotebookFill aria-hidden="true" />
+              {isVacuum
+                ? <span className="session-vacuum"><PiSpeakerSlashFill aria-hidden="true" />{t('session.vacuumOn')}</span>
+                : <span className="session-dossier-name">{title}</span>}
+              {dossierKey && <kbd>{dossierKey}</kbd>}
+            </button>
+          </h2>
+        ) : <h2 title={title}>{title}</h2>}
       </div>
       {/* Not in Ao Vivo, where a stray click would end the session. After the modes, so that a
           double click on Preparo does not land on it */}

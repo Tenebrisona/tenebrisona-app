@@ -14,7 +14,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 |---|---|
 | Investigações, investigadores e Linha do tempo | Pronto, com exportação em Markdown e JSON |
 | Liber Azathoth | Pronto: importação, corte, volume, tags, coleções, capas, BPM e tom |
-| Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas e Sequenciais, Submix |
+| Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas e Sequenciais, Submix, Dossiê sobre o Palco |
 | Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
 | Perseguição | Pronta; os seis sons são sintetizados |

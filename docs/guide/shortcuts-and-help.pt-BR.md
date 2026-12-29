@@ -14,6 +14,7 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 | `V` | Liga e desliga o Vácuo |
 | Segure `R`, depois `S` ou `F` | Forçar a Rolagem, depois sucesso ou falha |
 | `L` | Modo Diálogo |
+| `J` | Abre ou fecha o Dossiê, no Ao Vivo |
 | `1` a `9` | Os nove primeiros efeitos à vista |
 | `F1` a `F9` | As nove primeiras cenas |
 | `N` | Próxima faixa da playlist |

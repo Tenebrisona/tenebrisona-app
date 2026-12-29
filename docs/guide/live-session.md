@@ -90,6 +90,12 @@ Open the **Chase** tab, choose **Escape** or **Hunt** and the terrain, and press
 
 `L` turns on **Dialogue Mode**, which lowers only the music. The **Submix**, beside it, has a volume for the music, the ambience and the effects. Dialogue Mode and muted channels are not saved: they return to normal when you close the investigation.
 
+## When you forget the caretaker's name
+
+Press `J`, or click the name of the investigation at the top of the screen. The **Dossier** opens over the Sound stage, with the notes of the running scene at the top. Sanity, tension and shortcuts keep working.
+
+To keep something the players just made up, write it in **Quick note** and press `Enter`: it goes to the end of the Dossier, with the date and time. **Edit** opens the whole text. `J` or `Esc` closes it.
+
 ## Three habits of a calm Keeper
 
 - **Leave silence.** A night with sound all the time has no sound at all.
