@@ -4,6 +4,16 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-29
+
+### Ao Vivo
+- O Dossiê abre sobre o Palco sonoro, pela tecla J ou pelo nome da investigação, sem mover nenhum controle. A Sanidade, a tensão e os atalhos continuam funcionando, e as notas da cena em curso aparecem no topo.
+- Anotação rápida: escreva, aperte Enter, e ela vai para o fim do Dossiê com a data e a hora.
+
+### Dossiê
+- Uma linha que começa com # vira uma seção, com um botão que leva até ela.
+- O limite passou de 4.000 para 20.000 caracteres.
+
 ## [0.3.2] - 2026-12-29
 
 ### Foundry VTT

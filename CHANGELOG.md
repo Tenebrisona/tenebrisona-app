@@ -4,6 +4,16 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.4.0] - 2026-12-29
+
+### Live
+- The Dossier opens over the Sound stage, with the J key or the name of the investigation, without moving any control. Sanity, tension and shortcuts keep working, and the notes of the running scene show at the top.
+- Quick note: write it, press Enter, and it goes to the end of the Dossier with the date and time.
+
+### Dossier
+- A line that starts with # becomes a section, with a button that goes to it.
+- The limit went from 4,000 to 20,000 characters.
+
 ## [0.3.2] - 2026-12-29
 
 ### Foundry VTT
