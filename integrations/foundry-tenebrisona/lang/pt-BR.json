@@ -105,7 +105,8 @@
       "boutStart": "Abrir surto",
       "boutEnd": "Encerrar surto",
       "rounds": "{rounds} rodadas",
-      "dayLoss": "perdeu {loss} no dia"
+      "dayLoss": "perdeu {loss} no dia",
+      "openCast": "Ligar fichas aos investigadores"
     },
     "Settings": {
       "enabled": {
@@ -183,7 +184,7 @@
       "oldApp": "anterior à 0.5.0 (atualize o app)",
       "investigation": "Investigação aberta: {title}",
       "none": "nenhuma",
-      "nobody": "Nenhum personagem do mundo pertence a um jogador.",
+      "nobody": "O mundo não tem fichas do tipo Investigador.",
       "link_linked": "ligado à investigação",
       "link_stranger": "fora da investigação",
       "link_unknown": "sem sessão aberta",
@@ -192,7 +193,21 @@
       "listenerWaiting": "🔇 Aguardando 1º clique do jogador",
       "looseToken": "O token deste mapa não está vinculado à ficha. O que ele perde é enviado, mas a ficha não muda. Para vincular, abra a configuração do token e marque \"Vincular dados do ator\".",
       "import": "Importar / Sincronizar elenco com o Tenebrisona",
-      "imported": "Elenco enviado ao Tenebrisona."
+      "imported": "Elenco sincronizado: {count} ficha(s).",
+      "castHint": "Diga quem é cada ficha no Tenebrisona e aperte o botão no fim da lista. Os nomes não precisam ser iguais.",
+      "needsSession": "Falta abrir a sessão. No Tenebrisona, abra a investigação e entre em Ao Vivo, ou abra-a pelo Diagnóstico, acima.",
+      "needsBridge": "Falta ligar a ponte. Veja o Diagnóstico, acima.",
+      "nobodyChosen": "Nenhuma ficha foi escolhida. Na lista do elenco, diga quem é cada uma.",
+      "whoIs": "Quem é {name} no Tenebrisona",
+      "choose_out": "Não participa",
+      "choose_wait": "Escolha quem é",
+      "choose_new": "Criar investigador novo",
+      "choose_link": "É {name}",
+      "noSanity": "Ficha sem Sanidade: vale a do Tenebrisona até você preencher a daqui.",
+      "sheetSanity": "Sanidade na ficha: {sanity}",
+      "noOwner": "Nenhum jogador é dono desta ficha. A Sanidade chega, mas os sussurros não. Para dar a ficha a alguém, use \"Configurar propriedade\" na lista de atores.",
+      "emptySheet": "{names}: ficha sem Sanidade. Quem já está ligado fica com a do Tenebrisona; quem não está só entra depois de ligado a um investigador ou com a Sanidade preenchida.",
+      "link_out": "não participa"
     },
     "Lobby": {
       "investigation": "Investigação",
@@ -240,8 +255,10 @@
       "stranger": "Tenebrisona · fora da investigação",
       "noSession": "Tenebrisona · sem sessão",
       "off": "Tenebrisona · desligado",
-      "strangerHint": "Este personagem ainda não está ligado a uma sessão aberta no Tenebrisona. Importe o elenco no menu do módulo.",
-      "sync": "Enviar a Sanidade da ficha"
+      "strangerHint": "Esta ficha ainda não está ligada a um investigador da sessão aberta. Diga quem ela é na lista do elenco.",
+      "sync": "Enviar a Sanidade da ficha",
+      "out": "Tenebrisona · não participa",
+      "outHint": "Esta ficha não tem jogador dono, ou foi deixada de fora. Para usá-la, diga quem ela é na lista do elenco."
     },
     "Card": {
       "lossSent": "✓ Perda enviada ao Tenebrisona",

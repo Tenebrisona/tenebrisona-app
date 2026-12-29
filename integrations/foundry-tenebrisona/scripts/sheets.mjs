@@ -1,6 +1,6 @@
 /** Tenebrisona in the sheets and in the Sanity cards of CoC7, only for the Keeper. */
 import { fillSelect, icon, make, write } from './dom.mjs'
-import { boutKindOf, boutOf, investigatorOf, resolveTarget, syncOf } from './logic.mjs'
+import { baseActorOf, boutKindOf, boutOf, investigatorOf, isCharacter, isInvestigator, resolveTarget, syncOf } from './logic.mjs'
 import { boutOptions, button, createBoutControl, createWhisperPicker, personOf } from './parts.mjs'
 
 /** What is on the screen and follows the session, until Foundry takes it away. */
@@ -20,7 +20,7 @@ function createSet() {
   }
 }
 
-function createSeal({ text, perform, readState, isConnected }, sheetActor, actor) {
+function createSeal({ text, perform, readState, isConnected, openCast }, sheetActor, actor) {
   const readTarget = () => resolveTarget(actor)
   const words = make('span')
   const menu = make('div', { class: 'tenebrisona-menu tenebrisona-panel', hidden: true })
@@ -34,8 +34,9 @@ function createSeal({ text, perform, readState, isConnected }, sheetActor, actor
     // The values of this sheet, which may be the one of a token, for the investigator that it is about
     void perform({ ...syncOf(sheetActor), ...readTarget() })
   })
+  const cast = button([icon('fa-users'), text('Hud.openCast')], () => void openCast())
   const note = make('p', { class: 'tenebrisona-note' })
-  menu.append(note, whisper.node, bout.node, sync)
+  menu.append(note, whisper.node, bout.node, sync, cast)
   menu.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || menu.hidden) return
     // It closes the menu, and not the sheet
@@ -48,11 +49,13 @@ function createSeal({ text, perform, readState, isConnected }, sheetActor, actor
     menu,
     update() {
       const state = readState()
-      const person = personOf(state, actor)
-      const key = person ? (person.hasWhisperListener ? 'ready' : 'linked') : state ? 'stranger' : isConnected() ? 'noSession' : 'off'
+      const isIn = isInvestigator(actor)
+      const person = isIn ? personOf(state, actor) : undefined
+      const key = !isIn ? 'out' : person ? (person.hasWhisperListener ? 'ready' : 'linked') : state ? 'stranger' : isConnected() ? 'noSession' : 'off'
       write(words, text(`Sheet.${key}`))
       node.classList.toggle('is-live', person !== undefined)
-      write(note, person ? `${person.characterName}: ${text(`Phase.${person.phase}`)}` : text('Sheet.strangerHint'))
+      write(note, person ? `${person.characterName}: ${text(`Phase.${person.phase}`)}` : text(isIn ? 'Sheet.strangerHint' : 'Sheet.outHint'))
+      cast.hidden = person !== undefined
       for (const part of [whisper.node, bout.node, sync]) part.hidden = !person
       whisper.update(state, person)
       bout.update(person)
@@ -102,8 +105,8 @@ export function createSheetParts(context) {
       const root = element?.querySelector ? element : element?.[0]
       const header = root?.querySelector('.window-header')
       const sheetActor = app.document ?? app.actor
-      const actor = investigatorOf(sheetActor)
-      if (!game.user?.isGM || !header || !actor || root.querySelector('.tenebrisona-seal')) return
+      const actor = baseActorOf(sheetActor)
+      if (!game.user?.isGM || !header || !isCharacter(actor) || root.querySelector('.tenebrisona-seal')) return
       const seal = createSeal(context, sheetActor, actor)
       const place = header.querySelector('button.header-control')
       if (place) place.before(seal.node)

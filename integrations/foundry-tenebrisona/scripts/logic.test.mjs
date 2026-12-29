@@ -40,11 +40,14 @@ describe('sanity', () => {
   it('says nothing about who had none, nor about who is not of a player', () => {
     const tracker = createSanityTracker()
     tracker.seed([actorWith(null)])
-    expect(tracker.observe(actorWith(60), changeTo(60))).toEqual([])
+    // A sheet that was just filled: the first Sanity is the one that counts, and no gain
+    expect(tracker.observe(actorWith(60), changeTo(60))).toEqual([{ type: 'investigator.sync', externalId: 'Actor.abc', characterName: 'Harvey', sanity: 60 }])
     for (const extra of [{ type: 'npc' }, { hasPlayerOwner: false }, { isToken: true }]) {
       expect(isInvestigator(actorWith(60, extra))).toBe(false)
       expect(tracker.observe(actorWith(10, extra), changeTo(10))).toEqual([])
     }
+    const marked = (investigator, extra) => isInvestigator(actorWith(60, { flags: { 'tenebrisona-vtt': { investigator } }, ...extra }))
+    expect([marked(true, { hasPlayerOwner: false }), marked(false), marked(true, { type: 'npc' })]).toEqual([true, false, false])
   })
 })
 

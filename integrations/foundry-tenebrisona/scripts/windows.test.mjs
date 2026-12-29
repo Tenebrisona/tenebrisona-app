@@ -28,8 +28,11 @@ describe('the settings', () => {
   const pairs = (changed) => pairsOf({ actors: [actor, { ...actor, id: 'n', uuid: 'Actor.n', hasPlayerOwner: false }], users, tokens: [{ actorId: 'h', actorLink: false }], state, isReady: () => false, ...changed })
 
   it('tells who is linked, who hears, and whose token is a copy', () => {
-    expect(pairs()).toEqual([{ id: 'Actor.h', name: 'Harvey', link: 'linked', hasLooseToken: true, players: [{ name: 'Ana', isReady: false }] }])
-    expect(pairs({ state: session({ investigators: [] }), tokens: undefined, isReady: () => true })[0]).toMatchObject({ link: 'stranger', hasLooseToken: false, players: [{ isReady: true }] })
+    expect(pairs()[0]).toEqual({ id: 'Actor.h', name: 'Harvey', sanity: 54, isIn: true, link: 'linked', choice: 'link:1', canBeNew: false, hasOwner: true, hasLooseToken: true, players: [{ name: 'Ana', isReady: false }] })
+    // Without an owner it is on the list too, last, for the Keeper to choose
+    expect(pairs()[1]).toMatchObject({ id: 'Actor.n', isIn: false, link: 'out', choice: '', hasOwner: false, hasLooseToken: false })
+    expect(pairs({ state: session({ investigators: [{ ...harvey, externalId: null, characterName: 'HARVEY' }] }) })[0]).toMatchObject({ link: 'stranger', choice: 'link:1' })
+    expect(pairs({ state: session({ investigators: [] }), tokens: undefined, isReady: () => true })[0]).toMatchObject({ link: 'stranger', choice: 'new', hasLooseToken: false, players: [{ isReady: true }] })
     expect(pairs({ state: null })[0].link).toBe('unknown')
   })
 
@@ -37,12 +40,12 @@ describe('the settings', () => {
     const settings = { enabled: true, token: 'secret', port: 6768, autoSanity: true }
     const saved = []
     const reconnect = vi.fn()
-    const importParty = vi.fn()
+    const importParty = vi.fn(async () => true)
     let status = 'disconnected'
     const panel = createConfigPanel({
       text, perform, reconnect, importParty, readSetting: (key) => settings[key] ?? false, saveSetting: async (key, value) => { settings[key] = value; saved.push([key, value]) },
       readDiagnosis: () => ({ status, appVersion: status === 'connected' ? '0.5.0' : undefined, moduleVersion: '2.0.0' }),
-      readLobby: () => ({ activeInvestigation: null, investigations: [{ id: 7, title: 'Corbitt', type: 'campaign' }] }), readPairs: pairs, isConnected: () => status === 'connected'
+      readLobby: () => ({ activeInvestigation: null, investigations: [{ id: 7, title: 'Corbitt', type: 'campaign' }] }), readPairs: pairs, readPeople: () => (status === 'connected' ? state.investigators : null), isConnected: () => status === 'connected'
     })
     page.body.append(panel.element)
     const token = panel.element.querySelector('#tenebrisona-config-token')
@@ -50,6 +53,8 @@ describe('the settings', () => {
     buttonOf(panel.element, 'Config.showToken').click()
     expect(token.type).toBe('text')
     expect(panel.element.textContent).toContain('Diagnosis.disconnected_why')
+    expect(panel.element.textContent).toContain('Config.needsBridge')
+    expect(buttonOf(panel.element, 'Config.import').disabled).toBe(true)
 
     const port = panel.element.querySelector('#tenebrisona-config-port')
     port.value = 80
@@ -67,10 +72,18 @@ describe('the settings', () => {
     panel.update()
     expect(panel.element.textContent).toContain('Config.versions{"app":"0.5.0","module":"2.0.0"}')
     buttonOf(panel.element, 'Lobby.open').click()
-    buttonOf(panel.element, 'Config.import').click()
+    const [, other] = panel.element.querySelectorAll('.tenebrisona-person')
+    expect(other.textContent).toContain('Config.noOwner')
+    other.querySelector('select').value = 'link:1'
+    await other.querySelector('select').fire('change')
+    panel.update()
+    expect(other.querySelector('select').value).toBe('link:1')
+    await buttonOf(panel.element, 'Config.import').click()
+    expect([...importParty.mock.calls[0][0]]).toEqual([['Actor.n', 'link:1']])
+    expect(other.querySelector('select').value).toBe('')
     expect(sent).toEqual([{ type: 'investigation.open', id: 7 }])
     expect(importParty).toHaveBeenCalledOnce()
-    expect(panel.element.querySelector('.tenebrisona-warning').hidden).toBe(false)
+    expect(panel.element.querySelector('.tenebrisona-person .tenebrisona-warning').hidden).toBe(false)
   })
 })
 
@@ -97,7 +110,8 @@ it('puts one plate on top of the playlists, which follows the session', () => {
 })
 
 describe('the sheets and the cards', () => {
-  const parts = (receipts = createReceipts()) => createSheetParts({ text, perform, readState: () => state, isConnected: () => true, findActor: (uuid) => (uuid === actor.uuid ? actor : null), receipts })
+  const openCast = vi.fn()
+  const parts = (receipts = createReceipts()) => createSheetParts({ text, perform, readState: () => state, isConnected: () => true, openCast, findActor: (uuid) => (uuid === actor.uuid ? actor : null), receipts })
   const sheet = () => {
     const root = make('form', {}, make('header', { class: 'window-header' }, make('button', { class: 'header-control' })))
     page.body.append(root)
@@ -127,11 +141,21 @@ describe('the sheets and the cards', () => {
   it('leaves the sheets of others alone', () => {
     const { addToSheet } = parts()
     const root = sheet()
-    addToSheet({ document: { ...actor, hasPlayerOwner: false } }, root)
     addToSheet({ document: { type: 'npc' } }, root)
     game.user.isGM = false
     addToSheet({ document: actor }, root)
     expect(root.querySelector('.tenebrisona-seal')).toBeNull()
+  })
+
+  it('tells the Keeper that a sheet takes no part, and opens the list where they choose', () => {
+    const root = sheet()
+    parts().addToSheet({ document: { ...actor, hasPlayerOwner: false } }, root)
+    const seal = root.querySelector('.tenebrisona-seal')
+    expect(seal.textContent).toBe('Sheet.out')
+    seal.click()
+    expect(root.textContent).toContain('Sheet.outHint')
+    buttonOf(root, 'Hud.openCast').click()
+    expect(openCast).toHaveBeenCalledOnce()
   })
 
   it('confirms the loss and the bout in the card, and sends the bout again with another sound', async () => {

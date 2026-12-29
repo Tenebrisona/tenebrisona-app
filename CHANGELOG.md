@@ -10,7 +10,7 @@
 The module is now version 2.0.0. Export it again and restart Foundry.
 - The Keeper's console was made again, with three tabs: Stage, Tension & Chase, Cast & Madness. It plays Scenes, effects, playlists and loops, changes Sanity, starts bouts and whispers to a single player.
 - Foundry opens an investigation of Tenebrisona without you changing windows.
-- A new window sets up the bridge, explains why it does not connect, and shows who is linked to whom and who can already hear whispers.
+- A new window sets up the bridge, explains why it does not connect, and links each sheet to an investigator, even with another name, without a player as owner or still without Sanity.
 - Regions of the map set off sounds when a token enters, leaves or starts its turn. The whisper goes only to the player of the token.
 - Keybindings, dragging sounds to the macro bar, and a Tenebrisona menu in the editor of the journals.
 - The CoC7 sheets show whether the player is listening, and the Sanity card confirms what was sent and sends the bout again with another sound.

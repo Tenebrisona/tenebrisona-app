@@ -307,6 +307,34 @@ it('imports the cast: the strangers come in, and the Sanity of the sheet wins', 
   expect(notices.at(-1)).toBe('TENEBRISONA.Config.divergent')
 })
 
+it('takes a sheet without an owner, without a Sanity and with another name, once the Keeper says who it is', async () => {
+  harvey.hasPlayerOwner = false
+  harvey.system.attribs.san.value = null
+  harvey.setFlag = async (module, key, value) => {
+    harvey.flags = { [module]: { [key]: value } }
+    hooks.get('updateActor')(harvey, { flags: harvey.flags })
+  }
+  bridge.publish({ ...SNAPSHOT, investigators: [{ id: 4, externalId: null, characterName: 'Harvei', sanity: 76 }] })
+  await vi.waitFor(() => expect(game.tenebrisona.state.investigators).toHaveLength(1))
+  events.length = 0
+  await game.tenebrisona.importParty()
+  expect([events, notices.at(-1)]).toEqual([[], 'TENEBRISONA.Config.nobodyChosen'])
+
+  await game.tenebrisona.importParty({ 'Actor.h': 'link:4' })
+  // The mark itself is news for the party, and may come first
+  expect(events.slice(-3)).toMatchObject([{ type: 'party.sync', members: [who] }, { type: 'investigator.link', id: 4, ...who }, { type: 'party.import_strangers' }])
+  expect(notices.slice(-2)).toEqual(['TENEBRISONA.Config.imported', 'TENEBRISONA.Config.emptySheet'])
+  events.length = 0
+  harvey.system.attribs.san.value = 60
+  hooks.get('updateActor')(harvey, { system: { attribs: { san: { value: 60 } } } })
+  await vi.waitFor(() => expect(events).toEqual([{ type: 'investigator.sync', ...who, sanity: 60 }]))
+
+  bridge.publish(null)
+  await vi.waitFor(() => expect(game.tenebrisona.state).toBeNull())
+  await game.tenebrisona.importParty()
+  expect(notices.at(-1)).toBe('TENEBRISONA.Config.needsSession')
+})
+
 it('pauses with Foundry only when the Keeper asked for it', async () => {
   hooks.get('pauseGame')(true)
   settings.set('autoPause', true)

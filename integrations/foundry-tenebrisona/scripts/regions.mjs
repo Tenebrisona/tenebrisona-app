@@ -11,7 +11,7 @@ const DEPENDENT = [...new Set(Object.values(FIELDS_OF).flat())]
 const LISTS = { scene: ['scenes'], effect: ['effects'], whisper: ['effects', 'loops'] }
 
 /** Whether a player moves this token, or has its character. */
-export const isOfPlayer = (token) => token?.actor?.hasPlayerOwner === true || token?.hasPlayerOwner === true
+export const isOfPlayer = (token) => token?.actor?.hasPlayerOwner === true || token?.hasPlayerOwner === true || investigatorOf(token?.actor) !== null
 
 /**
  * Every browser hears the event of a region, and only the Keeper that speaks answers. `speak` sends one event of the

@@ -105,7 +105,8 @@
       "boutStart": "Start bout",
       "boutEnd": "End bout",
       "rounds": "{rounds} rounds",
-      "dayLoss": "lost {loss} today"
+      "dayLoss": "lost {loss} today",
+      "openCast": "Link sheets to investigators"
     },
     "Settings": {
       "enabled": {
@@ -183,7 +184,7 @@
       "oldApp": "older than 0.5.0 (update the app)",
       "investigation": "Open investigation: {title}",
       "none": "none",
-      "nobody": "No character of this world belongs to a player.",
+      "nobody": "The world has no sheets of the Investigator type.",
       "link_linked": "linked to the investigation",
       "link_stranger": "not in the investigation",
       "link_unknown": "no open session",
@@ -192,7 +193,21 @@
       "listenerWaiting": "🔇 Waiting for the first click of the player",
       "looseToken": "The token on this map is not linked to the sheet. Its losses are sent, but the sheet does not change. To link it, open the token configuration and tick \"Link Actor Data\".",
       "import": "Import / Sync the cast with Tenebrisona",
-      "imported": "Cast sent to Tenebrisona."
+      "imported": "Cast synced: {count} sheet(s).",
+      "castHint": "Say who each sheet is in Tenebrisona and press the button at the end of the list. The names do not need to match.",
+      "needsSession": "The session is not open. In Tenebrisona, open the investigation and go to Live, or open it from Diagnosis, above.",
+      "needsBridge": "The bridge is not connected. See Diagnosis, above.",
+      "nobodyChosen": "No sheet was chosen. In the list of the cast, say who each one is.",
+      "whoIs": "Who {name} is in Tenebrisona",
+      "choose_out": "Does not take part",
+      "choose_wait": "Choose who it is",
+      "choose_new": "Create a new investigator",
+      "choose_link": "Is {name}",
+      "noSanity": "Sheet without Sanity: the one of Tenebrisona counts until you fill in this one.",
+      "sheetSanity": "Sanity on the sheet: {sanity}",
+      "noOwner": "No player owns this sheet. Its Sanity arrives, but whispers do not. To give it to someone, use \"Configure Ownership\" in the list of actors.",
+      "emptySheet": "{names}: sheet without Sanity. Who is already linked keeps the one of Tenebrisona; who is not only comes in once linked to an investigator or with the Sanity filled in.",
+      "link_out": "does not take part"
     },
     "Lobby": {
       "investigation": "Investigation",
@@ -240,8 +255,10 @@
       "stranger": "Tenebrisona · not in the investigation",
       "noSession": "Tenebrisona · no session",
       "off": "Tenebrisona · not connected",
-      "strangerHint": "This character is not linked to an open session in Tenebrisona yet. Import the cast in the menu of the module.",
-      "sync": "Send the Sanity of the sheet"
+      "strangerHint": "This sheet is not linked to an investigator of the open session yet. Say who it is in the list of the cast.",
+      "sync": "Send the Sanity of the sheet",
+      "out": "Tenebrisona · does not take part",
+      "outHint": "This sheet has no player as owner, or was left out. To use it, say who it is in the list of the cast."
     },
     "Card": {
       "lossSent": "✓ Loss sent to Tenebrisona",

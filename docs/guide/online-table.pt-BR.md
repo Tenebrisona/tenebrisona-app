@@ -54,7 +54,7 @@ Com o sistema `CoC7`, uma perda de Sanidade na ficha muda a música sozinha. Rol
 1. Em **Configurações > Mesa Conectada > Integração VTT**, ligue **Ativar ponte local (127.0.0.1)** e aperte **Copiar token**.
 2. Aperte **Exportar módulo Foundry VTT** e escolha a pasta `Data/modules` do Foundry. Reinicie o Foundry.
 3. No mundo, ative o módulo **Tenebrisona**, abra **Configurar ponte e elenco** nos ajustes dele, cole o token e marque **Ligar ao Tenebrisona**.
-4. Na mesma janela, abra a investigação e aperte **Importar / Sincronizar elenco com o Tenebrisona**. O botão **Importar elenco do VTT**, no Preparo, também cria e liga os investigadores.
+4. Com a investigação em **Ao Vivo**, diga na lista do elenco dessa janela quem é cada ficha e aperte **Importar / Sincronizar elenco com o Tenebrisona**. O botão **Importar elenco do VTT**, no Preparo, também cria e liga os investigadores.
 
 Abra o Foundry no mesmo computador do app, no aplicativo dele ou em `http://localhost:30000`. O app nunca escreve nas suas fichas.
 

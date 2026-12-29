@@ -23,6 +23,7 @@ const users = ['gm', 'ana', 'rui'].map((id) => ({
 }))
 Object.assign(users, { get: (id) => users.find((user) => user.id === id), activeGM: users[0] })
 const actor = (id, name, owner) => ({
+  async setFlag(module, key, value) { this.flags = { [module]: { [key]: value } }; fire('updateActor', this, { flags: this.flags }) },
   id, uuid: 'Actor.' + id, name, type: 'character', isToken: false, hasPlayerOwner: true, items: [],
   system: { attribs: { san: { value: 60 } } }, testUserPermission: (user) => user.isGM || user.id === owner
 })

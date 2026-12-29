@@ -2,7 +2,7 @@
 
 [English](README.md) · **Português (Brasil)**
 
-Manda ao Tenebrisona o que acontece na mesa: Sanidade, surtos, Mythos de Cthulhu, combate, perseguições e rolagens forçadas. Um mapa ou uma Região pode tocar uma Cena, e o Guardião tem um console, atalhos, macros e botões nos Journals. Funciona com o sistema `CoC7`, no Foundry 12 ou mais novo; o CoC7 9.2 exige o 13. Na volta, traz o estado da sessão para o Guardião e os sons privados de cada jogador: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry.
+Manda ao Tenebrisona o que acontece na mesa: Sanidade, surtos, Mythos de Cthulhu, combate, perseguições e rolagens forçadas. Um mapa ou uma Região pode tocar uma Cena, e o Guardião tem um console, atalhos, macros e botões nos Journals. Funciona com o sistema `CoC7`, no Foundry 12 ou mais novo; o CoC7 9.2 exige o 13. Na volta, traz o estado da sessão para o Guardião e os sons privados de cada jogador: nada que você faça no Tenebrisona, nem desfazer, muda as fichas do Foundry. O módulo só grava nelas a marca de quem participa do elenco.
 
 ## Instalar
 
@@ -14,7 +14,13 @@ Já tinha uma versão anterior? Grave de novo por cima e reinicie o Foundry. O T
 
 ### Configurar Ponte & Elenco
 
-A mesma janela mostra por que a ponte não conecta, as versões do app e do módulo e a investigação aberta, que você pode abrir ou trocar dali. O elenco lista cada personagem de jogador: se está ligado à investigação, se o token do mapa não está vinculado à ficha e se o jogador já pode ouvir sussurros. **Importar / Sincronizar elenco** traz quem falta e leva a Sanidade das fichas ao Tenebrisona.
+A mesma janela mostra por que a ponte não conecta, as versões do app e do módulo e a investigação aberta, que você pode abrir ou trocar dali. Para ligar as fichas aos investigadores:
+
+1. No Tenebrisona, abra a investigação e entre em **Ao Vivo**, ou abra-a pelo Diagnóstico da janela.
+2. Na lista do elenco, diga quem é cada ficha: um investigador que já existe, um novo, ou ninguém. Os nomes não precisam ser iguais.
+3. Aperte **Importar / Sincronizar elenco com o Tenebrisona**.
+
+A lista tem todas as fichas do tipo Investigador. As que têm um jogador como dono participam sem você escolher; as outras, só depois de escolhidas. A escolha fica marcada na ficha, num campo do módulo. Uma ficha sem Sanidade não cria ninguém, mas pode ser ligada: vale a Sanidade do Tenebrisona até você preencher a da ficha. A lista também avisa quando o token do mapa não está vinculado à ficha e quando o jogador já pode ouvir sussurros. O console e o selo das fichas têm um botão que abre esta janela.
 
 O token fica só no seu navegador. Só envia o Guardião ativo do Foundry (`game.users.activeGM`), e o navegador dele precisa estar no mesmo computador do Tenebrisona.
 
@@ -30,7 +36,7 @@ A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
 
 ## O que ele envia sozinho
 
-- **Sanidade:** a diferença de `system.attribs.san.value` dos personagens de jogadores. Corrigir a ficha à mão também conta como perda ou ganho. Um token sem vínculo com a ficha conta para o personagem de que é cópia.
+- **Sanidade:** a diferença de `system.attribs.san.value` das fichas do elenco. Corrigir a ficha à mão também conta como perda ou ganho. Um token sem vínculo com a ficha conta para o personagem de que é cópia.
 - **Mythos de Cthulhu:** quando a perícia muda na ficha. Os pontos que o novo máximo (99 menos Mythos) tira não contam como perda.
 - **Carta de Sanidade do CoC7 9:** a rolagem de INT, o surto (tipo e rodadas, lidos da tabela do sistema em português ou inglês) e o fim dele. Se a tabela trouxer um surto que o Tenebrisona não conhece, ele sorteia o tipo. Um surto resumido começa e termina na hora.
 - **Condições da ficha:** morte e volta, começo e fim da insanidade temporária e da indefinida, e fim do dia, quando as perdas do dia voltam a zero. Tudo isso segue o ajuste da Sanidade.
@@ -38,7 +44,7 @@ A ponte só atende em `127.0.0.1`, e o navegador decide quem pode chegar lá:
 - **Pausa (desligada de início):** pausar o Foundry para o relógio da sessão. O som continua.
 - **Combate:** quando um combate começa e quando o último é apagado.
 - **Rolagem forçada:** quando a carta de uma rolagem do CoC7 recebe a segunda rolagem, de uma pessoa só, combinada ou oposta. O resultado vai 2,5 s depois; com o Dice So Nice, quando os dados daquela carta param, em até 8,5 s. Numa combinada sem a regra "todos" ou "qualquer um", com testes que terminaram diferente, o resultado fica com o Guardião.
-- **Grupo:** ao conectar, os personagens de jogadores, para ligar cada um ao investigador de mesmo nome. Vão também a Sanidade, as perdas do dia, as insanidades, a perícia Cthulhu Mythos, se está morto e o nome do jogador, para o botão **Importar elenco do VTT** do modo Preparo. Ninguém é criado sem esse clique.
+- **Grupo:** ao conectar, as fichas do elenco, para ligar cada um ao investigador de mesmo nome. Vão também a Sanidade, as perdas do dia, as insanidades, a perícia Cthulhu Mythos, se está morto e o nome do jogador, para o botão **Importar elenco do VTT** do modo Preparo. Ninguém é criado sem esse clique.
 
 Cada um tem um ajuste para desligar, menos o grupo.
 

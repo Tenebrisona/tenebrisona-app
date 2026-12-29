@@ -66,7 +66,7 @@ function createTabs(text, pages) {
  * Its elements are made once and change in place, so that the focus of the keyboard stays where it is. `perform` sends
  * an event, and says by itself when it failed.
  */
-export function createPanel({ text, perform }) {
+export function createPanel({ text, perform, openCast }) {
   let state = null
   /** `event` may be a function, read at the click. */
   const act = (content, event, attributes) => button(content, () => void perform(typeof event === 'function' ? event() : event), attributes)
@@ -245,7 +245,7 @@ export function createPanel({ text, perform }) {
     }
   })
   const cast = section('investigators', castList)
-  const castPage = make('div', { class: 'tenebrisona-page' }, cast.node)
+  const castPage = make('div', { class: 'tenebrisona-page' }, cast.node, button([icon('fa-users'), text('Hud.openCast')], () => void openCast()))
 
   const pages = [stage, tension, castPage]
   const tabs = createTabs(text, pages)
@@ -336,13 +336,13 @@ export function createWindow({ id, title, icon: sign, width, height, build, refr
   return { getClass, open, toggle: () => (app?.rendered ? app.close() : open()) }
 }
 
-export function createHud({ text, perform, readState, readLobby = () => null, isConnected }) {
+export function createHud({ text, perform, readState, readLobby = () => null, isConnected, openCast }) {
   let panel = null
   const refresh = () => panel?.update(readState(), isConnected(), readLobby())
   const { open, toggle } = createWindow({
     id: 'tenebrisona-hud', title: 'Tenebrisona', icon: 'fa-masks-theater', width: 440, height: 640, refresh,
     build: () => {
-      panel = createPanel({ text, perform })
+      panel = createPanel({ text, perform, openCast })
       return panel.element
     }
   })

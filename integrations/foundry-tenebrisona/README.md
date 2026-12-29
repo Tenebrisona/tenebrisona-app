@@ -2,7 +2,7 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md)
 
-It tells Tenebrisona what happens at the table: Sanity, bouts, Cthulhu Mythos, combat, chases and pushed rolls. A map or a Region can play a Scene, and the Keeper has a console, keybindings, macros and buttons in Journals. It works with the `CoC7` system, on Foundry 12 or newer; CoC7 9.2 requires 13. On the way back, it brings the state of the session to the Keeper and the private sounds to each player: nothing you do in Tenebrisona, not even undoing, changes the sheets in Foundry.
+It tells Tenebrisona what happens at the table: Sanity, bouts, Cthulhu Mythos, combat, chases and pushed rolls. A map or a Region can play a Scene, and the Keeper has a console, keybindings, macros and buttons in Journals. It works with the `CoC7` system, on Foundry 12 or newer; CoC7 9.2 requires 13. On the way back, it brings the state of the session to the Keeper and the private sounds to each player: nothing you do in Tenebrisona, not even undoing, changes the sheets in Foundry. The module only writes on them the mark of who takes part in the cast.
 
 ## Install
 
@@ -14,7 +14,13 @@ Already had an earlier version? Save it again on top and restart Foundry. Tenebr
 
 ### Bridge & Cast Setup
 
-The same window tells why the bridge does not connect, the versions of the app and of the module, and the open investigation, which you can open or change from there. The cast lists each character of a player: whether it is linked to the investigation, whether its token on the map is not linked to the sheet, and whether the player can already hear whispers. **Import / Sync the cast** brings who is missing and takes the Sanity of the sheets to Tenebrisona.
+The same window tells why the bridge does not connect, the versions of the app and of the module, and the open investigation, which you can open or change from there. To link the sheets to the investigators:
+
+1. In Tenebrisona, open the investigation and go to **Live**, or open it from Diagnosis in this window.
+2. In the list of the cast, say who each sheet is: an investigator that exists, a new one, or nobody. The names do not need to match.
+3. Press **Import / Sync the cast with Tenebrisona**.
+
+The list has every sheet of the Investigator type. The ones that a player owns take part without you choosing; the others, only once chosen. The choice is kept on the sheet, in a field of the module. A sheet without Sanity creates nobody, but it can be linked: the Sanity of Tenebrisona counts until you fill in the one of the sheet. The list also warns when the token on the map is not linked to the sheet, and tells when the player can already hear whispers. The console and the seal of the sheets have a button that opens this window.
 
 The token stays only in your browser. Only the active Keeper of Foundry (`game.users.activeGM`) sends, and their browser must be on the same computer as Tenebrisona.
 
@@ -30,7 +36,7 @@ The bridge only answers on `127.0.0.1`, and the browser decides who can get ther
 
 ## What it sends by itself
 
-- **Sanity:** the difference in `system.attribs.san.value` of the players' characters. Correcting the sheet by hand also counts as a loss or a gain. A token not linked to the sheet counts for the character that it copies.
+- **Sanity:** the difference in `system.attribs.san.value` of the sheets of the cast. Correcting the sheet by hand also counts as a loss or a gain. A token not linked to the sheet counts for the character that it copies.
 - **Cthulhu Mythos:** when the skill changes on the sheet. Points taken by the new maximum (99 minus Mythos) do not count as a loss.
 - **CoC7 9 Sanity card:** the INT roll, the bout (type and rounds, read from the system's table in Portuguese or English) and its end. If the table brings a bout that Tenebrisona does not know, it draws the type. A summarized bout starts and ends at once.
 - **Conditions of the sheet:** death and return, start and end of temporary and indefinite insanity, and end of the day, when the losses of the day go back to zero. All of this follows the Sanity setting.
@@ -38,7 +44,7 @@ The bridge only answers on `127.0.0.1`, and the browser decides who can get ther
 - **Pause (off at first):** pausing Foundry stops the clock of the session. The sound goes on.
 - **Combat:** when a combat starts and when the last one is deleted.
 - **Pushed roll:** when the card of a CoC7 roll gets its second roll, of a single person, combined or opposed. The result goes 2.5 s later; with Dice So Nice, when the dice of that card stop, within 8.5 s. In a combined roll without the "all" or "any" rule, with rolls that ended differently, the result is up to the Keeper.
-- **Party:** when connecting, the players' characters, to link each one to the investigator of the same name. It also sends Sanity, the losses of the day, the insanities, the Cthulhu Mythos skill, whether they are dead and the name of the player, for the **Import the VTT party** button of Prep mode. Nobody is created without that click.
+- **Party:** when connecting, the sheets of the cast, to link each one to the investigator of the same name. It also sends Sanity, the losses of the day, the insanities, the Cthulhu Mythos skill, whether they are dead and the name of the player, for the **Import the VTT party** button of Prep mode. Nobody is created without that click.
 
 Each one has a setting to turn it off, except the party.
 

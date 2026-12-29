@@ -37,8 +37,12 @@ export function readSanity(actor) {
   return Number.isFinite(points) ? points : null
 }
 
-/** The character of a player. A token without a link to its actor is a copy, and is not one by itself. */
-export const isInvestigator = (actor) => actor?.type === 'character' && !actor.isToken && actor.hasPlayerOwner === true
+/** A sheet that may be an investigator. A token without a link to its actor is a copy, and is not one by itself. */
+export const isCharacter = (actor) => actor?.type === 'character' && !actor.isToken
+
+/** The flag of the sheet where the Keeper says whether it takes part. Without it, who belongs to a player does. */
+export const INVESTIGATOR_FLAG = 'investigator'
+export const isInvestigator = (actor) => isCharacter(actor) && (actor.flags?.[MODULE_ID]?.[INVESTIGATOR_FLAG] ?? actor.hasPlayerOwner === true) === true
 
 /** The actor of the sidebar behind this one, which may be the copy of a token without a link. */
 export const baseActorOf = (actor) =>
@@ -192,6 +196,8 @@ export function createSanityTracker() {
       const events = []
       const isNewMythos = after.mythos !== null && after.mythos !== before.mythos
       if (isNewMythos) events.push({ type: 'sanity.mythos', ...targetOf(investigator), mythos: after.mythos })
+      // The sheet has just been filled: its first Sanity is no gain
+      if (before.sanity === null && after.sanity !== null) return [...events, { type: 'investigator.sync', ...targetOf(investigator), sanity: after.sanity }]
       if (before.sanity === null || after.sanity === null) return events
       const hasRisen = isNewMythos && after.mythos > (before.mythos ?? 0)
       const isUpdate = valueAt(changed, SANITY_PATH) !== undefined
@@ -371,7 +377,7 @@ export function createChaseTracker(findActor) {
   const isFirst = createMemory()
   let current = null
   const roleOf = ({ participants = [] }) => {
-    const ours = participants.filter(({ docUuid }) => findActor(docUuid)?.hasPlayerOwner === true)
+    const ours = participants.filter(({ docUuid }) => findActor(docUuid)?.hasPlayerOwner === true || investigatorOf(findActor(docUuid)) !== null)
     return ours.length > 0 && ours.every(({ chaser }) => chaser === true) ? 'pursue' : 'flee'
   }
   const end = () => {
@@ -572,21 +578,34 @@ export const completeState = (state) => (state.investigation ? state : {
 })
 
 /**
- * Each character of a player, for the Keeper to see who is ready: their place in the open investigation, the players
- * that may hear, and whether a token of theirs on this map is a copy without a link.
+ * Each character of the world, for the Keeper to say who is who: first the ones that take part. `choice` is what the
+ * button does with this one when nobody chooses: `link:` with the id of an investigator, `new`, or nothing.
  */
 export function pairsOf({ actors, users, tokens, state, isReady }) {
   const players = [...users].filter((user) => !user.isGM)
-  return [...actors].filter(isInvestigator).map((actor) => {
-    const person = state?.investigators.find(({ externalId }) => externalId === actor.uuid)
+  const people = state?.investigators ?? []
+  const pairs = [...actors].filter((actor) => isCharacter(actor) && nameOf(actor) !== '').map((actor) => {
+    const isIn = isInvestigator(actor)
+    const linked = people.find(({ externalId }) => externalId === actor.uuid)
+    const namesakes = people.filter(({ externalId, characterName }) => externalId === null && isSameName(characterName, actor.name))
+    const person = linked ?? (namesakes.length === 1 ? namesakes[0] : undefined)
+    const sanity = readSanity(actor)
+    // Tenebrisona makes nobody without a Sanity, nor a second one with the same name
+    const canBeNew = !linked && sanity !== null && !people.some(({ characterName }) => isSameName(characterName, actor.name))
     return {
       id: actor.uuid,
       name: nameOf(actor),
-      link: person ? 'linked' : state ? 'stranger' : 'unknown',
-      hasLooseToken: [...(tokens ?? [])].some(({ actorId, actorLink }) => actorId === actor.id && actorLink === false),
+      sanity,
+      isIn,
+      link: !state ? 'unknown' : !isIn ? 'out' : linked ? 'linked' : 'stranger',
+      choice: !isIn ? '' : person ? `link:${person.id}` : canBeNew ? 'new' : '',
+      canBeNew,
+      hasOwner: actor.hasPlayerOwner === true,
+      hasLooseToken: isIn && [...(tokens ?? [])].some(({ actorId, actorLink }) => actorId === actor.id && actorLink === false),
       players: players.filter((user) => user.active && actor.testUserPermission?.(user, 'OWNER')).map(({ id, name }) => ({ name, isReady: isReady(id) }))
     }
   })
+  return pairs.sort((a, b) => Number(b.isIn) - Number(a.isIn) || a.name.localeCompare(b.name))
 }
 
 /** The ones whose copy on a map has another Sanity: the sheet does not know what they lost, and must not undo it. */

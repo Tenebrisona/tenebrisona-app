@@ -6,7 +6,7 @@ import { addHudButton, createHud, markHudButton } from './hud.mjs'
 import { registerKeys } from './keybindings.mjs'
 import {
   MODULE_ID, createChaseTracker, createCombatTracker, createConditionTracker, createPushTracker, createReceipts, createSanCheckTracker, createSanityTracker,
-  completeState, investigatorOf, isInvestigator, isMythosSkill, isSameName, isSpeaker, divergentOf, pairsOf, parseCue, partyOf, resolveCue, rosterOf, resolveTarget, syncOf, unlinkedInvestigators, whisperOf
+  completeState, investigatorOf, INVESTIGATOR_FLAG, isInvestigator, isMythosSkill, isSameName, isSpeaker, divergentOf, pairsOf, parseCue, partyOf, resolveCue, rosterOf, resolveTarget, syncOf, targetOf, unlinkedInvestigators, whisperOf
 } from './logic.mjs'
 import { addDropPlugin, addMenu } from './prosemirror.mjs'
 import { registerTrigger } from './regions.mjs'
@@ -94,13 +94,14 @@ function performCue(cue) {
 }
 
 const receipts = createReceipts()
-const context = { text, perform, readState, isConnected, findActor, receipts }
+let configWindow = null
+const openCast = () => configWindow?.open()
+const context = { openCast, text, perform, readState, isConnected, findActor, receipts }
 /** Null also for an app that has no list yet. */
 const readLobby = () => (lobby?.isKnown ? lobby : null)
 const hud = createHud({ ...context, readLobby })
 const plate = createPlaylistPlate({ ...context, readSummary: summaryOf, open: hud.open })
 const sheets = createSheetParts(context)
-let configWindow = null
 
 function refreshAll() {
   hud.refresh()
@@ -288,20 +289,49 @@ function registerSettings() {
   })
 }
 
-/** Who is new comes in, the pairs get the day and the insanities, and the Sanity is the one of the sheet. */
-async function importParty() {
-  if (!(await perform(partyOf(game.actors, game.users)))) return
-  const linked = state?.investigators ?? []
+/**
+ * Who is new comes in, the pairs get the day and the insanities, and the Sanity is the one of the sheet. `choices` has
+ * what the Keeper changed, by the uuid of the actor, as `choice` of `pairsOf`. Resolves to whether all of it was sent.
+ */
+async function importParty(choices = new Map()) {
+  if (state === null) {
+    ui.notifications.warn(text('Config.needsSession'))
+    return false
+  }
+  const chosen = [...choices].map(([uuid, choice]) => ({ actor: [...game.actors].find((actor) => actor.uuid === uuid), choice })).filter(({ actor }) => actor)
+  for (const { actor, choice } of chosen) {
+    if (isInvestigator(actor) !== (choice !== '')) await actor.setFlag(MODULE_ID, INVESTIGATOR_FLAG, choice !== '')
+  }
+  const party = partyOf(game.actors, game.users)
+  if (party.members.length === 0) {
+    ui.notifications.warn(text('Config.nobodyChosen'))
+    return false
+  }
+  const people = state?.investigators ?? []
+  if (!(await perform(party))) return false
+  const linked = new Map()
+  for (const { actor, choice } of chosen) {
+    if (!choice.startsWith('link:')) continue
+    const id = Number(choice.slice('link:'.length))
+    linked.set(actor.uuid, people.find((person) => person.id === id))
+    if (!(await perform({ type: 'investigator.link', id, ...targetOf(actor) }))) return false
+  }
   const divergent = divergentOf(game.scenes ?? [], game.actors)
-  for (const actor of [...game.actors].filter((actor) => isInvestigator(actor) && !divergent.includes(actor))) {
+  const empty = []
+  for (const actor of [...game.actors].filter(isInvestigator)) {
     const event = syncOf(actor)
     // Who was paired by the name just now has no actor in the state that arrived before
-    const person = linked.find(({ externalId }) => externalId === actor.uuid) ?? linked.find(({ externalId, characterName }) => externalId === null && isSameName(characterName, actor.name))
-    if (person && event.sanity !== undefined && event.sanity !== person.sanity && !(await perform(event))) return
+    const person = linked.get(actor.uuid) ?? people.find(({ externalId }) => externalId === actor.uuid) ??
+      people.find(({ externalId, characterName }) => externalId === null && isSameName(characterName, actor.name))
+    if (event.sanity === undefined) empty.push(actor)
+    else if (person && !divergent.includes(actor) && event.sanity !== person.sanity && !(await perform(event))) return false
   }
-  if (!(await perform({ type: 'party.import_strangers' }))) return
-  ui.notifications.info(text('Config.imported'))
-  if (divergent.length > 0) ui.notifications.warn(text('Config.divergent', { names: divergent.map(({ name }) => name).join(', ') }))
+  if (!(await perform({ type: 'party.import_strangers' }))) return false
+  const namesOf = (actors) => ({ names: actors.map(({ name }) => name).join(', ') })
+  ui.notifications.info(text('Config.imported', { count: party.members.length }))
+  if (divergent.length > 0) ui.notifications.warn(text('Config.divergent', namesOf(divergent)))
+  if (empty.length > 0) ui.notifications.warn(text('Config.emptySheet', namesOf(empty)))
+  return true
 }
 
 const send = (event) => connection ? connection.send(event) : Promise.reject(new Error('Tenebrisona: not_connected'))
@@ -335,7 +365,8 @@ const api = {
   /** Only the player hears it. Without a bout or a sound, it is the bout of now. */
   whisper: (target, { bout, assetId } = {}) => send(whisperOf(resolveTarget(target), { bout, assetId })),
   openInvestigation: (id) => send({ type: 'investigation.open', id }),
-  importParty,
+  /** `choices` says who is who, by the uuid of the actor: `link:` with the id of an investigator, `new`, or '' for nobody. */
+  importParty: (choices = {}) => importParty(new Map(Object.entries(choices))),
   /** What a cue of a journal says, such as "effect:Grito". The macros of the hotbar use it. */
   cue: (words) => {
     const event = parseCue(words)
@@ -438,8 +469,9 @@ function listen() {
       if (state !== null) ui.notifications.warn(text('Status.looseToken', { name: actor.name }))
     }
     if (actor.isToken) return
-    if (changed.name !== undefined || changed.ownership !== undefined) void report(rosterOf(partyOf(game.actors, game.users), state))
-    if (changed.ownership !== undefined) relay?.refresh()
+    if (changed.name !== undefined || changed.ownership !== undefined || changed.flags?.[MODULE_ID] !== undefined) void report(rosterOf(partyOf(game.actors, game.users), state))
+    if (changed.ownership !== undefined || changed.flags?.[MODULE_ID] !== undefined) relay?.refresh()
+    configWindow?.refresh()
   })
   // The Cthulhu Mythos is an item of the sheet, and its actor does not get an update
   const observeItem = (item, changed) => {
@@ -515,6 +547,7 @@ Hooks.once('init', () => {
     },
     readDiagnosis: () => ({ status, appVersion: lobby?.appVersion, moduleVersion: game.modules.get(MODULE_ID)?.version }),
     readLobby,
+    readPeople: () => state?.investigators ?? null,
     readPairs: () => pairsOf({
       actors: game.actors, users: game.users, tokens: globalThis.canvas?.scene?.tokens, state, isReady: (id) => relay?.isReady(id) === true
     }),

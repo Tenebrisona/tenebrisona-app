@@ -158,9 +158,45 @@ test('the settings diagnose the bridge and show who is who', async () => {
   await waitFor(async () => /Conectado.*módulo 2\.0\.0.*A Casa Corbitt/.test(await read()), 'the diagnosis')
   assert.match(await read(), /Harvey Waltersligado à investigação.*Irene Castrofora da investigação/)
   assert.equal(await keeper.evaluate(() => document.getElementById('tenebrisona-config-token').type), 'password')
+  await keeper.evaluate(() => document.querySelector('#tenebrisona-config .tenebrisona-cast').scrollIntoView())
   await shoot('foundry-config')
   await click('Importar / Sincronizar elenco com o Tenebrisona', '#tenebrisona-config')
   await waitFor(async () => /Irene Castroligado à investigação/.test(await read()), 'who was a stranger')
+
+  // A sheet of nobody, not filled yet and with another name: the Keeper says who it is, and then fills it
+  await keeper.evaluate(() => {
+    const [model] = game.actors
+    const sheet = { ...model, id: 'lor', uuid: 'Actor.lor', name: 'Lorean Aen', hasPlayerOwner: false, flags: {}, system: { attribs: { san: { value: null } } }, testUserPermission: (user) => user.isGM }
+    game.actors.push(sheet)
+    fire('createActor', sheet)
+  })
+  await app.evaluate(async () => {
+    const mind = { sanity: 76, mythos: 0, dayStart: 76, dayLoss: 0, phase: { name: 'sane' } }
+    const created = await window.api.createInvestigator({ investigation_id: 1, character_name: 'Lorean Aem', player_name: 'Lara', status: 'alive', mind })
+    ;(await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().addInvestigator(created)
+  })
+  const lorean = () => app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators.find((one) => one.character_name === 'Lorean Aem'))
+  await waitFor(() => keeper.evaluate(() => {
+    const select = document.querySelector('#tenebrisona-config select[aria-label="Quem é Lorean Aen no Tenebrisona"]')
+    const option = [...(select?.options ?? [])].find(({ textContent }) => textContent === 'É Lorean Aem')
+    if (!option) return false
+    select.value = option.value
+    select.dispatchEvent(new Event('change'))
+    return true
+  }), 'the choice')
+  await shoot('foundry-config-choice')
+  await click('Importar / Sincronizar elenco com o Tenebrisona', '#tenebrisona-config')
+  await waitFor(async () => (await lorean()).external_id === 'Actor.lor', 'the link by hand')
+  assert.equal((await lorean()).sanity, 76)
+  await waitFor(async () => /Lorean Aenligado à investigação/.test(await read()), 'the sheet to show its link')
+  await keeper.evaluate(() => {
+    const sheet = game.actors.find(({ id }) => id === 'lor')
+    for (const value of [70, 67]) {
+      sheet.system.attribs.san.value = value
+      fire('updateActor', sheet, { system: { attribs: { san: { value } } } })
+    }
+  })
+  await waitFor(async () => { const { sanity, mind } = await lorean(); return sanity === 67 && mind.dayLoss === 3 }, 'the first Sanity and then the loss')
   await click('Testar / Reconectar agora', '#tenebrisona-config')
   await waitFor(async () => /Conectado/.test(await read()) && keeper.evaluate(() => game.tenebrisona.state !== null), 'the connection to come back')
   await keeper.evaluate(() => document.getElementById('tenebrisona-config').remove())
