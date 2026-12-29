@@ -15,6 +15,7 @@ describe('parseVttEvent', () => {
     { type: 'session.pause', paused: true },
     { type: 'party.sync', members: [{ ...who, sanity: 0, mythos: 99, playerName: 'Ana' }] },
     { type: 'investigator.upsert', ...who },
+    { type: 'investigator.link', id: 3, ...who },
     { type: 'sanity.loss', externalId: 'a1', points: 5 },
     { type: 'sanity.gain', characterName: 'Harvey', points: 1 },
     { type: 'sanity.int_check', ...who, passed: false },

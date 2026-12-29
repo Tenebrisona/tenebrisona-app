@@ -108,6 +108,10 @@ export function createVttLink({
         return
       case 'party.import_strangers':
         return importStrangers()
+      case 'investigator.link':
+        // Who had this character before loses it: one character is one investigator
+        useInvestigatorsStore.getState().linkExternal(event.id, event.externalId)
+        return
       case 'investigator.upsert':
         resolve(event)
         return

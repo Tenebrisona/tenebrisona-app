@@ -70,6 +70,8 @@ export type VttIncomingEvent =
   /** Creates who the last `party.sync` had and the investigation does not, except namesakes and who has no Sanity. */
   | { type: 'party.import_strangers' }
   | ({ type: 'investigator.upsert' } & Required<VttTarget>)
+  /** The Keeper chose who this character is, whatever the names are. `id` is the one of the investigator. */
+  | ({ type: 'investigator.link'; id: number } & Required<VttTarget>)
   /** The Keeper asked for the values of the sheet, the Sanity too. */
   | ({ type: 'investigator.sync' } & Omit<VttPartyMember, 'isDead' | 'playerName' | keyof VttTarget> & VttTarget)
   | ({ type: 'sanity.loss'; points: number } & VttTarget)

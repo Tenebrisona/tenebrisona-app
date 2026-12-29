@@ -90,6 +90,13 @@ it('keeps who is not in the investigation for the Keeper to import, with the San
   expect(strangers()).toEqual([])
 })
 
+it('links who the Keeper chose, whatever the names are, and one character is one investigator', () => {
+  send({ type: 'investigator.link', id: 1, externalId: 'a2', characterName: 'Another name' })
+  expect(group().investigators.map((i) => i.external_id)).toEqual(['a2', null])
+  send({ type: 'investigator.link', id: 99, externalId: 'a2', characterName: 'Nobody' })
+  expect(group().investigators.map((i) => i.external_id)).toEqual(['a2', null])
+})
+
 it('pairs again who was made again in the tabletop, but never takes the actor of somebody else', () => {
   group().setInvestigators([person(1, 'Ana', 'old'), person(2, 'Rui', 'a2')])
   send({ type: 'party.sync', members: [{ externalId: 'new', characterName: 'Ana' }, { externalId: 'copy', characterName: 'Rui' }, { externalId: 'a2', characterName: 'Rui' }] })

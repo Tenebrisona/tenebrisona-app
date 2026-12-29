@@ -9,7 +9,7 @@ import { asBoolean, asId, asInteger, asList, asNumber, asOneOf, asRecord, asText
 const MAX_PARTY = 50
 const MAX_POINTS = 99
 const EVENT_TYPES = [
-  'investigation.open', 'party.sync', 'party.import_strangers', 'investigator.upsert', 'investigator.sync', 'sanity.loss', 'sanity.gain', 'sanity.int_check', 'sanity.bout', 'sanity.bout_end',
+  'investigation.open', 'party.sync', 'party.import_strangers', 'investigator.upsert', 'investigator.link', 'investigator.sync', 'sanity.loss', 'sanity.gain', 'sanity.int_check', 'sanity.bout', 'sanity.bout_end',
   'sanity.mythos', 'sanity.temporary_start', 'sanity.indefinite_start', 'sanity.temporary_end', 'sanity.indefinite_end', 'sanity.day_end', 'investigator.status',
   'roll.push_start', 'roll.push_end', 'mythos.level', 'mythos.vacuum', 'combat.start', 'combat.end',
   'chase.start', 'chase.distance', 'chase.obstacle', 'chase.end', 'scene.play', 'scene.stop', 'scene.sting',
@@ -86,6 +86,8 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
       return { type, ...asTarget(data), ...asSheet(data) }
     case 'party.sync':
       return { type, members: asList(data.members, 'members', MAX_PARTY).map(asPartyMember) }
+    case 'investigator.link':
+      return { type, id: asId(data.id), ...asMember(data) }
     case 'investigator.upsert':
       return { type, ...asMember(data) }
     case 'sanity.loss':
