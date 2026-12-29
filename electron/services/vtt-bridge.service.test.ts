@@ -268,6 +268,19 @@ describe('WebSocket', () => {
     ])
     expect(events).toEqual([EVENT, EVENT])
     bridge.publish(null)
+    // The number of the request is apart from the one of what the event is about
+    bridge.publishLobby({ activeInvestigation: null, investigations: [{ id: 4, title: 'O Horror', type: 'campaign' }] })
+    socket.send(JSON.stringify({ type: 'investigation.open', id: 4, requestId: 90 }))
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'ack', id: 90 }))
+    expect(events.at(-1)).toEqual({ type: 'investigation.open', id: 4 })
+    // The bridge has messages of its own that begin with the same word
+    const whisper = { type: 'whisper.cue', externalId: 'Actor.a', kind: 'bout' }
+    bridge.publish(SNAPSHOT)
+    socket.send(JSON.stringify({ ...whisper, requestId: 91 }))
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'ack', id: 91 }))
+    expect(events.at(-1)).toEqual(whisper)
+    bridge.publish(null)
+
     socket.send(JSON.stringify({ ...EVENT, id: 'c' }))
     await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'error', error: 'no_session', id: 'c' }))
   })

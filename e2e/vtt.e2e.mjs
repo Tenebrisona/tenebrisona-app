@@ -30,10 +30,11 @@ async function connect(token) {
     /** The answer to one event. */
     send: async (event) => {
       const mine = ++id
-      socket.send(JSON.stringify({ ...event, id: mine }))
+      socket.send(JSON.stringify({ ...event, requestId: mine }))
       return waitFor(async () => messages.find((message) => message.id === mine), `the answer to ${event.type}`)
     },
-    state: () => messages.findLast(({ type }) => type === 'state')?.state
+    state: () => messages.findLast(({ type }) => type === 'state')?.state,
+    lobby: () => messages.findLast(({ type }) => type === 'lobby')?.lobby
   }
 }
 const readToken = () => {
@@ -61,6 +62,7 @@ const ctrlZ = async () => {
   await app.send('Input.dispatchKeyEvent', { ...event, type: 'keyUp' })
 }
 
+let isDefaultTaken
 before(async () => {
   dir = createDataDir()
   choices = join(dir, 'choices.json')
@@ -70,6 +72,7 @@ before(async () => {
       server.close(() => resolve(port))
     })
   })
+  isDefaultTaken = await fetch('http://127.0.0.1:6768/api/v1/status').then(() => true, () => false)
   vite = await startVite()
   app = await launchApp(join(dir, 'data'), { openFrom: choices })
   await app.evaluate(async () => {
@@ -89,7 +92,8 @@ after(async () => {
 })
 
 test('it is closed until the Keeper turns it on, and the page never sees the token', async () => {
-  await assert.rejects(fetch('http://127.0.0.1:6768/api/v1/status'))
+  // The Tenebrisona of who runs the tests may be open, with its own bridge
+  if (!isDefaultTaken) await assert.rejects(fetch('http://127.0.0.1:6768/api/v1/status'))
   await app.click('Configurações')
   await app.click('Mesa Conectada', '.settings-tabs')
   await app.waitForText('Integração VTT')
@@ -116,6 +120,22 @@ test('a wrong token is sent away, and the right one shows in the settings', asyn
   assert.equal((await table.send({ type: 'mythos.level', level: 2 })).error, 'no_session')
   table.socket.close()
   await app.waitForText('Aguardando VTT')
+})
+
+test('the tabletop opens an investigation that the app has', async () => {
+  const table = await connect(readToken())
+  await waitFor(async () => table.lobby()?.investigations.length > 0, 'the investigations')
+  const { id, title } = table.lobby().investigations.find(({ title }) => title === 'A Casa Corbitt')
+  assert.equal(table.lobby().activeInvestigation, null)
+  assert.equal((await table.send({ type: 'investigation.open', id: 9999 })).error, 'unknown_investigation')
+  assert.equal((await table.send({ type: 'investigation.open', id })).type, 'ack')
+  await waitFor(async () => table.lobby().activeInvestigation?.title === title, 'the app to open it')
+  await waitFor(async () => table.state()?.investigation.id === id, 'its session')
+  table.socket.close()
+  // The tests below open the app again by hand
+  await app.reload()
+  await app.click('Configurações')
+  await app.click('Mesa Conectada', '.settings-tabs')
 })
 
 test('the module for Foundry is written to the chosen folder, without the token', async () => {

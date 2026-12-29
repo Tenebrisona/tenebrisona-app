@@ -277,10 +277,12 @@ export function createVttBridge({
       const message = typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : null
       if (client.name === null) return authenticate(message)
 
-      const id = typeof message?.id === 'number' || (typeof message?.id === 'string' && message.id.length <= 64) ? message.id : undefined
+      // `id` alone is of the modules before 2.0: an event may have an `id` of its own, of what it is about
+      const given = message?.requestId ?? message?.id
+      const id = typeof given === 'number' || (typeof given === 'string' && given.length <= 64) ? given : undefined
       const failure = !takeMessage() ? { error: 'rate_limited' as const }
         : message === null ? { error: 'invalid_json' as const }
-          : typeof message.type === 'string' && message.type.startsWith('whisper.') ? takeWhisper(client, message)
+          : typeof message.type === 'string' && message.type.startsWith('whisper.') && message.type !== 'whisper.cue' ? takeWhisper(client, message)
             : takeEvent(message)
       if (failure) connection?.send(JSON.stringify({ type: 'error', ...failure, id }))
       else if (id !== undefined) connection?.send(JSON.stringify({ type: 'ack', id }))
