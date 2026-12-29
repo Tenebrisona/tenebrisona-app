@@ -16,6 +16,7 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 | `L` | Modo Diálogo |
 | `1` a `9` | Os nove primeiros efeitos à vista |
 | `F1` a `F9` | As nove primeiras cenas |
+| `O` | GO: segue com a cena que aguarda uma deixa |
 | `N` | Próxima faixa da playlist |
 | `P` | Inicia a perseguição |
 | `A` `D` | A distância diminui, ou aumenta |

@@ -45,7 +45,7 @@ Uma cena põe um lugar inteiro em um botão, de `F1` a `F9`.
 | | Cena Contínua | Cena Sequencial |
 |---|---|---|
 | **Para** | Um lugar: a mansão na chuva | Um momento: silêncio, rangido, passos, batida |
-| **Tem** | Trilha, camadas de ambiente e stings sorteados de vez em quando | Passos no tempo |
+| **Tem** | Trilha, camadas de ambiente e stings sorteados de vez em quando | Passos no tempo, que podem esperar o seu GO |
 | **Acaba** | Quando você encerra ou vai para outra | Sozinha, depois do último passo |
 
 ### A sua primeira cena contínua
@@ -55,6 +55,10 @@ Uma cena põe um lugar inteiro em um botão, de `F1` a `F9`.
 3. Em **Camadas de ambiente**, ponha chuva e vento. O volume daqui vale só nesta cena.
 4. Em **Stings**, ponha três ou quatro efeitos curtos, como um rangido e um sino distante. O app sorteia um de vez em quando, sem repetir o anterior.
 5. Salve, aperte **Testar** e escute por um minuto.
+
+### Uma cena que espera por você
+
+Numa Cena Sequencial, o passo **Aguardar deixa (GO)** para tudo até você mandar seguir. Ponha um antes da batida na porta, e ela não atropela a fala de ninguém. O passo **Trocar a cena contínua** leva o fundo para outro lugar no mesmo gesto.
 
 ### Música que cresce com o perigo
 

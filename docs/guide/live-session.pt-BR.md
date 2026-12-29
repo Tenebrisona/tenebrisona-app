@@ -63,6 +63,12 @@ O app também conta as perdas do dia. Um quinto da Sanidade atual em um dia traz
 
 O **Vácuo** corta tudo até um zumbido quase inaudível. A sua voz ao vivo continua passando, então sussurre alguma coisa. Use uma vez por noite: na segunda é truque, e na terceira é relato de bug.
 
+## Mexer na cena que toca
+
+O botão **Atmosfera**, ao lado do que está em cena, abre as camadas da Cena Contínua. Suba a chuva, ligue o incêndio que estava guardado, pause os stings durante um monólogo ou golpeie um pelo nome. A **Macro-Intensidade** move tudo de uma vez: 50% é a cena como você preparou; abaixo, ela se acalma, e acima fica mais forte, com stings mais frequentes. Quando a cena acaba, tudo volta ao preparado.
+
+Se uma Cena Sequencial tem uma deixa, o botão **GO** acende quando ela para. Clique nele ou aperte `O` para seguir. `Esc` cancela.
+
 ## Forçar a Rolagem
 
 1. O jogador decide forçar. Segure `R`, ou o botão.

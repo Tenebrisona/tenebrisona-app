@@ -47,6 +47,13 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - O botão de parar um som corta em 30 ms, a não ser que o som tenha o seu próprio fade de saída. O passo "Parar loop" de uma cena continua com 0,8 s.
 - O filtro da troca fica sempre no caminho do loop, aberto: ligá-lo na hora dava um estalo raro.
 - Uma playlist volta na faixa em que estava, do começo dela. Os stems de uma cena também: voltam juntos, do começo, no nível de agora.
+- O que o Guardião muda na Atmosfera vale até a cena acabar e nunca é salvo. Iniciar a cena de novo, salvá-la no Preparo ou ir para outra volta ao preparado, também a pausa dos stings.
+- A Macro-Intensidade em 50% é a cena como foi preparada. Em 0%, as camadas e os stings ficam com um quarto do volume, e a espera entre stings é 2,5 vezes maior; em 100%, 1,6 vez o volume, sem passar de 100%, e a espera cai para 0,4. A faixa ou a playlist da cena não muda: para ela, há o Submix.
+- Um stem desligado na Atmosfera segue em silêncio, para voltar no passo dos outros. Um ambiente desligado para, e volta do começo.
+- Pausar os stings só para os sorteados: o que o Guardião pede pelo nome toca. No Vácuo, nenhum toca.
+- O GO só vale enquanto a cena aguarda uma deixa; apertado antes, não pula nada. A espera do passo seguinte conta a partir dele.
+- O passo que troca a Cena Contínua não reinicia a que já toca. Cancelar a sequência deixa a cena nova tocando. Excluir uma cena tira os passos que iam para ela.
+- A tecla do GO é `O`: `G` é da perseguição, e a barra de espaço apertaria o botão com o foco.
 
 ## Perseguição
 

@@ -16,6 +16,7 @@ Print it, fold it, hide it behind the Keeper screen.
 | `L` | Dialogue Mode |
 | `1` to `9` | The first nine effects in sight |
 | `F1` to `F9` | The first nine scenes |
+| `O` | GO: carries on with the scene that waits for a cue |
 | `N` | Next track of the playlist |
 | `P` | Start the chase |
 | `A` `D` | The distance shrinks, or grows |
