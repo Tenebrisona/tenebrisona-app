@@ -15,7 +15,7 @@ export interface NativeRecording {
  * the README of that folder.
  */
 export const NATIVE_RECORDINGS: Readonly<Partial<Record<NativeSoundId, NativeRecording>>> = {
-  'mythos.level1_bed': { volume: 1, sources: ['px-66708'] },
+  'mythos.level1_bed': { volume: 1, sources: ['fs-868503', 'fs-170672', 'fs-751315', 'fs-716907', 'fs-372830', 'fs-372829', 'usc-r22-45'] },
   'mythos.level2_drone': { volume: 1, sources: ['fs-871189'] },
   'mythos.level3_ambience': { volume: 1, sources: ['fs-553177', 'fs-807221', 'fs-378249'] },
   'mythos.level3_heartbeat': { volume: 1, sources: ['fs-667164', 'usc-heartbeat', 'fs-22416'] },
@@ -38,7 +38,7 @@ export const NATIVE_RECORDINGS: Readonly<Partial<Record<NativeSoundId, NativeRec
   'psych.loss_major': { volume: 1.1, sources: ['fs-460042', 'usc-ram', 'fs-441593', 'fs-456698', 'usc-r21-46'] },
   'psych.loss_tension': { volume: 0.72, sources: ['fs-667164', 'usc-heartbeat', 'fs-867608', 'fs-554906'] },
   'push.tension_loop': { volume: 1, sources: ['fs-874974', 'fs-667164', 'usc-heartbeat', 'fs-867608', 'fs-554906'] },
-  'push.success_chord': { volume: 1, sources: ['px-186382'] },
+  'push.success_chord': { volume: 1, sources: ['fs-372826', 'fs-372824', 'fs-372829', 'fs-372831', 'fs-372823', 'fs-373559', 'fs-373563', 'fs-373568', 'fs-710369'] },
   'push.fail_impact': { volume: 1, sources: ['fs-209480', 'usc-ram', 'fs-441593', 'fs-329324'] },
   'chase.pulse_loop': { volume: 1, sources: ['fs-521586', 'fs-345635', 'fs-867608', 'fs-662228'] },
   'chase.pursuer_loop': { volume: 1, sources: ['usc-r10-09', 'fs-221650', 'usc-r18-33', 'usc-werewolf', 'usc-panther'] },
