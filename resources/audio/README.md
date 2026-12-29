@@ -24,7 +24,7 @@ The original measures -13.2 LUFS with a peak of +0.8 dBTP. The result is close t
 
 # Sounds of the app
 
-The `native/` folder keeps the recordings of the base sounds, one per slot, with its name: `native/mythos.level2_drone.ogg`. In `native/stingers/` are the 36 stings of the app, three for each bout and for each Sanity shock: `native/stingers/phobia_01.ogg`. Without a file, the app plays the synthesizer of that slot.
+The `native/` folder keeps the recordings of the base sounds, one per slot, with its name: `native/mythos.level2_drone.ogg`. In `native/stingers/` are the 38 stings of the app, three for each bout and for each Sanity shock, and five for the faint: `native/stingers/phobia_01.ogg`. Without a file, the app plays the synthesizer of that slot.
 
 - `src/shared/native-recordings.ts`: the volume and the sources of each slot.
 - `src/shared/app-stingers.ts`: the stings, with the volume of each list.
@@ -32,7 +32,7 @@ The `native/` folder keeps the recordings of the base sounds, one per slot, with
 
 The files stay outside Git: the licenses of Pixabay and Mixkit allow using the sounds inside the app, but not distributing them on their own. `npm run dist:win` includes them in the installer. `TENEBRISONA_NATIVE_SOUNDS` changes the folder when running from source; a path that does not exist turns the recordings off.
 
-The six sounds of the chase (`chase.*`) are CC0 only. The recording is the same in the four kinds of terrain, which only the synthesizer tells apart.
+The five recorded sounds of the chase (`chase.*`) are CC0 only. The recording is the same in the four kinds of terrain, which only the synthesizer tells apart.
 
 The others come from audio pack v4: `design_layers_v4.py` builds the layers, `master_pack.py` masters them and `contextual_validator.py --strict` checks them. To replace one:
 
