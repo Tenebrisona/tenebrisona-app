@@ -10,7 +10,8 @@ import { after, before, test } from 'node:test'
 import { writeVbrMp3 } from './audio-files.mjs'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
-const ICON = join(import.meta.dirname, '..', 'icon.png')
+/** Smaller than what the app takes from a search, which icon.png is not. */
+const ICON = join(import.meta.dirname, '..', 'docs', 'assets', 'logo.png')
 let dir, vite, app
 const path = (...parts) => join(dir, ...parts)
 const run = (fn, ...args) => app.evaluate(fn, ...args)
