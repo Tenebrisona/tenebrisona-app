@@ -4,6 +4,19 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.5.0] - 2026-12-29
+
+### Foundry VTT
+O módulo passou para a versão 2.0.0. Exporte-o de novo e reinicie o Foundry.
+- O console do Guardião foi refeito, em três abas: Palco, Tensão & Fuga, Elenco & Loucura. Toca Cenas, efeitos, playlists e loops, muda a Sanidade, abre surtos e sussurra para um jogador só.
+- O Foundry abre uma investigação do Tenebrisona sem você trocar de janela.
+- Uma janela nova configura a ponte, explica por que ela não conecta e mostra quem está ligado a quem e quem já pode ouvir sussurros.
+- Regiões do mapa disparam sons quando um token entra, sai ou começa o turno. O sussurro vai só para o jogador do token.
+- Atalhos de teclado, arrastar sons para a barra de macros e um menu Tenebrisona no editor dos diários.
+- As fichas do CoC7 mostram se o jogador está ouvindo, e a carta de Sanidade confirma o envio e reenvia o surto com outro som.
+- Um token sem vínculo com a ficha não perde mais a Sanidade no caminho, e as perdas do dia e as insanidades da ficha chegam ao Tenebrisona.
+- Um jogador que perde a conexão por um instante volta a ouvir sussurros sem recarregar a página.
+
 ## [0.4.1] - 2026-12-29
 
 ### Ao Vivo

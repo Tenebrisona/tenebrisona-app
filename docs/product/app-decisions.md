@@ -76,6 +76,9 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - The VTT never creates an investigator by itself: without the click on "Import the VTT party", it only links actors to the ones that already exist.
 - A phone in the seat takes priority over the Foundry browser, and the two never play together.
 - The Foundry pause only stops the clock of the session, like the button in Live. The party never brings anyone back to life: only the condition on the sheet does, when it changes.
+- When the sheet and the app disagree, it is the Keeper who corrects the Sanity, with **Import / Sync the cast** or the seal of the sheet. When connecting, only the losses of the day and the insanities are aligned.
+- A whisper that Foundry asks for only plays if the player is listening; it never goes to the table.
+- The keys of the module are the ones of the shortcuts outside the app, so that each one does the same whoever answers it.
 - Combat in the VTT only changes the Meter if the Keeper turns the option on, and it respects the Vacuum.
 - Leaving the investigation closes the headphones room, and the old links stop working.
 - The stream volume does not depend on the main volume. Previews, menu music and interface sounds go to the call, as they go to the table.

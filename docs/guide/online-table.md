@@ -53,11 +53,11 @@ With the `CoC7` system, a Sanity loss on the sheet changes the music by itself. 
 
 1. In **Settings > Connected Table > VTT integration**, turn on **Turn on the local bridge (127.0.0.1)** and press **Copy token**.
 2. Press **Export Foundry VTT module** and choose Foundry's `Data/modules` folder. Restart Foundry.
-3. In the world, activate the **Tenebrisona** module, paste the token in its settings and check **Connect to Tenebrisona**.
-4. In Prep, use **Import the VTT party** to create or link the investigators.
+3. In the world, activate the **Tenebrisona** module, open **Set up bridge and cast** in its settings, paste the token and check **Connect to Tenebrisona**.
+4. In the same window, open the investigation and press **Import / Sync the cast with Tenebrisona**. The **Import the VTT party** button, in Prep, also creates and links the investigators.
 
 Open Foundry on the same computer as the app, in the Foundry app or at `http://localhost:30000`. The app never writes on your sheets.
 
-Buttons in Journals, macros and limits are in the [module guide](../../integrations/foundry-tenebrisona/README.md).
+The console, the keys, the Regions, the buttons in Journals and the limits are in the [module guide](../../integrations/foundry-tenebrisona/README.md).
 
 Next: [Shortcuts and help](shortcuts-and-help.md)
