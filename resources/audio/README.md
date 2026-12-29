@@ -32,7 +32,9 @@ The `native/` folder keeps the recordings of the base sounds, one per slot, with
 
 The files stay outside Git: the licenses of Pixabay and Mixkit allow using the sounds inside the app, but not distributing them on their own. `npm run dist:win` includes them in the installer. `TENEBRISONA_NATIVE_SOUNDS` changes the folder when running from source; a path that does not exist turns the recordings off.
 
-They come from audio pack v4: `design_layers_v4.py` builds the layers, `master_pack.py` masters them and `contextual_validator.py --strict` checks them. To replace one:
+The six sounds of the chase (`chase.*`) are CC0 only. The recording is the same in the four kinds of terrain, which only the synthesizer tells apart.
+
+The others come from audio pack v4: `design_layers_v4.py` builds the layers, `master_pack.py` masters them and `contextual_validator.py --strict` checks them. To replace one:
 
 - Ogg Vorbis at 48 kHz. The final volume is limited per slot in `src/audio/native-sound-slots.ts`.
 - A loop starts with a copy of its last 10 ms, which the app uses to join the end to the start.

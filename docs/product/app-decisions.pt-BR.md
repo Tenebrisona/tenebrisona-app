@@ -108,8 +108,7 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 
 ## Sons do app
 
-- Os seis sons da perseguição ainda não têm gravação: são sintetizados.
-- Os 25 sons do app são gravações, em `resources/audio/native/`, fora do Git ([README de lá](../../resources/audio/README.pt-BR.md)). Sem os arquivos, cada um volta ao sintetizador.
+- Os 31 sons do app são gravações, em `resources/audio/native/`, fora do Git ([README de lá](../../resources/audio/README.pt-BR.md)). Sem os arquivos, cada um volta ao sintetizador.
 - Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
 - O pacote v4 passou nos três filtros do validador. 8 sons mudaram depois de ouvidos (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.

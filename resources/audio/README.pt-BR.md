@@ -32,7 +32,9 @@ A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome 
 
 Os arquivos ficam fora do Git: as licenças do Pixabay e do Mixkit permitem usar os sons dentro do app, mas não distribuí-los soltos. `npm run dist:win` os inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
 
-Eles saem do pacote de áudio v4: `design_layers_v4.py` monta as camadas, `master_pack.py` masteriza e `contextual_validator.py --strict` confere. Para trocar um:
+Os seis sons da perseguição (`chase.*`) usam só fontes CC0. A gravação é a mesma nos quatro terrenos, que só o sintetizador diferencia.
+
+Os outros saem do pacote de áudio v4: `design_layers_v4.py` monta as camadas, `master_pack.py` masteriza e `contextual_validator.py --strict` confere. Para trocar um:
 
 - Ogg Vorbis a 48 kHz. O volume final é limitado por slot em `src/audio/native-sound-slots.ts`.
 - Um loop começa com uma cópia dos seus últimos 10 ms, que o app usa para emendar o fim no começo.

@@ -108,8 +108,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 
 ## Sounds of the app
 
-- The six sounds of the chase have no recording yet: they are synthesized.
-- The 25 sounds of the app are recordings, in `resources/audio/native/`, outside Git (see [its README](../../resources/audio/README.md)). Without the files, each one goes back to the synthesizer.
+- The 31 sounds of the app are recordings, in `resources/audio/native/`, outside Git (see [its README](../../resources/audio/README.md)). Without the files, each one goes back to the synthesizer.
 - Each bout and each Sanity shock has 3 stings of the app. They take turns with the sound of the slot until the Keeper adds their own. The volume of the slot applies to all of them; turning the slot off turns off the stings of the app.
 - Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
 - Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.

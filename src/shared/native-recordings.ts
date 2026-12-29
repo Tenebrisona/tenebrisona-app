@@ -39,5 +39,11 @@ export const NATIVE_RECORDINGS: Readonly<Partial<Record<NativeSoundId, NativeRec
   'psych.loss_tension': { volume: 0.72, sources: ['mixkit'] },
   'push.tension_loop': { volume: 1, sources: ['px-323052'] },
   'push.success_chord': { volume: 1, sources: ['px-186382'] },
-  'push.fail_impact': { volume: 1, sources: ['mixkit', 'px-644161'] }
+  'push.fail_impact': { volume: 1, sources: ['mixkit', 'px-644161'] },
+  'chase.pulse_loop': { volume: 1, sources: ['fs-521586', 'fs-345635', 'fs-867608', 'fs-662228'] },
+  'chase.pursuer_loop': { volume: 1, sources: ['usc-r10-09', 'fs-221650', 'usc-r18-33', 'usc-werewolf', 'usc-panther'] },
+  'chase.obstacle_crash': { volume: 1, sources: ['fs-115919', 'fs-673424', 'usc-ram', 'usc-g26-05', 'usc-wood-fall'] },
+  'chase.maneuver_surge': { volume: 1, sources: ['usc-ram', 'usc-r26-27', 'usc-r26-10', 'fs-501015', 'fs-345635', 'usc-r27-05'] },
+  'chase.escape_relief': { volume: 1, sources: ['usc-r15-33', 'fs-799579', 'fs-170672', 'usc-r05-02'] },
+  'chase.caught_impact': { volume: 1, sources: ['fs-441593', 'fs-209480', 'usc-ram', 'fs-278135', 'fs-840330', 'fs-805599', 'fs-460042', 'usc-r05-02'] }
 }
