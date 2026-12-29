@@ -4,22 +4,39 @@
       "connected": "Tenebrisona conectado.",
       "disconnected": "Tenebrisona fora do ar. Abra o app e ligue a ponte do VTT; a conexão volta sozinha.",
       "insecure": "Tenebrisona fora do alcance: o navegador só deixa uma página http chegar a ele em http://localhost:30000. Abra o Foundry por esse endereço, por https ou no app do Foundry.",
-      "unauthorized": "O Tenebrisona recusou o token. Copie o token atual nas configurações do app e cole-o nas do módulo."
+      "blocked": "Este navegador não deixa a página falar com o Tenebrisona. Use o Chrome, o Edge, o Firefox ou o app do Foundry.",
+      "unauthorized": "O Tenebrisona recusou o token. Copie o token atual nas configurações do app e cole-o nas do módulo.",
+      "looseToken": "O token de {name} não tem mais ficha, e o Tenebrisona não sabe de quem é o que ele perde.",
+      "short_live": "no ar",
+      "short_waiting": "sem sessão",
+      "short_off": "desligado"
     },
     "Scene": {
       "keep": "Manter atual",
-      "sceneName": { "name": "Tenebrisona: Cena ao ativar mapa", "hint": "O nome de uma Cena da investigação aberta no Tenebrisona." },
-      "mythosLevel": { "name": "Nível do Mythos ao ativar", "hint": "A tensão da mesa quando este mapa é ativado." },
-      "stopsPlaylist": { "name": "Parar a playlist do Foundry ao ativar", "hint": "Para que a trilha deste mapa não toque junto com o Tenebrisona." }
+      "sceneName": {
+        "name": "Tenebrisona: Cena ao ativar mapa",
+        "hint": "O nome de uma Cena da investigação aberta no Tenebrisona."
+      },
+      "mythosLevel": {
+        "name": "Nível do Mythos ao ativar",
+        "hint": "A tensão da mesa quando este mapa é ativado."
+      },
+      "stopsPlaylist": {
+        "name": "Parar a playlist do Foundry ao ativar",
+        "hint": "Para que a trilha deste mapa não toque junto com o Tenebrisona."
+      },
+      "none": "Nenhuma",
+      "byHand": "Digitar outro nome…",
+      "byHandHint": "Nome da Cena"
     },
     "Cue": {
       "broken": "O Tenebrisona não conhece esta ação.",
-      "notKeeper": "Este botão não foi escrito por um Guardião, e não faz nada."
+      "notKeeper": "Este botão não foi escrito por um Guardião, e não faz nada.",
+      "unknown": "A sessão aberta não tem \"{name}\"."
     },
     "Hud": {
-      "open": "Painel do Tenebrisona",
-      "live": "Sessão aberta no Tenebrisona.",
-      "noSession": "Conectado. Abra uma investigação no Tenebrisona.",
+      "open": "Console do Tenebrisona",
+      "noSession": "Conectado. Abra uma investigação.",
       "disconnected": "Sem ligação com o Tenebrisona neste navegador.",
       "failed": "O Tenebrisona não fez o que foi pedido. Confira se ele está aberto e com uma investigação.",
       "sanity": "Sanidade",
@@ -37,25 +54,285 @@
       "style_cosmic": "Cósmico",
       "start": "Começar",
       "distance": "Distância",
-      "closer": "Diminuir a distância",
-      "farther": "Aumentar a distância",
       "escaped": "Escaparam",
       "caught": "Capturados",
       "aborted": "Encerrar",
-      "scene": "Cena",
-      "play": "Tocar",
-      "stop": "Parar tudo"
+      "stop": "Parar tudo",
+      "openShort": "Abrir console",
+      "dialogue": "Modo Diálogo",
+      "mute_music": "Mús",
+      "mute_ambience": "Amb",
+      "mute_sfx": "Efx",
+      "muteLabel_music": "Silenciar músicas",
+      "muteLabel_ambience": "Silenciar ambientes",
+      "muteLabel_sfx": "Silenciar efeitos",
+      "pause": "Pausar",
+      "pauseHint": "O relógio da sessão só anda no Ao Vivo.",
+      "silence": "Nada tocando.",
+      "stage": "Palco",
+      "tension": "Tensão & Fuga",
+      "cast": "Elenco & Loucura",
+      "scenes": "Cenas",
+      "scenes_empty": "Esta investigação não tem Cenas.",
+      "sting": "Sting",
+      "playlists": "Playlists",
+      "playlists_empty": "Nenhuma playlist.",
+      "next": "Próxima faixa",
+      "loops": "Loops",
+      "loops_empty": "Nenhum loop no repertório.",
+      "volume": "Volume",
+      "effects": "Efeitos",
+      "effects_empty": "Nenhum efeito no repertório.",
+      "dragHint": "Arraste uma Cena, um efeito, uma playlist ou um loop para a barra de macros ou para um diário.",
+      "push": "Forçar a Rolagem",
+      "hold": "Segurar",
+      "success": "Sucesso",
+      "fail": "Falha",
+      "role": "Papel do grupo",
+      "role_flee": "Fuga",
+      "role_pursue": "Caçada",
+      "round": "rodada {round}",
+      "obstacle": "Obstáculo",
+      "obstacleFailed": "Falhou",
+      "obstacleCleared": "Superou",
+      "ending": "Fim",
+      "investigators": "Investigadores",
+      "investigators_empty": "Nenhum investigador nesta sessão.",
+      "intPassed": "INT Passou",
+      "intFailed": "INT Falhou",
+      "boutKind": "Tipo de surto",
+      "boutRandom": "Sortear",
+      "boutStart": "Abrir surto",
+      "boutEnd": "Encerrar surto",
+      "rounds": "{rounds} rodadas",
+      "dayLoss": "perdeu {loss} no dia"
     },
     "Settings": {
-      "enabled": { "name": "Ligar ao Tenebrisona", "hint": "Só neste navegador, que precisa estar no mesmo computador do Tenebrisona." },
-      "port": { "name": "Porta", "hint": "A mesma das configurações do Tenebrisona." },
-      "token": { "name": "Token", "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador." },
-      "autoSanity": { "name": "Enviar perdas e ganhos de Sanidade", "hint": "O que muda na ficha de um personagem de jogador, os Mythos de Cthulhu, as condições e a carta de teste de Sanidade, com a rolagem de INT e o surto." },
-      "autoCombat": { "name": "Enviar o começo e o fim do combate", "hint": "O Mythos Meter só muda se o Tenebrisona permitir." },
-      "autoPush": { "name": "Enviar rolagens forçadas", "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas." },
-      "autoChase": { "name": "Sincronizar rastreador de perseguição do CoC7", "hint": "O começo, a distância, os obstáculos e o fim da perseguição do sistema. O Tenebrisona também precisa permitir." },
-      "autoPause": { "name": "Pausar o Tenebrisona quando o Foundry estiver pausado", "hint": "Só o relógio da sessão para. O som continua." },
-      "whisperVolume": { "name": "Volume dos sussurros", "hint": "O que só você ouve: use fones de ouvido." }
+      "enabled": {
+        "name": "Ligar ao Tenebrisona",
+        "hint": "Só neste navegador, que precisa estar no mesmo computador do Tenebrisona."
+      },
+      "port": {
+        "name": "Porta",
+        "hint": "A mesma das configurações do Tenebrisona."
+      },
+      "token": {
+        "name": "Token",
+        "hint": "Copie-o nas configurações do Tenebrisona. Fica guardado só neste navegador."
+      },
+      "autoSanity": {
+        "name": "Enviar perdas e ganhos de Sanidade",
+        "hint": "O que muda na ficha de um personagem de jogador, os Mythos de Cthulhu, as condições e a carta de teste de Sanidade, com a rolagem de INT e o surto."
+      },
+      "autoCombat": {
+        "name": "Enviar o começo e o fim do combate",
+        "hint": "O Mythos Meter só muda se o Tenebrisona permitir."
+      },
+      "autoPush": {
+        "name": "Enviar rolagens forçadas",
+        "hint": "Do sistema CoC7: de uma pessoa só, combinadas e opostas."
+      },
+      "autoChase": {
+        "name": "Sincronizar rastreador de perseguição do CoC7",
+        "hint": "O começo, a distância, os obstáculos e o fim da perseguição do sistema. O Tenebrisona também precisa permitir."
+      },
+      "autoPause": {
+        "name": "Pausar o Tenebrisona quando o Foundry estiver pausado",
+        "hint": "Só o relógio da sessão para. O som continua."
+      },
+      "whisperVolume": {
+        "name": "Volume dos sussurros",
+        "hint": "O que só você ouve: use fones de ouvido."
+      }
+    },
+    "Diagnosis": {
+      "disabled": "Desligado",
+      "disabled_why": "Marque \"Ligar ao Tenebrisona\" acima.",
+      "noToken": "Falta o token",
+      "noToken_why": "No Tenebrisona, abra Configurações, Mesa Conectada, e use \"Copiar token\".",
+      "notSpeaker": "Outro Guardião está no comando",
+      "notSpeaker_why": "Só o Guardião ativo do Foundry fala com o Tenebrisona. Quando ele sair, este navegador assume.",
+      "connecting": "Conectando…",
+      "connecting_why": "",
+      "connected": "Conectado",
+      "connected_why": "",
+      "disconnected": "Sem resposta",
+      "disconnected_why": "O Tenebrisona precisa estar aberto neste computador, com a ponte do VTT ligada e a mesma porta. Se o navegador perguntar se o Foundry pode acessar a rede local ou este dispositivo, permita. A conexão volta sozinha.",
+      "denied": "O navegador bloqueou o acesso",
+      "denied_why": "A permissão de acesso à rede local ou a este dispositivo está negada para o endereço do Foundry. Clique no ícone à esquerda do endereço, abra as permissões do site, permita esse acesso e recarregue a página.",
+      "insecure": "O navegador bloqueou o acesso",
+      "insecure_why": "Esta página veio por http de outro endereço, e o navegador não a deixa chegar a este computador. Abra o Foundry em http://localhost:30000, por https ou no app do Foundry.",
+      "blocked": "Este navegador não serve",
+      "blocked_why": "Ele recusa a ligação de uma página https com um programa deste computador. Use o Chrome, o Edge, o Firefox ou o app do Foundry.",
+      "unauthorized": "Token recusado",
+      "unauthorized_why": "Copie o token atual no Tenebrisona, cole-o aqui e teste de novo."
+    },
+    "Config": {
+      "divergent": "A Sanidade de {names} não foi enviada: um token sem vínculo tem outro valor. Para usar o da ficha, abra-a e aperte o selo do Tenebrisona.",
+      "title": "Configurar Ponte & Elenco Tenebrisona",
+      "open": "Configurar ponte e elenco",
+      "hint": "A ligação com o app, o diagnóstico, o que é enviado sozinho e quem é quem.",
+      "connection": "Ligação",
+      "diagnosis": "Diagnóstico",
+      "cast": "Elenco",
+      "rolls": "Enviar sozinho: fichas e rolagens",
+      "table": "Enviar sozinho: a mesa",
+      "showToken": "Mostrar o token",
+      "test": "Testar / Reconectar agora",
+      "versions": "Tenebrisona {app} · módulo {module}",
+      "oldApp": "anterior à 0.5.0 (atualize o app)",
+      "investigation": "Investigação aberta: {title}",
+      "none": "nenhuma",
+      "nobody": "Nenhum personagem do mundo pertence a um jogador.",
+      "link_linked": "ligado à investigação",
+      "link_stranger": "fora da investigação",
+      "link_unknown": "sem sessão aberta",
+      "noPlayer": "Nenhum jogador desta ficha está conectado.",
+      "listenerReady": "🎧 Ouvinte pronto",
+      "listenerWaiting": "🔇 Aguardando 1º clique do jogador",
+      "looseToken": "O token deste mapa não está vinculado à ficha. O que ele perde é enviado, mas a ficha não muda. Para vincular, abra a configuração do token e marque \"Vincular dados do ator\".",
+      "import": "Importar / Sincronizar elenco com o Tenebrisona",
+      "imported": "Elenco enviado ao Tenebrisona."
+    },
+    "Lobby": {
+      "investigation": "Investigação",
+      "open": "Abrir investigação",
+      "empty": "Nenhuma investigação no Tenebrisona. Crie a primeira no app.",
+      "oneshot": "one-shot",
+      "campaign": "campanha"
+    },
+    "Bout": {
+      "amnesia": "Amnésia",
+      "psychosomatic_disability": "Deficiência psicossomática",
+      "violence": "Violência",
+      "paranoia": "Paranoia",
+      "significant_person": "Pessoa significativa",
+      "faint": "Desmaio",
+      "flee": "Fuga em pânico",
+      "hysteria": "Histeria",
+      "phobia": "Fobia",
+      "mania": "Mania"
+    },
+    "Phase": {
+      "sane": "são",
+      "int_check": "aguarda a rolagem de INT",
+      "bout_due": "surto a caminho",
+      "bout": "em surto",
+      "latent": "insano, fora de surto",
+      "permanent": "insanidade permanente",
+      "dead": "morto",
+      "temporary": "insanidade temporária",
+      "indefinite": "insanidade indefinida"
+    },
+    "Whisper": {
+      "sound": "Som do sussurro",
+      "send": "Sussurrar",
+      "now": "Surto do momento",
+      "bouts": "Alucinações de surto",
+      "sounds": "Sons da investigação",
+      "ready": "Ouvinte pronto",
+      "waiting": "Sem ouvinte",
+      "noListener": "O jogador precisa estar conectado e ter clicado na página uma vez."
+    },
+    "Sheet": {
+      "ready": "✓ Tenebrisona · 🎧 Ouvinte ativo",
+      "linked": "✓ Tenebrisona",
+      "stranger": "Tenebrisona · fora da investigação",
+      "noSession": "Tenebrisona · sem sessão",
+      "off": "Tenebrisona · desligado",
+      "strangerHint": "Este personagem ainda não está ligado a uma sessão aberta no Tenebrisona. Importe o elenco no menu do módulo.",
+      "sync": "Enviar a Sanidade da ficha"
+    },
+    "Card": {
+      "lossSent": "✓ Perda enviada ao Tenebrisona",
+      "lossUnknown": "Perda sem confirmação do Tenebrisona",
+      "boutSent": "✓ Surto enviado",
+      "boutUnknown": "Surto sem confirmação",
+      "resend": "Reenviar / Trocar o som do surto"
+    },
+    "Menu": {
+      "scenes": "Cenas",
+      "effects": "Efeitos",
+      "playlists": "Playlists",
+      "loops": "Loops",
+      "mythos": "Nível do Mythos",
+      "vacuum": "Vácuo",
+      "dialogue": "Modo Diálogo",
+      "chase": "Perseguição",
+      "others": "Mais",
+      "vacuumOn": "Ligar o Vácuo",
+      "vacuumOff": "Desligar o Vácuo",
+      "dialogueOn": "Ligar o Modo Diálogo",
+      "dialogueOff": "Desligar o Modo Diálogo",
+      "chaseStart": "Começar",
+      "chaseEnd": "Terminar"
+    },
+    "Keys": {
+      "panel": "Abrir ou fechar o console",
+      "dialogue": "Ligar ou desligar o Modo Diálogo",
+      "mythos1": "Mythos I",
+      "mythos2": "Mythos II",
+      "mythos3": "Mythos III",
+      "vacuum": "Ligar ou desligar o Vácuo",
+      "push": "Forçar a rolagem: segurar ou desistir",
+      "sting": "Disparar o sting da cena",
+      "stop": "Parar tudo"
+    },
+    "TriggerAction": {
+      "scene": "Tocar uma Cena",
+      "effect": "Disparar um efeito",
+      "whisper": "Sussurrar só para o jogador do token",
+      "vacuum": "Vácuo",
+      "dialogue": "Modo Diálogo"
+    },
+    "TriggerLevel": {
+      "1": "I",
+      "2": "II",
+      "3": "III"
+    },
+    "Trigger": {
+      "sheet": "Gatilho do Tenebrisona",
+      "FIELDS": {
+        "playersOnly": {
+          "label": "Só tokens de jogadores",
+          "hint": "Os outros tokens não disparam nada."
+        },
+        "action": {
+          "label": "Ação",
+          "hint": "O que o Tenebrisona faz."
+        },
+        "scene": {
+          "label": "Cena",
+          "hint": "O nome ou o número de uma Cena da investigação aberta."
+        },
+        "mythosLevel": {
+          "label": "Nível do Mythos",
+          "hint": "Opcional: muda antes da Cena."
+        },
+        "effect": {
+          "label": "Efeito",
+          "hint": "O nome ou o número de um efeito do repertório."
+        },
+        "whisper": {
+          "label": "Som",
+          "hint": "O nome de um efeito ou loop. Vazio, sussurra um surto."
+        },
+        "bout": {
+          "label": "Surto",
+          "hint": "Qual alucinação sussurrar quando não há um som. Vazio, a do momento."
+        },
+        "active": {
+          "label": "Ligar",
+          "hint": "Desmarcado, desliga."
+        }
+      }
+    }
+  },
+  "TYPES": {
+    "RegionBehavior": {
+      "tenebrisona-vtt": {
+        "trigger": "Tenebrisona: Gatilho Sonoro"
+      }
     }
   }
 }

@@ -5,7 +5,7 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import Database from 'better-sqlite3'
-import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
+import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 import { openFoundryTable } from './foundry-table.mjs'
 import { openPhone } from './phone.mjs'
 
@@ -38,8 +38,12 @@ before(async () => {
   })
   writeFileSync(join(dir, 'choices.json'), JSON.stringify([dir]))
   vite = await startVite()
+  const scream = join(dir, 'Grito.wav')
+  writeTone(scream, { seconds: 2, frequency: 500 })
   app = await launchApp(join(dir, 'data'), { openFrom: join(dir, 'choices.json') })
-  await app.evaluate(async (port) => {
+  await app.evaluate(async (port, file_path) => {
+    const { asset } = await window.api.importAsset({ file_path, title: 'Grito', type: 'sfx' })
+    await window.api.updateAsset(asset.id, { favorite: 1 })
     const { id: investigation_id } = await window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: '' })
     const mind = { sanity: 60, mythos: 0, dayStart: 60, dayLoss: 0, phase: { name: 'sane' } }
     await window.api.createInvestigator({ investigation_id, character_name: 'Harvey Walters', player_name: 'Ana', status: 'alive', mind })
@@ -50,7 +54,7 @@ before(async () => {
     }
     await window.api.configureVtt({ enabled: true, port })
     await window.api.exportVttModule()
-  }, port)
+  }, port, scream.replaceAll('\\', '/'))
   await app.reload()
   await app.click('Investigações')
   await app.click('Abrir A Casa Corbitt')
@@ -81,14 +85,21 @@ test('the panel opens from the controls of the map, moves the session and follow
     now.tokens.tools.tenebrisona.onChange()
     return [now.tokens.tools.tenebrisona.title, before[0].tools.length]
   })
-  assert.deepEqual(tools, ['Painel do Tenebrisona', 1])
+  assert.deepEqual(tools, ['Console do Tenebrisona: no ar', 1])
   assert.deepEqual(await player.evaluate(() => {
     const controls = { tokens: { tools: {} } }
     fire('getSceneControlButtons', controls)
     return Object.keys(controls.tokens.tools)
   }), [])
   await waitFor(async () => (await pressed()).join() === 'I', 'the panel')
-  assert.match(await keeper.evaluate(() => document.getElementById('tenebrisona-hud').textContent), /60som limpo/)
+  assert.match(await keeper.evaluate(() => document.getElementById('tenebrisona-hud').textContent), /A Casa Corbitt.*60som limpo/)
+  assert.deepEqual(await keeper.evaluate(() => [...document.querySelectorAll('#tenebrisona-hud .tenebrisona-list .tenebrisona-name')].map(({ textContent }) => textContent)), ['O Porão', 'A Rua'])
+  await shoot('foundry-hud-stage')
+  await click('Modo Diálogo')
+  await waitFor(async () => (await pressed()).includes('Modo Diálogo'), 'the dialogue mode')
+  await click('Modo Diálogo')
+  await waitFor(async () => !(await pressed()).includes('Modo Diálogo'), 'the end of the dialogue mode')
+  await click('Tensão & Fuga')
 
   await click('Mythos 2')
   await until(({ level }) => level === 2, 'the level')
@@ -101,17 +112,97 @@ test('the panel opens from the controls of the map, moves the session and follow
 
   await click('Começar')
   await until(({ chase }) => chase.isActive && chase.style === 'foot', 'the chase')
-  await waitFor(() => keeper.evaluate(() => document.querySelector('.tenebrisona-distance').textContent === 'Distância 3/5'), 'the distance')
-  await click('Diminuir a distância')
+  await waitFor(async () => (await pressed()).includes('3'), 'the distance')
+  await click('Distância 2')
   await until(({ chase }) => chase.distance === 2, 'the hunters closer')
   await shoot('foundry-hud-chase')
   await click('Encerrar')
   await until(({ chase }) => !chase.isActive, 'the end')
 
-  assert.deepEqual(await keeper.evaluate(() => [...document.querySelectorAll('#tenebrisona-hud [aria-label="Cena"] option')].map(({ textContent }) => textContent)), ['O Porão', 'A Rua'])
-  await click('Tocar')
+  await click('Palco')
+  await click('O Porão')
   await until(({ level }) => level === 3, 'the scene')
   await click('Parar tudo')
+})
+
+test('the cast loses Sanity in the panel, and answers the INT roll and the bout', async () => {
+  await click('Elenco & Loucura')
+  await click('Sanidade -5')
+  await until(({ harvey }) => harvey.sanity === 55 && harvey.mind.phase.name === 'int_check', 'the loss')
+  await waitFor(() => click('INT Passou').then(() => true, () => false), 'the INT roll in the panel')
+  await until(({ harvey }) => harvey.mind.phase.name === 'bout_due', 'the bout that is due')
+  await waitFor(() => keeper.evaluate(() => {
+    const kind = document.querySelector('#tenebrisona-hud [aria-label="Tipo de surto"]')
+    kind.value = 'mania'
+    return !kind.hidden
+  }), 'the kinds')
+  await click('Abrir surto')
+  await until(({ harvey }) => harvey.mind.phase.bout?.kind === 'mania', 'the bout')
+  await waitFor(() => keeper.evaluate(() => document.querySelector('.tenebrisona-person').textContent.includes('Mania')), 'the panel to tell it')
+  await shoot('foundry-hud-cast')
+  // As it was, for the tests below
+  await app.evaluate(async () => {
+    const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+    const { investigators: [harvey] } = useInvestigatorsStore.getState()
+    const mind = { sanity: 60, mythos: 0, dayStart: 60, dayLoss: 0, phase: { name: 'sane' } }
+    useInvestigatorsStore.setState({ investigators: [{ ...harvey, sanity: 60, mind }] })
+  })
+  await until(({ harvey }) => harvey.mind.phase.name === 'sane', 'the beginning')
+  await waitFor(() => keeper.evaluate(() => game.tenebrisona.state.investigators[0].phase === 'sane'), 'the tabletop to know')
+})
+
+test('the settings diagnose the bridge and show who is who', async () => {
+  const read = () => keeper.evaluate(() => document.getElementById('tenebrisona-config').textContent)
+  assert.equal(await keeper.evaluate(() => window.menus.config.restricted), true)
+  await keeper.evaluate(() => void new window.menus.config.type().render({ force: true }))
+  await waitFor(async () => /Conectado.*módulo 2\.0\.0.*A Casa Corbitt/.test(await read()), 'the diagnosis')
+  assert.match(await read(), /Harvey Waltersligado à investigação.*Irene Castrofora da investigação/)
+  assert.equal(await keeper.evaluate(() => document.getElementById('tenebrisona-config-token').type), 'password')
+  await shoot('foundry-config')
+  await click('Importar / Sincronizar elenco com o Tenebrisona', '#tenebrisona-config')
+  await waitFor(async () => /Irene Castroligado à investigação/.test(await read()), 'who was a stranger')
+  await click('Testar / Reconectar agora', '#tenebrisona-config')
+  await waitFor(async () => /Conectado/.test(await read()) && keeper.evaluate(() => game.tenebrisona.state !== null), 'the connection to come back')
+  await keeper.evaluate(() => document.getElementById('tenebrisona-config').remove())
+})
+
+test('a region, a key, the hotbar, the playlists and a sheet reach the app', async () => {
+  const played = () => app.evaluate(async () => (await window.api.getSessionLog(1)).length)
+  assert.equal(typeof await played(), 'number')
+  await keeper.evaluate(async () => {
+    const Trigger = CONFIG.RegionBehavior.dataModels['tenebrisona-vtt.trigger']
+    await Object.assign(new Trigger(), { action: 'scene', scene: 'A Rua', mythosLevel: '', playersOnly: true })._handleRegionEvent({ data: { token: { actor: game.actors[0] } } })
+  })
+  await until(({ level }) => level === 1, 'the scene of the region')
+  await keeper.evaluate(() => window.keys.mythos2.onDown())
+  await until(({ level }) => level === 2, 'the key')
+
+  assert.equal(await keeper.evaluate(async () => {
+    game.user.assignHotbarMacro = async (macro) => { window.placed = macro }
+    fire('hotbarDrop', {}, { type: 'Tenebrisona', action: 'effect', id: 1, name: 'Grito', cue: 'effect:Grito' }, 1)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    return window.placed.command
+  }), 'game.tenebrisona.cue("effect:Grito")')
+  assert.equal(await keeper.evaluate(() => game.tenebrisona.cue('effect:Grito')), true)
+  await waitFor(() => keeper.evaluate(() => game.tenebrisona.state.effects[0].isPlaying), 'the scream')
+
+  await keeper.evaluate(() => {
+    const box = document.body.appendChild(Object.assign(document.createElement('div'), { id: 'foundry' }))
+    box.innerHTML = '<section id="list"><header class="directory-header"></header></section><form id="sheet" style="position:relative;height:420px"><header class="window-header" style="display:flex"><h1 style="flex:1">Harvey</h1><button type="button" class="header-control">x</button></header></form>'
+    fire('renderPlaylistDirectory', {}, document.getElementById('list'))
+    fire('renderActorSheetV2', { document: game.actors[0] }, document.getElementById('sheet'))
+  })
+  await click('Vácuo', '#list')
+  await until(({ isVacuum }) => isVacuum, 'the vacuum of the plate')
+  await waitFor(() => keeper.evaluate(() => document.querySelector('#list [aria-pressed="true"]') !== null), 'the plate to follow')
+  await click('Vácuo', '#list')
+  await until(({ isVacuum }) => !isVacuum, 'the end of the vacuum')
+  await keeper.evaluate(() => document.querySelector('.tenebrisona-seal').click())
+  assert.match(await keeper.evaluate(() => document.querySelector('.tenebrisona-seal').textContent), /✓ Tenebrisona/)
+  await shoot('foundry-sheet')
+  await keeper.evaluate(() => document.getElementById('foundry').remove())
+  await keeper.evaluate(() => game.tenebrisona.setMythosLevel(1))
+  await until(({ level }) => level === 1, 'the level as it was')
 })
 
 test('a cue in a journal is a button for the Keeper, and nothing for the players', async () => {
@@ -146,19 +237,21 @@ for (const kind of ['AppV2', 'AppV1']) {
   test(`the settings of a map offer the scenes (${kind})`, async () => {
     const fields = await keeper.evaluate((kind) => {
       const form = document.createElement('form')
-      form.innerHTML = '<div class="tab"><div class="form-group"><select name="playlist"></select></div></div>'
+      form.innerHTML = '<div class="tab"><fieldset><div class="form-group"><select name="playlist"></select></div></fieldset></div>'
       document.body.append(form)
       const flags = { 'tenebrisona-vtt': { sceneName: 'Antiga', mythosLevel: '3' } }
       const args = kind === 'AppV2' ? [{ id: 'x', document: { flags } }, form] : [{ id: 'x', object: { flags } }, [form]]
       fire('renderSceneConfig', ...args)
       fire('renderSceneConfig', ...args)
       const data = Object.fromEntries(new FormData(form))
-      const options = [...form.querySelectorAll('datalist option')].map(({ value }) => value)
+      const options = [...form.querySelectorAll('[id$="sceneName"] option')].map(({ textContent }) => textContent)
+      const isNested = form.querySelector('fieldset fieldset') !== null
       const labels = [...form.querySelectorAll('label')].map((label) => [label.textContent, form.querySelector(`[id="${label.htmlFor}"]`) !== null])
       form.remove()
-      return { data, options, labels }
+      return { data, options, labels, isNested }
     }, kind)
-    assert.deepEqual(fields.options, ['O Porão', 'A Rua'])
+    assert.deepEqual(fields.options, ['Nenhuma', 'O Porão', 'A Rua', 'Digitar outro nome…'])
+    assert.equal(fields.isNested, false)
     assert.deepEqual(fields.data, { 'flags.tenebrisona-vtt.sceneName': 'Antiga', 'flags.tenebrisona-vtt.mythosLevel': '3' })
     assert.deepEqual(fields.labels, [['Tenebrisona: Cena ao ativar mapa', true], ['Nível do Mythos ao ativar', true], ['Parar a playlist do Foundry ao ativar', true]])
   })
@@ -232,7 +325,7 @@ test('Foundry pauses the clock of the session only when asked, and an old module
 
   await app.click('Configurações')
   await app.click('Mesa Conectada', '.settings-tabs')
-  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v1.2.1')
+  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v2.0.0')
   const isWarned = () => app.evaluate(() => document.body.textContent.includes('O módulo do Foundry é de uma versão antiga.'))
   assert.equal(await isWarned(), false)
   await keeper.kill()

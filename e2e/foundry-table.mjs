@@ -41,7 +41,20 @@ class ApplicationV2 {
   }
   async close() { this.element.remove(); this.element = null; this.rendered = false }
 }
-window.foundry = { applications: { api: { ApplicationV2 } } }
+/** The least of a region: Foundry gives the fields of a behavior as properties, and calls it for each event. */
+class Field { constructor(options = {}) { Object.assign(this, options) } }
+class RegionBehaviorType { static _createEventsField(options) { return new Field(options) } }
+window.CONST = { REGION_EVENTS: { TOKEN_ENTER: 'tokenEnter', TOKEN_EXIT: 'tokenExit', TOKEN_TURN_START: 'tokenTurnStart' } }
+CONFIG.RegionBehavior = { dataModels: {}, typeIcons: {}, typeLabels: {} }
+const macros = []
+macros.create = async (data) => { macros.push(data); return data }
+window.foundry = {
+  applications: { api: { ApplicationV2 }, sheets: { RegionBehaviorConfig: class {} }, apps: { DocumentSheetConfig: { registerSheet() {} } } },
+  data: { regionBehaviors: { RegionBehaviorType }, fields: { StringField: Field, BooleanField: Field } },
+  documents: { RegionBehavior: {}, Macro: { implementation: macros } }
+}
+window.keys = {}
+window.menus = {}
 /** As the text editor does: each match of each pattern gives its place to an element, which is written again as HTML. */
 window.showJournal = async (text) => {
   const page = document.getElementById('journal')
@@ -56,9 +69,11 @@ window.ui = { notifications: Object.fromEntries(['info', 'warn', 'error'].map((k
 const words = await (await fetch('/lang/' + (options.get('language') ?? 'en') + '.json')).json()
 window.game = {
   user: users.get(me), users, actors: [actor('abc', 'Harvey Walters', 'ana'), actor('def', 'Irene Castro', 'rui')],
-  combats: [], items: [], paused: false, modules: new Map([['tenebrisona-vtt', { version: options.get('module') ?? '1.2.1' }]]), system: { id: 'CoC7', version: '9.2' }, version: options.get('version'), i18n: { localize: (key) => key.split('.').reduce((value, part) => value?.[part], options.has('language') ? words : null) ?? key },
+  combats: [], items: [], paused: false, modules: new Map([['tenebrisona-vtt', { version: options.get('module') ?? '2.0.0' }]]), system: { id: 'CoC7', version: '9.2' }, version: options.get('version'), i18n: { localize: (key) => key.split('.').reduce((value, part) => value?.[part], options.has('language') ? words : null) ?? key },
   socket: { on: (channel, listener) => { listeners[channel] = listener }, emit: (channel, data) => void post({ from: me, channel, data }) },
-  settings: { register: (_, key, { default: value }) => { settings[key] ??= value }, get: (_, key) => settings[key] }
+  macros, release: { generation: Number(options.get('version')) },
+  keybindings: { register: (_, action, data) => { window.keys[action] = data } },
+  settings: { registerMenu: (_, key, data) => { window.menus[key] = data }, set: async (_, key, value) => { settings[key] = value }, register: (_, key, { default: value }) => { settings[key] ??= value }, get: (_, key) => settings[key] }
 }
 new EventSource('/events?user=' + me).onmessage = ({ data }) => {
   const packet = JSON.parse(data)

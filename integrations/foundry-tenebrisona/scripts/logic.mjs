@@ -37,8 +37,25 @@ export function readSanity(actor) {
   return Number.isFinite(points) ? points : null
 }
 
-/** The character of a player. A token without a link to its actor is a copy, and does not count. */
+/** The character of a player. A token without a link to its actor is a copy, and is not one by itself. */
 export const isInvestigator = (actor) => actor?.type === 'character' && !actor.isToken && actor.hasPlayerOwner === true
+
+/** The actor of the sidebar behind this one, which may be the copy of a token without a link. */
+export const baseActorOf = (actor) =>
+  actor?.isToken === true ? actor.baseActor ?? actor.token?.baseActor ?? globalThis.game?.actors?.get?.(actor.id) ?? null : actor ?? null
+
+/** The investigator that this actor, or this copy of one, is about. Null for a monster or another character of the Keeper. */
+export function investigatorOf(actor) {
+  const base = baseActorOf(actor)
+  return isInvestigator(base) ? base : null
+}
+
+/** The copies of investigators on the maps: what they lose must be compared with what they had. */
+export function unlinkedInvestigators(scenes, actors) {
+  const ours = new Set([...actors].filter(isInvestigator).map(({ id }) => id))
+  return [...scenes].flatMap(({ tokens }) => [...(tokens ?? [])])
+    .filter(({ actorLink, actorId }) => actorLink === false && ours.has(actorId)).map(({ actor }) => actor).filter((actor) => actor?.isToken === true)
+}
 
 const nameOf = (actor) => String(actor.name ?? '').trim().slice(0, MAX_NAME)
 
@@ -50,7 +67,10 @@ export function targetOf(actor) {
 /** Takes an actor, `{ externalId, characterName }`, the uuid of an actor or the name of a character. */
 export function resolveTarget(target) {
   if (typeof target === 'string') return /^Actor\.\w+$/.test(target) ? { externalId: target } : { characterName: target }
-  if (target?.uuid) return targetOf(target.actor ?? target)
+  if (target?.uuid) {
+    const actor = target.actor ?? target
+    return targetOf(baseActorOf(actor) ?? actor)
+  }
   if (target?.externalId || target?.characterName) return { externalId: target.externalId, characterName: target.characterName }
   throw new TypeError('Tenebrisona: tell who, with an actor, its uuid or the name of the character')
 }
@@ -87,14 +107,23 @@ function playerOf(actor, users) {
   return String(player?.name ?? '').trim().slice(0, MAX_NAME)
 }
 
-function memberOf(actor, users) {
+/** The mind, as the sheet has it. The sheet of a copy counts for who it copies. */
+function mindOf(actor) {
   const sanity = asPoints(readSanity(actor))
   const mythos = readMythos(actor)
-  const playerName = playerOf(actor, users)
+  const dayLoss = asPoints(actor.system?.attribs?.san?.dailyLoss)
   return {
-    ...targetOf(actor), ...(sanity !== null && { sanity }), ...(mythos !== null && { mythos }),
-    ...(hasCondition(actor, 'dead') && { isDead: true }), ...(playerName && { playerName })
+    ...(sanity !== null && { sanity }), ...(mythos !== null && { mythos }), ...(dayLoss !== null && { dayLoss }),
+    ...(hasCondition(actor, 'tempoInsane') && { isTemporary: true }), ...(hasCondition(actor, 'indefInsane') && { isIndefinite: true })
   }
+}
+
+/** What the Keeper sends by hand, to give Tenebrisona the values of this sheet. */
+export const syncOf = (actor) => ({ type: 'investigator.sync', ...resolveTarget(actor), ...mindOf(actor) })
+
+function memberOf(actor, users) {
+  const playerName = playerOf(actor, users)
+  return { ...targetOf(actor), ...mindOf(actor), ...(hasCondition(actor, 'dead') && { isDead: true }), ...(playerName && { playerName }) }
 }
 
 export function partyOf(actors, users = []) {
@@ -102,31 +131,67 @@ export function partyOf(actors, users = []) {
   return { type: 'party.sync', members: members.map((actor) => memberOf(actor, users)) }
 }
 
+/** What was last seen in each sheet, also in the copies that a token without a link has. */
+function createSheetMemory(read) {
+  const last = new Map()
+  /** Of each investigator, the copies that were seen. */
+  const copies = new Map()
+  const keep = (actor, investigator, value) => {
+    last.set(actor.uuid, value)
+    if (actor === investigator) return
+    if (!copies.has(investigator.uuid)) copies.set(investigator.uuid, new Map())
+    copies.get(investigator.uuid).set(actor.uuid, actor)
+  }
+  return {
+    seed(actors) {
+      last.clear()
+      copies.clear()
+      for (const actor of actors) {
+        const investigator = investigatorOf(actor)
+        if (investigator) keep(actor, investigator, read(actor))
+      }
+    },
+    /** A copy that has just come to a map: what it already has is not news. */
+    see(actor) {
+      const investigator = investigatorOf(actor)
+      if (investigator) keep(actor, investigator, read(actor))
+    },
+    take(actor, investigator) {
+      // A copy that was never seen started as the sheet that it copies
+      const before = last.get(actor.uuid) ?? last.get(investigator.uuid)
+      const after = read(actor, before)
+      keep(actor, investigator, after)
+      // What a copy does not have of its own follows the sheet, without an update of the copy
+      if (actor === investigator) {
+        for (const [uuid, copy] of copies.get(investigator.uuid) ?? []) last.set(uuid, read(copy.token?.actor ?? copy, last.get(uuid)))
+      }
+      return { before, after }
+    }
+  }
+}
+
 /**
  * Keeps the Sanity and the Cthulhu Mythos of each investigator, to know how much an update took or gave. The change may
  * come from the browser of a player, where `preUpdateActor` runs, so the Keeper compares with what they last saw.
  */
 export function createSanityTracker() {
-  const last = new Map()
   const read = (actor) => ({ sanity: readSanity(actor), mythos: readMythos(actor) })
+  const last = createSheetMemory(read)
   return {
-    seed(actors) {
-      last.clear()
-      for (const actor of actors) if (isInvestigator(actor)) last.set(actor.uuid, read(actor))
-    },
+    seed: last.seed,
+    see: last.see,
     /**
      * The events of this update. Call it for every update of the actor and of its items, also when nothing will be
      * sent. An item changes the maximum Sanity without an update of its actor: `changed` is then empty.
      */
     observe(actor, changed = {}) {
-      if (!isInvestigator(actor)) return []
-      const before = last.get(actor.uuid)
-      const after = read(actor)
-      last.set(actor.uuid, after)
+      const investigator = investigatorOf(actor)
+      if (!investigator) return []
+      const { before, after } = last.take(actor, investigator)
       if (!before) return []
       const events = []
       const isNewMythos = after.mythos !== null && after.mythos !== before.mythos
-      if (isNewMythos) events.push({ type: 'sanity.mythos', ...targetOf(actor), mythos: after.mythos })
+      if (isNewMythos) events.push({ type: 'sanity.mythos', ...targetOf(investigator), mythos: after.mythos })
       if (before.sanity === null || after.sanity === null) return events
       const hasRisen = isNewMythos && after.mythos > (before.mythos ?? 0)
       const isUpdate = valueAt(changed, SANITY_PATH) !== undefined
@@ -134,15 +199,15 @@ export function createSanityTracker() {
       if (!isUpdate && !(isNewMythos && after.sanity > before.sanity)) return events
       const change = after.sanity - (hasRisen ? Math.min(before.sanity, MAX_POINTS - after.mythos) : before.sanity)
       if (change !== 0) {
-        events.push({ type: change < 0 ? 'sanity.loss' : 'sanity.gain', ...targetOf(actor), points: Math.min(MAX_POINTS, Math.abs(change)) })
+        events.push({ type: change < 0 ? 'sanity.loss' : 'sanity.gain', ...targetOf(investigator), points: Math.min(MAX_POINTS, Math.abs(change)) })
       }
       return events
     }
   }
 }
+
 /** The conditions of the sheet, and the losses of the day, that the Keeper changes by hand or with the system. */
 export function createConditionTracker() {
-  const last = new Map()
   const read = (actor, before) => {
     const isTemporary = hasCondition(actor, 'tempoInsane')
     return {
@@ -154,27 +219,32 @@ export function createConditionTracker() {
       dayLoss: asPoints(actor.system?.attribs?.san?.dailyLoss) ?? 0
     }
   }
+  const last = createSheetMemory(read)
   return {
-    seed(actors) {
-      last.clear()
-      for (const actor of actors) if (isInvestigator(actor)) last.set(actor.uuid, read(actor))
-    },
+    seed: last.seed,
+    see: last.see,
     observe(actor) {
-      if (!isInvestigator(actor)) return []
-      const before = last.get(actor.uuid)
-      const after = read(actor, before)
-      last.set(actor.uuid, after)
+      const investigator = investigatorOf(actor)
+      if (!investigator) return []
+      const { before, after } = last.take(actor, investigator)
       if (!before) return []
-      const target = targetOf(actor)
+      const target = targetOf(investigator)
       return [
         before.isDead !== after.isDead && { type: 'investigator.status', ...target, isDead: after.isDead },
         before.isTemporary && !after.isTemporary && { type: before.isBout ? 'sanity.bout_end' : 'sanity.temporary_end', ...target },
+        !before.isTemporary && after.isTemporary && { type: 'sanity.temporary_start', ...target },
         before.isIndefinite && !after.isIndefinite && { type: 'sanity.indefinite_end', ...target },
+        !before.isIndefinite && after.isIndefinite && { type: 'sanity.indefinite_start', ...target },
         before.dayLoss > 0 && after.dayLoss === 0 && { type: 'sanity.day_end', ...target }
       ].filter(Boolean)
     }
   }
 }
+
+/** The bouts of the table of the book, in the order of its dice. */
+export const BOUTS = [
+  'amnesia', 'psychosomatic_disability', 'violence', 'paranoia', 'significant_person', 'faint', 'flee', 'hysteria', 'phobia', 'mania'
+]
 
 /** The bouts of the two tables of the book, in Portuguese and in English, without accents. */
 const BOUT_WORDS = [
@@ -206,6 +276,50 @@ export function boutKindOf(result) {
   return kindIn(plain(result?.name)) ?? kindIn(heading) ?? kindIn(text)
 }
 
+/** The bout of a Sanity card, with what Tenebrisona knows of it. */
+export function boutOf(load) {
+  const kind = boutKindOf(load.boutResult)
+  // A bout told in summary lasts hours: Tenebrisona rolls the rounds of its sound
+  const rounds = load.boutRealTime === true && Number.isInteger(load.boutDuration) && load.boutDuration >= 1 && load.boutDuration <= 10
+    ? load.boutDuration : undefined
+  return { ...(kind && { kind }), ...(rounds && { rounds }) }
+}
+
+/** For how long the update of the sheet and the one of its card may be apart. */
+const RECEIPT_MS = 10_000
+
+/** What Tenebrisona took from each Sanity card. The loss comes from the sheet, so it is joined to its card by who lost it. */
+export function createReceipts(now = Date.now) {
+  const taken = new Map()
+  const losses = new Map()
+  const cards = new Map()
+  const isRecent = (entry) => entry !== undefined && now() - entry.at < RECEIPT_MS
+  const add = (messageId, what) => {
+    taken.set(messageId, new Set([...(taken.get(messageId) ?? []), what]))
+    return true
+  }
+  return {
+    /** Tenebrisona took a loss of this actor. Each of these three returns whether the seal of a card changed. */
+    loss(externalId) {
+      const card = cards.get(externalId)
+      cards.delete(externalId)
+      if (isRecent(card)) return add(card.id, 'loss')
+      losses.set(externalId, { at: now() })
+      return false
+    },
+    /** A card says that its loss was applied. */
+    card(messageId, externalId) {
+      const loss = losses.get(externalId)
+      losses.delete(externalId)
+      if (isRecent(loss)) return add(messageId, 'loss')
+      cards.set(externalId, { id: messageId, at: now() })
+      return false
+    },
+    bout: (messageId) => add(messageId, 'bout'),
+    has: (messageId, what) => taken.get(messageId)?.has(what) === true
+  }
+}
+
 /**
  * The Sanity card of version 9: the INT roll, the bout and its end. Each one is told once, when the update brings it, and
  * never from a card that was already there.
@@ -219,21 +333,15 @@ export function createSanCheckTracker(findActor) {
       if (load?.as !== 'CoC7SanCheckCard') return []
       const becomes = (key) => load[key] === true && valueAt(changed, `flags.CoC7.load.${key}`) === true
       const isNew = (key) => becomes(key) && isFirst(`${message.id}:${key}`)
-      const actor = findActor(load.actorUuid)
-      if (!isInvestigator(actor)) return []
+      const actor = investigatorOf(findActor(load.actorUuid))
+      if (!actor) return []
       const target = targetOf(actor)
       const events = []
       // The system also closes the INT roll of who has nothing to roll
       const passed = load.temporaryInsane === true ? true : load.memoryRepressed === true ? false
         : rolledOf(load.diceIntPool).length > 0 ? hasPassed(load.diceIntPool) : null
       if (passed !== null && isNew('intRolled')) events.push({ type: 'sanity.int_check', ...target, passed })
-      if (isNew('boutOfMadnessResolved')) {
-        const kind = boutKindOf(load.boutResult)
-        // A bout told in summary lasts hours: Tenebrisona rolls the rounds of its sound
-        const rounds = load.boutRealTime === true && Number.isInteger(load.boutDuration) && load.boutDuration >= 1 && load.boutDuration <= 10
-          ? load.boutDuration : undefined
-        events.push({ type: 'sanity.bout', ...target, ...(kind && { kind }), ...(rounds && { rounds }) })
-      }
+      if (isNew('boutOfMadnessResolved')) events.push({ type: 'sanity.bout', ...target, ...boutOf(load) })
       // Who has no Sanity left gets a card that is over without a bout
       if (load.boutOfMadnessResolved === true && isNew('boutOfMadnessOver')) events.push({ type: 'sanity.bout_end', ...target })
       return events
@@ -457,6 +565,44 @@ export function createPushTracker() {
   }
 }
 
+/** The state of an app before version 0.5 has only part of this. What it does not tell is empty, and the panel still opens. */
+export const completeState = (state) => (state.investigation ? state : {
+  investigation: { id: null, title: 'Tenebrisona' }, isLive: false, isPaused: false, playlists: [], loops: [], effects: [],
+  submix: { dialogueMode: false, musicMuted: false, ambienceMuted: false, sfxMuted: false }, ...state
+})
+
+/**
+ * Each character of a player, for the Keeper to see who is ready: their place in the open investigation, the players
+ * that may hear, and whether a token of theirs on this map is a copy without a link.
+ */
+export function pairsOf({ actors, users, tokens, state, isReady }) {
+  const players = [...users].filter((user) => !user.isGM)
+  return [...actors].filter(isInvestigator).map((actor) => {
+    const person = state?.investigators.find(({ externalId }) => externalId === actor.uuid)
+    return {
+      id: actor.uuid,
+      name: nameOf(actor),
+      link: person ? 'linked' : state ? 'stranger' : 'unknown',
+      hasLooseToken: [...(tokens ?? [])].some(({ actorId, actorLink }) => actorId === actor.id && actorLink === false),
+      players: players.filter((user) => user.active && actor.testUserPermission?.(user, 'OWNER')).map(({ id, name }) => ({ name, isReady: isReady(id) }))
+    }
+  })
+}
+
+/** The ones whose copy on a map has another Sanity: the sheet does not know what they lost, and must not undo it. */
+export function divergentOf(scenes, actors) {
+  const copies = unlinkedInvestigators(scenes, actors)
+  return [...actors].filter((actor) => copies.some((copy) => investigatorOf(copy)?.uuid === actor.uuid && readSanity(copy) !== readSanity(actor)))
+}
+
+/**
+ * The party again, when it changed: the events of the sheet already told the day and the insanities of who is linked.
+ * CoC7 keeps the mark of a loss whose INT roll failed, and telling it again would bring an insanity that did not happen.
+ */
+export const rosterOf = (party, state) => ({
+  ...party, members: party.members.map((member) => !state?.investigators.some(({ externalId }) => externalId === member.externalId) ? member : Object.fromEntries(Object.entries(member).filter(([key]) => !['dayLoss', 'isTemporary', 'isIndefinite'].includes(key))))
+})
+
 /** What a map asks for when it is activated, from its flags of this module. */
 export function sceneEventsOf(flags) {
   const name = String(flags?.sceneName ?? '').trim().slice(0, MAX_NAME)
@@ -469,6 +615,81 @@ export function sceneEventsOf(flags) {
 
 /** `@Tenebrisona[scene:O Porão]{Descer ao porão}` */
 export const cuePattern = () => /@Tenebrisona\[([^\]\n]{1,250})\](?:\{([^}\n]{1,200})\})?/gi
+
+/** The cues that say the name of something of the stage, which Tenebrisona only knows by its id. */
+const NAMED = { effect: 'effect.fire', playlist: 'playlist.toggle', loop: 'loop.toggle' }
+const LISTS = { 'effect.fire': 'effects', 'playlist.toggle': 'playlists', 'loop.toggle': 'loops' }
+
+const labelOf = (item) => item.name ?? item.title
+
+export const isSameName = (a, b) => plain(a) === plain(b)
+
+/** By its name, or by its id when nothing has that name. */
+export function findNamed(items, key) {
+  const wanted = plain(key)
+  if (wanted === '') return undefined
+  return (items ?? []).find((item) => plain(labelOf(item)) === wanted) ?? (items ?? []).find(({ id }) => String(id) === wanted)
+}
+
+/** How many scenes Tenebrisona tells at most. */
+const MAX_STAGE_ITEMS = 200
+
+/** The event that Tenebrisona takes, or null when the session does not have what the cue names. */
+export function resolveCue(event, state) {
+  if (event.type === 'scene.play') {
+    const scene = typeof event.nameOrId === 'string' ? findNamed(state?.scenes, event.nameOrId) : undefined
+    // A longer list came cut, and the scene may be in the rest
+    if (!scene) return typeof event.nameOrId === 'string' && state && state.scenes.length < MAX_STAGE_ITEMS ? null : event
+    return plain(scene.name) !== plain(event.nameOrId) ? { ...event, nameOrId: scene.id } : event
+  }
+  if (!Object.hasOwn(LISTS, event.type) || event.name === undefined) return event
+  const found = findNamed(state?.[LISTS[event.type]], event.name)
+  return found ? { type: event.type, id: found.id } : null
+}
+
+/** What to write between the brackets for one of these items: its name, unless that would not lead back to it. */
+export function cueOf(kind, item, items) {
+  const name = String(labelOf(item)).trim()
+  const isSafe = name !== '' && name.length <= MAX_NAME && !/[\]\n\r]/.test(name) && findNamed(items, name)?.id === item.id
+  return `${kind}:${isSafe ? name : item.id}`
+}
+
+/** A cue as a journal has it. */
+export const cueText = (cue, label) => `@Tenebrisona[${cue}]${label ? `{${String(label).replace(/[}\n\r]+/g, ' ').trim().slice(0, MAX_LABEL)}}` : ''}`
+
+/** What a private sound may be: a bout, or any sound of the stage. */
+export const whisperOf = (target, { bout, assetId }) => ({
+  type: 'whisper.cue', ...target, ...(assetId === undefined ? { kind: 'bout', ...(bout && { bout }) } : { kind: 'asset', assetId })
+})
+
+/**
+ * What the trigger of a region does, for the investigator whose token set it off. Null when the session does not have
+ * what it names, and empty when there is nobody to whisper to.
+ */
+export function triggerEvents({ action, scene, mythosLevel, effect, whisper, bout, active }, investigator, state) {
+  switch (action) {
+    case 'scene': {
+      const events = sceneEventsOf({ sceneName: scene, mythosLevel }).map((event) => resolveCue(event, state))
+      return events.length > 0 && !events.includes(null) ? events : null
+    }
+    case 'effect': {
+      const event = resolveCue({ type: 'effect.fire', name: effect }, state)
+      return event && [event]
+    }
+    case 'whisper': {
+      if (!investigator) return []
+      if (!whisper) return [whisperOf(targetOf(investigator), { bout: bout || undefined })]
+      const sound = findNamed([...(state?.effects ?? []), ...(state?.loops ?? [])], whisper)
+      return sound ? [whisperOf(targetOf(investigator), { assetId: sound.id })] : null
+    }
+    case 'vacuum':
+      return [{ type: 'mythos.vacuum', active: active === true }]
+    case 'dialogue':
+      return [{ type: 'submix.dialogue', active: active === true }]
+    default:
+      return null
+  }
+}
 
 const CHASE_PLACES = ['foot', 'vehicle', 'underground', 'cosmic']
 const CHASE_ENDS = ['escaped', 'caught', 'aborted']
@@ -485,6 +706,14 @@ export function parseCue(text) {
       return /^[123]$/.test(value ?? '') ? { type: 'mythos.level', level: Number(value) } : null
     case 'vacuum':
       return ['on', 'off'].includes(words[0]) && words.length === 1 ? { type: 'mythos.vacuum', active: words[0] === 'on' } : null
+    case 'dialogue':
+      return ['on', 'off'].includes(words[0]) && words.length === 1 ? { type: 'submix.dialogue', active: words[0] === 'on' } : null
+    case 'effect':
+    case 'playlist':
+    case 'loop':
+      return value ? { type: NAMED[action.toLowerCase()], name: value.slice(0, MAX_NAME) } : null
+    case 'sting':
+      return value ? null : { type: 'scene.sting' }
     case 'chase': {
       const [first, second] = words
       if (words.length > 2) return null

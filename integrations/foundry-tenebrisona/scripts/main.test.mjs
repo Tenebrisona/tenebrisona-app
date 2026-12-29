@@ -5,7 +5,9 @@ import { parseVttEvent } from '../../../electron/main/ipc/vtt-event.ts'
 const SNAPSHOT = {
   investigators: [], groupSanity: null, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
   chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 },
-  scenes: [{ id: 1, name: 'Porão', kind: 'continuous' }]
+  scenes: [{ id: 1, name: 'Porão', kind: 'continuous' }],
+  investigation: { id: 7, title: 'Corbitt' }, isLive: true, isPaused: false, playlists: [], loops: [], effects: [],
+  submix: { dialogueMode: false, musicMuted: false, ambienceMuted: false, sfxMuted: false }
 }
 /** As in Foundry: several listeners for one name, each with its number. */
 const listeners = new Map()
@@ -22,6 +24,8 @@ const hooks = {
 const events = []
 const settings = new Map()
 const notices = []
+const keys = new Map()
+const menus = new Map()
 const packets = []
 let bridge
 let harvey
@@ -38,7 +42,8 @@ beforeEach(async () => {
   harvey = { uuid: 'Actor.h', name: 'Harvey', type: 'character', isToken: false, hasPlayerOwner: true, system: { attribs: { san: { value: 60 } } }, testUserPermission: (user) => user.id === 'ana' }
   const user = { id: 'gm', isGM: true, active: true }
   vi.stubGlobal('Hooks', { on: hooks.on, once: hooks.on, off: hooks.off, callAll: () => {} })
-  vi.stubGlobal('document', { addEventListener: () => {} })
+  vi.stubGlobal('document', { addEventListener: () => {}, querySelector: () => null })
+  vi.stubGlobal('foundry', { applications: { api: { ApplicationV2: class {} } } })
   vi.stubGlobal('fromUuidSync', (uuid) => (uuid === 'Actor.h' ? harvey : null))
   vi.stubGlobal('ui', { notifications: { info: (text) => notices.push(text), warn: (text) => notices.push(text), error: (text) => notices.push(text) } })
   vi.stubGlobal('CONFIG', { queries: {}, TextEditor: { enrichers: [] } })
@@ -47,7 +52,9 @@ beforeEach(async () => {
     user, users: Object.assign([user, { id: 'ana', name: 'Ana', isGM: false, active: true, query: async (name, packet) => void packets.push([name, packet]) }], { activeGM: user, get: (id) => ({ gm: user, ana: { id: 'ana', isGM: false } })[id] }), system: { id: 'CoC7', version: '9.2' }, version: '13.350', actors: [harvey], items: [], combats: [], paused: false,
     modules: new Map([['tenebrisona-vtt', { version: '1.2.0' }]]),
     i18n: { localize: (key) => key },
+    keybindings: { register: (_module, action, options) => keys.set(action, options) },
     settings: {
+      registerMenu: (_module, key, options) => menus.set(key, options),
       register: (_module, key, { default: value }) => settings.set(key, { enabled: true, token: 'token', port }[key] ?? value),
       get: (_module, key) => settings.get(key)
     }
@@ -212,6 +219,92 @@ it('plays the scene of the map that was activated, and silences its playlist, no
   expect(hooks.count('updatePlaylist')).toBe(0)
   const [level, scene] = [{ type: 'mythos.level', level: 2 }, { type: 'scene.play', nameOrId: 'Porão' }]
   await arrive(level, scene, level, scene)
+})
+
+it('registers in `init` what Foundry takes only then, and shows no setting of the bridge in the common list', () => {
+  expect([...keys.keys()]).toEqual(['panel', 'dialogue', 'mythos1', 'mythos2', 'mythos3', 'vacuum', 'push', 'sting', 'stop'])
+  expect(menus.get('config')).toMatchObject({ restricted: true, type: expect.any(Function) })
+  expect(CONFIG.TextEditor.enrichers).toHaveLength(1)
+  expect(settings.get('autoSanity')).toBe(true)
+})
+
+it('hears a token without a link as the investigator that it copies', async () => {
+  const copy = { ...harvey, uuid: 'Scene.s.Token.t.Actor.h', name: 'Cópia', isToken: true, token: { baseActor: harvey }, system: { attribs: { san: { value: 60 } } } }
+  hooks.get('updateActor')(copy, { name: 'x' })
+  copy.system.attribs.san.value = 57
+  hooks.get('updateActor')(copy, { system: { attribs: { san: { value: 57 } } } })
+  await arrive({ type: 'sanity.loss', ...who, points: 3 })
+
+  // A copy that comes to the map already hurt lost nothing now
+  const late = { ...copy, uuid: 'Scene.s.Token.u.Actor.h', system: { attribs: { san: { value: 40 } } } }
+  hooks.get('createToken')({ actorLink: false, actor: late })
+  late.system.attribs.san.value = 38
+  hooks.get('updateActor')(late, { system: { attribs: { san: { value: 38 } } } })
+  await arrive({ type: 'sanity.loss', ...who, points: 3 }, { type: 'sanity.loss', ...who, points: 2 })
+
+  const orphan = { ...copy, uuid: 'Scene.s.Token.o.Actor.x', name: 'Órfão', token: { baseActor: null } }
+  hooks.get('updateActor')(orphan, {})
+  hooks.get('updateActor')(orphan, {})
+  expect(notices.filter((words) => words === 'TENEBRISONA.Status.looseToken')).toHaveLength(1)
+  expect(events).toHaveLength(4)
+})
+
+it('starts the insanities that the Keeper marks in the sheet, and waits for the card that tells the bout', async () => {
+  const mark = (conditions) => {
+    harvey.system.conditions = conditions
+    hooks.get('updateActor')(harvey, { system: { conditions } })
+  }
+  const on = { value: true }
+  mark({ indefInsane: on })
+  await arrive({ type: 'sanity.indefinite_start', ...who })
+  events.length = 2
+  mark({ indefInsane: on, tempoInsane: { ...on, realTime: true, duration: 4 } })
+  const load = { as: 'CoC7SanCheckCard', actorUuid: 'Actor.h', boutOfMadnessResolved: true, boutRealTime: true, boutDuration: 4, boutResult: { name: '', description: 'Mania' } }
+  hooks.get('updateChatMessage')({ id: 'm', flags: { CoC7: { load } } }, { flags: { CoC7: { load: { boutOfMadnessResolved: true } } } })
+  await new Promise((resolve) => setTimeout(resolve, 1700))
+  expect(events.slice(2).map(({ type }) => type)).toEqual(['sanity.bout'])
+  mark({ indefInsane: on })
+  mark({ indefInsane: on, tempoInsane: on })
+  await vi.waitFor(() => expect(events.at(-1)).toEqual({ type: 'sanity.temporary_start', ...who }), { timeout: 3000 })
+})
+
+it('opens an investigation of the lobby, and sends a cue only when the session has what it names', async () => {
+  const t = game.tenebrisona
+  bridge.publishLobby({ activeInvestigation: null, investigations: [{ id: 7, title: 'Corbitt', type: 'oneshot' }] })
+  await vi.waitFor(() => expect(t.lobby?.investigations).toHaveLength(1))
+  bridge.publish(null)
+  await vi.waitFor(() => expect(t.state).toBeNull())
+  await t.openInvestigation(7)
+  bridge.publish({ ...SNAPSHOT, effects: [{ id: 5, title: 'Grito', isPlaying: false }] })
+  await vi.waitFor(() => expect(t.state).not.toBeNull())
+  expect(await t.cue('effect:grito')).toBe(true)
+  expect(await t.cue('effect:Sino')).toBe(false)
+  await expect(t.cue('dance')).rejects.toThrow('unknown cue')
+  expect(events.filter(({ type }) => type === 'investigation.open' || type === 'effect.fire')).toEqual([{ type: 'investigation.open', id: 7 }, { type: 'effect.fire', id: 5 }])
+  expect(notices).toContain('TENEBRISONA.Cue.unknown')
+})
+
+it('imports the cast: the strangers come in, and the Sanity of the sheet wins', async () => {
+  bridge.publish({ ...SNAPSHOT, investigators: [{ id: 1, externalId: 'Actor.h', characterName: 'Harvey', sanity: 48 }] })
+  await vi.waitFor(() => expect(game.tenebrisona.state.investigators).toHaveLength(1))
+  events.length = 0
+  await game.tenebrisona.importParty()
+  expect(events.map(({ type }) => type)).toEqual(['party.sync', 'investigator.sync', 'party.import_strangers'])
+  expect(events[1]).toMatchObject({ ...who, sanity: 60 })
+
+  // Paired only by the name, a moment ago; and then a copy on the map that knows another Sanity
+  bridge.publish({ ...SNAPSHOT, investigators: [{ id: 1, externalId: null, characterName: 'HARVEY', sanity: 48 }] })
+  await vi.waitFor(() => expect(game.tenebrisona.state.investigators[0].externalId).toBeNull())
+  events.length = 0
+  await game.tenebrisona.importParty()
+  expect(events.map(({ type }) => type)).toContain('investigator.sync')
+  harvey.id = 'h'
+  const copy = { ...harvey, isToken: true, token: { baseActor: harvey }, system: { attribs: { san: { value: 52 } } } }
+  game.scenes = [{ tokens: [{ actorLink: false, actorId: 'h', actor: copy }] }]
+  events.length = 0
+  await game.tenebrisona.importParty()
+  expect(events.map(({ type }) => type)).toEqual(['party.sync', 'party.import_strangers'])
+  expect(notices.at(-1)).toBe('TENEBRISONA.Config.divergent')
 })
 
 it('pauses with Foundry only when the Keeper asked for it', async () => {

@@ -310,7 +310,7 @@ describe('the conditions of the sheet', () => {
   it('ends the bout or the insanity, whichever the condition was', () => {
     const bout = sheet({ tempoInsane: { realTime: true, duration: 4 } })
     expect(after(bout, sheet())).toEqual([[{ type: 'sanity.bout_end', ...target }]])
-    expect(after(bout, sheet(), sheet({ tempoInsane: {} }), sheet())).toEqual([[{ type: 'sanity.bout_end', ...target }], [], [{ type: 'sanity.temporary_end', ...target }]])
+    expect(after(bout, sheet(), sheet({ tempoInsane: {} }), sheet())).toEqual([[{ type: 'sanity.bout_end', ...target }], [{ type: 'sanity.temporary_start', ...target }], [{ type: 'sanity.temporary_end', ...target }]])
     expect(after(sheet({ indefInsane: {} }), sheet())).toEqual([[{ type: 'sanity.indefinite_end', ...target }]])
   })
 
