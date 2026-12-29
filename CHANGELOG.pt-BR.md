@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.4.0] - 2026-12-29
+
+### Na mesa
+- Atalhos fora do app: com o Foundry, o PDF ou outro programa em foco, `Alt+Shift` e a tecla de sempre mudam o nível do Mythos, ligam o Vácuo e o Modo Diálogo, forçam a rolagem e tocam os nove primeiros efeitos. Vêm desligados: ligue em Configurações, onde o app também avisa se outro programa já usa uma combinação.
+
 ## [0.3.2] - 2026-12-29
 
 ### Foundry VTT

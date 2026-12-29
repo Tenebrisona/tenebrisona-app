@@ -88,6 +88,18 @@ export const settings = {
   shortcutsOff: 'Off',
   shortcutsOffHint: 'Letters and numbers do nothing. F1 to F9 and Esc still work.',
   shortcutsRest: 'The keys rest while you type or while a dialog is open.',
+
+  global: 'Shortcuts outside the app',
+  globalHint: 'Run the session with Foundry, the PDF or another program in focus. They only work with an investigation open on the screen.',
+  globalOff: 'Off',
+  globalOffHint: 'The keys only answer with Tenebrisona in focus.',
+  globalAltShiftHint: 'The same letter or number as in the app, with Alt and Shift.',
+  globalCtrlAltShiftHint: 'For when another program already uses Alt+Shift.',
+  globalPush: 'Push the Roll: press to start, and again to give up',
+  globalPushSuccess: 'Success in the current roll',
+  globalPushFail: 'Failure in the current roll',
+  globalTaken: 'Already used by another program, with no effect outside the app: {keys}.',
+
   voiceShortcuts: 'In the Voice Creator',
   voiceCompare: 'Switch between clean and modulated voice',
   homeShortcuts: 'On the home screen',

@@ -1,7 +1,7 @@
 import { ipcMain } from 'electron'
 import { SettingsRepo } from '../../services/db/repositories/settings.repo.js'
 import {
-  DEFAULT_SETTINGS, DEVICE_ID_MAX_LENGTH, DUCKING_REDUCTION_DB, DUCKING_THRESHOLD_DB, MAX_VOICE_VOLUME, MOTION_PREFERENCES, SHORTCUT_MODES
+  DEFAULT_SETTINGS, DEVICE_ID_MAX_LENGTH, DUCKING_REDUCTION_DB, DUCKING_THRESHOLD_DB, GLOBAL_SHORTCUT_MODES, MAX_VOICE_VOLUME, MOTION_PREFERENCES, SHORTCUT_MODES
 } from '../../../src/shared/types/settings.types.js'
 import { GROUP_SANITY_MODES } from '../../../src/shared/types/sanity.types.js'
 import { LOCALES, setLocale } from '../../../src/shared/i18n/index.js'
@@ -61,6 +61,7 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   ambienceVolume: number('ambience_volume', 0, 1),
   sfxVolume: number('sfx_volume', 0, 1),
   singleKeyShortcuts: oneOf('single_key_shortcuts', SHORTCUT_MODES),
+  globalShortcuts: oneOf('global_shortcuts', GLOBAL_SHORTCUT_MODES),
   voiceDuckingEnabled: boolean('voice_ducking_enabled'),
   voiceDuckingThresholdDb: number('voice_ducking_threshold_db', DUCKING_THRESHOLD_DB.min, DUCKING_THRESHOLD_DB.max),
   voiceDuckingReductionDb: number('voice_ducking_reduction_db', DUCKING_REDUCTION_DB.min, DUCKING_REDUCTION_DB.max),

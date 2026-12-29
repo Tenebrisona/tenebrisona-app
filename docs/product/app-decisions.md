@@ -26,6 +26,14 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - Recorded voice lines have no channel in the Submix. The previews of the Liber and of Prep do not go through it either: they sound as the file is.
 - A muted effect does not lower the music, even with "Lower the music when it plays".
 
+## Shortcuts outside the app
+
+- They come turned off, and the app only holds the keys of the system while an investigation is on the screen. In the menu, in the Liber and in Settings, they go back to the other programs.
+- There is no option with only `Ctrl+Alt`: on Windows that is `AltGr`, which types `/` and `?` on Brazilian keyboards.
+- The system does not tell when a key is let go. So, outside the app, Push the Roll is not a hold: one press starts it, `S` or `F` answers, and another press gives up.
+- A held key repeats. The commands ignore a second press for 1.1 s, so that the Vacuum does not turn on and off. The effects take fast presses, so holding one may play it twice.
+- They work even with a dialog of the app open: the Keeper is in another program and does not see it.
+
 ## Scenes, stems and transitions
 
 - Stems change music together: they enter on the same bar of the previous music, and the key of the change comes from the first one that is heard. Their speed never changes, so that they do not drift apart.

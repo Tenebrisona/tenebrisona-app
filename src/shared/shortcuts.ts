@@ -1,5 +1,5 @@
 import type { MessageKey } from './i18n/index.js'
-import type { ShortcutMode } from './types/settings.types'
+import type { ShortcutMode } from './types/settings.types.js'
 
 export interface Shortcut {
   /** As they are printed on the buttons. */
