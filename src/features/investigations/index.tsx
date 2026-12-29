@@ -2,9 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PiPlusBold } from 'react-icons/pi'
 import { saveInvestigation, useInvestigationStore } from './investigation.store'
 import { useNotesStore } from './notes.store'
-import { openInvestigators } from '../../state/investigators.store'
-import { useChaseStore } from '../../state/chase.store'
-import { useMythosStore } from '../../state/mythos.store'
+import { openInvestigation } from './open-investigation'
 import { useSessionLogStore } from './session-log.store'
 import type { InvestigationSummary } from '../../shared/types/investigation.types'
 import type { InvestigationInput, NewInvestigation } from '../../shared/types/ipc'
@@ -36,7 +34,7 @@ type OpenModal =
 export default function Investigations() {
   useLocale()
   const {
-    investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation, setActive,
+    investigations, setInvestigations, addInvestigation, updateInvestigation, removeInvestigation,
     filters, setFilters: change
   } = useInvestigationStore()
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>(investigations.length > 0 ? 'ready' : 'loading')
@@ -143,17 +141,13 @@ export default function Investigations() {
 
   const open = (investigation: InvestigationSummary) =>
     attempt(investigation.id, t('investigations.openFailed', { title: investigation.title }), async () => {
-      if (!(await openInvestigators(investigation.id))) {
+      if (!(await openInvestigation(investigation))) {
         // Not "restart the app": what is not saved is only in the memory
         setActionError({
           id: investigation.id,
           text: t('investigations.openUnsaved', { title: investigation.title })
         })
-        return
       }
-      useMythosStore.getState().dispatch({ type: 'reset' })
-      useChaseStore.getState().dispatch({ type: 'reset' })
-      setActive(investigation)
     })
 
   const toggleArchived = ({ id, title, archived }: InvestigationSummary) =>

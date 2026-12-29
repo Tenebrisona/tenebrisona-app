@@ -8,6 +8,20 @@ import { resolveSessionLoadout } from '../../state/session-loadout'
 import type { SessionLoadout } from '../../state/session-loadout'
 import { useInvestigationStore } from '../investigations/investigation.store'
 
+/** The same as `useLoadout`, for who is not a component. */
+export function readLoadout(): SessionLoadout {
+  const { activeInvestigation } = useInvestigationStore.getState()
+  const collection = useCollectionsStore.getState().collections.find(({ id }) => id === activeInvestigation?.default_collection_id)
+  return resolveSessionLoadout({
+    assets: useAudioStore.getState().assets,
+    playlists: usePlaylistsStore.getState().playlists,
+    scenes: useScenesStore.getState().scenes,
+    scope: activeInvestigation?.soundboard_scope ?? 'all',
+    chosenIds: useLoadoutStore.getState().assetIds,
+    collectionIds: collection ? new Set(collection.asset_ids) : null
+  })
+}
+
 /** What the Keeper put on the table of the open investigation. */
 export function useLoadout(): SessionLoadout {
   const assets = useAudioStore((s) => s.assets)
