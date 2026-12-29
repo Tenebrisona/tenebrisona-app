@@ -96,7 +96,7 @@ export function createVttLink({
           if (paired) {
             // A loss that only the app knows still counts for the day
             const dayLoss = Math.max(member.dayLoss ?? 0, paired.mind.dayLoss)
-            useInvestigatorsStore.getState().dispatchSanity(paired.id, alignEvents({ ...member, dayLoss }, random))
+            useInvestigatorsStore.getState().dispatchSanity(paired.id, alignEvents({ ...member, dayLoss }, random, paired.mind.phase.name))
             continue
           }
           // The actor was made again in the tabletop, with another id: the old one is in no member

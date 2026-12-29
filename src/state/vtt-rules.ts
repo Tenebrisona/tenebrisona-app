@@ -36,11 +36,16 @@ type SheetMind = Pick<VttPartyMember, 'dayLoss' | 'isTemporary' | 'isIndefinite'
 /**
  * What the sheet says of the day and of the insanities, for a mind that may not know it yet. What the sheet does not
  * have ends nothing here: the Keeper may have it only in the app, and the system does not mark a bout told in summary.
+ * CoC7 marks the temporary one in any loss of 5 or more, before the INT roll: while the roll or its bout is waiting, it
+ * says nothing.
  */
-export function alignEvents({ dayLoss, isTemporary, isIndefinite }: SheetMind, random: () => number = Math.random): SanityEvent[] {
+export function alignEvents(
+  { dayLoss, isTemporary, isIndefinite }: SheetMind, random: () => number = Math.random, phase: Mind['phase']['name'] = 'sane'
+): SanityEvent[] {
+  const isWaiting = phase === 'int_check' || phase === 'bout_due'
   return [
     ...(dayLoss === undefined ? [] : [{ type: 'day_loss_set', dayLoss } as const]),
-    ...(isIndefinite ? [{ type: 'indefinite_insanity_set' } as const] : isTemporary ? [{ type: 'temporary_insanity_set', hours: rollD10(random) } as const] : [])
+    ...(isIndefinite ? [{ type: 'indefinite_insanity_set' } as const] : isTemporary && !isWaiting ? [{ type: 'temporary_insanity_set', hours: rollD10(random) } as const] : [])
   ]
 }
 
@@ -86,8 +91,8 @@ export function toSanityEvents(event: VttIncomingEvent, mind: Mind, random: () =
       // An indefinite insanity goes on without its bout, and who still had to roll INT has nothing left to roll
       return [{ type: 'int_check_failed' }, { type: 'bout_ended' }, { type: 'temporary_insanity_ended' }]
     case 'sanity.temporary_start':
-      // The card of the system marks it too, and there the bout has a kind
-      return mind.phase.name === 'bout' || mind.phase.name === 'latent' ? [] : toBout({ ...event, type: 'sanity.bout' }, mind, random)
+      // Any loss of 5 or more marks it too: there, the INT roll and the card decide
+      return mind.phase.name !== 'sane' ? [] : toBout({ ...event, type: 'sanity.bout' }, mind, random)
     case 'sanity.indefinite_start':
       return [{ type: 'indefinite_insanity_set' }]
     case 'investigator.sync':
@@ -95,7 +100,7 @@ export function toSanityEvents(event: VttIncomingEvent, mind: Mind, random: () =
         ...(event.mythos === undefined ? [] : [{ type: 'mythos_changed', mythos: event.mythos } as const]),
         // The same Sanity is no correction, and keeps what can be undone
         ...(event.sanity === undefined || event.sanity === mind.sanity ? [] : [{ type: 'sanity_corrected', sanity: event.sanity } as const]),
-        ...alignEvents(event, random)
+        ...alignEvents(event, random, mind.phase.name)
       ]
     case 'sanity.indefinite_end':
       return [{ type: 'indefinite_insanity_cured' }]

@@ -55,10 +55,14 @@ it('ends what the sheet no longer has, from wherever the mind is', () => {
 describe('the conditions of the sheet', () => {
   const align = (mind: Mind, sheet: Parameters<typeof alignEvents>[0]) => after(mind, ...alignEvents(sheet, random))
 
-  it('start a bout when the Keeper marks them, unless one already came', () => {
+  it('start a bout when the Keeper marks them, and wait for the INT roll of a loss that marked them', () => {
     const start = { type: 'sanity.temporary_start', ...who } as const
-    for (const mind of [sane, waiting, due]) expect(take(mind, start).phase).toMatchObject({ name: 'bout', insanity: { type: 'temporary' }, bout: { kind: 'paranoia', rounds: 4 } })
-    for (const mind of [inBout, latent, permanent]) expect(take(mind, start)).toEqual(mind)
+    expect(take(sane, start).phase).toMatchObject({ name: 'bout', insanity: { type: 'temporary' }, bout: { kind: 'paranoia', rounds: 4 } })
+    for (const mind of [waiting, due, inBout, latent, permanent]) expect(take(mind, start)).toEqual(mind)
+    for (const mind of [waiting, due]) {
+      expect(take(mind, { type: 'investigator.sync', ...who, isTemporary: true })).toEqual(mind)
+      expect(alignEvents({ isTemporary: true }, random, mind.phase.name)).toEqual([])
+    }
   })
 
   it('leave the scar of an indefinite insanity, without a bout and without ending one', () => {
