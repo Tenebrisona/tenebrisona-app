@@ -105,6 +105,7 @@ const api: TenebrisonaAPI = {
   rotateVttToken: () => ipcRenderer.invoke('vtt:rotateToken'),
   exportVttModule: () => ipcRenderer.invoke('vtt:exportModule'),
   publishVttState: (snapshot) => ipcRenderer.invoke('vtt:publishState', snapshot),
+  publishVttLobby: (lobby) => ipcRenderer.invoke('vtt:publishLobby', lobby),
   onVttEvent: (listener) => listenTo('vtt:event', listener),
   onVttStatus: (listener) => listenTo('vtt:status', listener),
 

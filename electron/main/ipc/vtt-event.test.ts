@@ -42,7 +42,31 @@ describe('parseVttEvent', () => {
     { type: 'chase.end', outcome: 'escaped', auto: true },
     { type: 'scene.play', nameOrId: 'O porão' },
     { type: 'scene.play', nameOrId: 4 },
-    { type: 'audio.stop_all' }
+    { type: 'audio.stop_all' },
+    { type: 'investigation.open', id: 3 },
+    { type: 'party.import_strangers' },
+    { type: 'party.sync', members: [{ ...who, dayLoss: 12, isTemporary: false, isIndefinite: true }] },
+    { type: 'investigator.sync', ...who, sanity: 40, mythos: 3, dayLoss: 0, isTemporary: true, isIndefinite: false },
+    { type: 'investigator.sync', externalId: 'a1' },
+    { type: 'sanity.temporary_start', ...who },
+    { type: 'sanity.indefinite_start', ...who },
+    { type: 'scene.stop' },
+    { type: 'scene.sting' },
+    { type: 'scene.sting', assetId: 9 },
+    { type: 'playlist.toggle', id: 2 },
+    { type: 'playlist.next' },
+    { type: 'loop.toggle', id: 5 },
+    { type: 'loop.volume', id: 5, volume: 0.35 },
+    { type: 'effect.fire', id: 6 },
+    { type: 'submix.dialogue' },
+    { type: 'submix.dialogue', active: false },
+    { type: 'submix.mute', channel: 'sfx' },
+    { type: 'submix.mute', channel: 'ambience', muted: true },
+    { type: 'submix.volume', channel: 'master', volume: 0 },
+    { type: 'submix.volume', channel: 'music', volume: 1 },
+    { type: 'whisper.cue', ...who, kind: 'bout' },
+    { type: 'whisper.cue', ...who, kind: 'bout', bout: 'mania' },
+    { type: 'whisper.cue', characterName: 'Harvey', kind: 'asset', assetId: 7 }
   ])('accepts $type, and drops what is not of the contract', (event) => {
     expect(parseVttEvent({ ...event, extra: 'x', __proto__: { polluted: true } })).toEqual(event)
   })
@@ -89,6 +113,23 @@ describe('parseVttEvent', () => {
     { type: 'investigator.status', ...who },
     { type: 'investigator.status', isDead: true },
     { type: 'session.pause', paused: 'yes' },
+    ...['investigation.open', 'playlist.toggle', 'loop.toggle', 'effect.fire'].flatMap((type) => [0, -1, 1.5, '3', null, undefined].map((id) => ({ type, id }))),
+    ...[{ dayLoss: -1 }, { dayLoss: 100 }, { isTemporary: 1 }, { isIndefinite: 'yes' }].flatMap((extra) => [
+      { type: 'party.sync', members: [{ ...who, ...extra }] }, { type: 'investigator.sync', ...who, ...extra }
+    ]),
+    { type: 'investigator.sync', sanity: 40 },
+    { type: 'sanity.temporary_start' },
+    { type: 'scene.sting', assetId: 'x' },
+    ...[-0.1, 1.1, '1', NaN, undefined].flatMap((volume) => [{ type: 'loop.volume', id: 5, volume }, { type: 'submix.volume', channel: 'sfx', volume }]),
+    { type: 'submix.volume', channel: 'voice', volume: 1 },
+    { type: 'submix.mute', channel: 'master' },
+    { type: 'submix.mute', channel: 'sfx', muted: 'no' },
+    { type: 'submix.dialogue', active: 1 },
+    { type: 'whisper.cue', ...who },
+    { type: 'whisper.cue', kind: 'bout' },
+    { type: 'whisper.cue', ...who, kind: 'synth' },
+    { type: 'whisper.cue', ...who, kind: 'bout', bout: 'rage' },
+    { type: 'whisper.cue', ...who, kind: 'asset' },
     ...['', 0, -1, 1.5, null].map((nameOrId) => ({ type: 'scene.play', nameOrId }))
   ])('refuses %j', (event) => {
     expect(() => parseVttEvent(event)).toThrow(TypeError)

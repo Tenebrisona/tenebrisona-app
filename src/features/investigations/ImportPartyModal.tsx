@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import { createMind, maxSanity, statusOf } from '../../state/sanity-rules'
+import { maxSanity } from '../../state/sanity-rules'
 import { plainName } from '../../state/vtt-rules'
 import type { InvestigatorData } from '../../shared/types/ipc'
 import type { VttPartyMember } from '../../shared/types/vtt.types'
 import Modal from '../../shared/ui/modal/modal'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
+import { toInvestigator } from './import-party'
 
 type ImportPartyModalProps = {
   /** Who the tabletop has and the investigation does not. */
@@ -49,14 +50,7 @@ export default function ImportPartyModal({ strangers, onCreate, onClose }: Impor
           linkExternal(Number(choice.slice(LINK.length)), member.externalId)
           continue
         }
-        const mind = createMind(member.sanity ?? 0, member.mythos)
-        await onCreate({
-          character_name: member.characterName,
-          player_name: member.playerName ?? t('investigations.importedPlayer'),
-          status: statusOf(mind, member.isDead === true),
-          mind,
-          external_id: member.externalId
-        })
+        await onCreate(toInvestigator(member))
       }
       onClose()
     } catch (cause) {

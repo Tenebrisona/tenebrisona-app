@@ -13,7 +13,7 @@ import type { AssetSound } from '../asset-sound.js'
 import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../psychological.js'
 import type { BoutKind } from './sanity.types.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
-import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
+import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttLobby, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
 import type { DiscordStatus } from './discord.types.js'
 import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
 
@@ -352,6 +352,8 @@ export interface TenebrisonaAPI {
   exportVttModule: () => Promise<VttModuleExport>
   /** What the tabletops see. Null while no session is on the screen: their events are refused. */
   publishVttState: (snapshot: VttStateSnapshot | null) => Promise<void>
+  /** The investigations that a tabletop may open. */
+  publishVttLobby: (lobby: VttLobby) => Promise<void>
   onVttEvent: (listener: (event: VttIncomingEvent) => void) => () => void
   onVttStatus: (listener: (status: VttBridgeStatus) => void) => () => void
 

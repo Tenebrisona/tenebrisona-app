@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { sanityReducer, createMind } from './sanity-rules'
-import { followSheet, toSanityEvents, toSnapshot } from './vtt-rules'
+import { alignEvents, followSheet, importableOf, mindOfMember, toSanityEvents, toSnapshot } from './vtt-rules'
+import { toStage } from './vtt-stage'
 import { NO_CHASE } from './chase-rules'
+import { FULL_VOLUMES, NOTHING_MUTED } from './submix-rules'
+import type { Investigator } from '../shared/types/investigation.types'
 import type { Mind, SanityEvent } from '../shared/types/sanity.types'
 import type { VttIncomingEvent } from '../shared/types/vtt.types'
 
@@ -49,6 +52,59 @@ it('ends what the sheet no longer has, from wherever the mind is', () => {
   expect(take(waiting, { type: 'sanity.day_end', ...who })).toMatchObject({ dayStart: 55, dayLoss: 0 })
 })
 
+describe('the conditions of the sheet', () => {
+  const align = (mind: Mind, sheet: Parameters<typeof alignEvents>[0]) => after(mind, ...alignEvents(sheet, random))
+
+  it('start a bout when the Keeper marks them, unless one already came', () => {
+    const start = { type: 'sanity.temporary_start', ...who } as const
+    for (const mind of [sane, waiting, due]) expect(take(mind, start).phase).toMatchObject({ name: 'bout', insanity: { type: 'temporary' }, bout: { kind: 'paranoia', rounds: 4 } })
+    for (const mind of [inBout, latent, permanent]) expect(take(mind, start)).toEqual(mind)
+  })
+
+  it('leave the scar of an indefinite insanity, without a bout and without ending one', () => {
+    const start = { type: 'sanity.indefinite_start', ...who } as const
+    for (const mind of [sane, waiting, latent]) expect(take(mind, start).phase).toEqual({ name: 'latent', insanity: { type: 'indefinite' } })
+    expect(take(due, start).phase).toEqual({ name: 'bout_due', insanity: { type: 'indefinite' } })
+    expect(take(inBout, start).phase).toEqual({ name: 'bout', insanity: { type: 'indefinite' }, bout: { kind: 'mania', rounds: 9 } })
+    expect(take(permanent, start)).toEqual(permanent)
+  })
+
+  it('bring the day, so that the next loss completes the fifth of it', () => {
+    const mind = align(createMind(49), { dayLoss: 11 })
+    expect(mind).toEqual({ ...createMind(49), dayStart: 60, dayLoss: 11 })
+    expect(after(mind, { type: 'sanity_lost', amount: 1 }).phase).toEqual({ name: 'bout_due', insanity: { type: 'indefinite' } })
+    expect(align(mind, { dayLoss: 11 })).toBe(mind)
+  })
+
+  it('are quiet when the table connects, and what they do not have ends nothing', () => {
+    expect(align(sane, { isTemporary: true }).phase).toEqual({ name: 'latent', insanity: { type: 'temporary', hours: 4 } })
+    expect(align(sane, { isTemporary: true, isIndefinite: true }).phase).toEqual({ name: 'latent', insanity: { type: 'indefinite' } })
+    expect(align(inBout, { isTemporary: true })).toBe(inBout)
+    expect(align(latent, { isTemporary: false, isIndefinite: false })).toBe(latent)
+  })
+
+  it('come with the values of the sheet when the Keeper asks, and the same Sanity is no correction', () => {
+    const sync = { type: 'investigator.sync', ...who, sanity: 40, mythos: 10, dayLoss: 3 } as const
+    expect(take(sane, sync)).toEqual({ ...createMind(40, 10), dayStart: 43, dayLoss: 3 })
+    expect(toSanityEvents({ ...sync, sanity: 60 }, sane).map(({ type }) => type)).toEqual(['mythos_changed', 'day_loss_set'])
+  })
+
+  it('follow who was not imported yet, and come with who is', () => {
+    const member = { externalId: 'a1', characterName: 'Lia', sanity: 49, dayLoss: 11 }
+    const ill = followSheet(member, { type: 'sanity.indefinite_start', ...who })
+    expect(ill).toEqual({ ...member, isIndefinite: true })
+    expect(followSheet(ill, { type: 'investigator.sync', ...who, sanity: 30 })).toEqual({ ...ill, sanity: 30 })
+    expect(mindOfMember(ill)).toEqual({ ...createMind(49), dayStart: 60, dayLoss: 11, phase: { name: 'latent', insanity: { type: 'indefinite' } } })
+  })
+})
+
+it('imports without asking only who has a Sanity and a name of their own', () => {
+  const member = (externalId: string, characterName: string, sanity?: number) => ({ externalId, characterName, ...(sanity !== undefined && { sanity }) })
+  const here = { character_name: 'Rui', external_id: 'x' } as Investigator
+  const party = [member('a1', 'Lia', 50), member('a2', 'LÍA', 40), member('a3', 'Rui', 40), member('a4', 'Zoé'), member('x', 'Rui', 60), member('a5', 'Ana', 0)]
+  expect(importableOf(party, [here]).map(({ externalId }) => externalId)).toEqual(['a1', 'a5'])
+})
+
 it('takes the Mythos with the maximum, and nothing from what is not about the mind', () => {
   expect(take(sane, { type: 'sanity.mythos', ...who, mythos: 50 })).toMatchObject({ mythos: 50, sanity: 49, dayLoss: 0 })
   for (const event of [{ type: 'audio.stop_all' }, { type: 'session.pause', paused: true }, { type: 'investigator.status', ...who, isDead: true }] as const) {
@@ -66,6 +122,21 @@ it('follows the sheet of who was not imported yet', () => {
 
 it('tells the scenes without their notes or steps', () => {
   const scene = { id: 4, investigation_id: 1, name: 'O Porão', notes: 'secret', show_in_live: 1 as const, position: 0, kind: 'sequential' as const, steps: [] }
-  const snapshot = toSnapshot({ investigators: [], groupSanity: null, groupThreshold: 'normal' }, { level: 1, isVacuum: false, isPushing: false, lastPush: null }, NO_CHASE, [scene])
-  expect(snapshot.scenes).toEqual([{ id: 4, name: 'O Porão', kind: 'sequential' }])
+  const stage = toStage({
+    investigation: { id: 1, title: 'A Casa' }, isLive: true, isPaused: false, assets: [], playlists: [], scenes: [scene], loadout: { loops: [], effects: [] },
+    playingIds: new Set(), playback: null, runningSceneId: 4, atmosphereId: null, hasStings: false,
+    volume: { master: 1, volumes: FULL_VOLUMES, muted: NOTHING_MUTED, dialogueMode: false }
+  })
+  const investigator: Investigator = {
+    id: 1, investigation_id: 1, player_name: 'Ana', character_name: 'Lia', sanity: 48, status: 'insane', mind: take(indefinite, bout), external_id: 'a1', in_session: 1
+  }
+  const snapshot = toSnapshot(
+    { investigators: [investigator], groupSanity: 47.6, groupThreshold: 'normal' }, { level: 1, isVacuum: false, isPushing: false, lastPush: null }, NO_CHASE, stage, (id) => id === 1
+  )
+  expect(snapshot.scenes).toEqual([{ id: 4, name: 'O Porão', kind: 'sequential', isActive: true, hasStings: false }])
+  expect(snapshot).toMatchObject({ investigation: { id: 1, title: 'A Casa' }, groupSanity: 48 })
+  expect(snapshot.investigators).toEqual([{
+    id: 1, externalId: 'a1', characterName: 'Lia', sanity: 48, maxSanity: 99, mythos: 0, dayStart: 60, dayLoss: 12, isDead: false,
+    phase: 'bout', insanity: 'indefinite', hasScar: true, bout: { kind: 'faint', rounds: 2 }, hasWhisperListener: true
+  }])
 })

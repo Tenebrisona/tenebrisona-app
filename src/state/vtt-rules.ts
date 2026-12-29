@@ -1,11 +1,11 @@
-import type { Investigator, Scene } from '../shared/types/investigation.types'
-import type { VttIncomingEvent, VttPartyMember, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
+import type { Investigator } from '../shared/types/investigation.types'
+import type { VttIncomingEvent, VttPartyMember, VttStage, VttStateSnapshot, VttTarget } from '../shared/types/vtt.types'
 import type { Mind, SanityEvent } from '../shared/types/sanity.types'
 import { boutFromRoll, rollD10 } from './bout-table'
 import type { ChaseState } from './chase-rules'
 import type { GroupSanity } from './group-sanity'
 import type { Tension } from './mythos-rules'
-import { maxSanity } from './sanity-rules'
+import { createMind, hasSonicScar, maxSanity, sanityReducer } from './sanity-rules'
 
 /** The way two names are compared: without accents, case or repeated spaces. */
 export const plainName = (name: string): string =>
@@ -24,6 +24,29 @@ export function findTarget(investigators: readonly Investigator[], { externalId,
 /** Who of the tabletop is not in the investigation yet. */
 export const strangersOf = (party: readonly VttPartyMember[], investigators: readonly Investigator[]): VttPartyMember[] =>
   party.filter((member) => findTarget(investigators, member) === undefined)
+
+/** Whom the Keeper can import without choosing anything: nobody here has this name, and the sheet has a Sanity. */
+export const importableOf = (party: readonly VttPartyMember[], investigators: readonly Investigator[]): VttPartyMember[] =>
+  strangersOf(party, investigators).filter(({ characterName, sanity }, index, strangers) =>
+    sanity !== undefined && ![...investigators.map((i) => i.character_name), ...strangers.slice(0, index).map((other) => other.characterName)]
+      .some((name) => plainName(name) === plainName(characterName)))
+
+type SheetMind = Pick<VttPartyMember, 'dayLoss' | 'isTemporary' | 'isIndefinite'>
+
+/**
+ * What the sheet says of the day and of the insanities, for a mind that may not know it yet. What the sheet does not
+ * have ends nothing here: the Keeper may have it only in the app, and the system does not mark a bout told in summary.
+ */
+export function alignEvents({ dayLoss, isTemporary, isIndefinite }: SheetMind, random: () => number = Math.random): SanityEvent[] {
+  return [
+    ...(dayLoss === undefined ? [] : [{ type: 'day_loss_set', dayLoss } as const]),
+    ...(isIndefinite ? [{ type: 'indefinite_insanity_set' } as const] : isTemporary ? [{ type: 'temporary_insanity_set', hours: rollD10(random) } as const] : [])
+  ]
+}
+
+/** The mind of who is imported, as the sheet has it. */
+export const mindOfMember = (member: VttPartyMember, random?: () => number): Mind =>
+  alignEvents(member, random).reduce(sanityReducer, createMind(member.sanity ?? 0, member.mythos))
 
 /** The bout, from wherever the mind is: the tabletop already decided it, so the steps before it are taken here. */
 function toBout(event: Extract<VttIncomingEvent, { type: 'sanity.bout' }>, { phase }: Mind, random: () => number): SanityEvent[] {
@@ -62,6 +85,18 @@ export function toSanityEvents(event: VttIncomingEvent, mind: Mind, random: () =
     case 'sanity.temporary_end':
       // An indefinite insanity goes on without its bout, and who still had to roll INT has nothing left to roll
       return [{ type: 'int_check_failed' }, { type: 'bout_ended' }, { type: 'temporary_insanity_ended' }]
+    case 'sanity.temporary_start':
+      // The card of the system marks it too, and there the bout has a kind
+      return mind.phase.name === 'bout' || mind.phase.name === 'latent' ? [] : toBout({ ...event, type: 'sanity.bout' }, mind, random)
+    case 'sanity.indefinite_start':
+      return [{ type: 'indefinite_insanity_set' }]
+    case 'investigator.sync':
+      return [
+        ...(event.mythos === undefined ? [] : [{ type: 'mythos_changed', mythos: event.mythos } as const]),
+        // The same Sanity is no correction, and keeps what can be undone
+        ...(event.sanity === undefined || event.sanity === mind.sanity ? [] : [{ type: 'sanity_corrected', sanity: event.sanity } as const]),
+        ...alignEvents(event, random)
+      ]
     case 'sanity.indefinite_end':
       return [{ type: 'indefinite_insanity_cured' }]
     case 'sanity.day_end':
@@ -86,6 +121,17 @@ export function followSheet(member: VttPartyMember, event: VttIncomingEvent): Vt
       }
     case 'investigator.status':
       return { ...member, isDead: event.isDead }
+    case 'sanity.temporary_start':
+    case 'sanity.temporary_end':
+      return { ...member, isTemporary: event.type === 'sanity.temporary_start' }
+    case 'sanity.indefinite_start':
+    case 'sanity.indefinite_end':
+      return { ...member, isIndefinite: event.type === 'sanity.indefinite_start' }
+    case 'investigator.sync': {
+      const { sanity, mythos, dayLoss, isTemporary, isIndefinite } = event
+      const sheet = Object.entries({ sanity, mythos, dayLoss, isTemporary, isIndefinite }).filter(([, value]) => value !== undefined)
+      return { ...member, ...Object.fromEntries(sheet) }
+    }
     default:
       return member
   }
@@ -101,11 +147,26 @@ export function toSnapshot(
   { investigators, groupSanity, groupThreshold }: Group,
   { level, isVacuum, isPushing }: Tension,
   { isActive, role, style, distance, round }: ChaseState,
-  scenes: readonly Scene[]
+  stage: VttStage,
+  hasListener: (investigatorId: number) => boolean
 ): VttStateSnapshot {
   return {
+    ...stage,
     investigators: investigators.map(({ id, external_id, character_name, sanity, status, mind }) => ({
-      id, externalId: external_id, characterName: character_name, sanity, maxSanity: maxSanity(mind.mythos), isDead: status === 'dead', phase: mind.phase.name
+      id,
+      externalId: external_id,
+      characterName: character_name,
+      sanity,
+      maxSanity: maxSanity(mind.mythos),
+      mythos: mind.mythos,
+      dayStart: mind.dayStart,
+      dayLoss: mind.dayLoss,
+      isDead: status === 'dead',
+      phase: mind.phase.name,
+      insanity: 'insanity' in mind.phase ? mind.phase.insanity.type : null,
+      hasScar: hasSonicScar(mind),
+      bout: mind.phase.name === 'bout' ? mind.phase.bout : null,
+      hasWhisperListener: hasListener(id)
     })),
     // An average may have a fraction, and the tabletop only shows it
     groupSanity: groupSanity === null ? null : Math.round(groupSanity),
@@ -113,7 +174,6 @@ export function toSnapshot(
     mythosLevel: level,
     isVacuum,
     isPushing,
-    chase: { isActive, role, style, distance, round },
-    scenes: scenes.map(({ id, name, kind }) => ({ id, name, kind }))
+    chase: { isActive, role, style, distance, round }
   }
 }
