@@ -395,6 +395,34 @@ describe('indefinite_insanity_cured', () => {
   )
 })
 
+describe('what the sheet of a tabletop says', () => {
+  it.each(everyPhase)('a temporary insanity without a bout, in %o', (phase) => {
+    const state = mind({ phase })
+    const next = reduce(state, { type: 'temporary_insanity_set', hours: 7 })
+    if (phase.name === 'sane' || phase.name === 'int_check') expect(next.phase).toEqual({ name: 'latent', insanity: { type: 'temporary', hours: 7 } })
+    else expect(next).toBe(state)
+    expect(reduce(state, { type: 'temporary_insanity_set', hours: 11 })).toBe(state)
+  })
+
+  it.each(everyPhase)('an indefinite insanity, which keeps the bout, in %o', (phase) => {
+    const state = mind({ phase })
+    const next = reduce(state, { type: 'indefinite_insanity_set' })
+    if (phase.name === 'permanent' || hasSonicScar(state)) return expect(next).toBe(state)
+    expect(next.phase).toEqual('insanity' in phase ? { ...phase, insanity: indefinite } : latent(indefinite))
+  })
+
+  it('the losses of the day, with the start that makes the fifth right', () => {
+    const next = reduce(mind({ sanity: 49, dayStart: 49 }), { type: 'day_loss_set', dayLoss: 11 })
+    expect(next).toEqual(mind({ sanity: 49, dayStart: 60, dayLoss: 11 }))
+    expect(lose(next, 1).phase).toEqual(due(indefinite))
+    expect(reduce(next, { type: 'day_loss_set', dayLoss: 11 })).toBe(next)
+    expect(reduce(next, { type: 'day_loss_set', dayLoss: 1.5 })).toBe(next)
+    expect(reduce(mind({ sanity: 90 }), { type: 'day_loss_set', dayLoss: 30 }).dayStart).toBe(99)
+    const lost = mind({ sanity: 0, phase: permanent })
+    expect(reduce(lost, { type: 'day_loss_set', dayLoss: 5 })).toBe(lost)
+  })
+})
+
 describe('selectors', () => {
   it.each(everyPhase)('canLoseSanity in %o', (phase) => {
     expect(canLoseSanity(mind({ phase }))).toBe(

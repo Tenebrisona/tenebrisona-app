@@ -67,6 +67,11 @@ export type SanityEvent =
   | { type: 'day_ended' }
   | { type: 'temporary_insanity_ended' }
   | { type: 'indefinite_insanity_cured' }
+  /** These three come from the sheet of the tabletop, which already decided them. None brings a bout, or changes the Sanity. */
+  | { type: 'temporary_insanity_set'; hours: number }
+  /** A bout that is going on, or due, goes on with it. */
+  | { type: 'indefinite_insanity_set' }
+  | { type: 'day_loss_set'; dayLoss: number }
 
 /** Which value drives the soundtrack. */
 export const GROUP_SANITY_MODES = ['average', 'worst'] as const

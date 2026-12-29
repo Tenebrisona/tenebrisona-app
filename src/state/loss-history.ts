@@ -43,7 +43,7 @@ export function trackEvent(
 }
 
 /** These answer a phase: without the phase that they answered, they never happened. */
-const ANSWERS: SanityEvent['type'][] = ['int_check_passed', 'int_check_failed', 'bout_started', 'bout_ended']
+const ANSWERS: SanityEvent['type'][] = ['int_check_passed', 'int_check_failed', 'bout_started', 'bout_ended', 'temporary_insanity_set', 'indefinite_insanity_set']
 
 /**
  * The mind as if the loss had never happened. What came later and does not
