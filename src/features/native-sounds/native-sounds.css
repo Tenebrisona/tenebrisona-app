@@ -172,6 +172,13 @@
   justify-content: flex-start;
 }
 
+.native-terrains {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 .native-source {
   display: flex;
   flex-wrap: wrap;

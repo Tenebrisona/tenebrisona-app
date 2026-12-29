@@ -12,8 +12,9 @@
 - The button to hear a bout plays the blow and one of the sounds that follow.
 
 ### Sounds of the app
-- 31 sounds of the bouts, the losses of Sanity, the Mythos and the pushed roll were replaced by new recordings.
-- Five sounds of the chase are now recordings: the pulse, the pursuer, the stumble, the maneuver and the capture. They are the same in every terrain. The escape is still synthesized.
+- 34 sounds of the bouts, the losses of Sanity, the Mythos and the pushed roll were replaced by new recordings.
+- The sounds of the chase are now recordings, and each terrain has its own pulse, pursuer, stumble, maneuver and capture: on foot, in a vehicle, underground and cosmic. The escape, the same in all of them, ends in a sigh with a cello.
+- In Native Effects, each sound of the chase can be heard in each terrain.
 
 ## [0.4.1] - 2026-12-29
 

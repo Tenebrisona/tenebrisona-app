@@ -24,15 +24,15 @@ O original mede -13,2 LUFS com pico de +0,8 dBTP. O resultado fica perto de -18 
 
 # Sons do app
 
-A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 37 stings do app, três para cada surto e para cada choque de Sanidade, e quatro para o Desmaio: `native/stingers/phobia_01.ogg`. Sem um arquivo, o app toca o sintetizador daquele slot.
+A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 38 stings do app, três para cada surto e para cada choque de Sanidade, e cinco para o Desmaio: `native/stingers/phobia_01.ogg`. Sem um arquivo, o app toca o sintetizador daquele slot.
 
 - `src/shared/native-recordings.ts`: o volume e as fontes de cada slot.
 - `src/shared/app-stingers.ts`: os stings, com o momento de cada um no surto e o volume de cada lista.
 - `src/shared/sound-sources.ts`: título, autor, licença e endereço de cada fonte. O que é CC BY aparece com link em Configurações → Créditos, e isso é exigência da licença.
 
-Os arquivos ficam fora do Git: as licenças do Pixabay e do Mixkit permitem usar os sons dentro do app, mas não distribuí-los soltos. `npm run dist:win` os inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
+Os arquivos ficam fora do Git: a licença do Mixkit permite usar os sons dentro do app, mas não distribuí-los soltos. `npm run dist:win` os inclui no instalador. `TENEBRISONA_NATIVE_SOUNDS` troca a pasta ao rodar pelo código; um caminho que não existe desliga as gravações.
 
-Os cinco sons gravados da perseguição (`chase.*`) usam só fontes CC0. A gravação é a mesma nos quatro terrenos, que só o sintetizador diferencia.
+Os sons da perseguição (`chase.*`) usam só fontes CC0. `native/chase.pulse_loop.ogg` é o de A pé, e os outros terrenos levam o nome no fim: `.vehicle`, `.underground` e `.cosmic`. A fuga (`chase.escape_relief`) é a mesma em todos.
 
 Os outros saem do pacote de áudio v4: `design_layers_v4.py` monta as camadas, `master_pack.py` masteriza e `contextual_validator.py --strict` confere. Para trocar um:
 

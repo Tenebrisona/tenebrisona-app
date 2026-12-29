@@ -12,8 +12,9 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - O botão de ouvir um surto toca o golpe e um dos sons que vêm depois.
 
 ### Sons do app
-- 31 sons dos surtos, das perdas de Sanidade, do Mito e da rolagem forçada foram trocados por gravações novas.
-- Cinco sons da perseguição agora são gravações: o pulso, o perseguidor, o tropeço, a manobra e a captura. São os mesmos em qualquer terreno. A fuga continua sintetizada.
+- 34 sons dos surtos, das perdas de Sanidade, do Mito e da rolagem forçada foram trocados por gravações novas.
+- Os sons da perseguição agora são gravações, e cada terreno tem o próprio pulso, perseguidor, tropeço, manobra e captura: a pé, em veículo, no subterrâneo e no cósmico. A fuga, igual em todos, termina num suspiro com violoncelo.
+- Em Efeitos Nativos, cada som da perseguição pode ser ouvido em cada terreno.
 
 ## [0.4.1] - 2026-12-29
 

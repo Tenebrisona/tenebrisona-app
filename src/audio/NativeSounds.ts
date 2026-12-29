@@ -15,9 +15,11 @@ import { playShapedClip } from './shaped-clip'
 import { earsReady } from './spatial-dsp'
 import type { PacedHandle, SoundHandle } from './sounds'
 import { assetUrl, nativeRecordingUrl } from '../shared/local-audio'
-import { NATIVE_RECORDINGS } from '../shared/native-recordings'
+import { CHASE_RECORDING_IDS, CHASE_RECORDINGS, chaseRecording, NATIVE_RECORDINGS, slotOfRecording } from '../shared/native-recordings'
+import type { RecordingId } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS, NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId } from '../shared/native-sounds'
+import { CHASE_STYLES } from '../shared/types/chase.types'
 import type { ChaseStyle } from '../shared/types/chase.types'
 import { isTrimmed } from '../shared/trim'
 import type { Asset } from '../shared/types/investigation.types'
@@ -82,12 +84,13 @@ const soundKey = (asset: Asset) =>
 /** A loop is cut in another way and has more memory, so what happens to a file depends on it. */
 const clipKey = (isLoop: boolean, asset: Asset) => `${isLoop}|${fileKey(asset)}`
 
-const recordingOf = (id: NativeSoundId): Asset => appFile(-1 - NATIVE_SOUND_IDS.indexOf(id), {
-  title: id, type: NATIVE_SOUND_RULES[id].isLoop ? 'ambience' : 'sfx', volume: NATIVE_RECORDINGS[id]?.volume ?? 1
+const RECORDING_IDS: readonly RecordingId[] = [...NATIVE_SOUND_IDS, ...CHASE_RECORDING_IDS]
+const recordingOf = (id: RecordingId): Asset => appFile(-1 - RECORDING_IDS.indexOf(id), {
+  title: id, type: NATIVE_SOUND_RULES[slotOfRecording(id)].isLoop ? 'ambience' : 'sfx', volume: { ...NATIVE_RECORDINGS, ...CHASE_RECORDINGS }[id]?.volume ?? 1
 })
 const isRecording = ({ id }: Asset) => id < 0
 /** Null for a file of the Keeper. */
-const slotRecordedIn = (asset: Asset): NativeSoundId | null => (isRecording(asset) ? NATIVE_SOUND_IDS[-1 - asset.id] : null)
+const recordingIn = (asset: Asset): RecordingId | null => (isRecording(asset) ? RECORDING_IDS[-1 - asset.id] : null)
 
 /** Of the clips that have an introduction. */
 const loopStarts = new WeakMap<AudioBuffer, number>()
@@ -118,8 +121,8 @@ class NativeSoundsClass {
   private readonly slots = new Map<NativeSoundId, Slot>(
     NATIVE_SOUND_IDS.map((id) => [id, { config: defaultNativeSound(id), asset: null }])
   )
-  /** By slot, the ones that came with this copy of the app. */
-  private recordings: ReadonlyMap<NativeSoundId, Asset> = new Map()
+  /** The ones that came with this copy of the app. */
+  private recordings: ReadonlyMap<RecordingId, Asset> = new Map()
   private readonly clips = { loop: new ClipCache(), once: new ClipCache(SHORT_CACHE_BYTES) }
   private readonly loading = new Map<string, Promise<AudioBuffer>>()
   /** By `clipKey`, so that another file has another chance. */
@@ -159,10 +162,10 @@ class NativeSoundsClass {
     void this.preload()
   }
 
-  /** The slots whose recording came with this copy of the app. */
-  setRecordings(ids: readonly NativeSoundId[]): void {
+  /** The recordings that came with this copy of the app. */
+  setRecordings(ids: readonly RecordingId[]): void {
     this.recordings = new Map(ids.map((id) => [id, recordingOf(id)]))
-    this.announce(ids)
+    this.announce([...new Set(ids.map(slotOfRecording))])
     void this.preload()
   }
 
@@ -176,12 +179,13 @@ class NativeSoundsClass {
 
   /**
    * What the slot plays: the file of the Keeper or, without one that can be used, the recording
-   * of the app. Null when it uses the synthesizer.
+   * of the app, which in a chase depends on the terrain. Null when it uses the synthesizer.
    */
-  fileOf(id: NativeSoundId): Asset | null {
+  fileOf(id: NativeSoundId, style?: ChaseStyle): Asset | null {
     const { config, asset } = this.slots.get(id)!
     if (config.mode === 'custom' && asset && !this.problemOf(id)) return asset
-    const recording = this.recordings.get(id)
+    // Without its file, a terrain has its own synthesizer, which is closer than the recording of another one
+    const recording = this.recordings.get(chaseRecording(id, style) ?? id)
     return recording && !this.failed.has(clipKey(NATIVE_SOUND_RULES[id].isLoop, recording)) ? recording : null
   }
 
@@ -192,8 +196,8 @@ class NativeSoundsClass {
   }
 
   /** The decoded file of the slot, or null while it is read. */
-  clipOf(id: NativeSoundId): SlotClip | null {
-    const asset = this.fileOf(id)
+  clipOf(id: NativeSoundId, style?: ChaseStyle): SlotClip | null {
+    const asset = this.fileOf(id, style)
     if (!asset) return null
     const clip = this.cacheOf(id).get(asset.id, asset)
     if (!clip) {
@@ -291,9 +295,10 @@ class NativeSoundsClass {
       }
     ).catch(
       (error: unknown) => {
-        console.warn(`[NativeSounds] ${slotRecordedIn(asset) ?? `asset ${asset.id}`} cannot be used`, error)
+        console.warn(`[NativeSounds] ${recordingIn(asset) ?? `asset ${asset.id}`} cannot be used`, error)
         this.failed.set(key, error instanceof EffectTooLongError ? 'too_long' : 'unreadable')
-        this.announce(NATIVE_SOUND_IDS.filter((other) => other === slotRecordedIn(asset) || this.slots.get(other)!.asset?.id === asset.id))
+        const recording = recordingIn(asset)
+        this.announce(NATIVE_SOUND_IDS.filter((other) => (recording && slotOfRecording(recording) === other) || this.slots.get(other)!.asset?.id === asset.id))
         throw error
       }
     ).finally(() => this.loading.delete(key))
@@ -302,8 +307,8 @@ class NativeSoundsClass {
   }
 
   private async read(asset: Asset, isLoop: boolean): Promise<AudioBuffer> {
-    const slot = slotRecordedIn(asset)
-    if (slot !== null) return cut(await AudioEngine.decode(nativeRecordingUrl(slot), slot), asset, isLoop)
+    const recording = recordingIn(asset)
+    if (recording !== null) return cut(await AudioEngine.decode(nativeRecordingUrl(recording), recording), asset, isLoop)
     await assertEffectLength(assetUrl(asset.id))
     return cut(await AudioEngine.decodeAsset(asset.id), asset, isLoop)
   }
@@ -313,9 +318,11 @@ class NativeSoundsClass {
     this.preloading?.abort()
     const { signal } = (this.preloading = new AbortController())
     if (NATIVE_SOUND_IDS.some((id) => this.config(id).enabled && (this.fileOf(id)?.spatial_path ?? 'off') !== 'off')) void earsReady()
-    for (const id of NATIVE_SOUND_IDS) {
+    // The terrains last: only a chase needs them
+    const terrains = CHASE_STYLES.flatMap((style) => NATIVE_SOUND_IDS.flatMap((id) => (chaseRecording(id, style) ? [{ id, style }] : [])))
+    for (const { id, style } of [...NATIVE_SOUND_IDS.map((id) => ({ id, style: undefined })), ...terrains]) {
       if (signal.aborted) return
-      const asset = this.config(id).enabled ? this.fileOf(id) : null
+      const asset = this.config(id).enabled ? this.fileOf(id, style) : null
       const cache = this.cacheOf(id)
       if (!asset || cache.bytes > PRELOAD_BYTES || cache.get(asset.id, asset)) continue
       await this.load(id, asset).catch(() => {})
@@ -326,7 +333,7 @@ class NativeSoundsClass {
   whenLoaded(id: NativeSoundId, asset: Asset, action: (ready: SlotClip) => void): void {
     this.load(id, asset).then((clip) => {
       // Its volume may have changed while it was being read
-      const current = this.fileOf(id)
+      const current = isRecording(asset) ? asset : this.fileOf(id)
       action(this.ready(id, current?.id === asset.id ? current : asset, clip))
     }, () => {})
   }
@@ -369,7 +376,7 @@ class NativeSound implements PacedHandle {
     clearTimeout(this.settling)
     const config = NativeSounds.config(this.id)
     const isOn = config.enabled || this.options.evenIfOff === true
-    const asset = NativeSounds.fileOf(this.id)
+    const asset = NativeSounds.fileOf(this.id, this.options.chase?.style)
     const params = Object.entries(config.dsp_params).filter(([name]) => !NEVER_RESTART.includes(name))
     const key = !isOn ? 'off' : asset ? `file ${fileKey(asset)} ${soundKey(asset)}` : `synthetic ${JSON.stringify(params)}`
     if (key === this.key) {
@@ -416,7 +423,7 @@ class NativeSound implements PacedHandle {
   }
 
   /** Until the file is ready, the sound that was playing goes on. */
-  private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id)): void {
+  private playFile(asset: Asset, ready = NativeSounds.clipOf(this.id, this.options.chase?.style)): void {
     if (ready) {
       const { isLoop } = NATIVE_SOUND_RULES[this.id]
       this.replace(ready.gain, (to, onEnded) => {
@@ -470,7 +477,7 @@ class NativeSound implements PacedHandle {
     if (!this.run) return
     const { level, gain } = this.run
     // From the file, whose own volume may have changed too
-    if (this.key.startsWith('file')) this.run.gain = NativeSounds.clipOf(this.id)?.gain ?? gain
+    if (this.key.startsWith('file')) this.run.gain = NativeSounds.clipOf(this.id, this.options.chase?.style)?.gain ?? gain
     const at = AudioEngine.currentTime + 0.05
     rampTo(level.gain, this.volumeAt(at) * this.run.gain, 0.05)
     this.scheduleRise(at)

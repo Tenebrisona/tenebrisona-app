@@ -1,5 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { PiFolderOpenFill, PiPencilSimpleFill, PiTrashFill } from 'react-icons/pi'
+import { PiFolderOpenFill, PiPencilSimpleFill, PiPlayFill, PiTrashFill } from 'react-icons/pi'
+import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
+import { chaseRecording } from '../../shared/native-recordings'
+import { CHASE_STYLES } from '../../shared/types/chase.types'
 import type { Asset } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
@@ -30,6 +33,7 @@ export default function SlotDetails({ slot, config, files, file, fileActions, is
   // Under the last visible row, it would open out of sight
   useEffect(() => revealRow(panel.current), [])
   const isCustom = config.mode === 'custom' || isChoosing
+  const hasTerrains = CHASE_STYLES.some((style) => chaseRecording(id, style) !== null)
   const isRecorded = useNativeSoundsStore((s) => s.recordings.includes(id))
   const shown = params.filter(({ worksWithFile, worksWithRecording }) =>
     worksWithFile || (config.mode === 'synthetic' && (!isRecorded || worksWithRecording)))
@@ -67,6 +71,16 @@ export default function SlotDetails({ slot, config, files, file, fileActions, is
     <div ref={panel} className="native-details" id={`native-details-${id}`} role="group" aria-label={t('nativeSounds.settingsOf', { name })}>
       <p className="hint">{t(`nativeSounds.description.${id}`)}</p>
       {children}
+      {hasTerrains && !isCustom && (
+        <div className="native-terrains" role="group" aria-label={t('nativeSounds.terrainsOf', { name })}>
+          <span className="hint">{t('nativeSounds.terrains')}</span>
+          {CHASE_STYLES.map((style) => (
+            <button key={style} type="button" onClick={() => void NativeSoundPreview.play(id, style)}>
+              <PiPlayFill aria-hidden="true" />{t(`chase.style_${style}`)}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="native-source">
         <div className="segments" role="group" aria-label={t('nativeSounds.sourceOf', { name })}>

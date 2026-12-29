@@ -1,5 +1,6 @@
 import type { NativeSoundId } from './native-sounds.js'
 import type { SoundSourceId } from './sound-sources.js'
+import type { ChaseStyle } from './types/chase.types.js'
 
 export interface NativeRecording {
   /** Linear gain that puts the file level with the other sounds. The limits of the slot come after it. */
@@ -44,5 +45,44 @@ export const NATIVE_RECORDINGS: Readonly<Partial<Record<NativeSoundId, NativeRec
   'chase.pursuer_loop': { volume: 1, sources: ['usc-r10-09', 'fs-221650', 'usc-r18-33', 'usc-werewolf', 'usc-panther'] },
   'chase.obstacle_crash': { volume: 1, sources: ['fs-115919', 'fs-673424', 'usc-ram', 'usc-g26-05', 'usc-wood-fall'] },
   'chase.maneuver_surge': { volume: 1, sources: ['usc-ram', 'usc-r26-27', 'usc-r26-10', 'fs-501015', 'fs-345635', 'usc-r27-05'] },
+  'chase.escape_relief': { volume: 1, sources: ['usc-r15-33', 'usc-r15-52', 'fs-667164', 'usc-heartbeat', 'fs-372831', 'fs-372826', 'fs-372823'] },
   'chase.caught_impact': { volume: 1, sources: ['fs-441593', 'fs-209480', 'usc-ram', 'fs-278135', 'fs-840330', 'fs-805599', 'fs-460042', 'usc-r05-02'] }
 }
+
+/**
+ * What a slot of the chase plays instead in each of the other terrains, `<slot>.<terrain>.ogg` in the same folder.
+ * The recording of the slot is the one on foot.
+ */
+export const CHASE_RECORDINGS = {
+  'chase.pulse_loop.vehicle': { volume: 1, sources: ['fs-521586', 'usc-r03-12', 'usc-r27-05', 'usc-model-t', 'fs-867608'] },
+  'chase.pursuer_loop.vehicle': { volume: 1, sources: ['usc-r03-32', 'usc-r04-20', 'usc-model-t', 'usc-r03-12', 'fs-521586'] },
+  'chase.obstacle_crash.vehicle': { volume: 1, sources: ['usc-r03-19', 'usc-auto-crash', 'usc-ram', 'fs-465946', 'usc-r27-05'] },
+  'chase.maneuver_surge.vehicle': { volume: 1, sources: ['usc-r04-14', 'usc-r03-19', 'fs-345635', 'usc-r27-05', 'usc-r03-12'] },
+  'chase.caught_impact.vehicle': { volume: 1, sources: ['fs-441593', 'usc-car-crash', 'usc-auto-crash', 'fs-278135', 'usc-r12-41'] },
+  'chase.pulse_loop.underground': { volume: 1, sources: ['fs-521586', 'usc-stone-on-stone', 'usc-g53-16', 'fs-867608', 'fs-667164', 'usc-heartbeat'] },
+  'chase.pursuer_loop.underground': { volume: 1, sources: ['usc-landslide', 'usc-falling-debris', 'usc-r10-10', 'usc-stone-on-stone', 'usc-werewolf'] },
+  'chase.obstacle_crash.underground': { volume: 1, sources: ['usc-stone-on-stone', 'usc-ram', 'usc-mine-collapse', 'usc-rocks-falling'] },
+  'chase.maneuver_surge.underground': { volume: 1, sources: ['usc-r26-27', 'usc-r10-10', 'fs-345635', 'usc-stone-on-stone', 'usc-falling-debris'] },
+  'chase.caught_impact.underground': { volume: 1, sources: ['fs-441593', 'usc-stone-on-stone', 'usc-rocks-falling', 'usc-mine-collapse', 'fs-460042'] },
+  'chase.pulse_loop.cosmic': { volume: 1, sources: ['fs-521586', 'fs-378249', 'fs-867608', 'fs-651505'] },
+  'chase.pursuer_loop.cosmic': { volume: 1, sources: ['usc-bees', 'fs-814734', 'fs-221089', 'fs-651505', 'usc-slow-elephant', 'usc-mutant'] },
+  'chase.obstacle_crash.cosmic': { volume: 1, sources: ['fs-651505', 'fs-441593', 'fs-378249', 'usc-ram', 'fs-814734'] },
+  'chase.maneuver_surge.cosmic': { volume: 1, sources: ['usc-ghost-wind', 'usc-r26-27', 'fs-345635', 'fs-651505', 'fs-378249'] },
+  'chase.caught_impact.cosmic': { volume: 1, sources: ['fs-441593', 'fs-651505', 'usc-slow-big-cat', 'fs-814734', 'fs-378249', 'usc-mutant'] }
+} as const satisfies Readonly<Partial<Record<`${NativeSoundId}.${ChaseStyle}`, NativeRecording>>>
+
+export type ChaseRecordingId = keyof typeof CHASE_RECORDINGS
+export type RecordingId = NativeSoundId | ChaseRecordingId
+
+export const CHASE_RECORDING_IDS = Object.keys(CHASE_RECORDINGS) as ChaseRecordingId[]
+
+export const isChaseRecordingId = (id: string): id is ChaseRecordingId => Object.hasOwn(CHASE_RECORDINGS, id)
+
+/** The recording that a slot has for a terrain. Null when it plays the same one everywhere. */
+export function chaseRecording(id: NativeSoundId, style?: ChaseStyle): ChaseRecordingId | null {
+  const name = `${id}.${style}`
+  return isChaseRecordingId(name) ? name : null
+}
+
+export const slotOfRecording = (id: RecordingId): NativeSoundId =>
+  (isChaseRecordingId(id) ? id.slice(0, id.lastIndexOf('.')) : id) as NativeSoundId

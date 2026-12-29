@@ -6,14 +6,15 @@ import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
 const RECORDED = ['mythos.level3_ambience', 'mythos.level3_heartbeat', 'push.tension_loop']
-const STINGS = ['faint_01', 'faint_02', 'faint_03', 'faint_04']
+const CHASES = ['chase.pulse_loop.vehicle', 'chase.pulse_loop.cosmic']
+const STINGS = ['faint_01', 'faint_02', 'faint_03', 'faint_04', 'faint_05']
 let dir, vite, app
 before(async () => {
   dir = createDataDir()
   const folder = join(dir, 'native')
   mkdirSync(join(folder, 'stingers'), { recursive: true })
   // Chromium looks at what is inside, and not at the name
-  for (const id of RECORDED) writeTone(join(folder, `${id}.ogg`), { seconds: 16, frequency: 100, amplitude: 0.1 })
+  for (const id of [...RECORDED, ...CHASES]) writeTone(join(folder, `${id}.ogg`), { seconds: 16, frequency: 100, amplitude: 0.1 })
   STINGS.forEach((id, i) => writeTone(join(folder, 'stingers', `${id}.ogg`), { seconds: 2 + i, frequency: 300, amplitude: 0.1 }))
   vite = await startVite()
   process.env.TENEBRISONA_NATIVE_SOUNDS = folder
@@ -26,7 +27,7 @@ after(async () => {
 })
 
 test('the app finds its recordings, and reads them ahead', async () => {
-  assert.deepEqual(await app.evaluate(() => window.api.getNativeRecordings()), { slots: RECORDED, stingers: STINGS })
+  assert.deepEqual(await app.evaluate(() => window.api.getNativeRecordings()), { slots: RECORDED, chases: CHASES, stingers: STINGS })
   await waitFor(() => app.evaluate(async (ids) => {
     const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
     return ids.every((id) => NativeSounds.playsRecording(id) && NativeSounds.clipOf(id) !== null)
@@ -49,6 +50,15 @@ test('level 3 plays the two recordings, and level 2 its synthesizer', async () =
   assert.deepEqual(kinds, { 2: [['drone', 'synthetic']], 3: [['ambience', 'file'], ['heartbeat', 'file']] })
 })
 
+test('a terrain of the chase plays its recording, and one without a file its synthesizer', async () => {
+  const heard = await waitFor(() => app.evaluate(async () => {
+    const { NativeSounds } = await import('/src/audio/NativeSounds.ts')
+    const has = (style) => NativeSounds.clipOf('chase.pulse_loop', style) !== null
+    return has('vehicle') && has('cosmic') ? { foot: has('foot'), underground: has('underground') } : null
+  }), 'the recordings of the terrains to be read')
+  assert.deepEqual(heard, { foot: false, underground: false })
+})
+
 test('a bout strikes with the stings of the app', async () => {
   const heard = await waitFor(() => app.evaluate(async () => {
     const { StingerPools } = await import('/src/audio/StingerPools.ts')
@@ -57,8 +67,8 @@ test('a bout strikes with the stings of the app', async () => {
       return drawn.includes(null) ? [] : [...new Set(drawn.map((sting) => sting === 'slot' ? sting : StingerPools.appStingerOf(sting.id)))].sort()
     }
     const heard = { opening: drawnAt('opening'), after: drawnAt('after') }
-    return heard.opening.length === 3 && heard.after.length === 2 ? heard : null
+    return heard.opening.length === 3 && heard.after.length === 3 ? heard : null
   }), 'the stings to be read')
   // The fall only opens the faint
-  assert.deepEqual(heard, { opening: ['faint_01', 'faint_02', 'slot'], after: ['faint_03', 'faint_04'] })
+  assert.deepEqual(heard, { opening: ['faint_01', 'faint_02', 'slot'], after: ['faint_03', 'faint_04', 'faint_05'] })
 })

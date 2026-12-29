@@ -18,7 +18,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda; cada surto tem golpe, sequência e ritmo próprios, ainda não ouvidos numa sessão |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
 | Atalhos fora do app | Prontos, desligados de fábrica; conferidos com teclas do sistema no Linux (X11), falta no Windows |
-| Perseguição | Pronta; cinco sons são gravações, e a fuga é sintetizada até a nova gravação ser aprovada |
+| Perseguição | Pronta; cada terreno tem as próprias gravações; as de Veículo, Subterrâneo e Cósmico e a da fuga ainda não foram aprovadas de ouvido |
 | Voz do Guardião e Criador de Vozes | Pronto; falta conferir com microfone real |
 | Configurações | Pronto, em quatro abas; em 29/12/2026, as suítes E2E que passam por elas foram rodadas no Linux, e falta conferir no Windows |
 | Fones da Mesa | Pronto; falta conferir com celulares reais |

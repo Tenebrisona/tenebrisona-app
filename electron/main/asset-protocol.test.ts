@@ -82,21 +82,21 @@ it('does not serve a file that was replaced by something that is not audio', asy
 })
 
 it('serves the recordings of the app that this copy has, and only for a slot or a sting', async () => {
-  const urls = [nativeRecordingUrl('mythos.level2_drone'), appStingerUrl('phobia_01')]
+  const urls = [nativeRecordingUrl('mythos.level2_drone'), nativeRecordingUrl('chase.pulse_loop.cosmic'), appStingerUrl('phobia_01')]
   for (const url of urls) expect((await get(url)).status).toBe(404)
   const folder = join(dir, 'resources/audio/native')
   mkdirSync(join(folder, 'stingers'), { recursive: true })
-  for (const name of ['mythos.level2_drone', 'other', 'stingers/phobia_01', 'stingers/other']) writeFileSync(join(folder, `${name}.ogg`), 'drone')
+  for (const name of ['mythos.level2_drone', 'chase.pulse_loop.cosmic', 'chase.pulse_loop.foot', 'other', 'stingers/phobia_01', 'stingers/other']) writeFileSync(join(folder, `${name}.ogg`), 'drone')
   for (const url of urls) {
     const response = await get(url)
     expect([response.status, response.headers.get('content-type'), await response.text()]).toEqual([200, 'audio/ogg', 'drone'])
   }
   for (const path of [
-    'native/other', 'native/../native/mythos.level2_drone', 'native/mythos.level2_drone.ogg', 'native/mythos.level3_heartbeat', 'native/stingers/phobia_01',
+    'native/other', 'native/chase.pulse_loop.foot', 'native/chase.pulse_loop.vehicle', 'native/../native/mythos.level2_drone', 'native/mythos.level2_drone.ogg', 'native/mythos.level3_heartbeat', 'native/stingers/phobia_01',
     'stinger/other', 'stinger/phobia_02', 'stinger/phobia_01.ogg', 'stinger/../stinger/phobia_01', 'stinger/toString'
   ]) expect((await get(`tenebris-asset://${path}`)).status, path).toBe(404)
-  expect(listNativeRecordings()).toEqual({ slots: ['mythos.level2_drone'], stingers: ['phobia_01'] })
+  expect(listNativeRecordings()).toEqual({ slots: ['mythos.level2_drone'], chases: ['chase.pulse_loop.cosmic'], stingers: ['phobia_01'] })
   vi.stubEnv('TENEBRISONA_NATIVE_SOUNDS', join(dir, 'none'))
-  expect(listNativeRecordings()).toEqual({ slots: [], stingers: [] })
+  expect(listNativeRecordings()).toEqual({ slots: [], chases: [], stingers: [] })
   vi.unstubAllEnvs()
 })
