@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- The module exported by the installed app has its look again: the style file of the panel and of the `@Tenebrisona[...]` buttons of the journals was missing. Export and install the module again (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacy
