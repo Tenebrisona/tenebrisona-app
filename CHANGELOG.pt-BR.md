@@ -4,10 +4,7 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
-## [0.4.0] - 2026-12-29
-
-### Na mesa
-- Atalhos fora do app: com o Foundry, o PDF ou outro programa em foco, `Alt+Shift` e a tecla de sempre mudam o nível do Mythos, ligam o Vácuo e o Modo Diálogo, forçam a rolagem e tocam os nove primeiros efeitos. Vêm desligados: ligue em Configurações, onde o app também avisa se outro programa já usa uma combinação.
+## [0.4.1] - 2026-12-29
 
 ### Ao Vivo
 - Um botão de Atmosfera mexe na Cena Contínua sem sair do Ao Vivo: liga, desliga e ajusta cada camada, pausa os stings automáticos, golpeia um sting pelo nome e muda a Macro-Intensidade da cena, de 0% a 100%. Vale até a cena acabar; o que foi preparado não muda.
@@ -23,6 +20,11 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ### Configurações
 - Quatro abas no lugar de uma página comprida: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Uma aba com problema, como um fone desconectado, mostra um aviso no nome.
 - Em Mesa Conectada, dá para escolher onde as alucinações tocam quando a sala de Fones da Mesa abre: só no fone, no fone e na mesa, ou só na mesa.
+
+## [0.4.0] - 2026-12-29
+
+### Na mesa
+- Atalhos fora do app: com o Foundry, o PDF ou outro programa em foco, `Alt+Shift` e a tecla de sempre mudam o nível do Mythos, ligam o Vácuo e o Modo Diálogo, forçam a rolagem e tocam os nove primeiros efeitos. Vêm desligados: ligue em Configurações, onde o app também avisa se outro programa já usa uma combinação.
 
 ## [0.3.2] - 2026-12-29
 
