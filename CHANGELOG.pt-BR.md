@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] - 2026-12-29
+
+### Ao Vivo
+- Um botão de Atmosfera mexe na Cena Contínua sem sair do Ao Vivo: liga, desliga e ajusta cada camada, pausa os stings automáticos, golpeia um sting pelo nome e muda a Macro-Intensidade da cena, de 0% a 100%. Vale até a cena acabar; o que foi preparado não muda.
+- As Cenas Sequenciais ganharam o passo "Aguardar deixa (GO)": a cena para ali até o clique no botão GO ou a tecla O.
+- Outro passo novo troca a Cena Contínua de fundo.
+
 ## [0.4.0] - 2026-12-29
 
 ### Na mesa

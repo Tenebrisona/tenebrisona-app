@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.0] - 2026-12-29
+
+### Live
+- An Atmosphere button changes the Continuous Scene without leaving Live: it turns each layer on or off and sets its volume, pauses the automatic stings, strikes a sting by its name and moves the Macro-Intensity of the scene, from 0% to 100%. It lasts until the scene ends; what was prepared does not change.
+- Sequential Scenes have a new step, "Wait for cue (GO)": the scene stops there until a click on the GO button or the O key.
+- Another new step changes the Continuous Scene in the background.
+
 ## [0.4.0] - 2026-12-29
 
 ### At the table
