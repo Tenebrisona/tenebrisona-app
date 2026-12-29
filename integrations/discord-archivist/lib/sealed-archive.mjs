@@ -92,5 +92,6 @@ export async function weighCandle(reaction, { rest, directory, state, once }) {
     throw error
   }
   await state.add('sealed', messageId)
+  await state.write('week', `sealed:${messageId}`, { kind: 'sealed', url: messageUrl(guildId, channelId, messageId) })
   return true
 }

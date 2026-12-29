@@ -22,6 +22,7 @@ COPY src/shared/voice-presets.ts ./src/shared/
 COPY src/shared/i18n/en-US/voiceStudio.ts ./src/shared/i18n/en-US/
 COPY src/shared/i18n/pt-BR/voiceStudio.ts ./src/shared/i18n/pt-BR/
 COPY src/state/sanity-rules.ts ./src/state/
+COPY scripts/devops/release-plan.mjs ./scripts/devops/
 COPY integrations/discord-archivist/index.mjs ./integrations/discord-archivist/
 COPY integrations/discord-archivist/lib/*.mjs ./integrations/discord-archivist/lib/
 USER node

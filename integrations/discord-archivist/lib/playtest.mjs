@@ -6,7 +6,7 @@ import { mention, messageUrl, send } from './messages.mjs'
 import { COLORS, isPortugueseLocale, linkButton, row, say } from './theme.mjs'
 
 export const TABLE_CHANNEL = '🎲 Arkham Table (Playtest)'
-const ZONES = ['America/Sao_Paulo', 'America/New_York', 'America/Los_Angeles', 'Europe/Lisbon', 'Europe/London', 'Europe/Berlin', 'UTC']
+export const ZONES = ['America/Sao_Paulo', 'America/New_York', 'America/Los_Angeles', 'Europe/Lisbon', 'Europe/London', 'Europe/Berlin', 'UTC']
 
 function wallClock(time, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -31,7 +31,7 @@ export function parseWhen(text, timeZone) {
   return wallClock(time, timeZone) === wanted ? new Date(time) : null
 }
 
-const WHEN_HINT = {
+export const WHEN_HINT = {
   en: 'Write the time as `2027-01-15 20:00` (or `15/01/2027 20:00`, day first), in the future.',
   pt: 'Escreva a hora como `15/01/2027 20:00` (ou `2027-01-15 20:00`), no futuro.'
 }
@@ -79,6 +79,8 @@ async function schedule(ctx) {
       scheduled_start_time: start.toISOString(), scheduled_end_time: new Date(start.getTime() + (options.hours ?? 3) * 3_600_000).toISOString()
     }
   })
+  // From here on, the bot reminds, opens and closes it by itself: almanac.mjs
+  await ctx.state.write('playtests', event.id, { title: options.title, channel: channelName, ping: options.ping ?? 'none' })
   const url = `https://discord.com/events/${guildId}/${event.id}`
   try {
     const pinged = PINGS[options.ping ?? 'none']

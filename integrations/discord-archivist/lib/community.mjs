@@ -1,5 +1,6 @@
 /** Links, roles, forums and arrivals: the everyday work of the server. */
 import { ApplicationCommandOptionType, PermissionFlagsBits, Routes } from 'discord-api-types/v10'
+import { guess } from './diagnose.mjs'
 import { hasPermission } from './guild.mjs'
 import { send } from './messages.mjs'
 import { APP_URL, button, clip, COLORS, EPHEMERAL, isPortugueseLocale, linkButton, LIMITS, plainText, row, say, siteUrl } from './theme.mjs'
@@ -105,6 +106,11 @@ export const buildPackCheck = (locale) => ({
   }]
 })
 
+const SOLVED = /solved|resolvido/i
+export const solveButton = () => button('✅ Mark as Solved · Resolvido', 'archivist_thread:solve', 3)
+const solvedTag = (forum) => forum?.available_tags?.find(({ name }) => SOLVED.test(name))
+export const isSolved = (thread, forum) => thread.name.startsWith('✅') || Boolean(thread.applied_tags?.includes(solvedTag(forum)?.id))
+
 /** Both languages, because nobody knows yet who will read the post. */
 const FORUM_NOTES = {
   'help-and-support': {
@@ -113,7 +119,7 @@ const FORUM_NOTES = {
       description: 'Tell us your **system**, the **version of Tenebrisona** and what you use (two outputs, Discord bot, Foundry VTT, phones). `/diagnose` goes through the usual problems.\n\nConte o seu **sistema**, a **versão do Tenebrisona** e o que você usa (duas saídas, bot do Discord, Foundry VTT, celulares). O `/diagnose` percorre os problemas comuns.',
       color: COLORS.BRASS
     }],
-    components: [row(button('✅ Mark as Solved · Resolvido', 'archivist_thread:solve', 3))]
+    components: [row(solveButton())]
   },
   'packs-and-voices': {
     embeds: [{
@@ -127,7 +133,8 @@ const FORUM_NOTES = {
       title: 'What helps to find a bug · O que ajuda a achar um defeito',
       description: `Your **system**, the **version**, the **steps** to see it again, and if you were in **Prep** or **Live**.\nO seu **sistema**, a **versão**, os **passos** para ver de novo, e se você estava no **Preparo** ou no **Ao Vivo**.\n\nGitHub: ${APP_URL}/issues`,
       color: COLORS.SANITY_BROKEN
-    }]
+    }],
+    components: [row(solveButton())]
   }
 }
 export const buildForumNote = (channelName) => FORUM_NOTES[channelName] ?? null
@@ -147,17 +154,9 @@ async function toggleRole({ interaction, args: [key], rest, directory, respond, 
     : say(locale, { en: `You now carry **${role.name}**.`, pt: `Você agora tem **${role.name}**.` }) })
 }
 
-async function solveThread({ interaction, args: [action], rest, respond, locale }) {
-  if (action !== 'solve' || !interaction.guild_id) return respond.deferUpdate()
-  const thread = await rest.get(Routes.channel(interaction.channel_id))
-  const isAuthor = thread.owner_id === interaction.member?.user.id
-  if (!isAuthor && !hasPermission(interaction, PermissionFlagsBits.ManageThreads | PermissionFlagsBits.ManageMessages)) {
-    return respond.whisper(say(locale, { en: 'Only who opened the post, or a Maintainer, can mark it as solved.', pt: 'Só quem abriu a postagem, ou um Maintainer, pode marcá-la como resolvida.' }))
-  }
-  // The first answer, before the slow part. Changing the tags of a post has a strict rate limit in Discord
-  await respond.reply({ content: '✅ Case closed: **Solved** · Caso encerrado: **Resolvido**' })
-  const forum = await rest.get(Routes.channel(thread.parent_id))
-  const solved = forum.available_tags?.find(({ name }) => /solved|resolvido/i.test(name))
+/** Marks a post as solved, in its name and with the tag of the forum. */
+export async function closeCase(rest, thread, forum) {
+  const solved = solvedTag(forum)
   await rest.patch(Routes.channel(thread.id), {
     body: {
       ...(solved && { applied_tags: [...new Set([solved.id, ...(thread.applied_tags ?? [])])].slice(0, 5) }),
@@ -166,16 +165,39 @@ async function solveThread({ interaction, args: [action], rest, respond, locale 
   })
 }
 
+async function solveThread({ interaction, args: [action], rest, respond, locale, state }) {
+  if (action !== 'solve' || !interaction.guild_id) return respond.deferUpdate()
+  const thread = await rest.get(Routes.channel(interaction.channel_id))
+  const isAuthor = thread.owner_id === interaction.member?.user.id
+  if (!isAuthor && !hasPermission(interaction, PermissionFlagsBits.ManageThreads | PermissionFlagsBits.ManageMessages)) {
+    return respond.whisper(say(locale, { en: 'Only who opened the post, or a Maintainer, can mark it as solved.', pt: 'Só quem abriu a postagem, ou um Maintainer, pode marcá-la como resolvida.' }))
+  }
+  // The first answer, before the slow part. Changing the tags of a post has a strict rate limit in Discord
+  await respond.reply({ content: '✅ Case closed: **Solved** · Caso encerrado: **Resolvido**' })
+  await closeCase(rest, thread, await rest.get(Routes.channel(thread.parent_id)))
+  await state.write('week', `solved:${thread.id}`, { kind: 'solved' })
+}
+
 const FORUM_DELAY_MS = 1200
 
+const WEEK_MINUTES = 7 * 24 * 60
+
 /** Discord refuses an answer to a post whose first message is still on the way. */
-export async function greetThread(thread, { rest, directory, botId, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
+export async function greetThread(thread, { rest, directory, botId, warn, wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) }) {
   if (!thread.newly_created || !thread.guild_id || thread.owner_id === botId) return
   const parent = (await directory.read(thread.guild_id)).channels.find(({ id }) => id === thread.parent_id)
   const note = buildForumNote(parent?.name)
   if (!note) return
   await wait(FORUM_DELAY_MS)
-  await send(rest, thread.id, note)
+  const clue = note.components ? guess(thread.name) : null
+  await send(rest, thread.id, clue
+    ? {
+        embeds: [...note.embeds, { title: 'This may be it · Pode ser isto', description: `${clue.name.en}\n${clue.name.pt}`, color: COLORS.LAMP }],
+        components: [row(clue.button, solveButton())]
+      }
+    : note)
+  // Otherwise Discord would hide the post before anybody could look after it
+  if (note.components) await rest.patch(Routes.channel(thread.id), { body: { auto_archive_duration: WEEK_MINUTES } }).catch((error) => warn('Could not keep a post open for a week:', error.message))
 }
 
 export async function welcomeMember({ guild_id: guildId, user }, { rest, directory, warn }) {

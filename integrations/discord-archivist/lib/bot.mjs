@@ -2,6 +2,7 @@
 import { GatewayDispatchEvents, InteractionType } from 'discord-api-types/v10'
 import { FEATURES, isForEveryone } from './commands.mjs'
 import { greetThread, welcomeMember } from './community.mjs'
+import { createDoorbell } from './desk.mjs'
 import { chance } from './dice.mjs'
 import { createResponder } from './messages.mjs'
 import { weighCandle } from './sealed-archive.mjs'
@@ -47,6 +48,7 @@ const CHANGES_SERVER = new Set([
  */
 export function createBot(deps) {
   const base = { fetch: globalThis.fetch, random: chance, now: Date.now, warn: console.warn, once: createOnce(), ...deps }
+  const ring = createDoorbell()
 
   const isHome = (guildId) => Boolean(base.communityGuildId) && guildId === base.communityGuildId
 
@@ -79,7 +81,9 @@ export function createBot(deps) {
       if (CHANGES_SERVER.has(t)) return base.directory.forget(d.guild_id)
       switch (t) {
         case GatewayDispatchEvents.ThreadCreate: return greetThread(d, base)
-        case GatewayDispatchEvents.GuildMemberAdd: return welcomeMember(d, base)
+        case GatewayDispatchEvents.GuildMemberAdd:
+          if (!d.user.bot) await ring(d, base).catch((error) => base.warn('The alarm of the door failed:', error.message))
+          return welcomeMember(d, base)
         case GatewayDispatchEvents.MessageReactionAdd: return weighCandle(d, base)
       }
     }

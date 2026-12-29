@@ -8,6 +8,7 @@ const SWITCHES = {
   'with-members': 'ARCHIVIST_MEMBERS_INTENT',
   'with-reactions': 'ARCHIVIST_REACTIONS_INTENT',
   'ensure-channels': 'ARCHIVIST_ENSURE_CHANNELS',
+  autopilot: 'ARCHIVIST_AUTOPILOT',
   'no-github': 'ARCHIVIST_NO_GITHUB'
 }
 const isOn = (value) => /^(1|true|yes|on)$/i.test(value?.trim() ?? '')
@@ -29,10 +30,11 @@ export function readConfig(argv, env) {
     token, communityGuildId, pollMinutes,
     githubToken: env.GITHUB_TOKEN?.trim() || undefined,
     statePath: env.ARCHIVIST_STATE_PATH?.trim() || DEFAULT_STATE_PATH,
-    postRolesPanel: on('post-roles-panel'),
+    isAutopilot: on('autopilot'),
+    postRolesPanel: on('post-roles-panel') || on('autopilot'),
     withMembers: on('with-members'),
     withReactions: on('with-reactions'),
-    ensureChannels: on('ensure-channels'),
+    ensureChannels: on('ensure-channels') || on('autopilot'),
     withGitHub: !on('no-github')
   }
 }

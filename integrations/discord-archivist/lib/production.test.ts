@@ -19,7 +19,7 @@ const OTHER = '2'
 describe('the two lists of commands', () => {
   it('sends the table to the world, and keeps the rest at home', () => {
     expect(GLOBAL_COMMANDS.map(({ name }) => name).toSorted()).toEqual(['bout', 'diagnose', 'download', 'mania', 'manual', 'phobia', 'roll', 'sanity', 'voice-recipe'])
-    expect(COMMUNITY_COMMANDS.map(({ name }) => name).toSorted()).toEqual(['Approve · Sound Alchemist', 'announce', 'news', 'pack-check', 'playtest', 'roles'])
+    expect(COMMUNITY_COMMANDS.map(({ name }) => name).toSorted()).toEqual(['Approve · Sound Alchemist', 'Make an issue on GitHub', 'Report to the team', 'announce', 'health', 'news', 'pack-check', 'playtest', 'roles', 'table', 'track'])
     for (const command of GLOBAL_COMMANDS) expect(command).toMatchObject({ integration_types: [0, 1], contexts: [0, 1, 2] })
     for (const command of COMMUNITY_COMMANDS) expect(command).not.toHaveProperty('contexts')
   })
@@ -29,7 +29,7 @@ describe('the two lists of commands', () => {
     const [log, warn] = [vi.fn(), vi.fn()]
     await syncCommands({ rest, applicationId: 'app', guildIds: [GUILD, OTHER], communityGuildId: GUILD, log, warn })
     expect(calls.map(({ method, route, body }) => [method, route, body.length])).toEqual([
-      ['put', '/applications/app/commands', 9], ['put', '/applications/app/guilds/1/commands', 6], ['put', '/applications/app/guilds/2/commands', 0]
+      ['put', '/applications/app/commands', 9], ['put', '/applications/app/guilds/1/commands', 11], ['put', '/applications/app/guilds/2/commands', 0]
     ])
     expect(warn).not.toHaveBeenCalled()
   })
@@ -155,8 +155,12 @@ describe('the settings', () => {
       ARCHIVIST_ENSURE_CHANNELS: '1', ARCHIVIST_NO_GITHUB: '1', ARCHIVIST_POLL_MINUTES: '30', GITHUB_TOKEN: 'gh'
     })).toEqual({
       token: 'token', communityGuildId: env.DISCORD_GUILD_ID, pollMinutes: 30, githubToken: 'gh', statePath: '/data/state.json',
-      postRolesPanel: true, withMembers: true, withReactions: true, ensureChannels: true, withGitHub: false
+      postRolesPanel: true, withMembers: true, withReactions: true, ensureChannels: true, isAutopilot: false, withGitHub: false
     })
+  })
+
+  it('let the autopilot turn on what it needs', () => {
+    expect(readConfig([], { ...env, ARCHIVIST_AUTOPILOT: '1' })).toMatchObject({ isAutopilot: true, ensureChannels: true, postRolesPanel: true, withMembers: false, withReactions: false })
   })
 
   it('are off by default, and a flag wins over a variable', () => {

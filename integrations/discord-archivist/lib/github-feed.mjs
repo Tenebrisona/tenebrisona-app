@@ -4,6 +4,7 @@
  */
 import { findByName } from './guild.mjs'
 import { mention, send } from './messages.mjs'
+import { createQuietWarn } from './rounds.mjs'
 import { APP_REPO, clip, COLORS, LIMITS, linkButton, plainText, row, safeUrl, SITE_URL, siteUrl, WEB_REPO } from './theme.mjs'
 
 const API = 'https://api.github.com'
@@ -29,8 +30,8 @@ export class RateLimited extends Error {
 
 export function createGitHub({ fetch = globalThis.fetch, state, token, now = Date.now }) {
   /** The answer and its ETag, or null when nothing changed. */
-  return async function read(path) {
-    const etag = state.etag(path)
+  return async function read(path, { isWhole = false } = {}) {
+    const etag = isWhole ? undefined : state.etag(path)
     const response = await fetch(`${API}${path}`, {
       headers: {
         accept: 'application/vnd.github+json', 'user-agent': 'tenebrisona-archivist', 'x-github-api-version': '2022-11-28',
@@ -114,6 +115,8 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
   const read = createGitHub({ fetch, state, token, now })
   let pausedUntil = 0
   let isStopped = false
+  const voice = createQuietWarn(warn)
+  const remember = (kind, id, item) => state.write('week', `${kind}:${id}`, { kind, ...item })
 
   async function post(name, data) {
     const channel = await directory.channel(guildId, name)
@@ -125,9 +128,14 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
    * One list of GitHub. The first time, everything in it is old. After that, `tell` gets what is new, and only what it
    * told is remembered: when Discord fails, the ETag stays as it was, and the next round tries again.
    */
-  async function follow({ key, path, idOf, isNews = () => true, tell }) {
-    const answer = await read(path)
+  async function follow({ key, path, idOf, isNews = () => true, sees, tell }) {
+    // An older version of the bot read this list and did not keep what `sees` keeps
+    const answer = await read(path, { isWhole: Boolean(sees) && !state.note('looked', key) })
     if (!answer) return
+    if (sees) {
+      await sees(answer.data)
+      await state.write('looked', key, {})
+    }
     const items = answer.data.filter((item) => isNews(item, state.since(key)))
     if (!state.since(key)) {
       await state.add(key, ...items.map(idOf))
@@ -146,10 +154,18 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
     {
       key: `releases:${repo}`, path: `/repos/${repo}/releases?per_page=10`, idOf,
       isNews: (release, since) => !release.draft && after(release.published_at, since),
+      /** Other parts of the bot wait for a new version: the board, the announcement and the posts that follow an issue. */
+      async sees(releases) {
+        const latest = releases.find(({ draft, prerelease }) => !draft && !prerelease)
+        if (!latest || state.note('latest', repo)?.tag === latest.tag_name) return
+        // GitHub calls "created" the date of the commit: what was closed after it is not in the version
+        await state.write('latest', repo, { tag: latest.tag_name, at: latest.published_at, codeAt: latest.created_at ?? latest.published_at })
+      },
       async tell(releases, told) {
         for (const release of releases.toReversed()) {
           await post(FEED, buildReleaseCard(repo, release))
           await told(release)
+          await remember('release', release.id, { title: `${shortName(repo)} ${release.tag_name}`, url: release.html_url })
         }
       }
     },
@@ -160,6 +176,7 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
       async tell(pulls, told) {
         await post(FEED, buildMergesCard(repo, pulls.toSorted((a, b) => a.merged_at.localeCompare(b.merged_at))))
         await told(...pulls)
+        for (const { id } of pulls) await remember('merge', id)
       }
     },
     {
@@ -212,6 +229,7 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
         await rest.post(`/channels/${forum.id}/threads`, { body: buildPackPost(id, pack, forum, await directory.role(guildId, PACKS_ROLE)) })
       }
       await state.add(key, id)
+      if (!isFirst) await remember('pack', id, { title: pack.name.en, url: siteUrl('/packs/') })
     }
     if (isFirst) await state.begin(key, new Date(now()).toISOString())
     if (!isWaiting) await state.setEtag(path, answer.etag)
@@ -225,8 +243,9 @@ export function createFeed({ rest, directory, guildId, state, fetch = globalThis
       if (isStopped) return
       try {
         await round()
+        voice.fine(key)
       } catch (error) {
-        warn(`${key}:`, error.message)
+        voice.problem(key, error.message)
         if (error instanceof RateLimited) {
           pausedUntil = error.until
           return

@@ -122,7 +122,8 @@ export async function announceRelease({ rest, directory, guildId, tag, changelog
       const mark = markOf(message)
       const old = recent.find((item) => item.author?.id === botId && markOf(item) === mark)
       const sent = old ?? await send(rest, channel.id, message)
-      if (canCrosspost(channel) && !isCrossposted(sent)) await crosspost(rest, channel.id, sent.id)
+      // The message is already there: a refusal here must not keep the next ones from going out
+      if (canCrosspost(channel) && !isCrossposted(sent)) await crosspost(rest, channel.id, sent.id).catch((error) => log(`::warning::#${name}: not sent to the servers that follow it (${error.message})`))
       log(`#${name}: ${old ? 'already there' : 'posted'}, ${mark}`)
       posted.push(messageUrl(guildId, channel.id, sent.id))
     }
