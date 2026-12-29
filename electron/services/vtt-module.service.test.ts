@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, matchesGlob, relative } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 const REPOSITORY = join(import.meta.dirname, '..', '..')
@@ -57,6 +57,14 @@ it('finds the modules of Foundry VTT where each system keeps them, or nothing', 
 })
 
 it('goes with the installed app, to where it is looked for', () => {
-  const { extraResources } = readJson(REPOSITORY, 'electron-builder.json') as { extraResources: { from: string; to: string }[] }
-  expect(extraResources).toContainEqual(expect.objectContaining({ from: 'integrations/foundry-tenebrisona', to: 'foundry-tenebrisona' }))
+  const { extraResources } = readJson(REPOSITORY, 'electron-builder.json') as { extraResources: { from: string; to: string; filter: string[] }[] }
+  const resource = extraResources.find(({ from }) => from === 'integrations/foundry-tenebrisona')!
+  expect(resource.to).toBe('foundry-tenebrisona')
+  // The whole module but its tests: a folder that the filter forgets is only missed in the installed app
+  const files = readdirSync(join(REPOSITORY, resource.from), { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => relative(join(REPOSITORY, resource.from), join(entry.parentPath, entry.name)).replaceAll('\\', '/'))
+  const packed = files.filter((path) => resource.filter.reduce((kept, rule) =>
+    rule.startsWith('!') ? kept && !matchesGlob(path, rule.slice(1)) : kept || matchesGlob(path, rule), false))
+  expect(packed).toEqual(files.filter((path) => !path.includes('.test.')))
 })
