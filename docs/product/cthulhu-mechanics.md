@@ -120,7 +120,7 @@ Decisions of the app, where the book does not say:
 | Violence | Furniture breaking or a blow | Heart, growl, metal | 6 s | 8–20 s | Irregular |
 | Paranoia | Door | Steps, whispers | 12 s | 15–45 s | Irregular |
 | Significant person | Sob | Distant crying, violin, wind | 10 s | 16–36 s | Irregular |
-| Faint | The fall, once | Breath, heart, ringing ears | 5 s | 9–24 s | Spreads out |
+| Faint | The fall, once | Breath and heart | 5 s | 9–24 s | Spreads out |
 | Flee in panic | Door thrown open | Running, breath | 5 s | 8–18 s | Speeds up |
 | Hysterics | Breaking glass | Laughter, crying, voices | 6 s | 9–24 s | Irregular |
 | Phobia | Scare of strings or piano | Scratches, another scare | 8 s | 12–32 s | Speeds up |

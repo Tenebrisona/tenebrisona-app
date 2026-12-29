@@ -7,12 +7,12 @@
 ## [0.5.0] - 2026-12-29
 
 ### Bouts of madness
-- Each of the ten bouts has a shape of its own: a blow that only opens it, the sounds that follow, the wait until the first of them, and a rhythm, which can be irregular, speed up or spread out. In a faint, the fall plays once, and what comes after it is the breath, the heart and the ears of who is on the floor.
+- Each of the ten bouts has a shape of its own: a blow that only opens it, the sounds that follow, the wait until the first of them, and a rhythm, which can be irregular, speed up or spread out. In a faint, the fall plays once, and what comes after it is the breath and the heart of who is on the floor.
 - In Psychological Effects, you can change the rhythm and the first wait of each bout, and say if a sting of yours plays only at the start, only after it or at any moment. The stings that you already had still play at any moment.
 - The button to hear a bout plays the blow and one of the sounds that follow.
 
 ### Sounds of the app
-- 28 sounds of the bouts, the losses of Sanity, the Mythos and the pushed roll were replaced by new recordings.
+- 31 sounds of the bouts, the losses of Sanity, the Mythos and the pushed roll were replaced by new recordings.
 - Five sounds of the chase are now recordings: the pulse, the pursuer, the stumble, the maneuver and the capture. They are the same in every terrain. The escape is still synthesized.
 
 ## [0.4.1] - 2026-12-29

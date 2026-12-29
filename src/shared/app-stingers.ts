@@ -49,7 +49,6 @@ export const APP_STINGERS = {
   faint_02: { pool_id: 'faint', moment: 'opening', sources: ['mixkit'] },
   faint_03: { pool_id: 'faint', moment: 'after', sources: ['fs-710369', 'mixkit'] },
   faint_04: { pool_id: 'faint', moment: 'after', sources: ['fs-667164', 'usc-heartbeat', 'fs-504641'] },
-  faint_05: { pool_id: 'faint', moment: 'after', sources: ['fs-456698', 'usc-r15-52', 'fs-504641'] },
   flee_01: { pool_id: 'flee', moment: 'after', sources: ['fs-51163'] },
   flee_02: { pool_id: 'flee', moment: 'after', sources: ['fs-534473', 'usc-heartbeat-fast', 'fs-667164'] },
   flee_03: { pool_id: 'flee', moment: 'opening', sources: ['fs-389811', 'usc-r09-12', 'fs-51163'] },
@@ -67,7 +66,7 @@ export const APP_STINGERS = {
   loss_minor_03: { pool_id: 'loss_minor', sources: ['fs-423171', 'fs-554906'] },
   loss_major_01: { pool_id: 'loss_major', sources: ['fs-371194', 'usc-ram', 'usc-r29-34', 'fs-441593'] },
   loss_major_02: { pool_id: 'loss_major', sources: ['fs-805634', 'fs-673424'] },
-  loss_major_03: { pool_id: 'loss_major', sources: ['fs-570725', 'fs-860375', 'fs-456698'] }
+  loss_major_03: { pool_id: 'loss_major', sources: ['usc-ram', 'fs-441593', 'fs-460042', 'fs-805634', 'fs-554307', 'fs-456698'] }
 } as const satisfies Record<string, AppStinger>
 
 export type AppStingerId = keyof typeof APP_STINGERS

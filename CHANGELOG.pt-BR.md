@@ -7,12 +7,12 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ## [0.5.0] - 2026-12-29
 
 ### Surtos
-- Cada um dos dez surtos tem a própria forma: um golpe que só abre o surto, os sons que vêm depois, a espera até o primeiro deles e um ritmo, que pode ser irregular, acelerar ou se espaçar. No Desmaio, a queda toca uma vez, e o que se ouve depois é a respiração, o coração e o ouvido de quem está no chão.
+- Cada um dos dez surtos tem a própria forma: um golpe que só abre o surto, os sons que vêm depois, a espera até o primeiro deles e um ritmo, que pode ser irregular, acelerar ou se espaçar. No Desmaio, a queda toca uma vez, e o que se ouve depois é a respiração e o coração de quem está no chão.
 - Em Efeitos Psicológicos, dá para mudar o ritmo e a primeira espera de cada surto, e dizer se um sting seu toca só no começo, só depois ou a qualquer momento. Os stings que você já tinha continuam tocando a qualquer momento.
 - O botão de ouvir um surto toca o golpe e um dos sons que vêm depois.
 
 ### Sons do app
-- 28 sons dos surtos, das perdas de Sanidade, do Mito e da rolagem forçada foram trocados por gravações novas.
+- 31 sons dos surtos, das perdas de Sanidade, do Mito e da rolagem forçada foram trocados por gravações novas.
 - Cinco sons da perseguição agora são gravações: o pulso, o perseguidor, o tropeço, a manobra e a captura. São os mesmos em qualquer terreno. A fuga continua sintetizada.
 
 ## [0.4.1] - 2026-12-29

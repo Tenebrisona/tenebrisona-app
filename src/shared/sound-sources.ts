@@ -76,7 +76,6 @@ export const SOUND_SOURCES = {
   'fs-840330': freesound(840330, 'Screeching Metal', 'Robo9418'),
   'fs-842169': freesound(842169, '2 Heavy Metal Clangs Free', 'AardsReal'),
   'fs-844098': freesound(844098, 'knife_sharpen_dry', 'perspektywa_tn'),
-  'fs-860375': freesound(860375, 'Guy gasping in fear, guy being held by throat / choked', 'DeqstersLab', 'CC BY 4.0'),
   'fs-862613': freesound(862613, 'Apartment Door Old Creaky Wood Hinges Open Close Slow', 'ChristopherJngs'),
   'fs-867608': freesound(867608, 'Dissonant low cello hum', 'cbrews'),
   'fs-871189': freesound(871189, 'Textured Low Drone - Loop', 'kkenny101'),
@@ -92,7 +91,6 @@ export const SOUND_SOURCES = {
   'usc-r10-09': usc('R10-09-Heavy Boots on Wooden Floor', 'Red_Library_Footsteps_1'),
   'usc-r15-43': usc('R15-43-Woman Sobbing', 'Red_Library_Voices_Women'),
   'usc-r15-45': usc('R15-45-Heart Beat', 'Red_Library_Voices_Mixed'),
-  'usc-r15-52': usc('R15-52-Man Breathing In and Out', 'Red_Library_Voices_Men_1'),
   'usc-r15-58': usc('R15-58-Zombies Moaning', 'Red_Library_Voices_Mixed'),
   'usc-r18-33': usc('R18-33-Drag Wood Box on Wood Floor', 'Red_Library_Foley_Props_2'),
   'usc-r21-46': usc('R21-46-Strumming Piano Strings', 'Red_Library_Music'),
@@ -108,7 +106,6 @@ export const SOUND_SOURCES = {
   'usc-wheezing': usc('VOXMale_Wheezing of dying man who’s been shot_CS_USC', 'SSE_Library_VOICES'),
   'usc-wood-fall': usc('WOODImpt_Wooden object falls but does not break_CS_USC', 'SSE_Library_WOOD'),
   'px-186382': pixabay('Harp Glissando Up C7 1', 'floraphonic', 'https://pixabay.com/sound-effects/musical-harp-glissando-up-c7-1-186382/'),
-  'px-323052': pixabay('Sfx6 - Horror Suspense [Hiding - Heartbeat] (loop)', 'Yarzur_ofc', 'https://pixabay.com/sound-effects/film-special-effects-sfx6-horror-suspense-hiding-heartbeat-loop-323052/'),
   'px-66708': pixabay('Horror Ambience 01', 'freesound_community', 'https://pixabay.com/sound-effects/horror-horror-ambience-01-66708/'),
   mixkit: { title: null, author: 'Mixkit', license: 'Mixkit Sound Effects Free License', url: 'https://mixkit.co/free-sound-effects/' }
 } as const satisfies Record<string, SoundSource>

@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
 
 const RECORDED = ['mythos.level3_ambience', 'mythos.level3_heartbeat', 'push.tension_loop']
-const STINGS = ['faint_01', 'faint_02', 'faint_03', 'faint_04', 'faint_05']
+const STINGS = ['faint_01', 'faint_02', 'faint_03', 'faint_04']
 let dir, vite, app
 before(async () => {
   dir = createDataDir()
@@ -57,8 +57,8 @@ test('a bout strikes with the stings of the app', async () => {
       return drawn.includes(null) ? [] : [...new Set(drawn.map((sting) => sting === 'slot' ? sting : StingerPools.appStingerOf(sting.id)))].sort()
     }
     const heard = { opening: drawnAt('opening'), after: drawnAt('after') }
-    return heard.opening.length === 3 && heard.after.length === 3 ? heard : null
+    return heard.opening.length === 3 && heard.after.length === 2 ? heard : null
   }), 'the stings to be read')
   // The fall only opens the faint
-  assert.deepEqual(heard, { opening: ['faint_01', 'faint_02', 'slot'], after: ['faint_03', 'faint_04', 'faint_05'] })
+  assert.deepEqual(heard, { opening: ['faint_01', 'faint_02', 'slot'], after: ['faint_03', 'faint_04'] })
 })

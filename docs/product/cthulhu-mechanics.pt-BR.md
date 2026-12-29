@@ -120,7 +120,7 @@ Decisões do app, onde o livro não define:
 | Violência | Móveis quebrando ou golpe | Coração, rosnado, metal | 6 s | 8–20 s | Irregular |
 | Paranoia | Porta | Passos, sussurros | 12 s | 15–45 s | Irregular |
 | Pessoa significativa | Soluço | Choro distante, violino, vento | 10 s | 16–36 s | Irregular |
-| Desmaio | A queda, uma vez | Respiração, coração, ouvido zunindo | 5 s | 9–24 s | Espaça |
+| Desmaio | A queda, uma vez | Respiração e coração | 5 s | 9–24 s | Espaça |
 | Fuga em pânico | Porta escancarada | Corrida, fôlego | 5 s | 8–18 s | Acelera |
 | Histeria | Vidro quebrando | Risos, choro, vozes | 6 s | 9–24 s | Irregular |
 | Fobia | Susto de cordas ou piano | Arranhões, outro susto | 8 s | 12–32 s | Acelera |
