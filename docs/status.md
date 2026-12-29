@@ -18,7 +18,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
-| Chase | Done; each terrain has its own recordings; the ones of Vehicle, Underground and Cosmic and the escape were not yet approved by ear |
+| Chase | Done; each terrain has its own recordings |
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
 | Settings | Done, in four tabs; on December 29, 2026, the E2E suites that go through them were run on Linux, and Windows is still to be checked |
 | Table headphones | Done; still to be checked with real phones |
