@@ -291,8 +291,8 @@ test('a bout lasts until the Keeper ends it, but its blow does not', async () =>
   const music = await listen(1)
   await lab('set', { bouts: [[1, { kind: 'amnesia', rounds: 1 }]] })
   assert.ok((await listen(3)).bout > 0.005)
-  // The blow takes 8 s, the next sting comes from 12 s on, and the meter looks 0.7 s back
-  await sleep(6000)
+  // The blow takes 8 s, the next sting comes 10 s after it started, and the meter looks 0.7 s back
+  await sleep(5400)
   const between = await listen(1)
   assert.equal(between.bout, 0)
   assert.ok(between.rms < music.rms * 0.3, `the music is not held down: ${between.rms} of ${music.rms}`)

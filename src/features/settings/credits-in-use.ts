@@ -1,7 +1,8 @@
 import { APP_STINGERS } from '../../shared/app-stingers'
 import type { AppStingerId } from '../../shared/app-stingers'
-import { NATIVE_RECORDINGS } from '../../shared/native-recordings'
-import type { NativeSoundConfig, NativeSoundId } from '../../shared/native-sounds'
+import { CHASE_RECORDINGS, NATIVE_RECORDINGS, slotOfRecording } from '../../shared/native-recordings'
+import type { RecordingId } from '../../shared/native-recordings'
+import type { NativeSoundConfig } from '../../shared/native-sounds'
 import { SOUND_SOURCES } from '../../shared/sound-sources'
 import type { SoundSource, SoundSourceId } from '../../shared/sound-sources'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -18,7 +19,7 @@ export interface CreditsInUse {
 
 export function creditsInUse(
   configs: readonly Pick<NativeSoundConfig, 'slot_id' | 'mode' | 'custom_asset_id'>[], assets: readonly Pick<Asset, 'id' | 'credit'>[],
-  recordings: readonly NativeSoundId[], stingers: readonly AppStingerId[]
+  recordings: readonly RecordingId[], stingers: readonly AppStingerId[]
 ): CreditsInUse {
   const byId = new Map(assets.map((asset) => [asset.id, asset]))
   const packs = new Map<string, Map<string, { author: string; license: string }>>()
@@ -28,7 +29,9 @@ export function creditsInUse(
   for (const { slot_id, mode, custom_asset_id } of configs) {
     const asset = mode === 'custom' && custom_asset_id !== null ? byId.get(custom_asset_id) : undefined
     if (!asset && recordings.includes(slot_id)) {
-      for (const source of NATIVE_RECORDINGS[slot_id]?.sources ?? []) recorded.add(source)
+      for (const id of recordings.filter((id) => slotOfRecording(id) === slot_id)) {
+        for (const source of { ...NATIVE_RECORDINGS, ...CHASE_RECORDINGS }[id]?.sources ?? []) recorded.add(source)
+      }
     } else if (!asset) {
       hasSynthetic = true
     } else if (!asset.credit) {

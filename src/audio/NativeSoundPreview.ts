@@ -6,6 +6,7 @@ import { slotOf } from './native-sound-slots'
 import { startOldRecord } from './sounds'
 import type { SoundHandle } from './sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
+import type { ChaseStyle } from '../shared/types/chase.types'
 
 const STOP_SECONDS = 0.3
 /** For the synthesizers that need to know when to end. */
@@ -40,7 +41,8 @@ class NativeSoundPreviewClass {
 
   getPlaying = (): NativeSoundId | null => this.current?.id ?? null
 
-  async play(id: NativeSoundId): Promise<void> {
+  /** With a terrain, as in the middle of a chase there. */
+  async play(id: NativeSoundId, style?: ChaseStyle): Promise<void> {
     this.stop()
     const turn = this.turn
     await AudioEngine.resume()
@@ -53,6 +55,7 @@ class NativeSoundPreviewClass {
       sound: id === 'sanity.vinyl_glitch' ? startScratchedRecord(to) : NativeSounds.start(id, to, {
         seconds: PREVIEW_SECONDS,
         evenIfOff: true,
+        ...(style && { chase: { style, pace: 0.5 } }),
         onEnded: () => {
           if (turn === this.turn) this.set(null)
         }

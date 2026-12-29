@@ -126,6 +126,8 @@ export const nativeSounds = {
   none: 'None.',
   settingsOf: 'Settings of {name}',
   sourceOf: 'Source of {name}',
+  terrains: 'Listen in each terrain:',
+  terrainsOf: 'Listen to {name} in each terrain',
   appSound: 'App sound',
   myFile: 'My file',
   fileOf: 'File of {name}',

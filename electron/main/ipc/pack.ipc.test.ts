@@ -189,8 +189,8 @@ describe('a pack of version 2', () => {
     const cry = add('Grito', 'lib/b.ogg')
     update('mythos.level2_drone', { mode: 'custom', custom_asset_id: drone, volume: 0.7, enabled: false, dsp_params: { echo_seconds: 9 } })
     update('mythos.vacuum_hum', { dsp_params: { pitch_hz: 90 } })
-    PsychologicalRepo.updateBout('violence', { level: 0.3, min_interval_s: 7, max_interval_s: 9, spatial_path: 'corners' })
-    for (const [pool, id, change] of [['violence', cry, { volume: 0.2 }], ['violence', drone, { enabled: false }], ['loss_minor', cry, {}]] as const) {
+    PsychologicalRepo.updateBout('violence', { level: 0.3, min_interval_s: 7, max_interval_s: 9, spatial_path: 'corners', rhythm: 'rising', first_wait_s: 2 })
+    for (const [pool, id, change] of [['violence', cry, { volume: 0.2, moment: 'after' }], ['violence', drone, { enabled: false }], ['loss_minor', cry, {}]] as const) {
       PsychologicalRepo.updateStinger(PsychologicalRepo.addStinger(pool, id).id, change)
     }
     VoicePresetRepo.create(VOICE)
@@ -206,7 +206,7 @@ describe('a pack of version 2', () => {
     return {
       slots: getAll().map(({ custom_asset_id, ...rest }) => ({ ...rest, sound: sound(custom_asset_id) })),
       bouts,
-      stingers: stingers.map(({ pool_id, enabled, volume, asset_id }) => ({ pool_id, enabled, volume, sound: sound(asset_id) })),
+      stingers: stingers.map(({ pool_id, enabled, volume, moment, asset_id }) => ({ pool_id, enabled, volume, moment, sound: sound(asset_id) })),
       voices: VoicePresetRepo.getAll().map((voice) => ({ ...voice, id: 0, created_at: '', updated_at: '' }))
     }
   }

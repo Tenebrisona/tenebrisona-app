@@ -32,7 +32,7 @@ export class FakePools {
   add(pool_id: StingerPoolId, id: number, seconds: number, { asset = {}, ...stinger }: Partial<Stinger> & { asset?: Partial<Asset> } = {}): void {
     this.library.files.set(id, { duration: seconds })
     this.assets = [...this.assets, { ...NEW_ASSET, id, title: `File ${id}`, type: 'sfx', file_path: `${id}.wav`, ...asset }]
-    this.stingers = [...this.stingers, { id, pool_id, asset_id: id, enabled: true, volume: 1, ...stinger }]
+    this.stingers = [...this.stingers, { id, pool_id, asset_id: id, enabled: true, volume: 1, moment: 'any', ...stinger }]
   }
 
   async change(id: number, change: Partial<Stinger>): Promise<void> {

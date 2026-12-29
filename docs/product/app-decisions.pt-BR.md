@@ -108,9 +108,8 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 
 ## Sons do app
 
-- Os seis sons da perseguição ainda não têm gravação: são sintetizados.
-- Os 25 sons do app são gravações, em `resources/audio/native/`, fora do Git ([README de lá](../../resources/audio/README.pt-BR.md)). Sem os arquivos, cada um volta ao sintetizador.
-- Cada surto e cada choque de Sanidade tem 3 stings do app. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
+- Os 31 sons do app são gravações, em `resources/audio/native/`, fora do Git ([README de lá](../../resources/audio/README.pt-BR.md)). Sem os arquivos, cada um volta ao sintetizador. Na perseguição, cada terreno tem as suas (`chase.pulse_loop.vehicle.ogg`), menos a fuga, que é a mesma em todos. A gravação sem terreno no nome é a de A pé. Se faltar a de um terreno, toca o sintetizador dele, e não a gravação de outro. Um arquivo do Guardião no slot toca em todos.
+- Cada surto e cada choque de Sanidade tem 3 stings do app, e o Desmaio tem 5. Num surto, cada som do app tem um momento: só o começo, só depois ou qualquer um (`src/shared/app-stingers.ts` e `BOUT_SLOT_MOMENTS`). O que acontece uma vez, como a queda, só abre o surto. Num momento sem sting do Guardião, tocam os do app; um arquivo do Guardião no slot toca em todos. Eles se revezam com o som do slot enquanto o Guardião não põe os seus. O volume do slot vale para todos; desligar o slot desliga os stings do app.
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
 - O pacote v4 passou nos três filtros do validador. 8 sons mudaram depois de ouvidos (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
 - No celular de um jogador e no Foundry, o surto toca um sting do app. Sem as gravações, toca o som sintetizado.

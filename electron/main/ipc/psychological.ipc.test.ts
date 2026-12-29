@@ -36,15 +36,15 @@ it('starts with the ten bouts at their defaults and empty pools', () => {
 })
 
 it('changes only what was sent of a bout', () => {
-  invoke('updateBout', 'phobia', { level: 0.2, spatial_path: 'overhead' })
+  invoke('updateBout', 'phobia', { level: 0.2, spatial_path: 'overhead', rhythm: 'fading', first_wait_s: 3 })
   expect(invoke('updateBout', 'phobia', { min_interval_s: 8, max_interval_s: 20 }))
-    .toEqual({ ...defaultBoutEffect('phobia'), level: 0.2, spatial_path: 'overhead', min_interval_s: 8, max_interval_s: 20 })
+    .toEqual({ ...defaultBoutEffect('phobia'), level: 0.2, spatial_path: 'overhead', rhythm: 'fading', first_wait_s: 3, min_interval_s: 8, max_interval_s: 20 })
   expect(getAll().bouts.filter(({ kind }) => kind !== 'phobia')).toEqual(DEFAULTS.bouts.filter(({ kind }) => kind !== 'phobia'))
 })
 
 it('refuses what is out of range or unknown', () => {
   for (const [kind, data, message] of [
-    ['loss_minor', {}, 'kind'], ['x', {}, 'kind'], ['phobia', null, 'object'], ['phobia', { level: 1.1 }, 'level'], ['phobia', { cutoff_hz: '900' }, 'cutoff_hz'], ['phobia', { spatial_path: 'x' }, 'spatial_path'],
+    ['loss_minor', {}, 'kind'], ['x', {}, 'kind'], ['phobia', null, 'object'], ['phobia', { level: 1.1 }, 'level'], ['phobia', { cutoff_hz: '900' }, 'cutoff_hz'], ['phobia', { spatial_path: 'x' }, 'spatial_path'], ['phobia', { rhythm: 'x' }, 'rhythm'], ['phobia', { first_wait_s: 61 }, 'first_wait_s'],
     ['phobia', { min_interval_s: 8 }, 'max_interval_s'], ['phobia', { min_interval_s: 20, max_interval_s: 8 }, 'below'], ['phobia', { min_interval_s: 1, max_interval_s: 8 }, 'min_interval_s']
   ] as const) expect(() => invoke('updateBout', kind, data), JSON.stringify([kind, data])).toThrow(message)
   const asset = newAsset()
@@ -52,19 +52,20 @@ it('refuses what is out of range or unknown', () => {
   expect(() => add('phobia', 99)).toThrow('not found')
   expect(() => add('phobia', '1')).toThrow('asset_id')
   const { id } = add('phobia', asset)
-  for (const data of [{ volume: 2.1 }, { enabled: 1 }, []]) expect(() => invoke('updateStinger', id, data)).toThrow()
+  for (const data of [{ moment: 'x' }, { volume: 2.1 }, { enabled: 1 }, []]) expect(() => invoke('updateStinger', id, data)).toThrow()
   expect(() => invoke('updateStinger', 99, {})).toThrow('not found')
 })
 
 it('keeps several files in a pool, each one once', () => {
   const [a, b] = [newAsset(), newAsset()]
   const first = add('faint', a)
-  expect(first).toEqual({ id: first.id, pool_id: 'faint', asset_id: a, enabled: true, volume: 1 })
+  expect(first).toEqual({ id: first.id, pool_id: 'faint', asset_id: a, enabled: true, volume: 1, moment: 'any' })
   expect(add('faint', a)).toEqual(first)
   add('faint', b)
   add('loss_major', a)
   expect(invoke('updateStinger', first.id, { enabled: false })).toEqual({ ...first, enabled: false })
   expect(invoke('updateStinger', first.id, { volume: 0.5 })).toEqual({ ...first, enabled: false, volume: 0.5 })
+  expect(invoke('updateStinger', first.id, { moment: 'after' })).toEqual({ ...first, enabled: false, volume: 0.5, moment: 'after' })
   expect(getAll().stingers.map(({ pool_id, asset_id }) => [pool_id, asset_id])).toEqual([['faint', a], ['faint', b], ['loss_major', a]])
   invoke('removeStinger', first.id)
   AssetRepo.remove(b)

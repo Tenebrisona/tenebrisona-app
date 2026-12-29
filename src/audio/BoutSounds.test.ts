@@ -124,7 +124,7 @@ describe('the deformation', () => {
 describe('the stings', () => {
   it('open the bout, then come between the two ends of the interval, never the same twice in a row', async () => {
     for (const id of [1, 2, 3]) pools.add('faint', id, id / 2)
-    await pools.setBout('faint', { min_interval_s: 5, max_interval_s: 9 })
+    await pools.setBout('faint', { min_interval_s: 5, max_interval_s: 9, first_wait_s: 6, rhythm: 'steady' })
     bouts.start(1, 'faint')
     expect(files()).toHaveLength(1)
     const opening = files()[0].buffer!.duration
@@ -136,19 +136,60 @@ describe('the stings', () => {
       expect(at - all[i].at).toBeLessThanOrEqual(9 + 0.05)
       expect(file).not.toBe(all[i].file)
     })
-    // Each shuffle has every file once
-    for (let i = 0; i + 3 <= all.length; i += 3) expect(new Set(all.slice(i, i + 3).map(({ file }) => file)).size).toBe(3)
+    // After the opening, each shuffle has every file once
+    for (let i = 0; i + 3 <= stings.length; i += 3) expect(new Set(stings.slice(i, i + 3).map(({ file }) => file)).size).toBe(3)
   })
 
   it('obey the draw that they are given, and a new interval at once', async () => {
     pools.add('faint', 1, 1)
     stingers.random = () => 0
-    await pools.send()
+    await pools.setBout('faint', { min_interval_s: 12, max_interval_s: 30, first_wait_s: 12, rhythm: 'steady' })
     bouts.start(1, 'faint')
     // The least of 12 to 30
     expect(record(30).stings.map(({ at }) => Math.round(at))).toEqual([12, 24])
     await pools.setBout('faint', { min_interval_s: 5, max_interval_s: 5 })
     expect(record(6).stings.map(({ at }) => Math.round(at))).toEqual([35])
+  })
+
+  it('open a faint with one fall, and only what comes after it is heard again', async () => {
+    pools.add('faint', 1, 1, { moment: 'opening' })
+    pools.add('faint', 2, 2, { moment: 'after' })
+    pools.add('faint', 3, 4, { moment: 'after' })
+    await pools.setBout('faint', { min_interval_s: 5, max_interval_s: 5, first_wait_s: 4 })
+    bouts.start(1, 'faint')
+    expect(files().map(({ buffer }) => buffer!.duration)).toEqual([1])
+    const { stings } = record(60)
+    expect(stings[0].at).toBeCloseTo(4, 0)
+    expect(new Set(stings.map(({ file }) => file))).toEqual(new Set([2, 4]))
+    // Resumed, it does not fall either
+    bouts.end(1, { isCut: true })
+    bouts.start(1, 'faint', { isResumed: true })
+    expect(new Set(record(30).stings.map(({ file }) => file))).toEqual(new Set([2, 4]))
+  })
+
+  it('never repeat the fall of the app, whatever the Keeper left out', async () => {
+    const { nativeRecordingUrl } = await import('../shared/local-audio')
+    for (const [id, duration] of [['faint_01', 1], ['faint_02', 2], ['faint_03', 4]] as const) library.recordings.set(appStingerUrl(id), { duration })
+    library.recordings.set(nativeRecordingUrl('madness.faint_collapse'), { duration: 5 })
+    const { NativeSounds } = await import('./NativeSounds')
+    NativeSounds.setRecordings(['madness.faint_collapse'])
+    stingers.setAppStingers(['faint_01', 'faint_02', 'faint_03'])
+    for (let i = 0; i < 5; i++) await settle()
+    bouts.start(1, 'faint')
+    expect([1, 2, 5]).toContain(files()[0].buffer!.duration)
+    const { stings } = record(120)
+    expect(stings.length).toBeGreaterThan(3)
+    expect(new Set(stings.map(({ file }) => file))).toEqual(new Set([4]))
+  })
+
+  it('come closer together in a bout that speeds up', async () => {
+    pools.add('mania', 1, 1)
+    await pools.setBout('mania', { min_interval_s: 5, max_interval_s: 25, first_wait_s: 5, rhythm: 'rising' })
+    bouts.start(1, 'mania')
+    const { stings } = record(240)
+    const waits = stings.slice(1).map(({ at }, i) => at - stings[i].at)
+    const mean = (list: number[]) => list.reduce((sum, wait) => sum + wait, 0) / list.length
+    expect(mean(waits.slice(0, 3))).toBeGreaterThan(mean(waits.slice(-3)) + 5)
   })
 
   it('are at most two for the whole table, with some air between them', async () => {

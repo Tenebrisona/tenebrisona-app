@@ -32,6 +32,6 @@ export function moveInterval({ min_interval_s, max_interval_s }: Interval, end: 
 
 export function isDefaultBout(bout: BoutEffect): boolean {
   const original = defaultBoutEffect(bout.kind)
-  return bout.spatial_path === original.spatial_path &&
+  return bout.spatial_path === original.spatial_path && bout.rhythm === original.rhythm &&
     (Object.keys(BOUT_EFFECT_RANGES) as (keyof typeof BOUT_EFFECT_RANGES)[]).every((id) => bout[id] === original[id])
 }
