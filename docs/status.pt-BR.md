@@ -22,7 +22,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Fones da Mesa | Pronto; falta conferir com celulares reais |
 | Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
 | Discord | Pronto; falta conferir num canal real |
-| Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | Pronto, com comandos globais e um contêiner para rodar dia e noite; testado só com um Discord falso, falta rodar no servidor real |
+| Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | No servidor real desde 27/12/2026, onde não conseguia escrever em `#github-feed`, e os anúncios da 0.3.0 e da 0.3.1 falharam por falta de permissão. A autoconferência e o piloto automático respondem a isso; testados só com um Discord falso, falta ligá-los lá |
 | Atualização dentro do app | Pronta. No Windows, uma cópia de teste do instalador se atualizou e reabriu com os dados; falta conferir com uma release real, e com o AppImage no Linux |
 | Spotify | Não existe ainda ([ADR 0003](adr/0003-spotify-and-local-audio.pt-BR.md)) |
 

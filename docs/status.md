@@ -22,7 +22,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Table headphones | Done; still to be checked with real phones |
 | Foundry VTT (CoC7) | Done; still to be checked in a real Foundry |
 | Discord | Done; still to be checked in a real channel |
-| Community bot ([Archivist](../integrations/discord-archivist/README.md)) | Done, with global commands and a container to run day and night; tested only with a fake Discord, still to be run on the real server |
+| Community bot ([Archivist](../integrations/discord-archivist/README.md)) | On the real server since 2026-12-27, where it could not write in `#github-feed`, and the announcements of 0.3.0 and 0.3.1 failed for lack of permission. The self-check and the autopilot answer that; tested only with a fake Discord, still to be turned on there |
 | Update inside the app | Done. On Windows, a test copy of the installer updated itself and opened again with its data; still to be checked with a real release, and with the AppImage on Linux |
 | Spotify | Does not exist yet ([ADR 0003](adr/0003-spotify-and-local-audio.md)) |
 

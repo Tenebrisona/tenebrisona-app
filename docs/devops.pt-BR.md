@@ -103,6 +103,8 @@ No fim, o workflow anuncia a versão no servidor da comunidade, com o [Archivist
 
 Eles são opcionais. Sem eles, ou se o Discord falhar, a release sai do mesmo jeito e a execução mostra um aviso. Para anunciar à mão, defina as duas variáveis e rode `npm run archivist:announce -- --tag v0.2.0`. Ele não repete o que já está lá.
 
+Com o [piloto automático](../integrations/discord-archivist/README.pt-BR.md#piloto-automático) ligado, o bot confere 20 minutos depois e publica o que faltar.
+
 ### Música do menu e gravações
 
 Os arquivos ficam no repositório privado [tenebrisona-audio](https://github.com/Tenebrisona/tenebrisona-audio), porque as licenças permitem os sons dentro do app, mas não os arquivos soltos. Ele precisa continuar privado. O workflow os copia para `resources/audio/` e para se faltar algum: nenhuma release sai com menos sons.
@@ -130,7 +132,7 @@ docker run -d --name archivist --restart unless-stopped --env-file ../archivist.
 ```
 
 - É um processo que fica conectado, e não um site: não use um Web Service HTTP que hiberna sem visitas. Rode uma cópia só.
-- A lista de arquivos de `src/` no Dockerfile precisa acompanhar o que o bot importa. Um teste do bot compara as duas.
+- A lista de arquivos de `src/` e `scripts/` no Dockerfile precisa acompanhar o que o bot importa. Um teste do bot compara as duas.
 - As variáveis e os passos para Railway, Fly.io e um servidor com `systemd` estão no [README do bot](../integrations/discord-archivist/README.pt-BR.md#rodar-dia-e-noite).
 
 ## Só o dono do repositório pode fazer
