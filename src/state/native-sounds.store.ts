@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { NativeSounds } from '../audio/NativeSounds'
 import { StingerPools } from '../audio/StingerPools'
 import type { AppStingerId } from '../shared/app-stingers'
+import type { RecordingId } from '../shared/native-recordings'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
 import type { Asset } from '../shared/types/investigation.types'
@@ -16,8 +17,8 @@ interface NativeSoundsState {
   configs: NativeSoundConfig[]
   /** Until it is ready, every slot has its default. */
   status: 'loading' | 'ready' | 'error'
-  /** The slots whose sound of the app is a recording. */
-  recordings: readonly NativeSoundId[]
+  /** The slots whose sound of the app is a recording, and what the chase has for each terrain. */
+  recordings: readonly RecordingId[]
   /** The stings that came with this copy of the app. */
   appStingers: readonly AppStingerId[]
   load: () => Promise<void>
@@ -61,17 +62,18 @@ export const useNativeSoundsStore = create<NativeSoundsState>((set, get) => {
 
     load: async () => {
       try {
-        const [configs, { slots, stingers }] = await Promise.all([
+        const [configs, { slots, chases, stingers }] = await Promise.all([
           window.api.getNativeSounds(),
           // Without them there is still the synthesizer
           window.api.getNativeRecordings().catch((error: unknown) => {
             console.error('Could not list the recordings of the app', error)
-            return { slots: [], stingers: [] }
+            return { slots: [], chases: [], stingers: [] }
           })
         ])
-        NativeSounds.setRecordings(slots)
+        const recordings = [...slots, ...chases]
+        NativeSounds.setRecordings(recordings)
         StingerPools.setAppStingers(stingers)
-        set({ configs, recordings: slots, appStingers: stingers, status: 'ready' })
+        set({ configs, recordings, appStingers: stingers, status: 'ready' })
       } catch (error) {
         console.error('Could not load the native sounds', error)
         set({ status: 'error' })

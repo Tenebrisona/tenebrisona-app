@@ -299,7 +299,7 @@ test('the soundtrack of a bout is saved, and the interval never crosses', async 
   await nudge(range('No mínimo'), 'End', 35)
   await waitFor(async () => {
     const { level, cutoff_hz, distortion, min_interval_s, max_interval_s } = await effectOf('phobia')
-    return level === 0.39 && cutoff_hz === 20_000 && distortion === 0.01 && min_interval_s === 30 && max_interval_s === 30
+    return level === 0.39 && cutoff_hz === 20_000 && distortion === 0.01 && min_interval_s === 32 && max_interval_s === 32
   }, 'the changes to be saved')
   await waitForIn(bout('phobia'), 'nada cortado')
   await shots('psychological-mix')

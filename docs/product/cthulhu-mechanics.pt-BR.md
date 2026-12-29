@@ -106,11 +106,25 @@ Decisões do app, onde o livro não define:
 - "Abaixo de 50" exclui o 50: 50 ainda é normal. O mesmo vale para 20 e 10.
 - Mortos e permanentemente insanos não entram no valor do grupo.
 - Uma correção de valor pelo Guardião não causa surto e recomeça a contagem do dia.
-- O som de um surto dura até o Guardião encerrá-lo, e não 1D10 rodadas: abre com um golpe, deforma a trilha e repete golpes curtos, com espera sorteada entre os dois limites do surto. Com vários surtos, o mais novo decide a trilha, e a mesa nunca ouve mais de dois golpes ao mesmo tempo.
+- O som de um surto dura até o Guardião encerrá-lo, e não 1D10 rodadas: abre com um golpe, deforma a trilha e segue com outros sons curtos, com espera sorteada entre os dois limites do surto. O que abre um surto, como a queda do Desmaio, não se repete nele. Com vários surtos, o mais novo decide a trilha, e a mesa nunca ouve mais de dois golpes ao mesmo tempo.
 - Entrar na sessão no meio de um surto, ou desmarcar "Morto", devolve a deformação e os golpes seguintes, sem o golpe de abertura.
 - "Parar tudo" cala os surtos e a tensão daquele momento até haver um novo, também quando é o passo de uma cena. Sair da sessão e voltar os traz de volta.
 - O Vácuo segura os golpes; a pausa da sessão não muda o som.
 - Um abalo é a perda de 1 a 4 pontos. Um trauma é a de 5 ou mais de uma vez, a que completa um quinto do dia ou a que leva à insanidade permanente. Depois que o quinto já foi atingido, uma perda pequena no mesmo dia volta a ser um abalo.
+- A forma padrão de cada surto está abaixo. O ritmo leva a espera de um limite ao outro em 2 minutos, sempre com um pouco de sorteio.
+
+| Surto | Começo | Depois | Primeira espera | Intervalo | Ritmo |
+|---|---|---|---|---|---|
+| Amnésia | Caixinha de música ou vazio | Relógio, zumbido, sussurros, vazio | 10 s | 14–40 s | Espaça |
+| Deficiência psicossomática | Zumbido no ouvido | Falta de ar, tremor, zumbido | 8 s | 12–26 s | Irregular |
+| Violência | Móveis quebrando ou golpe | Coração, rosnado, metal | 6 s | 8–20 s | Irregular |
+| Paranoia | Porta | Passos, sussurros | 12 s | 15–45 s | Irregular |
+| Pessoa significativa | Soluço | Choro distante, violino, vento | 10 s | 16–36 s | Irregular |
+| Desmaio | A queda, uma vez | Respiração e coração | 5 s | 9–24 s | Espaça |
+| Fuga em pânico | Porta escancarada | Corrida, fôlego | 5 s | 8–18 s | Acelera |
+| Histeria | Vidro quebrando | Risos, choro, vozes | 6 s | 9–24 s | Irregular |
+| Fobia | Susto de cordas ou piano | Arranhões, outro susto | 8 s | 12–32 s | Acelera |
+| Mania | Sussurros ou pulso | Escrita, relógios, pulso | 6 s | 7–24 s | Acelera |
 
 | 1D10 | Acesso em tempo real (Tabela VII) |
 |---|---|

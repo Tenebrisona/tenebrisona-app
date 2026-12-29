@@ -4,7 +4,7 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
-## [0.5.0] - 2026-12-29
+## [0.6.0] - 2026-12-29
 
 ### Foundry VTT
 O módulo passou para a versão 2.0.0. Exporte-o de novo e reinicie o Foundry.
@@ -16,6 +16,18 @@ O módulo passou para a versão 2.0.0. Exporte-o de novo e reinicie o Foundry.
 - As fichas do CoC7 mostram se o jogador está ouvindo, e a carta de Sanidade confirma o envio e reenvia o surto com outro som.
 - Um token sem vínculo com a ficha não perde mais a Sanidade no caminho, e as perdas do dia e as insanidades da ficha chegam ao Tenebrisona.
 - Um jogador que perde a conexão por um instante volta a ouvir sussurros sem recarregar a página.
+
+## [0.5.0] - 2026-12-29
+
+### Surtos
+- Cada um dos dez surtos tem a própria forma: um golpe que só abre o surto, os sons que vêm depois, a espera até o primeiro deles e um ritmo, que pode ser irregular, acelerar ou se espaçar. No Desmaio, a queda toca uma vez, e o que se ouve depois é a respiração e o coração de quem está no chão.
+- Em Efeitos Psicológicos, dá para mudar o ritmo e a primeira espera de cada surto, e dizer se um sting seu toca só no começo, só depois ou a qualquer momento. Os stings que você já tinha continuam tocando a qualquer momento.
+- O botão de ouvir um surto toca o golpe e um dos sons que vêm depois.
+
+### Sons do app
+- 34 sons dos surtos, das perdas de Sanidade, do Mito e da rolagem forçada foram trocados por gravações novas.
+- Os sons da perseguição agora são gravações, e cada terreno tem o próprio pulso, perseguidor, tropeço, manobra e captura: a pé, em veículo, no subterrâneo e no cósmico. A fuga, igual em todos, termina num suspiro com violoncelo.
+- Em Efeitos Nativos, cada som da perseguição pode ser ouvido em cada terreno.
 
 ## [0.4.1] - 2026-12-29
 

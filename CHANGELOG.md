@@ -4,7 +4,7 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
-## [0.5.0] - 2026-12-29
+## [0.6.0] - 2026-12-29
 
 ### Foundry VTT
 The module is now version 2.0.0. Export it again and restart Foundry.
@@ -16,6 +16,18 @@ The module is now version 2.0.0. Export it again and restart Foundry.
 - The CoC7 sheets show whether the player is listening, and the Sanity card confirms what was sent and sends the bout again with another sound.
 - A token not linked to its sheet no longer loses its Sanity losses on the way, and the losses of the day and the insanities of the sheet reach Tenebrisona.
 - A player who loses the connection for a moment hears whispers again without reloading the page.
+
+## [0.5.0] - 2026-12-29
+
+### Bouts of madness
+- Each of the ten bouts has a shape of its own: a blow that only opens it, the sounds that follow, the wait until the first of them, and a rhythm, which can be irregular, speed up or spread out. In a faint, the fall plays once, and what comes after it is the breath and the heart of who is on the floor.
+- In Psychological Effects, you can change the rhythm and the first wait of each bout, and say if a sting of yours plays only at the start, only after it or at any moment. The stings that you already had still play at any moment.
+- The button to hear a bout plays the blow and one of the sounds that follow.
+
+### Sounds of the app
+- 34 sounds of the bouts, the losses of Sanity, the Mythos and the pushed roll were replaced by new recordings.
+- The sounds of the chase are now recordings, and each terrain has its own pulse, pursuer, stumble, maneuver and capture: on foot, in a vehicle, underground and cosmic. The escape, the same in all of them, ends in a sigh with a cello.
+- In Native Effects, each sound of the chase can be heard in each terrain.
 
 ## [0.4.1] - 2026-12-29
 

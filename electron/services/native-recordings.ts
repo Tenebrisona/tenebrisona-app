@@ -3,8 +3,9 @@ import { existsSync } from 'fs'
 import { join } from 'path'
 import { APP_STINGER_IDS } from '../../src/shared/app-stingers.js'
 import type { AppStingerId } from '../../src/shared/app-stingers.js'
+import { CHASE_RECORDING_IDS } from '../../src/shared/native-recordings.js'
+import type { RecordingId } from '../../src/shared/native-recordings.js'
 import { NATIVE_SOUND_IDS } from '../../src/shared/native-sounds.js'
-import type { NativeSoundId } from '../../src/shared/native-sounds.js'
 import type { AppRecordings } from '../../src/shared/types/ipc.js'
 
 /**
@@ -18,10 +19,11 @@ function find(...path: string[]): string | null {
   return existsSync(file) ? file : null
 }
 
-export const findNativeRecording = (id: NativeSoundId): string | null => find(`${id}.ogg`)
+export const findNativeRecording = (id: RecordingId): string | null => find(`${id}.ogg`)
 export const findAppStinger = (id: AppStingerId): string | null => find('stingers', `${id}.ogg`)
 
 export const listNativeRecordings = (): AppRecordings => ({
   slots: NATIVE_SOUND_IDS.filter((id) => findNativeRecording(id) !== null),
+  chases: CHASE_RECORDING_IDS.filter((id) => findNativeRecording(id) !== null),
   stingers: APP_STINGER_IDS.filter((id) => findAppStinger(id) !== null)
 })

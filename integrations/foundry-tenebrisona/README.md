@@ -201,7 +201,7 @@ Any player who writes that in the chat fires the event, and the token is readabl
 
 ## What was not verified
 
-- The module did not run inside a real Foundry. The reading of the sheet and of the roll card comes from the code of the CoC7 9.2 system; in versions 7.24 the sheet keeps Sanity in the same place.
+- In a real Foundry (13.350), only the connection and the sync of the cast were checked. The reading of the sheet and of the roll card comes from the code of the CoC7 9.2 system; in versions 7.24 the sheet keeps Sanity in the same place.
 - The Sanity card, the obstacle card, the chase item and the conditions follow the code of CoC7 9.2. The console, the settings, the plate, the seal of the sheets, the buttons and the fields of the map were tested on a simulated page; the menu of the editor, the Regions, the keys and the macro bar, with stand-ins for the classes of Foundry, and not in the interface of Foundry 13 or 14.
 - CoC7 9.2 does not offer pushing the roll on the chase obstacle card. The module already understands it, if a future version offers it.
 - The combined and opposed cards and those of CoC7 7 also come from the code of the system (7.20, 7.24 and 9.2), without a real world. If one fails, use `startPush` and `endPush`.

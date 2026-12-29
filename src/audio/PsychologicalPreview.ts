@@ -10,13 +10,13 @@ import { startOldRecord } from './sounds'
 import type { SoundHandle } from './sounds'
 import { playSting, playStinger } from './sting'
 import { StingerPools } from './StingerPools'
-import type { ShockKind } from '../shared/psychological'
+import type { BoutMoment, ShockKind } from '../shared/psychological'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { Asset } from '../shared/types/investigation.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 
 export type PsychologicalPreviewTarget =
-  /** The deformation of the music, and one sting. */
+  /** The deformation of the music, the opening and one of the sounds that follow it. */
   | { type: 'bout'; kind: BoutKind }
   /** One sting, and the music that loses its footing. */
   | { type: 'shock'; kind: ShockKind }
@@ -26,6 +26,11 @@ export type PsychologicalPreviewTarget =
   | { type: 'stinger'; id: number }
 
 const PREVIEW_SECONDS = 10
+/** An opening, and what comes after it. */
+const BOUT_SECONDS = 18
+const OPENING_SECONDS = 8
+/** Between the two. */
+const AFTER_SECONDS = 1
 /** The skips and the whispers only come now and then. */
 const THRESHOLD_SECONDS = 20
 /** The music is heard changing before the sting. */
@@ -132,18 +137,38 @@ class PsychologicalPreviewClass {
       return
     }
     const { type, kind } = target
-    if (type === 'bout') BoutMix.hold('preview', kind, STING_AFTER_SECONDS / 2)
+    if (type === 'bout') {
+      this.playBout(kind)
+      return
+    }
     this.timers = [
       setTimeout(() => {
         const sting = playSting(kind, AudioEngine.bus.madnessBus, {
           seconds: PREVIEW_SECONDS - STING_AFTER_SECONDS, evenIfOff: true, onEnded: () => {}
         })
         if (sting) this.sounds.push(sting)
-        if (type !== 'shock') return
         const { seconds, strength } = wobbleOf({ kind, amount: 1 })
         MusicWobble.start(seconds, strength)
       }, STING_AFTER_SECONDS * 1000),
       setTimeout(() => this.stop(), PREVIEW_SECONDS * 1000)
+    ]
+  }
+
+  private playBout(kind: BoutKind): void {
+    BoutMix.hold('preview', kind, STING_AFTER_SECONDS / 2)
+    const play = (moment: BoutMoment, seconds: number, onEnded: () => void) => {
+      const sting = playSting(kind, AudioEngine.bus.madnessBus, { seconds, moment, evenIfOff: true, onEnded })
+      if (sting) this.sounds.push(sting)
+      else onEnded()
+    }
+    const { turn } = this
+    const follow = () => {
+      if (turn !== this.turn) return
+      this.timers.push(setTimeout(() => play('after', OPENING_SECONDS, () => {}), AFTER_SECONDS * 1000))
+    }
+    this.timers = [
+      setTimeout(() => play('opening', OPENING_SECONDS, follow), STING_AFTER_SECONDS * 1000),
+      setTimeout(() => this.stop(), BOUT_SECONDS * 1000)
     ]
   }
 

@@ -1,7 +1,8 @@
 import { isAppStingerId } from './app-stingers.js'
 import type { AppStingerId } from './app-stingers.js'
+import { isChaseRecordingId } from './native-recordings.js'
+import type { RecordingId } from './native-recordings.js'
 import { isNativeSoundId } from './native-sounds.js'
-import type { NativeSoundId } from './native-sounds.js'
 
 /** Accepted local audio formats, by lowercase extension. */
 export const AUDIO_MIME_TYPES: Readonly<Record<string, string>> = {
@@ -39,11 +40,11 @@ export function coverUrl(id: number, version: string): string {
 }
 
 /** This and the next one answer only for what is in the list of `getNativeRecordings`. */
-export const nativeRecordingUrl = (id: NativeSoundId): string => `${ASSET_SCHEME}://${NATIVE_HOST}/${id}`
+export const nativeRecordingUrl = (id: RecordingId): string => `${ASSET_SCHEME}://${NATIVE_HOST}/${id}`
 
-export function parseNativeRecordingUrl(url: string): NativeSoundId | null {
+export function parseNativeRecordingUrl(url: string): RecordingId | null {
   const id = url.slice(`${ASSET_SCHEME}://${NATIVE_HOST}/`.length)
-  return isNativeSoundId(id) && url === nativeRecordingUrl(id) ? id : null
+  return (isNativeSoundId(id) || isChaseRecordingId(id)) && url === nativeRecordingUrl(id) ? id : null
 }
 
 export const appStingerUrl = (id: AppStingerId): string => `${ASSET_SCHEME}://${STINGER_HOST}/${id}`

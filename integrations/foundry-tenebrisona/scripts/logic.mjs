@@ -571,7 +571,7 @@ export function createPushTracker() {
   }
 }
 
-/** The state of an app before version 0.5 has only part of this. What it does not tell is empty, and the panel still opens. */
+/** The state of an app before version 0.6 has only part of this. What it does not tell is empty, and the panel still opens. */
 export const completeState = (state) => (state.investigation ? state : {
   investigation: { id: null, title: 'Tenebrisona' }, isLive: false, isPaused: false, playlists: [], loops: [], effects: [],
   submix: { dialogueMode: false, musicMuted: false, ambienceMuted: false, sfxMuted: false }, ...state

@@ -181,7 +181,7 @@
       "showToken": "Show the token",
       "test": "Test / Reconnect now",
       "versions": "Tenebrisona {app} · module {module}",
-      "oldApp": "older than 0.5.0 (update the app)",
+      "oldApp": "older than 0.6.0 (update the app)",
       "investigation": "Open investigation: {title}",
       "none": "none",
       "nobody": "The world has no sheets of the Investigator type.",

@@ -10,7 +10,7 @@ import { StingerPools } from './StingerPools'
 import type { DrawnStinger } from './StingerPools'
 import { DEFAULT_ASSET_SOUND } from '../shared/asset-sound'
 import { MAX_STING_SECONDS, POOL_SLOTS } from '../shared/psychological'
-import type { StingerPoolId } from '../shared/psychological'
+import type { BoutMoment, StingerPoolId } from '../shared/psychological'
 import { NATIVE_SOUND_RULES } from '../shared/native-sounds'
 import { SPATIAL_LIFT } from '../shared/spatial'
 import type { SpatialMotion } from '../shared/spatial'
@@ -28,6 +28,8 @@ export interface StingOptions {
   onEnded: () => void
   /** For the Keeper to hear a slot that is turned off. */
   evenIfOff?: boolean
+  /** Of a bout. Left out, any sting of the pool may play. */
+  moment?: BoutMoment
 }
 
 /** What a sting is made of, before anyone plays it. */
@@ -46,12 +48,14 @@ export function motionOf({ poolId, file }: Pick<DrawnSting, 'poolId' | 'file'>):
   return own && own.spatial_path !== 'off' ? own : StingerPools.motionOf(poolId)
 }
 
-/** The next file of a pool or, without one, a sting of the app or a burst of the slot. Null when they are off. */
-export function drawSting(poolId: StingerPoolId, { evenIfOff = false }: Pick<StingOptions, 'evenIfOff'> = {}): DrawnSting | null {
-  const file = StingerPools.draw(poolId)
+/** The next file of a pool or, without one, a sting of the app or a burst of the slot. Null when they are off, and when none fits the moment. */
+export function drawSting(poolId: StingerPoolId, { evenIfOff = false, moment }: Pick<StingOptions, 'evenIfOff' | 'moment'> = {}): DrawnSting | null {
+  const file = StingerPools.draw(poolId, moment)
   if (file) return { poolId, file, draw: file.draw }
   if (!evenIfOff && !NativeSounds.config(POOL_SLOTS[poolId]).enabled) return null
-  const ofApp = StingerPools.drawOfApp(poolId)
+  const drawn = StingerPools.drawOfApp(poolId, moment)
+  if (!drawn) return null
+  const ofApp = drawn === 'slot' ? null : drawn
   const isMoving = motionOf({ poolId, file: ofApp }).spatial_path !== 'off'
   return { poolId, file: ofApp, draw: ofApp?.draw ?? (isMoving ? drawShot(StingerPools.random) : NO_DRAW) }
 }

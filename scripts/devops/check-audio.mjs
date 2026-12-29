@@ -2,12 +2,12 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { APP_STINGERS } from '../../src/shared/app-stingers.ts'
-import { NATIVE_RECORDINGS } from '../../src/shared/native-recordings.ts'
+import { CHASE_RECORDINGS, NATIVE_RECORDINGS } from '../../src/shared/native-recordings.ts'
 
 const folder = join(import.meta.dirname, '..', '..', 'resources', 'audio')
 const files = [
   'menu-theme.ogg',
-  ...Object.keys(NATIVE_RECORDINGS).map((id) => `native/${id}.ogg`),
+  ...Object.keys({ ...NATIVE_RECORDINGS, ...CHASE_RECORDINGS }).map((id) => `native/${id}.ogg`),
   ...Object.keys(APP_STINGERS).map((id) => `native/stingers/${id}.ogg`)
 ]
 const missing = files.filter((file) => !existsSync(join(folder, file)))

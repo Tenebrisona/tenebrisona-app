@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.5.0, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.6.0, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -15,14 +15,14 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
 | Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
-| Sanity, bouts and scar | Done, with undo for the last loss |
+| Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
-| Chase | Done; its six sounds are synthesized |
+| Chase | Done; each terrain has its own recordings |
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
 | Settings | Done, in four tabs; on December 29, 2026, the E2E suites that go through them were run on Linux, and Windows is still to be checked |
 | Table headphones | Done; still to be checked with real phones |
-| Foundry VTT (CoC7) | Done; still to be checked in a real Foundry |
+| Foundry VTT (CoC7) | Done; the sync of the cast was checked in Foundry 13.350, the rest is still to be checked |
 | Discord | Done; still to be checked in a real channel |
 | Community bot ([Archivist](../integrations/discord-archivist/README.md)) | On the real server since 2026-12-27, where it could not write in `#github-feed`, and the announcements of 0.3.0 and 0.3.1 failed for lack of permission. The self-check and the autopilot answer that; tested only with a fake Discord, still to be turned on there |
 | Update inside the app | Done. On Windows, a test copy of the installer updated itself and opened again with its data; still to be checked with a real release, and with the AppImage on Linux |
@@ -58,10 +58,10 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Discord, phones and Foundry
 
-- The Foundry module has to be exported and installed again (2.0.0). The new module needs app 0.5.0: with an older one, only the earlier commands work. The app warns when the connected one is older.
+- The Foundry module has to be exported and installed again (2.0.0). The new module needs app 0.6.0: with an older one, only the earlier commands work. The app warns when the connected one is older.
 - Discord: only a fake Discord was tested, and it does not speak end-to-end encryption (DAVE). The library loads and the Windows package carries the right binary, but a real voice channel is missing.
 - Chrome denies the bridge to a Foundry page opened at `http://192.168…`. The bridge already answers with `Access-Control-Allow-Private-Network`, but current Chrome only asks for permission on secure pages, and no header changes that. The module warns; use `http://localhost:30000` or HTTPS.
-- The formats of the CoC7 cards were read in the code of the system, and nothing was tested in a real Foundry. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.
+- The formats of the CoC7 cards were read in the code of the system, and in a real Foundry only the sync of the cast was tested. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.
 - The Foundry browsers trust each other. A player who writes code in the console can pose as someone else and make a colleague hear a sound or stop hearing; they cannot hear what belongs to another. It is a limit of Foundry 13: the query between browsers arrives without saying who sent it.
 
 ### Tests

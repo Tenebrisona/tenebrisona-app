@@ -12,7 +12,7 @@ const { usePsychologicalStore } = await import('./psychological.store')
 
 const DEFAULTS = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [] as Stinger[] }
 const asset = (id: number): Asset => ({ ...NEW_ASSET, id, title: 'Grito', type: 'sfx', file_path: '/a.mp3' })
-const stinger = (id: number, change: Partial<Stinger> = {}): Stinger => ({ id, pool_id: 'phobia', asset_id: id, enabled: true, volume: 1, ...change })
+const stinger = (id: number, change: Partial<Stinger> = {}): Stinger => ({ id, pool_id: 'phobia', asset_id: id, enabled: true, volume: 1, moment: 'any', ...change })
 const api = {
   getPsychologicalConfig: vi.fn(), updateBoutEffect: vi.fn(), updateStinger: vi.fn(), addStinger: vi.fn(), removeStinger: vi.fn(), resetPsychological: vi.fn()
 }

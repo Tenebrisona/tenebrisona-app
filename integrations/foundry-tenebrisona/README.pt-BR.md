@@ -201,7 +201,7 @@ Qualquer jogador que escreva isso no chat dispara o evento, e o token fica legí
 
 ## O que não foi verificado
 
-- O módulo não rodou dentro de um Foundry de verdade. A leitura da ficha e da carta de rolagem vem do código do sistema CoC7 9.2; nas versões 7.24 a ficha guarda a Sanidade no mesmo lugar.
+- Num Foundry de verdade (13.350), só a ligação e o sync do elenco foram conferidos. A leitura da ficha e da carta de rolagem vem do código do sistema CoC7 9.2; nas versões 7.24 a ficha guarda a Sanidade no mesmo lugar.
 - A carta de Sanidade, a de obstáculo, o item de perseguição e as condições seguem o código do CoC7 9.2. O console, as configurações, a placa, o selo das fichas, os botões e os campos do mapa foram testados numa página simulada; o menu do editor, as Regiões, os atalhos e a barra de macros, com substitutos das classes do Foundry, e não na interface do Foundry 13 ou 14.
 - O CoC7 9.2 não oferece forçar a rolagem na carta de obstáculo de perseguição. O módulo já a entende, se uma versão futura oferecer.
 - As cartas combinadas, opostas e as do CoC7 7 também vêm do código do sistema (7.20, 7.24 e 9.2), sem um mundo de verdade. Se uma falhar, use `startPush` e `endPush`.

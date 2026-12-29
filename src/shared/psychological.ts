@@ -39,8 +39,47 @@ export interface Stinger {
   enabled: boolean
   /** Linear gain, from 0 to MAX_NATIVE_VOLUME, over the volume of the file in the library. */
   volume: number
+  /** When it may play in a bout. A loss of Sanity has only one moment, and ignores it. */
+  moment: StingMoment
 }
-export type StingerUpdate = Partial<Pick<Stinger, 'enabled' | 'volume'>>
+export type StingerUpdate = Partial<Pick<Stinger, 'enabled' | 'volume' | 'moment'>>
+
+/** A bout opens with one blow, and other sounds follow it until the bout ends. */
+export type BoutMoment = 'opening' | 'after'
+/** `any` plays in both. */
+export const STING_MOMENTS = ['any', 'opening', 'after'] as const
+export type StingMoment = (typeof STING_MOMENTS)[number]
+export const playsAt = (moment: StingMoment, now: BoutMoment | undefined): boolean => now === undefined || moment === 'any' || moment === now
+
+/** When the native slot of each bout takes its turn among the stings of the app. */
+export const BOUT_SLOT_MOMENTS: Readonly<Record<BoutKind, StingMoment>> = {
+  amnesia: 'any',
+  psychosomatic_disability: 'any',
+  violence: 'after',
+  paranoia: 'after',
+  significant_person: 'after',
+  // Nobody falls twice
+  faint: 'opening',
+  flee: 'after',
+  hysteria: 'after',
+  phobia: 'opening',
+  mania: 'any'
+}
+
+/** How the wait between the sounds of a bout changes while it goes on, always inside its interval. */
+export const BOUT_RHYTHMS = ['steady', 'rising', 'fading'] as const
+export type BoutRhythm = (typeof BOUT_RHYTHMS)[number]
+/** From the beginning of a bout until its rhythm has nowhere else to go. */
+const RHYTHM_SECONDS = 120
+/** Part of the interval that is still drawn, for a rhythm never to be a clock. */
+const RHYTHM_SPREAD = 0.4
+
+/** The next wait, for a `draw` from 0 to 1. */
+export function boutWait({ min_interval_s, max_interval_s, rhythm }: Pick<BoutEffect, 'min_interval_s' | 'max_interval_s' | 'rhythm'>, elapsedSeconds: number, draw: number): number {
+  const progress = Math.min(1, Math.max(0, elapsedSeconds) / RHYTHM_SECONDS)
+  const place = rhythm === 'steady' ? draw : (rhythm === 'rising' ? 1 - progress : progress) * (1 - RHYTHM_SPREAD) + draw * RHYTHM_SPREAD
+  return min_interval_s + (max_interval_s - min_interval_s) * place
+}
 
 /** Longer files are faded out here, at the table and in a phone. */
 export const MAX_STING_SECONDS = 30
@@ -85,9 +124,12 @@ export interface BoutEffect {
   max_interval_s: number
   /** How its stings move around who listens. A file with a way of its own keeps it. */
   spatial_path: BoutSpatialPath
+  rhythm: BoutRhythm
+  /** From the opening until the first sound that follows it. An opening that is longer is heard to its end. */
+  first_wait_s: number
 }
 /** The two ends of the interval always travel together. */
-export type BoutEffectUpdate = Partial<Pick<BoutEffect, 'level' | 'cutoff_hz' | 'distortion' | 'spatial_path'>> &
+export type BoutEffectUpdate = Partial<Pick<BoutEffect, 'level' | 'cutoff_hz' | 'distortion' | 'spatial_path' | 'rhythm' | 'first_wait_s'>> &
   (Pick<BoutEffect, 'min_interval_s' | 'max_interval_s'> | { min_interval_s?: undefined; max_interval_s?: undefined })
 
 export const BOUT_EFFECT_RANGES = {
@@ -95,7 +137,8 @@ export const BOUT_EFFECT_RANGES = {
   cutoff_hz: { min: 100, max: 20_000 },
   distortion: { min: 0, max: 1 },
   min_interval_s: { min: 5, max: 120 },
-  max_interval_s: { min: 5, max: 120 }
+  max_interval_s: { min: 5, max: 120 },
+  first_wait_s: { min: 1, max: 60 }
 } as const
 
 /** A bout may last for many minutes, so none of them silences the table for good. */
@@ -112,8 +155,29 @@ const DEFAULT_MIX: Record<BoutKind, Pick<BoutEffect, 'level' | 'cutoff_hz' | 'di
   mania: { level: 0.9, cutoff_hz: 20_000, distortion: 0.4 }
 }
 
+type Pace = Pick<BoutEffect, 'first_wait_s' | 'min_interval_s' | 'max_interval_s' | 'rhythm'>
+const pace = (first_wait_s: number, min_interval_s: number, max_interval_s: number, rhythm: BoutRhythm = 'steady'): Pace =>
+  ({ first_wait_s, min_interval_s, max_interval_s, rhythm })
+
+/** The shape of each bout in time. */
+const DEFAULT_PACE: Record<BoutKind, Pace> = {
+  // What is left comes from further and further away
+  amnesia: pace(10, 14, 40, 'fading'),
+  psychosomatic_disability: pace(8, 12, 26),
+  violence: pace(6, 8, 20),
+  // Long enough to think that it is over
+  paranoia: pace(12, 15, 45),
+  significant_person: pace(10, 16, 36),
+  // The fall, and at once what is heard from the floor
+  faint: pace(5, 9, 24, 'fading'),
+  flee: pace(5, 8, 18, 'rising'),
+  hysteria: pace(6, 9, 24),
+  phobia: pace(8, 12, 32, 'rising'),
+  mania: pace(6, 7, 24, 'rising')
+}
+
 export const defaultBoutEffect = (kind: BoutKind): BoutEffect =>
-  ({ kind, ...DEFAULT_MIX[kind], min_interval_s: 12, max_interval_s: 30, spatial_path: 'auto' })
+  ({ kind, ...DEFAULT_MIX[kind], ...DEFAULT_PACE[kind], spatial_path: 'auto' })
 
 export interface PsychologicalConfig {
   /** Every bout, in the order of the table, with the defaults filled in. */

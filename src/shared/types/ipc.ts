@@ -7,6 +7,7 @@ import type { ContinuousScene, Investigation, InvestigationLoadout, Investigatio
 import type { AppSettings, GlobalShortcutMode } from './settings.types.js'
 import type { GlobalShortcutId } from '../global-shortcuts.js'
 import type { AppStingerId } from '../app-stingers.js'
+import type { ChaseRecordingId } from '../native-recordings.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
@@ -78,6 +79,8 @@ export interface RelinkFolderResult {
 /** The files that came with this copy of the app. */
 export interface AppRecordings {
   slots: NativeSoundId[]
+  /** The ones that a slot of the chase has for a terrain. */
+  chases: ChaseRecordingId[]
   stingers: AppStingerId[]
 }
 

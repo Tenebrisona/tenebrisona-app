@@ -26,9 +26,8 @@ it('credits what is in the recordings that play and in the stings of the app, ea
   const { recorded, hasSynthetic } = creditsInUse(
     [app('madness.scar_whisper'), app('madness.faint_collapse'), app('madness.mania_pulse')], [], ['madness.scar_whisper', 'madness.faint_collapse'], ['paranoia_03', 'phobia_01']
   )
-  expect(recorded.map(({ author }) => author)).toEqual(['Litruv', 'devilfish101', 'JakLocke', 'Mixkit'])
+  expect(recorded.map(({ author }) => author)).toEqual(['Litruv', 'giddster', 'zombieallen', 'JakLocke', 'Mixkit'])
   expect(recorded.filter(needsAttribution).map(({ title, license, url }) => [title, license, url])).toEqual([
-    ['Frantic violin screech', 'CC BY 4.0', 'https://freesound.org/s/237282/'],
     ['Body falling to floor 1', 'CC BY 4.0', 'https://freesound.org/s/261295/']
   ])
   expect(hasSynthetic).toBe(true)

@@ -382,7 +382,12 @@ const MIGRATIONS: string[] = [
   INSERT INTO scene_steps_new (id, scene_id, position, delay_ms, kind, asset_id, level)
     SELECT id, scene_id, position, delay_ms, kind, asset_id, level FROM scene_steps;
   DROP TABLE scene_steps;
-  ALTER TABLE scene_steps_new RENAME TO scene_steps`
+  ALTER TABLE scene_steps_new RENAME TO scene_steps`,
+
+  // Version 26: each bout has a shape in time. A bout that the Keeper had changed takes the first wait and the rhythm of its kind: null is the default
+  `ALTER TABLE bout_effect_configs ADD COLUMN rhythm TEXT CHECK(rhythm IN ('steady', 'rising', 'fading'));
+  ALTER TABLE bout_effect_configs ADD COLUMN first_wait_s REAL CHECK(first_wait_s BETWEEN 1 AND 60);
+  ALTER TABLE psychological_stingers ADD COLUMN moment TEXT NOT NULL DEFAULT 'any' CHECK(moment IN ('any', 'opening', 'after'))`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

@@ -8,6 +8,8 @@ import { slotOf } from './native-sound-slots'
 import { nativeRecordingUrl } from '../shared/local-audio'
 import { defaultNativeSound, NATIVE_SOUND_IDS } from '../shared/native-sounds'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate } from '../shared/native-sounds'
+import type { RecordingId } from '../shared/native-recordings'
+import type { ChaseStyle } from '../shared/types/chase.types'
 import type { Asset } from '../shared/types/investigation.types'
 import type { BusName } from './AudioEngine'
 import type { SessionSoundState } from './SessionAudio'
@@ -146,7 +148,7 @@ describe('the encounter with a file', () => {
 })
 
 describe('the recordings that come with the app', () => {
-  const record = async (ids: NativeSoundId[], duration = 20) => {
+  const record = async (ids: RecordingId[], duration = 20) => {
     for (const id of ids) library.recordings.set(nativeRecordingUrl(id), { duration })
     native.setRecordings(ids)
     await settle()
@@ -184,6 +186,27 @@ describe('the recordings that come with the app', () => {
     await useFile('mythos.level2_drone', 1)
     expect(native.playsRecording('mythos.level2_drone')).toBe(true)
     expect(native.getProblems().get('mythos.level2_drone')).toBe('missing')
+  })
+
+  it('follow the terrain of the chase, and one without its file has the synthesizer', async () => {
+    await record(['chase.pulse_loop'], 20)
+    await record(['chase.pulse_loop', 'chase.pulse_loop.vehicle'], 24)
+    const heard = async (style: ChaseStyle) => {
+      const sound = native.start('chase.pulse_loop', audio.AudioEngine.bus.sfxBus, { chase: { style, pace: 0.5 } })
+      await settle()
+      audio.advance(1)
+      const lengths = files('sfxBus').map(({ buffer }) => Math.round(buffer!.duration))
+      const isSynthetic = synths('sfxBus').length > 0
+      sound?.stop(0)
+      audio.advance(2)
+      return [lengths, isSynthetic]
+    }
+    expect(await heard('vehicle')).toEqual([[24], false])
+    expect(await heard('cosmic')).toEqual([[], true])
+    expect(await heard('foot')).toEqual([[20], false])
+    addFile(1, 30)
+    await useFile('chase.pulse_loop', 1)
+    expect(await heard('vehicle')).toEqual([[30], false])
   })
 
   it('leave the skip of the record to the music, with the needle over it', async () => {
@@ -438,9 +461,10 @@ describe('sounds that play once', () => {
 
   it('limits a long file that opens a bout, and gives the music back when the bout ends', async () => {
     addFile(1, 60)
-    await useFile('madness.phobia_sting', 1)
+    await useFile('madness.paranoia_steps', 1)
     session.enter(CALM)
-    session.apply({ ...CALM, bouts: new Map([[1, { kind: 'phobia', rounds: 1 }]]) })
+    // The next sound of the paranoia only comes at 12 s
+    session.apply({ ...CALM, bouts: new Map([[1, { kind: 'paranoia', rounds: 1 }]]) })
     audio.advance(2)
     expect(files('madnessBus')).toHaveLength(1)
     expect(synths('madnessBus')).toEqual([])

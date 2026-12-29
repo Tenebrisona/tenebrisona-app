@@ -128,19 +128,20 @@ describe('the stings of the app', () => {
     pools.setAppStingers(ids)
     for (let i = 0; i < ids.length + 1; i++) await settle()
   }
-  const drawn = (count: number) => Array.from({ length: count }, () => pools.drawOfApp('phobia')?.clip.duration ?? null)
+  const lengthOf = (sting: ReturnType<typeof pools.drawOfApp>) => (sting === null || sting === 'slot' ? sting : sting.clip.duration)
+  const drawn = (count: number) => Array.from({ length: count }, () => lengthOf(pools.drawOfApp('phobia')))
 
   it('take turns with the slot, each one once and never twice in a row', async () => {
     await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
     const heard = drawn(16)
-    for (let round = 0; round < 16; round += 4) expect(new Set(heard.slice(round, round + 4))).toEqual(new Set([null, 2, 3, 4]))
+    for (let round = 0; round < 16; round += 4) expect(new Set(heard.slice(round, round + 4))).toEqual(new Set(['slot', 2, 3, 4]))
     expect(heard.some((sound, i) => i > 0 && sound === heard[i - 1])).toBe(false)
-    expect(pools.drawOfApp('mania')).toBeNull()
+    expect(pools.drawOfApp('mania')).toBe('slot')
   })
 
   it('are never a file of the Keeper, and follow the volume of the slot', async () => {
     await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
-    const sting = [1, 2].map(() => pools.drawOfApp('phobia')).find((one) => one !== null)!
+    const sting = [1, 2].map(() => pools.drawOfApp('phobia')).find((one) => one !== null && one !== 'slot')!
     expect(pools.draw('phobia')).toBeNull()
     expect(pools.assetOf(sting.id)).toBeUndefined()
     const full = pools.volumeOf(sting.id)
@@ -151,8 +152,22 @@ describe('the stings of the app', () => {
 
   it('leave out the ones that cannot be read, without a warning on the screen', async () => {
     await bring({ phobia_02: 3 })
-    expect(new Set(drawn(6))).toEqual(new Set([null, 3]))
+    expect(new Set(drawn(6))).toEqual(new Set(['slot', 3]))
     expect(pools.getProblems().size).toBe(0)
+  })
+
+  it('play only in their moment, and never leave an opening without a sound', async () => {
+    await bring({ phobia_01: 2, phobia_02: 3, phobia_03: 4 })
+    const at = (now: 'opening' | 'after') => new Set(Array.from({ length: 12 }, () => lengthOf(pools.drawOfApp('phobia', now))))
+    expect(at('opening')).toEqual(new Set(['slot', 2, 4]))
+    expect(at('after')).toEqual(new Set([3, 4]))
+    // The files are still being read
+    pools.setAppStingers(['faint_01', 'faint_03'])
+    expect(pools.drawOfApp('faint', 'opening')).toBe('slot')
+    expect(pools.drawOfApp('faint', 'after')).toBeNull()
+    // A copy of the app without recordings has only the synthesizer
+    pools.setAppStingers([])
+    expect(pools.drawOfApp('faint', 'after')).toBe('slot')
   })
 
   it('give their place to a file that the Keeper chose for the slot, but not to the recording of the slot', async () => {
@@ -164,6 +179,6 @@ describe('the stings of the app', () => {
     library.files.set(9, { duration: 9 })
     native.configure([{ ...defaultNativeSound('madness.phobia_sting'), mode: 'custom', custom_asset_id: 9 }], [{ ...NEW_ASSET, id: 9, title: 'Mine', type: 'sfx', file_path: '9.wav' }])
     await settle()
-    expect(drawn(4)).toEqual([null, null, null, null])
+    expect(drawn(4)).toEqual(['slot', 'slot', 'slot', 'slot'])
   })
 })
