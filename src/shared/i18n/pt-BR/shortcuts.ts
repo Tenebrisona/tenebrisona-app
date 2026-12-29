@@ -15,6 +15,7 @@ export const shortcuts = {
   effects: 'Tocar um dos nove primeiros efeitos à vista',
   scenes: 'Iniciar ou cancelar uma das nove primeiras cenas',
   cancelScene: 'Cancelar a cena em curso',
+  go: 'GO: seguir com a cena sequencial que aguarda a deixa',
   undoLoss: 'Desfazer a última perda de Sanidade, no Ao Vivo e na aba Investigadores',
   nextTrack: 'Próxima faixa da playlist',
   escape: 'Fecha a janela que está por cima. Fora de uma investigação, volta ao menu principal.',

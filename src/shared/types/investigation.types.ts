@@ -170,17 +170,20 @@ export interface PlaylistItem {
 
 export const SCENE_ASSET_STEPS = ['effect', 'loop_start', 'loop_stop'] as const
 export const SCENE_PLAIN_STEPS = ['stop_all', 'vacuum_on', 'vacuum_off'] as const
-export const SCENE_STEP_KINDS = [...SCENE_ASSET_STEPS, ...SCENE_PLAIN_STEPS, 'level'] as const
+/** `cue` waits for the GO of the Keeper, and `atmosphere` goes to a continuous scene. */
+export const SCENE_STEP_KINDS = [...SCENE_ASSET_STEPS, ...SCENE_PLAIN_STEPS, 'level', 'atmosphere', 'cue'] as const
 export type SceneStepKind = (typeof SCENE_STEP_KINDS)[number]
 
 export const SCENE_MAX_STEPS = 50
 export const SCENE_MAX_DELAY_MS = 10 * 60 * 1000
 
-/** `delay_ms` is the wait after the previous step, or after the button for the first one. */
+/** `delay_ms` is the wait after the previous step, after the GO of a cue, or after the button for the first one. A cue has none. */
 export type SceneStep = { delay_ms: number } & (
   | { kind: (typeof SCENE_ASSET_STEPS)[number]; asset_id: number }
   | { kind: (typeof SCENE_PLAIN_STEPS)[number] }
   | { kind: 'level'; level: MythosLevel }
+  | { kind: 'atmosphere'; scene_id: number }
+  | { kind: 'cue' }
 )
 
 export const SCENE_KINDS = ['sequential', 'continuous'] as const

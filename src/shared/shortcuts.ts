@@ -34,6 +34,8 @@ export const SESSION_SHORTCUTS = {
   /** F10 and up belong to the window and to the system. */
   scenes: { keys: ['F1', 'F2', 'F3', 'F4', 'F5', 'F6', 'F7', 'F8', 'F9'], actionKey: 'shortcuts.scenes' },
   cancelScene: { keys: ['Esc'], actionKey: 'shortcuts.cancelScene' },
+  /** Of the sequence that waits for it. G is taken by the chase, and the space bar would press the focused button. */
+  go: { keys: ['O'], actionKey: 'shortcuts.go' },
   undoLoss: { keys: ['Ctrl+Z'], actionKey: 'shortcuts.undoLoss' },
   nextTrack: { keys: ['N'], actionKey: 'shortcuts.nextTrack' }
 } as const satisfies Record<string, SessionShortcut>

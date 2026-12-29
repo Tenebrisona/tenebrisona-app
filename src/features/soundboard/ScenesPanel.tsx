@@ -6,6 +6,7 @@ import { useMythosStore } from '../../state/mythos.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { hasMythosLevel, musicSourceOf, MYTHOS_LEVELS } from '../../state/continuous-scene'
+import { hasCue } from '../../state/scene-rules'
 import { isPlayableScene } from '../../state/session-loadout'
 import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
@@ -17,7 +18,7 @@ import ConfirmDeleteModal from './ConfirmDeleteModal'
 import MoveButtons from './MoveButtons'
 import SceneFormModal from './SceneFormModal'
 import { describeStep, formatSeconds, levelsLabel } from './scene-form'
-import { cancelScene, refreshAtmosphere, strikeSting, toggleScene, useAtmosphere, useSceneError, useScenePlayer } from './scene-player'
+import { cancelScene, goScene, refreshAtmosphere, strikeSting, toggleScene, useAtmosphere, useSceneError, useScenePlayer } from './scene-player'
 import { useLoadout } from './useLoadout'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -153,6 +154,7 @@ function SceneCard({ scene, hotkey, index, count, onMove, onShow, onDuplicate, o
   const running = useScenePlayer((s) => s.running)
   const isOn = useAtmosphere().scene?.id === id || running?.scene.id === id
   const isContinuous = kind === 'continuous'
+  const isWaiting = running?.scene.id === id && running.run.status === 'waiting'
 
   return (
     <li className={`deck ${scene.show_in_live === 0 ? 'is-hidden-live' : ''}`}>
@@ -176,6 +178,9 @@ function SceneCard({ scene, hotkey, index, count, onMove, onShow, onDuplicate, o
           {isOn ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           {t(isOn ? (isContinuous ? 'scenes.stop' : 'sounds.cancel') : 'sounds.test')}
         </button>
+        {scene.kind === 'sequential' && hasCue(scene.steps) && (
+          <button type="button" className={isWaiting ? 'is-primary' : ''} aria-label={t('sounds.goNamed', { name })} disabled={!isWaiting} onClick={goScene}>GO</button>
+        )}
         <button type="button" aria-label={t('sounds.editNamed', { name })} onClick={onEdit}>{t('sounds.edit')}</button>
         <button type="button" className="is-icon" aria-label={t('scenes.duplicateNamed', { name })} title={t('scenes.duplicate')} onClick={onDuplicate}><PiCopyFill aria-hidden="true" /></button>
         <button type="button" className="is-quiet is-danger" aria-label={t('sounds.deleteNamed', { name })} onClick={onDelete}>{t('sounds.delete')}</button>
@@ -205,6 +210,7 @@ function LevelTest({ name }: { name: string }) {
 
 function StepList({ scene: { id, steps } }: { scene: SequentialScene }) {
   const assets = useAudioStore((s) => s.assets)
+  const scenes = useScenesStore((s) => s.scenes)
   const running = useScenePlayer((s) => s.running)
   const run = running?.scene.id === id ? running.run : null
   if (steps.length === 0) return <p className="hint">{t('sounds.sceneWithoutSteps')}</p>
@@ -213,7 +219,7 @@ function StepList({ scene: { id, steps } }: { scene: SequentialScene }) {
       {steps.map((step, index) => (
         <li key={index} aria-current={run?.next === index || undefined}>
           <span className="deck-item-name">
-            {describeStep(step, assets)}{' '}
+            {describeStep(step, assets, scenes)}{' '}
             {'asset_id' in step && isMissing(assets, step.asset_id) && <MissingBadge />}
           </span>
           {step.delay_ms > 0 && <span className="scene-wait">{t('sounds.after', { seconds: formatSeconds(step.delay_ms) })}</span>}

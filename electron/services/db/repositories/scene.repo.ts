@@ -20,15 +20,17 @@ interface StepRow {
   kind: SceneStep['kind']
   asset_id: number | null
   level: number | null
+  target_scene_id: number | null
 }
 
 /** The database guarantees that each kind has only its own columns. */
-function toStep({ delay_ms, kind, asset_id, level }: StepRow): SceneStep {
+function toStep({ delay_ms, kind, asset_id, level, target_scene_id }: StepRow): SceneStep {
   return {
     delay_ms,
     kind,
     ...(asset_id !== null && { asset_id }),
-    ...(level !== null && { level })
+    ...(level !== null && { level }),
+    ...(target_scene_id !== null && { scene_id: target_scene_id })
   } as SceneStep
 }
 
@@ -47,7 +49,7 @@ function toScene({ id, investigation_id, name, notes, show_in_live, position, ki
     }
   }
   const steps = getDb()
-    .prepare('SELECT delay_ms, kind, asset_id, level FROM scene_steps WHERE scene_id = ? ORDER BY position ASC')
+    .prepare('SELECT delay_ms, kind, asset_id, level, target_scene_id FROM scene_steps WHERE scene_id = ? ORDER BY position ASC')
     .all(id) as StepRow[]
   return { ...base, kind, steps: steps.map(toStep) }
 }
@@ -57,12 +59,13 @@ function replaceSteps(sceneId: number, steps: readonly SceneStep[]): void {
   const db = getDb()
   db.prepare('DELETE FROM scene_steps WHERE scene_id = ?').run(sceneId)
   const insert = db.prepare(
-    'INSERT INTO scene_steps (scene_id, position, delay_ms, kind, asset_id, level) VALUES (?, ?, ?, ?, ?, ?)'
+    'INSERT INTO scene_steps (scene_id, position, delay_ms, kind, asset_id, level, target_scene_id) VALUES (?, ?, ?, ?, ?, ?, ?)'
   )
   steps.forEach((step, position) => {
     const assetId = 'asset_id' in step ? step.asset_id : null
     const level = 'level' in step ? step.level : null
-    insert.run(sceneId, position, step.delay_ms, step.kind, assetId, level)
+    const target = 'scene_id' in step ? step.scene_id : null
+    insert.run(sceneId, position, step.delay_ms, step.kind, assetId, level, target)
   })
 }
 

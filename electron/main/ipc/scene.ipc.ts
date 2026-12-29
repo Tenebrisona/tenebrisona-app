@@ -11,7 +11,8 @@ import { PlaylistRepo } from '../../services/db/repositories/playlist.repo.js'
 import { MAX_BATCH } from '../../../src/shared/asset-metadata.js'
 import { asBoolean, asFlag, asId, asIds, asInteger, asNumber, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
-function asStep(value: unknown): SceneStep {
+/** `sceneId` is null for a new one. */
+function asStep(value: unknown, investigationId: number, sceneId: number | null): SceneStep {
   const data = asRecord(value, 'step')
   const delay_ms = asInteger(data.delay_ms, 'delay_ms', 0, SCENE_MAX_DELAY_MS)
   const kind = asOneOf(data.kind, 'kind', SCENE_STEP_KINDS)
@@ -22,6 +23,16 @@ function asStep(value: unknown): SceneStep {
       return { delay_ms, kind, asset_id: asId(data.asset_id, 'asset_id') }
     case 'level':
       return { delay_ms, kind, level: asInteger(data.level, 'level', 1, 3) as MythosLevel }
+    case 'atmosphere': {
+      const scene_id = asId(data.scene_id, 'scene_id')
+      const target = SceneRepo.get(scene_id)
+      if (scene_id === sceneId || target.kind !== 'continuous' || target.investigation_id !== investigationId) {
+        throw new TypeError('scene_id must be another scene, continuous and of the same investigation')
+      }
+      return { delay_ms, kind, scene_id }
+    }
+    case 'cue':
+      return { delay_ms: 0, kind }
     default:
       return { delay_ms, kind }
   }
@@ -76,7 +87,7 @@ function parseContinuous(data: Record<string, unknown>, investigationId: number)
   }
 }
 
-function parseSceneData(data: Record<string, unknown>, investigationId: number): SceneData {
+function parseSceneData(data: Record<string, unknown>, investigationId: number, sceneId: number | null = null): SceneData {
   const base = {
     name: asText(data.name, 'name'),
     ...(data.notes !== undefined && { notes: asOptionalText(data.notes, 'notes', SCENE_NOTES_MAX_LENGTH) }),
@@ -88,7 +99,7 @@ function parseSceneData(data: Record<string, unknown>, investigationId: number):
   if (!Array.isArray(steps) || steps.length === 0 || steps.length > SCENE_MAX_STEPS) {
     throw new TypeError(`steps must be a list with 1 to ${SCENE_MAX_STEPS} steps`)
   }
-  return { ...base, kind, steps: steps.map(asStep) }
+  return { ...base, kind, steps: steps.map((step) => asStep(step, investigationId, sceneId)) }
 }
 
 export function registerSceneHandlers(): void {
@@ -104,7 +115,7 @@ export function registerSceneHandlers(): void {
 
   ipcMain.handle('scene:update', (_event, id: unknown, value: unknown) => {
     const { investigation_id } = SceneRepo.get(asId(id))
-    return SceneRepo.update(asId(id), parseSceneData(asRecord(value, 'scene'), investigation_id))
+    return SceneRepo.update(asId(id), parseSceneData(asRecord(value, 'scene'), investigation_id, asId(id)))
   })
 
   ipcMain.handle('scene:delete', (_event, id: unknown) => {

@@ -177,3 +177,20 @@ it('orders, hides and copies the scenes', () => {
   expect(() => invoke('scene:setShowInLive', ids[2], 1)).toThrow('isShown')
   for (const channel of ['scene:duplicate', 'scene:delete']) expect(() => invoke(channel, 99)).toThrow('not found')
 })
+
+it('keeps the cues and the steps that go to a continuous scene, which leave with it', () => {
+  const continuous = (investigation_id: number) => connection.db
+    .prepare("INSERT INTO scenes (investigation_id, name, kind) VALUES (?, 'Cais', 'continuous')").run(investigation_id).lastInsertRowid as number
+  connection.db.exec("INSERT INTO investigations (id, title, type) VALUES (2, 'B', 'campaign')")
+  const [target, elsewhere] = [continuous(1), continuous(2)]
+  const step = (scene_id: unknown) => ({ delay_ms: 500, kind: 'atmosphere', scene_id })
+  const scene = create([{ delay_ms: 900, kind: 'cue', asset_id: 1 }, step(target)])
+  expect(scene.steps).toEqual([{ delay_ms: 0, kind: 'cue' }, { delay_ms: 500, kind: 'atmosphere', scene_id: target }])
+  expect((invoke('scene:duplicate', scene.id) as SequentialScene).steps).toEqual(scene.steps)
+  for (const id of [elsewhere, scene.id, '1', undefined]) expect(() => create([step(id)]), String(id)).toThrow('scene_id')
+  expect(() => create([step(99)])).toThrow('not found')
+  // A continuous scene cannot become a sequence that goes to itself
+  expect(() => invoke('scene:update', target, { name: 'Cais', steps: [step(target)] })).toThrow('scene_id')
+  invoke('scene:delete', target)
+  expect(read()[0].steps).toEqual([{ delay_ms: 0, kind: 'cue' }])
+})

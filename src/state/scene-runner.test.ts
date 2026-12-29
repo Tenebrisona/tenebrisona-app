@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SceneStep, SequentialScene } from '../shared/types/investigation.types'
 import { createSceneRunner } from './scene-runner'
 import type { StepTiming } from './scene-runner'
@@ -85,4 +85,37 @@ it('stops at once when a step leads to a cancel', async () => {
   await runner.start(scene(1, 0, 0, 1000))
   await vi.advanceTimersByTimeAsync(5000)
   expect(perform).toHaveBeenCalledOnce()
+})
+
+describe('with a cue', () => {
+  const door: SequentialScene = {
+    ...scene(1), steps: [{ kind: 'effect', asset_id: 10, delay_ms: 0 }, { kind: 'cue', delay_ms: 0 }, { kind: 'effect', asset_id: 11, delay_ms: 2000 }, { kind: 'cue', delay_ms: 0 }]
+  }
+
+  it('holds the steps until the GO, and gives them the time of the GO', async () => {
+    const { runner, performed, ids, onChange } = setUp()
+    runner.go()
+    await runner.start(door)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(ids()).toEqual([10])
+    expect(vi.getTimerCount()).toBe(0)
+    runner.go()
+    // It counts once: nothing waits now
+    runner.go()
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(performed.map(({ at }) => at)).toEqual([5, 67])
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ run: expect.objectContaining({ next: 3, status: 'waiting' }) }))
+    runner.go()
+    expect(onChange).toHaveBeenLastCalledWith(null)
+  })
+
+  it('is canceled like any other, and a late GO does nothing', async () => {
+    const { runner, ids, onCancel } = setUp()
+    await runner.start(door)
+    runner.cancel()
+    runner.go()
+    await vi.advanceTimersByTimeAsync(9000)
+    expect(ids()).toEqual([10])
+    expect(onCancel).toHaveBeenCalledOnce()
+  })
 })

@@ -384,6 +384,11 @@
   color: var(--color-bone-dim);
 }
 
+.scene-delay.is-cue {
+  display: inline-block;
+  min-width: 7.6rem;
+}
+
 .scene-delay input {
   width: 4rem;
 }

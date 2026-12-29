@@ -362,7 +362,27 @@ const MIGRATIONS: string[] = [
   ALTER TABLE assets ADD COLUMN spatial_speed REAL NOT NULL DEFAULT 1.0 CHECK(spatial_speed BETWEEN 0.2 AND 3.0);
   ALTER TABLE bout_effect_configs ADD COLUMN spatial_path TEXT NOT NULL DEFAULT 'auto'
     CHECK(spatial_path IN ('auto', 'off', 'pass_behind', 'orbit', 'stalk_nape', 'retreat', 'overhead', 'corners'));
-  ALTER TABLE scenes ADD COLUMN spatial_stings INTEGER NOT NULL DEFAULT 0 CHECK(spatial_stings IN (0, 1))`
+  ALTER TABLE scenes ADD COLUMN spatial_stings INTEGER NOT NULL DEFAULT 0 CHECK(spatial_stings IN (0, 1))`,
+
+  // Version 25: the steps that wait for the GO of the Keeper, and the ones that go to a continuous scene. SQLite cannot change a CHECK in place.
+  `CREATE TABLE scene_steps_new (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    scene_id INTEGER NOT NULL REFERENCES scenes(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    delay_ms INTEGER NOT NULL DEFAULT 0 CHECK(delay_ms >= 0),
+    kind TEXT NOT NULL
+      CHECK(kind IN ('effect', 'loop_start', 'loop_stop', 'stop_all', 'vacuum_on', 'vacuum_off', 'level', 'atmosphere', 'cue')),
+    asset_id INTEGER REFERENCES assets(id) ON DELETE CASCADE,
+    level INTEGER CHECK(level BETWEEN 1 AND 3),
+    target_scene_id INTEGER REFERENCES scenes(id) ON DELETE CASCADE,
+    CHECK((kind IN ('effect', 'loop_start', 'loop_stop')) = (asset_id IS NOT NULL)),
+    CHECK((kind = 'level') = (level IS NOT NULL)),
+    CHECK((kind = 'atmosphere') = (target_scene_id IS NOT NULL))
+  );
+  INSERT INTO scene_steps_new (id, scene_id, position, delay_ms, kind, asset_id, level)
+    SELECT id, scene_id, position, delay_ms, kind, asset_id, level FROM scene_steps;
+  DROP TABLE scene_steps;
+  ALTER TABLE scene_steps_new RENAME TO scene_steps`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

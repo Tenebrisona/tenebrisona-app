@@ -607,3 +607,26 @@ describe('version 24, over a full database of version 23', () => {
     ]) expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
   })
 })
+
+it('version 25 keeps every step of the scenes, and takes the new ones', () => {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  runMigrations(db, 24)
+  db.exec(`
+    INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign');
+    INSERT INTO assets (id, title, type) VALUES (1, 'Porta', 'sfx');
+    INSERT INTO scenes (id, investigation_id, name, kind) VALUES (1, 1, 'Porta', 'sequential'), (2, 1, 'Cais', 'continuous');
+    INSERT INTO scene_steps (id, scene_id, position, delay_ms, kind, asset_id, level) VALUES (4, 1, 0, 0, 'effect', 1, NULL), (7, 1, 1, 500, 'level', NULL, 3);
+  `)
+  const steps = () => db.prepare('SELECT * FROM scene_steps ORDER BY id').all() as object[]
+  const before = steps()
+  runMigrations(db)
+  expect(steps()).toEqual(before.map((step) => ({ ...step, target_scene_id: null })))
+  db.exec("INSERT INTO scene_steps (scene_id, position, kind, target_scene_id) VALUES (1, 2, 'atmosphere', 2), (1, 3, 'cue', NULL)")
+  for (const values of ["'atmosphere', NULL", "'cue', 2", "'x', NULL"]) {
+    expect(() => db.exec(`INSERT INTO scene_steps (scene_id, position, kind, target_scene_id) VALUES (1, 9, ${values})`), values).toThrow('CHECK')
+  }
+  db.exec('DELETE FROM scenes WHERE id = 2; DELETE FROM assets')
+  expect(steps()).toMatchObject([{ kind: 'level' }, { kind: 'cue' }])
+  expect(db.pragma('foreign_key_check')).toEqual([])
+})

@@ -18,6 +18,7 @@ export const shortcuts = {
   effects: 'Play one of the first nine effects in sight',
   scenes: 'Start or cancel one of the first nine scenes',
   cancelScene: 'Cancel the running scene',
+  go: 'GO: carry on with the sequential scene that waits for its cue',
   undoLoss: 'Undo the last Sanity loss, in Live and on the Investigators tab',
   nextTrack: 'Next track of the playlist',
   escape: 'Closes the window on top. Outside an investigation, goes back to the main menu.',

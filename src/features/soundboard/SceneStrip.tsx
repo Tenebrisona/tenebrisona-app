@@ -2,6 +2,7 @@ import { PiListNumbersBold, PiWavesBold } from 'react-icons/pi'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
+import { useScenesStore } from '../../state/scenes.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import type { ContinuousScene, Scene, SequentialScene } from '../../shared/types/investigation.types'
@@ -32,11 +33,12 @@ export default function SceneStrip({ scenes }: { scenes: readonly Scene[] }) {
 
 function SequenceButton({ scene, hotkey }: { scene: SequentialScene; hotkey: string | undefined }) {
   const assets = useAudioStore((s) => s.assets)
+  const all = useScenesStore((s) => s.scenes)
   const running = useScenePlayer((s) => s.running)
   const { id, name, steps, notes } = scene
   const run = running?.scene.id === id ? running.run : null
   const count = run && t('sounds.progress', { step: run.next + 1, total: steps.length })
-  const progress = run && `${count}: ${describeStep(steps[run.next], assets)}`
+  const progress = run && `${count}: ${describeStep(steps[run.next], assets, all)}`
   return (
     <button
       type="button"
@@ -49,7 +51,7 @@ function SequenceButton({ scene, hotkey }: { scene: SequentialScene; hotkey: str
       {run && <span className="scene-progress" style={{ width: `${(run.next / steps.length) * 100}%` }} aria-hidden="true" />}
       <PiListNumbersBold aria-hidden="true" />
       <span className="strip-name">{name}</span>
-      {run && <span className="strip-detail">{count}: {describeStepBriefly(steps[run.next], assets)}</span>}
+      {run && <span className="strip-detail">{count}: {describeStepBriefly(steps[run.next], assets, all)}</span>}
       {(run || hotkey) && <kbd aria-hidden="true">{run ? SESSION_SHORTCUTS.cancelScene.keys[0] : hotkey}</kbd>}
       <CoverBackdrop cover={sceneCover(scene, assets, [])} />
     </button>

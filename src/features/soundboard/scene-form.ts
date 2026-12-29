@@ -2,7 +2,7 @@ import { mythosName, MYTHOS_NUMERALS } from '../../shared/game-labels'
 import { hasMythosLevel, MYTHOS_LEVELS } from '../../state/continuous-scene'
 import { stepAccepts } from '../../state/scene-rules'
 import { SCENE_MAX_DELAY_MS } from '../../shared/types/investigation.types'
-import type { Asset, SceneStep, SceneStepKind, SequentialScene } from '../../shared/types/investigation.types'
+import type { Asset, SceneStep, Scene, SceneStepKind, SequentialScene } from '../../shared/types/investigation.types'
 import type { MythosLevel } from '../../shared/types/audio.types'
 import { formatNumber, t } from '../../shared/i18n'
 
@@ -17,6 +17,8 @@ export interface StepDraft {
   /** Id of the asset; empty before the choice. */
   asset: string
   level: string
+  /** Id of the continuous scene; empty before the choice. */
+  scene: string
 }
 
 export const needsAsset = (kind: SceneStepKind) => kind === 'effect' || kind === 'loop_start' || kind === 'loop_stop'
@@ -32,7 +34,8 @@ export function parseDelay(text: string): number | null {
   return ms <= SCENE_MAX_DELAY_MS ? ms : null
 }
 
-export function toDraft(step: SceneStep, key: number, assets: Asset[]): StepDraft {
+export function toDraft(step: SceneStep, key: number, assets: Asset[], scenes: readonly Scene[] = []): StepDraft {
+  const target = step.kind === 'atmosphere' ? scenes.find(({ id }) => id === step.scene_id) : undefined
   const asset = 'asset_id' in step ? assets.find(({ id }) => id === step.asset_id) : undefined
   return {
     key,
@@ -40,7 +43,9 @@ export function toDraft(step: SceneStep, key: number, assets: Asset[]): StepDraf
     kind: step.kind,
     // A sound that changed type must be chosen again
     asset: asset && stepAccepts(step.kind, asset.type) ? String(asset.id) : '',
-    level: 'level' in step ? String(step.level) : '1'
+    level: 'level' in step ? String(step.level) : '1',
+    // As with a sound, one that became a sequence must be chosen again
+    scene: target?.kind === 'continuous' ? String(target.id) : ''
   }
 }
 
@@ -53,14 +58,18 @@ export function offeredSounds(assets: readonly Asset[], scene?: SequentialScene)
 /** What the Keeper has to fix, and where: the index of the step and its field. */
 export interface DraftProblem {
   problem: string
-  at?: { step: number; field: 'delay' | 'asset' }
+  at?: { step: number; field: 'delay' | 'asset' | 'scene' }
 }
 
 /** The steps to save, or what has to be fixed first. */
 export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | DraftProblem {
   if (drafts.length === 0) return { problem: t('sounds.noSteps') }
   const steps: SceneStep[] = []
-  for (const [i, { delay, kind, asset, level }] of drafts.entries()) {
+  for (const [i, { delay, kind, asset, level, scene }] of drafts.entries()) {
+    if (kind === 'cue') {
+      steps.push({ delay_ms: 0, kind })
+      continue
+    }
     const delay_ms = parseDelay(delay)
     if (delay_ms === null) {
       return { problem: t('sounds.stepDelay', { number: i + 1, max: SCENE_MAX_DELAY_MS / 1000 }), at: { step: i, field: 'delay' } }
@@ -70,6 +79,9 @@ export function readDrafts(drafts: StepDraft[]): { steps: SceneStep[] } | DraftP
       steps.push({ delay_ms, kind, asset_id: Number(asset) })
     } else if (kind === 'level') {
       steps.push({ delay_ms, kind, level: Number(level) as MythosLevel })
+    } else if (kind === 'atmosphere') {
+      if (scene === '') return { problem: t('sounds.stepScene', { number: i + 1 }), at: { step: i, field: 'scene' } }
+      steps.push({ delay_ms, kind, scene_id: Number(scene) })
     } else {
       steps.push({ delay_ms, kind })
     }
@@ -86,14 +98,18 @@ export function levelsLabel(mask: number): string | null {
 }
 
 /** The same as `describeStep`, for the few words that fit on the button of a running scene. */
-export function describeStepBriefly(step: SceneStep, assets: Asset[]): string {
+export function describeStepBriefly(step: SceneStep, assets: Asset[], scenes: readonly Scene[]): string {
+  if (step.kind === 'cue') return t('sounds.waitingGo')
   if (step.kind === 'level') return t('sounds.levelBrief', { numeral: MYTHOS_NUMERALS[step.level] })
   if (step.kind === 'vacuum_on') return t('sounds.vacuum')
   if (step.kind === 'vacuum_off') return t('sounds.vacuumEnd')
-  return describeStep(step, assets)
+  return describeStep(step, assets, scenes)
 }
 
-export function describeStep(step: SceneStep, assets: Asset[]): string {
+export function describeStep(step: SceneStep, assets: Asset[], scenes: readonly Scene[]): string {
+  if (step.kind === 'atmosphere') {
+    return t('sounds.goToScene', { name: scenes.find(({ id }) => id === step.scene_id)?.name ?? t('scenes.summaryGone') })
+  }
   if (step.kind === 'level') {
     return t('sounds.meterLevel', { numeral: MYTHOS_NUMERALS[step.level], name: mythosName(step.level) })
   }

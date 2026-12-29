@@ -1,4 +1,4 @@
-import { advanceRun, cancelRun, startRun, timeToNext } from './scene-rules'
+import { advanceRun, cancelRun, goRun, isOver, startRun, timeToNext } from './scene-rules'
 import type { SceneRun } from './scene-rules'
 import type { SceneStep, SequentialScene } from '../shared/types/investigation.types'
 
@@ -31,11 +31,14 @@ export function createSceneRunner({ now, prepare, perform, onChange, onStart, on
   let running: RunningScene | null = null
   let abort = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
+  /** Of the scene that is running, once its clock is. */
+  let answer: (() => void) | null = null
 
   const cancel = () => {
     if (!running) return
     const canceled = { ...running, run: cancelRun(running.run) }
     running = null
+    answer = null
     clearTimeout(timer)
     abort.abort()
     onChange(null)
@@ -57,15 +60,18 @@ export function createSceneRunner({ now, prepare, perform, onChange, onStart, on
       if (!signal.aborted) cancel()
       throw error
     }
+    if (signal.aborted) return
     const startedAt = now()
 
+    const show = (run: SceneRun) => {
+      running = isOver(run) ? null : { scene, run }
+      if (!running) answer = null
+      onChange(running)
+    }
     const tick = () => {
       if (!running || signal.aborted) return
       const { run, due } = advanceRun(running.run, now() - startedAt)
-      if (due.length > 0) {
-        running = run.status === 'running' ? { scene, run } : null
-        onChange(running)
-      }
+      if (run !== running.run) show(run)
       for (const index of due) {
         perform(run.steps[index], { at: startedAt + run.times[index], signal }, scene)
         // A step may have led to a cancel
@@ -74,8 +80,16 @@ export function createSceneRunner({ now, prepare, perform, onChange, onStart, on
       const wait = timeToNext(run, now() - startedAt)
       if (wait !== null) timer = setTimeout(tick, wait * 1000)
     }
+    answer = () => {
+      if (running?.run.status !== 'waiting') return
+      show(goRun(running.run, now() - startedAt))
+      tick()
+    }
     tick()
   }
 
-  return { start, cancel }
+  /** The GO of the Keeper. It only counts while a cue waits: an early one must not skip what is to come. */
+  const go = () => answer?.()
+
+  return { start, cancel, go }
 }
