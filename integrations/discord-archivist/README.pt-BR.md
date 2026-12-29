@@ -30,16 +30,19 @@ As listas de fobias e manias, e os textos dos surtos, são nossos: as tabelas do
 
 ### No servidor da comunidade
 
-Estes só existem no servidor de `DISCORD_GUILD_ID`. Os dois primeiros são para todos. Os outros exigem o cargo `Maintainer` ou `Tenebrisona Archivist`, ou a permissão Gerenciar Mensagens.
+Estes só existem no servidor de `DISCORD_GUILD_ID`. Os quatro primeiros são para todos. Os outros exigem o cargo `Maintainer` ou `Tenebrisona Archivist`, ou a permissão Gerenciar Mensagens.
 
 | Comando | O que faz |
 |---|---|
 | `/pack-check` | O que conferir antes de publicar um pacote ou uma voz |
 | `/roles` | Botões para escolher idioma e avisos |
+| `/table` | Abre uma mesa no salão do idioma dela, com botões para sentar, sair e encerrar, fila de espera e um tópico para conversar |
+| **Denunciar à equipe** | Em qualquer mensagem, em **Apps**: avisa a equipe em particular, em `#server-logs` |
 | `/announce` | Aviso oficial: um formulário, uma prévia que só você vê e, então, **Publicar**, **Publicar + Crosspost** ou **Cancelar** |
 | `/news` | O mesmo, para devlog, destaque da comunidade, *Call of Cthulhu* ou áudio aberto |
 | `/playtest` | Agenda um evento na Arkham Table e convida o servidor. O bot lembra, abre e encerra sozinho |
 | `/track` | Liga um tópico dos fóruns a uma issue do GitHub |
+| **Criar issue no GitHub** | Em qualquer mensagem, em **Apps**: dá um link para o formulário de defeito já preenchido. Nada é enviado até você enviar o formulário |
 | `/health` | Mostra o que impede o bot de trabalhar no servidor, com um botão que conserta o que der |
 | **Approve · Sound Alchemist** | Na primeira mensagem de um tópico de `#packs-and-voices`, em **Apps**: confere a licença e o arquivo, dá o cargo a quem criou, marca o tópico e avisa os dois salões |
 
@@ -49,14 +52,15 @@ O Discord só mostra estes comandos a quem pode Gerenciar Mensagens. Se os seus 
 
 Tudo isto acontece só no servidor de `DISCORD_GUILD_ID`. Em qualquer outro, o bot nunca mexe em cargos, tópicos ou canais.
 
-- **Fóruns:** recebe cada tópico novo com o que ajuda a respondê-lo. Um pedido de ajuda ganha um botão que o marca como resolvido, para quem o abriu e para a equipe.
+- **Fóruns:** recebe cada tópico novo com o que ajuda a respondê-lo. Quando o título parece um problema conhecido, um botão mostra o que tentar. Um pedido de ajuda ganha um botão que o marca como resolvido, para quem o abriu e para a equipe.
 - **Tópicos sem resposta:** depois de um dia, um pedido de ajuda ou um defeito que ninguém respondeu vai para a equipe em `#server-logs`. Um que teve resposta e ficou 5 dias quieto recebe uma pergunta, e fecha 3 dias depois se ninguém escrever. Um tópico sem resposta nunca é fechado.
 - **Do defeito à versão:** em um tópico ligado com `/track`, o bot avisa quando a issue for corrigida. Quando sai a versão com a correção, ele chama quem abriu e marca o tópico como resolvido.
 - **Playtests:** uma hora antes, lembra quem escolheu esse aviso. Abre o evento na hora, encerra no fim e pergunta em `#session-tales` como foi a noite.
+- **Mesas:** uma hora antes, chama o Guardião e os jogadores. Quando alguém sai, o primeiro da fila ganha o lugar e é avisado. O cartão se encerra 6 horas depois do início.
 - **A própria saúde:** a cada 5 minutos, confere as suas permissões, os cargos e as tags, e avisa em `#server-logs` quando algo quebra e quando volta.
 - **GitHub e site:** a cada 15 minutos, procura versões, merges e issues que pedem ajuda, e avisa em `#github-feed`. Uma `good first issue` também vai para `#open-source-dev`, e um pacote ou voz nova ganha um tópico em `#packs-and-voices`.
 - **Arquivo Selado** (`--with-reactions`): uma mensagem com cinco 🕯️ em `#session-tales` ou `#soundcraft-and-scenes` é guardada em `#sealed-archive`, ou em `#keepers-lounge` se aquele canal não existir.
-- **Chegadas** (`--with-members`): dá `Keeper` às pessoas e `Automaton` aos bots, e anota em `#server-logs`.
+- **Chegadas** (`--with-members`): dá `Keeper` às pessoas e `Automaton` aos bots, e anota em `#server-logs`. Com 8 chegadas em 5 minutos, avisa a equipe, com um botão que pausa os convites por 1 hora. O botão exige Gerenciar Servidor.
 
 Na primeira vez que olha o GitHub, ele só anota o que já existe. Nada antigo é publicado.
 
@@ -66,8 +70,9 @@ Com `--autopilot` (`ARCHIVIST_AUTOPILOT=1`), o bot também cuida do servidor:
 
 - **Consertos:** abre para si os canais onde trabalha, e cria os cargos que as pessoas escolhem e as tags dos fóruns quando faltam. Ele nunca muda o que outra pessoa ou cargo pode fazer, e nunca apaga nada.
 - **Versões:** 20 minutos depois que uma versão sai, confere o anúncio e publica o que o workflow não publicou. Uma versão com mais de 7 dias fica como está.
-- **Painel:** uma mensagem fixada em `#welcome-and-rules` com a última versão e as próximas mesas. Ela é editada, então não chama ninguém.
+- **Painel:** uma mensagem fixada em `#welcome-and-rules` com a última versão, os próximos eventos e as mesas com lugar. Ela é editada, então não chama ninguém.
 - **A semana:** às segundas, às 15:00 UTC (meio-dia em Brasília), um resumo em cada salão. Uma semana sem novidades não tem mensagem.
+- **A cena da semana:** às quintas, às 15:00 UTC (meio-dia em Brasília), um lugar e uma regra em `#soundcraft-and-scenes`, para quem quiser montar uma cena. São 91 até uma se repetir.
 - **AutoMod:** liga duas regras do Discord, contra spam e contra mais de 6 menções em uma mensagem, com aviso em `#server-logs`. O Discord as aplica mesmo com o bot desligado. Se o servidor já tem uma regra do mesmo tipo, o bot não mexe nela.
 - Ele também liga o `--post-roles-panel` e o `--ensure-channels`.
 
@@ -75,8 +80,8 @@ Com `--autopilot` (`ARCHIVIST_AUTOPILOT=1`), o bot também cuida do servidor:
 
 1. No [Discord Developer Portal](https://discord.com/developers/applications), abra a aplicação. Em **Bot**, escolha **Reset Token** e copie o token. Ele nunca vai para o Git.
 2. Convide o bot, com o id da sua aplicação no lugar de `SEU_APP_ID`:
-   `https://discord.com/oauth2/authorize?client_id=SEU_APP_ID&permissions=2269692917050432&scope=bot%20applications.commands`
-   Para o `--ensure-channels`, use `permissions=2269795996265552`, que acrescenta Gerenciar Canais e as permissões de criar tópicos.
+   `https://discord.com/oauth2/authorize?client_id=SEU_APP_ID&permissions=2269727276788800&scope=bot%20applications.commands`
+   Para o `--ensure-channels`, use `permissions=2269795996265552`, que acrescenta Gerenciar Canais e tópicos privados.
    Para o piloto automático, use `permissions=2269795996396656`, que também acrescenta Gerenciar Servidor, para o AutoMod, e Mencionar Todos. O Discord pede esta última para chamar um cargo fechado a menções: o bot só chama o cargo do aviso, e nunca `@everyone`.
    Se o bot já está no servidor, abra o link de novo: as permissões são atualizadas, e nada se perde.
 3. No portal, em **Installation**, deixe **User Install** e **Guild Install** ligados. Sem os dois, o Discord recusa os comandos globais.
@@ -207,7 +212,8 @@ O primeiro comando só mostra o que seria enviado. O segundo publica as notas do
 
 - Canais e cargos são achados pelo nome. Renomear um no Discord desliga o que depende dele, e o bot avisa em `#server-logs` e no `/health`.
 - Com a **Message Content Intent** ligada no portal, em **Bot**, o Arquivo Selado mostra um trecho de até 600 caracteres. Sem ela, o Discord entrega a mensagem vazia, e o bot mostra só o autor e o link.
-- O bot não guarda texto de mensagens nem nome de pessoas. Dos tópicos que acompanha, guarda o id e as datas; da semana, os links.
+- O bot não guarda texto de mensagens nem nome de pessoas. Dos tópicos que acompanha, guarda o id e as datas; da semana, os links; de uma mesa aberta, o que está no cartão e os ids de quem senta nela, até encerrar; de uma denúncia, o id da mensagem e o de quem a fez, para não repeti-la.
+- As denúncias só funcionam enquanto o `#server-logs` estiver fechado para quem não é da equipe.
 - O que já foi publicado fica no arquivo de `ARCHIVIST_STATE_PATH`. Sem esse arquivo, o bot recomeça a partir de agora.
 - Os testes usam um Discord falso. Veja no [status](../../docs/status.pt-BR.md) o que foi conferido no de verdade.
 
@@ -217,7 +223,7 @@ O primeiro comando só mostra o que seria enviado. O segundo publica as notas do
 - `cli.mjs`: o aviso de release, sem conexão que fique aberta.
 - `lib/commands.mjs`: quais comandos são globais, e quais são só da comunidade.
 - `lib/bot.mjs`: quem responde a cada evento.
-- `lib/rounds.mjs`: o que é feito a cada 5 minutos. `lib/health.mjs`, `care.mjs`, `bridge.mjs`, `almanac.mjs` e `wards.mjs` são as partes.
+- `lib/rounds.mjs`: o que é feito a cada 5 minutos. `lib/health.mjs`, `care.mjs`, `bridge.mjs`, `almanac.mjs`, `tables.mjs`, `ritual.mjs` e `wards.mjs` são as partes.
 - `lib/`: um arquivo por assunto, com os testes ao lado. Rode-os com `npx vitest run integrations/discord-archivist`.
 
 As vozes, os seus limites e as regras de Sanidade vêm do código do próprio app, em `src/`.
