@@ -578,7 +578,7 @@ for (const [width, height] of SIZES) {
 
 test('Ao Vivo has no way out, and a double click on Preparo does not leave', async () => {
   const header = () => app.evaluate(() => [...document.querySelectorAll('.session-header button')].filter((button) => button.checkVisibility()).map((button) => button.innerText.trim()))
-  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Pausar', 'Diálogo\nL', 'Submix'])
+  assert.deepEqual(await header(), ['Preparo', 'Ao Vivo', 'Os Sonhos na Casa da Bruxa\nJ', 'Pausar', 'Diálogo\nL', 'Submix'])
   const point = await app.evaluate(() => {
     const { x, y, width, height } = document.querySelector('.session-modes button').getBoundingClientRect()
     return { x: x + width / 2, y: y + height / 2 }

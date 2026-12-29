@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.4.0, which splits Settings into four tabs and is published by the merge. 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.4.0, with the shortcuts outside the app, the Settings in tabs, the Dossier and the Atmosphere mixer in Live and the scenes with GO. 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -14,7 +14,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 |---|---|
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
-| Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix |
+| Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
 | Sanity, bouts and scar | Done, with undo for the last loss |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |

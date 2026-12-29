@@ -1,8 +1,9 @@
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSounds } from '../../audio/NativeSounds'
 import { StingerPools } from '../../audio/StingerPools'
 import { isNativeSoundId } from '../../shared/native-sounds'
+import type { ReactNode } from 'react'
 import { useAudioStore } from '../../state/audio.store'
 import { useDiscordStore } from '../../state/discord.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -12,6 +13,7 @@ import { useShortcutsStore } from '../../state/shortcuts.store'
 import type { Investigation } from '../../shared/types/investigation.types'
 import IndexTabs from '../../shared/ui/index-tabs/index-tabs'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
+import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
 import { useGlobalShortcuts } from '../../shared/ui/use-global-shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { touchInvestigation } from '../investigations/investigation.store'
@@ -35,6 +37,7 @@ import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
 import { useDuckingSaveStore, useVoice } from '../voice-modulator/voice'
 import DossierPanel from './DossierPanel'
+import LiveDossier from './LiveDossier'
 import Readiness from './Readiness'
 import SessionHeader from './SessionHeader'
 import Station from './Station'
@@ -50,6 +53,8 @@ import { useSession } from './useSession'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './session.css'
+
+const DOSSIER_KEY = SESSION_SHORTCUTS.dossier.keys[0].toLowerCase()
 
 type SessionProps = {
   investigation: Investigation
@@ -74,6 +79,12 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   const [isSubmixSaved, setIsSubmixSaved] = useState(true)
   const [tab, setTab] = useState<TabId>('investigators')
   const [stationTab, setStationTab] = useState<TensionTab>('tension')
+  const [isDossierOpen, setIsDossierOpen] = useState(false)
+  const [jot, setJot] = useState('')
+  // Preparo has its own
+  if (mode !== 'live' && isDossierOpen) setIsDossierOpen(false)
+  const toggleDossier = useCallback(() => setIsDossierOpen((isOpen) => !isOpen), [])
+  const closeDossier = useCallback(() => setIsDossierOpen(false), [])
   const { mic } = useVoice()
   const isDuckingUnsaved = useDuckingSaveStore((s) => s.hasFailed)
   const nativeProblems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
@@ -88,6 +99,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useHotkeys(MYTHOS_HOTKEYS, shortcuts)
   useHotkeys(CHASE_HOTKEYS, shortcuts)
   useHotkeys(SUBMIX_HOTKEYS, shortcuts)
+  useHotkeys(mode === 'live' ? { [DOSSIER_KEY]: toggleDossier } : {}, shortcuts)
   useGlobalShortcuts(SESSION_GLOBAL_ACTIONS)
   const takenKeys = useClaimedShortcuts()
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
@@ -122,11 +134,15 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         onClose={onClose}
         onExit={onExit}
         onOpenTension={() => setTab('tension')}
+        isDossierOpen={isDossierOpen}
+        onToggleDossier={toggleDossier}
         onVolumeSaved={setIsVolumeSaved}
         onSubmixSaved={setIsSubmixSaved}
       />
       {mode === 'live' ? (
-        <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} stationTab={stationTab} onStationTab={setStationTab} />
+        <LiveView notices={notices} hasVoice={investigation.live_voice_enabled === 1} stationTab={stationTab} onStationTab={setStationTab}>
+          {isDossierOpen && <LiveDossier investigation={investigation} notices={notices} jot={jot} onJot={setJot} onClose={closeDossier} />}
+        </LiveView>
       ) : (
         <>
           <Notices notices={notices} />
@@ -159,16 +175,19 @@ type LiveViewProps = {
   hasVoice: boolean
   stationTab: TensionTab
   onStationTab: (tab: TensionTab) => void
+  /** What lies over the stage, if anything. */
+  children: ReactNode
 }
 
-function LiveView({ notices, hasVoice, stationTab, onStationTab }: LiveViewProps) {
+function LiveView({ notices, hasVoice, stationTab, onStationTab, children }: LiveViewProps) {
   return (
     <div className="session-live">
       <TruncationTip selector=".sanity-name, .strip-name, .strip-detail">
         <Station id="table" title={t('live.table')}><SanityRail /></Station>
-        <Station id="stage" title={t('live.stage')}><Soundboard mode="live" notices={notices} /></Station>
+        <Station id="stage" title={t('live.stage')} isCovered={Boolean(children)}><Soundboard mode="live" notices={notices} /></Station>
       </TruncationTip>
       <TensionStation tab={stationTab} onTab={onStationTab} hasVoice={hasVoice} />
+      {children}
     </div>
   )
 }

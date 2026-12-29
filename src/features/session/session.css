@@ -284,6 +284,7 @@
 }
 
 .session-live {
+  position: relative;
   display: grid;
   flex: 1;
   grid-template-columns: 18rem minmax(0, 1fr) 16rem;
@@ -546,36 +547,6 @@
 
 .readiness-title {
   color: var(--color-bone-dim);
-}
-
-.dossier {
-  display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
-  gap: var(--space-3);
-  height: 100%;
-}
-
-.dossier h3 {
-  margin: 0 0 var(--space-1);
-}
-
-.dossier-notes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  min-height: 0;
-}
-
-.dossier-notes textarea {
-  flex: 1;
-  width: 100%;
-  min-height: 6rem;
-  resize: none;
-  line-height: 1.5;
-}
-
-.dossier-notes p {
-  margin: 0;
 }
 
 @media (max-width: 60rem) {

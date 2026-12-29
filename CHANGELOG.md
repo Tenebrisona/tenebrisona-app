@@ -4,17 +4,21 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
-## [0.7.0] - 2026-12-29
+## [0.4.0] - 2026-12-29
+
+### At the table
+- Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
 
 ### Live
 - An Atmosphere button changes the Continuous Scene without leaving Live: it turns each layer on or off and sets its volume, pauses the automatic stings, strikes a sting by its name and moves the Macro-Intensity of the scene, from 0% to 100%. It lasts until the scene ends; what was prepared does not change.
 - Sequential Scenes have a new step, "Wait for cue (GO)": the scene stops there until a click on the GO button or the O key.
 - Another new step changes the Continuous Scene in the background.
+- The Dossier opens over the Sound stage, with the J key or the name of the investigation, without moving any control. Sanity, tension and shortcuts keep working, and the notes of the running scene show at the top.
+- Quick note: write it, press Enter, and it goes to the end of the Dossier with the date and time.
 
-## [0.4.0] - 2026-12-29
-
-### At the table
-- Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
+### Dossier
+- A line that starts with # becomes a section, with a button that goes to it.
+- The limit went from 4,000 to 20,000 characters.
 
 ### Settings
 - Four tabs instead of one long page: Audio & Voice, Connected Table, Library & Shortcuts, and System & About. A tab with a problem, such as headphones that were unplugged, shows a warning in its name.

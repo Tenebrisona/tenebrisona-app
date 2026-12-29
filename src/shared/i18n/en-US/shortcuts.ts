@@ -15,6 +15,7 @@ export const shortcuts = {
   chaseFailed: 'Chase: stumble or hazard',
   chaseCleared: 'Chase: barrier cleared',
   dialogue: 'Dialogue Mode: lower only the music, or bring it back',
+  dossier: 'Open or close the Dossier over the Sound stage',
   effects: 'Play one of the first nine effects in sight',
   scenes: 'Start or cancel one of the first nine scenes',
   cancelScene: 'Cancel the running scene',
