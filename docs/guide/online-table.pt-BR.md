@@ -24,7 +24,7 @@ Só uma pessoa ouve os passos atrás dela. As outras veem a cara que ela faz. É
 1. No Preparo, na aba **Investigadores**, aperte **Abrir Fones da Mesa**. Se o Firewall do Windows perguntar, permita redes privadas.
 2. No cartão do investigador, abra **QR e link**. O jogador lê o código, toca na página e põe o fone.
 3. Aperte **Testar fone**. O jogador deve ouvir.
-4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os surtos também podem tocar só no celular.
+4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os surtos também podem tocar só no celular: **Configurações > Mesa Conectada > Fones da Mesa (LAN)** diz como cada investigador começa.
 
 Bom saber:
 
@@ -37,7 +37,7 @@ Bom saber:
 
 Um bot seu entra no canal de voz e toca a trilha, sem o filtro de ruído que o Discord aplica aos microfones.
 
-1. Abra **Configurações > Transmissão direta no Discord** e siga **Como preparar o bot**. No Developer Portal, crie um aplicativo, abra **Bot** e clique em **Reset Token**.
+1. Abra **Configurações > Mesa Conectada > Transmissão direta no Discord** e siga **Como preparar o bot**. No Developer Portal, crie um aplicativo, abra **Bot** e clique em **Reset Token**.
 2. Cole o token no app e aperte **Salvar e conectar**.
 3. Aperte **Copiar link de convite**, abra-o no navegador e ponha o bot no seu servidor.
 4. Escolha o servidor e o canal de voz, e aperte **Entrar no canal**.
@@ -51,7 +51,7 @@ Você também ouve o bot na chamada? Ligue **Silenciar a mesa neste computador d
 
 Com o sistema `CoC7`, uma perda de Sanidade na ficha muda a música sozinha. Rolagens forçadas, combate, perseguições e mapas também chegam ao app.
 
-1. Em **Configurações > Integração VTT**, ligue **Ativar ponte local (127.0.0.1)** e aperte **Copiar token**.
+1. Em **Configurações > Mesa Conectada > Integração VTT**, ligue **Ativar ponte local (127.0.0.1)** e aperte **Copiar token**.
 2. Aperte **Exportar módulo Foundry VTT** e escolha a pasta `Data/modules` do Foundry. Reinicie o Foundry.
 3. No mundo, ative o módulo **Tenebrisona**, cole o token nas configurações dele e marque **Conectar ao Tenebrisona**.
 4. No Preparo, use **Importar elenco do VTT** para criar ou ligar os investigadores.

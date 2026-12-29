@@ -17,4 +17,4 @@ From an empty library to a table that asks you to turn the lights back on. No ca
 
 In a hurry, with players at the door? Read the first guide, then the [five-minute session](live-session.md#the-five-minute-version).
 
-The pictures use an invented campaign. If the app opened in another language, change it in **Settings > Language**.
+The pictures use an invented campaign. If the app opened in another language, change it in **Settings > System & About > Language**.

@@ -23,13 +23,13 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 | `Esc` | Cancela a cena em curso |
 | `Ctrl+Z` | Desfaz a última perda de Sanidade |
 
-Você dita textos, ou tem um gato? Em **Configurações > Atalhos do teclado**, letras e números podem exigir `Alt`, ou ser desligados. As teclas descansam enquanto você digita ou com uma janela aberta.
+Você dita textos, ou tem um gato? Em **Configurações > Biblioteca & Atalhos > Atalhos do teclado**, letras e números podem exigir `Alt`, ou ser desligados. As teclas descansam enquanto você digita ou com uma janela aberta.
 
 ## Algo deu errado
 
 | O que acontece | O que fazer |
 |---|---|
-| Nada toca | Confira o volume geral e se o **Vácuo** está ligado. Depois aperte **Testar saídas** em **Configurações > Dispositivos de áudio** |
+| Nada toca | Confira o volume geral e se o **Vácuo** está ligado. Depois aperte **Testar saídas** em **Configurações > Áudio & Voz > Dispositivos de áudio** |
 | **Arquivo não encontrado** em um som | O original foi movido ou apagado. Use **Localizar arquivo**, ou **Localizar pasta** para vários de uma vez. Corte, volume e tags continuam |
 | **Mais de 10 minutos** ao importar | Efeitos e vozes têm esse limite. Importe como Música ou Ambiente |
 | A música troca fora do compasso | O BPM está errado. Corrija em **Editar**; metade e dobro ficam a um clique |

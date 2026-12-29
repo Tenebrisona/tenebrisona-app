@@ -7,9 +7,9 @@ Tenebrisona should work for every Keeper, also in a dark and noisy room. The goa
 ## What the app does
 
 - **Keyboard.** Everything can be reached without a mouse, and the focus is always visible. The keys are in [Shortcuts and help](guide/shortcuts-and-help.md).
-- **Shortcuts that do not get in the way.** In **Settings > Keyboard shortcuts**, letters and numbers can require `Alt`, or be turned off. This helps whoever dictates.
+- **Shortcuts that do not get in the way.** In **Settings > Library & Shortcuts > Keyboard shortcuts**, letters and numbers can require `Alt`, or be turned off. This helps whoever dictates.
 - **Color is never alone.** A state also has a text, an icon or a shape. The goal for contrast is 4.5:1 in texts and 3:1 in controls.
-- **Less movement.** The app follows the animation effects of Windows. **Settings > Animations** can also reduce them only in the app.
+- **Less movement.** The app follows the animation effects of Windows. **Settings > System & About > Animations** can also reduce them only in the app.
 - **Two languages.** The whole interface exists in English and in Brazilian Portuguese.
 
 ## Known limits

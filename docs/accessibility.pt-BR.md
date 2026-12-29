@@ -7,9 +7,9 @@ O Tenebrisona deve servir a todo Guardião, também em uma sala escura e barulhe
 ## O que o app faz
 
 - **Teclado.** Tudo pode ser alcançado sem mouse, e o foco está sempre visível. As teclas estão em [Atalhos e ajuda](guide/shortcuts-and-help.pt-BR.md).
-- **Atalhos que não atrapalham.** Em **Configurações > Atalhos do teclado**, letras e números podem exigir `Alt` ou ser desligados. Isso ajuda quem dita.
+- **Atalhos que não atrapalham.** Em **Configurações > Biblioteca & Atalhos > Atalhos do teclado**, letras e números podem exigir `Alt` ou ser desligados. Isso ajuda quem dita.
 - **A cor nunca está sozinha.** Um estado também tem um texto, um ícone ou uma forma. A meta de contraste é 4,5:1 nos textos e 3:1 nos controles.
-- **Menos movimento.** O app segue os efeitos de animação do Windows. **Configurações > Animações** também pode reduzi-los só no app.
+- **Menos movimento.** O app segue os efeitos de animação do Windows. **Configurações > Sistema & Sobre > Animações** também pode reduzi-los só no app.
 - **Dois idiomas.** Toda a interface existe em inglês e em português do Brasil.
 
 ## Limites conhecidos

@@ -28,7 +28,7 @@ The type decides how the sound behaves:
 The app accepts `mp3`, `wav`, `ogg`, `oga`, `opus`, `flac`, `m4a`, `aac` and `webm`. With [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) and [FFmpeg](https://ffmpeg.org/download.html) installed, **Import from a link** also works. Only download what you have the right to use.
 
 > [!IMPORTANT]
-> The app stores the path of the file, not a copy. If you move or delete the original, the sound goes missing. To avoid that, turn on **Settings > Library > Copy imported files to the app folder** before importing.
+> The app stores the path of the file, not a copy. If you move or delete the original, the sound goes missing. To avoid that, turn on **Settings > Library & Shortcuts > Library > Copy imported files to the app folder** before importing.
 
 ## 2. Adjust it, if you want to
 

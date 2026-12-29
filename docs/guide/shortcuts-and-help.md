@@ -23,13 +23,13 @@ Print it, fold it, hide it behind the Keeper screen.
 | `Esc` | Cancels the running scene |
 | `Ctrl+Z` | Undoes the last Sanity loss |
 
-Do you dictate, or have a cat? In **Settings > Keyboard shortcuts**, letters and numbers can require `Alt`, or be turned off. The keys rest while you type or while a dialog is open.
+Do you dictate, or have a cat? In **Settings > Library & Shortcuts > Keyboard shortcuts**, letters and numbers can require `Alt`, or be turned off. The keys rest while you type or while a dialog is open.
 
 ## Something went wrong
 
 | What happens | What to do |
 |---|---|
-| Nothing plays | Check the main volume, and whether the **Vacuum** is on. Then press **Test outputs** in **Settings > Audio devices** |
+| Nothing plays | Check the main volume, and whether the **Vacuum** is on. Then press **Test outputs** in **Settings > Audio & Voice > Audio devices** |
 | **File not found** on a sound | The original was moved or deleted. Use **Find file**, or **Find folder** for several at once. Cut, volume and tags are kept |
 | **Over 10 minutes** when importing | Effects and voices have that limit. Import it as Music or Ambience |
 | The music changes off the beat | The BPM is wrong. Correct it in **Edit**; half and double are one click away |
