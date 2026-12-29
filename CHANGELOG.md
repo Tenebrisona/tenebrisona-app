@@ -6,6 +6,9 @@
 
 ## [0.4.0] - 2026-12-29
 
+### At the table
+- Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
+
 ### Live
 - The Dossier opens over the Sound stage, with the J key or the name of the investigation, without moving any control. Sanity, tension and shortcuts keep working, and the notes of the running scene show at the top.
 - Quick note: write it, press Enter, and it goes to the end of the Dossier with the date and time.

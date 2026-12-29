@@ -437,6 +437,11 @@
   overflow-y: auto;
 }
 
+/* Sem painel nenhum não há altura a respeitar, e o aviso sumiria */
+.live-decks[data-count='0'] .session-notices {
+  max-height: none;
+}
+
 .live-decks .session-notices :is(button) {
   min-width: 2.75rem;
   min-height: 2.75rem;

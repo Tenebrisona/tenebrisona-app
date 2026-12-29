@@ -14,6 +14,8 @@ import PlaybackRing from '../../shared/ui/playback-ring/PlaybackRing'
 import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { useSessionLog } from '../investigations/useSessionLog'
 import { keyLabel, SESSION_SHORTCUTS } from '../../shared/shortcuts'
+import { EFFECT_SHORTCUT_IDS } from '../../shared/global-shortcuts'
+import { useGlobalShortcuts } from '../../shared/ui/use-global-shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import type { SessionMode } from '../../state/audio.store'
 import type { Asset } from '../../shared/types/investigation.types'
@@ -157,6 +159,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
   const visible = filterByTag(oneShots, filter)
   const shortcuts = useShortcutsStore((s) => s.mode)
   useHotkeys(Object.fromEntries(visible.slice(0, HOTKEYS.length).map((asset, i) => [HOTKEYS[i], () => fire(asset)])), shortcuts)
+  useGlobalShortcuts(Object.fromEntries(visible.slice(0, EFFECT_SHORTCUT_IDS.length).map((asset, i) => [EFFECT_SHORTCUT_IDS[i], () => fire(asset)])))
   /** Only the first effects in sight have a key. */
   const effectKey = (index: number) => (HOTKEYS[index] ? keyLabel(HOTKEYS[index], shortcuts) : undefined)
 

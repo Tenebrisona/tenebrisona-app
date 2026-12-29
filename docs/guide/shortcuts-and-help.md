@@ -26,6 +26,14 @@ Print it, fold it, hide it behind the Keeper screen.
 
 Do you dictate, or have a cat? In **Settings > Keyboard shortcuts**, letters and numbers can require `Alt`, or be turned off. The keys rest while you type or while a dialog is open.
 
+### With Foundry or the PDF in focus
+
+In **Settings > Shortcuts outside the app**, choose **Alt+Shift**. The keys of the Mythos, the Vacuum, the Dialogue Mode, Push the Roll and the effects then answer in any program, while the investigation is open on the screen: `Alt+Shift+V` is the Vacuum, `Alt+Shift+1` is the first effect.
+
+- `Alt+Shift+R` starts the roll, without holding. Then `Alt+Shift+S` is a success, `Alt+Shift+F` is a failure, and `Alt+Shift+R` again gives up.
+- The effects answer in Live and in the sounds tab of Prep, where they are in sight.
+- If another program already uses a combination, the app tells you. Change to **Ctrl+Alt+Shift**.
+
 ## Something went wrong
 
 | What happens | What to do |

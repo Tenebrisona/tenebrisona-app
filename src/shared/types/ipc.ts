@@ -4,7 +4,8 @@
  */
 import type { AppVersionInfo, UpdateState } from './app.types.js'
 import type { ContinuousScene, Investigation, InvestigationLoadout, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SequentialScene, SessionLog } from './investigation.types.js'
-import type { AppSettings } from './settings.types.js'
+import type { AppSettings, GlobalShortcutMode } from './settings.types.js'
+import type { GlobalShortcutId } from '../global-shortcuts.js'
 import type { AppStingerId } from '../app-stingers.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
@@ -416,6 +417,11 @@ export interface TenebrisonaAPI {
   setSceneInLive: (id: number, isShown: boolean) => Promise<void>
   duplicateScene: (id: number) => Promise<Scene>
   deleteScene: (id: number) => Promise<void>
+
+  // Global shortcuts
+  /** Holds the keys of this mode in the whole system, in the place of the ones held before; `off` gives them back. Returns the ones that another program has. */
+  claimGlobalShortcuts: (mode: GlobalShortcutMode) => Promise<GlobalShortcutId[]>
+  onGlobalShortcut: (listener: (id: GlobalShortcutId) => void) => () => void
 
   // Files
   getPathForFile: (file: File) => string

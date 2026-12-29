@@ -154,6 +154,10 @@ const api: TenebrisonaAPI = {
   setSceneInLive: (id, isShown) => ipcRenderer.invoke('scene:setShowInLive', id, isShown),
   duplicateScene: (id) => ipcRenderer.invoke('scene:duplicate', id),
 
+  // --- Global shortcuts ---
+  claimGlobalShortcuts: (mode) => ipcRenderer.invoke('shortcuts:claim', mode),
+  onGlobalShortcut: (listener) => listenTo('shortcuts:pressed', listener),
+
   // --- Files ---
   getPathForFile: (file) => webUtils.getPathForFile(file),
 

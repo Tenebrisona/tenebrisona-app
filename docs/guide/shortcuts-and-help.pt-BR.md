@@ -26,6 +26,14 @@ Imprima, dobre e esconda atrás do escudo do Guardião.
 
 Você dita textos, ou tem um gato? Em **Configurações > Atalhos do teclado**, letras e números podem exigir `Alt`, ou ser desligados. As teclas descansam enquanto você digita ou com uma janela aberta.
 
+### Com o Foundry ou o PDF em foco
+
+Em **Configurações > Atalhos fora do app**, escolha **Alt+Shift**. As teclas do Mythos, do Vácuo, do Modo Diálogo, de Forçar a Rolagem e dos efeitos passam a responder em qualquer programa, enquanto a investigação está aberta na tela: `Alt+Shift+V` é o Vácuo, `Alt+Shift+1` é o primeiro efeito.
+
+- `Alt+Shift+R` começa a rolagem, sem segurar. Depois, `Alt+Shift+S` é sucesso, `Alt+Shift+F` é falha, e `Alt+Shift+R` de novo desiste.
+- Os efeitos respondem no Ao Vivo e na aba de sons do Preparo, onde eles estão à vista.
+- Se outro programa já usa uma combinação, o app avisa. Troque para **Ctrl+Alt+Shift**.
+
 ## Algo deu errado
 
 | O que acontece | O que fazer |

@@ -13,6 +13,7 @@ import { useShortcutsStore } from '../../state/shortcuts.store'
 import type { Investigation } from '../../shared/types/investigation.types'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { SESSION_SHORTCUTS } from '../../shared/shortcuts'
+import { useGlobalShortcuts } from '../../shared/ui/use-global-shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { touchInvestigation } from '../investigations/investigation.store'
 import InvestigatorsPanel from '../investigations/InvestigatorsPanel'
@@ -41,6 +42,7 @@ import SessionHeader from './SessionHeader'
 import Station from './Station'
 import TensionStation from './TensionStation'
 import type { TensionTab } from './TensionStation'
+import { SESSION_GLOBAL_ACTIONS, useClaimedShortcuts } from './global-shortcuts'
 import { SUBMIX_HOTKEYS } from './submix-hotkeys'
 import { TABS } from './tabs'
 import type { TabId } from './tabs'
@@ -97,6 +99,8 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
   useHotkeys(CHASE_HOTKEYS, shortcuts)
   useHotkeys(SUBMIX_HOTKEYS, shortcuts)
   useHotkeys(mode === 'live' ? { [DOSSIER_KEY]: toggleDossier } : {}, shortcuts)
+  useGlobalShortcuts(SESSION_GLOBAL_ACTIONS)
+  const takenKeys = useClaimedShortcuts()
   // Also after a visit to the Liber Azathoth, where a sound may have been removed
   useEffect(() => {
     void usePlaylistsStore.getState().load(investigation.id)
@@ -115,6 +119,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
     investigatorError?.(),
     logError?.(),
     isVolumeSaved && isSubmixSaved ? null : t('session.volumeNotSaved'),
+    takenKeys.length > 0 ? t('settings.globalTaken', { keys: takenKeys.join(', ') }) : null,
     // The tab of the voice says it next to the button
     mic === 'failed' && (mode === 'live' || tab !== 'voice') ? t('voice.micFailed') : null,
     isDuckingUnsaved && (mode === 'live' || tab !== 'voice') ? t('voice.duckingNotSaved') : null,
