@@ -159,7 +159,8 @@ describe('refuses, with the code of the standard', () => {
     expect(await closeCode()).toBe(code)
     await vi.waitFor(() => expect(isClosed()).toBe(true), 2000)
     expect(onMessage).not.toHaveBeenCalled()
-    expect(onClose).toHaveBeenCalledTimes(1)
+    // The other side closes first, and this one may know it a moment later
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalledTimes(1), 2000)
   })
 })
 
