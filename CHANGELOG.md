@@ -16,6 +16,10 @@
 ### At the table
 - Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
 
+### Settings
+- Four tabs instead of one long page: Audio & Voice, Connected Table, Library & Shortcuts, and System & About. A tab with a problem, such as headphones that were unplugged, shows a warning in its name.
+- In Connected Table, you can choose where hallucinations play when the room of the table headphones opens: only on the phone, on the phone and the table, or only on the table.
+
 ## [0.3.2] - 2026-12-29
 
 ### Foundry VTT

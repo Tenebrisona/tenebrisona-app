@@ -30,13 +30,13 @@ No Ao Vivo, o microfone fica abaixo dos níveis de tensão. Enquanto está abert
 > [!WARNING]
 > Se as caixas estiverem perto do microfone, pode haver microfonia. Use fones no primeiro teste e comece com o volume da voz baixo.
 
-**Baixar a música quando falo** faz a trilha recuar sozinha. Se ela não baixar, ou baixar sem ninguém falar, ajuste em **Configurações > Música e voz**.
+**Baixar a música quando falo** faz a trilha recuar sozinha. Se ela não baixar, ou baixar sem ninguém falar, ajuste em **Configurações > Áudio & Voz > Música e voz**.
 
 ## Um som para a mesa, outro para você
 
 ![Dispositivos de áudio nas Configurações](../assets/screens/pt-BR/settings-devices.webp)
 
-Em **Configurações > Dispositivos de áudio**:
+Em **Configurações > Áudio & Voz > Dispositivos de áudio**:
 
 - **Saída da mesa ou cabo virtual:** as caixas que todos ouvem.
 - **Fone do Guardião:** um segundo aparelho, só para você. A sua própria voz ao vivo não volta nele, porque ouvir a si mesmo com atraso atrapalha a fala.

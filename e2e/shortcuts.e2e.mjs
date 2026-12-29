@@ -98,6 +98,7 @@ const choose = async (label) => {
   await app.click('Preparo', '.session-modes')
   await app.click('Menu principal')
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await app.click(label === 'Uma tecla' ? 'shortcuts-on' : label)
 }
 const chooseMode = async (mode) => {
@@ -112,6 +113,7 @@ const toSettings = async () => {
   await app.click('Preparo', '.session-modes')
   await app.click('Menu principal')
   await app.click('Configurações')
+  await app.click('Biblioteca & Atalhos', '.settings-tabs')
   await app.waitForText('Atalhos do teclado')
 }
 const toSession = async () => {

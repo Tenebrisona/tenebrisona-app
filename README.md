@@ -216,7 +216,7 @@ If the app scared someone at your table, a ⭐ helps other Keepers find it.
 
 ## License and legal notice
 
-The code is under the [Apache License 2.0](LICENSE). Third-party fonts, icons and sounds keep their own licenses, listed in the app under **Settings > Credits**. The menu music is "Call of Cthulhu", by Steven Settinger ([Terra Fantasy](https://www.youtube.com/@terrafantasy)), used with credit under his terms for non-commercial projects.
+The code is under the [Apache License 2.0](LICENSE). Third-party fonts, icons and sounds keep their own licenses, listed in the app under **Settings > System & About > Credits**. The menu music is "Call of Cthulhu", by Steven Settinger ([Terra Fantasy](https://www.youtube.com/@terrafantasy)), used with credit under his terms for non-commercial projects.
 
 Tenebrisona is free fan-made software for the community. It is not published, endorsed by or affiliated with Chaosium Inc. *Call of Cthulhu* is a registered trademark of Chaosium Inc. The app does not include the text of the rulebooks, and does not replace them.
 

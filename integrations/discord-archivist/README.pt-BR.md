@@ -5,7 +5,7 @@
 O bot da comunidade do Tenebrisona no Discord. Ele anuncia as versões, cuida dos fóruns e deixa as ferramentas de *Call of Cthulhu* à mão. Usa as bibliotecas do Discord que o app já tem, então não acrescenta nenhuma dependência.
 
 > [!NOTE]
-> O bot que toca a trilha da sua mesa em estéreo é outro, e mora dentro do app: **Configurações > Discord**. Este é do servidor da comunidade.
+> O bot que toca a trilha da sua mesa em estéreo é outro, e mora dentro do app: **Configurações > Mesa Conectada > Discord**. Este é do servidor da comunidade.
 
 ## Comandos
 

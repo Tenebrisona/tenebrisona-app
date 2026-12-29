@@ -16,6 +16,10 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ### Na mesa
 - Atalhos fora do app: com o Foundry, o PDF ou outro programa em foco, `Alt+Shift` e a tecla de sempre mudam o nível do Mythos, ligam o Vácuo e o Modo Diálogo, forçam a rolagem e tocam os nove primeiros efeitos. Vêm desligados: ligue em Configurações, onde o app também avisa se outro programa já usa uma combinação.
 
+### Configurações
+- Quatro abas no lugar de uma página comprida: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Uma aba com problema, como um fone desconectado, mostra um aviso no nome.
+- Em Mesa Conectada, dá para escolher onde as alucinações tocam quando a sala de Fones da Mesa abre: só no fone, no fone e na mesa, ou só na mesa.
+
 ## [0.3.2] - 2026-12-29
 
 ### Foundry VTT

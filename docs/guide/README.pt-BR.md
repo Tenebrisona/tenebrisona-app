@@ -17,4 +17,4 @@ De uma biblioteca vazia até uma mesa que pede para acender a luz. Não precisa 
 
 Está com pressa, e os jogadores já tocaram a campainha? Leia o primeiro guia e depois a [sessão em cinco minutos](live-session.pt-BR.md#a-versão-de-cinco-minutos).
 
-As imagens usam uma campanha inventada. Se o app abriu em outro idioma, troque em **Configurações > Idioma**.
+As imagens usam uma campanha inventada. Se o app abriu em outro idioma, troque em **Configurações > Sistema & Sobre > Idioma**.

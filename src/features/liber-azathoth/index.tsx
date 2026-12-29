@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import type { ComponentType, KeyboardEvent } from 'react'
-import { PiWarningFill } from 'react-icons/pi'
+import type { ComponentType } from 'react'
 import { AssetPlayer } from '../../audio/AssetPlayer'
 import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
 import { NativeSounds } from '../../audio/NativeSounds'
@@ -9,6 +8,7 @@ import { StingerPools } from '../../audio/StingerPools'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { Asset } from '../../shared/types/investigation.types'
+import IndexTabs from '../../shared/ui/index-tabs/index-tabs'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import { usePsychologicalStore } from '../../state/psychological.store'
@@ -119,39 +119,20 @@ export default function LiberAzathoth() {
     setTab(next)
   }
 
-  const moveTab = (e: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-    if (!step) return
-    const next = TABS[(TABS.findIndex(({ id }) => id === tab) + step + TABS.length) % TABS.length].id
-    openTab(next)
-    document.getElementById(`liber-tab-${next}`)?.focus()
-  }
-
   const focusTab = () => document.getElementById(`liber-tab-${tab}`)?.focus()
 
   return (
     <div className="feature-library">
       <header className="has-rule">
         <h2>Liber Azathoth</h2>
-        <div className="liber-tabs" role="tablist" aria-label="Liber Azathoth" onKeyDown={moveTab}>
-          {TABS.map(({ id, label }) => (
-            <button
-              key={id}
-              id={`liber-tab-${id}`}
-              type="button"
-              role="tab"
-              className="index-tab"
-              data-ui-sound="small"
-              aria-selected={tab === id}
-              aria-controls="liber-tabpanel"
-              tabIndex={tab === id ? 0 : -1}
-              onClick={() => openTab(id)}
-            >
-              {hasProblem[id] && <PiWarningFill className="liber-warning" role="img" aria-label={t('library.tabWarning')} />}
-              {t(label)}
-            </button>
-          ))}
-        </div>
+        <IndexTabs
+          name="liber"
+          className="liber-tabs"
+          label="Liber Azathoth"
+          tabs={TABS.map(({ id, label }) => ({ id, label: t(label), warning: hasProblem[id] ? t('library.tabWarning') : null }))}
+          open={tab}
+          onOpen={openTab}
+        />
         <div className="liber-status" ref={setStatus} />
       </header>
       <div id="liber-tabpanel" className="liber-page" role="tabpanel" aria-labelledby={`liber-tab-${tab}`} tabIndex={-1}>

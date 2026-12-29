@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.3.0, publicada em 27/12/2026, a primeira que se atualiza sozinha.
+- **Versão:** 0.4.0, que divide Configurações em quatro abas e sai com o merge. A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -20,6 +20,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Atalhos fora do app | Prontos, desligados de fábrica; conferidos com teclas do sistema no Linux (X11), falta no Windows |
 | Perseguição | Pronta; os seis sons são sintetizados |
 | Voz do Guardião e Criador de Vozes | Pronto; falta conferir com microfone real |
+| Configurações | Pronto, em quatro abas; em 29/12/2026, as suítes E2E que passam por elas foram rodadas no Linux, e falta conferir no Windows |
 | Fones da Mesa | Pronto; falta conferir com celulares reais |
 | Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
 | Discord | Pronto; falta conferir num canal real |

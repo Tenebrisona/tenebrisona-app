@@ -309,7 +309,7 @@ test('a sting whose file is gone is told in its row and in the tab, and is found
   renameSync(join(dir, 'Unhas.wav'), join(dir, 'Unhas novas.wav'))
   await app.evaluate(async () => (await import('/src/state/audio.store.ts')).useAudioStore.getState().checkFiles())
   await waitForIn(`${bout('phobia')} .bout-row`, 'Arquivo com problema')
-  await waitFor(() => app.evaluate(() => document.querySelector('#liber-tab-psychological .liber-warning') !== null), 'the warning in the tab')
+  await waitFor(() => app.evaluate(() => document.querySelector('#liber-tab-psychological .tab-warning') !== null), 'the warning in the tab')
   await shots('psychological-problem')
   writeFileSync(choices, JSON.stringify([join(dir, 'Unhas novas.wav')]))
   await app.click('Localizar arquivo de Unhas', bout('phobia'))

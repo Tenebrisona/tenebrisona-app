@@ -3,7 +3,6 @@ import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSounds } from '../../audio/NativeSounds'
 import { StingerPools } from '../../audio/StingerPools'
 import { isNativeSoundId } from '../../shared/native-sounds'
-import type { KeyboardEvent } from 'react'
 import { useAudioStore } from '../../state/audio.store'
 import { useDiscordStore } from '../../state/discord.store'
 import { useInvestigatorsStore } from '../../state/investigators.store'
@@ -11,6 +10,7 @@ import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import type { Investigation } from '../../shared/types/investigation.types'
+import IndexTabs from '../../shared/ui/index-tabs/index-tabs'
 import TruncationTip from '../../shared/ui/truncation-tip/truncation-tip'
 import { useGlobalShortcuts } from '../../shared/ui/use-global-shortcuts'
 import { useHotkeys } from '../../shared/ui/use-hotkeys'
@@ -182,34 +182,16 @@ type PrepViewProps = {
 
 function PrepView({ tab, onTab, investigation, onOpenLibrary }: PrepViewProps) {
   useLocale()
-  const moveTab = (e: KeyboardEvent) => {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[e.key]
-    if (!step) return
-    const next = TABS[(TABS.indexOf(tab) + step + TABS.length) % TABS.length]
-    onTab(next)
-    document.getElementById(`session-tab-${next}`)?.focus()
-  }
-
   return (
     <div className="session-prep">
-      <div className="session-tabs" role="tablist" aria-label={t('session.tabs')} onKeyDown={moveTab}>
-        {TABS.map((id) => (
-          <button
-            key={id}
-            id={`session-tab-${id}`}
-            type="button"
-            role="tab"
-            className="index-tab"
-            data-ui-sound="small"
-            aria-selected={tab === id}
-            aria-controls="session-tabpanel"
-            tabIndex={tab === id ? 0 : -1}
-            onClick={() => onTab(id)}
-          >
-            {t(`session.tab_${id}`)}
-          </button>
-        ))}
-      </div>
+      <IndexTabs
+        name="session"
+        className="session-tabs"
+        label={t('session.tabs')}
+        tabs={TABS.map((id) => ({ id, label: t(`session.tab_${id}`) }))}
+        open={tab}
+        onOpen={onTab}
+      />
       <div id="session-tabpanel" className="session-tabpanel" role="tabpanel" aria-labelledby={`session-tab-${tab}`} tabIndex={-1}>
         {tab === 'investigators' && <InvestigatorsPanel investigationId={investigation.id} />}
         {tab === 'timeline' && <Timeline investigationId={investigation.id} />}

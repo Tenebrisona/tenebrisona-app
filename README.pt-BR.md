@@ -216,7 +216,7 @@ Se o app assustou alguém da sua mesa, uma ⭐ ajuda outros Guardiões a encontr
 
 ## Licença e aviso legal
 
-O código está sob a [Apache License 2.0](LICENSE). Fontes, ícones e sons de terceiros mantêm as próprias licenças, listadas no app em **Configurações > Créditos**. A música do menu é "Call of Cthulhu", de Steven Settinger ([Terra Fantasy](https://www.youtube.com/@terrafantasy)), usada com crédito nos termos dele para projetos não comerciais.
+O código está sob a [Apache License 2.0](LICENSE). Fontes, ícones e sons de terceiros mantêm as próprias licenças, listadas no app em **Configurações > Sistema & Sobre > Créditos**. A música do menu é "Call of Cthulhu", de Steven Settinger ([Terra Fantasy](https://www.youtube.com/@terrafantasy)), usada com crédito nos termos dele para projetos não comerciais.
 
 O Tenebrisona é um software livre e gratuito, feito por fãs para a comunidade. Não é publicado, endossado nem afiliado à Chaosium Inc. *Call of Cthulhu* é marca registrada da Chaosium Inc. O app não inclui o texto dos livros e não os substitui.
 

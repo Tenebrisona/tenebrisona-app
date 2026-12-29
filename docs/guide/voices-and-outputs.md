@@ -30,13 +30,13 @@ In Live, the microphone is under the tension levels. While it is open, the butto
 > [!WARNING]
 > If the speakers are close to the microphone, the sound may feed back. Use headphones for the first test, and start with a low voice volume.
 
-**Lower the music when I speak** makes the music step back by itself. If it does not go down, or goes down when nobody speaks, adjust **Settings > Music and voice**.
+**Lower the music when I speak** makes the music step back by itself. If it does not go down, or goes down when nobody speaks, adjust **Settings > Audio & Voice > Music and voice**.
 
 ## One sound for the table, another for you
 
 ![Audio devices in Settings](../assets/screens/en-US/settings-devices.webp)
 
-In **Settings > Audio devices**:
+In **Settings > Audio & Voice > Audio devices**:
 
 - **Table output or virtual cable:** the speakers that everyone hears.
 - **Keeper headphones:** a second device, only for you. Your own live voice does not come back in it, because hearing yourself late makes it hard to speak.

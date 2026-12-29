@@ -28,7 +28,7 @@ O tipo decide como o som se comporta:
 O app aceita `mp3`, `wav`, `ogg`, `oga`, `opus`, `flac`, `m4a`, `aac` e `webm`. Com o [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) e o [FFmpeg](https://ffmpeg.org/download.html) instalados, **Importar de um link** também funciona. Baixe só o que você tem o direito de usar.
 
 > [!IMPORTANT]
-> O app guarda o caminho do arquivo, e não uma cópia. Se você mover ou apagar o original, o som se perde. Para evitar isso, ligue **Configurações > Biblioteca > Copiar arquivos importados para a pasta do app** antes de importar.
+> O app guarda o caminho do arquivo, e não uma cópia. Se você mover ou apagar o original, o som se perde. Para evitar isso, ligue **Configurações > Biblioteca & Atalhos > Biblioteca > Copiar arquivos importados para a pasta do app** antes de importar.
 
 ## 2. Ajuste, se quiser
 
