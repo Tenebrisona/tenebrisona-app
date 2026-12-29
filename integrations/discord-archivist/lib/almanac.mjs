@@ -4,6 +4,7 @@ import { PINGS } from './announcements.mjs'
 import { mention, send } from './messages.mjs'
 import { TABLE_CHANNEL } from './playtest.mjs'
 import { announceRelease } from './releases.mjs'
+import { openTables } from './tables.mjs'
 import { APP_REPO, APP_URL, clip, COLORS, linkButton, plainText, row, siteUrl } from './theme.mjs'
 
 const MINUTE = 60_000
@@ -99,7 +100,7 @@ const upcoming = async ({ rest, communityGuildId, now }) =>
     .toSorted((a, b) => a.scheduled_start_time.localeCompare(b.scheduled_start_time)).slice(0, 3)
 const eventLine = (guildId) => (event) => `- [${clip(plainText(event.name), 90)}](${eventUrl(guildId, event.id)}) · <t:${secondsOf(event.scheduled_start_time)}:F>`
 
-export function buildBoard({ latest, events, guildId }) {
+export function buildBoard({ latest, events, guildId, tables: seats = [] }) {
   const tables = events.map(eventLine(guildId)).join('\n')
   return {
     embeds: [{
@@ -107,7 +108,8 @@ export function buildBoard({ latest, events, guildId }) {
       description: [
         ...(latest ? [`**Latest version · Última versão:** [${plainText(latest.tag)}](${APP_URL}/releases/tag/${latest.tag}) · <t:${secondsOf(latest.at)}:D>`, ''] : []),
         '**Next tables · Próximas mesas**',
-        tables || 'None on the calendar yet. · Nenhuma marcada ainda.'
+        tables || 'None on the calendar yet. · Nenhuma marcada ainda.',
+        ...(seats.length ? ['', '**Open seats · Lugares abertos**', ...seats] : [])
       ].join('\n'),
       color: COLORS.LAMP,
       footer: { text: 'The Archivist keeps this message up to date. · O Arquivista mantém esta mensagem em dia.' }
@@ -124,7 +126,7 @@ const UNKNOWN_MESSAGE = 10008
 /** One pinned message that is edited, so that nobody is called and the channel does not grow. */
 export async function keepBoard(ctx) {
   const { rest, directory, state, communityGuildId: guildId } = ctx
-  const board = buildBoard({ latest: state.note('latest', APP_REPO), events: await upcoming(ctx), guildId })
+  const board = buildBoard({ latest: state.note('latest', APP_REPO), events: await upcoming(ctx), guildId, tables: openTables(ctx) })
   const text = JSON.stringify(board)
   const note = state.note('board', 'message')
   if (note?.text === text) return

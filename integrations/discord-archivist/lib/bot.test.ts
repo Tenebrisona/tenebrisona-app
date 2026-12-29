@@ -52,7 +52,7 @@ describe('the commands', () => {
     }
     COMMANDS.forEach(check)
     expect(new Set(COMMANDS.map(({ name }) => name)).size).toBe(COMMANDS.length)
-    expect(COMMANDS.filter((command: any) => command.default_member_permissions).map(({ name }) => name)).toEqual(['announce', 'news', 'playtest', 'Approve · Sound Alchemist', 'track', 'health'])
+    expect(COMMANDS.filter((command: any) => command.default_member_permissions).map(({ name }) => name)).toEqual(['announce', 'news', 'playtest', 'Approve · Sound Alchemist', 'track', 'health', 'Make an issue on GitHub'])
   })
 
   it('all answer, in the language of who asks, and mention nobody', async () => {

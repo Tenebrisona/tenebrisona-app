@@ -52,3 +52,30 @@ export async function isSteward(interaction, directory) {
   const allowed = STEWARD_ROLES.map((name) => findByName(roles, name)?.id).filter(Boolean)
   return interaction.member.roles.some((id) => allowed.includes(id))
 }
+
+const ALL = Object.values(PermissionFlagsBits).reduce((sum, bit) => sum | bit, 0n)
+
+/** What a member may do in the whole server. */
+export function serverPermissions(roles, memberRoles, guildId) {
+  const own = roles.filter(({ id }) => id === guildId || memberRoles.includes(id))
+  const bits = own.reduce((sum, { permissions }) => sum | BigInt(permissions ?? 0), 0n)
+  return bits & PermissionFlagsBits.Administrator ? ALL : bits
+}
+
+/** The same order as Discord: everyone, then all the roles together, then the member. */
+export function channelPermissions(base, channel, { memberRoles, guildId, memberId }) {
+  if (base === ALL) return ALL
+  const rules = channel.permission_overwrites ?? []
+  const apply = (bits, list) => {
+    const join = (key) => list.reduce((sum, rule) => sum | BigInt(rule[key]), 0n)
+    return (bits & ~join('deny')) | join('allow')
+  }
+  let bits = apply(base, rules.filter(({ id }) => id === guildId))
+  bits = apply(bits, rules.filter(({ id }) => memberRoles.includes(id)))
+  bits = apply(bits, rules.filter(({ id }) => id === memberId))
+  return bits & PermissionFlagsBits.ViewChannel ? bits : 0n
+}
+
+/** Somebody without any role can read it. */
+export const isPublic = (channel, roles, guildId) =>
+  channelPermissions(serverPermissions(roles, [], guildId), channel, { memberRoles: [], guildId }) !== 0n

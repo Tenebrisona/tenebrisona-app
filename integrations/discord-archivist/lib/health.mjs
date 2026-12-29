@@ -6,7 +6,7 @@ import { OverwriteType, PermissionFlagsBits as P, Routes } from 'discord-api-typ
 import { PINGS, refuseOutsiders } from './announcements.mjs'
 import { SELF_ROLES } from './community.mjs'
 import { CREATOR_ROLE } from './curation.mjs'
-import { findByName, STEWARD_PERMISSIONS } from './guild.mjs'
+import { channelPermissions, findByName, isPublic, serverPermissions, STEWARD_PERMISSIONS } from './guild.mjs'
 import { send } from './messages.mjs'
 import { TABLE_CHANNEL } from './playtest.mjs'
 import { button, clip, COLORS, LIMITS, row, say } from './theme.mjs'
@@ -20,12 +20,13 @@ const NEEDS = {
   changelog: WRITE | P.ReadMessageHistory,
   'github-feed': WRITE,
   [LOGS]: WRITE,
-  'keepers-lounge': WRITE,
-  'salao-dos-guardioes': WRITE,
+  // The tables open a thread there
+  'keepers-lounge': WRITE | P.CreatePublicThreads | P.SendMessagesInThreads,
+  'salao-dos-guardioes': WRITE | P.CreatePublicThreads | P.SendMessagesInThreads,
   'open-source-dev': WRITE,
   'welcome-and-rules': WRITE | P.ReadMessageHistory | P.PinMessages,
   'session-tales': WRITE | P.ReadMessageHistory,
-  'soundcraft-and-scenes': P.ViewChannel | P.ReadMessageHistory,
+  'soundcraft-and-scenes': WRITE | P.ReadMessageHistory,
   'help-and-support': FORUM,
   'bug-reports': FORUM,
   'packs-and-voices': FORUM,
@@ -49,33 +50,11 @@ const MAX_TAGS = 20
 const PERMISSION_NAMES = [
   [P.ViewChannel, 'View Channel', 'Ver canal'], [P.SendMessages, 'Send Messages', 'Enviar mensagens'], [P.EmbedLinks, 'Embed Links', 'Inserir links'],
   [P.ReadMessageHistory, 'Read Message History', 'Ver histórico de mensagens'], [P.PinMessages, 'Pin Messages', 'Fixar mensagens'],
-  [P.SendMessagesInThreads, 'Send Messages in Threads', 'Enviar mensagens em tópicos'], [P.ManageThreads, 'Manage Threads', 'Gerenciar tópicos'],
+  [P.SendMessagesInThreads, 'Send Messages in Threads', 'Enviar mensagens em tópicos'], [P.CreatePublicThreads, 'Create Public Threads', 'Criar tópicos públicos'], [P.ManageThreads, 'Manage Threads', 'Gerenciar tópicos'],
   [P.Connect, 'Connect', 'Conectar'], [P.CreateEvents, 'Create Events', 'Criar eventos'], [P.ManageRoles, 'Manage Roles', 'Gerenciar cargos'],
   [P.ManageChannels, 'Manage Channels', 'Gerenciar canais'], [P.ManageGuild, 'Manage Server', 'Gerenciar servidor']
 ]
-const ALL = Object.values(P).reduce((sum, bit) => sum | bit, 0n)
 const namesOf = (bits, locale) => PERMISSION_NAMES.filter(([bit]) => bits & bit).map(([, en, pt]) => say(locale, { en, pt })).join(', ')
-
-/** What a member may do in the whole server. */
-export function serverPermissions(roles, memberRoles, guildId) {
-  const own = roles.filter(({ id }) => id === guildId || memberRoles.includes(id))
-  const bits = own.reduce((sum, { permissions }) => sum | BigInt(permissions ?? 0), 0n)
-  return bits & P.Administrator ? ALL : bits
-}
-
-/** The same order as Discord: everyone, then all the roles together, then the member. */
-export function channelPermissions(base, channel, { memberRoles, guildId, memberId }) {
-  if (base === ALL) return ALL
-  const rules = channel.permission_overwrites ?? []
-  const apply = (bits, list) => {
-    const join = (key) => list.reduce((sum, rule) => sum | BigInt(rule[key]), 0n)
-    return (bits & ~join('deny')) | join('allow')
-  }
-  let bits = apply(base, rules.filter(({ id }) => id === guildId))
-  bits = apply(bits, rules.filter(({ id }) => memberRoles.includes(id)))
-  bits = apply(bits, rules.filter(({ id }) => id === memberId))
-  return bits & P.ViewChannel ? bits : 0n
-}
 
 /** Everything that would make some part of the bot fail. */
 export async function inspect(guildId, { rest, directory, botId, isAutopilot = false }) {
@@ -109,8 +88,10 @@ export async function inspect(guildId, { rest, directory, botId, isAutopilot = f
   })
   const loud = findByName(channels, 'announcements')
   const canCall = Boolean(loud) && (allowedIn(loud) & P.MentionEveryone) !== 0n
+  const logs = findByName(channels, LOGS)
   return {
     base, blocked, absent, tags,
+    isLogOpen: Boolean(logs) && isPublic(logs, roles, guildId),
     server: (P.ManageRoles | (isAutopilot ? P.ManageChannels | P.ManageGuild : 0n)) & ~base,
     lostRoles: found.filter(([, role]) => !role).map(([name]) => name),
     highRoles: found.filter(([, role]) => role && (role.position ?? 0) >= top).map(([name]) => name),
@@ -118,8 +99,8 @@ export async function inspect(guildId, { rest, directory, botId, isAutopilot = f
   }
 }
 
-export const isHealthy = ({ server, blocked, absent, tags, lostRoles, highRoles, silentRoles }) =>
-  !server && ![blocked, absent, tags, lostRoles, highRoles, silentRoles].some((list) => list.length)
+export const isHealthy = ({ server, isLogOpen, blocked, absent, tags, lostRoles, highRoles, silentRoles }) =>
+  !server && !isLogOpen && ![blocked, absent, tags, lostRoles, highRoles, silentRoles].some((list) => list.length)
 
 const canRepair = ({ base, blocked, tags, lostRoles }) =>
   blocked.some(({ canFix }) => canFix) || (lostRoles.length > 0 && (base & P.ManageRoles) !== 0n) || (tags.length > 0 && (base & P.ManageChannels) !== 0n)
@@ -163,6 +144,7 @@ export function buildReport(locale, found) {
   }
   const list = (items) => items.map((name) => `**${name}**`).join(', ')
   const lines = [
+    ...(found.isLogOpen ? [say(locale, { en: `**#${LOGS}** is open to everybody, so I do not take reports. Close it to the team.`, pt: `**#${LOGS}** está aberto a todos, então não recebo denúncias. Deixe-o só para a equipe.` })] : []),
     ...(found.server ? [say(locale, { en: `In the whole server, my role needs: ${namesOf(found.server, locale)}.`, pt: `No servidor todo, o meu cargo precisa de: ${namesOf(found.server, locale)}.` })] : []),
     ...found.blocked.map(({ channel, missing }) => `<#${channel.id}>: ${say(locale, { en: 'I need', pt: 'preciso de' })} ${namesOf(missing, locale)}.`),
     ...(found.absent.length ? [say(locale, { en: `Channels I do not find: ${list(found.absent)}.`, pt: `Canais que não encontro: ${list(found.absent)}.` })] : []),

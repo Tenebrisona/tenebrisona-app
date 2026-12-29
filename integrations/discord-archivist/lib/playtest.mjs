@@ -6,7 +6,7 @@ import { mention, messageUrl, send } from './messages.mjs'
 import { COLORS, isPortugueseLocale, linkButton, row, say } from './theme.mjs'
 
 export const TABLE_CHANNEL = '🎲 Arkham Table (Playtest)'
-const ZONES = ['America/Sao_Paulo', 'America/New_York', 'America/Los_Angeles', 'Europe/Lisbon', 'Europe/London', 'Europe/Berlin', 'UTC']
+export const ZONES = ['America/Sao_Paulo', 'America/New_York', 'America/Los_Angeles', 'Europe/Lisbon', 'Europe/London', 'Europe/Berlin', 'UTC']
 
 function wallClock(time, timeZone) {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -31,7 +31,7 @@ export function parseWhen(text, timeZone) {
   return wallClock(time, timeZone) === wanted ? new Date(time) : null
 }
 
-const WHEN_HINT = {
+export const WHEN_HINT = {
   en: 'Write the time as `2027-01-15 20:00` (or `15/01/2027 20:00`, day first), in the future.',
   pt: 'Escreva a hora como `15/01/2027 20:00` (ou `2027-01-15 20:00`), no futuro.'
 }

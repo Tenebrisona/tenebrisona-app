@@ -139,7 +139,31 @@ export function buildAdvice(locale, id, symptomId) {
   }
 }
 
-function step({ interaction, args: [stage, topic], respond, locale }) {
+/** Words of a title, in the two languages, and the page that answers them. The first that fits wins. */
+const CLUES = [
+  [/4017|\bdave\b|encrypt|criptograf|cifra/i, 'discord', 'encryption'],
+  [/smart ?screen|unknown publisher|editor desconhecido/i, 'windows', 'smartscreen'],
+  [/sha-?256|checksum/i, 'windows', 'checksum'],
+  [/\becho|\beco\b|twice|dobro|duplicad/i, 'discord', 'echo'],
+  [/foundry.*(whisper|private|sussurr|privad)|(whisper|sussurr).*foundry/i, 'foundry', 'whispers'],
+  [/192\.168|the forge|mixed content/i, 'foundry', 'address'],
+  [/foundry/i, 'foundry', 'connection'],
+  [/(phone|celular|qr ?code|headphone|fones? da mesa).*(silen|sound|som\b|hear|ouv|mud[oa])/i, 'phones', 'silence'],
+  [/\bphones?\b|celular|qr ?code|fones? da mesa/i, 'phones', 'page'],
+  [/discord.*(join|entra|permiss)|(join|entra|permiss).*discord/i, 'discord', 'permission']
+]
+
+/** What a title seems to be about, or null. */
+export function guess(title) {
+  const [, topic, symptom] = CLUES.find(([pattern]) => pattern.test(title ?? '')) ?? []
+  if (!topic) return null
+  const { name } = TOPICS[topic].symptoms[symptom]
+  return { name, button: button('See what to try · Ver o que tentar', `diagnose:open:${topic}:${symptom}`, 1) }
+}
+
+function step({ interaction, args: [stage, topic, symptom], respond, locale }) {
+  // This button is on a message that everybody reads
+  if (stage === 'open' && TOPICS[topic]?.symptoms[symptom]) return respond.reply({ flags: EPHEMERAL, ...buildAdvice(locale, topic, symptom) })
   const value = interaction.data.values?.[0]
   if (stage === 'topic' && TOPICS[value]) return respond.update(buildTopic(locale, value))
   if (stage === 'symptom' && TOPICS[topic]?.symptoms[value]) return respond.update(buildAdvice(locale, topic, value))

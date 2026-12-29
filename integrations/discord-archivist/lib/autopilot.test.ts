@@ -7,7 +7,8 @@ import { buildDigest, heraldRelease, keepBoard, nextDigest, tendPlaytests, write
 import { followIssues } from './bridge.mjs'
 import { tendForums } from './care.mjs'
 import { CHANNELS, fakeDiscord, GUILD, ROLES } from './fake-discord'
-import { channelPermissions, inspect, isHealthy, repair, serverPermissions, watchHealth } from './health.mjs'
+import { channelPermissions, serverPermissions } from './guild.mjs'
+import { inspect, isHealthy, repair, watchHealth } from './health.mjs'
 import { createRounds } from './rounds.mjs'
 import { openState } from './state.mjs'
 import { raiseWards } from './wards.mjs'
@@ -59,11 +60,12 @@ describe('the memory', () => {
 
 describe('the health', () => {
   const MOST = P.ManageRoles | P.ManageChannels | P.ManageThreads | P.ViewChannel | P.SendMessages | P.EmbedLinks | P.ReadMessageHistory |
-    P.SendMessagesInThreads | P.PinMessages | P.Connect | P.CreateEvents | P.MentionEveryone | P.ManageGuild
+    P.SendMessagesInThreads | P.PinMessages | P.Connect | P.CreateEvents | P.MentionEveryone | P.ManageGuild | P.CreatePublicThreads
   const TAGS = [{ id: 's', name: 'Solved' }, { id: 'a', name: 'Voice Preset' }, { id: 'b', name: 'Sound Pack' }, { id: 'c', name: 'CC0' }, { id: 'd', name: 'CC BY 4.0' }]
   /** The bot has a role with everything it asks for; #github-feed is closed to everyone but the team. */
   const server = (own = MOST, change: (channels: any[], roles: any[]) => void = () => {}) => {
     const channels: any[] = CHANNELS.map((channel) => ({ ...channel, permission_overwrites: [] as any[], available_tags: TAGS }))
+    channels.find(({ name }) => name === 'server-logs').permission_overwrites = [{ id: GUILD, allow: '0', deny: String(P.ViewChannel) }, { id: 'r-own', allow: String(P.ViewChannel), deny: '0' }]
     const roles: any[] = [{ id: GUILD, name: '@everyone', permissions: String(P.ViewChannel), position: 0 }, ...ROLES.map((role) => ({ ...role, permissions: '0', position: 1, mentionable: false })), { id: 'r-own', name: 'Own', permissions: String(own), position: 9 }]
     change(channels, roles)
     return {

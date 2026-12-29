@@ -1,5 +1,6 @@
 /** Links, roles, forums and arrivals: the everyday work of the server. */
 import { ApplicationCommandOptionType, PermissionFlagsBits, Routes } from 'discord-api-types/v10'
+import { guess } from './diagnose.mjs'
 import { hasPermission } from './guild.mjs'
 import { send } from './messages.mjs'
 import { APP_URL, button, clip, COLORS, EPHEMERAL, isPortugueseLocale, linkButton, LIMITS, plainText, row, say, siteUrl } from './theme.mjs'
@@ -188,7 +189,13 @@ export async function greetThread(thread, { rest, directory, botId, warn, wait =
   const note = buildForumNote(parent?.name)
   if (!note) return
   await wait(FORUM_DELAY_MS)
-  await send(rest, thread.id, note)
+  const clue = note.components ? guess(thread.name) : null
+  await send(rest, thread.id, clue
+    ? {
+        embeds: [...note.embeds, { title: 'This may be it · Pode ser isto', description: `${clue.name.en}\n${clue.name.pt}`, color: COLORS.LAMP }],
+        components: [row(clue.button, solveButton())]
+      }
+    : note)
   // Otherwise Discord would hide the post before anybody could look after it
   if (note.components) await rest.patch(Routes.channel(thread.id), { body: { auto_archive_duration: WEEK_MINUTES } }).catch((error) => warn('Could not keep a post open for a week:', error.message))
 }

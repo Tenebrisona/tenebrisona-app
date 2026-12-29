@@ -9,14 +9,16 @@ import { bridge } from './bridge.mjs'
 import { care } from './care.mjs'
 import { community } from './community.mjs'
 import { curation } from './curation.mjs'
+import { desk } from './desk.mjs'
 import { diagnose } from './diagnose.mjs'
 import { dice } from './dice.mjs'
 import { health } from './health.mjs'
 import { madness } from './madness.mjs'
 import { playtest } from './playtest.mjs'
+import { tables } from './tables.mjs'
 import { voices } from './voices.mjs'
 
-export const FEATURES = [community, dice, madness, afflictions, voices, diagnose, announcements, playtest, curation, care, bridge, health]
+export const FEATURES = [community, dice, madness, afflictions, voices, diagnose, announcements, playtest, curation, care, bridge, health, tables, desk]
 const COMMANDS = FEATURES.flatMap(({ commands }) => commands)
 
 const TABLE_COMMANDS = new Set(['download', 'manual', 'diagnose', 'voice-recipe', 'roll', 'bout', 'sanity', 'phobia', 'mania'])

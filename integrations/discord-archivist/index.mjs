@@ -18,10 +18,12 @@ import { createGateway } from './lib/gateway.mjs'
 import { createFeed } from './lib/github-feed.mjs'
 import { createDirectory } from './lib/guild.mjs'
 import { watchHealth } from './lib/health.mjs'
+import { callRitual } from './lib/ritual.mjs'
 import { createRounds } from './lib/rounds.mjs'
 import { ensureSealedArchive } from './lib/sealed-archive.mjs'
 import { createShutdown } from './lib/shutdown.mjs'
 import { openState } from './lib/state.mjs'
+import { tendTables } from './lib/tables.mjs'
 import { raiseWards } from './lib/wards.mjs'
 
 const log = (...parts) => console.log('[Archivist]', ...parts)
@@ -82,8 +84,8 @@ const gateway = createGateway({
     feed?.start(config.pollMinutes)
     if (communityGuildId) {
       const own = { ...shared, botId: user.id }
-      const everyRound = { Forums: tendForums, Issues: followIssues, Playtests: tendPlaytests }
-      const onAutopilot = { Release: heraldRelease, Board: keepBoard, Week: writeDigest }
+      const everyRound = { Forums: tendForums, Issues: followIssues, Playtests: tendPlaytests, Tables: tendTables }
+      const onAutopilot = { Release: heraldRelease, Board: keepBoard, Week: writeDigest, Ritual: callRitual }
       rounds = createRounds({
         // The repair comes first, so that the others find the doors open
         tasks: Object.entries({ Health: watchHealth, ...everyRound, ...(config.isAutopilot && onAutopilot) }).map(([name, task]) => [name, () => task(own)]),
