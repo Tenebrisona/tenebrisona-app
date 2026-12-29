@@ -232,7 +232,7 @@ test('Foundry pauses the clock of the session only when asked, and an old module
 
   await app.click('Configurações')
   await app.click('Mesa Conectada', '.settings-tabs')
-  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v1.2.0')
+  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v1.2.1')
   const isWarned = () => app.evaluate(() => document.body.textContent.includes('O módulo do Foundry é de uma versão antiga.'))
   assert.equal(await isWarned(), false)
   await keeper.kill()
