@@ -8,7 +8,7 @@ const shot = (name) => process.env.E2E_SHOTS && app.screenshot(join(process.env.
 const TABS = {
   'Áudio & Voz': ['Som', 'Música e voz', 'Dispositivos de áudio'],
   'Mesa Conectada': ['Transmissão direta no Discord', 'Integração VTT', 'Fones da Mesa (LAN)'],
-  'Biblioteca & Atalhos': ['Biblioteca', 'Fotos para capas', 'Atalhos do teclado'],
+  'Biblioteca & Atalhos': ['Biblioteca', 'Fotos para capas', 'Atalhos fora do app', 'Atalhos do teclado'],
   'Sistema & Sobre': ['Idioma', 'Animações', 'Atualizações', 'Diagnóstico', 'Créditos e licenças']
 }
 let dir, vite, app

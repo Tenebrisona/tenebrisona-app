@@ -93,6 +93,18 @@ export const settings = {
   shortcutsOff: 'Desligados',
   shortcutsOffHint: 'Letras e números não fazem nada. F1 a F9 e Esc continuam.',
   shortcutsRest: 'As teclas descansam enquanto você digita ou com uma janela aberta.',
+
+  global: 'Atalhos fora do app',
+  globalHint: 'Comande a sessão com o Foundry, o PDF ou outro programa em foco. Só valem com uma investigação aberta na tela.',
+  globalOff: 'Desligados',
+  globalOffHint: 'As teclas só respondem com o Tenebrisona em foco.',
+  globalAltShiftHint: 'A mesma letra ou número do app, com Alt e Shift.',
+  globalCtrlAltShiftHint: 'Para quando outro programa já usa Alt+Shift.',
+  globalPush: 'Forçar a Rolagem: aperte para começar e, de novo, para desistir',
+  globalPushSuccess: 'Sucesso na rolagem em curso',
+  globalPushFail: 'Falha na rolagem em curso',
+  globalTaken: 'Já em uso por outro programa, sem efeito fora do app: {keys}.',
+
   voiceShortcuts: 'No Criador de Vozes',
   voiceCompare: 'Trocar entre voz limpa e modulada',
   homeShortcuts: 'Na tela inicial',

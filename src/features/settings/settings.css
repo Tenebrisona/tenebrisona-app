@@ -137,6 +137,14 @@
   border-bottom: 1px solid var(--line-soft);
 }
 
+.message + .settings-shortcuts.is-global {
+  margin-top: var(--space-3);
+}
+
+.settings-shortcuts.is-global dl > div {
+  grid-template-columns: 10.5rem minmax(0, 1fr);
+}
+
 .settings-shortcuts dl > div:last-child {
   border-bottom: 0;
 }

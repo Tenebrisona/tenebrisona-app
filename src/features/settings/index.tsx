@@ -11,6 +11,7 @@ import CreditsSettings from './CreditsSettings'
 import DeviceSettings from './DeviceSettings'
 import DiscordSettings from './DiscordSettings'
 import Diagnostics from './Diagnostics'
+import GlobalShortcutSettings from './GlobalShortcutSettings'
 import LanguageSettings from './LanguageSettings'
 import LibrarySettings from './LibrarySettings'
 import MotionSettings from './MotionSettings'
@@ -85,6 +86,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
             <div className="settings-choices">
               <LibrarySettings />
               <CoverKeySettings />
+              <GlobalShortcutSettings />
             </div>
             <div className="settings-choices">
               <ShortcutSettings />

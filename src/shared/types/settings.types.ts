@@ -12,6 +12,10 @@ export type MotionPreference = (typeof MOTION_PREFERENCES)[number]
 export const SHORTCUT_MODES = ['on', 'alt', 'off'] as const
 export type ShortcutMode = (typeof SHORTCUT_MODES)[number]
 
+/** The keys that answer in any program, only with these modifiers. */
+export const GLOBAL_SHORTCUT_MODES = ['off', 'alt-shift', 'ctrl-alt-shift'] as const
+export type GlobalShortcutMode = (typeof GLOBAL_SHORTCUT_MODES)[number]
+
 /** Microphones differ a lot, and some give very little. */
 export const MAX_VOICE_VOLUME = 4
 
@@ -30,6 +34,7 @@ export interface AppSettings {
   ambienceVolume: number
   sfxVolume: number
   singleKeyShortcuts: ShortcutMode
+  globalShortcuts: GlobalShortcutMode
   /** Lowers the music while the Keeper speaks into the microphone. */
   voiceDuckingEnabled: boolean
   /** Level of the microphone that counts as speech. */
@@ -94,6 +99,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   ambienceVolume: 1,
   sfxVolume: 1,
   singleKeyShortcuts: 'on',
+  globalShortcuts: 'off',
   voiceDuckingEnabled: true,
   voiceDuckingThresholdDb: -45,
   voiceDuckingReductionDb: 9,
