@@ -9,6 +9,11 @@
 ### At the table
 - Shortcuts outside the app: with Foundry, the PDF or another program in focus, `Alt+Shift` and the usual key change the level of the Mythos, turn on the Vacuum and the Dialogue Mode, push the roll and play the first nine effects. They come turned off: turn them on in Settings, where the app also tells you if another program already uses a combination.
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- The module exported by the installed app has its look again: the style file of the panel and of the `@Tenebrisona[...]` buttons of the journals was missing. Export and install the module again (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacy

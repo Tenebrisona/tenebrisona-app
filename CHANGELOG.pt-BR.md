@@ -9,6 +9,11 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ### Na mesa
 - Atalhos fora do app: com o Foundry, o PDF ou outro programa em foco, `Alt+Shift` e a tecla de sempre mudam o nível do Mythos, ligam o Vácuo e o Modo Diálogo, forçam a rolagem e tocam os nove primeiros efeitos. Vêm desligados: ligue em Configurações, onde o app também avisa se outro programa já usa uma combinação.
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- O módulo exportado pelo app instalado volta a ter o seu visual: faltava nele o arquivo de estilos do painel e dos botões `@Tenebrisona[...]` dos diários. Exporte e instale o módulo de novo (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacidade
