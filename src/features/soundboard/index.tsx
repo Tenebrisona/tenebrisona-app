@@ -237,7 +237,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
     <div className={`feature-soundboard is-${mode}`}>
       {isLive ? (
         <>
-          <NowPlaying loopsOn={loopsOn} />
+          <NowPlaying loopsOn={loopsOn} scenes={loadout.scenes} />
           {decks.length > 1 && <DeckTabs shown={decks} open={deck} playingLoops={loopsOn} onOpen={setChosenDeck} />}
           <div className="live-decks" data-open={deck} data-count={decks.length}>
             {decks.includes('scenes') && <div className="live-deck is-scenes"><SceneStrip scenes={loadout.scenes} /></div>}

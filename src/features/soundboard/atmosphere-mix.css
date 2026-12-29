@@ -1,0 +1,144 @@
+/* O botão fica na caixa do que toca; o painel flutua sobre a sessão, sem mover nada */
+.mix-atmosphere {
+  position: relative;
+  anchor-name: --atmosphere;
+}
+
+.mix-atmosphere[aria-expanded='true'] {
+  border-color: var(--color-brass);
+  background: var(--surface-selected);
+}
+
+/* Por cima do canto: diz que a cena não está como foi preparada */
+.mix-mark {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  box-sizing: border-box;
+  place-items: center;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  border: 1px solid var(--color-lamp);
+  border-radius: 0 calc(var(--radius) - 1px) 0 var(--radius-s);
+  background: var(--color-lamp);
+  color: var(--color-leather);
+  font-size: 0.6875rem;
+}
+
+.atmosphere-panel {
+  position: fixed;
+  inset: auto;
+  position-anchor: --atmosphere;
+  top: anchor(bottom);
+  right: anchor(right);
+  box-sizing: border-box;
+  width: 27rem;
+  max-height: calc(100dvh - 12rem);
+  margin: var(--space-2) 0 0;
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  overflow-y: auto;
+  border: 1px solid var(--frame-line);
+  border-radius: var(--radius);
+  background: var(--color-leather);
+  box-shadow: var(--shadow-overlay);
+  color: var(--color-bone);
+}
+
+.atmosphere-panel :is(h3, h4, p) {
+  margin: 0;
+}
+
+.atmosphere-panel h3 {
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.atmosphere-panel h4 {
+  color: var(--color-bone-bright);
+  font-size: var(--text-m);
+  font-weight: 600;
+}
+
+.mix-intensity {
+  margin-bottom: var(--space-3);
+}
+
+.atmosphere-panel .volume-slider input {
+  min-height: 2.75rem;
+}
+
+.mix-row {
+  display: grid;
+  grid-template-columns: 2.75rem minmax(0, 1fr) 11rem;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+}
+
+.mix-row > button {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+.mix-name {
+  color: var(--color-bone-bright);
+  line-height: 1.25rem;
+}
+
+.mix-name > span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mix-name > .mix-note {
+  height: 1.25rem;
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.mix-row.is-off .volume-slider {
+  opacity: 0.6;
+}
+
+.mix-stings-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.atmosphere-panel .mix-stings-bar button {
+  min-height: 2.75rem;
+}
+
+.mix-stings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  margin: var(--space-2) 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.mix-stings button {
+  justify-content: start;
+  width: 100%;
+  min-height: 2.75rem;
+  padding-inline: var(--space-2);
+}
+
+.mix-stings span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.atmosphere-panel .mix-restore {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--space-2);
+}
