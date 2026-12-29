@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.4.2] - 2026-12-29
+
+### Perseguição
+- Os seis sons da perseguição agora são gravações: o pulso, o perseguidor, o tropeço, a manobra, a fuga e a captura. São os mesmos em qualquer terreno.
+
 ## [0.4.1] - 2026-12-29
 
 ### Ao Vivo

@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.4.2] - 2026-12-29
+
+### Chase
+- The six sounds of the chase are now recordings: the pulse, the pursuer, the stumble, the maneuver, the escape and the capture. They are the same in every terrain.
+
 ## [0.4.1] - 2026-12-29
 
 ### Live
