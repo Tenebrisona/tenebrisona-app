@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.3.2] - 2026-12-29
+
+### Foundry VTT
+- O módulo exportado pelo app instalado volta a ter o seu visual: faltava nele o arquivo de estilos do painel e dos botões `@Tenebrisona[...]` dos diários. Exporte e instale o módulo de novo (1.2.1).
+
 ## [0.3.1] - 2026-12-27
 
 ### Privacidade
