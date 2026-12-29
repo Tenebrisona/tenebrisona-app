@@ -125,6 +125,24 @@ export function sanityReducer(mind: Mind, event: SanityEvent): Mind {
       return insanityOf(phase)?.type === 'indefinite'
         ? { ...mind, dayStart: mind.sanity, dayLoss: 0, phase: { name: 'sane' } }
         : mind
+
+    case 'temporary_insanity_set':
+      return (phase.name === 'sane' || phase.name === 'int_check') && isD10(event.hours)
+        ? { ...mind, phase: { name: 'latent', insanity: { type: 'temporary', hours: event.hours } } }
+        : mind
+
+    case 'indefinite_insanity_set': {
+      if (phase.name === 'permanent' || insanityOf(phase)?.type === 'indefinite') return mind
+      const insanity = { type: 'indefinite' } as const
+      return { ...mind, phase: 'insanity' in phase ? { ...phase, insanity } : { name: 'latent', insanity } }
+    }
+
+    case 'day_loss_set': {
+      if (!Number.isInteger(event.dayLoss) || phase.name === 'permanent') return mind
+      const dayLoss = clampInteger(event.dayLoss, MAX_SANITY)
+      // The day began with what is left and what was lost
+      return dayLoss === mind.dayLoss ? mind : { ...mind, dayLoss, dayStart: Math.min(MAX_SANITY, mind.sanity + dayLoss) }
+    }
   }
 }
 

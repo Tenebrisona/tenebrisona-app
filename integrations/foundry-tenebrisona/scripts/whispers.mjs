@@ -43,7 +43,7 @@ export function fromPieces(pieces) {
  * In the browser of the Keeper that speaks. `tell` writes to Tenebrisona, `deliver` to one user (and may return a
  * promise of its arrival), and `load` brings a file.
  */
-export function createWhisperRelay({ readActors, readUsers, tell, deliver, load }) {
+export function createWhisperRelay({ readActors, readUsers, tell, deliver, load, onChange = () => {} }) {
   const ready = new Set()
   /** Of each sound, who has it and did not end it. */
   const cues = new Map()
@@ -117,6 +117,8 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
 
   return {
     refresh,
+    /** Whether the browser of this user already allowed the sound. */
+    isReady: (userId) => ready.has(userId),
     /** Tenebrisona came back, and knows nobody. */
     restart() {
       shown = null
@@ -137,7 +139,8 @@ export function createWhisperRelay({ readActors, readUsers, tell, deliver, load 
       if (type === 'ready' || type === 'suspended') {
         if (type === 'ready') ready.add(userId)
         else ready.delete(userId)
-        return refresh()
+        refresh()
+        return onChange()
       }
       const cue = cues.get(id)
       if (!cue?.users.has(userId)) return

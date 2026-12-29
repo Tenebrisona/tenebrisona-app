@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.4.1, with the Settings in tabs, the Dossier and the Atmosphere mixer in Live and the scenes with GO. 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.6.0, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -22,7 +22,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Keeper's voice and Voice Creator | Done; still to be checked with a real microphone |
 | Settings | Done, in four tabs; on December 29, 2026, the E2E suites that go through them were run on Linux, and Windows is still to be checked |
 | Table headphones | Done; still to be checked with real phones |
-| Foundry VTT (CoC7) | Done; still to be checked in a real Foundry |
+| Foundry VTT (CoC7) | Done; the sync of the cast was checked in Foundry 13.350, the rest is still to be checked |
 | Discord | Done; still to be checked in a real channel |
 | Community bot ([Archivist](../integrations/discord-archivist/README.md)) | On the real server since 2026-12-27, where it could not write in `#github-feed`, and the announcements of 0.3.0 and 0.3.1 failed for lack of permission. The self-check and the autopilot answer that; tested only with a fake Discord, still to be turned on there |
 | Update inside the app | Done. On Windows, a test copy of the installer updated itself and opened again with its data; still to be checked with a real release, and with the AppImage on Linux |
@@ -58,10 +58,10 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Discord, phones and Foundry
 
-- The Foundry module has to be exported and installed again (1.2.1): up to 0.3.1, the installed app exported it without the CSS. The app warns when the connected one is older.
+- The Foundry module has to be exported and installed again (2.0.0). The new module needs app 0.6.0: with an older one, only the earlier commands work. The app warns when the connected one is older.
 - Discord: only a fake Discord was tested, and it does not speak end-to-end encryption (DAVE). The library loads and the Windows package carries the right binary, but a real voice channel is missing.
 - Chrome denies the bridge to a Foundry page opened at `http://192.168…`. The bridge already answers with `Access-Control-Allow-Private-Network`, but current Chrome only asks for permission on secure pages, and no header changes that. The module warns; use `http://localhost:30000` or HTTPS.
-- The formats of the CoC7 cards were read in the code of the system, and nothing was tested in a real Foundry. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.
+- The formats of the CoC7 cards were read in the code of the system, and in a real Foundry only the sync of the cast was tested. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.
 - The Foundry browsers trust each other. A player who writes code in the console can pose as someone else and make a colleague hear a sound or stop hearing; they cannot hear what belongs to another. It is a limit of Foundry 13: the query between browsers arrives without saying who sent it.
 
 ### Tests
@@ -87,7 +87,7 @@ Nothing below was verified: the tests simulate the save window and the microphon
 13. Listen to the five acoustics, a loop with an introduction and two leveled sounds, one after the other.
 14. Outputs: the table on a virtual cable (VB-CABLE) and the Keeper's headphones on another device; speak live and check that the voice does not return in the headphones; unplug the headphones and plug them in again with music playing. Measure by ear the delay between the two outputs.
 15. Table headphones with an Android and an iPhone on the same network: accept the Windows Firewall warning, scan the QR code, hear a private bout and turn the Wi-Fi off in the middle of a bout. With the screen off: wait 15 minutes unplugged from power and whisper; pause and play from the lock screen; take a call; unplug the headphones.
-16. Real Foundry with CoC7: save the module, paste the token, take Sanity on the sheet, push a roll (simple, combined and opposed) and start a combat. Import the party. A Sanity roll through to the end of the bout, raising Cthulhu Mythos, a chase of the system, activating a map with a Scene, a button in a Journal and the panel, in Foundry 13 and 14, with and without Dice So Nice. With a player on another computer: a private bout and a whisper, which only they should hear.
+16. Real Foundry with CoC7: save the module, paste the token, take Sanity on the sheet, push a roll (simple, combined and opposed) and start a combat. Import the party. A Sanity roll through to the end of the bout, raising Cthulhu Mythos, a chase of the system, activating a map with a Scene, a button in a Journal, the console, the setup window, a Region with each action, the keys, dragging to the macro bar and to a Journal, the menu of the editor, the plate of the Playlists, the seals of the sheet and of the Sanity card, and a token without a link, in Foundry 13 and 14, with and without Dice So Nice. With a player on another computer: a private bout and a whisper, which only they should hear.
 17. Listen to the acoustics "Muffled Crypt", "Submerged in R'lyeh" and "Gramophone 1925", the copy of the "1920 Radio" voice beside the original, and another voice with "Old radio". Close and reopen the app as fast as possible.
 18. Transitions: with two pieces of music whose BPM and key were checked, change in Live between keys that match and that do not, let a playlist go to its next track, and press "Stop everything" in the middle of the change.
 19. Chase: listen to the four terrains from distance 5 to 1, on speakers and headphones, with and without music; the strikes of stumble, capture and relief; the return of the music in 3 s. The weight of each sound was only measured, not heard.

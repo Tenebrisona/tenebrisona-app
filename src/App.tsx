@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { flushSync } from 'react-dom';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import Abyss from './shared/ui/abyss/abyss.tsx';
 import { Scene } from './shared/ui/abyss/scene.ts';
@@ -19,12 +20,14 @@ import Investigations from './features/investigations/index.tsx';
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
 import { useNotesStore } from './features/investigations/notes.store.ts';
 import { useSessionLogStore } from './features/investigations/session-log.store.ts';
+import { openInvestigation } from './features/investigations/open-investigation.ts';
 import Library from './features/liber-azathoth/index.tsx';
 import DatabaseAlert from './shared/ui/database-alert/database-alert.tsx';
 import type { DatabaseFailure } from './shared/types/ipc.ts';
 import Settings from './features/settings/index.tsx';
 import Session from './features/session/index.tsx';
 import { changeSessionMode } from './features/session/session-mode.ts';
+import { followLobby } from './features/session/vtt-lobby.ts';
 import { stopEverything } from './features/session/stop-everything.ts';
 import { followVtt } from './state/vtt.store.ts';
 import { followWhispers, isWhisperPlaying, leaveWhisperRoom, useWhisperStore } from './state/whisper.store.ts';
@@ -46,7 +49,7 @@ import { useMenuAudio } from './audio/useMenuAudio.ts';
 import { useChaseStore } from './state/chase.store.ts';
 import { useMythosStore } from './state/mythos.store.ts';
 import { useAudioStore } from './state/audio.store.ts';
-import { flushInvestigators, openInvestigators } from './state/investigators.store.ts';
+import { flushInvestigators } from './state/investigators.store.ts';
 import { loadLocale } from './state/locale.store.ts';
 import { useMenuStore } from './state/menu.store.ts';
 import { recoverVolume, resetSubmixSession, useVolumeStore } from './state/volume.store.ts';
@@ -79,18 +82,19 @@ const moodOf = (id: string | null): Mood => (MOODS as Record<string, Mood>)[id ?
 const INTRO_SEEN_KEY = 'intro-seen';
 const { setEngine, setFps } = useMotionStore.getState();
 
+function closeInvestigation() {
+  changeSessionMode('prep');
+  // Its buttons live in the investigation; the loops have theirs in every one
+  PlaylistPlayer.stop();
+  leaveWhisperRoom();
+  useInvestigationStore.getState().setActive(null);
+}
+
 function App() {
   useLocale();
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
-  const closeInvestigation = () => {
-    changeSessionMode('prep');
-    // Its buttons live in the investigation; the loops have theirs in every one
-    PlaylistPlayer.stop();
-    leaveWhisperRoom();
-    useInvestigationStore.getState().setActive(null);
-  };
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
   const { version, hasMenuMusic } = useAppInfo();
   // Só depois de ler o banco: antes, dizer que não há investigação seria um palpite
@@ -145,6 +149,26 @@ function App() {
   // O eclipse pulsa com a música do menu
   useEffect(() => scene.setPulse(MenuMusic.getLevel), [scene]);
 
+  // A mesa virtual pede uma investigação de qualquer tela
+  useEffect(() => {
+    if (!areInvestigationsKnown) return;
+    return followLobby({
+      publish: window.api.publishVttLobby,
+      onEvent: window.api.onVttEvent,
+      open: async (investigation) => {
+        const { activeInvestigation: open } = useInvestigationStore.getState();
+        if (open?.id !== investigation.id) {
+          if (!(await flushInvestigators())) return;
+          // Ela sai da tela antes que os investigadores mudem: a linha do tempo dela não pode ver os da outra
+          if (open) flushSync(closeInvestigation);
+          if (!(await openInvestigation(investigation))) return;
+        }
+        openerId.current = 'console-investigations';
+        setActiveModule('investigations');
+      },
+    });
+  }, [areInvestigationsKnown]);
+
   const openModule = (id: ModuleId, opener = `console-${id}`) => {
     openerId.current = opener;
     setActiveModule(id);
@@ -155,10 +179,7 @@ function App() {
     if (!resume) return 'opened';
     // Quem voltou ao menu sem encerrar a encontra como a deixou
     if (useInvestigationStore.getState().activeInvestigation?.id !== resume.id) {
-      if (!(await openInvestigators(resume.id))) return 'pending';
-      useMythosStore.getState().dispatch({ type: 'reset' });
-      useChaseStore.getState().dispatch({ type: 'reset' });
-      useInvestigationStore.getState().setActive(resume);
+      if (!(await openInvestigation(resume))) return 'pending';
     }
     openModule('investigations', 'home-continue');
     return 'opened';

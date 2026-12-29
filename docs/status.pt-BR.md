@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.4.1, com as Configurações em abas, o Dossiê e o mixer da Atmosfera no Ao Vivo e as cenas com GO. A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 0.6.0, com o módulo 2.0.0 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -22,7 +22,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Voz do Guardião e Criador de Vozes | Pronto; falta conferir com microfone real |
 | Configurações | Pronto, em quatro abas; em 29/12/2026, as suítes E2E que passam por elas foram rodadas no Linux, e falta conferir no Windows |
 | Fones da Mesa | Pronto; falta conferir com celulares reais |
-| Foundry VTT (CoC7) | Pronto; falta conferir num Foundry real |
+| Foundry VTT (CoC7) | Pronto; o sync do elenco foi conferido no Foundry 13.350, e falta o resto |
 | Discord | Pronto; falta conferir num canal real |
 | Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | No servidor real desde 27/12/2026, onde não conseguia escrever em `#github-feed`, e os anúncios da 0.3.0 e da 0.3.1 falharam por falta de permissão. A autoconferência e o piloto automático respondem a isso; testados só com um Discord falso, falta ligá-los lá |
 | Atualização dentro do app | Pronta. No Windows, uma cópia de teste do instalador se atualizou e reabriu com os dados; falta conferir com uma release real, e com o AppImage no Linux |
@@ -58,10 +58,10 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 
 ### Discord, celulares e Foundry
 
-- O módulo do Foundry precisa ser exportado e instalado de novo (1.2.1): até a 0.3.1, o app instalado o exportava sem o CSS. O app avisa quando o conectado é mais antigo.
+- O módulo do Foundry precisa ser exportado e instalado de novo (2.0.0). O módulo novo precisa do app 0.6.0: com um mais antigo, só os comandos de antes funcionam. O app avisa quando o conectado é mais antigo.
 - Discord: só um Discord falso foi testado, e ele não fala a criptografia de ponta a ponta (DAVE). A biblioteca carrega e o pacote do Windows leva o binário certo, mas falta um canal de voz real.
 - O Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
-- Os formatos de carta do CoC7 foram lidos no código do sistema, e nada foi testado num Foundry real. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
+- Os formatos de carta do CoC7 foram lidos no código do sistema, e num Foundry real só o sync do elenco foi testado. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
 - Os navegadores do Foundry confiam uns nos outros. Um jogador que escreva código no console pode se passar por outra pessoa e fazer um colega ouvir um som ou deixar de ouvir; não consegue ouvir o que é de outro. É um limite do Foundry 13: a consulta entre navegadores chega sem dizer quem a enviou.
 
 ### Testes
@@ -87,7 +87,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 13. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 14. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
 15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
-16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Um teste de Sanidade até o fim do surto, subir Mythos de Cthulhu, uma perseguição do sistema, ativar um mapa com Cena, um botão num Journal e o painel, no Foundry 13 e no 14, com e sem Dice So Nice. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
+16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Um teste de Sanidade até o fim do surto, subir Mythos de Cthulhu, uma perseguição do sistema, ativar um mapa com Cena, um botão num Journal, o console, a janela de configuração, uma Região com cada ação, os atalhos, arrastar para a barra de macros e para um Journal, o menu do editor, a placa das Playlists, o selo da ficha e o da carta de Sanidade, e um token sem vínculo, no Foundry 13 e no 14, com e sem Dice So Nice. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
 17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
 18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.
 19. Perseguição: ouvir os quatro terrenos da distância 5 à 1, nas caixas e no fone, com e sem música; os golpes de tropeço, captura e alívio; a volta da música em 3 s. O peso de cada som só foi medido, não ouvido.

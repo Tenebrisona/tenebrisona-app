@@ -87,7 +87,9 @@ async function contrasts() {
     const luminance = ([r, g, b]) => 0.2126 * channel(r / 255) + 0.7152 * channel(g / 255) + 0.0722 * channel(b / 255)
     return window.texts.map(({ text, color, left, top, width, height }) => {
       const ink = luminance(color.match(/[\d.]+/g).map(Number))
-      const { data: pixels } = draw.getImageData(Math.floor(left), Math.floor(top), Math.ceil(width), Math.ceil(height))
+      // Only whole pixels: one that is partly outside may have the border of the button in it
+      const [x, y] = [Math.ceil(left), Math.ceil(top)]
+      const { data: pixels } = draw.getImageData(x, y, Math.max(1, Math.floor(left + width) - x), Math.max(1, Math.floor(top + height) - y))
       let worst = Infinity
       for (let i = 0; i < pixels.length; i += 4) {
         const under = luminance(pixels.subarray(i, i + 3))

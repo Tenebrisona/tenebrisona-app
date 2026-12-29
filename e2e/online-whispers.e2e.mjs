@@ -143,3 +143,13 @@ test('the sheet says who listens there, and the whisper goes without a room', as
   if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, 'online-menu.png'))
   assert.deepEqual(app.problems, [])
 })
+
+test('the Keeper whispers from Foundry, and only the player of that investigator hears', async () => {
+  await waitFor(async () => (await listening()).join() === '1,2', 'both to listen')
+  await waitFor(async () => (await browsers.rui.peak()) < 0.001, 'the silence')
+  await browsers.gm.evaluate(() => game.tenebrisona.whisper('Harvey Walters', { assetId: 1 }))
+  await isHeard('ana')
+  assert.equal(await browsers.rui.peak(), 0)
+  assert.equal(await soundsAtTable(), 0)
+  assert.deepEqual(browsers.gm.problems, [])
+})

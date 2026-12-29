@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
 import type { WhisperLoss } from '../../src/shared/types/whisper.types.js'
-import type { VttBridgeStatus, VttIncomingEvent, VttStateSnapshot } from '../../src/shared/types/vtt.types.js'
+import type { VttBridgeStatus, VttIncomingEvent, VttLobby, VttStateSnapshot } from '../../src/shared/types/vtt.types.js'
 import { parseVttEvent } from '../main/ipc/vtt-event.js'
 import { createVttBridge, isAllowedOrigin } from './vtt-bridge.service.js'
 import type { VttBridge } from './vtt-bridge.service.js'
@@ -16,6 +16,8 @@ import type { VttBridge } from './vtt-bridge.service.js'
 const TOKEN = 'the-right-token-of-this-test'
 const EVENT = { type: 'sanity.loss', characterName: 'Harvey', points: 3 }
 const SNAPSHOT: VttStateSnapshot = {
+  investigation: { id: 1, title: 'A Casa Corbitt' }, isLive: true, isPaused: false, playlists: [], loops: [], effects: [],
+  submix: { master: 1, music: 1, ambience: 1, sfx: 1, musicMuted: false, ambienceMuted: false, sfxMuted: false, dialogueMode: false },
   investigators: [], groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
   chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 }, scenes: []
 }
@@ -32,7 +34,7 @@ beforeEach(async () => {
   time = 1_000_000
   bridge = createVttBridge({
     parseEvent: parseVttEvent, onEvent: (event) => events.push(event), onStatus: (status) => statuses.push(status), now: () => time,
-    moduleVersion: () => '1.2.0'
+    moduleVersion: () => '1.2.0', appVersion: () => '0.5.0'
   })
   port = (await bridge.start(0, TOKEN)).port
   bridge.publish(SNAPSHOT)
@@ -56,15 +58,19 @@ const auth = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/js
 const post = (event: unknown, headers: Record<string, string> = {}) =>
   send('/api/v1/event', { headers: { ...auth, ...headers }, body: typeof event === 'string' ? event : JSON.stringify(event) })
 
-interface Tabletop { socket: WebSocket; messages: Record<string, unknown>[]; closed: Promise<CloseEvent> }
+interface Tabletop { socket: WebSocket; messages: Record<string, unknown>[]; lobbies: Record<string, unknown>[]; closed: Promise<CloseEvent> }
 async function connectTabletop(first: unknown = { type: 'auth', token: TOKEN, client: 'Foundry VTT' }): Promise<Tabletop> {
   const socket = new WebSocket(`ws://127.0.0.1:${port}/api/v1/ws`)
   const messages: Record<string, unknown>[] = []
-  socket.onmessage = ({ data }) => messages.push(JSON.parse(data as string) as Record<string, unknown>)
+  const lobbies: Record<string, unknown>[] = []
+  socket.onmessage = ({ data }) => {
+    const message = JSON.parse(data as string) as Record<string, unknown>
+    void (message.type === 'lobby' ? lobbies : messages).push(message)
+  }
   const closed = new Promise<CloseEvent>((resolve) => { socket.onclose = resolve })
   await new Promise((resolve) => { socket.onopen = resolve })
   if (first !== null) socket.send(JSON.stringify(first))
-  return { socket, messages, closed }
+  return { socket, messages, lobbies, closed }
 }
 async function connected(): Promise<Tabletop> {
   const tabletop = await connectTabletop()
@@ -208,7 +214,7 @@ describe('events over HTTP', () => {
   it('tells the state to who asks with the token', async () => {
     for (const method of ['GET', 'POST']) {
       const { status, body } = await send('/api/v1/status', { method, headers: auth })
-      expect([status, JSON.parse(body)]).toEqual([200, { app: 'Tenebrisona', version: 1, state: SNAPSHOT }])
+      expect([status, JSON.parse(body)]).toEqual([200, { app: 'Tenebrisona', version: 1, appVersion: '0.5.0', lobby: null, state: SNAPSHOT }])
     }
     expect((await send('/api/v1/status', { method: 'GET' })).status).toBe(401)
     expect((await send('/api/v1/event', { method: 'GET', headers: auth })).status).toBe(405)
@@ -262,6 +268,19 @@ describe('WebSocket', () => {
     ])
     expect(events).toEqual([EVENT, EVENT])
     bridge.publish(null)
+    // The number of the request is apart from the one of what the event is about
+    bridge.publishLobby({ activeInvestigation: null, investigations: [{ id: 4, title: 'O Horror', type: 'campaign' }] })
+    socket.send(JSON.stringify({ type: 'investigation.open', id: 4, requestId: 90 }))
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'ack', id: 90 }))
+    expect(events.at(-1)).toEqual({ type: 'investigation.open', id: 4 })
+    // The bridge has messages of its own that begin with the same word
+    const whisper = { type: 'whisper.cue', externalId: 'Actor.a', kind: 'bout' }
+    bridge.publish(SNAPSHOT)
+    socket.send(JSON.stringify({ ...whisper, requestId: 91 }))
+    await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'ack', id: 91 }))
+    expect(events.at(-1)).toEqual(whisper)
+    bridge.publish(null)
+
     socket.send(JSON.stringify({ ...EVENT, id: 'c' }))
     await vi.waitFor(() => expect(messages.at(-1)).toEqual({ type: 'error', error: 'no_session', id: 'c' }))
   })
@@ -354,13 +373,49 @@ it('leaves room for the tabletop when somebody opens many connections without th
   idle.forEach(({ socket }) => socket.close())
 })
 
+describe('without a session', () => {
+  const LOBBY: VttLobby = { activeInvestigation: null, investigations: [{ id: 4, title: 'O Horror', type: 'campaign' }] }
+
+  it('tells which investigations there are, apart from the state, and only when they change', async () => {
+    bridge.publish(null)
+    const { lobbies, messages } = await connected()
+    expect(lobbies).toEqual([{ type: 'lobby', appVersion: '0.5.0', lobby: null }])
+    bridge.publishLobby(LOBBY)
+    bridge.publishLobby({ ...LOBBY })
+    bridge.publish(SNAPSHOT)
+    await vi.waitFor(() => expect(messages).toHaveLength(2))
+    expect(lobbies.slice(1)).toEqual([{ type: 'lobby', appVersion: '0.5.0', lobby: LOBBY }])
+    expect(messages[0]).toEqual({ type: 'state', state: null })
+  })
+
+  it('opens one that exists, and refuses anything else', async () => {
+    bridge.publish(null)
+    const open = async (id: number) => {
+      const { status, body } = await post({ type: 'investigation.open', id })
+      return [status, (JSON.parse(body) as { error?: string }).error]
+    }
+    expect(await open(4)).toEqual([409, 'no_session'])
+    bridge.publishLobby(LOBBY)
+    expect(await open(4)).toEqual([202, undefined])
+    expect(await open(5)).toEqual([400, 'unknown_investigation'])
+    expect((await post(EVENT)).status).toBe(409)
+    // Also to change the one that is open
+    bridge.publish(SNAPSHOT)
+    expect(await open(4)).toEqual([202, undefined])
+    expect(events).toEqual([{ type: 'investigation.open', id: 4 }, { type: 'investigation.open', id: 4 }])
+  })
+})
+
 describe('whispers to who plays by the tabletop', () => {
   let folder: string
   let filePath: string
   const lost: WhisperLoss[] = []
   const onWhispers = vi.fn()
   const investigator = (id: number, externalId: string | null) =>
-    ({ id, externalId, characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' as const })
+    ({
+      id, externalId, characterName: 'Harvey', sanity: 60, maxSanity: 99, mythos: 0, dayStart: 60, dayLoss: 0, isDead: false,
+      phase: 'sane' as const, insanity: null, hasScar: false, bout: null, hasWhisperListener: false
+    })
   const session = (...investigators: VttStateSnapshot['investigators']) => bridge.publish({ ...SNAPSHOT, investigators })
 
   beforeEach(async () => {

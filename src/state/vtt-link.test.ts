@@ -4,11 +4,15 @@ import { useChaseStore } from './chase.store'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
 import { useScenesStore } from './scenes.store'
+import { useAudioStore } from './audio.store'
+import { usePlaylistsStore } from './playlists.store'
+import { useVolumeStore } from './volume.store'
 import { useVttStore } from './vtt.store'
 import { strangersOf } from './vtt-rules'
 import { createMind, statusOf } from './sanity-rules'
+import { toStage } from './vtt-stage'
 import type { VttLinkOptions } from './vtt-link'
-import type { Investigator, Scene } from '../shared/types/investigation.types'
+import type { Asset, Investigator, Playlist, Scene } from '../shared/types/investigation.types'
 
 const person = (id: number, character_name: string, external_id: string | null = null): Investigator => {
   const mind = createMind(60)
@@ -21,13 +25,17 @@ const stopAll = vi.fn()
 const startChase = vi.fn<VttLinkOptions['startChase']>()
 const endChase = vi.fn<VttLinkOptions['endChase']>()
 const setPaused = vi.fn()
+const stage = {
+  stopScene: vi.fn(), strikeSting: vi.fn(), togglePlaylist: vi.fn(), nextTrack: vi.fn(), toggleLoop: vi.fn(), setLoopVolume: vi.fn(),
+  fireEffect: vi.fn(), whisper: vi.fn(), importStrangers: vi.fn()
+}
 let followsCombat = false
 let followsChase = true
-const options = { playScene, stopAll, startChase, endChase, setPaused, followsCombat: () => followsCombat, followsChase: () => followsChase }
+const options = { ...stage, playScene, stopAll, startChase, endChase, setPaused, followsCombat: () => followsCombat, followsChase: () => followsChase }
 const send = createVttLink({ ...options, random: () => 0.35 })
 
 beforeEach(() => {
-  vi.stubGlobal('window', { api: { updateInvestigator: vi.fn(async () => {}) } })
+  vi.stubGlobal('window', { api: { updateInvestigator: vi.fn(async () => {}), updateSettings: vi.fn(async () => {}) } })
   useInvestigatorsStore.setState(useInvestigatorsStore.getInitialState(), true)
   useMythosStore.setState(useMythosStore.getInitialState(), true)
   useVttStore.setState(useVttStore.getInitialState(), true)
@@ -38,6 +46,10 @@ beforeEach(() => {
   followsChase = true
   playScene.mockClear()
   startChase.mockClear()
+  Object.values(stage).forEach((mock) => mock.mockClear())
+  useAudioStore.setState(useAudioStore.getInitialState(), true)
+  usePlaylistsStore.setState(usePlaylistsStore.getInitialState(), true)
+  useVolumeStore.setState(useVolumeStore.getInitialState(), true)
 })
 afterEach(() => vi.unstubAllGlobals())
 
@@ -76,6 +88,13 @@ it('keeps who is not in the investigation for the Keeper to import, with the San
   expect(strangers()).toEqual([{ ...stranger, sanity: 56 }])
   group().linkExternal(2, 'a9')
   expect(strangers()).toEqual([])
+})
+
+it('links who the Keeper chose, whatever the names are, and one character is one investigator', () => {
+  send({ type: 'investigator.link', id: 1, externalId: 'a2', characterName: 'Another name' })
+  expect(group().investigators.map((i) => i.external_id)).toEqual(['a2', null])
+  send({ type: 'investigator.link', id: 99, externalId: 'a2', characterName: 'Nobody' })
+  expect(group().investigators.map((i) => i.external_id)).toEqual(['a2', null])
 })
 
 it('pairs again who was made again in the tabletop, but never takes the actor of somebody else', () => {
@@ -258,19 +277,122 @@ describe('a chase', () => {
   })
 })
 
+describe('the day and the insanities of the sheet', () => {
+  it('come when the table connects, and never take what only the app knows', () => {
+    send({ type: 'sanity.loss', externalId: 'a2', points: 4 })
+    send({ type: 'party.sync', members: [{ externalId: 'a2', characterName: 'Harvey', dayLoss: 0 }, { externalId: 'a1', characterName: 'Zoé Ávila', dayLoss: 11, isIndefinite: true }] })
+    expect(mindOf(2)).toMatchObject({ sanity: 56, dayStart: 60, dayLoss: 4, phase: { name: 'sane' } })
+    expect(mindOf(1)).toMatchObject({ sanity: 60, dayLoss: 11, phase: { name: 'latent', insanity: { type: 'indefinite' } } })
+    expect(group().losses).toHaveLength(1)
+  })
+
+  it('give the Sanity of the sheet only when the Keeper asks, and leave with the loss that caused them', () => {
+    send({ type: 'investigator.sync', externalId: 'a2', sanity: 41, dayLoss: 2 })
+    expect(mindOf(2)).toMatchObject({ sanity: 41, dayStart: 43, dayLoss: 2 })
+    send({ type: 'sanity.loss', externalId: 'a2', points: 7 })
+    expect(mindOf(2).phase.name).toBe('bout_due')
+    send({ type: 'sanity.indefinite_start', externalId: 'a2' })
+    group().undoLastLoss()
+    expect(mindOf(2)).toMatchObject({ sanity: 41, phase: { name: 'sane' } })
+  })
+})
+
+describe('the stage', () => {
+  const asset = (id: number, type: Asset['type'], is_native_only: 0 | 1 = 0) => ({ id, type, title: `s${id}`, volume: 1, is_native_only }) as Asset
+  const [rain, scream] = [asset(5, 'ambience'), asset(6, 'sfx')]
+  beforeEach(() => {
+    useAudioStore.setState({ assets: [rain, scream, asset(7, 'sfx', 1)] })
+    usePlaylistsStore.setState({ playlists: [{ id: 2, name: 'Tensão' } as Playlist] })
+  })
+
+  it('takes each command to the button that does it, and nothing that is not in the library', () => {
+    send({ type: 'scene.stop' })
+    send({ type: 'scene.sting', assetId: 6 })
+    send({ type: 'playlist.toggle', id: 2 })
+    send({ type: 'playlist.toggle', id: 3 })
+    send({ type: 'playlist.next' })
+    for (const id of [5, 6, 9]) send({ type: 'loop.toggle', id })
+    send({ type: 'loop.volume', id: 5, volume: 0.2 })
+    for (const id of [5, 6, 7]) send({ type: 'effect.fire', id })
+    send({ type: 'party.import_strangers' })
+    send({ type: 'investigation.open', id: 1 })
+    expect(Object.fromEntries(Object.entries(stage).map(([name, { mock }]) => [name, mock.calls]))).toEqual({
+      stopScene: [[]], strikeSting: [[6]], togglePlaylist: [[2]], nextTrack: [[]], toggleLoop: [[rain]], setLoopVolume: [[rain, 0.2]], fireEffect: [[scream]],
+      whisper: [], importStrangers: [[]]
+    })
+  })
+
+  it('moves the mixer to a value, or to the other one', () => {
+    const mixer = () => useVolumeStore.getState()
+    send({ type: 'submix.dialogue' })
+    send({ type: 'submix.dialogue', active: true })
+    expect(mixer().dialogueMode).toBe(true)
+    send({ type: 'submix.mute', channel: 'sfx' })
+    send({ type: 'submix.mute', channel: 'sfx', muted: true })
+    send({ type: 'submix.mute', channel: 'music', muted: false })
+    expect(mixer().muted).toEqual({ music: false, ambience: false, sfx: true })
+    send({ type: 'submix.volume', channel: 'master', volume: 0.5 })
+    send({ type: 'submix.volume', channel: 'ambience', volume: 0.25 })
+    expect(mixer()).toMatchObject({ master: 0.5, volumes: { ambience: 0.25 } })
+  })
+
+  it('whispers the bout of now, one that was asked for or a sound, and only to who is in the investigation', () => {
+    const harvey = () => group().investigators.find(({ id }) => id === 2)
+    send({ type: 'whisper.cue', externalId: 'a2', kind: 'bout' })
+    expect(stage.whisper).toHaveBeenLastCalledWith(harvey(), { bout: 'paranoia' })
+    send({ type: 'sanity.bout', externalId: 'a2', kind: 'faint', rounds: 1 })
+    send({ type: 'whisper.cue', externalId: 'a2', kind: 'bout' })
+    expect(stage.whisper).toHaveBeenLastCalledWith(harvey(), { bout: 'faint' })
+    send({ type: 'whisper.cue', characterName: 'harvey', kind: 'bout', bout: 'mania' })
+    send({ type: 'whisper.cue', externalId: 'a2', kind: 'asset', assetId: 6 })
+    expect(stage.whisper).toHaveBeenLastCalledWith(harvey(), { asset: scream })
+    send({ type: 'whisper.cue', externalId: 'a2', kind: 'asset', assetId: 99 })
+    send({ type: 'whisper.cue', externalId: 'nobody', kind: 'bout' })
+    expect(stage.whisper).toHaveBeenCalledTimes(4)
+  })
+})
+
 describe('publishSession', () => {
-  it('sends the state at once, once for each change, and null at the end', async () => {
+  const read = () => toStage({
+    investigation: { id: 1, title: 'A Casa' }, isLive: false, isPaused: false, assets: [], playlists: [], scenes: useScenesStore.getState().scenes,
+    loadout: { loops: [], effects: [] }, playingIds: new Set(), playback: null, runningSceneId: null, atmosphereId: null, hasStings: false, volume: useVolumeStore.getState()
+  })
+  const table = { read, subscribe: (listener: () => void) => useScenesStore.subscribe(listener) }
+
+  it('waits for the stage to settle, and not for the game', async () => {
+    vi.useFakeTimers()
     const publish = vi.fn(async () => {})
-    const stop = publishSession(publish)
+    const stop = publishSession(publish, table)
+    await vi.advanceTimersByTimeAsync(0)
+    for (let i = 0; i < 20; i++) useScenesStore.setState({ scenes: [] })
+    await vi.advanceTimersByTimeAsync(99)
+    expect(publish).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(publish).toHaveBeenCalledTimes(2)
+    useScenesStore.setState({ scenes: [] })
+    stop()
+    await vi.advanceTimersByTimeAsync(500)
+    expect(publish).toHaveBeenCalledTimes(3)
+    expect(publish).toHaveBeenLastCalledWith(null)
+    vi.useRealTimers()
+  })
+
+  it('sends the state at once, once for each change, and null at the end', async () => {
+    const calm = {
+      sanity: 60, maxSanity: 99, mythos: 0, dayStart: 60, dayLoss: 0, isDead: false, phase: 'sane', insanity: null, hasScar: false, bout: null, hasWhisperListener: false
+    }
+    const publish = vi.fn(async () => {})
+    const stop = publishSession(publish, table)
     await Promise.resolve()
     expect(publish.mock.lastCall).toEqual([{
       investigators: [
-        { id: 1, externalId: null, characterName: 'Zoé  Ávila', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' },
-        { id: 2, externalId: 'a2', characterName: 'Harvey', sanity: 60, maxSanity: 99, isDead: false, phase: 'sane' }
+        { id: 1, externalId: null, characterName: 'Zoé  Ávila', ...calm },
+        { id: 2, externalId: 'a2', characterName: 'Harvey', ...calm }
       ],
       groupSanity: 60, groupThreshold: 'normal', mythosLevel: 1, isVacuum: false, isPushing: false,
       chase: { isActive: false, role: 'flee', style: 'foot', distance: 3, round: 0 },
-      scenes: []
+      investigation: { id: 1, title: 'A Casa' }, isLive: false, isPaused: false, scenes: [], playlists: [], loops: [], effects: [],
+      submix: { master: 1, music: 1, ambience: 1, sfx: 1, musicMuted: false, ambienceMuted: false, sfxMuted: false, dialogueMode: false }
     }])
     send({ type: 'sanity.loss', externalId: 'a2', points: 5 })
     send({ type: 'mythos.level', level: 2 })
@@ -279,7 +401,7 @@ describe('publishSession', () => {
     expect(publish).toHaveBeenCalledTimes(2)
     expect(publish.mock.lastCall).toMatchObject([{ groupSanity: 58, mythosLevel: 2, chase: { isActive: true, role: 'flee', style: 'cosmic', distance: 3, round: 1 } }])
     useScenesStore.setState({ scenes: [{ id: 4, investigation_id: 1, name: 'O Porão', notes: 'secret', show_in_live: 1, position: 0, kind: 'sequential', steps: [] }] })
-    await Promise.resolve()
+    await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(3))
     expect(publish.mock.lastCall).toMatchObject([{ scenes: [{ id: 4, name: 'O Porão', kind: 'sequential' }] }])
     expect(JSON.stringify(publish.mock.lastCall)).not.toContain('secret')
     send({ type: 'mythos.level', level: 1 })

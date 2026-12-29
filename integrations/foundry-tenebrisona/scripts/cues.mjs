@@ -5,7 +5,8 @@ import { cueLabel, cuePattern, parseCue } from './logic.mjs'
 const FEEDBACK_MS = 1500
 const ICONS = {
   'scene.play': 'fa-masks-theater', 'mythos.level': 'fa-eye', 'mythos.vacuum': 'fa-volume-xmark',
-  'chase.start': 'fa-person-running', 'chase.end': 'fa-flag-checkered', 'audio.stop_all': 'fa-stop'
+  'chase.start': 'fa-person-running', 'chase.end': 'fa-flag-checkered', 'audio.stop_all': 'fa-stop',
+  'effect.fire': 'fa-bolt', 'playlist.toggle': 'fa-list-music', 'loop.toggle': 'fa-repeat', 'scene.sting': 'fa-bolt', 'submix.dialogue': 'fa-comments'
 }
 
 function buttonOf(text, [, cue, label]) {

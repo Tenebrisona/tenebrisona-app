@@ -76,6 +76,9 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - O VTT nunca cria um investigador sozinho: sem o clique em "Importar elenco do VTT", só liga atores aos que já existem.
 - Um celular no assento tem prioridade sobre o navegador do Foundry, e os dois nunca tocam juntos.
 - A pausa do Foundry só para o relógio da sessão, como o botão do Ao Vivo. O elenco nunca revive ninguém: só a condição da ficha, quando muda.
+- Num encontro entre a ficha e o app, quem corrige a Sanidade é o Guardião, por **Importar / Sincronizar elenco** ou pelo selo da ficha. Ao conectar, só as perdas do dia e as insanidades se alinham.
+- Um sussurro pedido pelo Foundry só toca se o jogador estiver ouvindo; nunca vai para a mesa.
+- Os atalhos do módulo usam as teclas dos atalhos fora do app, para cada uma fazer o mesmo, responda quem responder.
 - O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
 - Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 - O volume da transmissão não depende do volume geral. Prévias, música do menu e sons da interface vão para a chamada, como vão para a mesa.

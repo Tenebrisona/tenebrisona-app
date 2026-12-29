@@ -1,6 +1,6 @@
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { createAcoustics } from '../../src/shared/acoustics.js'
 import { createWhisperPlayer } from './whisper-player.js'
@@ -53,7 +53,7 @@ export function writeVttModule(parent: string, source = sourceFolder()): string 
     rmSync(folder, { recursive: true })
   }
   // In the repository, the tests are next to the scripts
-  cpSync(source, folder, { recursive: true, filter: (path) => !path.endsWith('.test.mjs') })
+  cpSync(source, folder, { recursive: true, filter: (path) => !basename(path).includes('.test.') })
   writeFileSync(join(folder, 'scripts', 'player.mjs'), playerScript())
   return folder
 }

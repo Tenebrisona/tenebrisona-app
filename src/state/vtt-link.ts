@@ -1,16 +1,24 @@
-import type { Scene } from '../shared/types/investigation.types'
-import type { VttIncomingEvent, VttTarget } from '../shared/types/vtt.types'
+import type { Asset, Investigator, Scene } from '../shared/types/investigation.types'
+import type { BoutKind } from '../shared/types/sanity.types'
+import type { VttIncomingEvent, VttStage, VttTarget } from '../shared/types/vtt.types'
+import { selectEffects, selectLibrary, useAudioStore } from './audio.store'
+import { boutFromRoll, rollD10 } from './bout-table'
 import type { MythosLevel } from '../shared/types/audio.types'
 import type { ChaseOutcome } from '../shared/types/chase.types'
 import type { ChaseEvent } from './chase-rules'
 import { useChaseStore } from './chase.store'
 import { useInvestigatorsStore } from './investigators.store'
 import { useMythosStore } from './mythos.store'
+import { usePlaylistsStore } from './playlists.store'
 import { useScenesStore } from './scenes.store'
+import { saveMasterVolume, saveSubmixVolume, toggleDialogueMode, toggleSubmixMute, useVolumeStore } from './volume.store'
 import { useVttStore } from './vtt.store'
-import { findTarget, followSheet, plainName, toSanityEvents, toSnapshot } from './vtt-rules'
+import { alignEvents, findTarget, followSheet, plainName, toSanityEvents, toSnapshot } from './vtt-rules'
+import { listenerOf, useWhisperStore } from './whisper.store'
 
 const COMBAT_LEVEL: MythosLevel = 2
+/** Dragging a volume, or a sound that starts and ends, changes the stage many times in a second. */
+const STAGE_MS = 100
 
 /** The level from before the combat, while the combat is what holds the Meter. The session screen may close and open meanwhile. */
 let calmLevel: MythosLevel | null = null
@@ -18,6 +26,19 @@ let calmLevel: MythosLevel | null = null
 export interface VttLinkOptions {
   /** What the button of the scene does when it is not running. */
   playScene: (scene: Scene) => void
+  /** What the button of the scene that is on does: the sequence, and the atmosphere. */
+  stopScene: () => void
+  /** What the button of the sting does. */
+  strikeSting: (assetId?: number) => void
+  togglePlaylist: (id: number) => void
+  nextTrack: () => void
+  toggleLoop: (asset: Asset) => void
+  setLoopVolume: (asset: Asset, volume: number) => void
+  fireEffect: (asset: Asset) => void
+  /** Never on the table, not even when nobody listens. */
+  whisper: (investigator: Investigator, cue: { bout: BoutKind } | { asset: Asset }) => void
+  /** Creates who is only in the tabletop. */
+  importStrangers: () => void
   /** What "Parar tudo" does. */
   stopAll: () => void
   /** Whether a combat may change the Mythos Meter. */
@@ -33,6 +54,12 @@ export interface VttLinkOptions {
   random?: () => number
 }
 
+const failed = (error: unknown) => console.error('[VTT]', error)
+/** A sound that the Keeper may use: the ones that only serve the app are not in the library. */
+const findAsset = (id: number, select: (assets: readonly Asset[]) => Asset[]) =>
+  select(selectLibrary(useAudioStore.getState().assets)).find((asset) => asset.id === id)
+const selectLoops = (assets: readonly Asset[]) => assets.filter(({ type }) => type === 'music' || type === 'ambience')
+
 function followParty(event: VttIncomingEvent & VttTarget): void {
   useVttStore.setState(({ party }) => ({
     party: party.map((member) => (member.externalId === event.externalId ? followSheet(member, event) : member))
@@ -43,7 +70,10 @@ function followParty(event: VttIncomingEvent & VttTarget): void {
  * Takes the events of the virtual tabletop to the same stores that the buttons use, so
  * that the history of Ctrl+Z, the timeline and the sound see a click of the Keeper.
  */
-export function createVttLink({ playScene, stopAll, followsCombat, startChase, endChase, followsChase, setPaused, random }: VttLinkOptions): (event: VttIncomingEvent) => void {
+export function createVttLink({
+  playScene, stopScene, strikeSting, togglePlaylist, nextTrack, toggleLoop, setLoopVolume, fireEffect, whisper, importStrangers,
+  stopAll, followsCombat, startChase, endChase, followsChase, setPaused, random
+}: VttLinkOptions): (event: VttIncomingEvent) => void {
   /** Finds who it is, and remembers the actor for when the name changes. */
   const resolve = (target: VttTarget) => {
     const found = findTarget(useInvestigatorsStore.getState().investigators, target)
@@ -63,7 +93,12 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
           const paired = resolve(member)
           // Never the other way around: the Keeper may have marked a death only in the app
           if (paired && member.isDead) useInvestigatorsStore.getState().setDead(paired.id, true)
-          if (paired) continue
+          if (paired) {
+            // A loss that only the app knows still counts for the day
+            const dayLoss = Math.max(member.dayLoss ?? 0, paired.mind.dayLoss)
+            useInvestigatorsStore.getState().dispatchSanity(paired.id, alignEvents({ ...member, dayLoss }, random, paired.mind.phase.name))
+            continue
+          }
           // The actor was made again in the tabletop, with another id: the old one is in no member
           const orphans = useInvestigatorsStore.getState().investigators.map((investigator) =>
             event.members.some(({ externalId }) => externalId === investigator.external_id) ? investigator : { ...investigator, external_id: null })
@@ -71,16 +106,25 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
           if (found) useInvestigatorsStore.getState().linkExternal(found.id, member.externalId)
         }
         return
+      case 'party.import_strangers':
+        return importStrangers()
+      case 'investigator.link':
+        // Who had this character before loses it: one character is one investigator
+        useInvestigatorsStore.getState().linkExternal(event.id, event.externalId)
+        return
       case 'investigator.upsert':
         resolve(event)
         return
+      case 'investigator.sync':
       case 'sanity.loss':
       case 'sanity.gain':
       case 'sanity.int_check':
       case 'sanity.bout':
       case 'sanity.bout_end':
       case 'sanity.mythos':
+      case 'sanity.temporary_start':
       case 'sanity.temporary_end':
+      case 'sanity.indefinite_start':
       case 'sanity.indefinite_end':
       case 'sanity.day_end': {
         followParty(event)
@@ -136,23 +180,76 @@ export function createVttLink({ playScene, stopAll, followsCombat, startChase, e
         if (scene) playScene(scene)
         return
       }
+      case 'scene.stop':
+        return stopScene()
+      case 'scene.sting':
+        return strikeSting(event.assetId)
+      case 'playlist.toggle':
+        if (usePlaylistsStore.getState().playlists.some(({ id }) => id === event.id)) togglePlaylist(event.id)
+        return
+      case 'playlist.next':
+        return nextTrack()
+      case 'loop.toggle':
+      case 'loop.volume': {
+        const asset = findAsset(event.id, selectLoops)
+        if (!asset) return
+        return event.type === 'loop.toggle' ? toggleLoop(asset) : setLoopVolume(asset, event.volume)
+      }
+      case 'effect.fire': {
+        const asset = findAsset(event.id, selectEffects)
+        if (asset) fireEffect(asset)
+        return
+      }
+      case 'submix.dialogue':
+        if (event.active !== useVolumeStore.getState().dialogueMode) toggleDialogueMode()
+        return
+      case 'submix.mute':
+        if (event.muted !== useVolumeStore.getState().muted[event.channel]) toggleSubmixMute(event.channel)
+        return
+      case 'submix.volume':
+        return void (event.channel === 'master' ? saveMasterVolume(event.volume) : saveSubmixVolume(event.channel, event.volume)).catch(failed)
+      case 'whisper.cue': {
+        const investigator = resolve(event)
+        if (!investigator) return
+        if (event.kind === 'asset') {
+          const asset = findAsset(event.assetId, (assets) => [...assets])
+          if (asset) whisper(investigator, { asset })
+          return
+        }
+        const { phase } = investigator.mind
+        return whisper(investigator, { bout: event.bout ?? (phase.name === 'bout' ? phase.bout.kind : boutFromRoll(rollD10(random))) })
+      }
       case 'audio.stop_all':
         return stopAll()
       case 'session.pause':
         return setPaused(event.paused)
+      // The app takes this one, with or without a session
+      case 'investigation.open':
+        return
     }
   }
 }
 
+export interface StageSource {
+  read: () => VttStage
+  subscribe: (listener: () => void) => () => void
+}
+
 /** Sends the state of the session at once and after each change, until the answer is called. Then the bridge refuses events. */
-export function publishSession(publish: typeof window.api.publishVttState): () => void {
+export function publishSession(publish: typeof window.api.publishVttState, stage: StageSource): () => void {
   let isQueued = false
+  let stageTimer: ReturnType<typeof setTimeout> | undefined
   let isOver = false
   const send = () => {
     isQueued = false
     if (isOver) return
-    const snapshot = toSnapshot(useInvestigatorsStore.getState(), useMythosStore.getState(), useChaseStore.getState(), useScenesStore.getState().scenes)
-    publish(snapshot).catch((error: unknown) => console.error('[VTT]', error))
+    clearTimeout(stageTimer)
+    stageTimer = undefined
+    const whispers = useWhisperStore.getState()
+    const snapshot = toSnapshot(
+      useInvestigatorsStore.getState(), useMythosStore.getState(), useChaseStore.getState(), stage.read(), (id) => listenerOf(whispers, id) !== undefined
+    )
+    publish(snapshot).catch(failed)
   }
   // One event may change several stores, and it is a single change for the tabletop
   const queue = () => {
@@ -160,11 +257,15 @@ export function publishSession(publish: typeof window.api.publishVttState): () =
     isQueued = true
     queueMicrotask(send)
   }
-  const unsubscribe = [useInvestigatorsStore.subscribe(queue), useMythosStore.subscribe(queue), useChaseStore.subscribe(queue), useScenesStore.subscribe(queue)]
+  const queueStage = () => { stageTimer ??= setTimeout(send, STAGE_MS) }
+  const unsubscribe = [
+    ...[useInvestigatorsStore, useMythosStore, useChaseStore, useWhisperStore].map((store) => store.subscribe(queue)), stage.subscribe(queueStage)
+  ]
   queue()
   return () => {
     isOver = true
+    clearTimeout(stageTimer)
     unsubscribe.forEach((stop) => stop())
-    publish(null).catch((error: unknown) => console.error('[VTT]', error))
+    publish(null).catch(failed)
   }
 }

@@ -4,6 +4,19 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.0] - 2026-12-29
+
+### Foundry VTT
+The module is now version 2.0.0. Export it again and restart Foundry.
+- The Keeper's console was made again, with three tabs: Stage, Tension & Chase, Cast & Madness. It plays Scenes, effects, playlists and loops, changes Sanity, starts bouts and whispers to a single player.
+- Foundry opens an investigation of Tenebrisona without you changing windows.
+- A new window sets up the bridge, explains why it does not connect, and links each sheet to an investigator, even with another name, without a player as owner or still without Sanity.
+- Regions of the map set off sounds when a token enters, leaves or starts its turn. The whisper goes only to the player of the token.
+- Keybindings, dragging sounds to the macro bar, and a Tenebrisona menu in the editor of the journals.
+- The CoC7 sheets show whether the player is listening, and the Sanity card confirms what was sent and sends the bout again with another sound.
+- A token not linked to its sheet no longer loses its Sanity losses on the way, and the losses of the day and the insanities of the sheet reach Tenebrisona.
+- A player who loses the connection for a moment hears whispers again without reloading the page.
+
 ## [0.5.0] - 2026-12-29
 
 ### Bouts of madness

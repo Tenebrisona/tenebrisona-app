@@ -10,7 +10,7 @@
     "asarUnpack": ["**/*.node"],
     "extraResources": [
         { "from": "resources/audio", "to": "audio", "filter": ["menu-theme.*", "native/**/*.ogg"] },
-        { "from": "integrations/foundry-tenebrisona", "to": "foundry-tenebrisona", "filter": ["module.json", "README.md", "README.pt-BR.md", "scripts/*.mjs", "!scripts/*.test.*", "lang/*.json", "styles/*.css"] }
+        { "from": "integrations/foundry-tenebrisona", "to": "foundry-tenebrisona", "filter": ["module.json", "README*.md", "scripts/*.mjs", "!scripts/*.test.*", "styles/*.css", "templates/**/*.hbs", "lang/*.json"] }
     ],
     "mac": {
         "target": "dmg",

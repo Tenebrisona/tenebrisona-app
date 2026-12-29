@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PiPlayFill, PiStopFill } from 'react-icons/pi'
 import { AssetPlayer } from '../../audio/AssetPlayer'
-import { EffectTooLongError } from '../../audio/effect-limit'
 import { usePlayingIds } from '../../audio/usePlayingIds'
-import { clipsKey, currentVolume, saveAssetVolume, useAudioStore } from '../../state/audio.store'
+import { clipsKey, useAudioStore } from '../../state/audio.store'
 import { usePlaylistsStore } from '../../state/playlists.store'
 import { useScenesStore } from '../../state/scenes.store'
 import { useShortcutsStore } from '../../state/shortcuts.store'
@@ -29,6 +28,7 @@ import SceneStrip from './SceneStrip'
 import SoundIcon from './SoundIcon'
 import { useLoadout } from './useLoadout'
 import { useSceneError } from './scene-player'
+import { changeSoundVolume, fireEffect, toggleLoop, whyUnreadable } from './sound-control'
 import { soundCover } from './button-cover'
 import CoverBackdrop from './CoverBackdrop'
 import DeckTabs from './DeckTabs'
@@ -69,7 +69,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
   const assetsStatus = useAudioStore((s) => s.assetsStatus)
   const loadAssets = useAudioStore((s) => s.loadAssets)
   const playingIds = usePlayingIds()
-  const { log } = useSessionLog()
+  useSessionLog()
   const { skipped } = usePlaylistState()
   const playlistsStatus = usePlaylistsStore((s) => s.status)
   const scenesStatus = useScenesStore((s) => s.status)
@@ -96,54 +96,24 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
     return () => AssetPlayer.cancelPreload()
   }, [clips])
 
-  /** The files tell whether it is gone; `otherwise` is for one that is still there. */
-  const reportUnreadable = useCallback(async (asset: Asset, otherwise: string) => {
-    await checkFiles()
-    const isMissing = useAudioStore.getState().assets.some(({ id, missing_flag }) => id === asset.id && missing_flag === 1)
-    setError(isMissing ? missingFileMessage(asset.title) : otherwise)
-  }, [checkFiles])
-
   const attempt = async (asset: Asset, play: () => Promise<void>) => {
     setError(null)
     try {
       await play()
     } catch (cause) {
       console.error('[Soundboard]', cause)
-      if (cause instanceof EffectTooLongError) {
-        setError(t('sounds.effectTooLong', { title: asset.title }))
-        return
-      }
-      await reportUnreadable(asset, t('sounds.playFailed', { title: asset.title }))
+      setError(await whyUnreadable(asset, cause))
     }
   }
 
-  // The timeline keeps the time of the click: a loop takes longer to load than an effect fired after it
-  const toggleLoop = (asset: Asset) => {
-    if (playingIds.has(asset.id)) {
-      AssetPlayer.cutLoop(asset.id)
-      return
-    }
-    const askedAt = new Date()
-    void attempt(asset, async () => {
-      if (await AssetPlayer.startLoop(asset)) log('track_played', { assetId: asset.id, title: asset.title }, askedAt)
-    })
-  }
-
-  const fire = (asset: Asset) => {
-    const askedAt = new Date()
-    void attempt(asset, async () => {
-      if (await AssetPlayer.fire(asset)) log('sfx_fired', { assetId: asset.id, title: asset.title }, askedAt)
-    })
-  }
+  const fire = (asset: Asset) => void attempt(asset, () => fireEffect(asset))
 
   const changeVolume = async (asset: Asset, volume: number) => {
     setError(null)
-    AssetPlayer.setVolume(asset.id, volume)
     try {
-      await saveAssetVolume(asset, volume)
+      await changeSoundVolume(asset, volume)
     } catch (cause) {
       console.error('[Soundboard]', cause)
-      AssetPlayer.setVolume(asset.id, currentVolume(asset))
       setError(t('sounds.volumeFailed', { title: asset.title }))
     }
   }
@@ -204,7 +174,7 @@ export default function Soundboard({ mode, notices = [], onOpenLibrary }: Soundb
     const playing = playingIds.has(asset.id)
     return (
       <div key={asset.id} className="loop-row">
-        <button type="button" className="loop-button" data-accent={accentOf(asset)} aria-pressed={playing} title={asset.title} onClick={() => toggleLoop(asset)}>
+        <button type="button" className="loop-button" data-accent={accentOf(asset)} aria-pressed={playing} title={asset.title} onClick={() => void attempt(asset, () => toggleLoop(asset))}>
           {playing ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
           <span className="loop-title">{asset.title}{noteOf(asset)}</span>
           {swatch(asset)}

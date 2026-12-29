@@ -4,22 +4,39 @@
       "connected": "Tenebrisona connected.",
       "disconnected": "Tenebrisona is not there. Open the app and turn on the VTT bridge; the connection comes back by itself.",
       "insecure": "Tenebrisona is out of reach: the browser only lets an http page reach it from http://localhost:30000. Open Foundry at that address, by https or in the Foundry app.",
-      "unauthorized": "Tenebrisona refused the token. Copy the current one in the settings of the app and paste it in the ones of the module."
+      "blocked": "This browser does not let the page talk to Tenebrisona. Use Chrome, Edge, Firefox or the Foundry app.",
+      "unauthorized": "Tenebrisona refused the token. Copy the current one in the settings of the app and paste it in the ones of the module.",
+      "looseToken": "The token of {name} no longer has a sheet, and Tenebrisona cannot tell whose losses these are.",
+      "short_live": "on the air",
+      "short_waiting": "no session",
+      "short_off": "not connected"
     },
     "Scene": {
       "keep": "Keep the current one",
-      "sceneName": { "name": "Tenebrisona: Scene when this map is activated", "hint": "The name of a Scene of the investigation that is open in Tenebrisona." },
-      "mythosLevel": { "name": "Mythos level when activated", "hint": "The tension of the table when this map is activated." },
-      "stopsPlaylist": { "name": "Stop the Foundry playlist when activated", "hint": "So that the music of this map does not play together with Tenebrisona." }
+      "sceneName": {
+        "name": "Tenebrisona: Scene when this map is activated",
+        "hint": "The name of a Scene of the investigation that is open in Tenebrisona."
+      },
+      "mythosLevel": {
+        "name": "Mythos level when activated",
+        "hint": "The tension of the table when this map is activated."
+      },
+      "stopsPlaylist": {
+        "name": "Stop the Foundry playlist when activated",
+        "hint": "So that the music of this map does not play together with Tenebrisona."
+      },
+      "none": "None",
+      "byHand": "Type another name…",
+      "byHandHint": "Name of the Scene"
     },
     "Cue": {
       "broken": "Tenebrisona does not know this action.",
-      "notKeeper": "A Keeper did not write this button, and it does nothing."
+      "notKeeper": "A Keeper did not write this button, and it does nothing.",
+      "unknown": "The open session does not have \"{name}\"."
     },
     "Hud": {
-      "open": "Tenebrisona panel",
-      "live": "A session is open in Tenebrisona.",
-      "noSession": "Connected. Open an investigation in Tenebrisona.",
+      "open": "Tenebrisona console",
+      "noSession": "Connected. Open an investigation.",
       "disconnected": "Not connected to Tenebrisona in this browser.",
       "failed": "Tenebrisona did not do it. Check that it is open, with an investigation.",
       "sanity": "Sanity",
@@ -37,25 +54,302 @@
       "style_cosmic": "Cosmic",
       "start": "Start",
       "distance": "Distance",
-      "closer": "Shorten the distance",
-      "farther": "Widen the distance",
       "escaped": "Escaped",
       "caught": "Caught",
       "aborted": "End",
-      "scene": "Scene",
-      "play": "Play",
-      "stop": "Stop everything"
+      "stop": "Stop everything",
+      "openShort": "Open console",
+      "dialogue": "Dialogue mode",
+      "mute_music": "Mus",
+      "mute_ambience": "Amb",
+      "mute_sfx": "Sfx",
+      "muteLabel_music": "Mute music",
+      "muteLabel_ambience": "Mute ambience",
+      "muteLabel_sfx": "Mute effects",
+      "pause": "Pause",
+      "pauseHint": "The clock of the session only runs in Live.",
+      "silence": "Nothing is playing.",
+      "stage": "Stage",
+      "tension": "Tension & Chase",
+      "cast": "Cast & Madness",
+      "scenes": "Scenes",
+      "scenes_empty": "This investigation has no Scenes.",
+      "sting": "Sting",
+      "playlists": "Playlists",
+      "playlists_empty": "No playlist.",
+      "next": "Next track",
+      "loops": "Loops",
+      "loops_empty": "No loop in the repertoire.",
+      "volume": "Volume",
+      "effects": "Effects",
+      "effects_empty": "No effect in the repertoire.",
+      "dragHint": "Drag a Scene, an effect, a playlist or a loop to the macro bar or to a journal.",
+      "push": "Push the roll",
+      "hold": "Hold",
+      "success": "Success",
+      "fail": "Failure",
+      "role": "Role of the group",
+      "role_flee": "Fleeing",
+      "role_pursue": "Hunting",
+      "round": "round {round}",
+      "obstacle": "Obstacle",
+      "obstacleFailed": "Failed",
+      "obstacleCleared": "Cleared",
+      "ending": "End",
+      "investigators": "Investigators",
+      "investigators_empty": "No investigator in this session.",
+      "intPassed": "INT Passed",
+      "intFailed": "INT Failed",
+      "boutKind": "Kind of bout",
+      "boutRandom": "Roll for it",
+      "boutStart": "Start bout",
+      "boutEnd": "End bout",
+      "rounds": "{rounds} rounds",
+      "dayLoss": "lost {loss} today",
+      "openCast": "Link sheets to investigators"
     },
     "Settings": {
-      "enabled": { "name": "Connect to Tenebrisona", "hint": "Only in this browser, which must be on the same computer as Tenebrisona." },
-      "port": { "name": "Port", "hint": "The same as in the settings of Tenebrisona." },
-      "token": { "name": "Token", "hint": "Copy it in the settings of Tenebrisona. It is kept only in this browser." },
-      "autoSanity": { "name": "Send Sanity losses and gains", "hint": "What changes on the sheet of a player character, the Cthulhu Mythos, the conditions and the Sanity check card, with its INT roll and its bout." },
-      "autoCombat": { "name": "Send the start and the end of combat", "hint": "The Mythos Meter only changes if Tenebrisona allows it." },
-      "autoPush": { "name": "Send pushed rolls", "hint": "From the CoC7 system: of one person, combined and opposed." },
-      "autoChase": { "name": "Follow the chase tracker of CoC7", "hint": "The start, the distance, the obstacles and the end of the chase of the system. Tenebrisona must allow it too." },
-      "autoPause": { "name": "Pause Tenebrisona while Foundry is paused", "hint": "Only the clock of the session stops. The sound goes on." },
-      "whisperVolume": { "name": "Volume of the whispers", "hint": "What only you hear: use headphones." }
+      "enabled": {
+        "name": "Connect to Tenebrisona",
+        "hint": "Only in this browser, which must be on the same computer as Tenebrisona."
+      },
+      "port": {
+        "name": "Port",
+        "hint": "The same as in the settings of Tenebrisona."
+      },
+      "token": {
+        "name": "Token",
+        "hint": "Copy it in the settings of Tenebrisona. It is kept only in this browser."
+      },
+      "autoSanity": {
+        "name": "Send Sanity losses and gains",
+        "hint": "What changes on the sheet of a player character, the Cthulhu Mythos, the conditions and the Sanity check card, with its INT roll and its bout."
+      },
+      "autoCombat": {
+        "name": "Send the start and the end of combat",
+        "hint": "The Mythos Meter only changes if Tenebrisona allows it."
+      },
+      "autoPush": {
+        "name": "Send pushed rolls",
+        "hint": "From the CoC7 system: of one person, combined and opposed."
+      },
+      "autoChase": {
+        "name": "Follow the chase tracker of CoC7",
+        "hint": "The start, the distance, the obstacles and the end of the chase of the system. Tenebrisona must allow it too."
+      },
+      "autoPause": {
+        "name": "Pause Tenebrisona while Foundry is paused",
+        "hint": "Only the clock of the session stops. The sound goes on."
+      },
+      "whisperVolume": {
+        "name": "Volume of the whispers",
+        "hint": "What only you hear: use headphones."
+      }
+    },
+    "Diagnosis": {
+      "disabled": "Off",
+      "disabled_why": "Tick \"Connect to Tenebrisona\" above.",
+      "noToken": "The token is missing",
+      "noToken_why": "In Tenebrisona, open Settings, Connected Table, and use \"Copy token\".",
+      "notSpeaker": "Another Keeper is in charge",
+      "notSpeaker_why": "Only the active Gamemaster of Foundry talks to Tenebrisona. When they leave, this browser takes over.",
+      "connecting": "Connecting…",
+      "connecting_why": "",
+      "connected": "Connected",
+      "connected_why": "",
+      "disconnected": "No answer",
+      "disconnected_why": "Tenebrisona must be open on this computer, with the VTT bridge on and the same port. If the browser asks whether Foundry may reach the local network or this device, allow it. The connection comes back by itself.",
+      "denied": "The browser blocked the access",
+      "denied_why": "The permission to reach the local network or this device is denied for the address of Foundry. Click the icon to the left of the address, open the site permissions, allow it and reload the page.",
+      "insecure": "The browser blocked the access",
+      "insecure_why": "This page came by http from another address, and the browser does not let it reach this computer. Open Foundry at http://localhost:30000, by https or in the Foundry app.",
+      "blocked": "This browser does not work",
+      "blocked_why": "It refuses to connect an https page with a program of this computer. Use Chrome, Edge, Firefox or the Foundry app.",
+      "unauthorized": "Token refused",
+      "unauthorized_why": "Copy the current token in Tenebrisona, paste it here and test again."
+    },
+    "Config": {
+      "divergent": "The Sanity of {names} was not sent: a token without a link has another value. To use the one of the sheet, open it and press the Tenebrisona seal.",
+      "title": "Tenebrisona Bridge & Cast Setup",
+      "open": "Set up bridge and cast",
+      "hint": "The connection with the app, its diagnosis, what is sent by itself and who is who.",
+      "connection": "Connection",
+      "diagnosis": "Diagnosis",
+      "cast": "Cast",
+      "rolls": "Send by itself: sheets and rolls",
+      "table": "Send by itself: the table",
+      "showToken": "Show the token",
+      "test": "Test / Reconnect now",
+      "versions": "Tenebrisona {app} · module {module}",
+      "oldApp": "older than 0.6.0 (update the app)",
+      "investigation": "Open investigation: {title}",
+      "none": "none",
+      "nobody": "The world has no sheets of the Investigator type.",
+      "link_linked": "linked to the investigation",
+      "link_stranger": "not in the investigation",
+      "link_unknown": "no open session",
+      "noPlayer": "No player of this sheet is online.",
+      "listenerReady": "🎧 Listener ready",
+      "listenerWaiting": "🔇 Waiting for the first click of the player",
+      "looseToken": "The token on this map is not linked to the sheet. Its losses are sent, but the sheet does not change. To link it, open the token configuration and tick \"Link Actor Data\".",
+      "import": "Import / Sync the cast with Tenebrisona",
+      "imported": "Cast synced: {count} sheet(s).",
+      "castHint": "Say who each sheet is in Tenebrisona and press the button at the end of the list. The names do not need to match.",
+      "needsSession": "The session is not open. In Tenebrisona, open the investigation and go to Live, or open it from Diagnosis, above.",
+      "needsBridge": "The bridge is not connected. See Diagnosis, above.",
+      "nobodyChosen": "No sheet was chosen. In the list of the cast, say who each one is.",
+      "whoIs": "Who {name} is in Tenebrisona",
+      "choose_out": "Does not take part",
+      "choose_wait": "Choose who it is",
+      "choose_new": "Create a new investigator",
+      "choose_link": "Is {name}",
+      "noSanity": "Sheet without Sanity: the one of Tenebrisona counts until you fill in this one.",
+      "sheetSanity": "Sanity on the sheet: {sanity}",
+      "noOwner": "No player owns this sheet. Its Sanity arrives, but whispers do not. To give it to someone, use \"Configure Ownership\" in the list of actors.",
+      "emptySheet": "{names}: sheet without Sanity. Who is already linked keeps the one of Tenebrisona; who is not only comes in once linked to an investigator or with the Sanity filled in.",
+      "link_out": "does not take part"
+    },
+    "Lobby": {
+      "investigation": "Investigation",
+      "open": "Open investigation",
+      "empty": "No investigation in Tenebrisona. Create the first one in the app.",
+      "oneshot": "one-shot",
+      "campaign": "campaign"
+    },
+    "Bout": {
+      "amnesia": "Amnesia",
+      "psychosomatic_disability": "Psychosomatic disability",
+      "violence": "Violence",
+      "paranoia": "Paranoia",
+      "significant_person": "Significant person",
+      "faint": "Faint",
+      "flee": "Flee in panic",
+      "hysteria": "Hysteria",
+      "phobia": "Phobia",
+      "mania": "Mania"
+    },
+    "Phase": {
+      "sane": "sane",
+      "int_check": "waiting for the INT roll",
+      "bout_due": "a bout is due",
+      "bout": "in a bout",
+      "latent": "insane, out of the bout",
+      "permanent": "permanently insane",
+      "dead": "dead",
+      "temporary": "temporary insanity",
+      "indefinite": "indefinite insanity"
+    },
+    "Whisper": {
+      "sound": "Sound of the whisper",
+      "send": "Whisper",
+      "now": "The bout of now",
+      "bouts": "Bout hallucinations",
+      "sounds": "Sounds of the investigation",
+      "ready": "Listener ready",
+      "waiting": "No listener",
+      "noListener": "The player must be online and have clicked the page once."
+    },
+    "Sheet": {
+      "ready": "✓ Tenebrisona · 🎧 Listener on",
+      "linked": "✓ Tenebrisona",
+      "stranger": "Tenebrisona · not in the investigation",
+      "noSession": "Tenebrisona · no session",
+      "off": "Tenebrisona · not connected",
+      "strangerHint": "This sheet is not linked to an investigator of the open session yet. Say who it is in the list of the cast.",
+      "sync": "Send the Sanity of the sheet",
+      "out": "Tenebrisona · does not take part",
+      "outHint": "This sheet has no player as owner, or was left out. To use it, say who it is in the list of the cast."
+    },
+    "Card": {
+      "lossSent": "✓ Loss sent to Tenebrisona",
+      "lossUnknown": "Loss not confirmed by Tenebrisona",
+      "boutSent": "✓ Bout sent",
+      "boutUnknown": "Bout not confirmed",
+      "resend": "Resend / Change the sound of the bout"
+    },
+    "Menu": {
+      "scenes": "Scenes",
+      "effects": "Effects",
+      "playlists": "Playlists",
+      "loops": "Loops",
+      "mythos": "Mythos level",
+      "vacuum": "Vacuum",
+      "dialogue": "Dialogue mode",
+      "chase": "Chase",
+      "others": "More",
+      "vacuumOn": "Turn the Vacuum on",
+      "vacuumOff": "Turn the Vacuum off",
+      "dialogueOn": "Turn Dialogue mode on",
+      "dialogueOff": "Turn Dialogue mode off",
+      "chaseStart": "Start",
+      "chaseEnd": "End"
+    },
+    "Keys": {
+      "panel": "Open or close the console",
+      "dialogue": "Turn Dialogue mode on or off",
+      "mythos1": "Mythos I",
+      "mythos2": "Mythos II",
+      "mythos3": "Mythos III",
+      "vacuum": "Turn the Vacuum on or off",
+      "push": "Push the roll: hold or give up",
+      "sting": "Strike the sting of the scene",
+      "stop": "Stop everything"
+    },
+    "TriggerAction": {
+      "scene": "Play a Scene",
+      "effect": "Fire an effect",
+      "whisper": "Whisper only to the player of the token",
+      "vacuum": "Vacuum",
+      "dialogue": "Dialogue mode"
+    },
+    "TriggerLevel": {
+      "1": "I",
+      "2": "II",
+      "3": "III"
+    },
+    "Trigger": {
+      "sheet": "Tenebrisona trigger",
+      "FIELDS": {
+        "playersOnly": {
+          "label": "Only tokens of players",
+          "hint": "The other tokens set off nothing."
+        },
+        "action": {
+          "label": "Action",
+          "hint": "What Tenebrisona does."
+        },
+        "scene": {
+          "label": "Scene",
+          "hint": "The name or the number of a Scene of the open investigation."
+        },
+        "mythosLevel": {
+          "label": "Mythos level",
+          "hint": "Optional: it changes before the Scene."
+        },
+        "effect": {
+          "label": "Effect",
+          "hint": "The name or the number of an effect of the repertoire."
+        },
+        "whisper": {
+          "label": "Sound",
+          "hint": "The name of an effect or loop. Empty, it whispers a bout."
+        },
+        "bout": {
+          "label": "Bout",
+          "hint": "Which hallucination to whisper without a sound. Empty, the one of now."
+        },
+        "active": {
+          "label": "Turn on",
+          "hint": "Unticked, it turns off."
+        }
+      }
+    }
+  },
+  "TYPES": {
+    "RegionBehavior": {
+      "tenebrisona-vtt": {
+        "trigger": "Tenebrisona: Sound Trigger"
+      }
     }
   }
 }

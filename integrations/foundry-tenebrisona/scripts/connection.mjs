@@ -6,8 +6,8 @@ const MAX_WAIT_MS = 30_000
 const BLOCKED_WAIT_MS = 61_000
 const ANSWER_MS = 5000
 
-/** `onStatus` receives 'connected', 'disconnected' or 'unauthorized'; the last one does not try again. `onWhisper` receives a sound for one player, or its stop. */
-export function createConnection({ port, token, client, moduleVersion, onState, onStatus, onWhisper, WebSocket = globalThis.WebSocket }) {
+/** `onStatus` receives 'connected', 'disconnected', 'unauthorized' or 'blocked'; the last two do not try again. `onLobby` receives the version of the app and what may be opened. `onWhisper` receives a sound for one player, or its stop. */
+export function createConnection({ port, token, client, moduleVersion, onState, onStatus, onWhisper, onLobby, WebSocket = globalThis.WebSocket }) {
   let socket = null
   let isConnected = false
   let isOver = false
@@ -34,7 +34,8 @@ export function createConnection({ port, token, client, moduleVersion, onState, 
         onStatus('connected')
       }
       onState(message.state)
-    } else if (message.type === 'whisper' || message.type === 'whisper.stop') onWhisper?.(message)
+    } else if (message.type === 'lobby') onLobby?.(message)
+    else if (message.type === 'whisper' || message.type === 'whisper.stop') onWhisper?.(message)
     else if (message.type === 'ack') settle(message.id)
     else if (message.type === 'error') {
       if (message.id !== undefined) settle(message.id, message.message ?? message.error)
@@ -54,7 +55,7 @@ export function createConnection({ port, token, client, moduleVersion, onState, 
     } catch {
       // Safari refuses it from an https page
       isOver = true
-      onStatus('disconnected')
+      onStatus('blocked')
       return
     }
     socket.onopen = () => socket.send(JSON.stringify({ type: 'auth', token, client, moduleVersion }))
@@ -80,7 +81,8 @@ export function createConnection({ port, token, client, moduleVersion, onState, 
       const id = ++lastId
       return new Promise((resolve, reject) => {
         waiting.set(id, { resolve, reject, timer: setTimeout(() => settle(id, 'timeout'), ANSWER_MS) })
-        socket.send(JSON.stringify({ ...event, id }))
+        // An app before version 0.5 answers by `id`, which in newer events is of what they are about
+        socket.send(JSON.stringify({ id, ...event, requestId: id }))
       })
     },
     /** The bytes of a sound. Its ticket works once. */
