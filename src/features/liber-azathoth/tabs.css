@@ -9,10 +9,6 @@
   gap: var(--space-1);
 }
 
-.liber-warning {
-  color: var(--color-lamp);
-}
-
 .liber-status {
   min-width: 0;
 }

@@ -209,6 +209,10 @@
   background: var(--surface-selected);
 }
 
+.tab-warning {
+  color: var(--color-lamp);
+}
+
 /* Recados: o que houve e o que fazer */
 .message {
   margin: 0;
