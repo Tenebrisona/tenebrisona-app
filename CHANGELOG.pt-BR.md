@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.4] - 2026-12-30
+
+### Linha do tempo
+- A Anotação rápida do Dossiê, no Ao Vivo, agora também aparece na Linha do tempo, na hora em que foi escrita, entre os sons e as perdas de Sanidade. Ela vai junto no arquivo exportado: tire os segredos antes de compartilhar.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

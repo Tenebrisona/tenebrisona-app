@@ -69,7 +69,7 @@ Se você tem as camadas separadas de uma música (stems), escolha **Camadas musi
 - **Tensão** testa os níveis e prepara o terreno e a música de uma perseguição.
 - **Voz** testa as vozes e marca as que vão para o Ao Vivo. Veja [Vozes e saídas](voices-and-outputs.pt-BR.md).
 - **Dossiê** reúne o que a investigação tem e guarda as suas notas. Comece uma linha com `#` para criar uma seção: ela vira um botão que leva direto até lá. No Ao Vivo, `J` abre as mesmas notas.
-- **Linha do tempo** guarda o que aconteceu: perdas, surtos, tensão e sons. Exporte em Markdown ou JSON e deixe que ela escreva metade do seu resumo.
+- **Linha do tempo** guarda o que aconteceu: perdas, surtos, tensão, sons e as suas anotações rápidas. Exporte em Markdown ou JSON e deixe que ela escreva metade do seu resumo.
 
 ![Linha do tempo com os eventos de uma sessão](../assets/screens/pt-BR/timeline.webp)
 

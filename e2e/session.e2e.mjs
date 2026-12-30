@@ -220,9 +220,18 @@ test('Preparo tabs', async () => {
 
 test('the timeline shows, filters and reports a read that fails', async () => {
   const lines = () => app.evaluate(() => [...document.querySelectorAll('.timeline-events tbody tr')].map((row) => row.cells[2].innerText))
+  // A quick note of the Dossier is part of what happened
+  await app.click('Ao Vivo', '.session-modes')
+  await app.press('j', 'KeyJ', 74)
+  await waitFor(() => app.evaluate(() => document.querySelector('.dossier-jot input') !== null), 'the Dossier over the stage')
+  await app.fill('.dossier-jot input', 'Joana abriu o diário')
+  await app.evaluate(() => document.querySelector('.dossier-jot').requestSubmit())
+  await app.waitForText('] Joana abriu o diário')
+  await app.press('Escape', 'Escape', 27)
   await app.click('Preparo', '.session-modes')
   await app.click('Linha do tempo', '.session-tabs')
   await app.waitForText('Exportar tudo')
+  await waitFor(async () => (await lines()).includes('Anotado: “Joana abriu o diário”'), 'the quick note in the timeline')
   const all = await lines()
   assert.ok(all.includes('Harvey Walters perdeu 10 de Sanidade (80 → 70)'), all.join(' | '))
   await shot('timeline')

@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.4] - 2026-12-30
+
+### Timeline
+- The Quick note of the Dossier, in Live, now also shows up in the Timeline, at the time it was written, among the sounds and the Sanity losses. It goes into the exported file too: remove any secret before you share it.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

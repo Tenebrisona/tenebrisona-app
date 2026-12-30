@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionEventType, SessionLog } from './types/investigation.types'
 import { SESSION_EVENT_TYPES } from './types/investigation.types'
-import { formatClock, formatTime, isSessionOpen, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
+import { formatClock, formatTime, isSessionOpen, playedStretches, readTimeline, splitSittings, timelineToJson, timelineToMarkdown } from './timeline'
 
 let id = 0
 const row = (event_type: SessionEventType, payload: object | string | null = null, timestamp = '2026-12-22 20:00:00.250'): SessionLog => ({
@@ -27,6 +27,8 @@ describe('readTimeline', () => {
     expect(textOf('scene_canceled')).toBe('Cena cancelada: sem nome')
     expect(textOf('session_pause')).toBe('Sessão pausada')
     expect(textOf('session_resume')).toBe('Sessão retomada')
+    expect(textOf('note_jotted', { text: 'Irene atirou no espelho' })).toBe('Anotado: “Irene atirou no espelho”')
+    expect(textOf('note_jotted', { text: '' })).toBe('Anotação rápida')
     const undone = { id: 3, timestamp: '2026-12-22T20:00:00.250Z', from: 80, to: 70 }
     expect(textOf('sanity_undone', { investigatorId: 1, name: 'Harvey', from: 70, to: 80, undone }))
       .toBe('Mudança de Sanidade de Harvey desfeita (70 → 80)')
@@ -56,6 +58,21 @@ it('writes the time of the place, with seconds only where they matter', () => {
 it('puts a pause with the sessions, and an undone change with Sanity', () => {
   const events = readTimeline([row('session_pause'), row('session_resume'), row('sanity_undone')])
   expect(events.map(({ group }) => group)).toEqual(['session', 'session', 'sanity'])
+})
+
+it('puts a quick note with the sessions, without counting it as play', () => {
+  const events = readTimeline([
+    row('session_start', null, '2026-12-22 20:00:00.000'),
+    row('session_pause', null, '2026-12-22 20:10:00.000'),
+    row('note_jotted', { text: 'A *cripta*' }, '2026-12-22 20:15:00.000'),
+    row('session_end', null, '2026-12-22 20:20:00.000')
+  ])
+  expect(events[2].group).toBe('session')
+  const minutes = playedStretches(events).map(({ from, to }) => (to.getTime() - from.getTime()) / 60_000)
+  expect(minutes).toEqual([10])
+  expect(isSessionOpen(events)).toBe(false)
+  expect(isSessionOpen(events.slice(2, 3))).toBe(false)
+  expect(timelineToMarkdown('A', events, 'America/Sao_Paulo')).toContain('- **17:15:00** Anotado: “A \\*cripta\\*”')
 })
 
 describe('an undone loss', () => {
