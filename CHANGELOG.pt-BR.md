@@ -4,6 +4,15 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.1] - 2026-12-30
+
+### Foundry VTT
+O módulo passou para a versão 2.0.1. Exporte-o de novo e reinicie o Foundry.
+- Parar uma Cena pelo console do Guardião não derruba mais a outra que toca junto: a Cena Contínua continua quando a Sequencial para, e o contrário também.
+- No menu do Tenebrisona na ficha, Esc fecha só o menu, e não a ficha inteira. Um clique fora dele também o fecha.
+- Os sons sugeridos numa Região acompanham a investigação aberta.
+- O que está ligado no console tem uma borda dobrada, e os números não mudam de largura.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

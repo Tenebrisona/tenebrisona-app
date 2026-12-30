@@ -75,11 +75,16 @@ export function arrangeFields(root, state) {
   arrange()
   for (const [field, lists] of Object.entries(LISTS)) {
     const input = inputOf(field)
-    if (!input || input.hasAttribute('list')) continue
-    const names = lists.flatMap((list) => state?.[list] ?? []).map((item) => item.name ?? item.title)
+    if (!input) continue
     const id = `${input.id || `tenebrisona-${field}`}-names`
-    input.setAttribute('list', id)
-    input.after(make('datalist', { id }, ...names.map((value) => make('option', { value }))))
+    let names = [...root.querySelectorAll('datalist')].find((list) => list.id === id)
+    if (!names) {
+      names = make('datalist', { id })
+      input.setAttribute('list', id)
+      input.after(names)
+    }
+    // Another investigation may be open since the last time
+    names.replaceChildren(...lists.flatMap((list) => state?.[list] ?? []).map((item) => make('option', { value: item.name ?? item.title })))
   }
 }
 

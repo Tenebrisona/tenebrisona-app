@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.6.0, com o módulo 2.0.0 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 0.6.1, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -58,7 +58,7 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 
 ### Discord, celulares e Foundry
 
-- O módulo do Foundry precisa ser exportado e instalado de novo (2.0.0). O módulo novo precisa do app 0.6.0: com um mais antigo, só os comandos de antes funcionam. O app avisa quando o conectado é mais antigo.
+- O módulo do Foundry precisa ser exportado e instalado de novo (2.0.1). O módulo novo precisa do app 0.6.0: com um mais antigo, só os comandos de antes funcionam. O app avisa quando o conectado é mais antigo.
 - Discord: só um Discord falso foi testado, e ele não fala a criptografia de ponta a ponta (DAVE). A biblioteca carrega e o pacote do Windows leva o binário certo, mas falta um canal de voz real.
 - O Chrome nega a ponte a uma página do Foundry aberta por `http://192.168…`. A ponte já responde com `Access-Control-Allow-Private-Network`, mas o Chrome atual só pede permissão em páginas seguras, e nenhum cabeçalho muda isso. O módulo avisa; use `http://localhost:30000` ou HTTPS.
 - Os formatos de carta do CoC7 foram lidos no código do sistema, e num Foundry real só o sync do elenco foi testado. Antes do Foundry 13, o som privado depende de o servidor respeitar `recipients`, que não está na documentação: sem isso, o pacote chega aos outros navegadores, que o descartam sem tocar.
