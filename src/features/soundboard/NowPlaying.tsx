@@ -14,7 +14,7 @@ import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import AtmosphereMix from './AtmosphereMix'
 import { usePlaylistState } from './playlist-playback'
 import { describeStep } from './scene-form'
-import { cancelNewestScene, goScene, stopAtmosphere, strikeSting, useAtmosphere, useScenePlayer } from './scene-player'
+import { cancelNewestScene, goScene, strikeSting, useAtmosphere, useScenePlayer } from './scene-player'
 import type { Scene } from '../../shared/types/investigation.types'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -54,6 +54,9 @@ export default function NowPlaying({ loopsOn, scenes }: { loopsOn: number; scene
   const hasStings = scene !== null && activeStings(scene.stings, typeOf, level).length > 0
   /** The scene has stings, and none of them at this level. */
   const isQuietLevel = scene !== null && !hasStings && activeStings(scene.stings, typeOf).length > 0
+  /** The one that Escape ends: the sequence runs over the atmosphere. */
+  const newest = running?.scene ?? scene
+  const stopLabel = newest ? t('scenes.stopNamed', { name: newest.name }) : t('live.stopScene')
   const playlist = playlists.find(({ id }) => id === playback?.playlistId)
 
   const items: { id: string; icon: ReactNode; text: string; /** In a narrow box. */ short?: string }[] = [
@@ -85,7 +88,8 @@ export default function NowPlaying({ loopsOn, scenes }: { loopsOn: number; scene
       <button type="button" className="now-button now-strike" aria-label={t('live.strike')} title={t(isQuietLevel ? 'scenes.noStingAtLevel' : isVacuum && hasStings ? 'live.strikeVacuum' : 'live.strike')} disabled={!hasStings || isVacuum} onClick={() => void strikeSting()}>
         <PiLightningFill aria-hidden="true" />
       </button>
-      <button type="button" className="now-button" aria-label={t('live.stopScene')} title={scene ? t('scenes.stopNamed', { name: scene.name }) : t('live.stopScene')} disabled={!scene} onClick={stopAtmosphere}>
+      {/* Each click ends one scene: a double click would also end the one under it */}
+      <button type="button" className="now-button" aria-label={stopLabel} title={stopLabel} aria-keyshortcuts="Escape" disabled={!newest} onClick={(e) => { if (e.detail <= 1) cancelNewestScene() }}>
         <PiStopFill aria-hidden="true" />
       </button>
       <button type="button" className="now-button now-next" aria-label={t('sounds.nextTrack')} title={t('sounds.nextTrack')} aria-keyshortcuts={nextKey} disabled={!playback} onClick={() => PlaylistPlayer.next()}>

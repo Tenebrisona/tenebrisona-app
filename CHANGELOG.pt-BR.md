@@ -4,6 +4,12 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.3] - 2026-12-30
+
+### Ao Vivo
+- O botão de encerrar a cena, no topo do Palco sonoro, agora também encerra uma Cena Sequencial, inclusive a que começou no Foundry. Com as duas tocando, ele faz o mesmo que Esc: encerra primeiro a Sequencial e deixa a Contínua. O nome dele diz qual cena vai acabar.
+- Em inglês, dois textos chamavam o Vácuo de "Void"; agora dizem "Vacuum".
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT
