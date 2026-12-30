@@ -32,6 +32,9 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/worktrees/
 
+# Mensagens entre os agentes, só na máquina do mantenedor
+/AGENT_BRIDGE.md
+
 # Dados locais
 *.db
 *.db-*
