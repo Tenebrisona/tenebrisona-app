@@ -237,6 +237,17 @@ test('leaving the editor without saving gives back the image from before', async
   const image = await source()
   await app.click('Editar Hino')
   await waitForEditor('Buscar imagem')
+  // The search follows the title that is being written, until the Keeper writes another one
+  const title = 'dialog[open] .editor-identity input'
+  const looksFor = (text) => waitFor(() => run((text) => document.querySelector('.cover-query input').value === text, text), `"${text}" in the search`)
+  await app.click('Buscar imagem')
+  await looksFor('Hino')
+  await app.fill(title, 'Chuva no telhado')
+  await looksFor('Chuva no telhado')
+  await app.fill('.cover-query input', 'rain')
+  await app.fill(title, 'Vento')
+  await waitFor(() => run((title) => document.querySelector(title).value === 'Vento', title), 'the last title')
+  await looksFor('rain')
   await app.click('Remover imagem')
   await waitForEditor('Sem imagem.')
   await waitFor(async () => (await coverOf('Hino')) === 0, 'the row without its image')
