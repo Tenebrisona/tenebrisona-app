@@ -66,6 +66,7 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 
 ### Testes
 
+- Acessibilidade: a suíte `accessibility` passa o axe-core pela tela inicial, por Configurações, pelo Liber, pelo Preparo e pelo Ao Vivo, em 800x600 e 1280x720, e falha com qualquer problema de WCAG 2.2 AA que ele encontre. A exceção é o nome acessível que não contém o texto visível (WCAG 2.5.3): os casos de hoje só aparecem na saída, à espera de uma escolha de palavras. O axe não vê tudo: falta o teste com um leitor de tela.
 - E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. No mesmo dia passaram de novo com o som em movimento 3D, 40 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.pt-BR.md](devops.pt-BR.md).
 
 ## Teste manual no Windows
