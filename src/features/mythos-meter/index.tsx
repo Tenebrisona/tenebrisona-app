@@ -28,7 +28,7 @@ export default function MythosMeter({ mode }: { mode: SessionMode }) {
             type="button"
             className={`mythos-level is-${item.level}`}
             aria-pressed={level === item.level}
-            aria-label={t('mythos.levelLabel', { level: item.level, name: mythosName(item.level) })}
+            aria-label={t('mythos.levelLabel', { numeral: item.numeral, name: mythosName(item.level), sound: t(`mythos.sound${item.level}`) })}
             aria-keyshortcuts={keyLabel(item.hotkey, shortcuts)}
             onClick={() => dispatch({ type: 'level_set', level: item.level })}
           >

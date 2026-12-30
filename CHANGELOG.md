@@ -4,6 +4,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.2] - 2026-12-30
+
+### Accessibility
+- Who controls the computer by voice can call by the text on the screen the seal of the version, the levels of the Mythos, the button of the Dossier, "Analyze BPM and key" and the ½ and ×2 buttons of the tempo.
+- With the Vacuum on, a screen reader also hears "Vacuum on" in the button of the Dossier.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

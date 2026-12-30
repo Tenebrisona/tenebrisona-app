@@ -185,7 +185,7 @@ test('writes a playlist and a scene', async () => {
 test('plays the scene, the playlist, the loop and an effect', async () => {
   await app.click('Ao Vivo', '.session-modes')
   await app.click('A porta', '.scene-strip')
-  await isPressed('Nível 2', '.mythos-levels')
+  await isPressed('Nível II:', '.mythos-levels')
   await app.click('Noite', '.playlist-strip')
   await app.waitForText('1 de 1: Violoncelo')
   await app.click('Chuva', '.soundboard-loops')
@@ -219,13 +219,13 @@ test('takes Harvey through a loss, the INT roll and a bout', async () => {
 
 test('raises the tension, cuts everything and comes back', async () => {
   await pressLetter('e')
-  await isPressed('Nível 3', '.mythos-levels')
+  await isPressed('Nível III:', '.mythos-levels')
   await pressLetter('v')
   await isPressed('Vácuo ativo', '.mythos-meter')
   await shot('vacuum')
   await pressLetter('v')
   await isPressed('Vácuo', '.mythos-meter', false)
-  await isPressed('Nível 3', '.mythos-levels')
+  await isPressed('Nível III:', '.mythos-levels')
 })
 
 test('forces a roll with R held, and answers with S', async () => {

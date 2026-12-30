@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.6.0, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.6.2, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -66,7 +66,7 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Tests
 
-- Accessibility: the suite `accessibility` runs axe-core over the home screen, Settings, the Liber, Prep and Live, at 800x600 and 1280x720, and fails with any WCAG 2.2 AA problem that it finds. The exception is the accessible name without the visible text (WCAG 2.5.3): the ones of today only show in the output, waiting for a choice of words. Axe does not see everything: the test with a screen reader is still missing.
+- Accessibility: the suite `accessibility` runs axe-core over the home screen, Settings, the Liber, Prep and Live, at 800x600 and 1280x720, and fails with any WCAG 2.2 AA problem that it finds. Two exceptions have more in the name than fits on the screen: the round of the chase and the investigator in Sanity. Axe does not see everything: the test with a screen reader is still missing.
 - E2E on Linux: on December 26, 2026, in a container without a graphics card and with 4 CPUs, all 41 suites passed, 38 of them three at a time. On the same day they passed again with the 3D movement, 40 of them three at a time. The `e2e-linux` job stays out of the CI until several green runs in the project's container, which was not tested after receiving `ffmpeg`. `menu-music` and `sound-shaping` used to fail now and then with a busy processor; they did not fail in this round, nor did `menu-music` with four processes keeping the CPUs busy, so the cause was not found. Everything still has to run on Windows. Docker, CI and release: [devops.md](devops.md).
 
 ## Manual test on Windows

@@ -67,7 +67,7 @@ export const library = {
   'analysis.too-long': 'Mais de 10 minutos: preencha BPM e tom em Editar',
   'analysis.failed': 'A análise falhou',
   noPulseNoKey: 'Sem pulso nem tom claro',
-  analyzeOf: 'Analisar {title}',
+  analyzeOf: 'Analisar BPM e tom de {title}',
   analyze: 'Analisar BPM e tom',
   unsure: 'incerto',
   noPulse: 'sem pulso',

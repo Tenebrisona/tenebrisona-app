@@ -1,7 +1,7 @@
 export const mythos = {
   meter: 'Mythos Meter',
   levels: 'Nível de tensão',
-  levelLabel: 'Nível {level}: {name}',
+  levelLabel: 'Nível {numeral}: {name}, {sound}',
   sound1: 'só o ambiente',
   sound2: 'zumbido grave',
   sound3: 'batimentos e golpes',

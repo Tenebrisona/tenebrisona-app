@@ -71,7 +71,7 @@ export default function SubmixControls({ onSaved }: SubmixControlsProps) {
         <PiChatsCircleFill aria-hidden="true" />
         <span className="mix-text">
           <span className="mix-label">{t('submix.dialogue')}</span>
-          {key && <kbd>{key}</kbd>}
+          {key && <kbd aria-hidden="true">{key}</kbd>}
         </span>
       </button>
       <button

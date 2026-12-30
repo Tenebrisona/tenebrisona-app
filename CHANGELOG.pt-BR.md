@@ -4,6 +4,12 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.2] - 2026-12-30
+
+### Acessibilidade
+- Quem controla o computador por voz pode chamar pelo texto que vê o selo da versão, os níveis do Mythos, o botão do Dossiê, "Analisar BPM e tom" e os botões ½ e ×2 do andamento.
+- Com o Vácuo ligado, o leitor de tela também ouve "Vácuo ativo" no botão do Dossiê.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

@@ -117,7 +117,7 @@ test('the Keeper corrects, clears and asks for the analysis again', async () => 
   await waitFor(async () => (await saved('Marcha')).key === null, 'the key to be cleared')
   assert.equal((await saved('Marcha')).bpm, null)
 
-  await app.click('Analisar Marcha')
+  await app.click('Analisar BPM e tom de Marcha')
   await waitFor(async () => (await saved('Marcha')).key === 'Am', 'the new analysis', 30_000)
 })
 
@@ -130,7 +130,7 @@ test('one click halves or doubles the tempo, and the correction stays', async ()
     return { disabled: node.disabled, width, height, isInSight: node.contains(hit) }
   }, name)
   const focused = () => app.evaluate(() => document.activeElement.getAttribute('inputmode'))
-  const [half, double] = ['Metade do andamento', 'Dobro do andamento']
+  const [half, double] = ['Metade do andamento (½)', 'Dobro do andamento (×2)']
   const original = (await saved('Marcha')).bpm
 
   await app.click('Editar Marcha')
