@@ -2,6 +2,7 @@
  * The page of the investigator, in the phone. Like the client, it goes as source: it uses nothing from
  * outside itself but the browser, and knows no rule. What the app allows comes with the sheet.
  */
+import type { createOmens as CreateOmens } from './whisper-omens.js'
 import type { PhoneAct, PhoneSheet } from '../../src/shared/types/whisper.types.js'
 import type { tome as Tome } from '../../src/shared/i18n/pt-BR/tome.js'
 
@@ -20,7 +21,7 @@ export interface TomePage {
   drop: () => void
 }
 
-export function createTomePage(texts: TomeTexts, say: (message: object) => boolean): TomePage {
+export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens): TomePage {
   const ERASED_KEY = 'tenebrisona.erased'
   const TICKS = 99
   const SVG = 'http://www.w3.org/2000/svg'
@@ -51,6 +52,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   const buzz = (pattern: number[]) => {
     if ('vibrate' in navigator) navigator.vibrate(pattern)
   }
+  const omens = createOmens(buzz)
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className = '') => {
     const element = document.createElement(tag)
     element.textContent = text
@@ -108,28 +110,30 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   }
 
   /** What the page says of the mind: a line, and what comes with it. */
-  const describe = ({ isDead, vital, phase, bout, insanity, threshold, canEdit }: Sheet): [string, string?] => {
+  const describe = ({ isDead, vital, phase, bout, insanity, threshold, canEdit }: Sheet): [string, ...(string | undefined)[]] => {
     if (isDead) return [texts.dead]
     if (vital?.isDying) return [texts.dying, vital.heldRounds > 0 ? count(texts.held_one, texts.held_other, vital.heldRounds) : texts.dyingHint]
     switch (phase) {
       case 'permanent': return [texts.permanent]
       case 'int_check': return [texts.intCheck, canEdit ? texts.intHint : undefined]
       case 'bout_due': return [texts.boutDue]
-      case 'bout': return bout ? [bout.label, count(texts.boutRounds_one, texts.boutRounds_other, bout.rounds)] : [texts.boutDue]
+      case 'bout': return bout ? [bout.label, bout.line, count(texts.boutRounds_one, texts.boutRounds_other, bout.rounds)] : [texts.boutDue]
       case 'latent': return [texts[threshold], vital ? texts.stable : insanity ? texts[insanity] : undefined]
       case 'sane': return [texts[threshold], vital ? texts.stable : undefined]
     }
   }
   const drawMind = () => {
-    const [line, more] = sheet ? describe(sheet) : [texts.blank]
+    const [line, ...more] = sheet ? describe(sheet) : [texts.blank]
+    const lines = more.filter((text) => text !== undefined)
     const isOver = !sheet || sheet.isDead || sheet.phase === 'permanent'
     const isBout = sheet?.phase === 'bout' || sheet?.phase === 'bout_due'
-    if (mind.textContent !== line + (more ?? '')) {
+    if (mind.textContent !== line + lines.join('')) {
       mind.replaceChildren(line)
-      if (more) mind.append(make('small', more))
+      mind.append(...lines.map((text) => make('small', text)))
     }
     const isDying = sheet?.vital?.isDying === true && !isOver
     page.dataset.tone = isDying ? 'dying' : isOver ? 'over' : isBout ? 'bout' : 'plain'
+    omens.show(page.dataset.tone === 'bout' && sheet?.bout ? sheet.bout.omen : null)
     root.dataset.mood = !sheet ? 'normal' : isDying || isBout || sheet.isDead || sheet.phase === 'permanent' || sheet.threshold === 'abyss' ? 'night' : sheet.threshold
     beat(isDying && sheet?.vital ? sheet.vital.bpm : null)
     const player = byId('player')
@@ -287,7 +291,6 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
       if (before && next?.isDead && !before.isDead) buzz([1200])
       // What was being chosen was about the number from before
       if (before && next && before.sanity !== next.sanity) choice = null
-      if (before && next?.phase === 'bout' && before.phase !== 'bout') buzz([200, 80, 300])
       draw()
     },
     showLetter: (id, text) => {

@@ -52,8 +52,11 @@ export interface PhoneSheet {
   threshold: SanityThreshold
   phase: MindPhase['name']
   insanity: Insanity['type'] | null
-  /** In the language of the app. Null without a bout. */
-  bout: { label: string; rounds: number } | null
+  /**
+   * In the language of the app. Null without a bout. The omen is the number of the bout in its table: the page has one
+   * way to go mad for each, and no name of them before one comes.
+   */
+  bout: { label: string; line: string; rounds: number; omen: number } | null
   isDead: boolean
   /** At the edge of death, with the beats of the heart in a minute. Null for who is well. */
   vital: { isDying: boolean; heldRounds: number; bpm: number } | null

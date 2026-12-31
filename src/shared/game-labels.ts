@@ -4,6 +4,9 @@ import type { Bout, BoutKind, MindPhase } from './types/sanity.types.js'
 
 export const boutLabel = (kind: BoutKind): string => t(`game.bout_${kind}`)
 
+/** What the page of the player says of it, in the phone. */
+export const boutOmen = (kind: BoutKind): string => t(`game.boutOmen_${kind}`)
+
 /** For where the whole name of the table does not fit. */
 export const boutShortLabel = (kind: BoutKind): string => t(`game.boutShort_${kind}`)
 

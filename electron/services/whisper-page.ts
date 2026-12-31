@@ -7,6 +7,7 @@ import type { WhisperClientConfig } from './whisper-client.js'
 import { CLOSE_REVOKED } from './whisper-protocol.js'
 import { createWhisperPlayer } from './whisper-player.js'
 import { WHISPER_PAGE_STYLE } from './whisper-page-style.js'
+import { createOmens } from './whisper-omens.js'
 import { createSynth } from './whisper-synth.js'
 import { createTomePage } from './whisper-tome.js'
 
@@ -44,7 +45,7 @@ export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPag
 </head>
 <body>
 <main class="tome" aria-label="${escapeHtml(texts.title)}">
-<div class="leaf"><div id="page" class="page" tabindex="-1">
+<div class="leaf"><canvas id="under" class="omen" aria-hidden="true"></canvas><div id="page" class="page" tabindex="-1">
 <h1 id="name">${escapeHtml(name)}</h1>
 <p id="player" class="player" hidden></p>
 <div id="dial" class="dial" hidden>
@@ -67,7 +68,7 @@ export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPag
 <small id="note" role="status">${escapeHtml(tome.writeHint)}</small>
 </form>
 <p class="hint">${escapeHtml(hint)}</p>
-</div></div>
+</div><canvas id="over" class="omen is-over" aria-hidden="true"></canvas></div>
 <div class="cover">
 <div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div id="emblem" class="emblem" aria-hidden="true"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="80"/><circle class="corona" cx="100" cy="100" r="62"/><circle class="eclipse" cx="100" cy="100" r="46"/></svg></div>
@@ -84,7 +85,7 @@ export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPag
 </div>
 <noscript>${escapeHtml(needsScript)}</noscript>
 </footer>
-<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createWhisperPlayer},${createSynth},${createAcoustics},${createTomePage})</script>
+<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createWhisperPlayer},${createSynth},${createAcoustics},${createTomePage},${createOmens})</script>
 </body>
 </html>`
 }

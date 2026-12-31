@@ -49,3 +49,10 @@ it('takes only the acts that a player can do', () => {
     expect(act(bad)).toBeNull()
   }
 })
+
+it('has one way to go mad for each entry of the table', () => {
+  const script = /<script[^>]*>([^]*)<\/script>/.exec(page)![1]
+  const omens = /OMENS = \[([^\]]*)\]/.exec(script)![1].split(',').map((name) => name.trim()).filter(Boolean)
+  expect(omens).toHaveLength(BOUT_KINDS.length)
+  expect(new Set(omens).size).toBe(BOUT_KINDS.length)
+})

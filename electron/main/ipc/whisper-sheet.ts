@@ -21,7 +21,7 @@ export const parsePhoneSheets = (value: unknown): PhoneSheet[] =>
       threshold: asOneOf(sheet.threshold, 'threshold', ['normal', 'stressed', 'broken', 'abyss']),
       phase: asOneOf(sheet.phase, 'phase', ['sane', 'int_check', 'bout_due', 'bout', 'latent', 'permanent']),
       insanity: sheet.insanity === null ? null : asOneOf(sheet.insanity, 'insanity', ['temporary', 'indefinite']),
-      bout: bout && { label: asText(bout.label, 'label'), rounds: asInteger(bout.rounds, 'rounds', 1, 10) },
+      bout: bout && { label: asText(bout.label, 'label'), line: asText(bout.line, 'line'), rounds: asInteger(bout.rounds, 'rounds', 1, 10), omen: asInteger(bout.omen, 'omen', 1, 10) },
       vital: vital && {
         isDying: asBoolean(vital.isDying, 'isDying'), heldRounds: asInteger(vital.heldRounds, 'heldRounds', 0, MAX_HELD_ROUNDS), bpm: asInteger(vital.bpm, 'bpm', 20, 240)
       },

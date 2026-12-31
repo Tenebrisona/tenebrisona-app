@@ -34,7 +34,7 @@ describe('the sheet of a phone', () => {
   it('has the rules already applied', () => {
     expect(toPhoneSheet(harvey(), powers)).toMatchObject({ sanity: 60, maxSanity: 88, phase: 'sane', canLose: true, canGain: true, canEdit: true })
     const bout = { ...createMind(30), phase: { name: 'bout', insanity: { type: 'temporary', hours: 3 }, bout: { kind: 'flee', rounds: 4 } } } as const
-    expect(toPhoneSheet(harvey({ mind: bout }), powers)).toMatchObject({ canLose: false, insanity: 'temporary', bout: { label: 'Fuga em pânico', rounds: 4 } })
+    expect(toPhoneSheet(harvey({ mind: bout }), powers)).toMatchObject({ canLose: false, insanity: 'temporary', bout: { label: 'Fuga em pânico', rounds: 4, omen: 7 } })
   })
   it('lets the dead write, and change nothing', () => {
     expect(toPhoneSheet(harvey({ status: 'dead' }), powers)).toMatchObject({ isDead: true, canEdit: false, canLose: false, canGain: false, canWrite: true })
