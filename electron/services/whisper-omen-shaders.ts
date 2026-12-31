@@ -185,45 +185,40 @@ o.rgb*=1.-.45*words(p);
 return o*smoothstep(0.,.8,T);}`
 
 /**
- * A door is open, and somebody stands in it, against the light. The lamp fails, and it is somebody else, and closer. In M: who it is.
- * `A`: where the feet are. The heads are always at the height of the eyes, so whoever comes closer only grows down. P: the head (x, y).
+ * Two doors are open to a passage with a window, and somebody stands before it, against the light. The light fails, and it is somebody else, and closer.
+ * In I: the room, 1.16 pages wide. Everything here is in metres: the eye is 5 from the doors and 1.6 high, so the heads stay at one height.
+ * `A`: where the floor meets the doors. P[0]: where the feet are in M, and how much of it is a metre. P[1]: how far they are.
  */
 const SHADE = `
-float who(vec2 p){return p.x<0.||p.y<0.||p.x>R.x||p.y>R.y?0.:texture2D(M,p/R).a;}
-float soft(vec2 p,float r){float v=0.,all=0.;for(int i=0;i<16;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/16.),w=1.2-l;v+=w*who(p+r*1.9*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
+float who(vec2 m){vec2 u=P[0].xy+m*P[0].zw*vec2(1,-1);return u.x<0.||u.y<0.||u.x>1.||u.y>1.?0.:texture2D(M,u).a;}
+float soft(vec2 m,float r){float v=0.,all=0.;for(int i=0;i<16;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/16.),w=1.2-l;v+=w*who(m+r*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
+float U;vec2 C;
 vec4 omen(vec2 p){
-float LAP=6.5,at=mod(T,LAP),dim=max(at-LAP+1.3,0.)*1.54,lamp=1.-.96*smoothstep(.22,.5,fract(dim))*(1.-smoothstep(.86,1.,fract(dim))*step(dim,1.));
-lamp*=smoothstep(0.,1.3,at);lamp*=.95+.05*sin(T*7.)*sin(T*4.3);
-float half1=R.x*.335,top=N.w+4.,foot=H.y+H.z*1.2,eyes=P[0].y;
-vec2 q=p-vec2(H.x,0);float deep1=(p.y-eyes)/(foot-eyes);
-vec2 w=vec2(fbm3(p/130.+vec2(T*.05,-T*.07)),fbm3(p/130.+vec2(4.,-T*.05)));float smoke=fbm(p/110.+w*1.6+vec2(0,-T*.05));
-float in1=smoothstep(1.6,-1.6,max(abs(q.x)-half1,max(top-p.y,p.y-foot)));
-vec2 g=vec2(q.x/half1,(p.y-mix(top,foot,.42))/(foot-top)*1.7);float glow=exp(-dot(g,g)*.75);
-vec3 warm=mix(cLamp,cBone,.35);
-vec3 back=mix(cBrass*.3,warm*1.25,clamp(glow*1.15,0.,1.))*(.35+.75*glow)*(.62+.6*smoke);
-back*=.8+.2*smoothstep(-3.,3.,p.y-foot+ (foot-top)*.17);
-float man=soft(p,1.3),halo=soft(p,4.);
-float wall=fbm(vec2(p.x/9.,p.y/90.)),paper=.5+.5*sin(q.x*.42)*sin(p.y*.11);
-vec3 c=cNight*.42+cBrass*.028*(wall+.4*paper);
-float away=length(max(vec2(abs(q.x)-half1,max(top-p.y,p.y-foot)),0.));
-c+=warm*lamp*(.2*exp(-away/26.)+.07*exp(-away/110.))*(.5+.6*smoke);
-float side=abs(q.x)-half1,frame=step(0.,side)*smoothstep(13.,11.,side)*step(top-13.,p.y)*step(p.y,foot)+step(0.,top-p.y)*step(top-p.y,12.)*step(side,12.);
-c=mix(c,mix(cDeep*1.3,cBrass*.42,lamp*smoothstep(12.,0.,max(side,top-p.y)))*(.6+.6*wall),clamp(frame,0.,1.));
-if(p.y>foot){float k=deep1,run=q.x/(half1*k),far=(k-1.);
-float beam=smoothstep(1.12+.1*far,.82-.12*far,abs(run))*exp(-far*.62);
-float board=fract(run*3.2),seam=smoothstep(.0,.05,board)*smoothstep(1.,.95,board),wood=.55+.7*noise(vec2(run*42.,p.y/36.));
-float fy=A-(p.y-A)*.55;vec2 cast1=vec2(P[0].x+(p.x-P[0].x)/(1.+max(p.y-A,0.)/(A-eyes)*.9),fy);
-float shade=p.y>A?soft(cast1,2.+(p.y-A)*.05)*smoothstep(R.y*.75,0.,p.y-A):0.;
-c=cNight*.34+cBrass*.03*wood;c+=warm*lamp*.85*beam*wood*(.45+.55*seam)*(1.-.92*shade);}
-c=mix(c,back*lamp,in1);
-c=mix(c,vec3(.006,.005,.005)+cNight*.12,man*mix(.0,1.,smoothstep(0.,.25,man)));
-c+=warm*lamp*glow*.15*smoothstep(.95,.45,halo)*smoothstep(.35,.95,man);
-c+=warm*lamp*.1*glow*halo*(1.-man)*in1;
-float ray=noise(vec2(atan(q.x,p.y-top-40.)*9.,T*.12));c+=warm*lamp*.05*ray*exp(-away/90.)*(1.-man*.7);
-for(int L=0;L<2;L++){float n=float(L),G=34.+n*22.;vec2 m=p+vec2(sin(T*.3+n)*9.,-T*(5.+4.*n)),id=floor(m/G),h=h2(id+n*50.);
-c+=warm*lamp*.55*smoothstep(1.3+n*.4,.2,length(m-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.))*exp(-away/60.);}
-c*=1.-.62*inBox(p,W,30.);c*=1.-.6*inBox(p,N+vec4(0,0,0,24),24.);
-c*=1.-.36*smoothstep(H.z*1.05,H.z*.25,length(p-H.xy))*(1.-man);
+U=min(R.x,372.)/2.77;C=vec2(R.x*.5+3.*sin(T*.31),A-1.6*U+2.*sin(T*.43));
+float LAP=6.5,at=mod(T,LAP),dim=max(at-LAP+1.3,0.)*1.54,lamp=1.-.97*smoothstep(.22,.5,fract(dim))*(1.-smoothstep(.86,1.,fract(dim))*step(dim,1.));
+lamp*=smoothstep(0.,1.1,at);lamp*=.96+.04*sin(T*7.)*sin(T*4.3);
+vec2 q=(p-C)/U;
+vec2 u=vec2(q.x/3.213+.5,(q.y-1.6)/8.033+.4138);
+vec3 c=texture2D(I,clamp(u,.002,.998)).rgb;c*=smoothstep(.6,.46,abs(u.x-.5));
+float D=P[1].x,sway=.012*sin(T*.7)+.006*sin(T*1.9);
+if(q.y>0.){float far=1.6*5./q.y;
+if(far<D){float k=(D-far)/(7.2-far);vec2 m=vec2(q.x*far/5.*(1.-k)-sway*0.,1.95*k);
+c*=1.-.9*soft(m,.012+.06*k)*smoothstep(-.4,.6,D-far+.4);}}
+vec2 w=vec2(fbm3(p/130.+vec2(T*.05,-T*.07)),fbm3(p/130.+vec2(4.,-T*.05)));float smoke=fbm(p/120.+w*1.5+vec2(0,-T*.05));
+vec2 g=vec2(q.x/.62,(q.y+.28)/.8);float glow=exp(-dot(g,g)*.8);
+vec3 warm=mix(cLamp,cBone,.4);
+float haze=glow*(.1+.42*smoke);c+=warm*haze*.42;
+vec2 m=vec2(q.x*D/5.,1.6-q.y*D/5.);m.x-=sway*m.y;
+float man=smoothstep(.12,.8,soft(m,.014)),halo=soft(m,.075);
+vec3 cloth=vec3(.008,.007,.007)+warm*haze*.13*smoothstep(1.5,5.,D);
+float lick=smoothstep(.98,.5,halo)*glow;
+c=mix(c,cloth+warm*lick*.16,man);
+float ray=noise(vec2(atan(q.x,q.y+1.1)*8.,T*.12));c+=warm*.075*ray*smoothstep(2.6,.2,length(q-vec2(0,-.2)))*(1.-man*.6);
+for(int L=0;L<2;L++){float n=float(L),G=34.+n*22.;vec2 f=p+vec2(sin(T*.3+n)*9.,-T*(5.+4.*n)),id=floor(f/G),h=h2(id+n*50.);
+c+=warm*.5*smoothstep(1.2+n*.4,.2,length(f-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.))*exp(-dot(q,q)*.45);}
+vec3 night=c*vec3(.05,.075,.085);c=mix(night,c,lamp);
+c*=1.-.6*inBox(p,W,30.);c*=1.-.55*inBox(p,N+vec4(0,0,0,24),24.);
+float ring=length(p-H.xy);c*=1.-(.36*smoothstep(H.z*1.05,H.z*.2,ring)+.5*smoothstep(H.z*.2,0.,abs(ring-H.z*.9)))*(1.-man);
 return vec4(c,1.)*smoothstep(0.,.6,T);}`
 
 /**
@@ -249,52 +244,44 @@ float grain=step(.93,h1(g+floor(at)*7.))*sin(3.14159*fract(at));
 c+=cBone*grain*snow*.1*smoothstep(.1,.7,dark);
 return vec4(c+room,clamp(max(dark,snow*grain*.1*dark),0.,1.));}`
 
-/** A hotel corridor with no end. The lamps fail one by one, some doors are open, and the finger only turns the head. */
+/**
+ * A hotel passage, and the door at its end: almost there, and then it is far again. The finger only turns the head.
+ * In I, two by two: a wall with a door, one with an open door, the floor and the ceiling, each one with half of a lamp at each end.
+ * One unit is half the width of the passage, 1.1 m.
+ */
 const HALL = `
+const float LAP=2.6,FLOOR=1.41,TOP=1.136,TALL=2.546;
+vec3 tile(vec2 at,vec2 u){return texture2D(I,(at+clamp(u,.003,.997))*.5).rgb;}
+float lit(float k){float dies=h1(vec2(mod(k,89.),2.));return step(.2,dies)*(dies>.74?.25+.75*step(.4,fract(sin(floor(T*11.)+k)*43.7)):1.);}
 vec4 omen(vec2 p){
-float gone=5.5*T-6.*(1.-exp(-T/1.6)),pace=T*20.,step1=pace-6.*(1.-exp(-T/1.6));gone+=.07*sin(step1);
-vec2 v=F.xy+vec2(sin(step1*.5)*13.,abs(sin(step1*.5))*-19.+6.);
-vec2 r=rot(sin(step1*.5)*.04+sin(T*.9)*.05)*(p-v)/(R.x*(.5+.018*abs(sin(step1*.5))));
+float beat=T*2.9;
+float gone=T*4.6+.07*sin(beat*TAU*.5),k0=mod(T,7.),end=mix(8.5,2.7,pow(k0/6.2,.8))*step(k0,6.2)+step(6.2,k0)*mix(2.7,8.5,smoothstep(6.2,6.95,k0)),pull=smoothstep(6.2,6.5,k0)*smoothstep(7.,6.6,k0);
+float step1=beat*3.14159;
+vec2 v=F.xy+vec2(sin(step1)*11.,-abs(sin(step1))*17.+7.)+(vec2(noise(vec2(T*3.,1.)),noise(vec2(T*3.,9.)))-.5)*16.;
+vec2 r=rot(sin(step1)*.03+.07*sin(T*.9))*(p-v)/(R.x*(.5-.16*pull+.02*abs(sin(step1))));
 r*=1.+.05*sin(T*.8+length(r)*2.);
-vec2 raw=r;float zw=1./max(abs(r.x),.0001),zf=(r.y<0.?1.32:1.)/max(abs(r.y),.0001),z=min(zw,zf);
-float Z=z+gone,LAP=2.3,k=floor(Z/LAP),u=Z-k*LAP-LAP*.5;
-vec2 h=h2(vec2(mod(k,97.),r.x>0.?4.:9.));vec3 c;float shine=0.;
-if(zw<zf){float Y=r.y*z;
-float near=smoothstep(5.,1.6,z),stripe=mix(smoothstep(.35,.5,abs(fract(Z*4.)-.5)),.35,near);
-vec2 m=vec2(fract(Z*4.)-.5,fract(Y*4.+.5*floor(Z*4.))-.5);
-float motif=smoothstep(.05,.0,abs(length(m*vec2(1.,.8))-.2-.07*cos(atan(m.y,m.x)*4.)));
-c=mix(cBrass*.34,cBlood*.6,.55)*(.7+.4*stripe)+cBrass*.3*motif*(1.-.75*near);
-c*=1.+near*1.5*(noise(vec2(Z*.55,Y*34.))-.5);
-c*=.62+.6*fbm3(vec2(Z*1.7,Y*1.1));
-if(Y>.38){c=mix(cBrass*.3,cDeep,.35)*(.7+.5*noise(vec2(Z*3.,Y*26.)));c*=1.-.6*smoothstep(.03,.0,abs(fract(Z*2.2)-.5)-.44);}
-c=mix(c,cBrass*.62,smoothstep(.03,.015,abs(Y-.38)));
-float door=max(abs(u)-.4,-.52-Y);
-if(door<.09){c=cBrass*.5*(.7+.5*noise(vec2(u*40.,Y*4.)))*(1.-.5*smoothstep(.02,.0,door));
-if(door<0.){
-if(h.x<.34){c=cNight*.2;float gl=smoothstep(.02,.008,length(vec2(abs(u)-.05,Y+.12+.1*h.y)));c+=cLamp*gl*step(.3,fract(T*.31+h.y));c+=cLamp*.16*smoothstep(-.4,.4,u)*smoothstep(.6,1.,h.y);}
-else{vec2 pn=abs(vec2(u,abs(Y-.2)-.33))-vec2(.24,.22);float e=max(pn.x,pn.y);
-c=mix(cBrass*.42,cBlood*.5,.35)*(.62+.6*noise(vec2(u*34.,Y*3.+k)));c*=1.-.62*smoothstep(.035,.0,abs(e));c+=cBrass*.2*smoothstep(.03,.0,abs(e+.03));
-c+=cLamp*.9*smoothstep(.028,.012,length(vec2(u-.31,Y-.27)));
-shine=smoothstep(.95,1.,Y)*step(.62,h.y)*1.6;}}}
-}else if(r.y>0.){float X=r.x*z;
-c=mix(cBrass*.26,cDeep,.3)*(.6+.6*noise(vec2(X*16.,Z*1.4)));c*=1.-.6*smoothstep(.06,.0,abs(fract(X*5.)-.5)-.45);
-float near=smoothstep(4.,1.4,z);c*=1.+near*1.5*(noise(vec2(X*40.,Z*.5))-.5);
-float rug=smoothstep(.56,.53,abs(X));vec2 m=abs(fract(vec2(X*2.7+.5,Z*1.6))-.5);
-vec3 rc=mix(cBlood*1.05,cBrass*.5,clamp(smoothstep(.05,.02,abs(m.x+m.y-.34))+smoothstep(.03,.015,abs(abs(X)-.48)),0.,1.));
-rc=mix(rc,cBlood*.95,near*.6*step(abs(X),.44));c=mix(c,rc*(.7+.45*noise(vec2(X*30.,Z*mix(30.,.9,near)))),rug);
-}else{float X=r.x*z;c=mix(cBrass*.3,cDeep,.35)*(.6+.5*fbm3(vec2(X*3.,Z*2.)));
-shine=smoothstep(.25,.12,length(vec2(X,u)))*1.7;c*=1.-.5*smoothstep(.02,.0,abs(abs(X)-.7));}
-float dies=h1(vec2(mod(k,89.),2.)),ahead=k*LAP+LAP*.5-gone;
-float on=step(.24,dies)*(dies>.68?step(.35,fract(sin(floor(T*3.)+k)*43.7)):1.)*smoothstep(-.2,1.1,ahead);
-float pool=on*exp(-u*u*2.2)*2.5+.36;
-if(r.y>0.)pool=mix(pool,.62,.8*smoothstep(4.5,1.6,z));
-c=c*pool*(cLamp*1.5+.15)+shine*cLamp*(on*step(r.y,0.)+step(0.,r.y));
-c*=exp(-z*.2)*1.5;c=mix(c,cNight*.4,smoothstep(4.5,13.,z));
-float out1=length(raw),turn=atan(raw.y,raw.x)*17.,lane=floor(turn),luck=h1(vec2(mod(lane,107.),6.));
-float run=fract(.16/max(out1,.05)*1.6+T*(2.1+luck)+luck*7.),dash=step(.45,luck)*smoothstep(.5,.0,abs(fract(turn)-.5))*smoothstep(.55,.95,run)*smoothstep(1.,.97,run);
-c+=mix(cLamp,cBone,.4)*dash*.34*smoothstep(.45,1.3,out1);
-c*=1.-(.42+.2*sin(T*7.))*smoothstep(.75,2.1,out1);
-c=min(c,1.);c*=mix(1.,.36,words(p));
+float zw=1./max(abs(r.x),.0001),zf=(r.y<0.?TOP:FLOOR)/max(abs(r.y),.0001),z=min(zw,zf);
+float isEnd=step(end,z);z=mix(z,end,isEnd);
+float Z=gone+z,grain=h1(p+fract(T)*61.);
+vec3 c=vec3(0);
+if(isEnd>.5){vec2 e=r*end;c=tile(vec2(0),vec2(.5+e.x*.3846,(e.y+TOP)/TALL))*.75;}
+else{for(int j=0;j<6;j++){float s=Z+(float(j)+grain-3.)*.018*(1.+z*.35),k=floor(s/LAP),u=s/LAP-k;
+if(zw<zf){float side=r.x>0.?1.:0.;float open=step(.6,h1(vec2(mod(k,97.),4.+side*5.)));c+=tile(vec2(open,0),vec2(side>.5?u:1.-u,(r.y*z+TOP)/TALL));}
+else c+=tile(vec2(r.y>0.?0.:1.,1),vec2(r.x*z*.5+.5,1.-u));}c/=6.;}
+float k=floor(Z/LAP),u=Z/LAP-k,on=mix(lit(k),lit(k+1.),smoothstep(.25,.75,u));
+c*=1.05+.75*(1.-max(c.r,max(c.g,c.b)));c*=mix(vec3(.11,.115,.13),vec3(1.12),on);
+if(r.y>0.&&zf<zw){float X=abs(r.x*z);c+=cLamp*on*.12*smoothstep(.56,.62,X)*smoothstep(1.,.8,X)*pow(abs(2.*u-1.),3.)*(.6+.4*noise(vec2(X*60.,3.)));}
+/* light around the door that is never reached */
+vec2 e=r*end;float slit=max(abs(e.x)-.41,-.5-e.y),seam=exp(-abs(slit)*mix(30.,12.,smoothstep(4.,9.,end)))*step(e.y,FLOOR);
+vec3 warm=mix(cLamp,cBone,.45);
+float glim=.8+.2*sin(T*9.)*sin(T*5.3);
+c+=isEnd*warm*glim*(seam*1.1+.9*smoothstep(.05,.0,abs(e.y-FLOOR+.02))*step(abs(e.x),.41));
+if(isEnd<.5&&zf<zw&&r.y>0.){float ahead=end-z;c+=warm*glim*.75*exp(-ahead*1.5)*smoothstep(.62,.2,abs(r.x*z));}
+c+=warm*glim*.1*exp(-dot(e*vec2(1.,.8),e*vec2(1.,.8))*.7);
+c*=mix(1.,exp(-max(z-1.,0.)*.12),1.-isEnd);
+c=mix(c,cBlood*.05,smoothstep(5.,16.,z)*(1.-isEnd));
+float out1=length((p-H.xy)/R.x);c*=1.-(.3+.14*sin(T*7.))*smoothstep(.6,1.4,out1);
+c=min(c,1.);c*=mix(1.,.48,words(p));c*=1.-.3*smoothstep(H.z*.8,H.z*.2,length(p-H.xy));
 return vec4(c,1.)*smoothstep(0.,.7,T);}`
 
 /** Somebody laughed all over the page, and drew it: a grin in lipstick and chalk that says the same again and again. In M: the red and the chalk. */

@@ -9,16 +9,18 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and in WebP the photo of an eye and four splashes. */
+/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and in WebP the photo of an eye, four splashes, a room and the four sides of a passage. */
 export interface Outlines {
   people: readonly string[]
   body: string
   nerves: string
   eye: string
   splashes: string
+  room: string
+  passage: string
 }
 
-export function createOmens(shaders: readonly string[], { people, body, nerves, eye: photo, splashes }: Outlines, buzz: (pattern: number[]) => void): Omens {
+export function createOmens(shaders: readonly string[], { people, body, nerves, eye: photo, splashes, room, passage }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -39,7 +41,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const STILL_AT = [12, 11, 8.6, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
-  const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 0.75, 5: 1.5, 8: 1.3, 10: 1 }
+  const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 0.75, 8: 1.3, 10: 1 }
   /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and how hard the chalk presses. */
   const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(190 0 0)'], [1.2, 0.245, 5, 38, 'rgb(200 0 0)'], [0.96, 0.47, 11, -41, 'rgb(150 0 0)'], [1.32, 0.12, 13, 97, 'rgb(190 0 0)']] as const
   const LAYER_S = 5
@@ -47,6 +49,13 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const VEIL = 9
   /** How many times the face that laughs is drawn, to change one for the other. */
   const TAKES = 5
+  /** The pictures that come with the page, for the ones that have one. */
+  const HUNG: Record<number, string> = { 4: photo, 5: room, 7: passage }
+  /** Each person is drawn alone, in a sheet of this size, and the graphics chip puts them in the room. */
+  const PORTRAIT = { width: 480, height: 640 }
+  /** How far from the eye they stand, in metres: at the doors, and then closer each time. */
+  const DISTANCES = [4.9, 3.8, 2.7, 1.9]
+  const PERSON_M = 1.72
   /** How far from the middle each person has the head. */
   const HEADS = [1, -36, 4, -53, 21, 5]
   /** The one whose head is far below the top. */
@@ -85,7 +94,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const eye = { x: 0, y: 0, presence: 0 }
   let marks: [number, number, number, number][] = []
   let next = 0
-  /** For the sight, how much of it is left. For the eyes, how many more came to see who writes. For the figure, where its feet are. For the body, its height. */
+  /** For the sight, how much of it is left. For the eyes, how many more came to see who writes. For the room, where its floor begins. For the body, its height. */
   let open = 1
   let awake = -9
   let lean = 0
@@ -167,8 +176,8 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   }
-  /** The photo of the eye stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
-  const hang = async () => {
+  /** The picture stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
+  const hang = async (picture: string) => {
     if (!gl) return
     const context = gl
     const place = context.createTexture()
@@ -186,11 +195,11 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, 1, 1, 0, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4))
     })
     try {
-      const ready = await develop(photo)
+      const ready = await develop(picture)
       if (hung !== place) return
       put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, ready))
     } catch {
-      // Without the photo, the rest of the picture is still there
+      // Without it, the rest of the picture is still there
     }
   }
   const develop = async (picture: string) => {
@@ -221,7 +230,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     gl.uniform4f(at('N'), ...boxOf(title))
     gl.uniform4f(at('W'), ...boxOf(mind))
     gl.uniform4fv(at('P'), new Float32Array(times(6, (i) => marks[i] ?? [0, 0, 0, 0]).flat()))
-    if (DRAWN[omen]) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet)
+    if (DRAWN[omen] || omen === 5) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   const dye = (omen: number) => {
@@ -489,26 +498,24 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     pen.globalAlpha = 1
     pen.globalCompositeOperation = 'source-over'
   }
-  /** Somebody else each time, and closer: from the door until there is no more room, and then the door again. */
+  /** Where the floor of the room begins. It is not where the dial is seen, but its place in the page: who scrolls does not move the room. */
+  const threshold = () => dial.offsetTop + dial.offsetHeight * 1.1
+  /** Somebody else each time, and closer: from the doors until there is no more room, and then the doors again. */
   const visitor = (count: number) => {
-    const { x, y, r } = heartOfPage()
-    const above = boxOf(title)[3] + 4
-    const foot = y + r * 1.2
-    const eyes = above + (foot - above) * 0.13
     const who = (first + count) % people.length
-    // The umbrella is above the head, and the feet are on the floor all the same
-    const tall = (foot - eyes) * [0.98, 1.3, 1.85, 2.7][count % 4] * (who === UMBRELLA ? 400 / 305 : 1)
-    const top = eyes - (who === UMBRELLA ? 95 * tall / 400 : 0)
-    open = top + tall
-    marks = [[x, eyes, 0, 0]]
-    pen.clearRect(0, 0, width, height)
-    pen.save()
     const side = count % 2 ? -1 : 1
-    pen.translate(x - HEADS[who] * side * tall / 400 * 0.75, top)
-    pen.scale(side * tall / 400, tall / 400)
+    const { width: wide, height: high } = PORTRAIT
+    const size = (high * 0.98) / 400
+    // The umbrella is above the head, and the feet are on the floor all the same
+    const metre = (who === UMBRELLA ? 305 : 400) * size / PERSON_M
+    pen.clearRect(0, 0, wide, high)
+    pen.save()
+    pen.translate(wide / 2, high * 0.01)
+    pen.scale(side * size, size)
     pen.fillStyle = 'rgb(255 255 255)'
     pen.fill(new Path2D(people[who]), 'evenodd')
     pen.restore()
+    marks = [[0.5 + HEADS[who] * side * size * 0.75 / wide, 0.99, metre / wide, metre / high], [DISTANCES[count % DISTANCES.length], 0, 0, 0]]
   }
   const wipe = ({ x, y }: Point, r: number, power: number) => {
     const shade = pen.createRadialGradient(x, y, 0, x, y, r)
@@ -630,6 +637,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       // It changes while the lamp is out
       const count = Math.floor((t + 0.2) / 6.5)
       if (count !== visit) visitor(visit = count)
+      open += (threshold() - open) * clamp(dt * 6)
     } else if (omen === 6) {
       // It happens once: the legs go, and the head meets the floor. After that they only come to, and are lost again
       const down = t - FALL_S
@@ -775,12 +783,16 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     sheet.width = Math.round(width * share)
     sheet.height = Math.round(height * share)
     pen.setTransform(share, 0, 0, share, 0, 0)
+    if (omen === 5) Object.assign(sheet, PORTRAIT)
     if (omen === 1) {
       pen.fillStyle = 'rgb(255 255 255)'
       pen.fillRect(0, 0, width, height)
     }
     if (omen === 2) dissect()
-    if (omen === 5) visitor(0)
+    if (omen === 5) {
+      open = threshold()
+      visitor(0)
+    }
     if (omen === 8) sketch()
     dye(omen)
     isRunning = true
@@ -789,7 +801,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       await new Promise((done) => setTimeout(done, 60))
       if (current !== omen) return
       dye(omen)
-      if (omen === 4) await hang()
+      if (HUNG[omen]) await hang(HUNG[omen])
       if (omen === 3) await soak()
       if (current !== omen) return
       while (now < STILL_AT[omen - 1]) {
@@ -799,7 +811,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       paint(omen)
       return
     }
-    if (omen === 4) void hang()
+    if (HUNG[omen]) void hang(HUNG[omen])
     if (omen === 3) void soak()
     last = performance.now()
     request = requestAnimationFrame(turn)
@@ -844,6 +856,12 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   })
   new ResizeObserver(() => {
     if (current === null || (leaf.clientWidth === width && leaf.clientHeight === height)) return
+    // The keyboard opens, or the bar of the browser leaves: what is not drawn for the size of the page goes on from where it was
+    if (!DRAWN[current] && isRunning && !isStill) {
+      width = leaf.clientWidth
+      height = leaf.clientHeight
+      return fit()
+    }
     stop()
     begin(current)
   }).observe(leaf)

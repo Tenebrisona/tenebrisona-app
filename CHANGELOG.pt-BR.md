@@ -4,6 +4,12 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.5.1] - 2026-12-31
+
+### No celular
+- **Pessoa significativa:** a sala é nova, com duas portas abertas, uma janela com cortina e a sombra de quem está ali no chão. A figura não sai mais do lugar quando a página rola, nem troca de pessoa quando o teclado abre.
+- **Fuga em pânico:** o corredor é novo, e a porta no fim chega perto e se afasta.
+
 ## [1.5.0] - 2026-12-31
 
 ### Fones da Mesa
