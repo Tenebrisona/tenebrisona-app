@@ -60,6 +60,10 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 .mind{font:1.375rem/1.25 var(--display);text-wrap:balance}
 .mind small{display:block;margin-top:.25rem;font:1rem/1.4 'Source Sans 3','Segoe UI',system-ui,sans-serif;color:var(--faded)}
 [data-tone=bout] .mind{font-size:1.875rem;animation:tremble 5s linear infinite}
+[data-tone=dying] .dial{animation:beat var(--beat) ease-out infinite}
+[data-tone=dying] .dial circle{stroke:var(--blood);stroke-width:1.6}
+[data-tone=dying] .reading{color:var(--blood)}
+@keyframes beat{0%,46%,100%{transform:none}7%{transform:scale(1.055)}17%{transform:scale(1.01)}25%{transform:scale(1.035)}}
 [data-tone=over] .mind{font-style:italic}
 @keyframes tremble{0%,91%,100%{transform:none}92%{transform:translate(1px,-1px) skewX(-2deg)}94%{transform:translate(-2px,0)}96%{transform:translate(1px,1px) skewX(3deg)}98%{transform:translate(-1px,0)}}
 

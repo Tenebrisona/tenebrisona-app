@@ -72,6 +72,14 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - With movement, "Side" only chooses which side the sound comes from; in the center, the side is drawn at each shot.
 - In a slot that must stay low, such as the hum, movement lowers the sound by 6 dB, because one ear may raise the highs.
 
+## At death's door
+
+- The app does not count hit points: it only knows who is at death's door, for how many rounds they have held on and whether they were stabilized (`src/state/vital-rules.ts`). The rolls stay at the table.
+- Failing CON while dying kills at once, and so it asks for a confirmation. Failing once stabilized brings death's door back. Medicine only counts after First Aid.
+- Taking the **Dead** mark away brings the investigator back to where they were, with the rounds that they held.
+- There is only one heart for the table: the one of who has held the longest. If someone dies while another is still dying, the silence comes before the next heart.
+- The heart is synthesized and has no slot in the sounds of the app: its rhythm is the rule. "Stop everything" silences it until another falls, and the Vacuum suspends it.
+
 ## Headphones, VTT and Discord
 
 - Details of the bridge and of the room: [ADR 0005](../adr/0005-local-network-services.md). Of the two outputs: [ADR 0001](../adr/0001-audio-engine-singleton.md).

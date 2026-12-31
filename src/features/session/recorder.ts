@@ -3,6 +3,7 @@ import type { SanityLoss } from '../../state/loss-history'
 import type { UndoneLoss } from '../../state/investigators.store'
 import type { Investigator, SanityUndonePayload, SessionEventType } from '../../shared/types/investigation.types'
 import type { SanityThreshold } from '../../shared/types/audio.types'
+import type { VitalChange } from '../../shared/timeline'
 import type { ChaseState } from '../../state/chase-rules'
 import type { Tension } from '../../state/mythos-rules'
 
@@ -48,6 +49,8 @@ export function groupEvents(before: Group, after: Group): RecordedEvent[] {
         ...(newLoss?.investigatorId === next.id && { at: new Date(newLoss.at) })
       })
     }
+    const vitalChange = changeOfVital(previous, next)
+    if (vitalChange) events.push({ type: 'vital_change', payload: { ...who, change: vitalChange, rounds: next.held_rounds } })
     const { phase } = next.mind
     const old = previous.mind.phase
     // The tabletop may put a bout in the place of another
@@ -64,6 +67,14 @@ export function groupEvents(before: Group, after: Group): RecordedEvent[] {
     })
   }
   return events
+}
+
+function changeOfVital(previous: Investigator, next: Investigator): VitalChange | null {
+  const isDead = next.status === 'dead'
+  if (previous.vital === 'dying' && previous.status !== 'dead' && isDead) return 'died'
+  if (isDead) return null
+  if (previous.vital !== next.vital) return next.vital === 'dying' ? 'fell' : next.vital === 'stable' ? 'stabilized' : 'recovered'
+  return next.held_rounds > previous.held_rounds ? 'held' : null
 }
 
 export function tensionEvents(before: Tension, after: Tension): RecordedEvent[] {

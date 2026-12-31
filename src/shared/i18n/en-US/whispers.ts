@@ -61,6 +61,7 @@ export const whispers = {
   newsLost: '{name}: −{points} Sanity, by phone',
   newsGained: '{name}: +{points} Sanity, by phone',
   newsLetter: '{name} wrote',
+  newsDeath: '{name} failed CON and died, by phone',
   newsMore: '{count} more',
   newsDismiss: 'Put away',
   newsReply: 'Reply'

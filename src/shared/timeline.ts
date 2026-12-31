@@ -43,10 +43,15 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   chase_caught: 'tension',
   note_jotted: 'session',
   letter_sent: 'session',
-  letter_received: 'session'
+  letter_received: 'session',
+  vital_change: 'session'
 }
 
 const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
+
+/** What the timeline tells of who was dying. */
+export const VITAL_CHANGES = ['fell', 'held', 'died', 'stabilized', 'recovered'] as const
+export type VitalChange = (typeof VITAL_CHANGES)[number]
 
 /** Levels of the Mythos Meter, by number. */
 export const LEVEL_NUMERALS = ['', 'I', 'II', 'III']
@@ -170,6 +175,10 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return t('timeline.letterSent', { name, text: text(payload.text, '') })
     case 'letter_received':
       return t('timeline.letterReceived', { name, text: text(payload.text, '') })
+    case 'vital_change': {
+      const { change, rounds } = payload
+      return t(`timeline.vital_${VITAL_CHANGES.includes(change as VitalChange) ? (change as VitalChange) : 'fell'}`, { name, rounds: typeof rounds === 'number' ? rounds : 1 })
+    }
   }
 }
 

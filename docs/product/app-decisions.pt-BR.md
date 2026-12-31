@@ -72,6 +72,14 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Com movimento, "Lado" escolhe só de que lado o som vem; no centro, o lado é sorteado a cada disparo.
 - Num slot que precisa ficar baixo, como o zumbido, o movimento baixa o som em 6 dB, porque um ouvido pode levantar os agudos.
 
+## À beira da morte
+
+- O app não conta pontos de vida: só sabe quem está à beira da morte, há quantas rodadas resiste e se foi estabilizado (`src/state/vital-rules.ts`). As rolagens continuam na mesa.
+- Falhar em CON morrendo mata na hora, e por isso pede uma confirmação. Falhar já estabilizado traz a beira da morte de volta. Medicina só vale depois de Primeiros Socorros.
+- Tirar a marca **Morto** devolve o investigador ao ponto em que estava, com as rodadas que resistiu.
+- Há um coração só para a mesa: o de quem resistiu mais. Se alguém morre com outro ainda morrendo, o silêncio vem antes do coração seguinte.
+- O coração é sintetizado e não tem slot nos sons do app: o ritmo dele é a regra. "Parar tudo" o cala até outro cair, e o Vácuo o suspende.
+
 ## Fones, VTT e Discord
 
 - Detalhes da ponte e da sala: [ADR 0005](../adr/0005-local-network-services.pt-BR.md). Das duas saídas: [ADR 0001](../adr/0001-audio-engine-singleton.pt-BR.md).

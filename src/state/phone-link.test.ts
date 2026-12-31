@@ -8,7 +8,7 @@ import { useWhisperStore } from './whisper.store'
 
 const powers = { canEdit: true, isListening: true }
 const harvey = (patch: Partial<Investigator> = {}): Investigator => ({
-  id: 1, investigation_id: 5, player_name: 'Ana', character_name: 'Harvey', sanity: 60, status: 'alive', mind: createMind(60, 11), in_session: 1, external_id: null, ...patch
+  id: 1, investigation_id: 5, player_name: 'Ana', character_name: 'Harvey', sanity: 60, status: 'alive', mind: createMind(60, 11), in_session: 1, vital: 'well', held_rounds: 0, external_id: null, ...patch
 } as Investigator)
 const act = (act: PhoneAct): PhoneActMessage => ({ investigatorId: 1, actId: 'a', act })
 const first = () => useInvestigatorsStore.getState().investigators[0]
@@ -56,6 +56,18 @@ describe('an act of a player', () => {
     applyPhoneAct(act({ kind: 'sanity', change: 99 }), true)
     expect(usePhoneNewsStore.getState().news).toMatchObject([{ change: 28 }])
     expect(applyPhoneAct(act({ kind: 'sanity', change: 1 }), true)).toBe(false)
+  })
+  it('rolls for the life of who is dying, and only of them', () => {
+    expect(applyPhoneAct(act({ kind: 'con_check', passed: true }), true)).toBe(false)
+    useInvestigatorsStore.getState().dispatchVital(1, { type: 'fell' })
+    expect(applyPhoneAct(act({ kind: 'con_check', passed: true }), true)).toBe(true)
+    expect(toPhoneSheet(first(), powers).vital).toEqual({ isDying: true, heldRounds: 1, bpm: 92 })
+    expect(applyPhoneAct(act({ kind: 'con_check', passed: false }), true)).toBe(true)
+    expect(first().status).toBe('dead')
+    expect(usePhoneNewsStore.getState().news).toMatchObject([{ kind: 'death' }])
+    // The Keeper goes back on it
+    useInvestigatorsStore.getState().setDead(1, false)
+    expect(first()).toMatchObject({ status: 'alive', vital: 'dying', held_rounds: 1 })
   })
   it('is refused while the Keeper does not allow it, except a letter', () => {
     expect(applyPhoneAct(act({ kind: 'sanity', change: -5 }), false)).toBe(false)

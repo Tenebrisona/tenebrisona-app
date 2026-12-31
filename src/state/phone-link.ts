@@ -6,6 +6,7 @@ import { rollD10 } from './bout-table'
 import { thresholdFromSanity } from './group-sanity'
 import { useInvestigatorsStore } from './investigators.store'
 import { canGainSanity, canLoseSanity, maxSanity } from './sanity-rules'
+import { heartOf } from './vital-rules'
 import { useWhisperStore } from './whisper.store'
 
 /** What the page of the phone may do, besides being read. */
@@ -16,7 +17,7 @@ export interface PhonePowers {
   isListening: boolean
 }
 
-export function toPhoneSheet({ id, player_name, mind, status }: Investigator, { canEdit, isListening }: PhonePowers): PhoneSheet {
+export function toPhoneSheet({ id, player_name, mind, status, vital, held_rounds }: Investigator, { canEdit, isListening }: PhonePowers): PhoneSheet {
   const { phase } = mind
   const isDead = status === 'dead'
   return {
@@ -30,6 +31,7 @@ export function toPhoneSheet({ id, player_name, mind, status }: Investigator, { 
     insanity: 'insanity' in phase ? phase.insanity.type : null,
     bout: phase.name === 'bout' ? { label: boutLabel(phase.bout.kind), rounds: phase.bout.rounds } : null,
     isDead,
+    vital: isDead || vital === 'well' ? null : { isDying: vital === 'dying', heldRounds: held_rounds, bpm: heartOf(held_rounds).bpm },
     canLose: !isDead && canLoseSanity(mind),
     canGain: !isDead && canGainSanity(mind),
     canEdit: canEdit && isListening && !isDead,
@@ -38,7 +40,7 @@ export function toPhoneSheet({ id, player_name, mind, status }: Investigator, { 
 }
 
 /** Something that a player did in their phone, for the Keeper to know. */
-export type PhoneNews = { id: string; investigatorId: number; name: string } & Exclude<PhoneAct, { kind: 'int_check' }>
+export type PhoneNews = { id: string; investigatorId: number; name: string } & (Exclude<PhoneAct, { kind: 'int_check' | 'con_check' }> | { kind: 'death' })
 
 const MAX_NEWS = 20
 
@@ -50,10 +52,10 @@ export const usePhoneNewsStore = create<{ news: readonly PhoneNews[]; dismiss: (
 
 /** Takes what a player did to the stores that the buttons use. False when the rules or the Keeper do not allow it. */
 export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessage, canEdit: boolean): boolean {
-  const { investigators, dispatchSanity } = useInvestigatorsStore.getState()
+  const { investigators, dispatchSanity, dispatchVital } = useInvestigatorsStore.getState()
   const before = investigators.find((investigator) => investigator.id === id)
   if (!before || (act.kind !== 'letter' && !canEdit)) return false
-  const tell = (news: Exclude<PhoneAct, { kind: 'int_check' }>) =>
+  const tell = (news: Exclude<PhoneAct, { kind: 'int_check' | 'con_check' }> | { kind: 'death' }) =>
     usePhoneNewsStore.setState((state) => ({
       // The last change of each one is enough: the timeline has them all
       news: [...state.news.filter((old) => old.kind !== 'sanity' || news.kind !== 'sanity' || old.investigatorId !== id), { id: actId, investigatorId: id, name: before.character_name, ...news }].slice(-MAX_NEWS)
@@ -62,13 +64,19 @@ export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessag
     tell(act)
     return true
   }
+  const after = () => useInvestigatorsStore.getState().investigators.find((investigator) => investigator.id === id) ?? before
+  if (act.kind === 'con_check') {
+    dispatchVital(id, { type: act.passed ? 'con_passed' : 'con_failed' })
+    if (after().status === 'dead') tell({ kind: 'death' })
+    return after() !== before
+  }
   dispatchSanity(id, act.kind === 'sanity'
     ? { type: act.change < 0 ? 'sanity_lost' : 'sanity_gained', amount: Math.abs(act.change) }
     : act.passed ? { type: 'int_check_passed', hours: rollD10() } : { type: 'int_check_failed' })
-  const after = useInvestigatorsStore.getState().investigators.find((investigator) => investigator.id === id)
-  if (!after || after.mind === before.mind) return false
+  const { mind, sanity } = after()
+  if (mind === before.mind) return false
   // What really changed: nobody goes below 0, nor above their maximum
-  if (act.kind === 'sanity') tell({ kind: 'sanity', change: after.sanity - before.sanity })
+  if (act.kind === 'sanity') tell({ kind: 'sanity', change: sanity - before.sanity })
   return true
 }
 

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PiBrainFill, PiSkullFill, PiSpiralFill, PiTrendDownBold, PiUserFill, PiWarningFill } from 'react-icons/pi'
+import { PiBrainFill, PiHeartbeatFill, PiSkullFill, PiSpiralFill, PiTrendDownBold, PiUserFill, PiWarningFill } from 'react-icons/pi'
 import { chosenInvestigator, useInvestigatorsStore } from '../../state/investigators.store'
 import { isInPlay, presentOnes, worstOff } from '../../state/group-sanity'
 import { canLoseSanity, needsDecision } from '../../state/sanity-rules'
@@ -9,8 +9,9 @@ import type { Investigator } from '../../shared/types/investigation.types'
 import type { MindPhase } from '../../shared/types/sanity.types'
 import BoutControls from '../madness'
 import LiveWhisper from '../whispers/LiveWhisper'
+import { VitalRolls, VitalToggle } from '../vital'
 import UndoLoss from './UndoLoss'
-import { t } from '../../shared/i18n'
+import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './sanity.css'
 
@@ -46,8 +47,9 @@ export default function SanityRail() {
           const { id, character_name: name, sanity, status, mind } = investigator
           const isDead = status === 'dead'
           const isWorst = worst.includes(id)
-          const isUrgent = !isDead && needsDecision(mind)
-          const phase = isDead ? t('game.dead') : describePhase(mind.phase)
+          const isUrgent = !isDead && (needsDecision(mind) || investigator.vital === 'dying')
+          const vital = isDead ? null : describeVital(investigator)
+          const phase = isDead ? t('game.dead') : [vital, describePhase(mind.phase)].filter(Boolean).join('. ')
           return (
             <li key={id}>
               <button
@@ -63,8 +65,8 @@ export default function SanityRail() {
                 <span className="sanity-value numeric">{sanity}</span>
                 {isWorst && <span className="sanity-worst"><PiTrendDownBold aria-hidden="true" />{t('sanity.worst')}</span>}
                 <span className="sanity-phase">
-                  <PhaseIcon isDead={isDead} phase={mind.phase} />
-                  {isDead ? t('game.dead') : describePhaseBriefly(mind.phase)}
+                  {vital ? <PiHeartbeatFill aria-hidden="true" /> : <PhaseIcon isDead={isDead} phase={mind.phase} />}
+                  {isDead ? t('game.dead') : vital ? describeVital(investigator, true) : describePhaseBriefly(mind.phase)}
                 </span>
                 <span className="sanity-bar" style={{ width: `${(sanity / TOP_SANITY) * 100}%` }} aria-hidden="true" />
               </button>
@@ -75,6 +77,12 @@ export default function SanityRail() {
       {chosen && <LossPad key={chosen.id} investigator={chosen} />}
     </div>
   )
+}
+
+/** Null for who is well. It goes before the mind: the body does not wait. */
+function describeVital({ vital, held_rounds: held }: Investigator, isBrief = false): string | null {
+  if (vital === 'well') return null
+  return vital === 'stable' ? t('vital.stable') : held === 0 ? t('vital.dying') : isBrief ? t('vital.dyingBrief', { held }) : tn('vital.dyingHeld', held)
 }
 
 function PhaseIcon({ isDead, phase }: { isDead: boolean; phase: MindPhase }) {
@@ -97,6 +105,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
   const { id, character_name: name, mind } = investigator
   const isPlaying = isInPlay(investigator)
   const canLose = isPlaying && canLoseSanity(mind)
+  const isAtEdge = isPlaying && investigator.vital !== 'well'
   const points = /^\d{1,2}$/.test(text) ? Number(text) : 0
 
   const change = (type: 'sanity_lost' | 'sanity_gained', amount: number) => {
@@ -115,11 +124,12 @@ function LossPad({ investigator }: { investigator: Investigator }) {
   return (
     <div ref={pad} className="loss-pad" role="group" aria-label={t('sanity.lossPad', { name })} tabIndex={-1}>
       <p className="loss-title" title={name}>
-        {canLose && <><strong>{name}</strong> {t('sanity.loses')}</>}
-        {!canLose && isPlaying && t('sanity.cannotLose')}
+        {isAtEdge && <><strong>{name}</strong> {t(investigator.vital === 'dying' ? 'vital.isDying' : 'vital.isStable')}</>}
+        {!isAtEdge && canLose && <><strong>{name}</strong> {t('sanity.loses')}</>}
+        {!isAtEdge && !canLose && isPlaying && t('sanity.cannotLose')}
         {!isPlaying && <>{t('sanity.outOfPlay')} <strong>{name}</strong></>}
       </p>
-      <div className="loss-grid">
+      {isAtEdge ? <VitalRolls investigator={investigator} /> : <div className="loss-grid">
         {QUICK_LOSSES.map((amount) => (
           <button
             key={amount}
@@ -132,7 +142,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
             {amount}
           </button>
         ))}
-      </div>
+      </div>}
       <form className="loss-other" onSubmit={submit}>
         <input
           type="text"
@@ -150,6 +160,7 @@ function LossPad({ investigator }: { investigator: Investigator }) {
       </form>
       <div className="loss-mind">
         <BoutControls investigator={investigator} mode="live" />
+        <VitalToggle investigator={investigator} isOff={!isPlaying} />
         <LiveWhisper investigator={investigator} />
       </div>
     </div>

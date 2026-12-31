@@ -11,7 +11,7 @@ function group(...minds: Mind[]) {
   return {
     investigators: minds.map((mind, i) => ({
       id: i + 1, investigation_id: 1, player_name: 'J', character_name: `P${i + 1}`,
-      sanity: mind.sanity, status: statusOf(mind, false), in_session: 1 as const, mind, external_id: null
+      sanity: mind.sanity, status: statusOf(mind, false), in_session: 1 as const, vital: 'well' as const, held_rounds: 0, mind, external_id: null
     })),
     groupSanity: sanity,
     groupThreshold: threshold,
@@ -69,6 +69,18 @@ it('records a loss at its own time, the bout with its cause, and the correction'
   ])
   // Down with the loss, and back with the correction
   expect(events.filter(({ type }) => type === 'threshold_crossed').map(({ payload }) => payload.to)).toEqual(['stressed', 'normal'])
+})
+
+it('records the life of who falls', () => {
+  vi.stubGlobal('window', { api: { updateInvestigator: () => Promise.resolve() } })
+  const store = useInvestigatorsStore.getState()
+  store.setInvestigators(group(createMind(60)).investigators)
+  const changes: unknown[] = []
+  const stop = useInvestigatorsStore.subscribe((state, previous) => changes.push(...groupEvents(previous, state).map(({ payload }) => payload.change)))
+  for (const type of ['fell', 'con_passed', 'first_aid', 'con_failed', 'first_aid', 'medicine', 'fell', 'con_failed'] as const) store.dispatchVital(1, { type })
+  stop()
+  vi.unstubAllGlobals()
+  expect(changes.filter(Boolean)).toEqual(['fell', 'held', 'stabilized', 'fell', 'stabilized', 'recovered', 'fell', 'died'])
 })
 
 it('records levels, the vacuum and the end of a pushed roll', () => {

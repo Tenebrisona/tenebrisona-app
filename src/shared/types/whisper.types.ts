@@ -55,6 +55,8 @@ export interface PhoneSheet {
   /** In the language of the app. Null without a bout. */
   bout: { label: string; rounds: number } | null
   isDead: boolean
+  /** At the edge of death, with the beats of the heart in a minute. Null for who is well. */
+  vital: { isDying: boolean; heldRounds: number; bpm: number } | null
   canLose: boolean
   canGain: boolean
   /** The Keeper lets the players change their own sheets. */
@@ -71,6 +73,8 @@ export type PhoneAct =
   /** Lost when negative, and never 0. */
   | { kind: 'sanity'; change: number }
   | { kind: 'int_check'; passed: boolean }
+  /** Failed while dying, it is the end. */
+  | { kind: 'con_check'; passed: boolean }
   | { kind: 'letter'; text: string }
 
 export interface PhoneActMessage {

@@ -58,6 +58,7 @@ export const whispers = {
   newsLost: '{name}: −{points} de Sanidade, pelo celular',
   newsGained: '{name}: +{points} de Sanidade, pelo celular',
   newsLetter: '{name} escreveu',
+  newsDeath: '{name} falhou em CON e morreu, pelo celular',
   newsMore: 'Mais {count}',
   newsDismiss: 'Guardar',
   newsReply: 'Responder'

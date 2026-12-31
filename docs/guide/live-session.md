@@ -50,6 +50,16 @@ Pressed 6 instead of 1? `Ctrl+Z` undoes the last loss, which is more than the in
 
 The app also counts the losses of the day. A fifth of the current Sanity in one day brings indefinite insanity, without the INT roll, and leaves a **Sonic Scar**: an almost inaudible whisper under everything. Players rarely identify it. They do get restless.
 
+## At death's door
+
+Zero hit points and a major wound? Choose the person and press the **heart**, under the keypad of losses. The music steps back, and the table starts to hear a heart.
+
+1. At the end of each round, roll CON. **CON passed** gives one strong beat, and then the heart is slower and weaker. Everyone understands without you explaining.
+2. **First Aid worked** stabilizes, and the music returns. From then on, **Medicine worked** takes the person out of danger.
+3. **CON failed** asks for a confirmation. After it, the heart stops in the middle of a beat, and the room is mute for three and a half seconds. Do not speak during them.
+
+Marked by mistake? Press the heart again. And if the death was the mistake, uncheck **Dead** on the sheet: the person goes back to dying from where they were, which is as kind as this game gets.
+
 ## Tension
 
 | Key | Level | What enters |

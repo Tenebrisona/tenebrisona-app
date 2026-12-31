@@ -4,6 +4,15 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.9.0] - 2026-12-31
+
+### At death's door
+- When an investigator reaches 0 hit points with a major wound, the heart beside the name puts them at death's door. In Live, the rolls take the place of the numbers of the loss, and nothing moves on the screen.
+- The table hears a heart over the lowered music. At each round that the investigator holds on, one strong beat, and then it is slower and weaker.
+- First Aid gives the music back. A failed CON roll stops the heart in the middle of a beat, with three and a half seconds of silence.
+- On the phone, the page pulses and vibrates with the heart, and the player makes their own CON rolls.
+- The timeline tells who fell, how long they held on and how it ended.
+
 ## [0.8.0] - 2026-12-31
 
 ### Table headphones

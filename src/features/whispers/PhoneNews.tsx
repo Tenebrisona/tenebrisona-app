@@ -36,6 +36,8 @@ export default function PhoneNews() {
                 <p>{t('whispers.newsLetter', { name: item.name })}</p>
                 <blockquote>{item.text}</blockquote>
               </>
+            ) : item.kind === 'death' ? (
+              <p>{t('whispers.newsDeath', { name: item.name })}</p>
             ) : (
               <p>{t(item.change < 0 ? 'whispers.newsLost' : 'whispers.newsGained', { name: item.name, points: Math.abs(item.change) })}</p>
             )}

@@ -16,6 +16,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Liber Azathoth | Pronto: importação, corte, volume, tags, coleções, capas, BPM e tom |
 | Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas (com mixer ao vivo) e Sequenciais (com GO), Submix, Dossiê sobre o Palco |
 | Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda; cada surto tem golpe, sequência e ritmo próprios, ainda não ouvidos numa sessão |
+| À beira da morte | Pronto, no app e no celular; o coração só foi medido, falta ouvir numa sessão |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
 | Atalhos fora do app | Prontos, desligados de fábrica; conferidos com teclas do sistema no Linux (X11), falta no Windows |
 | Perseguição | Pronta; cada terreno tem as próprias gravações |

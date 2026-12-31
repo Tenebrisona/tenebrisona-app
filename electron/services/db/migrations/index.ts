@@ -387,7 +387,11 @@ const MIGRATIONS: string[] = [
   // Version 26: each bout has a shape in time. A bout that the Keeper had changed takes the first wait and the rhythm of its kind: null is the default
   `ALTER TABLE bout_effect_configs ADD COLUMN rhythm TEXT CHECK(rhythm IN ('steady', 'rising', 'fading'));
   ALTER TABLE bout_effect_configs ADD COLUMN first_wait_s REAL CHECK(first_wait_s BETWEEN 1 AND 60);
-  ALTER TABLE psychological_stingers ADD COLUMN moment TEXT NOT NULL DEFAULT 'any' CHECK(moment IN ('any', 'opening', 'after'))`
+  ALTER TABLE psychological_stingers ADD COLUMN moment TEXT NOT NULL DEFAULT 'any' CHECK(moment IN ('any', 'opening', 'after'))`,
+
+  // Version 27: who is dying, and the CON rolls that kept them alive (src/shared/types/vital.types.ts)
+  `ALTER TABLE investigators ADD COLUMN vital TEXT NOT NULL DEFAULT 'well' CHECK(vital IN ('well', 'dying', 'stable'));
+  ALTER TABLE investigators ADD COLUMN held_rounds INTEGER NOT NULL DEFAULT 0 CHECK(held_rounds BETWEEN 0 AND 99)`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

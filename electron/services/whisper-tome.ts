@@ -39,6 +39,8 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   let sheet: Sheet | null = null
   /** Losing or regaining, while the player chooses how much. */
   let choice: { sign: 1 | -1; amount: number } | null = null
+  /** The player said that the roll failed, and has to say that it is the end. */
+  let isEnding = false
   let waiting: { id: string; kind: PhoneAct['kind'] } | null = null
   let shownLetter = ''
   let acts = 0
@@ -88,16 +90,34 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
     byId('dial-label').textContent = fill(texts.sanityOf, { sanity, max: maxSanity })
   }
 
+  /** The heart of who is dying, in the page and in the hand. Null is any other heart. */
+  let bpm: number | null = null
+  let pulse = 0
+  const beat = (next: number | null) => {
+    if (next === bpm) return
+    bpm = next
+    clearTimeout(pulse)
+    if (next === null) return
+    const period = 60_000 / next
+    root.style.setProperty('--beat', `${period}ms`)
+    const strike = () => {
+      buzz([45, 110, 30])
+      pulse = window.setTimeout(strike, period)
+    }
+    strike()
+  }
+
   /** What the page says of the mind: a line, and what comes with it. */
-  const describe = ({ isDead, phase, bout, insanity, threshold, canEdit }: Sheet): [string, string?] => {
+  const describe = ({ isDead, vital, phase, bout, insanity, threshold, canEdit }: Sheet): [string, string?] => {
     if (isDead) return [texts.dead]
+    if (vital?.isDying) return [texts.dying, vital.heldRounds > 0 ? count(texts.held_one, texts.held_other, vital.heldRounds) : texts.dyingHint]
     switch (phase) {
       case 'permanent': return [texts.permanent]
       case 'int_check': return [texts.intCheck, canEdit ? texts.intHint : undefined]
       case 'bout_due': return [texts.boutDue]
       case 'bout': return bout ? [bout.label, count(texts.boutRounds_one, texts.boutRounds_other, bout.rounds)] : [texts.boutDue]
-      case 'latent': return [texts[threshold], insanity ? texts[insanity] : undefined]
-      case 'sane': return [texts[threshold]]
+      case 'latent': return [texts[threshold], vital ? texts.stable : insanity ? texts[insanity] : undefined]
+      case 'sane': return [texts[threshold], vital ? texts.stable : undefined]
     }
   }
   const drawMind = () => {
@@ -108,8 +128,10 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
       mind.replaceChildren(line)
       if (more) mind.append(make('small', more))
     }
-    page.dataset.tone = isOver ? 'over' : isBout ? 'bout' : 'plain'
-    root.dataset.mood = !sheet ? 'normal' : isBout || sheet.isDead || sheet.phase === 'permanent' || sheet.threshold === 'abyss' ? 'night' : sheet.threshold
+    const isDying = sheet?.vital?.isDying === true && !isOver
+    page.dataset.tone = isDying ? 'dying' : isOver ? 'over' : isBout ? 'bout' : 'plain'
+    root.dataset.mood = !sheet ? 'normal' : isDying || isBout || sheet.isDead || sheet.phase === 'permanent' || sheet.threshold === 'abyss' ? 'night' : sheet.threshold
+    beat(isDying && sheet?.vital ? sheet.vital.bpm : null)
     const player = byId('player')
     player.hidden = !sheet
     if (sheet) player.textContent = fill(texts.player, { name: sheet.playerName })
@@ -175,12 +197,32 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
     addButton(texts.back, 'is-wide', () => choose(null))
     update()
   }
+  const drawCon = (isDying: boolean) => {
+    if (isEnding) {
+      deed.append(make('p', texts.isEnd))
+      addButton(texts.end, 'is-wide is-blood', () => act({ kind: 'con_check', passed: false }))
+      addButton(texts.back, 'is-wide is-first', () => {
+        isEnding = false
+        choose(null)
+      })
+      return
+    }
+    if (isDying) addButton(texts.conPassed, 'is-first', () => act({ kind: 'con_check', passed: true }))
+    addButton(texts.conFailed, isDying ? '' : 'is-wide', () => {
+      if (!isDying) return act({ kind: 'con_check', passed: false })
+      isEnding = true
+      choose(null)
+    })
+  }
   const drawDeed = () => {
     deed.replaceChildren()
     deed.hidden = !sheet?.canEdit || sheet.phase === 'permanent'
+    if (!sheet?.vital?.isDying) isEnding = false
     if (!sheet || deed.hidden) return
+    if (sheet.vital?.isDying) return drawCon(true)
     if (choice && (choice.sign < 0 ? sheet.canLose : sheet.canGain)) return drawStepper(choice, sheet)
     choice = null
+    if (sheet.vital) drawCon(false)
     if (sheet.phase === 'int_check') {
       addButton(texts.intPassed, 'is-first', () => act({ kind: 'int_check', passed: true }))
       addButton(texts.intFailed, '', () => act({ kind: 'int_check', passed: false }))
@@ -242,6 +284,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
         dial.classList.add('is-struck')
         buzz([90])
       }
+      if (before && next?.isDead && !before.isDead) buzz([1200])
       // What was being chosen was about the number from before
       if (before && next && before.sanity !== next.sanity) choice = null
       if (before && next?.phase === 'bout' && before.phase !== 'bout') buzz([200, 80, 300])

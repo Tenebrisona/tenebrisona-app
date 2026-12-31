@@ -29,7 +29,7 @@ export type NewInvestigation = InvestigationInput & {
 }
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'> &
   /** Omitted, it stays as it is. */
-  Partial<Pick<Investigator, 'external_id' | 'in_session'>>
+  Partial<Pick<Investigator, 'external_id' | 'in_session' | 'vital' | 'held_rounds'>>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
 export type AssetImport = Pick<Asset, 'title'> & {
   /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */

@@ -1,0 +1,34 @@
+/* No Ao Vivo, ocupa exatamente o lugar dos números: quem está inconsciente não perde Sanidade, e nada anda */
+.vital-rolls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+
+.vital-rolls:focus {
+  outline: none;
+}
+
+.vital-rolls > .is-wide {
+  grid-column: 1 / -1;
+}
+
+.vital-rolls > .is-danger {
+  border-color: var(--danger-line-strong);
+  background: var(--danger-surface);
+  color: var(--danger-text-strong);
+}
+
+.vital-toggle {
+  gap: var(--space-1);
+}
+
+.vital-toggle.is-at-edge {
+  border-color: var(--color-lamp);
+  color: var(--color-lamp);
+}
+
+.loss-mind .vital-toggle {
+  flex: none;
+  width: 2.75rem;
+}

@@ -539,7 +539,7 @@ describe('seats', () => {
 
 describe('the page of the tome', () => {
   const sheet = (investigatorId: number, sanity: number): PhoneSheet => ({
-    investigatorId, playerName: 'Ana', sanity, maxSanity: 99, mythos: 0, threshold: 'normal', phase: 'sane', insanity: null, bout: null,
+    investigatorId, playerName: 'Ana', sanity, maxSanity: 99, mythos: 0, threshold: 'normal', phase: 'sane', insanity: null, bout: null, vital: null,
     isDead: false, canLose: true, canGain: true, canEdit: true, canWrite: true
   })
   const sheetsOf = (messages: Received[]) => messages.filter(({ type }) => type === 'sheet').map((message) => message.sheet?.sanity ?? null)

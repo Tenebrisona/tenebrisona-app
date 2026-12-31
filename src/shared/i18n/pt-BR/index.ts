@@ -31,6 +31,7 @@ import { chase } from './chase.js'
 import { whispers } from './whispers.js'
 import { seat } from './seat.js'
 import { tome } from './tome.js'
+import { vital } from './vital.js'
 import { submix } from './submix.js'
 import { discord } from './discord.js'
 import { backup } from './backup.js'
@@ -39,5 +40,5 @@ import { backup } from './backup.js'
 export const ptBR = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
   sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire,
-  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, tome, chase, submix, discord, backup
+  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, tome, vital, chase, submix, discord, backup
 } as const

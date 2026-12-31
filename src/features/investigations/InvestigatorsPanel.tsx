@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
+import { PiHeartbeatFill, PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
 import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
 import { useVttStore } from '../../state/vtt.store'
 import { strangersOf } from '../../state/vtt-rules'
@@ -14,6 +14,7 @@ import Modal from '../../shared/ui/modal/modal'
 import BoutControls from '../madness'
 import UndoLoss from '../sanity/UndoLoss'
 import SeatRow from '../whispers/SeatRow'
+import { VitalRolls, VitalToggle } from '../vital'
 import WhisperRoom from '../whispers/WhisperRoom'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import ImportPartyModal from './ImportPartyModal'
@@ -200,6 +201,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
         <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
         <button type="button" aria-label={t('investigations.gains', { name, amount: 1 })} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
+        <VitalToggle investigator={investigator} isOff={isDead} />
         <button type="button" className="sheet-edit" aria-label={t('investigations.editNamed', { name })} onClick={onEdit}>{t('investigations.edit')}</button>
         <button type="button" className="is-quiet is-danger" aria-label={t('investigations.deleteNamed', { name })} onClick={onDelete}>{t('investigations.delete')}</button>
       </div>
@@ -208,7 +210,9 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
           {isUrgent && <PiWarningFill aria-hidden="true" />}
           {isAway && <span className="badge"><PiUserMinusFill aria-hidden="true" />{t('investigations.awayToday')}</span>}
           {isDead ? t('game.dead') : describePhase(mind.phase)}
+          {!isDead && investigator.vital !== 'well' && <span className="badge"><PiHeartbeatFill aria-hidden="true" />{t(investigator.vital === 'dying' ? 'vital.dying' : 'vital.stable')}</span>}
         </p>
+        {!isDead && <VitalRolls investigator={investigator} />}
         <BoutControls investigator={investigator} mode="prep" />
       </div>
       <SeatRow investigator={investigator} />

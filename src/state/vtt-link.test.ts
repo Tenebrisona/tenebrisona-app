@@ -16,7 +16,7 @@ import type { Asset, Investigator, Playlist, Scene } from '../shared/types/inves
 
 const person = (id: number, character_name: string, external_id: string | null = null): Investigator => {
   const mind = createMind(60)
-  return { id, investigation_id: 1, player_name: 'J', character_name, sanity: 60, status: statusOf(mind, false), mind, external_id, in_session: 1 }
+  return { id, investigation_id: 1, player_name: 'J', character_name, sanity: 60, status: statusOf(mind, false), mind, external_id, in_session: 1, vital: 'well', held_rounds: 0 }
 }
 const group = () => useInvestigatorsStore.getState()
 const mindOf = (id: number) => group().investigators.find((i) => i.id === id)!.mind

@@ -13,7 +13,7 @@
     "url": "https://github.com/Tenebrisona/tenebrisona-app/issues"
   },
   "private": true,
-  "version": "0.8.0",
+  "version": "0.9.0",
   "type": "module",
   "main": "dist-electron/electron/main/index.js",
   "scripts": {

@@ -1,5 +1,6 @@
 import { hasSonicScar, needsDecision } from './sanity-rules'
 import type { SanityThreshold } from '../shared/types/audio.types'
+import type { Vital } from '../shared/types/vital.types'
 import type { Bout, GroupSanityMode, Mind } from '../shared/types/sanity.types'
 
 export interface GroupSanity {
@@ -82,6 +83,11 @@ export function activeBouts(group: ({ id: number } & Member)[]): Map<number, Bou
 /** The dead, and who is away, whose mind is still in a bout. */
 export function silentBouts(group: ({ id: number } & Member)[]): Set<number> {
   return new Set(group.filter((member) => !countsTonight(member) && member.mind.phase.name === 'bout').map(({ id }) => id))
+}
+
+/** The rounds that each one who is dying at the table held, by id. */
+export function dyingOnes(group: readonly ({ id: number; status: string; in_session?: 0 | 1 } & Vital)[]): Map<number, number> {
+  return new Map(group.filter((member) => countsTonight(member) && member.vital === 'dying').map(({ id, held_rounds }) => [id, held_rounds]))
 }
 
 /** The bouts that begin with a change. Coming back from the dead goes on with the same one. */

@@ -13,7 +13,7 @@ const row = (id: number, { sanity = 60, isDead = false } = {}): Investigator => 
     character_name: `Character ${id}`,
     sanity: mind.sanity,
     status: statusOf(mind, isDead),
-    in_session: 1,
+    in_session: 1, vital: 'well', held_rounds: 0,
     mind,
     external_id: null
   }
@@ -69,7 +69,7 @@ describe('investigators store', () => {
       character_name: 'Character 1',
       status: 'alive',
       mind: { sanity: 70, mythos: 0, dayStart: 80, dayLoss: 10, phase: { name: 'int_check' } },
-      in_session: 1,
+      in_session: 1, vital: 'well', held_rounds: 0,
       external_id: null
     })
     expect(await flushInvestigators()).toBe(true)

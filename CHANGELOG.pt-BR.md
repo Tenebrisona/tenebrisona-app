@@ -4,6 +4,15 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.9.0] - 2026-12-31
+
+### À beira da morte
+- Quando um investigador chega a 0 pontos de vida com um ferimento grave, o coração ao lado do nome o põe à beira da morte. No Ao Vivo, os testes ficam no lugar dos números da perda, e nada anda na tela.
+- A mesa ouve um coração sobre a música baixa. A cada rodada que o investigador resiste, uma batida forte, e depois ele fica mais lento e mais fraco.
+- Primeiros Socorros devolve a música. Uma falha em CON para o coração no meio da batida, com três segundos e meio de silêncio.
+- No celular, a página pulsa e vibra no ritmo do coração, e o jogador rola os próprios testes de CON.
+- A linha do tempo conta quem caiu, quanto resistiu e como terminou.
+
 ## [0.8.0] - 2026-12-31
 
 ### Fones da Mesa

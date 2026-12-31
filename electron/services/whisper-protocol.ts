@@ -80,7 +80,7 @@ function parseAct(value: unknown): PhoneAct | null {
   if (typeof value !== 'object' || value === null) return null
   const { kind, change, passed, text } = value as Record<string, unknown>
   if (kind === 'sanity' && Number.isInteger(change) && change !== 0 && Math.abs(change as number) <= MAX_CHANGE) return { kind, change: change as number }
-  if (kind === 'int_check' && typeof passed === 'boolean') return { kind, passed }
+  if ((kind === 'int_check' || kind === 'con_check') && typeof passed === 'boolean') return { kind, passed }
   if (kind === 'letter' && typeof text === 'string' && text.length <= LETTER_MAX_LENGTH && plain(text) !== '') return { kind, text: plain(text) }
   return null
 }
