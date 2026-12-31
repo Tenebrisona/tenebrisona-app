@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { PiPlayFill, PiStopFill, PiWarningFill } from 'react-icons/pi'
+import { PiPlayFill, PiStopFill, PiWarningFill, PiXBold } from 'react-icons/pi'
 import { isLooped } from '../../audio/AssetSource'
 import { slotOf } from '../../audio/native-sound-slots'
 import { NativeSoundPreview } from '../../audio/NativeSoundPreview'
@@ -24,6 +24,7 @@ import { isDefault, PSYCHOLOGICAL_TAB_SLOTS } from '../native-sounds/labels'
 import ResetModal from '../native-sounds/ResetModal'
 import SlotRow from '../native-sounds/SlotRow'
 import { useSlots } from '../native-sounds/useSlots'
+import SoundField from '../soundboard/SoundField'
 import BoutRow from './BoutRow'
 import StingerPool from './StingerPool'
 import type { PoolContext } from './StingerPool'
@@ -36,7 +37,6 @@ const THRESHOLD_SLOTS = [
 ] as const satisfies readonly NativeSoundId[]
 
 const THRESHOLDS = ['stressed', 'broken', 'abyss'] as const satisfies readonly SanityThreshold[]
-const TRACK_GROUPS = [['music', 'psychological.trackMusic'], ['ambience', 'psychological.trackAmbience']] as const
 
 const stopPreviews = () => {
   NativeSoundPreview.stop()
@@ -228,25 +228,34 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
 
       <div className="test-track">
         <label htmlFor="psychological-track">{t('psychological.track')}</label>
-        <select
-          id="psychological-track"
-          value={track?.id ?? ''}
-          aria-describedby="psychological-track-hint"
-          onChange={(e) => {
-            stopPreviews()
-            setTrackId(e.target.value === '' ? null : Number(e.target.value))
-          }}
-        >
-          <option value="">{t('psychological.noTrack')}</option>
-          {TRACK_GROUPS.map(([type, label]) => {
-            const group = tracks.filter((asset) => asset.type === type)
-            return group.length > 0 && (
-              <optgroup key={type} label={t(label)}>
-                {group.map(({ id, title }) => <option key={id} value={id}>{title}</option>)}
-              </optgroup>
-            )
-          })}
-        </select>
+        <div className="test-track-choice">
+          <SoundField
+            id="psychological-track"
+            label={t('psychological.track')}
+            sounds={tracks}
+            value={track}
+            placeholder={t('psychological.noTrack')}
+            isDisabled={tracks.length === 0}
+            hintId="psychological-track-hint"
+            onOpen={stopPreviews}
+            onChange={({ id }) => setTrackId(id)}
+          />
+          {track && (
+            <button
+              type="button"
+              className="is-quiet is-icon"
+              aria-label={t('psychological.clearTrack')}
+              title={t('psychological.clearTrack')}
+              onClick={() => {
+                stopPreviews()
+                setTrackId(null)
+                document.getElementById('psychological-track')?.focus()
+              }}
+            >
+              <PiXBold aria-hidden="true" />
+            </button>
+          )}
+        </div>
         <p id="psychological-track-hint" className="hint">{t('psychological.trackHint')}</p>
       </div>
 

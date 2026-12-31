@@ -15,6 +15,8 @@ export interface FileActions {
   onRelink: (asset: Asset) => Promise<void>
   /** One search at a time. */
   isRelinking: boolean
+  /** What is being heard in the pages of effects. */
+  stopPreviews: () => void
 }
 
 export interface EffectsPageProps {

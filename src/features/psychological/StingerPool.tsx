@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill, PiXBold } from 'react-icons/pi'
+import { PiMagnifyingGlassBold, PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill, PiXBold } from 'react-icons/pi'
 import type { FileProblem } from '../../audio/NativeSounds'
 import { t, tn } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -11,10 +11,10 @@ import VolumeSlider from '../../shared/ui/volume-slider/volume-slider'
 import { usePsychologicalStore } from '../../state/psychological.store'
 import { isLastUse } from '../native-sounds/file-actions'
 import type { FileActions } from '../native-sounds/file-actions'
-import FileOptions from '../native-sounds/FileOptions'
 import FileProblemNote from '../native-sounds/FileProblemNote'
 import { ACCEPT } from '../native-sounds/import-file'
 import { fileProblemText } from '../native-sounds/labels'
+import SoundPickerModal from '../soundboard/SoundPickerModal'
 import { useStingerImportStore } from './stinger-import.store'
 
 /** More than this, and the reasons are no longer read. */
@@ -45,10 +45,10 @@ type StingerPoolProps = {
 /** StingerPool — the sounds that the Keeper gave to one bout or to one shock. */
 export default function StingerPool({ poolId, name, stingers, context }: StingerPoolProps) {
   useLocale()
-  const { files, isLocked, attempt } = context
+  const { files, fileActions, isLocked, attempt } = context
   const { addStinger } = usePsychologicalStore()
   const { progress, report, addFiles, dismiss } = useStingerImportStore()
-  const [chosen, setChosen] = useState('')
+  const [isPicking, setIsPicking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
@@ -58,8 +58,7 @@ export default function StingerPool({ poolId, name, stingers, context }: Stinger
   const canImport = progress === null && !isLocked && !isFull
   const taken = new Set(stingers.map(({ asset_id }) => asset_id))
   const offered = files.filter(({ id }) => !taken.has(id))
-  const choice = offered.some(({ id }) => String(id) === chosen) ? chosen : ''
-  const canAdd = choice !== '' && !isLocked && !isFull
+  const canPick = offered.length > 0 && !isLocked && !isFull
   const isSilent = stingers.length > 0 && stingers.every(({ enabled }) => !enabled)
 
   /** The row takes its button away, and the focus goes to the one of its neighbour. */
@@ -103,19 +102,31 @@ export default function StingerPool({ poolId, name, stingers, context }: Stinger
             }}
           />
         </label>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (canAdd) void attempt(addStinger(poolId, Number(choice)))
+        {/* Not disabled: the focus comes back to it from the window, even with the last one that fits */}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-disabled={!canPick}
+          aria-label={t('psychological.chooseInAppFor', { name })}
+          onClick={() => {
+            if (!canPick) return
+            fileActions.stopPreviews()
+            setIsPicking(true)
           }}
         >
-          <select aria-label={t('psychological.appSoundsFor', { name })} value={choice} disabled={isLocked} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">{offered.length > 0 ? t('psychological.chooseInApp') : t('psychological.nothingToChoose')}</option>
-            <FileOptions files={offered} />
-          </select>
-          <button type="submit" aria-disabled={!canAdd} aria-label={t('psychological.addChosenTo', { name })}>{t('psychological.addChosen')}</button>
-        </form>
+          <PiMagnifyingGlassBold aria-hidden="true" />{t('psychological.chooseInApp')}
+        </button>
+        {offered.length === 0 && <p className="hint">{t('psychological.nothingToChoose')}</p>}
       </div>
+      {isPicking && (
+        <SoundPickerModal
+          title={t('psychological.appSoundsFor', { name })}
+          sounds={offered}
+          chosen={new Set()}
+          onPick={({ id }) => void attempt(addStinger(poolId, id))}
+          onClose={() => setIsPicking(false)}
+        />
+      )}
 
       {/* Always in the page, or a screen reader misses the first message */}
       <p className="hint numeric stinger-status" role="status">

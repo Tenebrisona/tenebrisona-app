@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-31
+
+### Liber Azathoth
+- Em Efeitos Psicológicos e Efeitos Nativos, escolher um som do app abre uma janela com busca, filtros e prévia, no lugar de uma lista com a biblioteca inteira. A música de fundo para teste também.
+
 ## [1.0.0] - 2026-12-31
 
 ### Loucura no celular

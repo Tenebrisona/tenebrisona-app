@@ -87,6 +87,7 @@ export default function LiberAzathoth({ showsMissing }: { showsMissing: boolean 
       PsychologicalPreview.stop()
     }
     return {
+      stopPreviews,
       onEdit: (asset) => {
         stopPreviews()
         setEditing(asset)

@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.1.0] - 2026-12-31
+
+### Liber Azathoth
+- In Psychological Effects and Native Effects, choosing a sound of the app opens a window with search, filters and a preview, in the place of a list with the whole library. The background music for testing too.
+
 ## [1.0.0] - 2026-12-31
 
 ### Madness on the phone
