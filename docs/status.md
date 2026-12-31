@@ -84,7 +84,7 @@ Nothing below was verified: the tests simulate the save window and the microphon
 1. `npm run dist:win`: install `dist/Tenebrisona Setup 0.1.0.exe`, preferably over 0.0.0, check that the data came along, open it, import a sound, close, reopen and uninstall. Without a digital signature, Windows may warn that the publisher is unknown.
 2. Export the timeline through the Windows save window, in Markdown and JSON.
 3. Drag files from Explorer to Liber Azathoth.
-4. Listen: the 10 bouts and the Sanity shocks (their character, and whether the tension is tiring after minutes), sounds with a filter and another pitch, the ranges of Sanity, the Vacuum (with a recorded line and with the microphone), levels I to III, Push the Roll twice in a row and the seam of the loops.
+4. Listen: the 10 bouts (on 2026-12-31, 18 sounds changed and 5 of the phone are new, only measured) and the Sanity shocks (their character, and whether the tension is tiring after minutes), sounds with a filter and another pitch, the ranges of Sanity, the Vacuum (with a recorded line and with the microphone), levels I to III, Push the Roll twice in a row and the seam of the loops.
 5. Real microphone: the five voices, loud and without feedback with the voice volume at 100%; closing it in the middle of a sentence, without a pop; unplugging the device while it is open. Speak with music playing on the speakers and with headphones, also with the app minimized.
 6. Windows scaling at 125% and 150%, on the graphics card of the table: texts, menu animation and Live without cropping.
 7. Leave a scene running with the app minimized for more than 2 minutes.
