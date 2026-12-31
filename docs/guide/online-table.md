@@ -29,6 +29,7 @@ Only one person hears footsteps behind them. The others see their face. It is th
 With the session open, the page of the tome is also where the player can:
 
 - **See their own mind:** the Sanity in a dial of 99 marks, the limit that the Mythos has already taken, the insanity and the bout of the moment. The less Sanity, the more the page decays.
+- **Feel the bout:** during a bout, the page changes in a different way for each of the ten, such as mist, claws, eyes or an endless corridor. Touching it is worth it.
 - **Change their own Sanity:** **I lost Sanity** or **I regained**, and how many points. The same rule as your buttons applies, with shock, INT roll and bout. A card tells you, and **Ctrl+Z** undoes the loss.
 - **Answer the INT roll**, when a loss of 5 or more asks for it.
 - **Trade letters:** in **Whisper**, write in the page of the player, and the sentence shows up in ink on their phone. They answer in **Write to the Keeper**, and only you read it.

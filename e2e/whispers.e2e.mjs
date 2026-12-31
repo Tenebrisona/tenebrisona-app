@@ -204,6 +204,24 @@ test('a private bout is heard only in the headphones', async () => {
   await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
 })
 
+test('each bout has its own effect in the page, and takes it away when it ends', async () => {
+  const { BOUT_KINDS } = await app.evaluate(() => import('/src/shared/types/sanity.types.ts').then(({ BOUT_KINDS }) => ({ BOUT_KINDS })))
+  const omen = () => phone.evaluate(() => document.querySelector('[data-omen]')?.dataset.omen ?? null)
+  const name = await phone.evaluate(() => document.querySelector('h1').textContent)
+  const seen = []
+  for (const kind of BOUT_KINDS) {
+    await sanity(1, { type: 'sanity_lost', amount: 5 }, { type: 'int_check_passed', hours: 5 }, { type: 'bout_started', kind, rounds: 5 })
+    seen.push(await waitFor(omen, `the effect of ${kind}`))
+    await sleep(250)
+    await endBout(1)
+    await waitFor(async () => (await omen()) === null, `the effect of ${kind} to leave`)
+  }
+  assert.equal(new Set(seen).size, 10)
+  await waitFor(() => phone.evaluate((name) => document.querySelector('h1').textContent === name, name), 'the name to come back whole')
+  assert.deepEqual(phone.problems, [])
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
+})
+
 test('with the screen off, the phone stays connected, awake and heard', async () => {
   await phone.setScreen(false)
   // Longer than what the app waits for a page that sleeps, and nothing plays meanwhile

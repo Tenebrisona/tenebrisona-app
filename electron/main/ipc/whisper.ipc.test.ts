@@ -21,6 +21,7 @@ vi.mock('../broadcast.js', () => ({ broadcast: (...args: unknown[]) => sent.push
 
 const { registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
 const { parseWhisperCue } = await import('./whisper-cue.js')
+const { parsePhoneSheets } = await import('./whisper-sheet.js')
 registerWhisperHandlers()
 const invoke = async (channel: string, ...args: unknown[]) => await handlers.get(channel)!({}, ...args) as WhisperServerStatus
 
@@ -98,4 +99,16 @@ describe('what comes from the page of the app', () => {
       expect(() => parseWhisperCue(cue)).toThrow(TypeError)
     }
   })
+})
+
+it('takes a bout with one of the ten effects of the page', () => {
+  const sheet = (bout: unknown) => [{
+    investigatorId: 1, playerName: 'Ana', sanity: 40, maxSanity: 99, mythos: 0, threshold: 'normal', phase: 'bout', insanity: 'temporary',
+    bout, vital: null, isDead: false, canLose: false, canGain: true, canEdit: true, canWrite: true
+  }]
+  const bout = { label: 'Paranoia', line: 'Não olhe para trás.', rounds: 4, omen: 4 }
+  expect(parsePhoneSheets(sheet(bout))[0].bout).toEqual(bout)
+  for (const bad of [{ ...bout, omen: 0 }, { ...bout, omen: 11 }, { ...bout, omen: 1.5 }, { ...bout, line: 3 }]) {
+    expect(() => parsePhoneSheets(sheet(bad))).toThrow()
+  }
 })
