@@ -4,6 +4,19 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.1.0] - 2026-12-31
+
+### Fones da Mesa
+- O tomo do celular agora é um livro de verdade: capa de couro com ouro gasto e uma medalha de latão, que brilha conforme a luz e o dedo. Ao abrir, a capa pesa, as folhas impressas viram uma a uma, e a última mostra a ficha. A página é de papel antigo, com manchas e a curva da costura.
+
+### Loucura no celular
+- Os efeitos dos surtos entram e saem aos poucos, junto com as cores da página, e um dá lugar ao outro sem corte.
+- No desmaio, a vista embaça, dobra e escurece, com luzes fora de foco, no lugar da pálpebra.
+- Na paranoia, mais olhos se abrem em volta do campo enquanto o jogador escreve ao Guardião, e todos olham para o texto.
+- Na pessoa significativa, alguém está de corpo inteiro na porta iluminada, com a sombra no chão. A cada escuridão, é outra pessoa, e mais perto.
+- Na violência, o sangue parece mais real, com névoa de gotas finas e o rastro do golpe.
+- Nas dez telas, os textos, os botões e o número ficam mais fáceis de ler sobre o efeito. A amnésia ficou só com a névoa, sem a mão no vidro.
+
 ## [1.0.0] - 2026-12-31
 
 ### Loucura no celular

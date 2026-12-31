@@ -4,6 +4,19 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.1.0] - 2026-12-31
+
+### Table headphones
+- The tome of the phone is now a real book: a leather cover with worn gold and a brass medal, which shines with the light and the finger. When it opens, the cover has weight, the printed sheets turn one by one, and the last one shows the sheet of the investigator. The page is old paper, with stains and the curve of the seam.
+
+### Madness on the phone
+- The effects of the bouts come and go slowly, together with the colors of the page, and one gives its place to another without a cut.
+- In the faint, the sight blurs, doubles and goes dark, with lights out of focus, in place of the eyelid.
+- In paranoia, more eyes open around the field while the player writes to the Keeper, and all of them look at the text.
+- In the significant person, somebody stands whole in a lit door, with the shadow on the floor. Each time it goes dark, it is somebody else, and closer.
+- In violence, the blood looks more real, with a mist of fine drops and the trail of the blow.
+- In all ten screens, the texts, the buttons and the number are easier to read over the effect. Amnesia keeps only the mist, without the hand on the glass.
+
 ## [1.0.0] - 2026-12-31
 
 ### Madness on the phone
