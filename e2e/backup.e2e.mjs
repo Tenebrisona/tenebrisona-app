@@ -34,7 +34,12 @@ const shot = async (name) => {
 }
 /** Confirms in the window, and opens the app again as the system would. */
 const restore = async () => {
-  await app.click('Restaurar e reabrir', 'dialog[open]')
+  // The page can be gone before it answers that it was clicked
+  await app.evaluate(() => {
+    const button = [...document.querySelectorAll('dialog[open] button')].find(({ textContent }) => textContent === 'Restaurar e reabrir')
+    if (!button) throw new Error('there is nothing to confirm')
+    setTimeout(() => button.click(), 100)
+  })
   await waitFor(async () => said().includes('relaunched'), 'the app to close and open again', 20_000)
   await app.kill()
   await open()
