@@ -88,6 +88,8 @@
   position: sticky;
   bottom: 3.25rem;
   z-index: 1;
+  /* Fecha a fresta dos cantos, por onde o que rola aparecia */
+  box-shadow: 0 var(--space-3) 0 var(--color-leather);
 }
 
 .modal:has(.message.is-error + .actions) {

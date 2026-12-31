@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.1.2] - 2026-12-31
+
+### Finish
+- With a screen reader, the buttons to listen in the effects and in the Voice Creator only say "Listen" or "Stop", without "pressed".
+- With the screen enlarged, the title of the failure screen is not cut, and an error in a playlist or in an investigator does not cover the field to fix.
+- In the Timeline, changing the filter goes back to the most recent events.
+
 ## [1.1.1] - 2026-12-31
 
 ### Voice Creator

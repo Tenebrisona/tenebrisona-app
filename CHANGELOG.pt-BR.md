@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.1.2] - 2026-12-31
+
+### Acabamento
+- No leitor de tela, os botões de ouvir dos efeitos e do Criador de Vozes dizem só "Ouvir" ou "Parar", sem "pressionado".
+- Com a tela ampliada, o título da tela de falha não é cortado, e um erro na playlist ou no investigador não cobre o campo a corrigir.
+- Na Linha do tempo, trocar o filtro volta aos eventos mais recentes.
+
 ## [1.1.1] - 2026-12-31
 
 ### Criador de Vozes
