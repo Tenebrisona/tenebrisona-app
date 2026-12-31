@@ -427,7 +427,7 @@ describe('whispers to who plays by the tabletop', () => {
     writeFileSync(filePath, 'the sound')
     bridge = createVttBridge({
       parseEvent: parseVttEvent, onEvent: () => {}, onStatus: () => {}, onWhispers, onWhisperLost: (loss) => lost.push(loss), now: () => time,
-      findSound: () => ({ filePath, startMs: 100, endMs: null, volume: 0.5, sound: { ...DEFAULT_ASSET_SOUND, pan: 0.5 } })
+      findSound: ({ kind }) => kind !== 'asset' ? null : ({ filePath, startMs: 100, endMs: null, volume: 0.5, sound: { ...DEFAULT_ASSET_SOUND, pan: 0.5 } })
     })
     port = (await bridge.start(0, TOKEN)).port
     session(investigator(1, 'Actor.a'), investigator(2, 'Actor.b'), investigator(3, null))
