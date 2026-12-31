@@ -2,7 +2,7 @@
  * The page of the investigator, in the phone. Like the client, it goes as source: it uses nothing from
  * outside itself but the browser, and knows no rule. What the app allows comes with the sheet.
  */
-import type { createOmens as CreateOmens } from './whisper-omens.js'
+import type { createOmens as CreateOmens, Outlines } from './whisper-omens.js'
 import type { PhoneAct, PhoneSheet } from '../../src/shared/types/whisper.types.js'
 import type { tome as Tome } from '../../src/shared/i18n/pt-BR/tome.js'
 
@@ -21,7 +21,7 @@ export interface TomePage {
   drop: () => void
 }
 
-export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens, shaders: readonly string[]): TomePage {
+export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens, shaders: readonly string[], figures: Outlines): TomePage {
   const ERASED_KEY = 'tenebrisona.erased'
   const TICKS = 99
   const SVG = 'http://www.w3.org/2000/svg'
@@ -52,7 +52,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   const buzz = (pattern: number[]) => {
     if ('vibrate' in navigator) navigator.vibrate(pattern)
   }
-  const omens = createOmens(shaders, buzz)
+  const omens = createOmens(shaders, figures, buzz)
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className = '') => {
     const element = document.createElement(tag)
     element.textContent = text
@@ -134,6 +134,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
     const isDying = sheet?.vital?.isDying === true && !isOver
     page.dataset.tone = isDying ? 'dying' : isOver ? 'over' : isBout ? 'bout' : 'plain'
     omens.show(page.dataset.tone === 'bout' && sheet?.bout ? sheet.bout.omen : null)
+    if (note.textContent === texts.writeHint || note.textContent === texts.writeDoubt) note.textContent = promise()
     root.dataset.mood = !sheet ? 'normal' : isDying || isBout || sheet.isDead || sheet.phase === 'permanent' || sheet.threshold === 'abyss' ? 'night' : sheet.threshold
     beat(isDying && sheet?.vital ? sheet.vital.bpm : null)
     const player = byId('player')
@@ -141,11 +142,14 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
     if (sheet) player.textContent = fill(texts.player, { name: sheet.playerName })
   }
 
+  /** While they look at the page, the promise that nobody else reads is not so sure. */
+  const promise = () => (root.dataset.omen === '4' ? texts.writeDoubt : texts.writeHint)
+
   const act = (value: PhoneAct) => {
     if (waiting) return
     const id = `${Date.now().toString(36)}-${++acts}`
     word.textContent = ''
-    note.textContent = texts.writeHint
+    note.textContent = promise()
     if (!say({ type: 'act', id, act: value })) return fail(value.kind)
     waiting = { id, kind: value.kind }
     draw()
@@ -272,7 +276,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
     const text = field.value.trim()
     if (text) act({ kind: 'letter', text })
   })
-  field.addEventListener('input', () => { note.textContent = texts.writeHint })
+  field.addEventListener('input', () => { note.textContent = promise() })
 
   draw()
   return {

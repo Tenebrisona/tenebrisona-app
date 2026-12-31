@@ -45,6 +45,7 @@ export const tome = {
   erase: 'Apagar a tinta',
   write: 'Escrever ao Guardião',
   writeHint: 'Só o Guardião lê.',
+  writeDoubt: 'Será que só ele vai ler?',
   send: 'Enviar',
   sent: 'O Guardião recebeu.',
   refused: 'O Guardião não aceitou a mudança.',

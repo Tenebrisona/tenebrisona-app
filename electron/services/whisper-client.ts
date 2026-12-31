@@ -5,7 +5,7 @@
  * Order of the sound: the player of the cues, the volume of the phone.
  */
 import type { createAcoustics as CreateAcoustics } from '../../src/shared/acoustics.js'
-import type { createOmens as CreateOmens } from './whisper-omens.js'
+import type { createOmens as CreateOmens, Outlines } from './whisper-omens.js'
 import type { TomeTexts, createTomePage as CreateTomePage } from './whisper-tome.js'
 import type { createWhisperPlayer as CreateWhisperPlayer, WhisperPlayer } from './whisper-player.js'
 import type { ToPhone } from './whisper-protocol.js'
@@ -31,6 +31,8 @@ export interface WhisperClientConfig {
   revokedCode: number
   /** The picture of each bout, for `createOmens`. */
   omens: readonly string[]
+  /** The outlines that some of them use. */
+  figures: Outlines
 }
 
 export function runWhisperClient(
@@ -81,7 +83,7 @@ export function runWhisperClient(
     socket.send(JSON.stringify(message))
     return true
   }
-  const tome = createTomePage(config.tome, say, createOmens, config.omens)
+  const tome = createTomePage(config.tome, say, createOmens, config.omens, config.figures)
 
   const readVolume = () => {
     try {

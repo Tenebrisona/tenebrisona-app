@@ -12,7 +12,7 @@ export const game = {
   bout_hysteria: 'Physical Hysterics or Emotional Outburst',
   bout_phobia: 'Phobia',
   bout_mania: 'Mania',
-  boutOmen_amnesia: 'What was your name again? Wipe the mist with your finger.',
+  boutOmen_amnesia: 'What was your name again?',
   boutOmen_psychosomatic_disability: 'The body stopped obeying. Something runs under the skin.',
   boutOmen_violence: 'Somebody has to pay for this. Now.',
   boutOmen_paranoia: 'Do not look back. They are already looking.',

@@ -52,7 +52,7 @@ float halo=press*exp(-max(d,0.)/16.)*(1.-mark);
 float low=mix(1.,.34,smoothstep(H.y+H.z*.92,H.y+H.z*1.3,p.y+(f-.5)*60.));
 float thick=clamp(.74+.85*(f-.36),0.,1.)*smoothstep(0.,1.,T/3.2-1.1*f+.35);
 thick=mix(thick,1.,halo*.5);
-float a=thick*low*(1.-open)*(1.-.8*inBox(p,W,34.));
+float a=thick*low*(1.-open)*(1.-.8*inBox(p,W,34.))*(1.-.6*inBox(p,N,26.));
 vec3 lit=mix(cPage*.74,mix(cPage,vec3(1),.5),smoothstep(.28,.74,f+w.x*.18-.06));
 lit=mix(lit,vec3(1),halo*.4);
 lit=mix(lit,cBlood*.55+cPage*.2,mark*.72);
@@ -60,192 +60,191 @@ float rim=open*(1.-open)*4.*low;
 lit=mix(lit,cPage*.5,rim*.45);a=max(a,rim*.3);
 return vec4(lit*a,a);}`
 
-/** The page is skin. It has veins, it beats from the dial, and something crawls under it towards the finger. */
+/** The page is numb skin with dark veins that beat. Two hands press it from below, in turns, and something long crawls towards the finger. In M: the hands. */
 const SKIN = `
-float crawl(vec2 p){float v=0.;
-for(int i=0;i<3;i++){float k=float(i),s=T*(.32+.07*k)+k*2.4;
-for(int j=0;j<5;j++){float b=s-float(j)*.075;
-vec2 c=vec2(R.x*(.5+.44*sin(b*1.3+k)),R.y*(.5+.45*sin(b*.83+k*1.9)));
-vec2 e=p-c;v=max(v,exp(-dot(e,e)/(150.-float(j)*18.)));}}
-return v;}
-float vein(vec2 q,float beat){
-float a=1.-abs(2.*noise(q*1.15)-1.),b=1.-abs(2.*noise(q*2.5+4.)-1.),c=1.-abs(2.*noise(q*5.1+1.7)-1.);
-return max(smoothstep(.88-.05*beat,1.,a),max(.62*smoothstep(.86-.03*beat,1.,b),.3*smoothstep(.84,1.,c)));}
-float tall(vec2 p,vec2 bend,float beat){vec2 e=p-F.xy;
-return vein(p/118.+bend,beat)*(7.+4.*beat)+crawl(p)*15.+fbm3(p/30.)*9.+noise(p/3.2)*.7+F.z*16.*exp(-dot(e,e)/1500.);}
+float push(float k){float at=mod(T+k*4.5,9.);return smoothstep(.2,2.2,at)*(1.-smoothstep(4.6,6.6,at))*(.93+.07*sin(T*4.4));}
+float under(vec2 p){vec2 sway=vec2(sin(T*1.3),cos(T*1.7))*1.6;vec2 m=texture2D(M,(p+sway)/R).rg;return max(m.r*push(0.),m.g*push(1.));}
+float worm(vec2 p){float v=0.;for(int j=0;j<9;j++){float b=T*.42-float(j)*.045;
+vec2 c=vec2(R.x*(.5+.43*sin(b*1.3)),R.y*(.55+.4*sin(b*.83+1.)));
+c=mix(c,F.xy+vec2(26.*sin(b*9.),float(j)*12.-40.),F.z);
+vec2 e=p-c;v+=exp(-dot(e,e)/(170.-float(j)*12.));}return min(v*.55,1.);}
+float vein(vec2 p,float beat){vec2 q=p/150.+.42*vec2(fbm3(p/70.),fbm3(p/70.+9.2));
+float a=abs(noise(q*1.5)-.5),b=abs(noise(q*3.3+4.)-.5),near=smoothstep(.2,.02,a);
+return max(smoothstep(.022+.012*beat,.004,a),.6*near*smoothstep(.04,.008,b));}
+float tall(vec2 p,float beat){return under(p)*46.+worm(p)*15.+vein(p,beat)*(1.8+2.4*beat)+fbm3(p/80.)*12.+noise(p/2.4)*.3+noise(p/7.)*.4;}
 vec4 omen(vec2 p){
-float far=length(p-H.xy),beat=pow(max(0.,sin(T*5.2-far*.013)),7.)+.55*pow(max(0.,sin(T*5.2-far*.013-.95)),7.);
-vec2 bend=1.15*vec2(fbm3(p/107.),fbm3(p/107.+9.2));
-float h=tall(p,bend,beat);
-vec3 n=normalize(vec3(h-tall(p+vec2(1.6,0),bend,beat),h-tall(p+vec2(0,1.6),bend,beat),2.3));
-float v=vein(p/118.+bend,beat),worm=crawl(p),tone=fbm3(p/90.+3.);
-vec3 skin=mix(cDeep*1.5,mix(cBlood,cRose,.34)*.72,.22+.62*tone);
-skin=mix(skin,cBrass*.36,smoothstep(.55,.8,fbm3(p/60.+20.))*.35);
-skin=mix(skin,mix(cBlood*1.25,vec3(.1,.04,.12),.42),v*(.82-.25*beat));
-skin+=cBlood*.55*beat*(.25+v);
-skin=mix(skin,cRose*.42,worm*.35);
-float light=max(0.,dot(n,normalize(vec3(-.5,-.68,.62))));
-vec3 c=skin*(.28+1.05*light);
-c+=cRose*.42*pow(max(0.,dot(n,normalize(vec3(-.32,-.5,1.)))),38.);
+float far=length(p-H.xy),wave=T*4.4-far*.011,beat=pow(max(0.,sin(wave)),7.)+.55*pow(max(0.,sin(wave-.95)),7.);
+float h=tall(p,beat);
+vec3 n=normalize(vec3(h-tall(p+vec2(1.6,0),beat),h-tall(p+vec2(0,1.6),beat),1.9));
+float u=under(p),v=vein(p,beat)*(1.-.75*smoothstep(.35,.8,u)),tone=fbm3(p/84.+3.);
+vec3 skin=mix(mix(cBone,cRose,.35)*vec3(.68,.53,.5),vec3(.36,.29,.29),smoothstep(.34,.66,tone));
+skin=mix(skin,cBlood*1.15+vec3(.09,.06,.05),.3*smoothstep(.5,.75,fbm3(p/60.+20.)));
+skin=mix(skin,cBlood*1.1+vec3(.12,.07,.06),.6*smoothstep(.06,.3,u)*smoothstep(.75,.35,u));
+skin=mix(skin,cBone*.86,.75*smoothstep(.5,.95,u));
+skin=mix(skin,mix(vec3(.13,.06,.17),cBlood,.25+.6*beat),v*.8);
+skin+=cBlood*.28*beat*(1.-v);
+float light=max(0.,dot(n,normalize(vec3(-.55,-.62,.72))));
+vec3 c=skin*(.1+1.08*light);
+c+=cBone*.26*pow(max(0.,dot(n,normalize(vec3(-.34,-.4,1.)))),24.)*(.6+.4*noise(p/2.6));
 vec2 e=min(p,R-p);float edge=min(e.x,e.y)/(R.x*.5);
-float grown=smoothstep(0.,.22,T*.34-edge+(tone-.5)*.7);
-c+=cRose*.3*grown*(1.-grown)*4.;
-c*=mix(1.,.36,words(p));c*=1.-.5*smoothstep(1.15,.2,far/H.z);
+float grown=smoothstep(0.,.22,T*.5-edge+(tone-.5)*.7);
+c*=.42+.58*smoothstep(0.,.32,edge);
+c+=cBlood*1.4*grown*(1.-grown)*4.;
+c*=mix(1.,.34,words(p));c*=1.-.56*smoothstep(.62,.1,length((p-H.xy)*vec2(.8,1.))/H.z);
 return vec4(c,1.)*grown;}`
 
-/** Something claws the page from the other side: torn lips, wet flesh below, and blood that runs. */
-const CLAWS = `
-vec4 omen(vec2 p){
-float mist=fbm(p/110.+vec2(0,T*.06)),hit=0.;vec2 e=min(p,R-p);
-vec4 o=vec4(0);
-float jag=(noise(p/4.5)-.5)*2.6+(noise(p/14.)-.5)*7.;
-for(int g=0;g<6;g++){vec4 s=P[g];if(s.w<=0.)continue;
-float age=T-s.z,live=1.-smoothstep(13.,17.,age);if(live<=0.)continue;
-hit=max(hit,exp(-age*3.2));
-vec2 far=p-s.xy;
-if(abs(far.x)<190.&&far.y>-190.&&far.y<390.){
-float an=(s.w-.5)*1.7,size=R.x*(.62+.2*fract(s.w*7.3));vec2 q=rot(an)*far;
-for(int i=0;i<4;i++){float k=float(i),sh=(k-1.5)*(R.x*.066),ln=size*(i==1?1.:i==2?.93:i==0?.72:.62);
-float a=q.y/ln+.5,open=smoothstep(0.,.13,age-k*.018);
-float bow=sin(clamp(a,0.,1.)*3.1416),cx=sh+bow*(8.+9.*sin(s.w*40.+k*2.));
-float w=(3.+R.x*.034*(i==1||i==2?1.:.75))*pow(bow,.62)*step(a,open);
-float x=q.x-cx,d=abs(x)-w+jag*.55*smoothstep(0.,6.,w);
-if(a>0.&&a<1.&&w>.5){
-float lip=smoothstep(9.,0.,d)*step(0.,d);
-float up=smoothstep(-7.,7.,-x);
-vec3 pc=mix(cDeep*.9,mix(cPage*2.+cBlood*.4,cRose,.22),up*(.25+.6*fbm3(p/7.)));
-o=lay(o,vec4(pc,1.)*lip*live*.86);
-float in1=smoothstep(.8,-.8,d),nx=clamp(x/max(w,1.),-1.,1.);
-float meat=noise(vec2(x/2.6+k*9.,q.y/19.)),deep=smoothstep(.75,.05,abs(nx+.12));
-vec3 fc=mix(cBlood*1.75+cRose*.1,cDeep*.45,deep*.86)*(.62+.75*meat);
-fc*=mix(.35,1.15,smoothstep(-1.,-.15,nx));
-fc+=cRose*.75*pow(max(0.,1.-abs(nx-.62)*3.4),3.)*smoothstep(.45,.8,noise(vec2(x/4.,q.y/7.+T*.35)));
-o=lay(o,vec4(fc,1.)*in1*live);}
-for(int j=0;j<2;j++){float r=fract(s.w*(31.+k*7.)+float(j)*.47),b=.36+.5*r;if(b>open)continue;
-vec2 m=vec2(sh+sin(b*3.1416)*(8.+9.*sin(s.w*40.+k*2.)),(b-.5)*ln);vec2 z=s.xy+m*rot(an);
-float fall=(40.+150.*fract(r*9.1))*(1.-exp(-max(0.,age-.35)*(.16+.3*r)));
-float dx=p.x-z.x-sin((p.y-z.y)*.05+r*9.)*1.6,dy=p.y-z.y,wd=1.3+1.7*fract(r*5.3);
-float dr=dy>0.&&dy<fall?abs(dx)-wd*(.7+.3*dy/fall):9.;dr=min(dr,length(vec2(dx,(dy-fall)*.72))-wd*1.75);
-float on=smoothstep(.8,-.6,dr);
-vec3 bc=cBlood*(1.15-.4*smoothstep(-1.,1.,dx/wd))+cRose*.7*smoothstep(1.,0.,length(vec2(dx+wd*.5,(dy-fall)*.5+1.))/1.3);
-o=lay(o,vec4(bc,1.)*on*live*step(.35,age));}}
-vec2 cell=floor(p/9.),sp=h2(cell+floor(s.w*91.));
-float blot=length(p-(cell+.25+.5*sp)*9.)-4.2*sp.y*sp.y;
-o=lay(o,vec4(cBlood*1.1,1.)*smoothstep(.7,-.5,blot)*step(sp.x,.42*(1.-length(far)/170.))*live*smoothstep(.05,.12,age));}}
-float haze=smoothstep(R.x*.42,0.,min(e.x,e.y))*(.35+.75*mist)*(.62+.3*sin(T*2.1))+hit*.5*(.4+mist);
-vec4 air=vec4(cBlood*(.95+.4*hit),1.)*clamp(haze,0.,.92);
-o*=1.-.42*words(p);
-return lay(air,o);}`
 
-/** Eyes open in the page, and one takes the whole dial. They follow the finger; the one under it shuts. */
+/** Somebody beats the page: a fist lands, what it hits cracks, and the blood of the knuckles runs. In M: red cracks, green blood. */
+const BLOWS = `
+vec2 fist(vec2 q){float d=9.,up=0.;
+for(int i=0;i<4;i++){float k=float(i)-1.5;vec2 a=vec2(k*.5,-.5+.07*k*k),b=vec2(k*.46,.3);
+float f=limb(q,a,b,.29,.25);if(f<d){d=f;up=pow(clamp(-f*3.6,0.,1.),.7)*mix(1.12,.3,smoothstep(-.55,.12,q.y))*(1.-.6*exp(-abs(q.y+.16+.05*k*k)*16.));}}
+vec2 z=abs(q-vec2(0,.06))-vec2(.74,.42);float palm=length(max(z,0.))-.16;d=min(d,palm);
+float t=limb(q,vec2(-.86,.36),vec2(.3,.66),.27,.22);if(t<.02){up=mix(up,clamp(-t*3.6,0.,1.)*.6,smoothstep(.02,-.05,t));}
+return vec2(min(d,t),up);}
+vec4 omen(vec2 p){
+vec2 shove=vec2(0);float hot=0.;vec4 hand=vec4(0);
+for(int g=0;g<6;g++){vec4 s=P[g];if(s.w<=0.)continue;float age=T-s.z;if(age>1.2)continue;
+vec2 far=p-s.xy;float l=length(far),ring=age*520.;
+shove+=far/max(l,1.)*exp(-pow((l-ring)/26.,2.))*9.*exp(-age*5.);
+hot=max(hot,exp(-age*3.)*exp(-l/80.));
+if(age<.42&&l<150.){float size=R.x*(.2+.2*exp(-age*22.)+.03*age);vec2 q=rot((s.w-.5)*1.1)*far/size;vec2 h=fist(q);
+float in1=smoothstep(.03,-.03,h.x),grain=noise(q*9.+s.w*20.);
+vec3 c=mix(cDeep*.8,mix(cBlood*1.7,cRose,.42),pow(h.y,1.4)*(.72+.4*grain));
+c=mix(c,cBlood*1.1,smoothstep(.55,.72,noise(q*3.4+s.w*9.))*.6);
+c+=cRose*.16*pow(h.y,6.);
+hand=vec4(c,1.)*in1*(1.-smoothstep(.2,.42,age));}}
+p-=shove;vec2 e=min(p,R-p);
+vec4 m=texture2D(M,p/R);
+float lane=floor(p.x/5.),run=h1(vec2(lane,3.)),mid=1.-abs(fract(p.x/5.)*2.-1.),drip=0.;
+if(run>.6)for(int i=1;i<6;i++)drip=max(drip,texture2D(M,(p-vec2(0,float(i)*21.*run))/R).g*(1.-float(i)*.13));
+float wet=max(m.g,drip*smoothstep(.15,.6,mid));
+float gx=texture2D(M,(p+vec2(1.5,0))/R).r-texture2D(M,(p-vec2(1.5,0))/R).r,gy=texture2D(M,(p+vec2(0,1.5))/R).r-texture2D(M,(p-vec2(0,1.5))/R).r;
+vec2 out1=p-H.xy;float a=atan(out1.y,out1.x),far=length(out1/vec2(1.,1.35))/R.x;
+float rage=noise(vec2(a*16.,floor(T*9.)*3.1))*noise(vec2(a*41.,floor(T*9.)*1.7+far*2.));
+float lines=smoothstep(.3,.5,rage)*smoothstep(.42,.85,far);
+float mist=fbm(p/105.+vec2(T*.05,-T*.09)),beat=.5+.5*sin(T*9.4);
+float haze=clamp(smoothstep(R.x*.5,0.,min(e.x,e.y))*(.4+.8*mist)*(.72+.2*beat)+.2*mist,0.,.95);
+vec4 o=vec4(cBlood*(.75+.4*mist+.1*beat),1.)*haze;
+o=lay(o,vec4(cDeep*.6,1.)*lines*.62);
+o=lay(o,vec4(cBlood*1.7,1.)*hot*.55);
+float gore=smoothstep(.34,.52,wet+(noise(p/4.)-.5)*.2);
+o=lay(o,vec4(cBlood*(1.25-.5*wet)+cRose*.3*smoothstep(.12,0.,abs(wet-.5))*noise(p/9.),1.)*gore*.95);
+float crack=smoothstep(.3,.62,m.r),lip=clamp((gx+gy)*-.9,0.,1.);
+o=lay(o,vec4(mix(cBone*.72,cRose*.6,gore),1.)*lip*.8);
+o=lay(o,vec4(mix(cNight*.2,cBlood*.35,.4),1.)*crack);
+o*=1.-.5*words(p);
+return lay(o,hand*(1.-.45*words(p)));}`
+
+/** One eye takes the whole dial, and others look from the dark, two by two. They follow the finger; the ones under it shut. */
 const EYES = `
+vec3 ball(vec2 q,vec2 gaze,float seed,float pr,float ir){
+vec2 g=q-gaze;g*=1.+.25*dot(gaze,gaze);float r=length(g),an=atan(g.y,g.x);
+float net=abs(noise(vec2(an*4.+seed,r*3.2)+.9*noise(q*6.+seed))-.5),fine=abs(noise(vec2(an*9.,r*6.+seed)+.8*noise(q*13.))-.5);
+float red=(smoothstep(.05,.0,net)+.6*smoothstep(.05,.0,fine))*smoothstep(ir*1.02,1.1,r);
+vec3 w=mix(cBone*vec3(.98,.94,.88),cRose*.62,smoothstep(.4,1.05,length(q))*.75);
+w=mix(w,cBlood*1.7,min(red,1.)*.72);
+float k=clamp((r-pr)/(ir-pr),0.,1.),f=noise(vec2(an*14.+seed,r*3.))*.45+noise(vec2(an*31.,r*5.+seed))*.35+noise(vec2(an*63.,r*8.))*.2;
+float ruff=.34+.1*noise(vec2(an*7.,seed))*2.-.1;
+vec3 inner=cLamp*.86,outer=mix(vec3(.36,.39,.27),cBrass*.6,.35);
+vec3 ic=mix(inner,outer,smoothstep(ruff-.12,ruff+.16,k+(f-.5)*.5));
+ic*=.42+1.15*f;ic*=1.-.55*smoothstep(.1,.0,abs(k-ruff))*.5;
+ic*=1.-.88*smoothstep(.76,1.,k);ic*=.66+.7*smoothstep(-ir,ir,g.y+g.x*.3);
+w=mix(w,ic,smoothstep(.02,-.02,r-ir));w*=1.-.35*smoothstep(.12,0.,abs(r-ir-.02));
+return mix(w,cNight*.16,smoothstep(.018,-.018,r-pr-.012*noise(vec2(an*6.,T*.6))));}
+float lash(vec2 q,float top){float v=0.;
+for(int i=-3;i<=3;i++){float id=floor(q.x*15.)+float(i),h=h1(vec2(id,4.)),x0=(id+.5+(h-.5)*.6)/15.;if(abs(x0)>.97)continue;
+float y0=-.66*pow(max(0.,1.-x0*x0),.72)*top,l=.2+.13*h,k=(y0-q.y)/l;if(k<0.||k>1.)continue;
+v=max(v,smoothstep(.02,.004,abs(q.x-x0-x0*.32*k*k-(h-.5)*.08*k)-.017*(1.-k)));}return v;}
 vec4 eye(vec2 q,float lid,vec2 gaze,float seed,float big){
-float ax=abs(q.x);if(ax>1.35||abs(q.y)>1.1)return vec4(0);
-float bow=max(0.,1.-q.x*q.x),top=-.66*lid*pow(bow,.72)-.02,bot=.5*lid*pow(bow,.85)+.02;
-float d=ax<1.?max(top-q.y,q.y-bot):length(vec2(ax-1.,q.y))+.02;
-float fold=exp(-abs(d-.17-.05*noise(q*5.+seed))*26.)*step(q.y,.1),pouch=exp(-abs(d-.2)*13.)*step(0.,q.y);
-float around=smoothstep(.46,0.,d);
-vec3 c=mix(cDeep*.7,cRose*.3+cBlood*.3,.35+.5*noise(q*7.+seed))*(1.-.75*fold)*(1.-.35*pouch);
-c+=cRose*.26*exp(-abs(d-.045)*42.);
-vec4 o=vec4(c,1.)*around*.9;
-float in1=smoothstep(.015,-.015,d);if(in1<=0.)return o;
-vec2 g=q-gaze;float r=length(g),an=atan(g.y,g.x),ir=big>.5?.62:.43;
-float red=smoothstep(.9,1.,1.-abs(2.*noise(vec2(an*5.+seed,r*3.4+noise(q*9.)))-1.))*smoothstep(ir,1.05,r);
-vec3 w=mix(cBone*1.06,cRose*.72,smoothstep(.45,1.05,length(q))*.8);
-w=mix(w,cBlood*1.5,red*.75)*(1.05-.5*dot(q,q));
-float fib=noise(vec2(an*11.+seed,r*5.))*.6+noise(vec2(an*29.,r*9.+seed))*.4;
-vec3 ic=mix(cLamp*1.12,cBrass*.55,smoothstep(ir*.42,ir,r+(fib-.5)*.16));
-ic*=.5+.95*fib;ic=mix(ic,cBlood*1.2,smoothstep(.55,.75,fib)*smoothstep(ir*.55,ir,r)*.45);
-ic*=1.-.9*smoothstep(ir*.8,ir,r);ic*=.75+.5*smoothstep(-.3,.4,g.y);
-float pr=big>.5?.36+.035*sin(T*1.1):0.;
-float pd=big>.5?r-pr:length(vec2(g.x*(4.6-1.6*sin(T*.7+seed)),g.y))-ir*.86;
-ic=mix(ic,cNight*.25,smoothstep(.02,-.02,pd));
-w=mix(w,ic,smoothstep(.012,-.012,r-ir));
-w*=mix(.22,1.,smoothstep(0.,.3,q.y-top));w*=mix(.6,1.,smoothstep(0.,.1,bot-q.y));
-if(big<.5)w+=vec3(1)*.95*smoothstep(.085,.03,length(q-gaze*.55-vec2(-.13,-.17)))+vec3(1)*.3*smoothstep(.05,.02,length(q-gaze*.55-vec2(.14,.13)));
-else w+=vec3(1)*.3*smoothstep(.13,.04,length((q-vec2(-.33,-.35))*vec2(1.,1.5)));
-w+=cRose*.5*exp(-abs(bot-.025-q.y)*60.);
-return lay(o,vec4(w,1.)*in1);}
-float blink(float s,float when){float k=fract((T+s*20.)/(3.2+4.*s))*(3.2+4.*s);float o=smoothstep(when,when+.35,T);
-return o*(1.-smoothstep(0.,.07,k)*(1.-smoothstep(.1,.24,k)));}
+float ax=abs(q.x);if(ax>1.5||abs(q.y)>1.25)return vec4(0);
+float bow=max(0.,1.-q.x*q.x),top=-.66*lid*pow(bow,.72)-.012,bot=.47*lid*pow(bow,.9)+.012;
+float d=ax<1.?max(top-q.y,q.y-bot):length(vec2(ax-1.,q.y*.8))+.012;
+float fold=exp(-abs(q.y-top*1.34+.1)*20.)*step(ax,1.)*bow,bag=exp(-abs(q.y-bot*1.5-.13)*14.)*bow;
+float pores=noise(q*17.+seed)*.5+noise(q*5.+seed)*.5;
+vec3 c=mix(cDeep*.8,cRose*.3+cBlood*.22,(.25+.6*pores)*smoothstep(.55,.0,d));
+c*=1.-.7*fold;c*=1.-.45*bag;c+=cRose*.12*exp(-abs(q.y-top*1.34+.19)*16.)*bow;
+c=mix(c,cBlood*.9,.5*exp(-max(d,0.)*9.));
+vec4 o=vec4(c,1.)*smoothstep(.62,.05,d+.12*pores)*(big>.5?.95:.8);
+float in1=smoothstep(.014,-.014,d);
+if(in1>0.){float pr=big>.5?.3+.045*sin(T*1.1)+.03*F.z:.17+.05*sin(T*.8+seed);
+vec3 w=ball(q,gaze,seed,pr,big>.5?.62:.47);
+w*=mix(.16,1.,smoothstep(0.,.36,q.y-top));w*=mix(.55,1.,smoothstep(0.,.12,bot-q.y));w*=1.-.4*smoothstep(.55,1.,ax);
+vec2 s=q-gaze*.5-vec2(-.17,-.2);w+=vec3(1.,.96,.88)*(big>.5?.42:.95)*smoothstep(.02,-.02,max(abs(s.x+s.y*.2)-.07,abs(s.y)-.1));
+s=q-gaze*.5-vec2(.16,.17);w+=vec3(1)*.16*smoothstep(.09,.02,length(s));
+w+=cRose*.55*exp(-abs(bot-.03-q.y)*55.)*(.5+.5*noise(vec2(q.x*20.,seed)));
+w=mix(w,cRose*.55+cBlood*.3,smoothstep(.12,.05,length(q-vec2(-.93,.03))));
+o=lay(o,vec4(w,1.)*in1);}
+if(big>.5&&lid>.3)o=lay(o,vec4(cNight*.3,1.)*lash(q,lid)*.95);
+return o;}
+float blink(float s,float when){float len=3.2+4.*s,k=mod(T+s*20.,len);
+return smoothstep(when,when+.5,T)*(1.-smoothstep(0.,.07,k)*(1.-smoothstep(.1,.26,k)));}
 vec4 omen(vec2 p){
-float C=R.x/4.4;vec2 g=p/C;g.x+=.5*mod(floor(g.y),2.);vec2 id=floor(g),s=h2(id+3.);
-vec2 c=(id+.5+(s-.5)*.42)*C;c.x-=.5*mod(id.y,2.)*C;
-float size=C*(.2+.19*s.x*s.y+.05);vec2 q=rot((s.x-.5)*1.1)*(p-c)/size;
-vec4 o=vec4(cNight,1.)*.25*fbm3(p/60.);
-float room=length(c-H.xy)-H.z*1.12-size,talk=max(inBox(c,vec4(W.x-size*.7,W.y-size*.5,W.z+size*.7,W.w+size*.5),1.),inBox(c,vec4(N.x-size*.6,N.y-size*.4,N.z+size*.6,N.w+size*.4),1.));
-vec2 to=F.xy-c;float near=F.z*smoothstep(size*1.7,size*.9,length(to));
-vec2 gaze=normalize(to+.01)*vec2(.36,.2)*smoothstep(0.,90.,length(to));
-gaze=rot((s.x-.5)*1.1)*gaze+(h2(vec2(floor(T*7.),s.x*99.))-.5)*.02;
-if(room>0.&&talk<.5&&s.x<.86)o=lay(o,eye(q,blink(s.y,.3+5.5*s.x)*(1.-near),gaze,s.x*40.,0.)*vec4(.8,.8,.8,.96));
+vec4 o=vec4(cNight*.6,1.)*(.35+.3*fbm3(p/60.));
+vec2 C=vec2(R.x/2.15,R.x/3.7),g=p/C;float odd=mod(floor(g.y),2.);g.x+=.5*odd;vec2 id=floor(g),s=h2(id+3.);
+vec2 c=(id+.5+(s-.5)*vec2(.2,.24))*C;c.x-=.5*odd*C.x;
+float size=R.x*(.052+.03*s.x),tilt=(s.y-.5)*.7;vec2 q=rot(tilt)*(p-c);float side=q.x<0.?-1.:1.;
+vec2 mine=c+vec2(side*size*1.42,0)*rot(tilt);
+float reach=size*2.5,free=length((c-H.xy)*vec2(.9,1.))-H.z*1.2-size,talk=max(inBox(c,vec4(W.x-reach*.4,W.y-size,W.z+reach*.4,W.w+size),1.),inBox(c,vec4(N.x-reach*.4,N.y-size,N.z+reach*.4,N.w+size),1.));
+vec2 to=F.xy-c;float near=F.z*smoothstep(size*3.4,size*1.8,length(to));
+vec2 gaze=rot(tilt)*(normalize(to+.01)*vec2(.4,.17)*smoothstep(0.,90.,length(to)))+(h2(vec2(floor(T*5.),s.x*99.))-.5)*.025;
+if(free>0.&&talk<.5&&s.x<.9){vec2 z=vec2((q.x-side*size*1.42)*-side,q.y)/size;gaze.x*=-side;
+o=lay(o,eye(z,blink(s.y,.3+5.*s.x)*(1.-near)*(.7+.3*s.x),gaze,s.x*40.,0.)*vec4(vec3(.5+.45*s.y),1.));}
 to=F.xy-H.xy;
-vec4 big=eye((p-H.xy)/(H.z*1.4),blink(.31,0.),normalize(to+.01)*vec2(.1,.05)*smoothstep(0.,120.,length(to)),7.,1.);
-o=lay(o,big*vec4(.62,.62,.62,.94));
-return o;}`
+vec4 big=eye((p-H.xy)/(H.z*1.4),blink(.31,0.),normalize(to+.01)*vec2(.12,.06)*smoothstep(0.,120.,length(to)),7.,1.);
+o=lay(o,big*vec4(vec3(.8*(1.-.42*smoothstep(26.,6.,abs(abs(p.y-H.y)-H.z*.46))*smoothstep(H.z*.5,H.z*.2,abs(p.x-H.x)))),.98));
+o.rgb*=1.-.4*words(p);
+return o*smoothstep(0.,.8,T);}`
 
-/** Somebody stands in the smoke with the light behind. The light fails, and they are closer. Their face is the dial. */
+
+/** Somebody stands before the light. The lamp fails, and it is somebody else, and closer. In M: who it is. `A`: where the feet are. */
 const SHADE = `
-float body(vec2 q){float d=length(q*vec2(1.12,.88))-1.;
-d=melt(d,limb(q,vec2(0,.7),vec2(0,1.5),.5,.6),.3);
-d=melt(d,limb(q,vec2(-1.5,1.98),vec2(1.5,1.98),.5,.5),.7);
-d=melt(d,limb(q,vec2(-1.72,2.1),vec2(-2.3,6.4),.4,.27),.2);d=melt(d,limb(q,vec2(1.72,2.1),vec2(2.3,6.4),.4,.27),.2);
-d=melt(d,limb(q,vec2(0,2.8),vec2(0,6.),1.32,.98),.3);
-return melt(d,min(limb(q,vec2(-.55,6.),vec2(-.72,13.),.62,.42),limb(q,vec2(.55,6.),vec2(.72,13.),.62,.42)),.25);}
+float who(vec2 p){return p.x<0.||p.y<0.||p.x>R.x||p.y>R.y?0.:texture2D(M,p/R).a;}
+float soft(vec2 p,float r){float v=0.,all=0.;for(int i=0;i<22;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/22.),w=1.2-l;v+=w*who(p+r*1.9*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
 vec4 omen(vec2 p){
-float LAP=6.5,n=floor(T/LAP),at=T-n*LAP,k=min(n,4.)/4.;
-float lamp=1.-.86*smoothstep(LAP-.75,LAP-.7,at)*step(.3,fract(at*7.3));lamp*=1.-smoothstep(LAP-.28,LAP-.22,at);lamp*=smoothstep(0.,.4,at+step(.5,n)*0.);
-lamp*=.93+.07*sin(T*9.)*sin(T*5.3);
-vec2 blow=p-F.xy;float gust=F.z*exp(-dot(blow,blow)/7000.);
-vec2 q0=p-normalize(blow+.01)*gust*46.;
-vec2 q=q0/150.;vec2 w=vec2(fbm3(q+vec2(T*.05,-T*.09)),fbm3(q+vec2(4.,-T*.07)));
+float LAP=6.5,at=mod(T,LAP),lamp=1.-.93*smoothstep(LAP-1.3,LAP-1.22,at)*step(.5,fract((at-LAP+1.3)*1.54));
+lamp*=smoothstep(0.,.5,at);lamp*=.95+.05*sin(T*7.)*sin(T*4.3);
+vec2 blow=p-F.xy;float gust=F.z*exp(-dot(blow,blow)/6000.);
+vec2 q=p/150.;vec2 w=vec2(fbm3(q+vec2(T*.05,-T*.09)),fbm3(q+vec2(4.,-T*.07)));
 float smoke=fbm(q*1.2+w*2.1+vec2(0,-T*.06));
-float s=H.z*mix(.34,.86,k);
-vec2 b=(q0-H.xy-vec2(sin(T*.6)*s*.05,0))/s;b=rot(sin(T*.37)*.05*smoothstep(1.5,0.,b.y))*b;
-float d=body(b)+(smoke-.5)*(.34+2.4*gust)+(noise(b*7.+T*.4)-.5)*.09+gust*1.3;
-float far=length((p-H.xy-vec2(0,H.z*.5))/vec2(1.,1.5));
-float glow=exp(-far*far/(R.x*R.x*.42))*(.6+.75*smoothstep(.3,.72,smoke));
-vec3 air=mix(cBrass*.42,cLamp*1.02,glow)*glow*lamp;
-float rays=noise(vec2(atan(p.x-H.x,p.y-H.y+H.z*1.6)*9.,T*.12));air*=.72+.5*rays;
-float man=smoothstep(.09,-.1,d);
-vec3 dark=cNight*.5+cBrass*.1*smoke*smoothstep(1.,7.,b.y)*lamp;
-dark+=cLamp*lamp*.5*exp(-abs(d+.03)*13.)*(.4+.8*smoke);
-vec3 c=mix(air,dark,man);
-vec2 z=vec2(abs(b.x)-.37,b.y+.38);
-c+=cBone*man*smoothstep(.25,1.,k)*(.8*smoothstep(.055,.02,length(z*vec2(.8,1.3)))+.22*exp(-dot(z,z)*42.))*step(.12,fract(T/4.7));
-c=mix(c,cNight*.6,(1.-man)*(1.-lamp)*.5);
+vec2 b=p+(w-.5)*(5.+110.*gust)-normalize(blow+.01)*gust*30.;b.x+=sin(T*.5)*3.*clamp((A-p.y)/R.y,0.,1.);
+float man=soft(b,1.8+gust*12.),near=soft(b,13.);
+float door=length((p-vec2(R.x*.5,H.y+H.z*.35))/vec2(1.,1.7))/R.x;
+float glow=exp(-door*door*5.2)*(.62+.62*smoothstep(.25,.75,smoke));
+vec3 air=mix(cBrass*.34,mix(cLamp,cBone,.25)*1.08,clamp(glow*1.15,0.,1.))*(.06+glow)*lamp;
+vec2 ray=p-vec2(R.x*.5,H.y-H.z*.3);air*=.78+.42*noise(vec2(atan(ray.x,ray.y)*8.,T*.12));
+float ground=smoothstep(A-5.,A+22.,p.y),deep1=p.y-A;
+vec3 floor1=cLamp*lamp*.34*exp(-pow((p.x-R.x*.5)/(R.x*.2+deep1*.5),2.))*exp(-deep1/(R.y*.24))*(.6+.6*noise(vec2(p.x/40.,p.y/3.)));
+air=mix(air,floor1,ground);
+vec2 fallen=vec2(R.x*.5+(b.x-R.x*.5)/(1.+max(deep1,0.)*.0035),A-deep1*1.15);
+air*=1.-.92*ground*soft(fallen,3.+max(deep1,0.)*.03);
+vec3 dark=cNight*.3+cBrass*.05*smoke*lamp;
+dark+=mix(cLamp,cBone,.3)*lamp*.2*glow*smoothstep(.8,.45,near)*smoothstep(.4,.9,man);
+vec3 c=mix(air,dark,smoothstep(.3,.7,man));
+c+=cLamp*lamp*glow*.16*near*(1.-man);
 for(int i=0;i<2;i++){float L=float(i),G=30.+17.*L;vec2 m=p+vec2(sin(T*.3+L)*16.,-T*(5.+4.*L))+gust*60.;vec2 id=floor(m/G),h=h2(id+L*50.);
-c+=cLamp*lamp*glow*.95*smoothstep(1.5+L*.6,.2,length(m-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.));}
-c*=1.-.45*words(p)*(1.-man);
-return vec4(c,1.)*smoothstep(0.,1.4,T);}`
+c+=cLamp*lamp*glow*.6*smoothstep(1.4+L*.5,.2,length(m-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.));}
+c*=1.-.62*words(p)*(1.-.6*man);
+return vec4(c,1.)*smoothstep(0.,1.2,T);}`
 
-/** Eyelids of flesh, with lashes. A touch keeps them open, but not for long. `A` is how open they are. */
+/** The eyes give up: all is dark but a slit, where the words still are. A touch opens it for a moment. `A` is how open they are. */
 const LIDS = `
-float hairs(float x,float y,float way,float tall){float v=0.;float side=(x-R.x*.5)/(R.x*.5);
-for(int i=-4;i<=4;i++){float id=floor(x/8.)+float(i),h=h1(vec2(id,way+5.)),l=tall*(.55+.6*h);
-if(y<0.||y>l)continue;float k=y/l,cx=(id+.5+(h-.5)*.7)*8.+((id*8.-R.x*.5)/(R.x*.5)*.62+(h-.5)*.35)*y*(.35+.65*k);
-v=max(v,smoothstep(1.,-.6,abs(x-cx)-2.1*(1.-k)));}return v;}
+float hairs(float x,float y,float way,float tall){float v=0.;
+for(int i=-4;i<=4;i++){float id=floor(x/9.)+float(i),h=h1(vec2(id,way+5.)),l=tall*(.5+.6*h);
+if(y<0.||y>l)continue;float k=y/l,cx=(id+.5+(h-.5)*.7)*9.+((id*9.-R.x*.5)/(R.x*.5)*.62+(h-.5)*.35)*y*(.35+.65*k);
+v=max(v,smoothstep(1.4,-.8,abs(x-cx)-1.7*(1.-k)));}return v;}
 vec4 omen(vec2 p){
-float x=(p.x-R.x*.5)/(R.x*.5),seam=R.y*.47+34.*(1.-x*x),gap=A*R.y*.66*(1.-.42*x*x);
-float up=p.y-(seam-gap),low=(seam+gap*.92)-p.y,d=min(up,low),night=1.-A;
-float isUp=step(up,low);
-vec4 o=vec4(cNight*.4,1.)*clamp(night*.36+exp(-max(d,0.)/52.)*.72,0.,1.);
-float warm=noise(vec2(T*.5,2.))*.4+.6;
-float hair=max(hairs(p.x,up,1.,46.),hairs(p.x,low,2.,25.));
-o=lay(o,vec4(cNight*.35,1.)*hair*.96);
-float in1=smoothstep(1.,-1.,d);
-if(in1>0.){float dep=-d;vec2 q=vec2(p.x,p.y+(isUp>.5?gap:-gap));
-vec2 v=q/70.;v+=.7*vec2(fbm3(v),fbm3(v+7.));
-float vein=smoothstep(.87,1.,1.-abs(2.*noise(v*1.2)-1.))+.5*smoothstep(.88,1.,1.-abs(2.*noise(v*2.7+3.)-1.));
-float creases=noise(vec2(q.x/90.,dep/7.+2.*noise(q/40.)));
-vec3 c=mix(cBlood*.5,cBlood*1.05+cRose*.1,fbm3(q/80.)*.9)*(.34+.5*creases*exp(-dep/110.)+.62*exp(-dep/60.));
-c*=warm;c=mix(c,cDeep*.5,vein*.5);
-c+=cLamp*.2*exp(-dep/26.)*A;
-c+=cRose*.62*exp(-abs(dep-4.)/2.6)*(.55+.45*noise(vec2(p.x/7.,3.)));
-float shut=smoothstep(.16,.0,A);vec2 z=(p-R*vec2(.5,.46))/R.x;
-float ring=sin(length(z+.12*vec2(sin(T*.7),cos(T*.9)))*34.-T*3.+6.*fbm3(z*3.+T*.2));
-c+=shut*(cLamp*.17*smoothstep(.55,1.,ring)+cRose*.12*smoothstep(.62,.8,fbm3(z*7.-T*.3)));
-o=lay(o,vec4(c,1.)*in1);}
-return o;}`
+float x=(p.x-R.x*.5)/(R.x*.5),mid=W.y+22.,bow=max(0.,1.-x*x*(1.32-.9*A)),reach=A*A*R.y*.75+A*46.;
+float up=p.y-(mid-reach*bow),low=(mid+reach*.94*bow)-p.y,d=min(up,low);
+float tall=min(30.,8.+reach*.3);
+float dark=1.-smoothstep(-2.,12.+46.*A,d);
+dark=max(dark,.9*max(hairs(p.x,up,1.,tall),hairs(p.x,low,2.,tall*.6))*smoothstep(0.,.2,bow));
+dark=max(dark,(1.-A)*.3);
+vec2 z=p/R.x;float swim=fbm3(z*3.4+vec2(T*.07,-T*.05)+.8*fbm3(z*2.+T*.06));
+vec3 c=cNight*.34+cBlood*.16*smoothstep(.5,.8,swim);
+c+=cBlood*.42*exp(-abs(d+3.)/5.)*bow*(.4+.6*A);
+float in1=smoothstep(4.,-4.,d);c+=cLamp*.05*exp(d/70.)*in1*A;
+return vec4(c,1.)*dark;}`
 
 /** A hotel corridor with no end. The lamps fail one by one, some doors are open, and the finger only turns the head. */
 const HALL = `
@@ -290,54 +289,29 @@ c+=cLamp*(.8*smoothstep(.05,.0,abs(end-1.))+.34*exp(-max(end-1.,0.)*4.)*step(1.,
 c*=mix(1.,.42,words(p));
 return vec4(c,1.)*smoothstep(0.,1.,T);}`
 
-/** Mouths. The dial is the widest, and the number is in its throat. They all laugh at the same time. */
-const MOUTHS = `
-vec4 mouth(vec2 q,float gape,float seed){
-float ax=abs(q.x);if(ax>1.3||q.y<-1.35||q.y>1.35)return vec4(0);
-float bow=sqrt(max(0.,1.-q.x*q.x)),base=-.34*q.x*q.x+.1;
-float top=base-gape*.62*bow-.015,bot=base+gape*.88*bow+.015;
-float d=ax<1.?max(top-q.y,q.y-bot):length(vec2(ax-1.,q.y-base));
-float lips=.15*(.55+.45*bow),crack=noise(vec2(q.x*24.+seed,q.y*3.));
-float round1=clamp(d/lips,0.,1.),shade=sin(round1*3.1416);
-vec3 lc=mix(cBlood*.85,cRose*.72,shade*.75)*(.55+.6*crack);
-lc+=cRose*.5*pow(shade,8.)*step(q.y,base)*(.4+.6*crack);
-vec4 o=vec4(cNight*.4,1.)*.7*smoothstep(lips+.22,lips,d);
-o=lay(o,vec4(lc,1.)*smoothstep(lips+.02,lips-.02,d));
-float in1=smoothstep(.012,-.012,d);if(in1<=0.)return o;
-float depth=clamp(min(q.y-top,bot-q.y)/max(.05,gape*.7),0.,1.);
-vec3 c=mix(cBlood*.95,cNight*.25,smoothstep(0.,.42,depth));
-float tongue=length((q-vec2(0,bot+.02))*vec2(1.15,1.7/max(.3,gape)))-.52;
-c=mix(c,mix(cBlood*1.1,cRose*.5,.35)*(.6+.5*noise(q*17.))*(1.-.7*smoothstep(-.02,.0,-abs(q.x)+.02)),smoothstep(.02,-.05,tongue)*.9);
-float a=asin(clamp(q.x,-1.,1.));
-for(int i=0;i<2;i++){float low=float(i),wide=low>.5?.185:.225,g=a/wide+(low>.5?.0:.5),id=floor(g),f=fract(g)-.5,h=h1(vec2(id,seed+low*9.));
-float mid1=abs(id+.5-(low>.5?0.:.5)),fang=low<.5&&mid1>1.9&&mid1<3.1?1.35:1.;
-float l=(low>.5?.2:.28)*(.82+.3*h)*fang*(.45+.55*bow)*min(1.,.45+gape),y=low>.5?bot-q.y:q.y-top;
-float gum=.075*bow+.02,edge=l*(1.-pow(abs(f)*2.05,fang>1.?1.5:4.)*.62);
-vec3 gc=mix(cRose*.62,cBlood*1.4,.45)*(.7+.5*noise(q*12.));
-c=mix(c,gc,smoothstep(.012,-.012,y-gum-.035*(1.-4.*f*f)*-1.-.03));
-float tooth=smoothstep(.014,-.014,y-edge)*smoothstep(.49,.44,abs(f))*smoothstep(gum-.02,gum+.012,y+.05*(1.-4.*f*f));
-vec3 tc=mix(cBone*1.12,cBrass*.8,smoothstep(l*.75,gum,y)*.75+.25*h*noise(vec2(f*6.,y*30.+id)));
-tc*=.58+.5*(1.-4.*f*f);tc+=.3*smoothstep(.13,.04,length(vec2(f+.16,(y-l*.5)*1.6)));
-tc*=mix(.45,1.,smoothstep(0.,.13,y))*(.62+.38*bow);
-c=mix(c,tc,tooth);}
-return lay(o,vec4(c,1.)*in1);}
+/** Somebody laughed all over the page, and drew it: a grin in lipstick and chalk that says the same again and again. In M: the red and the chalk. */
+const GRIN = `
 vec4 omen(vec2 p){
-float fit=smoothstep(-.25,.6,sin(T*1.15)),C=R.x/2.9;
-vec4 o=vec4(cBlood*.5,1.)*.4*fbm3(p/70.+T*.1);
-vec2 g=vec2(p.x/C,p.y/(C*.72));g.x+=.5*mod(floor(g.y),2.);vec2 id=floor(g),s=h2(id+11.);
-float lap=5.+4.*s.x,turn=floor(T/lap+s.y),in1=fract(T/lap+s.y);vec2 z=h2(id+turn*3.1);
-vec2 c=(id+.5+(z-.5)*.26)*vec2(C,C*.72);c.x-=.5*mod(id.y,2.)*C;
-float size=C*(.25+.16*z.y),show=smoothstep(.04,.12,in1)*(1.-smoothstep(.88,.96,in1))*smoothstep(.2,1.4,T-2.*s.x);
-float ha=abs(sin(T*(8.5+3.*s.x)+s.y*6.))*fit;
-float room=length((c-H.xy)*vec2(.86,1.))-H.z-size*.72;
-float talk=max(inBox(c,vec4(W.x-size*.5,W.y-size*.55,W.z+size*.5,W.w+size*.55),1.),inBox(c,vec4(N.x-size*.4,N.y-size*.6,N.z+size*.4,N.w+size*.6),1.));
-if(room>0.&&talk<.5&&s.x<.9)o=lay(o,mouth(rot((z.x-.5)*.9)*(p-c-vec2(0,-5.*ha))/size,(.12+.6*ha+.1*z.x)*show,s.x*50.)*smoothstep(0.,.3,show));
-for(int i=0;i<6;i++){vec4 b=P[i];float age=T-b.z;if(b.w<=0.||age>5.)continue;
-float k=smoothstep(0.,.25,age)*(1.-smoothstep(4.4,5.,age));
-o=lay(o,mouth(rot((b.w-.5)*.8)*(p-b.xy)/(44.+26.*b.w),(.2+.65*abs(sin(T*10.+b.w*9.)))*k,b.w*70.)*k);}
-float big=.86+.12*abs(sin(T*9.2))*fit;
-vec4 m=mouth((p-H.xy-vec2(0,-H.z*.02))/(H.z*1.2),big*smoothstep(0.,.9,T),3.);
-return lay(o,m*vec4(.8,.8,.8,1.));}`
+float fit=smoothstep(-.25,.6,sin(T*1.15)),ha=abs(sin(T*9.2))*fit;
+vec2 w=p+(vec2(noise(p/9.),noise(p/9.+30.))-.5)*1.6;
+vec2 m=texture2D(M,w/R).rg;
+float lane=floor(p.x/6.),run=h1(vec2(lane,8.)),mid=1.-abs(fract(p.x/6.)*2.-1.),drip=0.;
+if(run>.66)for(int i=1;i<12;i++)drip=max(drip,texture2D(M,(p-vec2(0,float(i)*6.*run))/R).r*(1.-float(i)*.06));
+drip*=smoothstep(.2,.7,mid)*smoothstep(1.,5.,T);
+float grain=noise(p/1.7),dry=noise(p/4.3);
+vec2 e=min(p,R-p);float edge=min(e.x,e.y)/(R.x*.5),wall=fbm(p/62.);
+vec4 o=vec4(mix(cNight*.5,cDeep*1.5,wall),1.)*.86;
+o.rgb+=cBlood*(.34+.3*ha)*smoothstep(.62,0.,edge)*(.4+wall);
+float smear=0.;for(int i=1;i<5;i++)smear+=texture2D(M,(p-vec2(float(i)*7.,float(i)*-2.5))/R).r;
+o=lay(o,vec4(cBlood*1.2,1.)*smear*.11*(.4+dry));
+float chalk=m.g*smoothstep(.22,.62,grain+.42*m.g+.18*dry);
+o=lay(o,vec4(cBone*(.7+.25*wall),1.)*chalk*(.5+.3*wall)*(1.-.75*words(p)));
+float red=smoothstep(.3,.62,max(m.r*(.72+.5*dry+.25*grain),drip*.9));
+vec3 rc=mix(cBlood*1.35,cBlood*2.1+cRose*.1,dry);rc=mix(rc,cBlood*.8,drip*.5*(1.-m.r));
+rc+=cRose*.35*smoothstep(.62,.8,grain)*m.r*dry;
+o=lay(o,vec4(rc,1.)*red*.97*(1.-.6*words(p)));
+return o*smoothstep(0.,.5,T);}`
+
 
 /** One lamp, and hands of shadow around its light. They come closer while it dies, and run from the finger that carries it. */
 const HANDS = `
@@ -374,36 +348,25 @@ c+=cLamp*.17*light*exp(-abs(d-1.5)/2.6)*(1.-shade);
 c*=mix(1.,.66,words(p));
 return vec4(c,1.)*smoothstep(0.,1.2,T);}`
 
-/** One line of signs that winds without end, and never finishes. What the finger draws is drawn eight times. */
-const SIGNS = `
-float mark(vec2 q,float id){float d=9.;q+=.07*vec2(noise(q*3.+id),noise(q*3.+id+5.))-.035;
-vec2 a=floor(h2(vec2(id,1.))*3.)-1.;
-for(int i=0;i<4;i++){vec2 b=floor(h2(vec2(id,float(i)+2.))*3.)-1.;if(b==a)b=vec2(b.y,-b.x)+vec2(0,step(abs(b.x)+abs(b.y),.5));
-d=min(d,limb(q,a*.29,b*.29,.022,.012));a=b;}
-float k=h1(vec2(id,9.));if(k<.3)d=min(d,abs(length(q-(k<.15?0.:.14))-.25)-.017);else if(k<.45)d=min(d,length(q-vec2(.2,-.26))-.05);
-return d;}
+/** The same figure, drawn again and again around the dial by a point of light that does not stop, and the count of the times. In M: bone, gold, and the count. */
+const ROSE = `
 vec4 omen(vec2 p){
-vec2 q=p-H.xy;float r=length(q)/H.z,a=atan(q.y,q.x);
-float wob=.03*sin(a*3.+T*.5)+.02*sin(a*7.-T*.8);
-const float NN=20.;float k=NN/TAU,u=a/TAU*NN,v=(log(max(r,.02))+wob)*k-T*.3-a/TAU;
-float row=floor(v),col=floor(u),id=mod(col+NN*row+4000.,1024.);
-vec2 cell=vec2(fract(u)-.5,fract(v)-.5);
-float px=1.2/(H.z*r/k),m=mark(cell*1.06,id);
-float ink=smoothstep(px,-px*.4,m-.012),aura=exp(-max(m,0.)*13.);
-float wave=exp(-fract((id/1024.)*7.-T*.17)*11.),odd=step(.955,h1(vec2(id,floor(T*.6))));
-float hot=max(wave,odd*(.6+.4*sin(T*17.)));
-vec3 c=mix(cBone*.9,cLamp*1.3,hot);
-float seen=smoothstep(.5,.92,r)*(1.-.5*smoothstep(1.4,3.,r));
-float on=ink*(.78+.22*hot)*seen;
-vec4 o=vec4(cDeep*1.3+cBrass*.13*fbm3(p/50.),1.)*.75*smoothstep(.2,1.4,r);
-o=lay(o,vec4(c,1.)*on);o.rgb+=cLamp*aura*(hot*.5+.05)*seen;
-float line=abs(fract(v)-.5);o.rgb+=cBrass*.22*smoothstep(.47,.5,line)*seen;
-float w=TAU/8.,f=abs(mod(a+w*.5,w)-w*.5);
-vec2 s=(H.xy+vec2(cos(f),sin(f))*r*H.z)/R;
-if(s.x<1.&&s.y<1.){vec3 z=texture2D(M,s).rgb;float fuzz=0.;for(int i=0;i<6;i++){float e=float(i)*1.0472;fuzz+=texture2D(M,s+vec2(cos(e),sin(e))*5./R).r;}
-float hole=smoothstep(.42,.75,r);
-o=lay(o,vec4(mix(cBrass,cLamp*1.3,z.g),1.)*z.r*hole);o.rgb+=cLamp*(.035*fuzz+.1*fuzz*z.g)*hole;}
-o*=mix(1.,.3,words(p));
-return o*smoothstep(0.,1.6,T-r*.35);}`
+vec2 q=p-H.xy;float far=length(q)/H.z,turn=T*.045;
+vec2 at=H.xy+rot(turn)*q*(1.-.012*sin(T*1.6));
+vec4 m=texture2D(M,at/R);m.b=texture2D(M,p/R).b;
+vec2 lost=step(R,at)+step(at,vec2(0));float in1=1.-min(1.,lost.x+lost.y);m.rg*=in1;
+vec4 halo=vec4(0);for(int i=0;i<6;i++){float a=float(i)*1.047;halo+=texture2D(M,(at+4.*vec2(cos(a),sin(a)))/R);}halo*=in1/6.;
+float wall=fbm(p/75.),paper=.75+.5*noise(p/1.8);
+vec4 o=vec4(mix(cNight*.5,cDeep*1.4,wall),1.)*(.5+.4*smoothstep(1.7,.6,far));
+o.rgb+=cBrass*.09*smoothstep(1.55,.5,far)*(.7+.3*sin(T*1.6));
+float quiet=1.-.72*smoothstep(.44,.2,length(q*vec2(.8,1.)/H.z));
+vec3 line=cBone*.8*m.r+cLamp*1.05*m.g+(cBrass*.5*halo.r+cLamp*.5*halo.g)*.8;
+line*=.82+.28*sin(far*9.-T*2.2);
+o.rgb+=line*quiet*(1.-.8*words(p));o.a=max(o.a,clamp(max(m.r,m.g),0.,1.)*quiet);
+vec2 nib=p-(H.xy+(P[0].xy-H.xy)*rot(turn));float l=length(nib);
+o.rgb+=P[0].w*(cLamp*.9*exp(-l*l/9.)+cLamp*.32*exp(-l/15.)+cBone*.7*exp(-l*l/3.));
+o=lay(o,vec4(cBone*.62,1.)*smoothstep(.25,.7,m.b*paper)*(.4+.35*wall)*(1.-.9*words(p)));
+return o*smoothstep(0.,.6,T);}`
 
-export const OMEN_SHADERS: readonly string[] = [FOG, SKIN, CLAWS, EYES, SHADE, LIDS, HALL, MOUTHS, HANDS, SIGNS].map((source) => COMMON + source)
+
+export const OMEN_SHADERS: readonly string[] = [FOG, SKIN, BLOWS, EYES, SHADE, LIDS, HALL, GRIN, HANDS, ROSE].map((source) => COMMON + source)

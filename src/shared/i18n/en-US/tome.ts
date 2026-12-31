@@ -48,6 +48,7 @@ export const tome = {
   erase: 'Erase the ink',
   write: 'Write to the Keeper',
   writeHint: 'Only the Keeper reads it.',
+  writeDoubt: 'Will only the Keeper read it?',
   send: 'Send',
   sent: 'The Keeper has it.',
   refused: 'The Keeper did not accept the change.',

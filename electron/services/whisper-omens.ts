@@ -9,7 +9,13 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-export function createOmens(shaders: readonly string[], buzz: (pattern: number[]) => void): Omens {
+/** Drawings of one line, 400 high, that go inside the page. */
+export interface Outlines {
+  people: readonly string[]
+  hand: string
+}
+
+export function createOmens(shaders: readonly string[], { people, hand }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -17,11 +23,17 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
   const FRAME_MS = 1000 / 30
   const FADE_MS = 900
   /** The moment of each one that a still page shows, when the phone asks for less motion. */
-  const STILL_AT = [12, 9, 9, 9, 29, 3, 8, 7.4, 9, 9]
+  const STILL_AT = [12, 11, 9, 9, 16, 3, 8, 9, 9, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
-  const DRAWN: Record<number, number> = { 1: 4, 10: 1.6 }
-  const FOLD = TAU / 8
+  const DRAWN: Record<number, number> = { 1: 4, 2: 1.5, 3: 1.5, 5: 1.5, 8: 1.3, 10: 1 }
+  /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and its color in the drawing. */
+  const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(150 0 0)'], [1.2, 0.245, 5, 38, 'rgb(0 130 0)'], [0.96, 0.47, 11, -41, 'rgb(120 20 0)'], [1.32, 0.12, 13, 97, 'rgb(150 60 0)']] as const
+  const LAYER_S = 5
+  /** How far from the middle each person has the head. */
+  const HEADS = [1, -36, 4, -53, 21, 5]
+  /** The one whose head is far below the top. */
+  const UMBRELLA = 3
   const root = document.documentElement
   const leaf = document.querySelector<HTMLElement>('.leaf')!
   const page = document.getElementById('page')!
@@ -52,10 +64,20 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
   const eye = { x: 0, y: 0, presence: 0 }
   let marks: [number, number, number, number][] = []
   let next = 0
+  /** For the eyes, how open they are. For the figure, where its feet are. */
   let open = 1
   let awake = -9
   let stroke: Point | null = null
   let nib: Point | null = null
+  /** Which letter of the name is in each place, and how many times they changed. */
+  let order: number[] = []
+  let shuffles = 0
+  /** The blows that are left before a pause, and who came last. */
+  let blows = 0
+  let visit = 0
+  let lines: { points: Point[]; size: number; isJaw: number; isRed: boolean; born: number }[] = []
+  let laughs = 0
+  let first = 0
 
   const random = (min: number, max: number) => min + Math.random() * (max - min)
   const clamp = (value: number, min = 0, max = 1) => Math.min(max, Math.max(min, value))
@@ -154,10 +176,198 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
   const leave = (x: number, y: number) => {
     marks = [...marks.slice(-5), [x, y, now, random(0.05, 1)]]
   }
+  /** What a blow leaves in the page: cracks in red, and in green the blood of the knuckles. */
+  const smash = (at: Point) => {
+    const count = Math.round(random(9, 13))
+    const turned = random(0, TAU)
+    pen.globalCompositeOperation = 'lighter'
+    pen.lineJoin = 'round'
+    const rays = times(count, (i) => {
+      let angle = turned + (i + random(-0.3, 0.3)) / count * TAU
+      const pieces = Math.round(random(3, 8))
+      const points: Point[] = [{ x: at.x + Math.cos(angle) * 9, y: at.y + Math.sin(angle) * 9 }]
+      for (let k = 0; k < pieces; k++) {
+        const { x, y } = points[k]
+        const far = random(13, 28)
+        points.push({ x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far })
+        trace(points[k], points[k + 1], 'rgb(255 0 0)', 3.6 * (1 - k / pieces) + 0.7)
+        if (Math.random() < 0.3) {
+          const side = angle + (Math.random() < 0.5 ? 0.8 : -0.8)
+          trace(points[k + 1], { x: points[k + 1].x + Math.cos(side) * far, y: points[k + 1].y + Math.sin(side) * far }, 'rgb(255 0 0)', 1)
+        }
+        angle += random(-0.35, 0.35)
+      }
+      return points
+    })
+    for (const ring of [1, 2]) rays.forEach((ray, i) => {
+      const other = rays[(i + 1) % count]
+      if (Math.random() < 0.72) trace(ray[ring], other[ring], 'rgb(255 0 0)', 1.5)
+    })
+    const drop = (x: number, y: number, r: number) => {
+      pen.fillStyle = 'rgb(0 255 0)'
+      pen.beginPath()
+      pen.arc(x, y, r, 0, TAU)
+      pen.fill()
+    }
+    const tilt = random(-0.6, 0.6)
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (let i = 0; i < 3; i++) drop(at.x + Math.cos(tilt) * k * 21 + random(-4, 4), at.y + Math.sin(tilt) * k * 21 + random(-5, 5), random(3, 8))
+    for (let i = 0; i < 34; i++) {
+      const angle = random(0, TAU)
+      const far = 24 + 120 * Math.random() ** 1.8
+      drop(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far, random(0.8, 4.6) * (1.25 - far / 160))
+    }
+    pen.globalCompositeOperation = 'source-over'
+  }
+  /** Two open hands, one in red and one in green, soft as what pushes a skin from below. */
+  const press = () => {
+    const { x, y, r } = heartOfPage()
+    const share = sheet.width / width
+    const tall = r * 1.95
+    pen.save()
+    pen.globalCompositeOperation = 'lighter'
+    for (const [side, color] of [[1, '255 0 0'], [-1, '0 255 0']] as const) for (const blur of [30, 17, 9, 4]) {
+      pen.setTransform(share, 0, 0, share, 0, 0)
+      // Only the shadow falls in the drawing: the hand that casts it is out of it
+      pen.translate(x - side * r * 0.08 - 2 * width, y)
+      pen.rotate(side * -0.13)
+      pen.scale(side * tall / 400, tall / 400)
+      pen.translate(0, -195)
+      pen.shadowColor = `rgb(${color}/.25)`
+      pen.shadowBlur = blur * share
+      pen.shadowOffsetX = 2 * width * share
+      pen.fillStyle = 'rgb(0 0 0)'
+      pen.fill(new Path2D(hand))
+    }
+    pen.restore()
+  }
+  /** Lines that a hand which laughs draws: the grin, the eyes, and more laughter each moment. */
+  const sketch = () => {
+    const { x, y, r } = heartOfPage()
+    const at = (px: number, py: number): Point => ({ x: x + px * r, y: y + py * r })
+    const curve = (from: Point, bend: Point, to: Point) => times(15, (i) => {
+      const k = i / 14
+      return { x: (1 - k) ** 2 * from.x + 2 * k * (1 - k) * bend.x + k * k * to.x, y: (1 - k) ** 2 * from.y + 2 * k * (1 - k) * bend.y + k * k * to.y }
+    })
+    lines = []
+    const add = (points: Point[], size: number, isJaw = 0) => lines.push({ points, size, isJaw, isRed: true, born: 0 })
+    // The lips, over and over, and never in the same place
+    for (let i = 0; i < 4; i++) {
+      const off = () => random(-0.045, 0.045)
+      add(curve(at(-1.4 + off(), -0.5 + off()), at(off(), 1.76 + off()), at(1.4 + off(), -0.54 + off())), random(2.4, 5.4))
+      add(curve(at(-1.33 + off(), -0.36 + off()), at(off(), 2.7 + off()), at(1.33 + off(), -0.38 + off())), random(2.6, 6), 1)
+    }
+    // The corners are cut too far
+    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) add([at(side * (1.2 + 0.08 * i), -0.2 - 0.12 * i), at(side * (1.43 + 0.03 * i), -0.62 - random(0, 0.2))], random(2, 4))
+    // Teeth are scratches from one lip to the other
+    for (let i = -8; i <= 8; i++) {
+      const k = i / 8.6 + random(-0.02, 0.02)
+      const high = 0.62 - 1.06 * k * k
+      const low = 1.12 - 1.48 * k * k
+      add([at(k * 1.34, high - 0.03), at(k * 1.34 + random(-0.05, 0.05), low + 0.05)], random(1.4, 2.8), 0.5)
+    }
+    for (const side of [-1, 1]) {
+      const [ex, ey] = [side * 0.72, -0.6]
+      // Round and round, until the eye is a hole
+      add(times(64, (i) => { const turned = i * 0.62; const far = 0.05 + 0.2 * Math.abs(Math.sin(i * 0.21)) + random(-0.03, 0.03); return at(ex + Math.cos(turned) * far * 1.15, ey + Math.sin(turned) * far) }), 2.6)
+      add([at(ex - 0.3, ey - 0.33), at(ex + 0.26, ey + 0.34)], 4.6)
+      add([at(ex + 0.3, ey - 0.3), at(ex - 0.28, ey + 0.32)], 4.2)
+      add([at(ex + side * 0.4, ey - 0.56), at(ex, ey - 0.4), at(ex - side * 0.34, ey - 0.26)], 4)
+      for (let i = 0; i < 3; i++) add([at(ex + random(-0.16, 0.16), ey + 0.2), at(ex + random(-0.16, 0.16), ey + random(0.42, 0.75))], random(1.2, 2.4))
+    }
+    laughs = 0
+  }
+  /** One laugh in chalk, where nothing else is written. */
+  const laugh = (place?: Point) => {
+    const size = place ? random(26, 40) : random(11, 25)
+    const boxes = [boxOf(title), boxOf(mind)]
+    const { x, y, r } = heartOfPage()
+    const spots = place ? [place] : times(12, () => ({ x: random(0.05, 0.95) * width, y: random(0.02, 0.98) * height })).filter((spot) =>
+      Math.hypot(spot.x - x, spot.y - y) > r * 1.12 && !boxes.some(([left, top, right, bottom]) => spot.x > left - 34 && spot.x < right + 34 && spot.y > top - 16 && spot.y < bottom + 16))
+    if (!spots.length) return
+    const [spot] = spots
+    const tilt = random(-0.5, 0.35)
+    const count = place ? 2 : Math.round(random(2, 4))
+    const put = (points: [number, number][]) => points.map(([px, py]) => {
+      const [sx, sy] = [px * size, py * size * 1.25]
+      return { x: spot.x + sx * Math.cos(tilt) - sy * Math.sin(tilt), y: spot.y + sx * Math.sin(tilt) + sy * Math.cos(tilt) }
+    })
+    for (let i = 0; i < count; i++) {
+      const from = (i - count / 2) * 1.75
+      const wild = () => random(-0.13, 0.13)
+      const strokes: [number, number][][] = [
+        [[from + wild(), -0.5 + wild()], [from + wild(), 0.5 + wild()]], [[from + 0.58 + wild(), -0.5 + wild()], [from + 0.56 + wild(), 0.52 + wild()]],
+        [[from - 0.05, wild()], [from + 0.66, wild()]],
+        [[from + 0.8, 0.5 + wild()], [from + 1.12 + wild(), -0.52 + wild()], [from + 1.44, 0.52 + wild()]], [[from + 0.88, 0.16 + wild()], [from + 1.42, 0.12 + wild()]]
+      ]
+      for (const points of strokes) lines.push({ points: put(points), size: size / 11 + 0.8, isJaw: 0, isRed: Boolean(place), born: now })
+    }
+    // The oldest ones make room for the new
+    const chalk = lines.filter(({ born }) => born > 0)
+    if (chalk.length > 230) lines.splice(lines.indexOf(chalk[0]), chalk.length - 230)
+  }
+  /** One more line of the count, in fives, where nothing is written. */
+  const count = () => {
+    const { x, y, r } = heartOfPage()
+    const boxes = [boxOf(title), boxOf(mind)]
+    const across = Math.floor((width - 24) / 38)
+    for (let tries = 0; tries < 400; tries++) {
+      const place = laughs++
+      const group = Math.floor(place / 5)
+      const [gx, gy] = [16 + group % across * 38, 12 + Math.floor(group / across) * 32]
+      if (gy > height) return 99
+      if (Math.hypot(gx + 13 - x, gy + 10 - y) < r * 1.62 || boxes.some(([left, top, right, bottom]) => gx > left - 34 && gx < right && gy > top - 22 && gy < bottom)) continue
+      const wild = () => random(-1.4, 1.4)
+      const at = gx + place % 5 * 6
+      if (place % 5 < 4) trace({ x: at + wild(), y: gy + wild() }, { x: at + wild(), y: gy + 20 + wild() }, 'rgb(0 0 255)', 1.5)
+      else trace({ x: gx - 4 + wild(), y: gy + 16 + wild() }, { x: gx + 23 + wild(), y: gy + 3 + wild() }, 'rgb(0 0 255)', 1.5)
+      return 0.09
+    }
+    return 0.09
+  }
+  /** Drawn again some times each second, by a hand that shakes. */
+  const scrawl = (gape: number) => {
+    const { r } = heartOfPage()
+    pen.clearRect(0, 0, width, height)
+    pen.globalCompositeOperation = 'lighter'
+    pen.lineCap = pen.lineJoin = 'round'
+    for (const { points, size, isJaw, isRed } of lines) {
+      const shake = isRed ? 1.5 : 0.8
+      pen.beginPath()
+      points.forEach(({ x, y }, i) => {
+        // The jaw falls in the middle, and the corners stay
+        const fall = isJaw && (isJaw === 1 || i > 0) ? gape * r * 0.17 * Math.max(0, 1 - ((x - width / 2) / (r * 1.4)) ** 2) : 0
+        pen.lineTo(x + random(-shake, shake), y + fall + random(-shake, shake))
+      })
+      pen.strokeStyle = isRed ? 'rgb(255 0 0)' : 'rgb(0 255 0)'
+      pen.lineWidth = size * random(0.8, 1.15)
+      pen.stroke()
+    }
+    pen.globalCompositeOperation = 'source-over'
+  }
+  /** Somebody else each time, and closer. The last ones are too close to be seen whole. */
+  const visitor = (count: number) => {
+    const { x, y, r } = heartOfPage()
+    const tall = height * [0.5, 0.62, 0.8, 1.08, 1.5][Math.min(count, 4)]
+    const who = (first + count) % people.length
+    // Near, it is the head that has to be before the light
+    const near = Math.min(1, count / 2)
+    const top = y - r * [0.75, 0.85, 0.95, 1, 0.95][Math.min(count, 4)] - (who === UMBRELLA ? 95 * near * tall / 400 : 0)
+    open = top + tall
+    pen.clearRect(0, 0, width, height)
+    pen.save()
+    const side = count % 2 ? -1 : 1
+    const head = HEADS[who] * side * tall / 400
+    pen.translate(x - head * near, top)
+    pen.scale(side * tall / 400, tall / 400)
+    pen.fillStyle = 'rgb(255 255 255)'
+    pen.fill(new Path2D(people[who]), 'evenodd')
+    pen.restore()
+  }
   const strike = (x: number, y: number) => {
     leave(x, y)
-    jolt(7)
-    buzz([35, 30, 70])
+    smash({ x, y })
+    jolt(9)
+    buzz([70])
   }
   const wipe = ({ x, y }: Point, r: number, power: number) => {
     const shade = pen.createRadialGradient(x, y, 0, x, y, r)
@@ -167,13 +377,12 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
     pen.fillStyle = shade
     pen.fillRect(x - r, y - r, 2 * r, 2 * r)
   }
-  /** The same place in the one slice that the others repeat. */
-  const folded = ({ x, y }: Point): Point => {
+  /** The same place, some way around the dial. The drawing turns by itself, and this follows it. */
+  const turned = (at: Point, angle: number): Point => {
     const heart = heartOfPage()
-    const far = Math.hypot(x - heart.x, y - heart.y)
-    const angle = Math.atan2(y - heart.y, x - heart.x)
-    const turned = Math.abs(((angle + FOLD / 2) % FOLD + FOLD) % FOLD - FOLD / 2)
-    return { x: heart.x + Math.cos(turned) * far, y: heart.y + Math.sin(turned) * far }
+    const all = angle - now * 0.045
+    const [px, py] = [at.x - heart.x, at.y - heart.y]
+    return { x: heart.x + px * Math.cos(all) - py * Math.sin(all), y: heart.y + px * Math.sin(all) + py * Math.cos(all) }
   }
   const trace = (from: Point, to: Point, style: string, size: number) => {
     pen.strokeStyle = style
@@ -183,6 +392,38 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
     pen.moveTo(from.x, from.y)
     pen.lineTo(to.x, to.y)
     pen.stroke()
+  }
+
+  /** The letters of the name change places, each one in its line. The text itself stays right: only the eye is fooled. */
+  const shuffle = () => {
+    const letters = [...title.querySelectorAll('i')]
+    if (order.length !== letters.length) order = letters.map((_, i) => i)
+    shuffles++
+    // Now and then the name almost comes back
+    const isRight = !isStill && shuffles % 8 === 0
+    if (isRight) order = letters.map((_, i) => i)
+    for (const top of new Set(letters.map((letter) => letter.offsetTop))) {
+      const places = letters.flatMap((letter, i) => (letter.offsetTop === top ? [i] : []))
+      // A line that broke in another place starts again
+      if (places.some((place) => !places.includes(order[place]))) for (const place of places) order[place] = place
+      for (let i = 0; i < Math.ceil(places.length / 4) && places.length > 1 && !isRight; i++) {
+        const from = Math.floor(random(0, places.length))
+        const to = (from + 1 + Math.floor(random(0, places.length - 1))) % places.length
+        const [a, b] = [places[from], places[to]]
+        ;[order[a], order[b]] = [order[b], order[a]]
+      }
+      let x = letters[places[0]].offsetLeft
+      places.forEach((place, i) => {
+        const letter = letters[order[place]]
+        const isHome = order[place] === place
+        letter.style.translate = `${(x - letter.offsetLeft).toFixed(1)}px ${isHome ? 0 : random(-4, 4).toFixed(1)}px`
+        letter.style.rotate = `${isHome ? 0 : random(-14, 14).toFixed(1)}deg`
+        const here = letters[place]
+        const after = letters[places[i + 1]]
+        x += letter.offsetWidth + (after ? after.offsetLeft - here.offsetLeft - here.offsetWidth : 0)
+      })
+    }
+    return isRight ? 1.4 : 0.8
   }
 
   /** What moves by itself, before each picture. */
@@ -207,39 +448,65 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
       if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) pen.fillRect(0, 0, width, height)
       // A memory comes by itself, and does not stay
       wipe({ x: x + Math.sin(t * 0.43) * r * 0.9, y: y + Math.sin(t * 0.61 + 1) * r * 0.9 }, 46, 0.05)
-    } else if (omen === 3 && t > next) {
+      if (t > next) next = t + shuffle()
+    } else if (omen === 3) {
+      pen.globalCompositeOperation = 'destination-out'
+      pen.fillStyle = 'rgb(0 0 0/.045)'
+      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) pen.fillRect(0, 0, width, height)
+      pen.globalCompositeOperation = 'source-over'
+      if (t <= next) return
       const places = times(5, () => ({ x: random(0.18, 0.82) * width, y: random(0.12, 0.86) * height }))
-      // Where there is still a page to tear
+      // Where the page is still whole
       const room = (at: Point) => Math.min(...marks.map(([mx, my]) => Math.hypot(mx - at.x, my - at.y)))
       const { x: sx, y: sy } = places.reduce((best, place) => (room(place) > room(best) ? place : best))
       strike(sx, sy)
-      next = t + random(2.6, 4.2)
+      // In bursts, but never so fast that the light of the page could harm who looks at it
+      blows = blows > 0 ? blows - 1 : Math.round(random(3, 5))
+      next = t + (blows > 0 ? random(0.36, 0.5) : random(1.5, 2.3))
+    } else if (omen === 8) {
+      // It comes in fits, with a pause between them
+      const fit = ease(Math.sin(t * 1.15) * 1.6 + 0.4)
+      if (Math.floor(t * 9) !== Math.floor((t - dt) * 9) || t < 0.1) scrawl(Math.abs(Math.sin(t * 9.2)) * fit)
+      if (t > laughs) {
+        laugh()
+        laughs = t + (fit > 0.4 ? 0.16 : 0.7)
+      }
+    } else if (omen === 5) {
+      // In the last flash before the dark, the next one is already there
+      const count = Math.floor((t + 0.34) / 6.5)
+      if (count !== visit) visitor(visit = count)
     } else if (omen === 6) {
       // Seconds of the round, and how open the eyes are then
-      const round: [number, number][] = [[0, 1], [1.7, 0.5], [2.1, 0.86], [4.3, 0.24], [5, 0], [6.1, 0], [7.2, 0.66], [8.6, 1], [10.4, 1]]
+      const round: [number, number][] = [[0, 1], [1.1, 0.4], [1.5, 0.62], [2.6, 0.16], [5.2, 0.1], [5.8, 0], [6.6, 0], [7.4, 0.2], [8.2, 0.12], [9, 0.55], [9.7, 0.6], [10.4, 1]]
       const at = t % 10.4
       const i = Math.max(1, round.findIndex(([when]) => when > at))
       const [[from, a], [to, b]] = [round[i - 1], round[i]]
       const isAwake = t - awake < 3
       const wish = isStill ? 0.6 : isAwake ? 1 : a + (b - a) * ease((at - from) / (to - from))
       open += (wish - open) * clamp(dt * (isAwake ? 14 : 9))
-      page.style.filter = open > 0.93 ? '' : `blur(${((1 - open) * 4.2).toFixed(1)}px)`
+      page.style.filter = open > 0.93 ? '' : `blur(${((1 - open) * 3.2).toFixed(1)}px)`
     } else if (omen === 10) {
-      pen.globalCompositeOperation = 'destination-out'
-      pen.fillStyle = 'rgb(0 0 0/.07)'
-      if (Math.floor(t * 4) !== Math.floor((t - dt) * 4)) pen.fillRect(0, 0, width, height)
-      pen.globalCompositeOperation = 'source-over'
-      // The same figure again, a little more wrong each time
-      for (let i = 1; i <= 5; i++) {
-        const turn = (t - dt + dt * i / 5) * 2.6
-        const off = r * (1.12 + 0.3 * Math.sin(t * 0.13))
-        const place = folded({
-          x: x + Math.cos(turn) * off * 0.72 + Math.cos(turn * 2.71 + 1) * off * 0.36 + random(-0.7, 0.7),
-          y: y + Math.sin(turn) * off * 0.72 - Math.sin(turn * 2.71 + 1) * off * 0.36 + random(-0.7, 0.7)
-        })
-        if (nib) trace(nib, place, 'rgb(255 0 0/.42)', 0.9)
+      const at = Math.floor(t / LAYER_S)
+      const [far, wide, turns, petals, color] = LAYERS[at % LAYERS.length]
+      // When all of them are done, the page is wiped a little, and it starts again
+      if (at !== visit) {
+        visit = at
+        nib = null
+        pen.globalCompositeOperation = 'destination-out'
+        pen.fillStyle = 'rgb(0 0 0/.3)'
+        pen.fillRect(0, 0, width, height)
+      }
+      pen.globalCompositeOperation = 'lighter'
+      const pieces = Math.ceil(dt * 700)
+      for (let i = 1; i <= pieces; i++) {
+        const k = (t - dt + dt * i / pieces) / LAYER_S % 1 * TAU
+        const place = { x: x + r * (far * Math.cos(k * turns) + wide * Math.cos(k * petals)), y: y + r * (far * Math.sin(k * turns) + wide * Math.sin(k * petals)) }
+        if (nib) trace(nib, place, color, 0.85)
         nib = place
       }
+      marks = nib ? [[nib.x, nib.y, 0, isStill ? 0 : 1]] : []
+      if (t > next) next = t + count()
+      pen.globalCompositeOperation = 'source-over'
     }
   }
   const onTouch = (at: Point) => {
@@ -247,17 +514,16 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
     else if (current === 3) strike(at.x, at.y)
     else if (current === 6) awake = now
     else if (current === 8) {
-      leave(at.x, at.y)
+      laugh(at)
       buzz([20, 40, 20, 40, 20])
     } else if (current === 10) {
-      const place = folded(at)
-      if (stroke && touch && performance.now() - touch.at < 250) trace(stroke, place, 'rgb(255 255 0)', 2.4)
-      stroke = place
+      if (stroke && touch && performance.now() - touch.at < 250) for (let i = 0; i < 12; i++) trace(turned(stroke, i / 12 * TAU), turned(at, i / 12 * TAU), 'rgb(0 200 0)', 1.6)
+      stroke = at
     }
   }
 
   /** What the hand feels when each one begins. */
-  const PULSES = [[600], [60, 260, 60, 260, 60], [120, 30, 180], [25, 400, 25, 700, 25], [500, 200, 120], [700, 300, 250], times(12, (i) => i % 2 ? 90 : 35), times(14, (i) => i % 2 ? 45 : 22), [15, 60, 25, 60, 40, 60, 70, 60, 120], times(16, (i) => i % 2 ? 120 : 18)]
+  const PULSES = [[600], [60, 260, 60, 260, 60], [70], [25, 400, 25, 700, 25], [500, 200, 120], [700, 300, 250], times(12, (i) => i % 2 ? 90 : 35), times(14, (i) => i % 2 ? 45 : 22), [15, 60, 25, 60, 40, 60, 70, 60, 120], times(16, (i) => i % 2 ? 120 : 18)]
 
   /** Each letter by itself, for the ones that lose or shake them. Who listens to the page still gets the name whole. */
   const dress = (isLoose: boolean) => {
@@ -268,6 +534,7 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
       title.textContent = text
       return
     }
+    order = []
     title.setAttribute('aria-label', text)
     const words = text.split(' ').map((word) => {
       const box = document.createElement('span')
@@ -321,6 +588,8 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
     marks = []
     now = slow = 0
     next = 0.25
+    shuffles = blows = visit = laughs = 0
+    first = Math.floor(random(0, people.length))
     open = 1
     awake = -9
     const share = 1 / (DRAWN[omen] ?? 64)
@@ -331,6 +600,9 @@ export function createOmens(shaders: readonly string[], buzz: (pattern: number[]
       pen.fillStyle = 'rgb(255 255 255)'
       pen.fillRect(0, 0, width, height)
     }
+    if (omen === 2) press()
+    if (omen === 5) visitor(0)
+    if (omen === 8) sketch()
     dye(omen)
     isRunning = true
     if (isStill) {

@@ -9,7 +9,7 @@ export const game = {
   bout_hysteria: 'Histeria',
   bout_phobia: 'Fobia',
   bout_mania: 'Mania',
-  boutOmen_amnesia: 'Como era mesmo o seu nome? Passe o dedo na névoa.',
+  boutOmen_amnesia: 'Como era mesmo o seu nome?',
   boutOmen_psychosomatic_disability: 'O corpo parou de obedecer. Algo corre por baixo da pele.',
   boutOmen_violence: 'Alguém precisa pagar por isto. Agora.',
   boutOmen_paranoia: 'Não olhe para trás. Eles já estão olhando.',

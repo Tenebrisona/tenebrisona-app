@@ -7,8 +7,8 @@
 ## [1.0.0] - 2026-12-31
 
 ### Madness on the phone
-- Each of the ten bouts of madness takes the page of the player in its own way, with light, texture and depth. In amnesia, a mist covers the name, and a hand leans on the other side of the glass. In the psychosomatic disability, the page becomes skin and beats. In violence, claws tear it. In paranoia, the dial is an eye, and there are others. In the significant person, a silhouette is closer each time the light fails.
-- In the faint, the eyelids close. In the flight in panic, the corridor has no end. In hysteria, the page laughs, with teeth. In the phobia, hands of shadow surround the lamp. In the mania, a line of signs never finishes.
+- Each of the ten bouts of madness takes the page of the player in its own way, with light, texture and depth. In amnesia, the letters of the name change places in the mist, and a hand leans on the other side of the glass. In the psychosomatic disability, the page becomes skin, and a hand pushes it from below. In violence, punches crack it. In paranoia, the dial is an eye, there are others in the dark, and the page no longer promises that only the Keeper reads. In the significant person, each time the light fails, the silhouette is another one, and closer.
+- In the faint, almost everything goes dark. In the flight in panic, the corridor has no end. In hysteria, somebody scribbled laughter all over the page. In the phobia, hands of shadow surround the lamp. In the mania, the same figure is drawn around the dial, without a stop.
 - The effect answers to the finger, the phone vibrates in one way for each bout, and all of it passes when the bout ends. With the reduced motion of the phone, the effect stays still.
 
 ### Table headphones

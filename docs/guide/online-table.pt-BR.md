@@ -29,7 +29,7 @@ Só uma pessoa ouve os passos atrás dela. As outras veem a cara que ela faz. É
 Com a sessão aberta, a página do tomo também serve para:
 
 - **Ver a própria mente:** a Sanidade em um mostrador de 99 traços, o limite que o Mythos já tomou, a insanidade e o surto do momento. Quanto menos Sanidade, mais a página se estraga.
-- **Sentir o surto:** durante um surto, a página muda de um jeito diferente para cada um dos dez, como névoa, garras, olhos ou um corredor sem fim. Vale tocar nela.
+- **Sentir o surto:** durante um surto, a página muda de um jeito diferente para cada um dos dez, como névoa, socos, olhos ou um corredor sem fim. Vale tocar nela.
 - **Mudar a própria Sanidade:** **Perdi Sanidade** ou **Recuperei**, e quantos pontos. Vale a mesma regra dos seus botões, com choque, teste de INT e surto. Um cartão avisa você, e **Ctrl+Z** desfaz a perda.
 - **Responder ao teste de INT**, quando uma perda de 5 ou mais o pede.
 - **Trocar cartas:** em **Sussurrar**, escreva na página do jogador, e a frase aparece em tinta no celular dele. Ele responde por **Escrever ao Guardião**, e só você lê.
