@@ -662,3 +662,18 @@ it('version 27 finds everyone well, and refuses what is not a state', () => {
   expect(() => db.exec("UPDATE investigators SET vital = 'ghost'")).toThrow(/CHECK/)
   expect(() => db.exec('UPDATE investigators SET held_rounds = -1')).toThrow(/CHECK/)
 })
+
+it('version 28 has a list of musics for each bout, which lose a file with the library', () => {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  runMigrations(db)
+  db.exec(`
+    INSERT INTO assets (id, title, type) VALUES (1, 'Valsa', 'music');
+    INSERT INTO bout_music (kind, asset_id) VALUES ('amnesia', 1), ('mania', 1);
+  `)
+  expect(db.prepare('SELECT kind, enabled, volume FROM bout_music').all()).toEqual([{ kind: 'amnesia', enabled: 1, volume: 1 }, { kind: 'mania', enabled: 1, volume: 1 }])
+  expect(() => db.exec("INSERT INTO bout_music (kind, asset_id) VALUES ('mania', 1)")).toThrow(/UNIQUE/)
+  for (const change of ['enabled = 2', 'volume = 2.1']) expect(() => db.exec(`UPDATE bout_music SET ${change}`), change).toThrow(/CHECK/)
+  db.exec('DELETE FROM assets')
+  expect(db.prepare('SELECT COUNT(*) FROM bout_music').pluck().get()).toBe(0)
+})

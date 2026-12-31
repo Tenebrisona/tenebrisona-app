@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.3.0] - 2026-12-31
+
+### Music of the bouts
+- Each of the ten bouts can have its own musics, up to 10. In Liber Azathoth > Psychological Effects, open the bout and use "Add music", with a file of the computer or a sound of the library. Each music has a volume of its own and can be turned off without leaving the list.
+- When the bout starts, its music takes the place of the soundtrack and repeats until you end the bout. The soundtrack goes on in silence, and comes back wherever it is. With several musics on, the app draws one for each bout, never the last one again.
+- In Live, the name of the music is in "On stage now", with a button that silences only it and brings the soundtrack back.
+
 ## [1.1.0] - 2026-12-31
 
 ### Table headphones

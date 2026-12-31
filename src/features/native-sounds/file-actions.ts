@@ -29,6 +29,7 @@ export interface EffectsPageProps {
 export function isLastUse(asset: Asset): boolean {
   if (asset.is_native_only === 0) return false
   const slots = useNativeSoundsStore.getState().configs.filter(({ custom_asset_id }) => custom_asset_id === asset.id)
-  const pools = usePsychologicalStore.getState().stingers.filter(({ asset_id }) => asset_id === asset.id)
+  const { stingers, music } = usePsychologicalStore.getState()
+  const pools = [...stingers, ...music].filter(({ asset_id }) => asset_id === asset.id)
   return slots.length + pools.length <= 1
 }

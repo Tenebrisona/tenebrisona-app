@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { StingerPools } from '../audio/StingerPools'
 import { defaultBoutEffect } from '../shared/psychological'
-import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../shared/psychological'
+import type { BoutEffect, BoutEffectUpdate, BoutTrack, BoutTrackUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../shared/psychological'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import type { BoutKind } from '../shared/types/sanity.types'
 import { useAudioStore } from './audio.store'
@@ -16,12 +16,17 @@ interface PsychologicalState extends PsychologicalConfig {
   /** The asset must already be in the store of the library. */
   addStinger: (poolId: StingerPoolId, assetId: number) => Promise<void>
   removeStinger: (id: number) => Promise<void>
+  /** The asset must already be in the store of the library. */
+  addTrack: (kind: BoutKind, assetId: number) => Promise<void>
+  updateTrack: (id: number, change: BoutTrackUpdate) => Promise<void>
+  removeTrack: (id: number) => Promise<void>
   reset: (poolId: StingerPoolId | 'all') => Promise<void>
 }
 
 /** Saves asked for and not answered yet. Only the last answer says how the item is. */
-const saving = new Map<BoutKind | number, number>()
-const nextTurn = (key: BoutKind | number) => {
+type SaveKey = BoutKind | number | `track ${number}`
+const saving = new Map<SaveKey, number>()
+const nextTurn = (key: SaveKey) => {
   const turn = (saving.get(key) ?? 0) + 1
   saving.set(key, turn)
   return turn
@@ -32,8 +37,10 @@ export const usePsychologicalStore = create<PsychologicalState>((set, get) => {
   const putStinger = (stinger: Stinger) =>
     set(({ stingers }) => ({ stingers: stingers.map((old) => (old.id === stinger.id ? stinger : old)) }))
 
+  const putTrack = (track: BoutTrack) => set(({ music }) => ({ music: music.map((old) => (old.id === track.id ? track : old)) }))
+
   /** During a drag, only the newest change matters. */
-  const save = async <T>(key: BoutKind | number, ask: () => Promise<T>, put: (saved: T) => void) => {
+  const save = async <T>(key: SaveKey, ask: () => Promise<T>, put: (saved: T) => void) => {
     const turn = nextTurn(key)
     try {
       const saved = await ask()
@@ -47,6 +54,7 @@ export const usePsychologicalStore = create<PsychologicalState>((set, get) => {
   return {
     bouts: BOUT_KINDS.map(defaultBoutEffect),
     stingers: [],
+    music: [],
     status: 'loading',
 
     load: async () => {
@@ -81,17 +89,37 @@ export const usePsychologicalStore = create<PsychologicalState>((set, get) => {
       set(({ stingers }) => ({ stingers: stingers.filter((stinger) => stinger.id !== id) }))
     },
 
+    addTrack: async (kind, assetId) => {
+      const track = await window.api.addBoutTrack(kind, assetId)
+      set(({ music }) => (music.some(({ id }) => id === track.id) ? {} : { music: [...music, track] }))
+    },
+
+    updateTrack: async (id, change) => {
+      const current = get().music.find((track) => track.id === id)
+      if (!current) return
+      putTrack({ ...current, ...change })
+      await save(`track ${id}`, () => window.api.updateBoutTrack(id, change), putTrack)
+    },
+
+    removeTrack: async (id) => {
+      await window.api.removeBoutTrack(id)
+      nextTurn(`track ${id}`)
+      set(({ music }) => ({ music: music.filter((track) => track.id !== id) }))
+    },
+
     reset: async (poolId) => {
       // What was asked before and is still on its way must not come back over the defaults
-      const { stingers } = get()
+      const { stingers, music } = get()
       for (const kind of BOUT_KINDS) if (poolId === 'all' || poolId === kind) nextTurn(kind)
       for (const { id, pool_id } of stingers) if (poolId === 'all' || poolId === pool_id) nextTurn(id)
+      for (const { id, kind } of music) if (poolId === 'all' || poolId === kind) nextTurn(`track ${id}`)
       const config = await window.api.resetPsychological(poolId)
       if (poolId === 'all') set(config)
       else {
         set((state) => ({
           bouts: state.bouts.map((bout) => (bout.kind === poolId ? config.bouts.find(({ kind }) => kind === poolId)! : bout)),
-          stingers: state.stingers.filter(({ pool_id }) => pool_id !== poolId)
+          stingers: state.stingers.filter(({ pool_id }) => pool_id !== poolId),
+          music: state.music.filter(({ kind }) => kind !== poolId)
         }))
       }
     }
@@ -104,10 +132,11 @@ usePsychologicalStore.subscribe((config) => StingerPools.configure(config, useAu
 useAudioStore.subscribe((state, previous) => {
   if (state.assetsStatus === 'ready' && previous.assetsStatus !== 'ready') void usePsychologicalStore.getState().load()
   if (state.assets === previous.assets) return
-  const { stingers } = usePsychologicalStore.getState()
+  const { stingers, music } = usePsychologicalStore.getState()
   const ids = new Set(state.assets.map(({ id }) => id))
-  // A file removed from the library leaves its pools, as in the database
-  const left = state.assetsStatus === 'ready' ? stingers.filter(({ asset_id }) => ids.has(asset_id)) : stingers
-  if (left.length < stingers.length) usePsychologicalStore.setState({ stingers: left })
+  // A file removed from the library leaves its pools and its bouts, as in the database
+  const left = <T extends { asset_id: number }>(list: T[]) => (state.assetsStatus === 'ready' ? list.filter(({ asset_id }) => ids.has(asset_id)) : list)
+  const now = { stingers: left(stingers), music: left(music) }
+  if (now.stingers.length < stingers.length || now.music.length < music.length) usePsychologicalStore.setState(now)
   else StingerPools.configure(usePsychologicalStore.getState(), state.assets)
 })

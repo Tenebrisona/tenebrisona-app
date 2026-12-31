@@ -48,6 +48,8 @@ Pressed 6 instead of 1? `Ctrl+Z` undoes the last loss, which is more than the in
 3. Press **Start bout**. The music deforms, and strikes come and go.
 4. When the bout ends in the story, press **End the bout**. The app does not guess when that is.
 
+Do you want a music for each bout? Before the session, open **Liber Azathoth > Psychological Effects**, open the bout and press **Add music**. It takes the place of the soundtrack when the bout starts and repeats until it ends. With several, the app draws one for each bout. To silence only the music, press the **X** beside its name, on stage.
+
 The app also counts the losses of the day. A fifth of the current Sanity in one day brings indefinite insanity, without the INT roll, and leaves a **Sonic Scar**: an almost inaudible whisper under everything. Players rarely identify it. They do get restless.
 
 ## At death's door

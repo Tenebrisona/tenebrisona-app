@@ -12,7 +12,7 @@ import type { ChaseRecordingId } from '../native-recordings.js'
 import type { NativeSoundConfig, NativeSoundId, NativeSoundUpdate, PackProblem } from '../native-sounds.js'
 import type { AssetMeasures, AssetMetadata, Collection, CollectionInput } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
-import type { BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../psychological.js'
+import type { BoutEffect, BoutEffectUpdate, BoutTrack, BoutTrackUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate } from '../psychological.js'
 import type { BoutKind } from './sanity.types.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttLobby, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
@@ -172,6 +172,8 @@ export interface AssetUsage {
   chases: { id: number; title: string }[]
   nativeSlots: NativeSoundId[]
   psychologicalPools: StingerPoolId[]
+  /** The bouts that have it as one of their musics. */
+  boutMusic: BoutKind[]
 }
 export interface AssetPlace {
   id: number
@@ -347,12 +349,16 @@ export interface TenebrisonaAPI {
   getPsychologicalConfig: () => Promise<PsychologicalConfig>
   /** Returns the bout as it is now. */
   updateBoutEffect: (kind: BoutKind, data: BoutEffectUpdate) => Promise<BoutEffect>
-  /** Goes back to the defaults and empties the pool. The files stay. */
+  /** Goes back to the defaults, and empties the pool and the musics of the bout. The files stay. */
   resetPsychological: (poolId: StingerPoolId | 'all') => Promise<PsychologicalConfig>
   /** A file that is already in the pool is returned as it is. */
   addStinger: (poolId: StingerPoolId, assetId: number) => Promise<Stinger>
   updateStinger: (id: number, data: StingerUpdate) => Promise<Stinger>
   removeStinger: (id: number) => Promise<void>
+  /** Whatever its type, it repeats until the bout ends. A file that the bout already has is returned as it is. */
+  addBoutTrack: (kind: BoutKind, assetId: number) => Promise<BoutTrack>
+  updateBoutTrack: (id: number, data: BoutTrackUpdate) => Promise<BoutTrack>
+  removeBoutTrack: (id: number) => Promise<void>
 
   // Voice presets
   /** Only the ones that the Keeper created, oldest first. The native voices are in src/audio/voice-presets.ts. */

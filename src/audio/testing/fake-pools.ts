@@ -3,7 +3,7 @@ import { FakeBufferSource } from './fake-audio-context'
 import type { FakeSource } from './fake-audio-context'
 import { settle } from './load-audio'
 import { defaultBoutEffect } from '../../shared/psychological'
-import type { BoutEffect, Stinger, StingerPoolId } from '../../shared/psychological'
+import type { BoutEffect, BoutTrack, Stinger, StingerPoolId } from '../../shared/psychological'
 import { NEW_ASSET } from '../../shared/testing/new-asset'
 import { BOUT_KINDS } from '../../shared/types/sanity.types'
 import type { BoutKind } from '../../shared/types/sanity.types'
@@ -13,6 +13,7 @@ import type { Asset } from '../../shared/types/investigation.types'
 export class FakePools {
   bouts: BoutEffect[] = BOUT_KINDS.map(defaultBoutEffect)
   stingers: Stinger[] = []
+  music: BoutTrack[] = []
   assets: Asset[] = []
   private readonly library: FakeLibrary
   private readonly pools: typeof import('../StingerPools').StingerPools
@@ -23,7 +24,7 @@ export class FakePools {
   }
 
   async send(): Promise<void> {
-    this.pools.configure({ bouts: this.bouts, stingers: this.stingers }, this.assets)
+    this.pools.configure({ bouts: this.bouts, stingers: this.stingers, music: this.music }, this.assets)
     // One file at a time, each with many steps
     for (let i = 0; i < 1 + this.stingers.length; i++) await settle()
   }
@@ -33,6 +34,13 @@ export class FakePools {
     this.library.files.set(id, { duration: seconds })
     this.assets = [...this.assets, { ...NEW_ASSET, id, title: `File ${id}`, type: 'sfx', file_path: `${id}.wav`, ...asset }]
     this.stingers = [...this.stingers, { id, pool_id, asset_id: id, enabled: true, volume: 1, moment: 'any', ...stinger }]
+  }
+
+  /** A cut makes it play from memory. The track and its file have the same id. */
+  addMusic(kind: BoutKind, id: number, seconds: number, { asset = {}, ...track }: Partial<BoutTrack> & { asset?: Partial<Asset> } = {}): void {
+    this.library.files.set(id, { duration: seconds + 1 })
+    this.assets = [...this.assets, { ...NEW_ASSET, id, title: `Music ${id}`, type: 'music', file_path: `${id}.wav`, start_ms: 0, end_ms: seconds * 1000, volume: 1, ...asset }]
+    this.music = [...this.music, { id, kind, asset_id: id, enabled: true, volume: 1, ...track }]
   }
 
   async change(id: number, change: Partial<Stinger>): Promise<void> {

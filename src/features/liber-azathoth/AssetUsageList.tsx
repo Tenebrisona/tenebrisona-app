@@ -12,14 +12,15 @@ import './usage.css'
 const isShock = (pool: StingerPoolId): pool is ShockKind => (SHOCK_KINDS as readonly string[]).includes(pool)
 const poolName = (pool: StingerPoolId) => (isShock(pool) ? slotOf(SHOCK_SLOTS[pool]).name : boutLabel(pool as BoutKind))
 
-function places({ playlists, scenes, soundboards, chases, nativeSlots, psychologicalPools }: AssetUsage): [key: string, text: string][] {
+function places({ playlists, scenes, soundboards, chases, nativeSlots, psychologicalPools, boutMusic }: AssetUsage): [key: string, text: string][] {
   return [
     ...playlists.map(({ id, name, investigation }): [string, string] => [`playlist-${id}`, t('library.row.usagePlaylist', { name, investigation })]),
     ...scenes.map(({ id, name, investigation }): [string, string] => [`scene-${id}`, t('library.row.usageScene', { name, investigation })]),
     ...soundboards.map(({ id, title }): [string, string] => [`soundboard-${id}`, t('library.row.usageSoundboard', { investigation: title })]),
     ...chases.map(({ id, title }): [string, string] => [`chase-${id}`, t('library.row.usageChase', { investigation: title })]),
     ...nativeSlots.map((slot): [string, string] => [slot, t('library.row.usageSlot', { name: slotOf(slot).name })]),
-    ...psychologicalPools.map((pool): [string, string] => [pool, t('library.row.usagePool', { name: poolName(pool) })])
+    ...psychologicalPools.map((pool): [string, string] => [pool, t('library.row.usagePool', { name: poolName(pool) })]),
+    ...boutMusic.map((kind): [string, string] => [`music-${kind}`, t('library.row.usageBoutMusic', { name: boutLabel(kind) })])
   ]
 }
 
