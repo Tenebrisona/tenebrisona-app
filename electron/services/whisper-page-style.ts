@@ -1,18 +1,28 @@
+import { PAPER } from './whisper-book-art.js'
+
 /** Aged by noise, not by a picture: it has no address to ask for. */
 const grain = (values: string, size: number, frequency: string) =>
   `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='${size}' height='${size}'%3E%3Cfilter id='p' x='0' y='0' width='100%25' height='100%25'%3E` +
   `%3CfeTurbulence type='fractalNoise' baseFrequency='${frequency}' numOctaves='5' seed='7' stitchTiles='stitch'/%3E` +
   `%3CfeColorMatrix values='${values}'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23p)'/%3E%3C/svg%3E")`
 
-const PARCHMENT = grain('0 0 0 0 .2 0 0 0 0 .12 0 0 0 0 .05 0 0 0 .8 -.32', 420, '.011 .017')
 const HIDE = grain('0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.5 -.55', 260, '.55')
 
 /** The colors are the ones of tokens.css, which the page cannot read; the test compares them. */
 export const WHISPER_PAGE_STYLE = `
 :root{--backdrop:#04090a;--ink:#0a1416;--sunken:#100d0b;--leather:#15110e;--bone-bright:#ece2d0;--bone:#d8cbb8;--bone-dim:#a89a86;
 --line:#4a3b2c;--line-control:#806a52;--brass:#c0a080;--brass-bright:#d3b594;--brass-dim:#6b5842;--lamp:#e6bd7d;--success:#8fbcae;--danger:#f0c4b4;
---page:#b8a27a;--edge:#6e5836;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--wound:#5e120d;--cover:#2c1710;--deep:#140a07;--stain:0;
+--page:#b8a27a;--edge:#6e5836;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--wound:#5e120d;--cover:#2c1710;--deep:#140a07;--stain:0;--sheen:1;
 --display:'IM Fell English',Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1);color-scheme:dark}
+/* With a type, the browser knows how to go from one color of the page to another */
+@property --page{syntax:'<color>';inherits:true;initial-value:#b8a27a}
+@property --edge{syntax:'<color>';inherits:true;initial-value:#6e5836}
+@property --text{syntax:'<color>';inherits:true;initial-value:#1c1009}
+@property --faded{syntax:'<color>';inherits:true;initial-value:#3d2a17}
+@property --blood{syntax:'<color>';inherits:true;initial-value:#5e120d}
+@property --sheen{syntax:'<number>';inherits:true;initial-value:1}
+@property --stain{syntax:'<number>';inherits:true;initial-value:0}
+:root{transition:--page 1.5s,--edge 1.5s,--text 1.5s,--faded 1.5s,--blood 1.5s,--stain 1.5s,--sheen 1.5s}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html{height:100%;background:var(--backdrop);-webkit-text-size-adjust:100%}
@@ -28,11 +38,14 @@ padding:max(.75rem,env(safe-area-inset-top)) .75rem .5rem;perspective:1500px}
 .leaf,.cover{position:absolute;inset:max(.75rem,env(safe-area-inset-top)) .75rem .5rem}
 
 .leaf{overflow:hidden;border-radius:2px 7px 7px 2px;background:var(--page);color:var(--text);
-box-shadow:3px 0 0 -1px var(--edge),6px 1px 0 -2px var(--cover),0 1rem 2.5rem var(--backdrop);transition:background-color 1.6s,color 1.6s}
+box-shadow:1px 1px 0 var(--edge),2px 1px 0 var(--bone-dim),3px 2px 0 var(--edge),4px 2px 0 var(--bone-dim),5px 3px 0 var(--edge),8px 5px 0 var(--cover),0 1rem 2.5rem var(--backdrop);}
 .leaf::before,.leaf::after{content:'';position:absolute;inset:0;pointer-events:none}
-.leaf::before{background:${PARCHMENT};background-size:420px}
-.leaf::after{z-index:2;border-radius:inherit;transition:box-shadow 1.6s;
-box-shadow:inset 1.6rem 0 1.4rem -1rem var(--deep),inset 0 0 calc(1.1rem + var(--stain)*.6rem) calc(var(--stain)*.3rem) var(--edge),
+.leaf::before{background:url(data:image/webp;base64,${PAPER}) center/100% 100%;mix-blend-mode:multiply}
+/* The sheet rises from the seam, and the candle is above it, to the left */
+.leaf::after{background:linear-gradient(90deg,color-mix(in srgb,var(--deep) 62%,transparent),color-mix(in srgb,var(--deep) 22%,transparent) 1.1rem,transparent 2.6rem,color-mix(in srgb,var(--bone-bright) calc(var(--sheen)*13%),transparent) 4rem,transparent 8rem),
+radial-gradient(90% 60% at 34% 12%,color-mix(in srgb,var(--lamp) calc(var(--sheen)*15%),transparent),transparent 70%),radial-gradient(120% 90% at 40% 35%,transparent 55%,color-mix(in srgb,var(--deep) 34%,transparent))}
+.leaf::after{z-index:0;border-radius:inherit;
+box-shadow:inset 0 0 calc(1.1rem + var(--stain)*.6rem) calc(var(--stain)*.3rem) var(--edge),
 inset 0 0 calc(var(--stain)*.8rem) calc(var(--stain)*.1rem) var(--deep)}
 .page{position:absolute;inset:0;z-index:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;
 display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75rem 1.75rem 1.5rem 2rem;text-align:center}
@@ -41,7 +54,7 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 .player{margin-top:-.75rem;font:italic 1.0625rem/1.3 var(--display);color:var(--faded)}
 [data-mood=stressed]{--stain:1}
 [data-mood=broken]{--stain:2.2}
-[data-mood=night]{--page:#100d0b;--edge:#140a07;--text:#ece2d0;--faded:#a89a86;--blood:#f0c4b4;--stain:2.6}
+[data-mood=night]{--page:#100d0b;--edge:#140a07;--text:#ece2d0;--faded:#a89a86;--blood:#f0c4b4;--stain:2.6;--sheen:.12}
 
 .dial{position:relative;width:min(100%,16.5rem);aspect-ratio:1;margin-block:-.125rem}
 .dial svg{display:block;width:100%;height:100%;overflow:visible}
@@ -68,24 +81,23 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 @keyframes tremble{0%,91%,100%{transform:none}92%{transform:translate(1px,-1px) skewX(-2deg)}94%{transform:translate(-2px,0)}96%{transform:translate(1px,1px) skewX(3deg)}98%{transform:translate(-1px,0)}}
 
 /* Um para cada entrada da tabela de surtos, pelo número: o jogador lê esta página, e os nomes não podem estar nela */
-.omen{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s}
+.omen{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity 1.3s ease-in-out,z-index 0s 1.3s}
 :is([data-omen="1"],[data-omen="6"]) .omen{z-index:2}
-[data-omen] .omen{opacity:1}
+[data-omen] .omen{opacity:1;transition:opacity 1.6s ease-in-out,z-index 0s}
+[data-omen][data-fading] .omen{opacity:0;transition:opacity .7s ease-in-out}
 [data-omen] :is(.page h1,.player,.mind,.reading,.word,.hint,.letter,.write :is(label,small)){text-shadow:0 0 .5rem var(--page),0 0 .25rem var(--page)}
-[data-omen] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 82%,transparent)}
-[data-omen] .page :is(button,textarea):disabled{opacity:.6}
+[data-omen] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 92%,transparent)}
+[data-omen] .page :is(button,textarea):disabled{opacity:1;color:color-mix(in srgb,var(--text) 68%,var(--page))}
 .page h1 span{display:inline-block}
 .page h1 i{display:inline-block;font-style:normal}
-[data-omen]{--faded:#d8cbb8}
+[data-omen]{--faded:#d8cbb8;--stain:.8}
 [data-omen="1"]{--page:#d8cbb8;--edge:#a89a86;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--stain:0}
 [data-omen="1"] .page h1 i{animation:lost 9s ease-in-out infinite;transition:translate .65s cubic-bezier(.5,0,.2,1),rotate .65s ease-in-out}
 @keyframes lost{0%,34%,100%{opacity:1;filter:none}50%,72%{opacity:.3;filter:blur(3px)}}
 [data-omen="2"] .reading strong{animation:numb 6s ease-in-out infinite}
-@keyframes numb{0%,40%,100%{filter:none;transform:none}58%,72%{filter:blur(5px);transform:skewX(-9deg)}}
+@keyframes numb{0%,40%,100%{filter:none;transform:none}58%,72%{filter:blur(1.5px);transform:skewX(-9deg)}}
 [data-omen="3"]{--page:#ece2d0;--edge:#a89a86;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--stain:0}
-[data-omen="3"] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 92%,transparent)}
-[data-omen="3"] .page button:disabled{opacity:1;color:color-mix(in srgb,var(--text) 68%,var(--page))}
-[data-omen="3"] .page :is(.write :is(label,small),.hint){width:fit-content;padding:.1rem .45rem;border-radius:2px;background:color-mix(in srgb,var(--page) 88%,transparent)}
+[data-omen="3"] .page :is(.write :is(label,small),.hint){width:fit-content;padding:.05rem .3rem;border-radius:.5rem;background:var(--page);box-shadow:0 0 .6rem .35rem var(--page)}
 [data-omen="4"] #note{color:var(--text)}
 [data-omen="6"] .page{animation:sway 8s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:none}30%{transform:rotate(-2.6deg) translate(-9px,12px) scale(1.03)}62%{transform:rotate(3deg) translate(8px,-9px) scale(1.05)}}
@@ -144,9 +156,13 @@ clip-path:polygon(0 1.6rem,1.6rem 1.6rem,1.6rem 0,calc(100% - 1.6rem) 0,calc(100
 .plate{position:relative;max-width:100%;font:1.875rem/1.15 var(--display);color:var(--brass-bright);overflow-wrap:anywhere;text-wrap:balance}
 .intro{position:relative;font:italic 1.125rem/1.35 var(--display);color:var(--bone-dim)}
 [data-opened] .cover{transform:rotateY(-112deg);visibility:hidden;transition:transform 1.5s cubic-bezier(.45,.05,.25,1),visibility 0s 1.5s}
+.book{position:fixed;inset:0;z-index:3;width:100%;height:100%;pointer-events:none;animation:inked .5s both}
+[data-book] .cover,[data-book][data-opened] .cover{opacity:0;transform:none;transition:none}
+[data-book]:not([data-lifted]) .leaf{visibility:hidden}
 .page>*{transition:opacity 1.2s 0s}
 html:not([data-opened]) .page>*{opacity:0}
 [data-opened] .page>*{transition-delay:.7s}
+[data-opened][data-book] .page>*{transition-delay:1.9s}
 [data-state=reconnecting] .page>*,[data-state=connecting][data-opened] .page>*{opacity:.45;transition-delay:0s}
 
 .clasp{position:relative;z-index:4;width:100%;max-width:30rem;margin-inline:auto;padding:.25rem 1rem max(.75rem,env(safe-area-inset-bottom))}
