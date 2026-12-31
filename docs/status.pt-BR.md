@@ -84,7 +84,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 1. `npm run dist:win`: instalar `dist/Tenebrisona Setup 0.1.0.exe`, de preferência por cima da 0.0.0, conferir se os dados vieram, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
-4. Ouvir: os 10 surtos e os choques de Sanidade (caráter, e se a tensão cansa depois de minutos), sons com filtro e outro tom, faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
+4. Ouvir: os 10 surtos (em 31/12/2026, 18 sons mudaram e 5 do celular são novos, só medidos) e os choques de Sanidade (caráter, e se a tensão cansa depois de minutos), sons com filtro e outro tom, faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
 5. Microfone real: as cinco vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto. Falar com música tocando nas caixas e com fones, também com o app minimizado.
 6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.
