@@ -22,6 +22,9 @@ export default class CrashBoundary extends Component<CrashBoundaryProps, { error
   }
 }
 
+/** The name of the user is in the paths of a stack, and a screenshot of this goes to someone. */
+const hideUser = (text: string) => text.replace(/([\\/](?:Users|home)[\\/])[^\\/:\n]+/gi, '$1~')
+
 type CrashScreenProps = {
   error: unknown
   /** Draws the app again. The sound does not stop. */
@@ -50,16 +53,16 @@ function CrashScreen({ error, onBack }: CrashScreenProps) {
 
   return (
     <main className="crash-screen">
-      <h1>{t('system.crashTitle')}</h1>
+      <h1 className="has-rule">{t('system.crashTitle')}</h1>
       <p role="alert">{t(isUnsaved ? 'system.crashUnsaved' : 'system.crashText')}</p>
       <div className="crash-screen-actions">
-        <button type="button" ref={backRef} onClick={onBack}>{t('system.unsavedBack')}</button>
+        <button type="button" className="is-primary" ref={backRef} onClick={onBack}>{t('system.unsavedBack')}</button>
         <button type="button" onClick={stop}>{t('common.stopAll')}</button>
         <button type="button" onClick={() => void reload()}>{t('system.crashReload')}</button>
       </div>
       <details>
         <summary>{t('system.crashDetails')}</summary>
-        <pre>{error instanceof Error ? error.stack ?? error.message : String(error)}</pre>
+        <pre>{hideUser(error instanceof Error ? error.stack ?? error.message : String(error))}</pre>
       </details>
     </main>
   )

@@ -4,15 +4,18 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
-## [0.10.0] - 2026-12-31
+## [1.0.0] - 2026-12-31
 
-### Epilogue: the development phase
-- In Prep, the Epilogue shows what each investigator lost in the chapter and what they can do until the next: reward, skill at 90%, private care, institution, psychotherapy and self-help.
-- The app rolls the dice or takes the ones of the table, and shows the new Sanity before it counts.
-- When the indefinite insanity ends, the whisper of the Sonic Scar is gone.
-- Ending the chapter closes the game day, ends the temporary insanities and leaves a mark in the Timeline, with the name of the chapter.
+### Madness on the phone
+- Each of the ten bouts of madness has its own effect on the page of the player. Mist wipes the name in amnesia, veins run under the skin in the psychosomatic disability, claws tear the page in violence and eyes follow the finger in paranoia.
+- There is also a silhouette of dust in the significant person, eyelids that close in the faint, an endless corridor in the flight in panic, grins in hysteria, shadows around the lamp in the phobia and a drawing that repeats itself in the mania.
+- The effect answers to the touch, the phone vibrates in one way for each bout, and all of it passes when the bout ends. With the reduced motion of the phone, the effect stays still.
 
-## [0.9.0] - 2026-12-31
+### Table headphones
+- The phone of a player now opens a tome. Behind the cover is the page of the investigator: the Sanity in a dial, the limit of the Mythos, the insanity and the bout of the moment. The page decays as the mind gives way.
+- Players change their own Sanity by phone and answer the INT roll. The same rules as the buttons of the Keeper apply, a card gives notice, and Ctrl+Z undoes it. It can be turned off in the headphones room.
+- Letters: the Keeper writes in the page of a player, and the sentence shows up in ink. The player answers, and only the Keeper reads it. Both stay in the timeline.
+- The QR code became the first leaf of the tome, with the name of the investigator.
 
 ### At death's door
 - When an investigator reaches 0 hit points with a major wound, the heart beside the name puts them at death's door. In Live, the rolls take the place of the numbers of the loss, and nothing moves on the screen.
@@ -21,18 +24,15 @@
 - On the phone, the page pulses and vibrates with the heart, and the player makes their own CON rolls.
 - The timeline tells who fell, how long they held on and how it ended.
 
-## [0.8.0] - 2026-12-31
-
-### Table headphones
-- The phone of a player now opens a tome. Behind the cover is the page of the investigator: the Sanity in a dial, the limit of the Mythos, the insanity and the bout of the moment. The page decays as the mind gives way.
-- Players change their own Sanity by phone and answer the INT roll. The same rules as the buttons of the Keeper apply, a card gives notice, and Ctrl+Z undoes it. It can be turned off in the headphones room.
-- Letters: the Keeper writes in the page of a player, and the sentence shows up in ink. The player answers, and only the Keeper reads it. Both stay in the timeline.
-- The QR code became the first leaf of the tome, with the name of the investigator.
-
-## [0.7.1] - 2026-12-31
+### Epilogue: the development phase
+- In Prep, the Epilogue shows what each investigator lost in the chapter and what they can do until the next: reward, skill at 90%, private care, institution, psychotherapy and self-help.
+- The app rolls the dice or takes the ones of the table, and shows the new Sanity before it counts.
+- When the indefinite insanity ends, the whisper of the Sonic Scar is gone.
+- Ending the chapter closes the game day, ends the temporary insanities and leaves a mark in the Timeline, with the name of the chapter.
 
 ### Prep
 - In the windows that scroll, such as the one of a scene or of an investigation, the buttons to save and cancel are always in sight, with what is missing right above them.
+- The warning about missing files, at the foot of Prep and in the Dossier, opens Liber Azathoth with only those sounds. The Dossier also says their names.
 
 ### Live
 - Level III of the Mythos Meter now says "heartbeat and ambience", which is what it plays. It used to speak of blows, which had left it.
@@ -43,6 +43,18 @@
 
 ### Investigations and Settings
 - Buttons and checkboxes that were out of line are now aligned.
+
+### Backups
+- When a backup fails, or does not reach your other folder, the System & About tab shows a warning as soon as Settings opens.
+- If you ask to restore a backup and give up when the app is about to close, the restore does not happen later.
+
+### When something fails
+- If the page stops while the app closes, the question about opening it again waits for your answer.
+- The details of a failure, on the screen and in the log, do not show your Windows user name.
+- On the failure screen, "Back to the app" stands out.
+
+### Version and news
+- The button to close is at the start of the window, and stays in sight while you read.
 
 ## [0.7.0] - 2026-12-31
 

@@ -64,6 +64,8 @@ type SessionProps = {
   /** To the main menu; the investigation stays open. */
   onExit: () => void
   onOpenLibrary: () => void
+  /** To the library, with only the sounds whose file is missing. */
+  onFindMissing: () => void
 }
 
 /**
@@ -71,7 +73,7 @@ type SessionProps = {
  * control, one subject at a time; Ao Vivo has only what is used in a scene, all
  * in one screen.
  */
-export default function Session({ investigation, onClose, onExit, onOpenLibrary }: SessionProps) {
+export default function Session({ investigation, onClose, onExit, onOpenLibrary, onFindMissing }: SessionProps) {
   useLocale()
   const mode = useAudioStore((s) => s.sessionMode)
   const investigatorError = useInvestigatorsStore((s) => s.saveError)
@@ -148,7 +150,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
         <>
           <Notices notices={notices} />
           <PhoneNews />
-          <PrepView tab={tab} onTab={setTab} investigation={investigation} onOpenLibrary={onOpenLibrary} />
+          <PrepView tab={tab} onTab={setTab} investigation={investigation} onOpenLibrary={onOpenLibrary} onFindMissing={onFindMissing} />
         </>
       )}
     </div>
@@ -200,9 +202,10 @@ type PrepViewProps = {
   onTab: (tab: TabId) => void
   investigation: Investigation
   onOpenLibrary: () => void
+  onFindMissing: () => void
 }
 
-function PrepView({ tab, onTab, investigation, onOpenLibrary }: PrepViewProps) {
+function PrepView({ tab, onTab, investigation, onOpenLibrary, onFindMissing }: PrepViewProps) {
   useLocale()
   return (
     <div className="session-prep">
@@ -232,10 +235,10 @@ function PrepView({ tab, onTab, investigation, onOpenLibrary }: PrepViewProps) {
           </div>
         )}
         {tab === 'voice' && <VoicePanel mode="prep" />}
-        {tab === 'dossier' && <DossierPanel investigation={investigation} onTab={onTab} />}
+        {tab === 'dossier' && <DossierPanel investigation={investigation} onTab={onTab} onFindMissing={onFindMissing} />}
       </div>
       {/* The dossier has it in full */}
-      {tab !== 'dossier' && <Readiness investigation={investigation} variant="line" onTab={onTab} />}
+      {tab !== 'dossier' && <Readiness investigation={investigation} variant="line" onTab={onTab} onFindMissing={onFindMissing} />}
     </div>
   )
 }

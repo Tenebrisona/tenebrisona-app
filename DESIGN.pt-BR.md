@@ -177,7 +177,7 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 - **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três estações, "Mesa e Sanidade", "Palco sonoro" e a da tensão, cada uma com moldura inteira (`.station`). As duas primeiras têm um título enxuto; a terceira tem no lugar dele as abas "Tensão" e "Perseguição", sem rolagem da página, de 800×600 para cima. Um conjunto sem nada para hoje (cenas, playlists, loops, voz) não ocupa lugar. Nada muda de lugar quando o estado muda. As saídas da investigação só existem no Preparo, longe dos botões de modo: um clique perdido não encerra a sessão.
 - Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
 - Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel. O tamanho das estações não depende do estado do jogo.
-- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba. Em janela pequena, só no Dossiê.
+- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba; arquivos ausentes levam ao Liber Azathoth, já filtrado. Em janela pequena, só no Dossiê.
 
 ## Elevation & Depth
 
@@ -232,7 +232,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Ícones**: Phosphor preenchido (`react-icons/pi`, terminação `Fill` ou `Bold`), com `aria-hidden`. Os selos, inclusive os dos cantos, usam só Game Icons (`react-icons/gi`), a 37% do tamanho do selo, ou 48% nos pequenos; nos botões, ícones de 1.25rem. Sem emoji nem sinais Unicode como ícone.
 
 - **Tecla de atalho fora de um botão**: desenho de tecla (`kbd` com borda e relevo, em `components.css`) e uma palavra do que ela faz, como "`C` alterna". A letra sem moldura só existe dentro de um botão. Todo atalho aparece em Configurações > Biblioteca & Atalhos > Atalhos e obedece ao modo escolhido lá.
-- **Abas de Configurações**: quatro, com o componente do Liber: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Cada uma tem duas colunas, ou uma em janela estreita. Um problema em aparelho, Discord, VTT ou banco põe o aviso de lampião na aba dele, para não ficar escondido nas outras.
+- **Abas de Configurações**: quatro, com o componente do Liber: Áudio & Voz, Mesa Conectada, Biblioteca & Atalhos e Sistema & Sobre. Cada uma tem duas colunas, ou uma em janela estreita. Um problema em aparelho, Discord, VTT, banco ou cópias de segurança põe o aviso de lampião na aba dele, para não ficar escondido nas outras.
 - **Dispositivos e Integração VTT** (Configurações): campos comuns. O estado da ponte (`.settings-indicator`) tem sempre ícone e palavra, nunca só cor. O token não aparece na tela: vai direto para a área de transferência.
 - **Transmissão direta no Discord** (Configurações > Mesa Conectada): o estado usa o mesmo `.settings-indicator`, com ícone e palavra. O campo do token é de senha e some depois de salvo; ficam "Trocar token" e "Remover token". Um canal sem permissão continua na lista, desligado, com o motivo escrito. O guia de criação do bot fica fechado (`<details>`).
 - **Sinal do Discord** (`.signal-discord`): no Preparo, junto dos outros sinais, com o nome do canal na dica. É um `<p>`, não um botão, porque só informa. O Ao Vivo não o mostra; uma queda aparece como recado sobre os decks, sem mover nada.

@@ -28,6 +28,12 @@ export function closeAndThen(window: BrowserWindow, action: () => void): void {
   window.close()
 }
 
+/** destroy() closes without a 'close' event, so an action that the Keeper gave up on has to be dropped by hand. */
+function forgetAction(window: BrowserWindow): void {
+  const actions = closeActions.get(window)
+  if (actions) actions.current = actions.next = null
+}
+
 /**
  * Holds the window open until the renderer saves what it still has in memory.
  * Quitting the app closes the window first, so it goes through here too.
@@ -36,19 +42,26 @@ export function guardWindowClose(window: BrowserWindow): void {
   let isAsking = false
   let timeout: ReturnType<typeof setTimeout>
 
+  const leave = () => {
+    isAsking = false
+    clearTimeout(timeout)
+    window.destroy()
+  }
+  const stay = () => {
+    isAsking = false
+    clearTimeout(timeout)
+    forgetAction(window)
+  }
   const ask = () => {
     isAsking = true
-    timeout = setTimeout(() => window.destroy(), ANSWER_TIMEOUT_MS)
+    timeout = setTimeout(leave, ANSWER_TIMEOUT_MS)
     window.webContents.send('app:beforeClose')
   }
 
   const onAnswer = async (event: Electron.IpcMainEvent, isSaved: unknown) => {
     if (!isAsking || event.sender !== window.webContents) return
     clearTimeout(timeout)
-    if (isSaved === true) {
-      window.destroy()
-      return
-    }
+    if (isSaved === true) return leave()
     const { response } = await dialog.showMessageBox(window, {
       type: 'warning',
       message: t('system.unsavedMessage'),
@@ -58,9 +71,10 @@ export function guardWindowClose(window: BrowserWindow): void {
       cancelId: 1,
       noLink: true
     })
+    if (window.isDestroyed()) return
     if (response === 0) ask()
-    else if (response === 2) window.destroy()
-    else isAsking = false
+    else if (response === 2) leave()
+    else stay()
   }
 
   ipcMain.on('app:closeReady', onAnswer)
@@ -69,6 +83,10 @@ export function guardWindowClose(window: BrowserWindow): void {
     // Nobody is there to save, or to answer
     if (window.webContents.isCrashed()) window.destroy()
     else if (!isAsking) ask()
+  })
+  // guardPageCrash asks what to do now, and the time to answer must not close the window under its question
+  window.webContents.on('render-process-gone', (_event, { reason }) => {
+    if (isAsking && reason !== 'clean-exit') stay()
   })
   window.on('closed', () => {
     clearTimeout(timeout)

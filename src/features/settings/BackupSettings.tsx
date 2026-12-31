@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { formatDate, t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { BackupCopy, BackupStatus } from '../../shared/types/backup.types'
 import RestoreModal from './RestoreModal'
+import type { KnownBackups } from './useBackupStatus'
 
 const REASONS = {
   daily: 'backup.reason_daily',
@@ -17,34 +18,24 @@ type Notice = { text: 'backup.made' } | { error: 'backup.notMade' | 'backup.mirr
 
 const dateOf = ({ madeAt }: BackupCopy) => formatDate(new Date(madeAt), { dateStyle: 'medium', timeStyle: 'short' })
 
-export default function BackupSettings() {
+type BackupSettingsProps = {
+  status: KnownBackups
+  onStatus: (status: BackupStatus) => void
+}
+
+export default function BackupSettings({ status, onStatus }: BackupSettingsProps) {
   useLocale()
-  const [status, setStatus] = useState<BackupStatus | 'failed' | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [isMaking, setIsMaking] = useState(false)
   const [isWhole, setIsWhole] = useState(false)
   /** `file` asks for one in the computer. */
   const [chosen, setChosen] = useState<BackupCopy | 'file' | null>(null)
 
-  useEffect(() => {
-    let isCurrent = true
-    window.api.getBackupStatus().then(
-      (found) => isCurrent && setStatus(found),
-      (cause: unknown) => {
-        console.error('[Settings]', cause)
-        if (isCurrent) setStatus('failed')
-      }
-    )
-    return () => {
-      isCurrent = false
-    }
-  }, [])
-
   const run = async (action: () => Promise<BackupStatus | null | void>, error: Extract<Notice, { error: string }>['error'], done: Notice | null = null) => {
     setNotice(null)
     try {
       const next = await action()
-      if (next) setStatus(next)
+      if (next) onStatus(next)
       setNotice(done)
     } catch (cause) {
       console.error('[Settings]', cause)
@@ -66,7 +57,7 @@ export default function BackupSettings() {
       <p className="hint">{t('backup.hint')}</p>
       {status === 'failed' && <p className="message is-error" role="alert">{t('backup.loadFailed')}</p>}
       {known?.hasFailed && <p className="message is-error" role="alert">{t('backup.failed')}</p>}
-      {known && <p>{copies.length > 0 ? t('backup.last', { date: dateOf(copies[0]) }) : t('backup.none')}</p>}
+      {known && <p className="numeric">{copies.length > 0 ? t('backup.last', { date: dateOf(copies[0]) }) : t('backup.none')}</p>}
       <div className="settings-actions">
         <button type="button" aria-disabled={isMaking} onClick={() => void make()}>{t(isMaking ? 'backup.making' : 'backup.makeNow')}</button>
         <button type="button" onClick={() => setChosen('file')}>{t('backup.restoreFile')}</button>
@@ -78,7 +69,7 @@ export default function BackupSettings() {
         <ul className="settings-backups">
           {(isWhole ? copies : copies.slice(0, FIRST_COPIES)).map((copy) => (
             <li key={copy.name}>
-              <span>
+              <span className="numeric">
                 {dateOf(copy)}
                 <small>{t(REASONS[copy.reason])}</small>
               </span>
@@ -94,7 +85,7 @@ export default function BackupSettings() {
         </ul>
       )}
       {copies.length > FIRST_COPIES && !isWhole && (
-        <button type="button" className="is-quiet" onClick={() => setIsWhole(true)}>{t('backup.olderCopies', { count: copies.length })}</button>
+        <button type="button" className="is-quiet numeric" onClick={() => setIsWhole(true)}>{t('backup.olderCopies', { count: copies.length })}</button>
       )}
       {known && (
         <div className="settings-mirror">

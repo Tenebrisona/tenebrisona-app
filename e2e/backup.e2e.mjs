@@ -1,6 +1,6 @@
 /** What the Keeper gets back: from a backup, from the log of failures and from a download that hangs. */
 import assert from 'node:assert/strict'
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor } from './driver.mjs'
@@ -116,6 +116,26 @@ test('the copies also go to another folder, and what changed goes when the app c
   await restore()
   assert.deepEqual((await titles()).sort(), ['A última', TITLE].sort())
   assert.ok(readdirSync(data).some((name) => name.includes('damaged')), 'the broken one is still there')
+})
+
+test('a copy that does not reach the other folder is told in the tab, until one does', async () => {
+  const disk = join(dir, 'disk')
+  const warning = () => app.evaluate(() => [...document.querySelectorAll('.settings-tabs [role=tab]')].map((node) => node.querySelector('svg') !== null).join())
+  // As a disk that was taken out
+  renameSync(disk, `${disk}-away`)
+  writeFileSync(disk, '')
+  assert.equal(await app.evaluate(async () => (await window.api.createBackup()).hasMirrorFailed), true)
+  await waitFor(() => app.evaluate(() => document.querySelector('.app-console:not([inert])') !== null), 'the opening to end', 30_000)
+  await app.click('Configurações', '.app-console')
+  await waitFor(async () => (await warning()) === 'false,false,false,true', 'the warning, with the first tab open')
+  if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, 'backup-warning.png'))
+  await app.click('Sistema & Sobre', '.settings-tabs')
+  await app.waitForText('Cópias de segurança')
+  rmSync(disk)
+  renameSync(`${disk}-away`, disk)
+  await app.click('Fazer cópia agora')
+  await waitFor(async () => (await warning()) === 'false,false,false,false', 'the warning to go away')
+  await app.click('Menu principal')
 })
 
 test('a failure of the page and of the app stay in the log, and go to the clipboard', async () => {

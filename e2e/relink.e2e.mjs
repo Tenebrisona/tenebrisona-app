@@ -3,7 +3,7 @@
  * the option to copy imports. Each test goes on from the one before.
  */
 import assert from 'node:assert/strict'
-import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { after, before, test } from 'node:test'
 import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } from './driver.mjs'
@@ -88,6 +88,49 @@ test('the session tells which sound is missing, and the rest of the scene goes o
   await waitForIn('.session-notices', 'Arquivo não encontrado: "Porta"')
   await shot('live')
   await app.click('Preparo', '.session-modes')
+})
+
+test('the warning of Prep opens the library with only the missing files, and only that time', async () => {
+  // One that is in place, so that the filter has something to hide
+  writeTone(path('Grilo.wav'), { seconds: 4, sampleRate: 8000 })
+  const { asset } = await call('importAsset', { title: 'Grilo', type: 'sfx', file_path: path('Grilo.wav') })
+  const loadAssets = () => app.evaluate(async () => { await (await import('/src/state/audio.store.ts')).useAudioStore.getState().loadAssets() })
+  await loadAssets()
+  const rows = () => app.evaluate(() => [...document.querySelectorAll('.library-list [data-sound]')].length)
+
+  const line = await app.evaluate(() => {
+    const button = [...document.querySelectorAll('.readiness.is-line button')].at(-1)
+    return { text: button.textContent, label: button.getAttribute('aria-label') }
+  })
+  assert.equal(line.text, '3 arquivos ausentes')
+  assert.ok(line.label.startsWith(`${line.text}: `) && line.label.includes('Sino') && line.label.endsWith('Localizar no Liber Azathoth'), line.label)
+  await app.click('3 arquivos ausentes', '.readiness')
+  await waitForIn('.library-notice', '3 sons com arquivo não encontrado')
+  assert.equal(await rows(), 3)
+  await shot('filtered')
+  await app.click('Efeitos Nativos', '.liber-tabs')
+  await app.click('Biblioteca', '.liber-tabs')
+  await waitFor(async () => (await rows()) === 4, 'the library without the filter')
+
+  await app.click('Investigações')
+  await app.click('Dossiê', '.session-tabs')
+  await waitForIn('.readiness.is-list', '3 arquivos não encontrados (')
+  await shot('dossier')
+  await app.click('3 arquivos não encontrados', '.readiness')
+  await waitFor(async () => (await rows()) === 3, 'the filtered library')
+
+  // The sound leaves the filtered list with its mark, and the focus stays on the page
+  mkdirSync(path('outra'))
+  copyFileSync(path('novo', 'Sino.wav'), path('outra', 'Sino.wav'))
+  choose(path('outra', 'Sino.wav'))
+  await app.click('Localizar arquivo de Sino')
+  await waitFor(async () => (await rows()) === 2, 'the found one to leave')
+  await waitFor(() => app.evaluate(() => document.activeElement.dataset.control === 'edit'), 'the focus on another sound')
+  // As it was, for the tests below
+  rmSync(path('outra'), { recursive: true })
+  await call('deleteAsset', asset.id)
+  await app.click('Investigações')
+  await loadAssets()
 })
 
 test('the library marks them, and the folder brings back what it can', async () => {
