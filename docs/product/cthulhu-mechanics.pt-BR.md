@@ -118,6 +118,7 @@ Decisões do app, onde o livro não define:
 - Mortos e permanentemente insanos não entram no valor do grupo.
 - Uma correção de valor pelo Guardião não causa surto e recomeça a contagem do dia.
 - O som de um surto dura até o Guardião encerrá-lo, e não 1D10 rodadas: abre com um golpe, deforma a trilha e segue com outros sons curtos, com espera sorteada entre os dois limites do surto. O que abre um surto, como a queda do Desmaio, não se repete nele. Com vários surtos, o mais novo decide a trilha, e a mesa nunca ouve mais de dois golpes ao mesmo tempo.
+- Cada surto pode ter músicas do Guardião, que entram no lugar da trilha e se repetem até o fim dele. Sem uma, o surto deforma a trilha que já toca.
 - Entrar na sessão no meio de um surto, ou desmarcar "Morto", devolve a deformação e os golpes seguintes, sem o golpe de abertura.
 - "Parar tudo" cala os surtos e a tensão daquele momento até haver um novo, também quando é o passo de uma cena. Sair da sessão e voltar os traz de volta.
 - O Vácuo segura os golpes; a pausa da sessão não muda o som.

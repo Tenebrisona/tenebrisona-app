@@ -391,7 +391,18 @@ const MIGRATIONS: string[] = [
 
   // Version 27: who is dying, and the CON rolls that kept them alive (src/shared/types/vital.types.ts)
   `ALTER TABLE investigators ADD COLUMN vital TEXT NOT NULL DEFAULT 'well' CHECK(vital IN ('well', 'dying', 'stable'));
-  ALTER TABLE investigators ADD COLUMN held_rounds INTEGER NOT NULL DEFAULT 0 CHECK(held_rounds BETWEEN 0 AND 99)`
+  ALTER TABLE investigators ADD COLUMN held_rounds INTEGER NOT NULL DEFAULT 0 CHECK(held_rounds BETWEEN 0 AND 99)`,
+
+  // Version 28: the musics of each bout, which take the place of the soundtrack while it lasts
+  `CREATE TABLE bout_music (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    enabled INTEGER NOT NULL DEFAULT 1 CHECK(enabled IN (0, 1)),
+    volume REAL NOT NULL DEFAULT 1 CHECK(volume BETWEEN 0 AND 2),
+    UNIQUE(kind, asset_id)
+  );
+  CREATE INDEX idx_bout_music_asset ON bout_music(asset_id)`
 ]
 
 export const LATEST_VERSION = MIGRATIONS.length - 1

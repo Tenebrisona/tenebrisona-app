@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 1.2.0, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 1.4.0, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -15,7 +15,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Investigations, investigators and Timeline | Done, with export to Markdown and JSON |
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
 | Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
-| Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
+| Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet, and can have the musics of the Keeper |
 | At death's door | Done, in the app and on the phone; the heart was only measured, it still has to be heard in a session |
 | Epilogue (development phase) | Done, checked against the Keeper Rulebook; it still has to be used at the end of a real chapter |
 | Mythos Meter, Vacuum and Push the Roll | Done |
@@ -84,7 +84,7 @@ Nothing below was verified: the tests simulate the save window and the microphon
 1. `npm run dist:win`: install `dist/Tenebrisona Setup 0.1.0.exe`, preferably over 0.0.0, check that the data came along, open it, import a sound, close, reopen and uninstall. Without a digital signature, Windows may warn that the publisher is unknown.
 2. Export the timeline through the Windows save window, in Markdown and JSON.
 3. Drag files from Explorer to Liber Azathoth.
-4. Listen: the 10 bouts (on 2026-12-31, 18 sounds changed and 5 of the phone are new, only measured) and the Sanity shocks (their character, and whether the tension is tiring after minutes), sounds with a filter and another pitch, the ranges of Sanity, the Vacuum (with a recorded line and with the microphone), levels I to III, Push the Roll twice in a row and the seam of the loops.
+4. Listen: the music of a bout, with a long MP3, when it comes in, when the bout ends and with "Stop everything"; the 10 bouts (on 2026-12-31, 18 sounds changed and 5 of the phone are new, only measured) and the Sanity shocks (their character, and whether the tension is tiring after minutes), sounds with a filter and another pitch, the ranges of Sanity, the Vacuum (with a recorded line and with the microphone), levels I to III, Push the Roll twice in a row and the seam of the loops.
 5. Real microphone: the five voices, loud and without feedback with the voice volume at 100%; closing it in the middle of a sentence, without a pop; unplugging the device while it is open. Speak with music playing on the speakers and with headphones, also with the app minimized.
 6. Windows scaling at 125% and 150%, on the graphics card of the table: texts, menu animation and Live without cropping.
 7. Leave a scene running with the app minimized for more than 2 minutes.

@@ -17,18 +17,21 @@ class BoutMixClass {
   private static instance: BoutMixClass
   /** By investigator, or by 'preview', oldest first. */
   private readonly holders = new Map<number | 'preview', BoutKind>()
-  private readonly level = new BusGate(['ambientBus', 'sfxBus'])
-  private readonly filters: BiquadFilterNode[]
+  private readonly levels = { ambientBus: new BusGate(['ambientBus']), sfxBus: new BusGate(['sfxBus']) }
+  private readonly filters: Record<'ambientBus' | 'sfxBus', BiquadFilterNode>
   private readonly clean: GainNode
   private readonly dirty: GainNode
+  /** The music of a bout is in the place of the soundtrack, and plays as it is. The effects are still deformed. */
+  private isCovered = false
 
   private constructor() {
     const { ctx } = AudioEngine
-    this.filters = (['ambientBus', 'sfxBus'] as const).map((bus) => {
+    const filterOf = (bus: 'ambientBus' | 'sfxBus') => {
       const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: CLEAN.cutoff_hz })
       AudioEngine.insertEffect(bus, filter)
       return filter
-    })
+    }
+    this.filters = { ambientBus: filterOf('ambientBus'), sfxBus: filterOf('sfxBus') }
 
     const input = new GainNode(ctx)
     const output = new GainNode(ctx)
@@ -62,11 +65,21 @@ class BoutMixClass {
     if (this.holders.delete(holder)) this.apply(seconds)
   }
 
+  setCovered(isCovered: boolean, seconds: number): void {
+    if (isCovered === this.isCovered) return
+    this.isCovered = isCovered
+    this.apply(seconds)
+  }
+
   private apply(seconds: number): void {
     const kind = [...this.holders.values()].at(-1)
-    const { level, cutoff_hz, distortion } = kind ? StingerPools.effectOf(kind) : CLEAN
-    this.level.to(level, seconds)
-    this.filters.forEach((filter) => glideTo(filter.frequency, cutoff_hz, seconds))
+    const effects: Mix = kind ? StingerPools.effectOf(kind) : CLEAN
+    const soundtrack = this.isCovered ? CLEAN : effects
+    for (const [bus, mix] of [['ambientBus', soundtrack], ['sfxBus', effects]] as const) {
+      this.levels[bus].to(mix.level, seconds)
+      glideTo(this.filters[bus].frequency, mix.cutoff_hz, seconds)
+    }
+    const { distortion } = soundtrack
     rampTo(this.clean.gain, 1 - distortion, seconds)
     rampTo(this.dirty.gain, distortion * 0.5, seconds)
   }

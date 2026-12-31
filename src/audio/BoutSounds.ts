@@ -2,6 +2,7 @@ import { AssetPlayer } from './AssetPlayer'
 import { roomTail, speedOf } from './asset-chain'
 import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
+import { BoutMusic } from './BoutMusic'
 import type { SoundHandle } from './sounds'
 import { CUT_SECONDS, drawSting, motionOf, playDrawnSting } from './sting'
 import type { DrawnSting } from './sting'
@@ -79,7 +80,8 @@ const waitKey = (kind: BoutKind) => {
 /**
  * BoutSounds — Surtos de Loucura. For as long as a bout lasts, it deforms the
  * soundtrack: it opens with a blow, and then strikes now and then, in a rhythm of its own, with a
- * file of its pool or with the sounds of the app. What only opens a bout, as a fall, is not heard again in it.
+ * file of its pool or with the sounds of the app. With a music of its own, `BoutMusic` plays it in the place of the
+ * soundtrack. What only opens a bout, as a fall, is not heard again in it.
  *
  * "Parar tudo" silences the bouts of that moment for good: they give the soundtrack
  * back, and only a new bout is heard. The vacuum holds the stings, and leaves the
@@ -136,6 +138,7 @@ class BoutSoundsClass {
     const bout: Playing = { kind, startedAt: AudioEngine.currentTime, wait: '' }
     this.playing.set(investigatorId, bout)
     BoutMix.hold(investigatorId, kind, ATTACK_SECONDS)
+    BoutMusic.hold(investigatorId, kind)
     const hasOpening = !isResumed && !this.isHeld
     if (hasOpening) {
       // Never late and never missing
@@ -180,6 +183,7 @@ class BoutSoundsClass {
     this.playing.delete(investigatorId)
     this.silence(investigatorId, fadeSeconds)
     BoutMix.release(investigatorId, returnSeconds)
+    BoutMusic.release(investigatorId, fadeSeconds, returnSeconds)
   }
 
   private silence(investigatorId: number, fadeSeconds: number): void {
