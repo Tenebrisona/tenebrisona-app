@@ -4,6 +4,25 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.4.3] - 2026-12-31
+
+### Corrigido
+- No celular, quem está ausente hoje não muda mais a Sanidade nem faz testes de INT e CON. A ficha e as cartas continuam.
+- Os testes de INT e CON que um jogador faz no celular agora avisam o Guardião, com o nome do investigador.
+- No Preparo, a ficha de quem está morrendo se destaca, como já acontecia no Ao Vivo.
+
+## [1.4.2] - 2026-12-31
+
+### Acabamento
+- No leitor de tela, os botões de ouvir dos efeitos e do Criador de Vozes dizem só "Ouvir" ou "Parar", sem "pressionado".
+- Com a tela ampliada, o título da tela de falha não é cortado, e um erro na playlist ou no investigador não cobre o campo a corrigir.
+- Na Linha do tempo, trocar o filtro volta aos eventos mais recentes.
+
+## [1.4.1] - 2026-12-31
+
+### Criador de Vozes
+- A tecla C troca entre a voz limpa e a modulada também enquanto você ajusta os controles da voz.
+
 ## [1.4.0] - 2026-12-31
 
 ### Liber Azathoth

@@ -82,11 +82,16 @@ export default function Timeline({ investigationId }: { investigationId: number 
   const shown = listed(sittings, group, limit)
   const total = group === 'all' ? events.length : count(group)
 
+  const show = (next: typeof group) => {
+    setGroup(next)
+    setLimit(PAGE_SIZE)
+  }
+
   return (
     <div className="timeline">
       <div className="timeline-bar">
         <div className="segments timeline-filters" role="group" aria-label={t('timeline.show')}>
-          <button type="button" data-ui-sound="small" aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
+          <button type="button" data-ui-sound="small" aria-pressed={group === 'all'} onClick={() => show('all')}>
             {t('timeline.everything')} <span className="numeric">{events.length}</span>
           </button>
           {EVENT_GROUPS.map((value) => (
@@ -96,7 +101,7 @@ export default function Timeline({ investigationId }: { investigationId: number 
               data-ui-sound="small"
               aria-pressed={group === value}
               disabled={count(value) === 0}
-              onClick={() => setGroup(value)}
+              onClick={() => show(value)}
             >
               {eventGroupLabel(value)} <span className="numeric">{count(value)}</span>
             </button>
@@ -121,7 +126,7 @@ export default function Timeline({ investigationId }: { investigationId: number 
         />
       ))}
       {total > limit && (
-        <button type="button" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
+        <button type="button" className="numeric" onClick={() => setLimit((n) => n + PAGE_SIZE)}>
           {t('timeline.showOlder', { count: total - limit })}
         </button>
       )}

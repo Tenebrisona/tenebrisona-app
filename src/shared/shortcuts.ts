@@ -42,7 +42,7 @@ export const SESSION_SHORTCUTS = {
   nextTrack: { keys: ['N'], actionKey: 'shortcuts.nextTrack' }
 } as const satisfies Record<string, SessionShortcut>
 
-/** In the Voice Creator, with the focus in the test: elsewhere the letter is free. */
+/** In the Voice Creator, while there is a recording to compare. In a field of text it is a letter. */
 export const COMPARE_KEY = 'C'
 
 /** WCAG 2.1.4 is about keys that type something. F1 to F9 and Esc stay as they are in every mode, and Alt+F4 closes the window. */

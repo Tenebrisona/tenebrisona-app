@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import type { Playlist, PlaylistMode } from '../../shared/types/investigation.types'
 import { PLAYLIST_CROSSFADE_MS, TITLE_MAX_LENGTH } from '../../shared/types/investigation.types'
 import type { PlaylistUpdate } from '../../shared/types/ipc'
@@ -30,7 +31,8 @@ export default function PlaylistFormModal({ playlist, onSave, onClose }: Playlis
     e.preventDefault()
     if (saving) return
     if (name.trim() === '') {
-      setProblem({ text: t('sounds.playlistNameMissing'), isName: true })
+      // The message takes its place first, so the field does not stop behind it
+      flushSync(() => setProblem({ text: t('sounds.playlistNameMissing'), isName: true }))
       document.getElementById(`${id}-name`)?.focus()
       return
     }

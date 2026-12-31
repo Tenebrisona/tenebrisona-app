@@ -91,6 +91,15 @@ test('an error while drawing leaves the sound on, with a way to stop it and to g
   }
   await breakScreen()
   await app.waitForText('A tela do Tenebrisona falhou')
+  // As small as a window with the screen enlarged: the title can still be reached
+  await app.send('Emulation.setDeviceMetricsOverride', { width: 533, height: 400, deviceScaleFactor: 1, mobile: false })
+  const top = await app.evaluate(() => {
+    const screen = document.querySelector('.crash-screen')
+    screen.querySelector('details').open = true
+    screen.scrollTop = 0
+    return screen.querySelector('h1').getBoundingClientRect().top
+  })
+  assert.ok(top >= 0, `the title is cut at ${top}`)
   await app.click('Parar tudo')
   await waitFor(async () => (await playing()) === 0, 'the silence')
 })

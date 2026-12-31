@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import type { FormEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { createMind, maxSanity, sanityReducer, statusOf } from '../../state/sanity-rules'
 import type { InvestigatorEdit } from '../../state/investigators.store'
 import type { Investigator } from '../../shared/types/investigation.types'
@@ -35,7 +36,8 @@ export default function InvestigatorFormModal({ investigator, onCreate, onEdit, 
   const id = useId()
 
   const refuse = (field: Field, text: string) => {
-    setProblem({ field, text })
+    // The message takes its place first, so the field does not stop behind it
+    flushSync(() => setProblem({ field, text }))
     document.getElementById(`${id}-${field}`)?.focus()
   }
   const describe = (field: Field) =>

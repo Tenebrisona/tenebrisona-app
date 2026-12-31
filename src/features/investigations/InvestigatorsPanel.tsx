@@ -167,7 +167,7 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
   const sheet = useRef<HTMLLIElement>(null)
   const isDead = status === 'dead'
   const isAway = investigator.in_session === 0
-  const isUrgent = !isDead && !isAway && needsDecision(mind)
+  const isUrgent = !isDead && !isAway && (needsDecision(mind) || investigator.vital === 'dying')
   const max = maxSanity(mind.mythos)
 
   const change = (event: SanityEvent) => {

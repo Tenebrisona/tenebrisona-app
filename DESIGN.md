@@ -141,7 +141,7 @@ Leather, bronze and bone; red is rare and means something.
 | Mythos I / II / III | neutral selection / `--mythos-2` / `--mythos-3`, always with the numeral |
 | Vacuum | `--vacuum` background, bone border, text "Vacuum on"; visible anywhere in Live |
 | Pushed roll under way | `--color-lamp` outline; in Prep, a die and "Rolling" in the place of the Vacuum signal (the two never coincide) |
-| Open microphone | full `--live` background, icon and "Microphone open"; no other element uses this red |
+| Open microphone | full `--live` background, icon and "Microphone open", or "End recording" in the Voice Creator; no other element uses this red |
 | Dialogue Mode | `--color-lamp` outline of double thickness on its button, and "Dialogue: reduced" on the music row, in the Submix |
 | Submix channel changed | a seal in the corner of the "Submix" button: down arrow with a volume below 100%, crossed speaker with a muted channel |
 | Sonic scar | text and icon of its own beside the group Sanity |

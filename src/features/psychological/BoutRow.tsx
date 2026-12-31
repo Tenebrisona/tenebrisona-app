@@ -45,9 +45,8 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
       <div className="native-row bout-row">
         <button
           type="button"
-          className="is-icon"
+          className={`is-icon ${isPlaying ? 'is-sounding' : ''}`}
           aria-label={t(isPlaying ? 'psychological.stopBout' : 'psychological.listenBout', { name })}
-          aria-pressed={isPlaying}
           onClick={() => onListen(kind)}
         >
           {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}

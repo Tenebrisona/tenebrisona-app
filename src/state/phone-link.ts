@@ -4,7 +4,7 @@ import type { Investigator } from '../shared/types/investigation.types'
 import type { PhoneAct, PhoneActMessage, PhoneSheet } from '../shared/types/whisper.types'
 import { BOUT_KINDS } from '../shared/types/sanity.types'
 import { rollD10 } from './bout-table'
-import { thresholdFromSanity } from './group-sanity'
+import { countsTonight, thresholdFromSanity } from './group-sanity'
 import { useInvestigatorsStore } from './investigators.store'
 import { canGainSanity, maxSanity } from './sanity-rules'
 import { canBeShaken, heartOf } from './vital-rules'
@@ -18,7 +18,7 @@ export interface PhonePowers {
   isListening: boolean
 }
 
-export function toPhoneSheet({ id, player_name, mind, status, vital, held_rounds }: Investigator, { canEdit, isListening }: PhonePowers): PhoneSheet {
+export function toPhoneSheet({ id, player_name, mind, status, vital, held_rounds, in_session }: Investigator, { canEdit, isListening }: PhonePowers): PhoneSheet {
   const { phase } = mind
   const isDead = status === 'dead'
   return {
@@ -35,13 +35,21 @@ export function toPhoneSheet({ id, player_name, mind, status, vital, held_rounds
     vital: isDead || vital === 'well' ? null : { isDying: vital === 'dying', heldRounds: held_rounds, bpm: heartOf(held_rounds).bpm },
     canLose: !isDead && canBeShaken({ mind, vital }),
     canGain: !isDead && canGainSanity(mind),
-    canEdit: canEdit && isListening && !isDead,
+    canEdit: canEdit && isListening && countsTonight({ status, in_session }),
     canWrite: isListening
   }
 }
 
 /** Something that a player did in their phone, for the Keeper to know. */
-export type PhoneNews = { id: string; investigatorId: number; name: string } & (Exclude<PhoneAct, { kind: 'int_check' | 'con_check' }> | { kind: 'death' })
+type News =
+  | Exclude<PhoneAct, { kind: 'con_check' }>
+  | { kind: 'con_check'; passed: true; heldRounds: number }
+  | { kind: 'con_check'; passed: false }
+  | { kind: 'death' }
+export type PhoneNews = { id: string; investigatorId: number; name: string } & News
+
+/** A letter and a death wait for the Keeper. The rest is also on the screen, and only says where it came from. */
+export const isPassing = ({ kind }: News): boolean => kind !== 'letter' && kind !== 'death'
 
 const MAX_NEWS = 20
 
@@ -55,11 +63,11 @@ export const usePhoneNewsStore = create<{ news: readonly PhoneNews[]; dismiss: (
 export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessage, canEdit: boolean): boolean {
   const { investigators, dispatchSanity, dispatchVital } = useInvestigatorsStore.getState()
   const before = investigators.find((investigator) => investigator.id === id)
-  if (!before || (act.kind !== 'letter' && !canEdit)) return false
-  const tell = (news: Exclude<PhoneAct, { kind: 'int_check' | 'con_check' }> | { kind: 'death' }) =>
+  if (!before || (act.kind !== 'letter' && !(canEdit && countsTonight(before)))) return false
+  const tell = (news: News) =>
     usePhoneNewsStore.setState((state) => ({
       // The last change of each one is enough: the timeline has them all
-      news: [...state.news.filter((old) => old.kind !== 'sanity' || news.kind !== 'sanity' || old.investigatorId !== id), { id: actId, investigatorId: id, name: before.character_name, ...news }].slice(-MAX_NEWS)
+      news: [...state.news.filter((old) => !isPassing(old) || news.kind === 'letter' || old.investigatorId !== id), { id: actId, investigatorId: id, name: before.character_name, ...news }].slice(-MAX_NEWS)
     }))
   if (act.kind === 'letter') {
     tell(act)
@@ -68,8 +76,11 @@ export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessag
   const after = () => useInvestigatorsStore.getState().investigators.find((investigator) => investigator.id === id) ?? before
   if (act.kind === 'con_check') {
     dispatchVital(id, { type: act.passed ? 'con_passed' : 'con_failed' })
-    if (after().status === 'dead') tell({ kind: 'death' })
-    return after() !== before
+    const now = after()
+    if (now === before) return false
+    if (now.status === 'dead') tell({ kind: 'death' })
+    else tell(act.passed ? { kind: 'con_check', passed: true, heldRounds: now.held_rounds } : { kind: 'con_check', passed: false })
+    return true
   }
   if (act.kind === 'sanity' && act.change < 0 && !canBeShaken(before)) return false
   dispatchSanity(id, act.kind === 'sanity'
@@ -79,6 +90,7 @@ export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessag
   if (mind === before.mind) return false
   // What really changed: nobody goes below 0, nor above their maximum
   if (act.kind === 'sanity') tell({ kind: 'sanity', change: sanity - before.sanity })
+  else tell(act)
   return true
 }
 

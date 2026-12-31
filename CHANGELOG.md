@@ -4,6 +4,25 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.4.3] - 2026-12-31
+
+### Fixed
+- On the phone, who is away today no longer changes their Sanity nor makes INT and CON rolls. They still read the sheet and write letters.
+- The INT and CON rolls that a player makes on the phone now tell the Keeper, with the name of the investigator.
+- In Prep, the sheet of who is dying stands out, as it already did in Live.
+
+## [1.4.2] - 2026-12-31
+
+### Finish
+- With a screen reader, the buttons to listen in the effects and in the Voice Creator only say "Listen" or "Stop", without "pressed".
+- With the screen enlarged, the title of the failure screen is not cut, and an error in a playlist or in an investigator does not cover the field to fix.
+- In the Timeline, changing the filter goes back to the most recent events.
+
+## [1.4.1] - 2026-12-31
+
+### Voice Creator
+- The C key switches between the clean and the modulated voice also while you change the controls of the voice.
+
 ## [1.4.0] - 2026-12-31
 
 ### Liber Azathoth

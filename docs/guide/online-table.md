@@ -34,7 +34,7 @@ With the session open, the page of the tome is also where the player can:
 - **Answer the INT roll**, when a loss of 5 or more asks for it.
 - **Trade letters:** in **Whisper**, write in the page of the player, and the sentence shows up in ink on their phone. They answer in **Write to the Keeper**, and only you read it.
 
-Would you rather change the Sanity yourself? Uncheck **Players change their own Sanity by phone**, in the headphones room. The letters go on.
+Would you rather change the Sanity yourself? Uncheck **Players change their own Sanity by phone**, in the headphones room. The letters go on. Who is away today also only reads and writes letters.
 
 Good to know:
 

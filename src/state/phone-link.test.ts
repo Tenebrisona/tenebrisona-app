@@ -39,6 +39,9 @@ describe('the sheet of a phone', () => {
   it('lets the dead write, and change nothing', () => {
     expect(toPhoneSheet(harvey({ status: 'dead' }), powers)).toMatchObject({ isDead: true, canEdit: false, canLose: false, canGain: false, canWrite: true })
   })
+  it('lets who is away tonight read and write, and change nothing', () => {
+    expect(toPhoneSheet(harvey({ in_session: 0 }), powers)).toMatchObject({ sanity: 60, canEdit: false, canWrite: true })
+  })
 })
 
 describe('an act of a player', () => {
@@ -51,6 +54,27 @@ describe('an act of a player', () => {
     expect(applyPhoneAct(act({ kind: 'sanity', change: -1 }), true)).toBe(false)
     useInvestigatorsStore.getState().undoLastLoss()
     expect(first()).toMatchObject({ sanity: 60, mind: { phase: { name: 'sane' } } })
+  })
+  it('of who is away tonight is refused, except a letter', () => {
+    useInvestigatorsStore.getState().setInvestigators([harvey({ in_session: 0, vital: 'dying' })])
+    expect(applyPhoneAct(act({ kind: 'sanity', change: -5 }), true)).toBe(false)
+    expect(applyPhoneAct(act({ kind: 'con_check', passed: false }), true)).toBe(false)
+    expect(first()).toMatchObject({ sanity: 60, status: 'alive' })
+    expect(applyPhoneAct(act({ kind: 'letter', text: 'Chego tarde' }), true)).toBe(true)
+  })
+  it('tells the rolls, each one in the place of the last change of the same investigator', () => {
+    const news = () => usePhoneNewsStore.getState().news
+    applyPhoneAct(act({ kind: 'letter', text: 'Oi' }), true)
+    applyPhoneAct(act({ kind: 'sanity', change: -5 }), true)
+    applyPhoneAct(act({ kind: 'int_check', passed: true }), true)
+    expect(news()).toMatchObject([{ kind: 'letter' }, { kind: 'int_check', passed: true }])
+    useInvestigatorsStore.getState().dispatchVital(1, { type: 'fell' })
+    applyPhoneAct(act({ kind: 'con_check', passed: true }), true)
+    expect(news().at(-1)).toMatchObject({ kind: 'con_check', passed: true, heldRounds: 1 })
+    useInvestigatorsStore.getState().dispatchVital(1, { type: 'first_aid' })
+    applyPhoneAct(act({ kind: 'con_check', passed: false }), true)
+    expect(first().vital).toBe('dying')
+    expect(news()).toMatchObject([{ kind: 'letter' }, { kind: 'con_check', passed: false }])
   })
   it('tells what really changed', () => {
     applyPhoneAct(act({ kind: 'sanity', change: 99 }), true)

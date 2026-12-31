@@ -164,6 +164,26 @@ test('the player changes the Sanity of their own investigator, and the Keeper se
   await waitFor(() => phone.evaluate(() => document.getElementById('deed').hidden), 'the buttons to leave the page')
   await app.evaluate(() => document.querySelector('.whisper-players-edit input').click())
   await waitFor(() => phone.evaluate(() => !document.getElementById('deed').hidden), 'the buttons to come back')
+
+  await tap('Perdi Sanidade')
+  for (let points = 1; points < 5; points += 1) await tap('+')
+  await tap('Perder 5 pontos')
+  await tap('Falhei em INT')
+  await app.waitForText('Harvey Walters falhou em INT, pelo celular: sem surto')
+  if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, 'phone-news-int.png'))
+  // The whole mind goes back, with the loss of the day that the next tests would hear
+  await app.evaluate(async () => (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().undoLastLoss())
+  await waitFor(async () => (await sanityOf(1)) === 60, 'the 5 points back')
+})
+
+test('who is away tonight reads and writes in the phone, and changes nothing', async () => {
+  const setPresent = (isPresent) => app.evaluate(async (isPresent) =>
+    (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().setInSession(1, isPresent), isPresent)
+  await setPresent(false)
+  await waitFor(() => phone.evaluate(() => document.getElementById('deed').hidden), 'the buttons to leave the page')
+  await pageHas('Ana')
+  await setPresent(true)
+  await waitFor(() => phone.evaluate(() => !document.getElementById('deed').hidden), 'the buttons to come back')
 })
 
 test('letters go both ways', async () => {

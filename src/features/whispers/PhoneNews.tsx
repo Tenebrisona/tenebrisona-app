@@ -1,15 +1,25 @@
 import { useEffect, useState } from 'react'
 import { useInvestigatorsStore } from '../../state/investigators.store'
-import { usePhoneNewsStore } from '../../state/phone-link'
+import { isPassing, usePhoneNewsStore } from '../../state/phone-link'
+import type { PhoneNews as News } from '../../state/phone-link'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import WhisperMenu from './WhisperMenu'
 import './whispers.css'
 
-/** A change of Sanity is also in the list, and in the timeline: the card only says where it came from. */
 const CHANGE_MS = 8000
 
-/** What the players did in their phones, one at a time. A letter waits for the Keeper; a change of Sanity leaves by itself. */
+function describe(item: Exclude<News, { kind: 'letter' }>): string {
+  const { name } = item
+  switch (item.kind) {
+    case 'death': return t('whispers.newsDeath', { name })
+    case 'sanity': return t(item.change < 0 ? 'whispers.newsLost' : 'whispers.newsGained', { name, points: Math.abs(item.change) })
+    case 'int_check': return t(item.passed ? 'whispers.newsIntPassed' : 'whispers.newsIntFailed', { name })
+    case 'con_check': return item.passed ? t('whispers.newsConPassed', { name, rounds: item.heldRounds }) : t('whispers.newsConFailed', { name })
+  }
+}
+
+/** What the players did in their phones, one at a time. A letter waits for the Keeper; a change of Sanity or a roll leaves by itself. */
 export default function PhoneNews() {
   useLocale()
   const news = usePhoneNewsStore((s) => s.news)
@@ -17,7 +27,7 @@ export default function PhoneNews() {
   const investigators = useInvestigatorsStore((s) => s.investigators)
   const [replyTo, setReplyTo] = useState<number | null>(null)
   const item = news.find(({ kind }) => kind === 'letter') ?? news.at(0)
-  const passingId = item?.kind === 'sanity' ? item.id : null
+  const passingId = item && isPassing(item) ? item.id : null
   const recipient = investigators.find(({ id }) => id === replyTo)
 
   useEffect(() => {
@@ -36,13 +46,11 @@ export default function PhoneNews() {
                 <p>{t('whispers.newsLetter', { name: item.name })}</p>
                 <blockquote>{item.text}</blockquote>
               </>
-            ) : item.kind === 'death' ? (
-              <p>{t('whispers.newsDeath', { name: item.name })}</p>
             ) : (
-              <p>{t(item.change < 0 ? 'whispers.newsLost' : 'whispers.newsGained', { name: item.name, points: Math.abs(item.change) })}</p>
+              <p className="numeric">{describe(item)}</p>
             )}
             <div className="phone-news-actions">
-              <span>{news.length > 1 && t('whispers.newsMore', { count: news.length - 1 })}</span>
+              <span className="numeric">{news.length > 1 && t('whispers.newsMore', { count: news.length - 1 })}</span>
               {item.kind === 'letter' && (
                 <button
                   type="button"

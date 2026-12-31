@@ -141,7 +141,7 @@ Couro, bronze e osso; o vermelho é raro e quer dizer algo.
 | Mythos I / II / III | seleção neutra / `--mythos-2` / `--mythos-3`, sempre com o numeral |
 | Vácuo | fundo `--vacuum`, borda de osso, texto "Vácuo ativo"; visível em qualquer parte do Ao Vivo |
 | Rolagem forçada em curso | contorno `--color-lamp`; no Preparo, dado e "Rolagem ativa" no lugar do sinal do Vácuo (os dois nunca coincidem) |
-| Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto"; nenhum outro elemento usa esse vermelho |
+| Microfone aberto | fundo `--live` cheio, ícone e "Microfone aberto", ou "Terminar gravação" no Criador de Vozes; nenhum outro elemento usa esse vermelho |
 | Modo Diálogo | contorno `--color-lamp` de espessura dobrada no botão dele, e "Diálogo: reduzida" na linha da música, no Submix |
 | Canal do Submix mexido | um selo no canto do botão "Submix": seta para baixo com um volume abaixo de 100%, alto-falante cortado com um canal silenciado |
 | Cicatriz sonora | texto e ícone próprios junto da sanidade do grupo |

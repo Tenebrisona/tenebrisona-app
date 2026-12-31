@@ -100,7 +100,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - A whisper that Foundry asks for only plays if the player is listening; it never goes to the table.
 - The keys of the module are the ones of the shortcuts outside the app, so that each one does the same whoever answers it.
 - Combat in the VTT only changes the Meter if the Keeper turns the option on, and it respects the Vacuum.
-- A player only changes their own investigator, and only with the session on screen. The change goes through the same stores as the buttons of the Keeper, who decides whether it is allowed (`whisper_players_edit`, on by default).
+- A player only changes their own investigator, and only with the session on screen. The change goes through the same stores as the buttons of the Keeper, who decides whether it is allowed (`whisper_players_edit`, on by default). Who is away today only reads and writes letters. Each INT or CON roll made on the phone tells the Keeper for a few seconds.
 - The phone only shows what the player already knows from their own sheet, and the name of the bout that they will act out. Never the name of a sound, of another investigator or of what comes next.
 - Each bout has an effect of its own in the page of the player, which passes when the bout ends. The code of the page numbers the effects and does not bring their names: whoever opens it does not find out what may still happen.
 - A letter of the Keeper stays in the page until the next one, also for a phone that comes back. A new link erases it: whoever had the old one is not who it was for.

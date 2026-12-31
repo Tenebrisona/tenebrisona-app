@@ -136,9 +136,8 @@ function TrackRow({ track, context, onGone }: { track: BoutTrack; context: Music
       <div className="native-row">
         <button
           type="button"
-          className="is-icon"
+          className={`is-icon ${isPlaying ? 'is-sounding' : ''}`}
           aria-label={t(isPlaying ? 'nativeSounds.stopOf' : 'nativeSounds.listenOf', { name: title })}
-          aria-pressed={isPlaying}
           disabled={!asset}
           onClick={() => asset && onListen(track, asset)}
         >
