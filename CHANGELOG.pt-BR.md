@@ -4,29 +4,48 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
-## [1.1.3] - 2026-12-31
+## [1.2.3] - 2026-12-31
 
 ### Corrigido
 - No celular, quem está ausente hoje não muda mais a Sanidade nem faz testes de INT e CON. A ficha e as cartas continuam.
 - Os testes de INT e CON que um jogador faz no celular agora avisam o Guardião, com o nome do investigador.
 - No Preparo, a ficha de quem está morrendo se destaca, como já acontecia no Ao Vivo.
 
-## [1.1.2] - 2026-12-31
+## [1.2.2] - 2026-12-31
 
 ### Acabamento
 - No leitor de tela, os botões de ouvir dos efeitos e do Criador de Vozes dizem só "Ouvir" ou "Parar", sem "pressionado".
 - Com a tela ampliada, o título da tela de falha não é cortado, e um erro na playlist ou no investigador não cobre o campo a corrigir.
 - Na Linha do tempo, trocar o filtro volta aos eventos mais recentes.
 
-## [1.1.1] - 2026-12-31
+## [1.2.1] - 2026-12-31
 
 ### Criador de Vozes
 - A tecla C troca entre a voz limpa e a modulada também enquanto você ajusta os controles da voz.
 
-## [1.1.0] - 2026-12-31
+## [1.2.0] - 2026-12-31
 
 ### Liber Azathoth
 - Em Efeitos Psicológicos e Efeitos Nativos, escolher um som do app abre uma janela com busca, filtros e prévia, no lugar de uma lista com a biblioteca inteira. A música de fundo para teste também.
+
+## [1.1.0] - 2026-12-31
+
+### Fones da Mesa
+- O tomo do celular agora é um livro de verdade: capa de couro com ouro gasto e uma medalha de latão, que brilha conforme a luz e o dedo. Ao abrir, a capa pesa, as folhas impressas viram uma a uma, e a última mostra a ficha. A página é de papel antigo, com manchas e a curva da costura.
+
+### Loucura no celular
+- Os efeitos dos surtos entram e saem aos poucos, junto com as cores da página, e um dá lugar ao outro sem corte.
+- No desmaio, a vista se fecha a cada batida do coração, a pessoa cai e tudo se apaga. O que volta é uma faixa borrada e torta, como de quem está no chão. Tocar na página acorda por alguns segundos.
+- Na paranoia, mais olhos se abrem em volta do campo enquanto o jogador escreve ao Guardião, e todos olham para o texto.
+- Na pessoa significativa, alguém está de corpo inteiro na porta iluminada, com a sombra no chão. A cada escuridão, é outra pessoa, e mais perto.
+- Na violência, o sangue parece mais real, com névoa de gotas finas e o rastro do golpe.
+- Nas dez telas, os textos, os botões e o número ficam mais fáceis de ler sobre o efeito. A amnésia ficou só com a névoa, sem a mão no vidro.
+
+### Sons dos surtos
+- O celular toca gravações nos surtos e nos cinco sons que o Guardião manda à mão, no lugar dos sons sintéticos. O Foundry também.
+- Violência, histeria e fobia têm sons novos: um homem fazendo força, pancadas cegas, um choro que vira grito, tábuas que rangem cada vez mais perto e um susto de piano sem arranhões.
+- O violino da pessoa significativa e o da fobia duram mais, e a escrita da mania termina aos poucos.
+- Tremor, móveis quebrando, sussurros, passos, queda e fuga estão mais baixos. Saiu um estalo da corrida em pânico.
 
 ## [1.0.0] - 2026-12-31
 

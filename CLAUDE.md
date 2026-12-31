@@ -93,5 +93,5 @@ Antes de cada commit de código, rode `typecheck`, `lint`, `test` e `build`. O `
 
 - Defina primeiro os contratos em `src/shared/types/`, a API do `AudioEngine` e os eventos da FSM. Depois, `src/audio/`, `src/state/` e `electron/services/` podem avançar em worktrees separados.
 - `claude --worktree <nome>` parte da `main` remota. Faça merge do que o worktree precisa antes de criá-lo e rode `npm ci` dentro dele.
-- Use `repo-explorer` para procurar e `qa-reviewer` antes de commitar áudio, estado ou IPC.
+- Use `repo-explorer` para procurar, `qa-reviewer` antes de commitar áudio, estado ou IPC, e `design-director` para julgar telas e surtos pelas imagens, lado a lado.
 - Ao terminar um bloco de trabalho, atualize `docs/status.pt-BR.md` e `docs/status.md`.

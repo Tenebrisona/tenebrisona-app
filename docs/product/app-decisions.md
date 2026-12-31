@@ -139,7 +139,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - Each bout and each Sanity shock has 3 stings of the app, and the faint has 5. In a bout, each sound of the app has a moment: only the start, only after it, or any (`src/shared/app-stingers.ts` and `BOUT_SLOT_MOMENTS`). What happens once, such as a fall, only opens the bout. A moment without a sting of the Keeper plays the ones of the app; a file that the Keeper gave to the slot plays in all of them. They take turns with the sound of the slot until the Keeper adds their own. The volume of the slot applies to all of them; turning the slot off turns off the stings of the app.
 - Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
 - Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.
-- On a player's phone and in Foundry, the bout plays a sting of the app. Without the recordings, the synthesized sound plays.
+- On a player's phone and in Foundry, the bout plays a sting of the app or the recording of the slot, cut and with a soft end. The five sounds sent by hand are recordings too (`native/phone/`). The synthesized sound only plays without the files.
 
 ## Backups and the log of failures
 

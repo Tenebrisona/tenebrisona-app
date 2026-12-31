@@ -7,6 +7,7 @@ import { CHASE_RECORDING_IDS } from '../../src/shared/native-recordings.js'
 import type { RecordingId } from '../../src/shared/native-recordings.js'
 import { NATIVE_SOUND_IDS } from '../../src/shared/native-sounds.js'
 import type { AppRecordings } from '../../src/shared/types/ipc.js'
+import type { WhisperSynth } from '../../src/shared/types/whisper.types.js'
 
 /**
  * The recordings are not in the repository: a copy without them plays the synthesizers.
@@ -21,6 +22,9 @@ function find(...path: string[]): string | null {
 
 export const findNativeRecording = (id: RecordingId): string | null => find(`${id}.ogg`)
 export const findAppStinger = (id: AppStingerId): string | null => find('stingers', `${id}.ogg`)
+
+/** What a phone plays when the Keeper sends one of these by hand. */
+export const findPhoneRecording = (id: WhisperSynth): string | null => find('phone', `${id}.ogg`)
 
 export const listNativeRecordings = (): AppRecordings => ({
   slots: NATIVE_SOUND_IDS.filter((id) => findNativeRecording(id) !== null),

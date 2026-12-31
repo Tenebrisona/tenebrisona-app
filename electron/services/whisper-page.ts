@@ -10,6 +10,8 @@ import { WHISPER_PAGE_STYLE } from './whisper-page-style.js'
 import { EYE, FIGURES, NERVES, SPLASHES } from './whisper-figures.js'
 import { OMEN_SHADERS } from './whisper-omen-shaders.js'
 import { createOmens } from './whisper-omens.js'
+import { LEATHER, TOOLING } from './whisper-book-art.js'
+import { createBook } from './whisper-book.js'
 import { createSynth } from './whisper-synth.js'
 import { createTomePage } from './whisper-tome.js'
 
@@ -32,7 +34,7 @@ export interface WhisperPageOptions {
 export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPageOptions): string {
   const { hint, volume, needsScript, ...texts } = MESSAGES[locale].seat
   const { tome } = MESSAGES[locale]
-  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, eye: EYE, splashes: SPLASHES } }
+  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, eye: EYE, splashes: SPLASHES }, book: { leather: LEATHER, tooling: TOOLING } }
   const font = titleFont ? `@font-face{font-family:'IM Fell English';src:url(data:font/woff2;base64,${titleFont}) format('woff2')}` : ''
   return `<!doctype html>
 <html lang="${locale}" data-state="loading" data-mood="normal">
@@ -78,6 +80,7 @@ export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPag
 <p class="intro">${escapeHtml(tome.intro)}</p>
 </div>
 </main>
+<canvas id="book" class="book" aria-hidden="true" hidden></canvas>
 <footer class="clasp">
 <div class="action"><button id="connect" type="button" hidden></button></div>
 <div class="foot">
@@ -87,7 +90,7 @@ export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPag
 </div>
 <noscript>${escapeHtml(needsScript)}</noscript>
 </footer>
-<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createWhisperPlayer},${createSynth},${createAcoustics},${createTomePage},${createOmens})</script>
+<script nonce="${nonce}">(${runWhisperClient})(${asScriptData(config)},${createWhisperPlayer},${createSynth},${createAcoustics},${createTomePage},${createOmens},${createBook})</script>
 </body>
 </html>`
 }

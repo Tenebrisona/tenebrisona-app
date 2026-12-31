@@ -1,6 +1,7 @@
 import type { NativeSoundId } from './native-sounds.js'
 import type { SoundSourceId } from './sound-sources.js'
 import type { ChaseStyle } from './types/chase.types.js'
+import type { WhisperSynth } from './types/whisper.types.js'
 
 export interface NativeRecording {
   /** Linear gain that puts the file level with the other sounds. The limits of the slot come after it. */
@@ -70,6 +71,15 @@ export const CHASE_RECORDINGS = {
   'chase.maneuver_surge.cosmic': { volume: 1, sources: ['usc-ghost-wind', 'usc-r26-27', 'fs-345635', 'fs-651505', 'fs-378249'] },
   'chase.caught_impact.cosmic': { volume: 1, sources: ['fs-441593', 'fs-651505', 'usc-slow-big-cat', 'fs-814734', 'fs-378249', 'usc-mutant'] }
 } as const satisfies Readonly<Partial<Record<`${NativeSoundId}.${ChaseStyle}`, NativeRecording>>>
+
+/** What the Keeper sends by hand to a phone, `phone/<id>.ogg` in the same folder. Without the file, the phone makes the sound itself. */
+export const PHONE_RECORDINGS: Readonly<Record<WhisperSynth, NativeRecording>> = {
+  steps: { volume: 1, sources: ['usc-r30-17', 'usc-r29-31', 'usc-r15-47'] },
+  whisper: { volume: 1, sources: ['usc-r21-27'] },
+  breath: { volume: 1, sources: ['usc-r15-47'] },
+  heartbeat: { volume: 1, sources: ['usc-heartbeat'] },
+  abyss: { volume: 1, sources: ['usc-r27-29', 'fs-867608', 'usc-g27-12'] }
+}
 
 export type ChaseRecordingId = keyof typeof CHASE_RECORDINGS
 export type RecordingId = NativeSoundId | ChaseRecordingId

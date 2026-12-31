@@ -4,29 +4,48 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
-## [1.1.3] - 2026-12-31
+## [1.2.3] - 2026-12-31
 
 ### Fixed
 - On the phone, who is away today no longer changes their Sanity nor makes INT and CON rolls. They still read the sheet and write letters.
 - The INT and CON rolls that a player makes on the phone now tell the Keeper, with the name of the investigator.
 - In Prep, the sheet of who is dying stands out, as it already did in Live.
 
-## [1.1.2] - 2026-12-31
+## [1.2.2] - 2026-12-31
 
 ### Finish
 - With a screen reader, the buttons to listen in the effects and in the Voice Creator only say "Listen" or "Stop", without "pressed".
 - With the screen enlarged, the title of the failure screen is not cut, and an error in a playlist or in an investigator does not cover the field to fix.
 - In the Timeline, changing the filter goes back to the most recent events.
 
-## [1.1.1] - 2026-12-31
+## [1.2.1] - 2026-12-31
 
 ### Voice Creator
 - The C key switches between the clean and the modulated voice also while you change the controls of the voice.
 
-## [1.1.0] - 2026-12-31
+## [1.2.0] - 2026-12-31
 
 ### Liber Azathoth
 - In Psychological Effects and Native Effects, choosing a sound of the app opens a window with search, filters and a preview, in the place of a list with the whole library. The background music for testing too.
+
+## [1.1.0] - 2026-12-31
+
+### Table headphones
+- The tome of the phone is now a real book: a leather cover with worn gold and a brass medal, which shines with the light and the finger. When it opens, the cover has weight, the printed sheets turn one by one, and the last one shows the sheet of the investigator. The page is old paper, with stains and the curve of the seam.
+
+### Madness on the phone
+- The effects of the bouts come and go slowly, together with the colors of the page, and one gives its place to another without a cut.
+- In the faint, the sight closes with each beat of the heart, the person falls and everything goes dark. What comes back is a blurred and tilted band, as seen from the floor. Touching the page wakes them for some seconds.
+- In paranoia, more eyes open around the field while the player writes to the Keeper, and all of them look at the text.
+- In the significant person, somebody stands whole in a lit door, with the shadow on the floor. Each time it goes dark, it is somebody else, and closer.
+- In violence, the blood looks more real, with a mist of fine drops and the trail of the blow.
+- In all ten screens, the texts, the buttons and the number are easier to read over the effect. Amnesia keeps only the mist, without the hand on the glass.
+
+### Sounds of the bouts
+- The phone plays recordings in the bouts and in the five sounds that the Keeper sends by hand, in place of the synthetic ones. So does Foundry.
+- Violence, hysteria and phobia have new sounds: a man straining, blind blows, crying that turns into a scream, floorboards that creak ever closer and a piano scare without scratches.
+- The violins of the significant person and of the phobia last longer, and the writing of the mania ends slowly.
+- Trembling, breaking furniture, whispers, footsteps, the fall and the flight are quieter. A click is gone from the panicked run.
 
 ## [1.0.0] - 2026-12-31
 

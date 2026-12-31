@@ -24,7 +24,7 @@ The original measures -13.2 LUFS with a peak of +0.8 dBTP. The result is close t
 
 # Sounds of the app
 
-The `native/` folder keeps the recordings of the base sounds, one per slot, with its name: `native/mythos.level2_drone.ogg`. In `native/stingers/` are the 38 stings of the app, three for each bout and for each Sanity shock, and five for the faint: `native/stingers/phobia_01.ogg`. Without a file, the app plays the synthesizer of that slot.
+The `native/` folder keeps the recordings of the base sounds, one per slot, with its name: `native/mythos.level2_drone.ogg`. In `native/stingers/` are the 38 stings of the app, three for each bout and for each Sanity shock, and five for the faint: `native/stingers/phobia_01.ogg`. In `native/phone/` are the 5 sounds that the Keeper sends to a phone. Without a file, the app plays the synthesizer of that slot.
 
 - `src/shared/native-recordings.ts`: the volume and the sources of each slot.
 - `src/shared/app-stingers.ts`: the stings, with the volume of each list.

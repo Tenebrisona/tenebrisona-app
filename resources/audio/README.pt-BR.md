@@ -24,7 +24,7 @@ O original mede -13,2 LUFS com pico de +0,8 dBTP. O resultado fica perto de -18 
 
 # Sons do app
 
-A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 38 stings do app, três para cada surto e para cada choque de Sanidade, e cinco para o Desmaio: `native/stingers/phobia_01.ogg`. Sem um arquivo, o app toca o sintetizador daquele slot.
+A pasta `native/` guarda as gravações dos sons base, uma por slot, com o nome dele: `native/mythos.level2_drone.ogg`. Em `native/stingers/` ficam os 38 stings do app, três para cada surto e para cada choque de Sanidade, e cinco para o Desmaio: `native/stingers/phobia_01.ogg`. Em `native/phone/` ficam os 5 sons que o Guardião manda ao celular. Sem um arquivo, o app toca o sintetizador daquele slot.
 
 - `src/shared/native-recordings.ts`: o volume e as fontes de cada slot.
 - `src/shared/app-stingers.ts`: os stings, com o momento de cada um no surto e o volume de cada lista.
