@@ -20,14 +20,14 @@ const [locale, texts = ''] = process.argv.slice(2)
 const LABELS = {
   'pt-BR': {
     investigations: 'Investigações', open: 'Abrir', edit: 'Editar', whole: 'Usar o áudio inteiro', importAs: 'Importar como',
-    prep: 'Preparo', live: 'Ao Vivo', vacuum: 'Vácuo', loading: 'Lendo', phone: 'Fone de', loops: 'Loops',
+    prep: 'Preparo', live: 'Ao Vivo', vacuum: 'Vácuo', loading: 'Lendo', phone: 'Tomo de', loops: 'Loops',
     investigators: 'Investigadores', sounds: 'Sons', playlists: 'Playlists', scenes: 'Cenas', tension: 'Tensão', voice: 'Voz', timeline: 'Linha do tempo',
     chaseOn: 'Perseguição ativa', settings: 'Configurações', devices: 'Dispositivos de áudio', exportAll: 'Exportar tudo',
     speakers: 'Alto-falantes', headset: 'Fone de ouvido USB', mic: 'Microfone USB'
   },
   'en-US': {
     investigations: 'Investigations', open: 'Open', edit: 'Edit', whole: null, importAs: 'Import as',
-    prep: 'Prep', live: 'Live', vacuum: 'Vacuum', loading: 'Reading', phone: 'Phone of', loops: 'Loops',
+    prep: 'Prep', live: 'Live', vacuum: 'Vacuum', loading: 'Reading', phone: 'Tome of', loops: 'Loops',
     investigators: 'Investigators', sounds: 'Sounds', playlists: 'Playlists', scenes: 'Scenes', tension: 'Tension', voice: 'Voice', timeline: 'Timeline',
     chaseOn: 'Chase under way', settings: 'Settings', devices: 'Audio devices', exportAll: 'Export all',
     speakers: 'Speakers', headset: 'USB headphones', mic: 'USB microphone'

@@ -15,7 +15,7 @@ import { pipeline } from 'node:stream/promises'
 import { getLocale, t } from '../../src/shared/i18n/index.js'
 import { encodeQr } from '../../src/shared/qr/qr.js'
 import type {
-  LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperRoomStatus
+  LanAddress, PhoneActMessage, PhoneSheet, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperRoomStatus
 } from '../../src/shared/types/whisper.types.js'
 import { WHISPER_ROOM_OFF } from '../../src/shared/types/whisper.types.js'
 import { listLanAddresses } from './lan-addresses.js'
@@ -29,6 +29,8 @@ import { prepareCue } from './whisper-sound.js'
 import type { FileCue, WhisperSound } from './whisper-sound.js'
 
 export interface WhisperLanOptions {
+  /** The letters of the titles of the page, as base64 of a WOFF2. */
+  titleFont?: string
   /** Read again at each change, so that a new name or a new investigator is there. */
   readInvestigators: (investigationId: number) => { id: number; character_name: string }[]
   /** Null when the sound is not in the library nor in this copy of the app, or is not one that may be whispered. */
@@ -36,6 +38,8 @@ export interface WhisperLanOptions {
   defaultRouting: () => WhisperRouting
   onStatus: (status: WhisperRoomStatus) => void
   onLost: (loss: WhisperLoss) => void
+  /** A player did something in the page. `answer` has to be called for the phone to be free to do another thing. */
+  onAct: (message: PhoneActMessage) => void
   /** The most likely first. */
   listAddresses?: () => LanAddress[]
   /** Only the tests change these. */
@@ -57,6 +61,11 @@ export interface WhisperLan {
   syncSeats: () => void
   send: (investigatorId: number, cue: WhisperCue) => Promise<WhisperReceipt>
   stop: (investigatorId: number, cueId?: string) => void
+  /** What the pages show. Who is not in it shows nothing but the name. */
+  publishSheets: (sheets: readonly PhoneSheet[]) => void
+  /** False while no phone shows it. It waits there for one. */
+  write: (investigatorId: number, text: string) => boolean
+  answer: (investigatorId: number, actId: string, isAccepted: boolean) => void
 }
 
 const HEARTBEAT_MS = 3000
@@ -72,7 +81,9 @@ const SYNTH_ACK_MS = 1000
 const FILE_ACK_MS = 4000
 const TICKET_MS = 30_000
 const MAX_FILE_BYTES = 30 * 1024 * 1024
-const MAX_MESSAGE_BYTES = 1024
+const MAX_MESSAGE_BYTES = 2048
+/** An act that the app did not answer: such as while its window reloads. */
+const ACT_MS = 5000
 const MESSAGES_PER_SECOND = 20
 const MAX_PHONES_PER_SEAT = 6
 const MAX_CUES_PER_SEAT = 16
@@ -91,6 +102,8 @@ interface Phone {
   /** Of an answer, smoothed. */
   delayMs: number
   isWeak: boolean
+  /** The one that waits for an answer. Only one at a time: a second touch would lose the Sanity twice. */
+  act: { id: string; timer: NodeJS.Timeout } | null
 }
 
 const isFrozen = ({ missedBeats }: Phone) => missedBeats >= MISSED_BEATS
@@ -120,6 +133,9 @@ interface Seat {
   cues: Map<string, Cue>
   /** As the last status said. */
   wasPlaying: boolean
+  /** The message with it, as it goes to the phones. */
+  sheet: string
+  letter: { id: string; text: string } | null
   qr: { url: string; matrix: readonly string[] } | null
 }
 
@@ -151,7 +167,7 @@ function listen(server: Server, address: string, port: number): Promise<number> 
 }
 
 export function createWhisperLan({
-  readInvestigators, findSound, defaultRouting, onStatus, onLost, listAddresses = listLanAddresses, now = Date.now, beatMs = BEAT_MS
+  titleFont, readInvestigators, findSound, defaultRouting, onStatus, onLost, onAct, listAddresses = listLanAddresses, now = Date.now, beatMs = BEAT_MS
 }: WhisperLanOptions): WhisperLan {
   let status = WHISPER_ROOM_OFF
   let room: Room | null = null
@@ -192,6 +208,25 @@ export function createWhisperLan({
   }
 
   const tell = ({ connection }: Phone, message: ToPhone) => connection.send(JSON.stringify(message))
+
+  // --- The sheet
+
+  const NO_SHEET = JSON.stringify({ type: 'sheet', sheet: null } satisfies ToPhone)
+  /** Of the investigators in the last `publishSheets`. A seat that is born later finds its own here. */
+  let sheets = new Map<number, string>()
+
+  const answerAct = (phone: Phone, isAccepted: boolean) => {
+    if (!phone.act) return
+    clearTimeout(phone.act.timer)
+    tell(phone, { type: 'answer', id: phone.act.id, isAccepted })
+    phone.act = null
+  }
+
+  function receiveAct({ investigatorId }: Seat, phone: Phone, id: string, act: PhoneActMessage['act']): void {
+    if (phone.act) return tell(phone, { type: 'answer', id, isAccepted: false })
+    phone.act = { id, timer: setTimeout(() => answerAct(phone, false), ACT_MS) }
+    onAct({ investigatorId, actId: id, act })
+  }
 
   // --- Cues
 
@@ -315,11 +350,11 @@ export function createWhisperLan({
       }
       const nonce = randomBytes(16).toString('base64')
       const host = hostOf(room)
-      return reply(200, renderWhisperPage({ name: seat.name, locale: getLocale(), nonce }), {
+      return reply(200, renderWhisperPage({ name: seat.name, locale: getLocale(), nonce, titleFont }), {
         'Content-Type': 'text/html; charset=utf-8',
         // The icon of the page and the hum that keeps the page awake are data: URLs
         'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; ` +
-          `connect-src http://${host} ws://${host}; media-src data:; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
+          `connect-src http://${host} ws://${host}; media-src data:; img-src data:; font-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`
       })
     }
 
@@ -371,6 +406,7 @@ export function createWhisperLan({
         const message = parseFromPhone(text)
         if (!message || !takeMessage()) return connection?.close(CloseCode.policy)
         if (message.type === 'pong') return receiveBeat(phone)
+        if (message.type === 'act') return receiveAct(seat, phone, message.id, message.act)
         if (message.type === 'ready' || message.type === 'suspended') {
           const isReady = message.type === 'ready'
           if (isReady === phone.isReady) return
@@ -394,16 +430,19 @@ export function createWhisperLan({
       },
       onClose: () => {
         clearInterval(beats)
+        clearTimeout(phone.act?.timer)
         if (!seat.phones.delete(phone)) return
         dropFromCues(seat, phone)
         if (phone.isReady) refresh()
       }
     })
     if (!connection) return
-    const phone: Phone = { connection, isReady: false, beatAt: null, missedBeats: 0, delayMs: 0, isWeak: false }
+    const phone: Phone = { connection, isReady: false, beatAt: null, missedBeats: 0, delayMs: 0, isWeak: false, act: null }
     const beats = setInterval(() => beat(seat, phone), beatMs)
     seat.phones.add(phone)
     tell(phone, { type: 'name', name: seat.name })
+    connection.send(seat.sheet)
+    if (seat.letter) tell(phone, { type: 'letter', ...seat.letter })
   }
 
   function createRoomServer(): Server {
@@ -441,7 +480,7 @@ export function createWhisperLan({
   }
 
   const newSeat = (investigatorId: number, name: string): Seat =>
-    ({ investigatorId, name, token: newToken(), routing: defaultRouting(), phones: new Set(), cues: new Map(), wasPlaying: false, qr: null })
+    ({ investigatorId, name, token: newToken(), routing: defaultRouting(), phones: new Set(), cues: new Map(), wasPlaying: false, sheet: sheets.get(investigatorId) ?? NO_SHEET, letter: null, qr: null })
 
   const failWith = (failure: WhisperRoomStatus['failure'], addresses: LanAddress[]) =>
     become({ ...WHISPER_ROOM_OFF, state: 'failed', failure, addresses })
@@ -527,6 +566,8 @@ export function createWhisperLan({
       const seat = room?.seats.get(investigatorId)
       if (!seat) return status
       seat.token = newToken()
+      // Whoever had the old link is not who the letter was for
+      seat.letter = null
       dropPhones(seat, CLOSE_REVOKED)
       return refresh()
     },
@@ -582,6 +623,25 @@ export function createWhisperLan({
     stop: (investigatorId, cueId) => {
       const seat = room?.seats.get(investigatorId)
       for (const cue of [...(seat?.cues.values() ?? [])]) if (cueId === undefined || cue.id === cueId) stopCue(seat!, cue, STOPPED)
+    },
+    publishSheets: (list) => {
+      sheets = new Map(list.map(({ investigatorId, ...sheet }) => [investigatorId, JSON.stringify({ type: 'sheet', sheet } satisfies ToPhone)]))
+      for (const seat of room?.seats.values() ?? []) {
+        const sheet = sheets.get(seat.investigatorId) ?? NO_SHEET
+        if (sheet === seat.sheet) continue
+        seat.sheet = sheet
+        for (const { connection } of seat.phones) connection.send(sheet)
+      }
+    },
+    write: (investigatorId, text) => {
+      const seat = room?.seats.get(investigatorId)
+      if (!seat) return false
+      seat.letter = { id: randomBytes(9).toString('base64url'), text }
+      for (const phone of seat.phones) tell(phone, { type: 'letter', ...seat.letter })
+      return [...seat.phones].some((phone) => !isFrozen(phone))
+    },
+    answer: (investigatorId, actId, isAccepted) => {
+      for (const phone of room?.seats.get(investigatorId)?.phones ?? []) if (phone.act?.id === actId) answerAct(phone, isAccepted)
     }
   }
 }

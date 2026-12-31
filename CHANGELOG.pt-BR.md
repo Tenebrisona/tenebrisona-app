@@ -4,6 +4,14 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.8.0] - 2026-12-31
+
+### Fones da Mesa
+- O celular do jogador agora abre um tomo. Atrás da capa está a página do investigador: a Sanidade em um mostrador, o limite do Mythos, a insanidade e o surto do momento. A página se estraga conforme a mente cede.
+- O jogador muda a própria Sanidade pelo celular e responde ao teste de INT. Valem as mesmas regras dos botões do Guardião, um cartão avisa, e Ctrl+Z desfaz. Dá para desligar na sala dos fones.
+- Cartas: o Guardião escreve na página de um jogador, e a frase aparece em tinta. O jogador responde, e só o Guardião lê. As duas ficam na linha do tempo.
+- O QR Code virou a primeira folha do tomo, com o nome do investigador.
+
 ## [0.7.1] - 2026-12-31
 
 ### Preparo

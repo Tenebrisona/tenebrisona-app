@@ -1,0 +1,117 @@
+import { create } from 'zustand'
+import { boutLabel } from '../shared/game-labels'
+import type { Investigator } from '../shared/types/investigation.types'
+import type { PhoneAct, PhoneActMessage, PhoneSheet } from '../shared/types/whisper.types'
+import { rollD10 } from './bout-table'
+import { thresholdFromSanity } from './group-sanity'
+import { useInvestigatorsStore } from './investigators.store'
+import { canGainSanity, canLoseSanity, maxSanity } from './sanity-rules'
+import { useWhisperStore } from './whisper.store'
+
+/** What the page of the phone may do, besides being read. */
+export interface PhonePowers {
+  /** The players change their own investigators. */
+  canEdit: boolean
+  /** A session is on the screen, and hears them. */
+  isListening: boolean
+}
+
+export function toPhoneSheet({ id, player_name, mind, status }: Investigator, { canEdit, isListening }: PhonePowers): PhoneSheet {
+  const { phase } = mind
+  const isDead = status === 'dead'
+  return {
+    investigatorId: id,
+    playerName: player_name,
+    sanity: mind.sanity,
+    maxSanity: maxSanity(mind.mythos),
+    mythos: mind.mythos,
+    threshold: thresholdFromSanity(mind.sanity),
+    phase: phase.name,
+    insanity: 'insanity' in phase ? phase.insanity.type : null,
+    bout: phase.name === 'bout' ? { label: boutLabel(phase.bout.kind), rounds: phase.bout.rounds } : null,
+    isDead,
+    canLose: !isDead && canLoseSanity(mind),
+    canGain: !isDead && canGainSanity(mind),
+    canEdit: canEdit && isListening && !isDead,
+    canWrite: isListening
+  }
+}
+
+/** Something that a player did in their phone, for the Keeper to know. */
+export type PhoneNews = { id: string; investigatorId: number; name: string } & Exclude<PhoneAct, { kind: 'int_check' }>
+
+const MAX_NEWS = 20
+
+/** The newest last, until the Keeper puts each one away. */
+export const usePhoneNewsStore = create<{ news: readonly PhoneNews[]; dismiss: (id: string) => void }>((set) => ({
+  news: [],
+  dismiss: (id) => set(({ news }) => ({ news: news.filter((item) => item.id !== id) }))
+}))
+
+/** Takes what a player did to the stores that the buttons use. False when the rules or the Keeper do not allow it. */
+export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessage, canEdit: boolean): boolean {
+  const { investigators, dispatchSanity } = useInvestigatorsStore.getState()
+  const before = investigators.find((investigator) => investigator.id === id)
+  if (!before || (act.kind !== 'letter' && !canEdit)) return false
+  const tell = (news: Exclude<PhoneAct, { kind: 'int_check' }>) =>
+    usePhoneNewsStore.setState((state) => ({
+      // The last change of each one is enough: the timeline has them all
+      news: [...state.news.filter((old) => old.kind !== 'sanity' || news.kind !== 'sanity' || old.investigatorId !== id), { id: actId, investigatorId: id, name: before.character_name, ...news }].slice(-MAX_NEWS)
+    }))
+  if (act.kind === 'letter') {
+    tell(act)
+    return true
+  }
+  dispatchSanity(id, act.kind === 'sanity'
+    ? { type: act.change < 0 ? 'sanity_lost' : 'sanity_gained', amount: Math.abs(act.change) }
+    : act.passed ? { type: 'int_check_passed', hours: rollD10() } : { type: 'int_check_failed' })
+  const after = useInvestigatorsStore.getState().investigators.find((investigator) => investigator.id === id)
+  if (!after || after.mind === before.mind) return false
+  // What really changed: nobody goes below 0, nor above their maximum
+  if (act.kind === 'sanity') tell({ kind: 'sanity', change: after.sanity - before.sanity })
+  return true
+}
+
+const failed = (error: unknown) => console.error('[Phones]', error)
+
+/** While a session is on the screen, the phones show their investigators and may change them. After it, they only show. */
+export function followPhones(onLetter: (investigator: { id: number; name: string }, text: string) => void): () => void {
+  let isQueued = false
+  let isListening = true
+  const publish = () => {
+    isQueued = false
+    const powers = { canEdit: useWhisperStore.getState().canPlayersEdit, isListening }
+    window.api.publishWhisperSheets(useInvestigatorsStore.getState().investigators.map((investigator) => toPhoneSheet(investigator, powers))).catch(failed)
+  }
+  const queue = () => {
+    if (isQueued || !isListening) return
+    isQueued = true
+    queueMicrotask(publish)
+  }
+  const unsubscribe = [
+    useInvestigatorsStore.subscribe((state, previous) => {
+      if (state.investigators !== previous.investigators) queue()
+    }),
+    useWhisperStore.subscribe((state, previous) => {
+      if (state.canPlayersEdit !== previous.canPlayersEdit) queue()
+    }),
+    window.api.onWhisperAct((message) => {
+      const { investigatorId: id, actId, act } = message
+      const isAccepted = applyPhoneAct(message, useWhisperStore.getState().canPlayersEdit)
+      // The sheet goes before the answer, so that the page has the new number when it stops waiting
+      if (isAccepted && act.kind !== 'letter') publish()
+      window.api.answerWhisperAct(id, actId, isAccepted).catch(failed)
+      if (!isAccepted || act.kind !== 'letter') return
+      const name = useInvestigatorsStore.getState().investigators.find((investigator) => investigator.id === id)?.character_name ?? ''
+      onLetter({ id, name }, act.text)
+    })
+  ]
+  window.api.getSettings().then(({ whisperPlayersEdit }) => useWhisperStore.setState({ canPlayersEdit: whisperPlayersEdit }), failed)
+  publish()
+  return () => {
+    unsubscribe.forEach((stop) => stop())
+    isListening = false
+    publish()
+    usePhoneNewsStore.setState({ news: [] })
+  }
+}

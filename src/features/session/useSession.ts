@@ -6,6 +6,7 @@ import { useInvestigatorsStore } from '../../state/investigators.store'
 import { useChaseStore } from '../../state/chase.store'
 import { useMythosStore } from '../../state/mythos.store'
 import { activeBouts, awayIds, hasGroupScar, silentBouts, undecidedMinds } from '../../state/group-sanity'
+import { followPhones } from '../../state/phone-link'
 import { createVttLink, publishSession } from '../../state/vtt-link'
 import { useVttStore } from '../../state/vtt.store'
 import { endChase, leaveChase, startChase } from '../chase/chase-control'
@@ -83,6 +84,7 @@ export function useSession(investigationId: number): void {
         followsChase: () => useVttStore.getState().autoChase,
         setPaused
       })),
+      followPhones(({ id, name }, text) => record([{ type: 'letter_received', payload: { investigatorId: id, name, text } }])),
       publishSession(window.api.publishVttState, stageOf({ id: investigationId, title: activeInvestigation?.title ?? '' }))
     ]
     return () => {

@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
 import { WHISPER_OFF } from '../shared/types/whisper.types'
 import type {
   WhisperCue, WhisperLoss, WhisperOnlineState, WhisperReceipt, WhisperRouting, WhisperSeatState, WhisperServerStatus
@@ -6,12 +7,16 @@ import type {
 
 interface WhisperState {
   status: WhisperServerStatus
+  /** Whether the players change their own investigators in their phones. */
+  canPlayersEdit: boolean
   /** All of them reject when the main process refuses. */
   open: (investigationId: number) => Promise<void>
   close: () => Promise<void>
   chooseAddress: (address: string) => Promise<void>
   setRouting: (investigatorId: number, mode: WhisperRouting) => Promise<void>
   renewSeat: (investigatorId: number) => Promise<void>
+  /** It counts at once, and stays in use even if it cannot be saved. */
+  setPlayersEdit: (canEdit: boolean) => Promise<void>
 }
 
 /** The room of private whispers and the players that listen by the virtual tabletop, as the main process tells them. */
@@ -19,11 +24,16 @@ export const useWhisperStore = create<WhisperState>((set) => {
   const follow = async (answer: Promise<WhisperServerStatus>) => set({ status: await answer })
   return {
     status: WHISPER_OFF,
+    canPlayersEdit: DEFAULT_SETTINGS.whisperPlayersEdit,
     open: (investigationId) => follow(window.api.openWhisperRoom(investigationId)),
     close: () => follow(window.api.closeWhisperRoom()),
     chooseAddress: (address) => follow(window.api.chooseWhisperAddress(address)),
     setRouting: (investigatorId, mode) => follow(window.api.setWhisperRouting(investigatorId, mode)),
-    renewSeat: (investigatorId) => follow(window.api.renewWhisperSeat(investigatorId))
+    renewSeat: (investigatorId) => follow(window.api.renewWhisperSeat(investigatorId)),
+    setPlayersEdit: async (canPlayersEdit) => {
+      set({ canPlayersEdit })
+      await window.api.updateSettings({ whisperPlayersEdit: canPlayersEdit })
+    }
   }
 })
 

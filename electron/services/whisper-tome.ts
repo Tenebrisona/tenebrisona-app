@@ -1,0 +1,284 @@
+/**
+ * The page of the investigator, in the phone. Like the client, it goes as source: it uses nothing from
+ * outside itself but the browser, and knows no rule. What the app allows comes with the sheet.
+ */
+import type { PhoneAct, PhoneSheet } from '../../src/shared/types/whisper.types.js'
+import type { tome as Tome } from '../../src/shared/i18n/pt-BR/tome.js'
+
+export type TomeTexts = Record<keyof typeof Tome, string>
+type Sheet = Omit<PhoneSheet, 'investigatorId'>
+
+export interface TomePage {
+  /** The cover opens at the first call. */
+  open: () => void
+  /** The link is over. */
+  close: () => void
+  showSheet: (sheet: Sheet | null) => void
+  showLetter: (id: string, text: string) => void
+  answer: (id: string, isAccepted: boolean) => void
+  /** No answer will come any more. */
+  drop: () => void
+}
+
+export function createTomePage(texts: TomeTexts, say: (message: object) => boolean): TomePage {
+  const ERASED_KEY = 'tenebrisona.erased'
+  const TICKS = 99
+  const SVG = 'http://www.w3.org/2000/svg'
+  const root = document.documentElement
+  const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T
+  const page = byId('page')
+  const dial = byId('dial')
+  const mind = byId('mind')
+  const deed = byId('deed')
+  const word = byId('word')
+  const letter = byId('letter')
+  const write = byId<HTMLFormElement>('write')
+  const field = byId<HTMLTextAreaElement>('message')
+  const note = byId('note')
+
+  let sheet: Sheet | null = null
+  /** Losing or regaining, while the player chooses how much. */
+  let choice: { sign: 1 | -1; amount: number } | null = null
+  let waiting: { id: string; kind: PhoneAct['kind'] } | null = null
+  let shownLetter = ''
+  let acts = 0
+
+  const fill = (text: string, values: Record<string, string | number>) =>
+    text.replace(/\{(\w+)\}/g, (_, name: string) => String(values[name]))
+  const count = (one: string, other: string, n: number) => fill(n === 1 ? one : other, { count: n })
+  const buzz = (pattern: number[]) => {
+    if ('vibrate' in navigator) navigator.vibrate(pattern)
+  }
+  const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className = '') => {
+    const element = document.createElement(tag)
+    element.textContent = text
+    element.className = className
+    return element
+  }
+
+  /** One mark for each point that a mind can have, as in a clock that only goes back. */
+  const drawTicks = (svg: Element, inner: number, outer: number) =>
+    Array.from({ length: TICKS }, (_, i) => {
+      const line = document.createElementNS(SVG, 'line')
+      const angle = ((i + 0.5) / TICKS) * 2 * Math.PI
+      const length = (i + 1) % 10 === 0 ? outer + 4 : outer
+      line.setAttribute('x1', String(100 + inner * Math.sin(angle)))
+      line.setAttribute('y1', String(100 - inner * Math.cos(angle)))
+      line.setAttribute('x2', String(100 + length * Math.sin(angle)))
+      line.setAttribute('y2', String(100 - length * Math.cos(angle)))
+      svg.append(line)
+      return line
+    })
+  drawTicks(byId('emblem').querySelector('svg')!, 84, 94)
+  const ticks = drawTicks(dial.querySelector('svg')!, 82, 94)
+
+  const drawDial = () => {
+    dial.hidden = !sheet
+    if (!sheet) return
+    const { sanity, maxSanity } = sheet
+    const next = choice ? Math.min(maxSanity, Math.max(0, sanity + choice.sign * choice.amount)) : sanity
+    ticks.forEach((tick, i) => {
+      const point = i + 1
+      const mark = point > maxSanity ? 'is-locked' : point > next && point <= sanity ? 'is-doomed'
+        : point > sanity && point <= next ? 'is-hoped' : point > sanity ? 'is-lost' : ''
+      tick.setAttribute('class', mark)
+    })
+    byId('sanity').textContent = String(sanity)
+    byId('sanity-max').textContent = fill(texts.max, { max: maxSanity })
+    byId('dial-label').textContent = fill(texts.sanityOf, { sanity, max: maxSanity })
+  }
+
+  /** What the page says of the mind: a line, and what comes with it. */
+  const describe = ({ isDead, phase, bout, insanity, threshold, canEdit }: Sheet): [string, string?] => {
+    if (isDead) return [texts.dead]
+    switch (phase) {
+      case 'permanent': return [texts.permanent]
+      case 'int_check': return [texts.intCheck, canEdit ? texts.intHint : undefined]
+      case 'bout_due': return [texts.boutDue]
+      case 'bout': return bout ? [bout.label, count(texts.boutRounds_one, texts.boutRounds_other, bout.rounds)] : [texts.boutDue]
+      case 'latent': return [texts[threshold], insanity ? texts[insanity] : undefined]
+      case 'sane': return [texts[threshold]]
+    }
+  }
+  const drawMind = () => {
+    const [line, more] = sheet ? describe(sheet) : [texts.blank]
+    const isOver = !sheet || sheet.isDead || sheet.phase === 'permanent'
+    const isBout = sheet?.phase === 'bout' || sheet?.phase === 'bout_due'
+    if (mind.textContent !== line + (more ?? '')) {
+      mind.replaceChildren(line)
+      if (more) mind.append(make('small', more))
+    }
+    page.dataset.tone = isOver ? 'over' : isBout ? 'bout' : 'plain'
+    root.dataset.mood = !sheet ? 'normal' : isBout || sheet.isDead || sheet.phase === 'permanent' || sheet.threshold === 'abyss' ? 'night' : sheet.threshold
+    const player = byId('player')
+    player.hidden = !sheet
+    if (sheet) player.textContent = fill(texts.player, { name: sheet.playerName })
+  }
+
+  const act = (value: PhoneAct) => {
+    if (waiting) return
+    const id = `${Date.now().toString(36)}-${++acts}`
+    word.textContent = ''
+    note.textContent = texts.writeHint
+    if (!say({ type: 'act', id, act: value })) return fail(value.kind)
+    waiting = { id, kind: value.kind }
+    draw()
+  }
+  const fail = (kind: PhoneAct['kind']) => {
+    const place = kind === 'letter' ? note : word
+    place.textContent = texts.notSent
+  }
+
+  const addButton = (text: string, className: string, onClick: () => void, isOff = false) => {
+    const button = make('button', text, className)
+    button.type = 'button'
+    button.disabled = isOff || waiting !== null
+    button.addEventListener('click', onClick)
+    deed.append(button)
+    return button
+  }
+  const choose = (next: typeof choice) => {
+    choice = next
+    word.textContent = ''
+    draw()
+    deed.querySelector<HTMLElement>('.is-first')?.focus({ preventScroll: true })
+  }
+  const drawStepper = (now: NonNullable<typeof choice>, { sanity, maxSanity }: Sheet) => {
+    const isLoss = now.sign < 0
+    const most = isLoss ? sanity : maxSanity - sanity
+    const total = make('output', String(now.amount))
+    const row = make('div', '', 'stepper')
+    const confirm = make('button', '', `is-wide ${isLoss ? 'is-blood' : 'is-seal'}`)
+    const buttons = [-1, 1].map((step) => {
+      const button = make('button', step < 0 ? '−' : '+', step > 0 ? 'is-first' : '')
+      button.setAttribute('aria-label', step < 0 ? texts.fewer : texts.more)
+      button.addEventListener('click', () => {
+        now.amount = Math.min(most, Math.max(1, now.amount + step))
+        buzz([8])
+        update()
+      })
+      return button
+    })
+    const update = () => {
+      total.textContent = String(now.amount)
+      confirm.textContent = isLoss ? count(texts.lose_one, texts.lose_other, now.amount) : count(texts.gain_one, texts.gain_other, now.amount)
+      drawDial()
+    }
+    total.setAttribute('aria-live', 'polite')
+    for (const button of [...buttons, confirm]) {
+      button.type = 'button'
+      button.disabled = waiting !== null
+    }
+    confirm.addEventListener('click', () => act({ kind: 'sanity', change: now.sign * now.amount }))
+    row.append(buttons[0], total, buttons[1])
+    deed.append(make('p', isLoss ? texts.howManyLost : texts.howManyGained), row, confirm)
+    addButton(texts.back, 'is-wide', () => choose(null))
+    update()
+  }
+  const drawDeed = () => {
+    deed.replaceChildren()
+    deed.hidden = !sheet?.canEdit || sheet.phase === 'permanent'
+    if (!sheet || deed.hidden) return
+    if (choice && (choice.sign < 0 ? sheet.canLose : sheet.canGain)) return drawStepper(choice, sheet)
+    choice = null
+    if (sheet.phase === 'int_check') {
+      addButton(texts.intPassed, 'is-first', () => act({ kind: 'int_check', passed: true }))
+      addButton(texts.intFailed, '', () => act({ kind: 'int_check', passed: false }))
+    }
+    addButton(texts.lost, sheet.phase === 'int_check' ? '' : 'is-first', () => choose({ sign: -1, amount: 1 }), !sheet.canLose)
+    addButton(texts.gained, '', () => choose({ sign: 1, amount: 1 }), !sheet.canGain)
+  }
+
+  const draw = () => {
+    const focused = deed.contains(document.activeElement)
+    drawMind()
+    drawDeed()
+    drawDial()
+    const send = write.querySelector('button')!
+    write.hidden = !sheet?.canWrite
+    send.disabled = waiting !== null
+    // The buttons are new ones: whoever was at one goes on from the page
+    if (focused && !deed.contains(document.activeElement)) page.focus({ preventScroll: true })
+  }
+
+  const readErased = () => {
+    try {
+      return sessionStorage.getItem(ERASED_KEY)
+    } catch {
+      return null
+    }
+  }
+  byId('erase').addEventListener('click', () => {
+    letter.classList.add('is-fading')
+    page.focus({ preventScroll: true })
+    const erased = shownLetter
+    try {
+      sessionStorage.setItem(ERASED_KEY, erased)
+    } catch {
+      // It only comes back with the page
+    }
+    setTimeout(() => {
+      if (shownLetter === erased) letter.hidden = true
+    }, 600)
+  })
+  write.addEventListener('submit', (event) => {
+    event.preventDefault()
+    const text = field.value.trim()
+    if (text) act({ kind: 'letter', text })
+  })
+  field.addEventListener('input', () => { note.textContent = texts.writeHint })
+
+  draw()
+  return {
+    open: () => { root.dataset.opened = '' },
+    close: () => { delete root.dataset.opened },
+    showSheet: (next) => {
+      const before = sheet
+      sheet = next
+      if (before && next && next.sanity < before.sanity) {
+        dial.classList.remove('is-struck')
+        // Read, so that the same animation starts again
+        void dial.offsetWidth
+        dial.classList.add('is-struck')
+        buzz([90])
+      }
+      // What was being chosen was about the number from before
+      if (before && next && before.sanity !== next.sanity) choice = null
+      if (before && next?.phase === 'bout' && before.phase !== 'bout') buzz([200, 80, 300])
+      draw()
+    },
+    showLetter: (id, text) => {
+      if (id === shownLetter || id === readErased()) return
+      shownLetter = id
+      letter.classList.remove('is-fading')
+      byId('letter-text').replaceChildren(...text.split(' ').flatMap((part, i) => {
+        const inked = make('span', part)
+        inked.style.animationDelay = `${0.5 + i * 0.16}s`
+        return [inked, ' ']
+      }))
+      letter.hidden = false
+      letter.scrollIntoView({ block: 'nearest' })
+      buzz([40, 90, 40])
+    },
+    answer: (id, isAccepted) => {
+      if (waiting?.id !== id) return
+      const { kind } = waiting
+      waiting = null
+      if (kind === 'letter') {
+        note.textContent = isAccepted ? texts.sent : texts.notSent
+        if (isAccepted) field.value = ''
+      } else {
+        choice = null
+        word.textContent = isAccepted ? '' : texts.refused
+      }
+      draw()
+    },
+    drop: () => {
+      if (!waiting) return
+      const { kind } = waiting
+      waiting = null
+      fail(kind)
+      draw()
+    }
+  }
+}

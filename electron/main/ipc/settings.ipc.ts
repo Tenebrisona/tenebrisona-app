@@ -90,7 +90,8 @@ const FIELDS: { [K in keyof AppSettings]: Field<AppSettings[K]> } = {
   discordLastGuildId: snowflake('discord_last_guild_id'),
   discordLastChannelId: snowflake('discord_last_channel_id'),
   whisperLanPort: port('whisper_lan_port', { canBeAny: true }),
-  whisperDefaultRouting: oneOf('whisper_default_routing', WHISPER_ROUTINGS)
+  whisperDefaultRouting: oneOf('whisper_default_routing', WHISPER_ROUTINGS),
+  whisperPlayersEdit: boolean('whisper_players_edit')
 }
 const NAMES = Object.keys(FIELDS) as (keyof AppSettings)[]
 

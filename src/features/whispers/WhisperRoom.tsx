@@ -8,7 +8,7 @@ import './whispers.css'
 /** The room of private whispers of this investigation. */
 export default function WhisperRoom({ investigationId }: { investigationId: number }) {
   useLocale()
-  const { status, open, close, chooseAddress } = useWhisperStore()
+  const { status, canPlayersEdit, open, close, chooseAddress, setPlayersEdit } = useWhisperStore()
   const [hasFailed, setHasFailed] = useState(false)
   const isOn = status.state === 'on' && status.investigationId === investigationId
   const count = status.seats.reduce((total, seat) => total + seat.connectedCount, 0)
@@ -56,6 +56,10 @@ export default function WhisperRoom({ investigationId }: { investigationId: numb
         )}
         <button type="button" onClick={() => attempt(close())}>{t('whispers.close')}</button>
       </div>
+      <label className="whisper-players-edit">
+        <input type="checkbox" checked={canPlayersEdit} onChange={(e) => attempt(setPlayersEdit(e.target.checked))} />
+        {t('whispers.playersEdit')}
+      </label>
       <p className="whisper-room-hint hint">{t('whispers.hint')}</p>
       {error}
     </section>

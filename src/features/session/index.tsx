@@ -32,6 +32,7 @@ import ScenesPanel from '../soundboard/ScenesPanel'
 import { cancelScene } from '../soundboard/scene-player'
 import { useCollectionsStore } from '../../state/collections.store'
 import { useLoadoutStore } from '../../state/loadout.store'
+import PhoneNews from '../whispers/PhoneNews'
 import Notices from '../soundboard/Notices'
 import type { Notice } from '../soundboard/Notices'
 import VoicePanel from '../voice-modulator'
@@ -146,6 +147,7 @@ export default function Session({ investigation, onClose, onExit, onOpenLibrary 
       ) : (
         <>
           <Notices notices={notices} />
+          <PhoneNews />
           <PrepView tab={tab} onTab={setTab} investigation={investigation} onOpenLibrary={onOpenLibrary} />
         </>
       )}
@@ -188,6 +190,7 @@ function LiveView({ notices, hasVoice, stationTab, onStationTab, children }: Liv
       </TruncationTip>
       <TensionStation tab={stationTab} onTab={onStationTab} hasVoice={hasVoice} />
       {children}
+      <PhoneNews />
     </div>
   )
 }

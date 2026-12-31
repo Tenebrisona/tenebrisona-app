@@ -1,7 +1,8 @@
 import type { AppStingerId } from '../app-stingers.js'
 import type { Draw } from '../asset-shape.js'
 import type { SpatialMotion } from '../spatial.js'
-import type { BoutKind } from './sanity.types.js'
+import type { SanityThreshold } from './audio.types.js'
+import type { BoutKind, Insanity, MindPhase } from './sanity.types.js'
 
 /** Where the hallucinations of one investigator are heard, while a phone of theirs is connected. */
 export const WHISPER_ROUTINGS = ['private', 'both', 'table'] as const
@@ -37,6 +38,46 @@ export interface WhisperReceipt {
 export interface WhisperLoss {
   investigatorId: number
   cueId: string
+}
+
+/** What the page of a phone shows of its investigator. The rules are already applied: the phone knows none. */
+export interface PhoneSheet {
+  investigatorId: number
+  playerName: string
+  sanity: number
+  maxSanity: number
+  /** The Cthulhu Mythos skill. */
+  mythos: number
+  /** Of this investigator, and not of the group. */
+  threshold: SanityThreshold
+  phase: MindPhase['name']
+  insanity: Insanity['type'] | null
+  /** In the language of the app. Null without a bout. */
+  bout: { label: string; rounds: number } | null
+  isDead: boolean
+  canLose: boolean
+  canGain: boolean
+  /** The Keeper lets the players change their own sheets. */
+  canEdit: boolean
+  /** A letter would reach the Keeper now. */
+  canWrite: boolean
+}
+
+/** Of a letter, from the Keeper or to them. */
+export const LETTER_MAX_LENGTH = 200
+
+/** What a player does in the page of their phone. */
+export type PhoneAct =
+  /** Lost when negative, and never 0. */
+  | { kind: 'sanity'; change: number }
+  | { kind: 'int_check'; passed: boolean }
+  | { kind: 'letter'; text: string }
+
+export interface PhoneActMessage {
+  investigatorId: number
+  /** To answer it. */
+  actId: string
+  act: PhoneAct
 }
 
 /** The place of one investigator. */

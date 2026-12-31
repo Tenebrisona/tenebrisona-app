@@ -51,6 +51,8 @@ export const timeline = {
   chasePreyCaught: 'Perseguição: a presa foi capturada',
   note: 'Anotação rápida',
   noteText: 'Anotado: “{text}”',
+  letterSent: 'Carta para {name}: “{text}”',
+  letterReceived: '{name} escreveu pelo celular: “{text}”',
   changeUndone: 'Mudança de Sanidade de {name} desfeita',
   whisper: '{name} ouviu um sussurro privado',
   whisperSound: '{name} ouviu em particular: {title}',

@@ -89,6 +89,8 @@ export interface AppSettings {
   whisperLanPort: number
   /** Of an investigator who was not given another one. It only matters with a phone connected. */
   whisperDefaultRouting: WhisperRouting
+  /** The players change the Sanity of their own investigators in their phones. */
+  whisperPlayersEdit: boolean
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -128,5 +130,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   discordLastGuildId: '',
   discordLastChannelId: '',
   whisperLanPort: 0,
-  whisperDefaultRouting: 'private'
+  whisperDefaultRouting: 'private',
+  whisperPlayersEdit: true
 }

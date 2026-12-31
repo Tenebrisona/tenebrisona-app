@@ -1,13 +1,16 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { app, clipboard, ipcMain } from 'electron'
 import { InvestigationRepo } from '../../services/db/repositories/investigation.repo.js'
 import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
 import { listLanAddresses } from '../../services/lan-addresses.js'
 import { createWhisperLan } from '../../services/whisper-lan.service.js'
-import { WHISPER_ROUTINGS } from '../../../src/shared/types/whisper.types.js'
+import { LETTER_MAX_LENGTH, WHISPER_ROUTINGS } from '../../../src/shared/types/whisper.types.js'
 import type { LanAddress, WhisperRoomStatus, WhisperServerStatus } from '../../../src/shared/types/whisper.types.js'
 import { broadcast } from '../broadcast.js'
 import { readSettings } from './settings.ipc.js'
-import { asId, asOneOf, asText } from './validate.js'
+import { asBoolean, asId, asOneOf, asText } from './validate.js'
+import { parsePhoneSheets } from './whisper-sheet.js'
 import { onlineWhispers } from './vtt.ipc.js'
 import { findWhisperSound, parseWhisperCue } from './whisper-cue.js'
 
@@ -28,13 +31,24 @@ const withOnline = (status: WhisperRoomStatus): WhisperServerStatus => ({
 
 const hasPhone = (id: number) => room.status().seats.some(({ investigatorId, connectedCount }) => investigatorId === id && connectedCount > 0)
 
+/** Beside dist-electron, in the repository and in the installed app. The page can do without it. */
+function readTitleFont(): string | undefined {
+  try {
+    return readFileSync(join(app.getAppPath(), 'src/shared/assets/fonts/im-fell-english-latin-400-normal.woff2')).toString('base64')
+  } catch (error) {
+    console.error('[Whisper] The letters of the page were not found', error)
+  }
+}
+
 const room = createWhisperLan({
+  titleFont: readTitleFont(),
   listAddresses,
   readInvestigators: (investigationId) => InvestigatorRepo.getByInvestigation(investigationId),
   findSound: findWhisperSound,
   defaultRouting: () => readSettings().whisperDefaultRouting,
   onStatus: (status) => broadcast('whisper:status', withOnline(status)),
-  onLost: (loss) => broadcast('whisper:lost', loss)
+  onLost: (loss) => broadcast('whisper:lost', loss),
+  onAct: (message) => broadcast('whisper:act', message)
 })
 
 /** After any change in who is in the investigation. */
@@ -67,6 +81,11 @@ export function registerWhisperHandlers(): void {
     // Never by both: the same player would hear it twice
     return hasPhone(id) ? room.send(id, cue) : onlineWhispers.send(id, cue)
   })
+  ipcMain.handle('whisper:publishSheets', (_event, sheets: unknown) => room.publishSheets(parsePhoneSheets(sheets)))
+  ipcMain.handle('whisper:letter', (_event, investigatorId: unknown, text: unknown) =>
+    room.write(asId(investigatorId), asText(text, 'text', LETTER_MAX_LENGTH)))
+  ipcMain.handle('whisper:answerAct', (_event, investigatorId: unknown, actId: unknown, isAccepted: unknown) =>
+    room.answer(asId(investigatorId), asText(actId, 'actId', 64), asBoolean(isAccepted, 'isAccepted')))
   ipcMain.handle('whisper:stop', (_event, investigatorId: unknown, cueId: unknown) => {
     const id = asId(investigatorId)
     const cue = cueId === undefined ? undefined : asText(cueId, 'cueId', 64)

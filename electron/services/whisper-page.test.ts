@@ -37,3 +37,15 @@ it('takes from the phone only what the page says', () => {
     expect(parseFromPhone(text)).toBeNull()
   }
 })
+
+it('takes only the acts that a player can do', () => {
+  const act = (value: unknown) => parseFromPhone(JSON.stringify({ type: 'act', id: 'a', act: value }))
+  for (const good of [{ kind: 'sanity', change: -99 }, { kind: 'int_check', passed: false }, { kind: 'letter', text: 'Olá' }]) {
+    expect(act(good)).toEqual({ type: 'act', id: 'a', act: good })
+  }
+  expect(act({ kind: 'letter', text: ' two\n\u202elines\u0000 ' })).toMatchObject({ act: { text: 'two lines' } })
+  for (const bad of [null, {}, { kind: 'sanity', change: 0 }, { kind: 'sanity', change: 1.5 }, { kind: 'sanity', change: 100 }, { kind: 'sanity', change: '1' },
+    { kind: 'int_check' }, { kind: 'letter', text: ' \n ' }, { kind: 'letter', text: 'x'.repeat(201) }, { kind: 'death' }]) {
+    expect(act(bad)).toBeNull()
+  }
+})

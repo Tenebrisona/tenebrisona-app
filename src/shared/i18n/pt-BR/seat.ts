@@ -1,7 +1,7 @@
 /** The page on the phone of a player. It never says what is heard, nor who else is at the table. */
 export const seat = {
   title: 'Fone do investigador',
-  connect: 'Conectar Fone à Mesa',
+  connect: 'Abrir o tomo',
   resume: 'Ligar o som de novo',
   hint: 'Use fones de ouvido. Depois de conectar, pode apagar a tela, mas não feche esta página. Se o som parar com a tela apagada, tire o navegador da economia de bateria.',
   idle: 'Fone desligado',

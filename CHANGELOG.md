@@ -4,6 +4,14 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.8.0] - 2026-12-31
+
+### Table headphones
+- The phone of a player now opens a tome. Behind the cover is the page of the investigator: the Sanity in a dial, the limit of the Mythos, the insanity and the bout of the moment. The page decays as the mind gives way.
+- Players change their own Sanity by phone and answer the INT roll. The same rules as the buttons of the Keeper apply, a card gives notice, and Ctrl+Z undoes it. It can be turned off in the headphones room.
+- Letters: the Keeper writes in the page of a player, and the sentence shows up in ink. The player answers, and only the Keeper reads it. Both stay in the timeline.
+- The QR code became the first leaf of the tome, with the name of the investigator.
+
 ## [0.7.1] - 2026-12-31
 
 ### Prep

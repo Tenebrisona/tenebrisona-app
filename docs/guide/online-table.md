@@ -22,9 +22,18 @@ Only one person hears footsteps behind them. The others see their face. It is th
 ![Investigators tab with the headphones room open and the phones connected](../assets/screens/en-US/headphones.webp)
 
 1. In Prep, on the **Investigators** tab, press **Open table phones**. If Windows Firewall asks, allow private networks.
-2. On the card of the investigator, open **QR and link**. The player scans the code, taps the page and puts on headphones.
+2. On the card of the investigator, open **QR and link**. The player scans the code with the camera, puts on headphones and taps **Open the tome**: the cover opens on the page of their investigator.
 3. Press **Test phone**. The player should hear it.
 4. Use **Whisper** to send a sound, in Prep or in Live. Bouts can also play only on the phone: **Settings > Connected Table > Table headphones (LAN)** says how each investigator starts.
+
+With the session open, the page of the tome is also where the player can:
+
+- **See their own mind:** the Sanity in a dial of 99 marks, the limit that the Mythos has already taken, the insanity and the bout of the moment. The less Sanity, the more the page decays.
+- **Change their own Sanity:** **I lost Sanity** or **I regained**, and how many points. The same rule as your buttons applies, with shock, INT roll and bout. A card tells you, and **Ctrl+Z** undoes the loss.
+- **Answer the INT roll**, when a loss of 5 or more asks for it.
+- **Trade letters:** in **Whisper**, write in the page of the player, and the sentence shows up in ink on their phone. They answer in **Write to the Keeper**, and only you read it.
+
+Would you rather change the Sanity yourself? Uncheck **Players change their own Sanity by phone**, in the headphones room. The letters go on.
 
 Good to know:
 

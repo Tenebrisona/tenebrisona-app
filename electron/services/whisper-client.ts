@@ -5,6 +5,7 @@
  * Order of the sound: the player of the cues, the volume of the phone.
  */
 import type { createAcoustics as CreateAcoustics } from '../../src/shared/acoustics.js'
+import type { TomeTexts, createTomePage as CreateTomePage } from './whisper-tome.js'
 import type { createWhisperPlayer as CreateWhisperPlayer, WhisperPlayer } from './whisper-player.js'
 import type { ToPhone } from './whisper-protocol.js'
 import type { createSynth as CreateSynth } from './whisper-synth.js'
@@ -24,12 +25,14 @@ export interface WhisperClientTexts {
 
 export interface WhisperClientConfig {
   texts: WhisperClientTexts
+  tome: TomeTexts
   /** Close code of a link that is over. */
   revokedCode: number
 }
 
 export function runWhisperClient(
-  config: WhisperClientConfig, createPlayer: typeof CreateWhisperPlayer, createSynth: typeof CreateSynth, createAcoustics: typeof CreateAcoustics
+  config: WhisperClientConfig, createPlayer: typeof CreateWhisperPlayer, createSynth: typeof CreateSynth, createAcoustics: typeof CreateAcoustics,
+  createTomePage: typeof CreateTomePage
 ): void {
   const VOLUME_KEY = 'tenebrisona.volume'
   const FILE_TIMEOUT_MS = 3800
@@ -70,8 +73,11 @@ export function runWhisperClient(
     button.textContent = state === 'blocked' ? config.texts.resume : config.texts.connect
   }
   const say = (message: object) => {
-    if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message))
+    if (socket?.readyState !== WebSocket.OPEN) return false
+    socket.send(JSON.stringify(message))
+    return true
   }
+  const tome = createTomePage(config.tome, say)
 
   const readVolume = () => {
     try {
@@ -176,6 +182,7 @@ export function runWhisperClient(
       if (!isLoud) player?.stopAll()
       say({ type: isLoud ? 'ready' : 'suspended' })
     }
+    if (isLinked) tome.open()
     if (context && !isLoud) show('blocked')
     else if (isLinked) show('connected')
     else show(attempts > 0 ? 'reconnecting' : 'connecting')
@@ -190,14 +197,18 @@ export function runWhisperClient(
     // The phone may rest now. The fades end first
     setTimeout(() => void context?.close().catch(() => {}), 200)
     show('revoked')
+    tome.close()
   }
 
   const receive = (message: ToPhone) => {
     if (message.type === 'name') {
-      byId('name').textContent = message.name
+      for (const name of [byId('name'), byId('plate')]) name.textContent = message.name
       document.title = message.name
       if (context) label()
-    } else if (message.type === 'ping') say({ type: 'pong' })
+    } else if (message.type === 'sheet') tome.showSheet(message.sheet)
+    else if (message.type === 'letter') tome.showLetter(message.id, message.text)
+    else if (message.type === 'answer') tome.answer(message.id, message.isAccepted)
+    else if (message.type === 'ping') say({ type: 'pong' })
     else if (message.type === 'stop') player?.stop(message.id)
     else if (message.type === 'cue') {
       if (isReady && player) player.play(message)
@@ -226,6 +237,7 @@ export function runWhisperClient(
       socket = null
       isReady = false
       player?.stopAll()
+      tome.drop()
       if (code === config.revokedCode) finish()
       else void retry()
     }
@@ -267,6 +279,7 @@ export function runWhisperClient(
     socket = null
     isReady = false
     dead.close()
+    tome.drop()
     player?.stopAll()
     void retry()
   }, CHECK_MS)

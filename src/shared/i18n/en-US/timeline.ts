@@ -54,6 +54,8 @@ export const timeline = {
   chasePreyCaught: 'Chase: the prey was caught',
   note: 'Quick note',
   noteText: 'Noted: “{text}”',
+  letterSent: 'Letter to {name}: “{text}”',
+  letterReceived: '{name} wrote by phone: “{text}”',
   changeUndone: 'Sanity change of {name} undone',
   whisper: '{name} heard a private whisper',
   whisperSound: '{name} heard in private: {title}',
