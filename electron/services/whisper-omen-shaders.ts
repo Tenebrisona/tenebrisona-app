@@ -22,18 +22,14 @@ mat2 rot(float a){float c=cos(a),s=sin(a);return mat2(c,s,-s,c);}
 float limb(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 d=b-a;float k=clamp(dot(p-a,d)/dot(d,d),0.,1.);return length(p-a-d*k)-mix(ra,rb,k);}
 float melt(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(b,a,h)-k*h*(1.-h);}
 float inBox(vec2 p,vec4 b,float soft){vec2 d=max(b.xy-p,p-b.zw);return 1.-smoothstep(0.,soft,length(max(d,0.)));}
-float words(vec2 p){return max(inBox(p,N,26.),inBox(p,W,30.));}
+float words(vec2 p){return max(inBox(p,N+vec4(0,0,0,24),26.),inBox(p,W,30.));}
 vec4 lay(vec4 low,vec4 top){return top+low*(1.-top.a);}
 vec4 omen(vec2 p);
 void main(){gl_FragColor=clamp(omen(vec2(gl_FragCoord.x/S,R.y-gl_FragCoord.y/S)),0.,1.);}
 `
 
-/** Fog on cold glass. The finger wipes it and the water runs; now and then a hand leans on the other side. */
+/** Fog on cold glass. The finger wipes it and the water runs. */
 const FOG = `
-float palm(vec2 q){float d=limb(q,vec2(-4,14),vec2(5,-3),19.,20.);
-d=melt(d,limb(q,vec2(-14,-14),vec2(-22,-50),6.5,5.),7.);d=melt(d,limb(q,vec2(-4,-18),vec2(-6,-62),7.,5.5),7.);
-d=melt(d,limb(q,vec2(7,-17),vec2(11,-57),6.5,5.),7.);d=melt(d,limb(q,vec2(17,-10),vec2(27,-41),5.5,4.5),7.);
-return melt(d,limb(q,vec2(-15,10),vec2(-41,-12),7.5,6.),7.);}
 float wet(vec2 p){return 1.-texture2D(M,p/R).r;}
 vec4 omen(vec2 p){
 vec2 q=p/170.;float t=T*.045;
@@ -42,20 +38,10 @@ float f=fbm(q*1.25+w*2.4+vec2(t*.8,-t));
 float lane=floor(p.x/7.),run=h1(vec2(lane,3.)),mid=1.-abs(fract(p.x/7.)*2.-1.);
 float drops=0.;if(run>.62){for(int i=1;i<5;i++)drops=max(drops,wet(p-vec2(0,float(i)*24.*run))*(1.-float(i)*.17));drops*=smoothstep(.25,.7,mid);}
 float open=max(smoothstep(.2,.8,wet(p)+(f-.5)*.9),smoothstep(.4,.9,drops)*.85);
-float turn=floor(T/9.),at=T-turn*9.;vec2 who=h2(vec2(turn,8.));
-vec2 hand=vec2(R.x*(who.x>.5?.76:.24),H.y+H.z*(who.y*1.1-.35));
-float side=who.x>.5?1.:-1.;
-float d=palm((rot(side*-.22)*(p-hand))*vec2(side,1.)*.8);
-float press=smoothstep(1.4,2.6,at)*(1.-smoothstep(5.,8.6,at));
-float mark=press*smoothstep(5.,-4.,d+(noise(p/9.)-.5)*5.)*(.45+.75*fbm3(p/13.+4.));
-float halo=press*exp(-max(d,0.)/16.)*(1.-mark);
 float low=mix(1.,.34,smoothstep(H.y+H.z*.92,H.y+H.z*1.3,p.y+(f-.5)*60.));
 float thick=clamp(.74+.85*(f-.36),0.,1.)*smoothstep(0.,1.,T/3.2-1.1*f+.35);
-thick=mix(thick,1.,halo*.5);
-float a=thick*low*(1.-open)*(1.-.8*inBox(p,W,34.))*(1.-.6*inBox(p,N,26.));
+float a=thick*low*(1.-open)*(1.-.8*inBox(p,W,34.))*(1.-.6*inBox(p,N,26.))*(1.-.7*smoothstep(H.z*.62,H.z*.3,length(p-H.xy)));
 vec3 lit=mix(cPage*.74,mix(cPage,vec3(1),.5),smoothstep(.28,.74,f+w.x*.18-.06));
-lit=mix(lit,vec3(1),halo*.4);
-lit=mix(lit,cBlood*.55+cPage*.2,mark*.72);
 float rim=open*(1.-open)*4.*low;
 lit=mix(lit,cPage*.5,rim*.45);a=max(a,rim*.3);
 return vec4(lit*a,a);}`
@@ -88,7 +74,7 @@ float glow=(.34+.95*run+.8*wave)*alive;
 vec3 c=cold*m.r*(.42+.12*sin(T*1.7-way*9.)+glow)*(.86+.28*spark);
 c+=cold*near.r*(.16+.62*glow);
 c+=mix(cold,vec3(1),.6)*m.r*pow(min(run,1.2),2.)*.3*alive;
-float flick=dot(who,off*(1.-off))*4.*step(.45,noise(vec2(T*21.,way*3.)));
+float flick=dot(who,off*(1.-off))*4.*step(.45,noise(vec2(T*5.,way*3.)));
 c=mix(c,ash*(m.r*.75+near.r*.16),gone);c+=cLamp*flick*(m.r+near.r*.7)*.5;
 float crackle=.55+.45*noise(vec2(T*17.,way*40.));c+=ember*crackle*(vec3(1.,.62,.36)*m.r*1.5+cRose*near.r*.95+cBlood*.35*m.g);
 vec2 heart=(b-vec2(-.012,.19))*A;float thump=mod(T*1.2,1.),pump=exp(-thump*8.)+.6*exp(-abs(thump-.26)*15.);
@@ -102,7 +88,7 @@ float skin=m.g,rim=clamp(near.g*1.25,0.,1.)*(1.-m.g)+m.g*(1.-clamp(near.g*1.18,0
 float flesh=fbm(vec2(b.x*34.,b.y*15.)+3.);c+=mix(cold*.17,cBlood*.2,gone)*skin*(.25+1.1*flesh*flesh)*(.75+.5*run*alive);c+=mix(cold*.55,cBlood*.8,gone)*rim*.42;
 float mist=fbm(p/90.+vec2(0,-T*.03));vec3 back=cNight*(.55+.5*mist)+cold*.05*exp(-dot(p-H.xy,p-H.xy)/(R.x*R.x*.3));
 vec2 e=min(p,R-p);back*=smoothstep(-.1,.4,min(e.x,e.y)/(R.x*.5));
-float hush=(1.-.72*inBox(p,W,26.))*(1.-.66*smoothstep(.52,.2,length((p-H.xy-vec2(0,H.z*.04))*vec2(.8,1.))/H.z));
+float hush=(1.-.72*inBox(p,W,26.))*(1.-.8*smoothstep(.52,.2,length((p-H.xy-vec2(0,H.z*.04))*vec2(.8,1.))/H.z));
 c=back+c*hush*smoothstep(.1,1.6,T-way*1.3);
 c*=.97+.03*sin(p.y*1.6);
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
@@ -114,26 +100,26 @@ vec4 omen(vec2 p){
 float grain=fbm(p/2.6),old=fbm(p/120.+3.),fibre=noise(p*vec2(.22,1.1)+old*4.);
 vec3 paper=cPage*(.93+.1*old+.05*(grain-.5)+.03*(fibre-.5));
 vec2 v=(p-R*.5)/R;paper*=1.-.5*pow(clamp(dot(v,v)*2.,0.,1.),1.6);paper=mix(paper,paper*vec3(1.,.93,.8),smoothstep(.45,.75,old)*.5);
-float quiet=max(max(inBox(p,N+vec4(1,0,-1,0)*R.x*.1,44.),inBox(p,W+vec4(8,0,-8,0),44.)),smoothstep(H.z*.98,H.z*.5,length(p-H.xy)));
+float quiet=max(max(inBox(p,N+vec4(1,0,-1,0)*R.x*.14,40.),inBox(p,W+vec4(1,0,-1,0)*R.x*.05,38.)),smoothstep(H.z*1.02,H.z*.6,length((p-H.xy)*vec2(1.,.9))));
 float ragged=.6*noise(p/5.)+.4*noise(p/17.),keep=smoothstep(.0,.16,quiet-ragged*.85);
-float mid=wet(p),near=0.,wide=0.;vec2 fall=vec2(0),lean=vec2(0);
-for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 d=vec2(cos(a),sin(a));float s=wet(p+d*1.7),l=wet(p+d*5.5);near+=s;wide+=l;fall+=d*s;lean+=d*l;}
+float mid=wet(p),near=0.,wide=0.;vec2 lean=vec2(0);
+for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 d=vec2(cos(a),sin(a));float l=wet(p+d*6.5);near+=wet(p+d*1.8);wide+=l;lean+=d*l;}
 near=(near+mid)/9.;wide/=8.;
-float in1=smoothstep(.3,.42,mid),deep=clamp(.25*near+.75*wide,0.,1.);
-vec2 q=p/19.+vec2(0,-T*.1);vec2 wave=vec2(noise(q),noise(q+9.))-.5;
-vec3 n=normalize(vec3(-(fall*.17+lean*.2)+wave*.55*wide,1.));
-vec3 red=mix(vec3(.7,.035,.03),vec3(.4,.008,.016),smoothstep(.2,.98,deep));
-red*=.86+.3*fbm3(p/30.+7.);
-float rim=1.-smoothstep(.3,.75,near);red=mix(red,red*.62,rim*.6);
-vec3 sun=normalize(vec3(-.45,-.75,.62));float fresh=A*A;
-red*=.72+.42*max(dot(n,sun),0.)/.62;
-red+=vec3(1.,.9,.84)*pow(max(dot(n,normalize(sun+vec3(0,0,1))),0.),60.)*.8*fresh*smoothstep(.35,.7,near);
-red+=vec3(.5,.08,.06)*pow(clamp(1.-n.z,0.,1.),1.5)*.5*fresh;
+float in1=smoothstep(.26,.44,mid),deep=clamp(.2*near+.8*wide,0.,1.),run=texture2D(M,p/R).g;
+keep*=1.-.6*smoothstep(.15,.4,run);
+float pool=fbm(p/38.+7.),fresh=A*A;
+vec3 red=mix(vec3(.5,.02,.018),vec3(.3,.004,.012),smoothstep(.25,1.,deep+.35*(pool-.5)));
+red*=.62+.42*fbm(p/9.)+.4*pool;
+float rim=smoothstep(.98,.5,near);red=mix(red,vec3(.24,.004,.008),rim*.55*smoothstep(.1,.5,wide));
+vec2 q=p/27.+vec2(0,-T*.05);vec3 n=normalize(vec3(-lean*.09+(vec2(fbm3(q),fbm3(q+9.))-.5)*.5*smoothstep(.55,1.,wide),1.));
+float shine=pow(max(dot(n,normalize(vec3(-.2,-.34,.9))),0.),46.);
+red+=vec3(.95,.72,.66)*shine*.34*fresh*smoothstep(.62,.95,wide)*(.4+.9*pool);
+red+=vec3(.3,.02,.015)*(.5-n.y)*.22*fresh*smoothstep(.5,.9,wide);
 vec3 brown=mix(paper*vec3(.72,.5,.38),vec3(.36,.17,.1),deep*.8);red=mix(brown,red,smoothstep(.35,.95,A));
-float shade=wet(p-vec2(1.3,2.4));vec3 c=paper*(1.-.3*smoothstep(.2,.6,shade)*fresh*(1.-keep));
-float seep=smoothstep(.02,.45,wide)*(1.-in1)*(1.-keep);c=mix(c,c*vec3(.93,.66,.6),seep*.45*smoothstep(0.,.7,A));
+vec3 c=paper;
+float seep=smoothstep(.02,.5,wide)*(1.-in1)*(1.-keep);c*=mix(vec3(1),vec3(.9,.62,.56),seep*.4*smoothstep(0.,.7,A));
 float held=smoothstep(0.,.5,A);
-c=mix(c,red,in1*held*(1.-keep));c=mix(c,c*vec3(.95,.76,.7),smoothstep(.1,.8,wide)*keep*.3*held);
+c=mix(c,mix(c*red*1.9,red,smoothstep(.1,.6,wide)*.8+.2),in1*held*(1.-keep));c=mix(c,c*vec3(.95,.76,.7),smoothstep(.1,.8,wide)*keep*.3*held);
 for(int i=0;i<6;i++){vec4 d=P[i];if(d.z<.5)continue;
 vec2 way=vec2(cos(d.w),sin(d.w)),tail=d.xy-way*d.z*3.4;
 c*=1.-.3*smoothstep(d.z*.9,-d.z*.6,limb(p-vec2(d.z*.9,d.z*1.6),tail,d.xy,.4,d.z));
@@ -154,19 +140,35 @@ q-=gaze*(1.-smoothstep(.34,.72,r))*(1.-smoothstep(.86,1.04,ring));r=length(q);
 if(r<.365)q*=(r<wide?r*.108/wide:mix(.108,.365,(r-wide)/(.365-wide)))/max(r,.001);}
 vec3 c=texture2D(I,clamp(q*.5+.5,.002,.998)).rgb;
 float under=smoothstep(.0,.2,q.y-top);
-return c*mix(1.,.5+.5*under,step(edge,q.y));}
+return c*mix(1.,.5+.5*under,smoothstep(edge-.012,edge+.012,q.y));}
 float blink(float s,float when){float len=3.2+4.*s,k=mod(T+s*20.,len);
 return smoothstep(when,when+.5,T)*(1.-smoothstep(0.,.07,k)*(1.-smoothstep(.1,.26,k)));}
 vec3 grade(vec3 c){float l=dot(c,vec3(.3,.6,.1));c=mix(vec3(l),c,1.12);c=c*c*(1.7-.7*c);c/=1.+.45*max(max(c.r,c.g),c.b);return c*vec3(1.02,.93,.82);}
+/* The small ones, two by two, that open around the letter while somebody writes */
+vec4 crowd(vec2 p,vec4 o){if(A<.02)return o;
+vec4 box=P[0];
+for(int k=0;k<2;k++){float n=float(k);vec2 C=vec2(R.x/(3.1+n*.9),R.x/(6.2+n*1.7)),g=(p+n*vec2(23.,17.))/C;float odd=mod(floor(g.y),2.);g.x+=.5*odd;vec2 id=floor(g),s=h2(id+31.+n*9.);
+vec2 c=(id+.5+(s-.5)*.3)*C-n*vec2(23.,17.);c.x-=.5*odd*C.x;
+float size=R.x*(.041-.011*n+.016*s.x),tilt=(s.y-.5)*.8;vec2 q=rot(tilt)*(p-c);float side=q.x<0.?-1.:1.;
+vec2 gap=max(max(box.xy-c,c-box.zw),0.);float far=length(gap),reach=size*2.4;
+float wish=smoothstep(R.y*.5,0.,far),come=smoothstep(0.,.3,A*1.3-.75*fract(s.x*7.3+s.y)*(1.1-.6*wish));
+float over=max(inBox(c,box+vec4(-reach*.55,-40.-size*1.6,reach*.55,24.+size),1.),max(inBox(c,W+vec4(-reach*.3,-size,reach*.3,size),1.),inBox(c,N+vec4(-reach*.3,-size,reach*.3,size),1.)));
+if(over>.5||s.y>.45+.6*wish||length(c-H.xy)<H.z*1.5+size)continue;
+vec2 z=vec2((q.x-side*size*1.4)*side,q.y)/size*.92,to=F.xy-c,gaze=rot(tilt)*(normalize(to+.01)*vec2(.3,.1))+(h2(vec2(floor(T*6.),s.x*99.))-.5)*.02;gaze.x*=side;
+float d=length(z*vec2(.95,1.25));if(d>1.02)continue;
+o=lay(o,vec4(grade(look(z,gaze,come*(.9+.1*blink(s.y,.0)),.1))*(.75+.5*s.y)*smoothstep(1.02,.55,d),smoothstep(1.02,.62,d))*smoothstep(0.,.35,come));}
+return o;}
 vec4 omen(vec2 p){
 vec4 o=vec4(cNight*.6,1.)*(.35+.3*fbm3(p/60.));
+o=crowd(p,o);
+vec2 to,gaze;
 vec2 C=vec2(R.x/2.15,R.x/3.7),g=p/C;float odd=mod(floor(g.y),2.);g.x+=.5*odd;vec2 id=floor(g),s=h2(id+3.);
 vec2 c=(id+.5+(s-.5)*vec2(.2,.24))*C;c.x-=.5*odd*C.x;
 float size=R.x*(.056+.03*s.x),tilt=(s.y-.5)*.7;vec2 q=rot(tilt)*(p-c);float side=q.x<0.?-1.:1.;
 vec2 mine=c+vec2(side*size*1.42,0)*rot(tilt);
 float reach=size*2.5,free=length((c-H.xy)*vec2(.9,1.))-H.z*1.45-size,talk=max(inBox(c,vec4(W.x-reach*.4,W.y-size,W.z+reach*.4,W.w+size),1.),inBox(c,vec4(N.x-reach*.4,N.y-size,N.z+reach*.4,N.w+size),1.));
-vec2 to=F.xy-c;float near=F.z*smoothstep(size*3.4,size*1.8,length(to));
-vec2 jit=(h2(vec2(floor(T*5.),s.x*99.))-.5)*.025,gaze=rot(tilt)*(normalize(to+.01)*vec2(.27,.07)*smoothstep(0.,90.,length(to)))+jit;
+to=F.xy-c;float near=F.z*smoothstep(size*3.4,size*1.8,length(to));
+vec2 jit=(h2(vec2(floor(T*5.),s.x*99.))-.5)*.025;gaze=rot(tilt)*(normalize(to+.01)*vec2(.27,.07)*smoothstep(0.,90.,length(to)))+jit;
 if(free>0.&&talk<.5&&s.x<.9){vec2 z=vec2((q.x-side*size*1.42)*side,q.y)/size*.92;gaze.x*=side;
 float d=length(z*vec2(.95,1.25)),lid=blink(s.y,.3+2.4*s.x)*(1.-near)*(.86+.14*s.x);
 if(d<1.02)o=lay(o,vec4(grade(look(z,gaze,lid,.13+.03*sin(T*.8+s.x*9.)))*(.62+.5*s.y)*smoothstep(1.02,.55,d),smoothstep(1.02,.62,d)));}
@@ -182,54 +184,62 @@ o=lay(o,vec4(e*smoothstep(1.,.5,d),smoothstep(1.,.66,d)));
 o.rgb*=1.-.45*words(p);
 return o*smoothstep(0.,.8,T);}`
 
-/** Somebody stands before the light. The lamp fails, and it is somebody else, and closer. In M: who it is. `A`: where the feet are. */
+/**
+ * A door is open, and somebody stands in it, against the light. The lamp fails, and it is somebody else, and closer. In M: who it is.
+ * `A`: where the feet are. The heads are always at the height of the eyes, so whoever comes closer only grows down. P: the head (x, y).
+ */
 const SHADE = `
 float who(vec2 p){return p.x<0.||p.y<0.||p.x>R.x||p.y>R.y?0.:texture2D(M,p/R).a;}
-float soft(vec2 p,float r){float v=0.,all=0.;for(int i=0;i<22;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/22.),w=1.2-l;v+=w*who(p+r*1.9*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
+float soft(vec2 p,float r){float v=0.,all=0.;for(int i=0;i<16;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/16.),w=1.2-l;v+=w*who(p+r*1.9*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
 vec4 omen(vec2 p){
-float LAP=6.5,at=mod(T,LAP),lamp=1.-.93*smoothstep(LAP-1.3,LAP-1.22,at)*step(.5,fract((at-LAP+1.3)*1.54));
-lamp*=smoothstep(0.,.5,at);lamp*=.95+.05*sin(T*7.)*sin(T*4.3);
-vec2 blow=p-F.xy;float gust=F.z*exp(-dot(blow,blow)/6000.);
-vec2 q=p/150.;vec2 w=vec2(fbm3(q+vec2(T*.05,-T*.09)),fbm3(q+vec2(4.,-T*.07)));
-float smoke=fbm(q*1.2+w*2.1+vec2(0,-T*.06));
-vec2 b=p+(w-.5)*(5.+110.*gust)-normalize(blow+.01)*gust*30.;b.x+=sin(T*.5)*3.*clamp((A-p.y)/R.y,0.,1.);
-float man=soft(b,1.8+gust*12.),near=soft(b,13.);
-float door=length((p-vec2(R.x*.5,H.y+H.z*.35))/vec2(1.,1.7))/R.x;
-float glow=exp(-door*door*5.2)*(.62+.62*smoothstep(.25,.75,smoke));
-vec3 air=mix(cBrass*.34,mix(cLamp,cBone,.25)*1.08,clamp(glow*1.15,0.,1.))*(.06+glow)*lamp;
-vec2 ray=p-vec2(R.x*.5,H.y-H.z*.3);air*=.78+.42*noise(vec2(atan(ray.x,ray.y)*8.,T*.12));
-float ground=smoothstep(A-5.,A+22.,p.y),deep1=p.y-A;
-vec3 floor1=cLamp*lamp*.34*exp(-pow((p.x-R.x*.5)/(R.x*.2+deep1*.5),2.))*exp(-deep1/(R.y*.24))*(.6+.6*noise(vec2(p.x/40.,p.y/3.)));
-air=mix(air,floor1,ground);
-vec2 fallen=vec2(R.x*.5+(b.x-R.x*.5)/(1.+max(deep1,0.)*.0035),A-deep1*1.15);
-air*=1.-.92*ground*soft(fallen,3.+max(deep1,0.)*.03);
-vec3 dark=cNight*.3+cBrass*.05*smoke*lamp;
-dark+=mix(cLamp,cBone,.3)*lamp*.2*glow*smoothstep(.8,.45,near)*smoothstep(.4,.9,man);
-vec3 c=mix(air,dark,smoothstep(.3,.7,man));
-c+=cLamp*lamp*glow*.16*near*(1.-man);
-for(int i=0;i<2;i++){float L=float(i),G=30.+17.*L;vec2 m=p+vec2(sin(T*.3+L)*16.,-T*(5.+4.*L))+gust*60.;vec2 id=floor(m/G),h=h2(id+L*50.);
-c+=cLamp*lamp*glow*.6*smoothstep(1.4+L*.5,.2,length(m-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.));}
-c*=1.-.62*words(p)*(1.-.6*man);
-return vec4(c,1.)*smoothstep(0.,1.2,T);}`
+float LAP=6.5,at=mod(T,LAP),dim=max(at-LAP+1.3,0.)*1.54,lamp=1.-.96*smoothstep(.22,.5,fract(dim))*(1.-smoothstep(.86,1.,fract(dim))*step(dim,1.));
+lamp*=smoothstep(0.,1.3,at);lamp*=.95+.05*sin(T*7.)*sin(T*4.3);
+float half1=R.x*.335,top=N.w+4.,foot=H.y+H.z*1.2,eyes=P[0].y;
+vec2 q=p-vec2(H.x,0);float deep1=(p.y-eyes)/(foot-eyes);
+vec2 w=vec2(fbm3(p/130.+vec2(T*.05,-T*.07)),fbm3(p/130.+vec2(4.,-T*.05)));float smoke=fbm(p/110.+w*1.6+vec2(0,-T*.05));
+float in1=smoothstep(1.6,-1.6,max(abs(q.x)-half1,max(top-p.y,p.y-foot)));
+vec2 g=vec2(q.x/half1,(p.y-mix(top,foot,.42))/(foot-top)*1.7);float glow=exp(-dot(g,g)*.75);
+vec3 warm=mix(cLamp,cBone,.35);
+vec3 back=mix(cBrass*.3,warm*1.25,clamp(glow*1.15,0.,1.))*(.35+.75*glow)*(.62+.6*smoke);
+back*=.8+.2*smoothstep(-3.,3.,p.y-foot+ (foot-top)*.17);
+float man=soft(p,1.3),halo=soft(p,4.);
+float wall=fbm(vec2(p.x/9.,p.y/90.)),paper=.5+.5*sin(q.x*.42)*sin(p.y*.11);
+vec3 c=cNight*.42+cBrass*.028*(wall+.4*paper);
+float away=length(max(vec2(abs(q.x)-half1,max(top-p.y,p.y-foot)),0.));
+c+=warm*lamp*(.2*exp(-away/26.)+.07*exp(-away/110.))*(.5+.6*smoke);
+float side=abs(q.x)-half1,frame=step(0.,side)*smoothstep(13.,11.,side)*step(top-13.,p.y)*step(p.y,foot)+step(0.,top-p.y)*step(top-p.y,12.)*step(side,12.);
+c=mix(c,mix(cDeep*1.3,cBrass*.42,lamp*smoothstep(12.,0.,max(side,top-p.y)))*(.6+.6*wall),clamp(frame,0.,1.));
+if(p.y>foot){float k=deep1,run=q.x/(half1*k),far=(k-1.);
+float beam=smoothstep(1.12+.1*far,.82-.12*far,abs(run))*exp(-far*.62);
+float board=fract(run*3.2),seam=smoothstep(.0,.05,board)*smoothstep(1.,.95,board),wood=.55+.7*noise(vec2(run*42.,p.y/36.));
+float fy=A-(p.y-A)*.55;vec2 cast1=vec2(P[0].x+(p.x-P[0].x)/(1.+max(p.y-A,0.)/(A-eyes)*.9),fy);
+float shade=p.y>A?soft(cast1,2.+(p.y-A)*.05)*smoothstep(R.y*.75,0.,p.y-A):0.;
+c=cNight*.34+cBrass*.03*wood;c+=warm*lamp*.85*beam*wood*(.45+.55*seam)*(1.-.92*shade);}
+c=mix(c,back*lamp,in1);
+c=mix(c,vec3(.006,.005,.005)+cNight*.12,man*mix(.0,1.,smoothstep(0.,.25,man)));
+c+=warm*lamp*glow*.15*smoothstep(.95,.45,halo)*smoothstep(.35,.95,man);
+c+=warm*lamp*.1*glow*halo*(1.-man)*in1;
+float ray=noise(vec2(atan(q.x,p.y-top-40.)*9.,T*.12));c+=warm*lamp*.05*ray*exp(-away/90.)*(1.-man*.7);
+for(int L=0;L<2;L++){float n=float(L),G=34.+n*22.;vec2 m=p+vec2(sin(T*.3+n)*9.,-T*(5.+4.*n)),id=floor(m/G),h=h2(id+n*50.);
+c+=warm*lamp*.55*smoothstep(1.3+n*.4,.2,length(m-(id+.15+.7*h)*G))*(.5+.5*sin(T*2.+h.x*30.))*exp(-away/60.);}
+c*=1.-.62*inBox(p,W,30.);c*=1.-.6*inBox(p,N+vec4(0,0,0,24),24.);
+c*=1.-.36*smoothstep(H.z*1.05,H.z*.25,length(p-H.xy))*(1.-man);
+return vec4(c,1.)*smoothstep(0.,.6,T);}`
 
-/** The eyes give up: all is dark but a slit, where the words still are. A touch opens it for a moment. `A` is how open they are. */
-const LIDS = `
-float hairs(float x,float y,float way,float tall){float v=0.;
-for(int i=-4;i<=4;i++){float id=floor(x/9.)+float(i),h=h1(vec2(id,way+5.)),l=tall*(.5+.6*h);
-if(y<0.||y>l)continue;float k=y/l,cx=(id+.5+(h-.5)*.7)*9.+((id*9.-R.x*.5)/(R.x*.5)*.62+(h-.5)*.35)*y*(.35+.65*k);
-v=max(v,smoothstep(1.4,-.8,abs(x-cx)-1.7*(1.-k)));}return v;}
+/** The sight leaves: a dark without edges closes in from all sides, with lights out of focus in it. The style sheet blurs the words. `A` is how much is still seen. */
+const DAZE = `
 vec4 omen(vec2 p){
-float x=(p.x-R.x*.5)/(R.x*.5),mid=W.y+22.,bow=max(0.,1.-x*x*(1.32-.9*A)),reach=A*A*R.y*.75+A*46.;
-float up=p.y-(mid-reach*bow),low=(mid+reach*.94*bow)-p.y,d=min(up,low);
-float tall=min(30.,8.+reach*.3);
-float dark=1.-smoothstep(-2.,12.+46.*A,d);
-dark=max(dark,.9*max(hairs(p.x,up,1.,tall),hairs(p.x,low,2.,tall*.6))*smoothstep(0.,.2,bow));
-dark=max(dark,(1.-A)*.3);
-vec2 z=p/R.x;float swim=fbm3(z*3.4+vec2(T*.07,-T*.05)+.8*fbm3(z*2.+T*.06));
-vec3 c=cNight*.34+cBlood*.16*smoothstep(.5,.8,swim);
-c+=cBlood*.42*exp(-abs(d+3.)/5.)*bow*(.4+.6*A);
-float in1=smoothstep(4.,-4.,d);c+=cLamp*.05*exp(d/70.)*in1*A;
-return vec4(c,1.)*dark;}`
+float gone=1.-A;vec2 z=p/R.x,sway=vec2(sin(T*.6),cos(T*.43))*R.x*.05*gone;
+vec2 w=vec2(fbm3(z*1.7+T*.06),fbm3(z*1.7+vec2(5.,-T*.05)))-.5;
+vec2 q=(p-vec2(R.x*.5,W.y-10.)-sway)/vec2(R.x*(.42+.95*A),R.y*(.24+.75*A));
+float d=length(q+w*.9),dark=smoothstep(.35,1.25,d);
+dark=1.-(1.-dark*(.55+.45*smoothstep(0.,.5,gone)))*(1.-.95*smoothstep(.62,1.,gone));
+vec3 c=cNight*.3;
+float smear=fbm(vec2(z.x*1.1+w.y*.8,z.y*4.2+w.x)+vec2(T*.05,0));
+vec3 light=vec3(0);for(int i=0;i<11;i++){vec2 h=h2(vec2(float(i),6.));vec2 at=(h+.09*vec2(sin(T*.31+h.y*9.),cos(T*.26+h.x*9.)))*R;float r=R.x*(.1+.13*h.x),l=length(p-at);
+float glow=smoothstep(r,r*.45,l)*(.55+.45*smoothstep(r*.3,r*.85,l))*(.5+.5*sin(T*.7+h.x*20.));light+=mix(cLamp,mix(cRose,cBone,.3),h.y*.7)*glow*.46*(.7+.3*smoothstep(0.,.4,gone))*(1.-smoothstep(.7,.98,gone));}
+light+=mix(cBrass,cBone,.4)*.34*smoothstep(.38,.8,smear)*(.6+.4*smoothstep(0.,.4,gone))*(1.-smoothstep(.7,1.,gone));
+return vec4(c*dark+light*(1.-.35*words(p)),max(dark,max(light.r,light.g)*.9));}`
 
 /** A hotel corridor with no end. The lamps fail one by one, some doors are open, and the finger only turns the head. */
 const HALL = `
@@ -267,16 +277,16 @@ rc=mix(rc,cBlood*.95,near*.6*step(abs(X),.44));c=mix(c,rc*(.7+.45*noise(vec2(X*3
 }else{float X=r.x*z;c=mix(cBrass*.3,cDeep,.35)*(.6+.5*fbm3(vec2(X*3.,Z*2.)));
 shine=smoothstep(.25,.12,length(vec2(X,u)))*1.7;c*=1.-.5*smoothstep(.02,.0,abs(abs(X)-.7));}
 float dies=h1(vec2(mod(k,89.),2.)),ahead=k*LAP+LAP*.5-gone;
-float on=step(.24,dies)*(dies>.68?step(.35,fract(sin(floor(T*5.)+k)*43.7)):1.)*smoothstep(-.2,1.1,ahead);
+float on=step(.24,dies)*(dies>.68?step(.35,fract(sin(floor(T*3.)+k)*43.7)):1.)*smoothstep(-.2,1.1,ahead);
 float pool=on*exp(-u*u*2.2)*2.5+.36;
-if(r.y>0.)pool=mix(pool,.95,.8*smoothstep(4.5,1.6,z));
+if(r.y>0.)pool=mix(pool,.62,.8*smoothstep(4.5,1.6,z));
 c=c*pool*(cLamp*1.5+.15)+shine*cLamp*(on*step(r.y,0.)+step(0.,r.y));
 c*=exp(-z*.2)*1.5;c=mix(c,cNight*.4,smoothstep(4.5,13.,z));
 float out1=length(raw),turn=atan(raw.y,raw.x)*17.,lane=floor(turn),luck=h1(vec2(mod(lane,107.),6.));
 float run=fract(.16/max(out1,.05)*1.6+T*(2.1+luck)+luck*7.),dash=step(.45,luck)*smoothstep(.5,.0,abs(fract(turn)-.5))*smoothstep(.55,.95,run)*smoothstep(1.,.97,run);
 c+=mix(cLamp,cBone,.4)*dash*.34*smoothstep(.45,1.3,out1);
 c*=1.-(.42+.2*sin(T*7.))*smoothstep(.75,2.1,out1);
-c*=mix(1.,.42,words(p));
+c=min(c,1.);c*=mix(1.,.36,words(p));
 return vec4(c,1.)*smoothstep(0.,.7,T);}`
 
 /** Somebody laughed all over the page, and drew it: a grin in lipstick and chalk that says the same again and again. In M: the red and the chalk. */
@@ -286,7 +296,7 @@ float fit=smoothstep(-.25,.6,sin(T*1.15)),ha=abs(sin(T*9.2))*fit;
 vec2 w=p+(vec2(noise(p/9.),noise(p/9.+30.))-.5)*1.6;
 vec2 m=texture2D(M,w/R).rg;
 float lane=floor(p.x/6.),run=h1(vec2(lane,8.)),mid=1.-abs(fract(p.x/6.)*2.-1.),drip=0.;
-if(run>.66)for(int i=1;i<12;i++)drip=max(drip,texture2D(M,(p-vec2(0,float(i)*6.*run))/R).r*(1.-float(i)*.06));
+if(run>.66)for(int i=1;i<24;i++)drip=max(drip,texture2D(M,(p-vec2(0,float(i)*3.*run))/R).r*(1.-float(i)*.03));
 drip*=smoothstep(.2,.7,mid)*smoothstep(1.,5.,T);
 float grain=noise(p/1.7),dry=noise(p/4.3);
 vec2 e=min(p,R-p);float edge=min(e.x,e.y)/(R.x*.5),wall=fbm(p/62.);
@@ -296,9 +306,9 @@ float smear=0.;for(int i=1;i<5;i++)smear+=texture2D(M,(p-vec2(float(i)*7.,float(
 o=lay(o,vec4(cBlood*1.2,1.)*smear*.11*(.4+dry));
 float chalk=m.g*smoothstep(.22,.62,grain+.42*m.g+.18*dry);
 o=lay(o,vec4(cBone*(.7+.25*wall),1.)*chalk*(.5+.3*wall)*(1.-.75*words(p)));
-float red=smoothstep(.3,.62,max(m.r*(.72+.5*dry+.25*grain),drip*.9));
+float red=smoothstep(.2,.7,max(m.r*(.72+.5*dry+.25*grain),drip*.9));
 vec3 rc=mix(cBlood*1.35,cBlood*2.1+cRose*.1,dry);rc=mix(rc,cBlood*.8,drip*.5*(1.-m.r));
-rc+=cRose*.35*smoothstep(.62,.8,grain)*m.r*dry;
+rc+=cRose*.1*smoothstep(.62,.8,grain)*m.r*dry;
 o=lay(o,vec4(rc,1.)*red*.97*(1.-.6*words(p)));
 return o*smoothstep(0.,.5,T);}`
 
@@ -317,9 +327,9 @@ return v*much;}
 float shadow(vec2 p,vec2 c,float much){
 vec2 q=(p-c)/R.x;q+=(vec2(noise(p/46.+vec2(0,T*.16)),noise(p/46.+vec2(9.,T*.13)))-.5)*.17;
 float d=length((q-vec2(0,.12))*vec2(1.25,.8))-.2;d=melt(d,length((q-vec2(.03*sin(T*.4),-.16))*vec2(1.,.85))-.115,.1);
-for(int i=0;i<9;i++){float k=float(i),s=k<4.5?-1.:1.,span=.35+.95*h1(vec2(k,3.)),n=mod(k,4.5),up=-.95+n*.52+.13*sin(T*(.23+.05*k)+k*2.);
+for(int i=0;i<9;i++){float k=float(i),s=k<4.5?-1.:1.,span=.25+.5*h1(vec2(k,3.)),n=mod(k,4.5),up=-.95+n*.52+.13*sin(T*(.23+.05*k)+k*2.);
 vec2 a=vec2(s*.1,-.02+n*.06),j=a+vec2(s*cos(up),sin(up))*(.2+.03*n)*span;float low=up+1.25+.35*sin(T*.31+k*1.7);vec2 e=j+vec2(s*cos(low),sin(low))*.27*span;
-d=melt(d,min(limb(q,a,j,.032,.02),limb(q,j,e,.02,.003)),.05);}
+d=melt(d,min(limb(q,a,j,.05,.035),limb(q,j,e,.035,.018)),.1);}
 float soft=mix(.16,.022,smoothstep(.2,1.05,much));return smoothstep(soft,-soft*.7,d)*smoothstep(.02,.45,much);}
 float cloth(vec2 p,vec2 c,float much,out float b){
 b=behind(p,c,much);
@@ -342,7 +352,7 @@ col*=1.-.93*shadow(p,c,much);
 vec2 v=(p-H.xy-vec2(0,H.z*.4))/vec2(R.x*.62,R.x*.95);
 float tunnel=length(v)+.1*beat+.12*much;
 col*=1.-.94*smoothstep(.55,1.55,tunnel);
-col*=1.-.5*words(p);col*=1.-.42*smoothstep(.55,.25,length((p-H.xy)*vec2(.8,1.))/H.z);
+col*=1.-.5*max(inBox(p,N,80.),inBox(p,W,120.));col*=1.-.42*smoothstep(.55,.25,length((p-H.xy)*vec2(.8,1.))/H.z);
 return vec4(col,1.)*smoothstep(0.,1.2,T);}`
 
 /** A blackboard. The same figure in chalk, again and again around the dial, and the count of the times. In M: the figure, and the count. `P[0]`: the chalk. */
@@ -356,7 +366,7 @@ float cloud=fbm(p/vec2(120.,70.)),swipe=noise(vec2(dot(p,vec2(.42,.9))/7.,dot(p,
 vec3 slate=mix(vec3(.045,.062,.056),vec3(.115,.14,.128),cloud*.75+.25*swipe);
 slate+=vec3(.05)*smoothstep(.48,.78,swipe)*smoothstep(.35,.7,cloud);slate+=.016*(grit-.5);
 vec3 chalk=vec3(.93,.92,.86);
-float quiet=1.-.72*smoothstep(.46,.22,length(q*vec2(.8,1.)/H.z));
+float quiet=1.-.88*smoothstep(.62,.4,length(q*vec2(.8,1.)/H.z));
 float line=smoothstep(.16,.62,m.r*(.62+.75*tooth))*(.5+.75*grit);
 float marks=smoothstep(.14,.55,m.b*(.55+.85*tooth))*(.55+.7*grit);
 vec3 c=slate+chalk*(dust*.12+rub*.07*swipe)*quiet;
@@ -372,4 +382,4 @@ vec3 plank=mix(cDeep*1.6,cBrass*.5,wood)*(.55+.6*smoothstep(0.,4.,edge)*smoothst
 c=mix(c,plank,smoothstep(10.6,9.6,edge));c*=1.-.6*smoothstep(3.5,0.,abs(edge-11.5));
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
 
-export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, SPLASH, EYES, SHADE, LIDS, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)
+export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, SPLASH, EYES, SHADE, DAZE, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)
