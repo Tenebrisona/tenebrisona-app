@@ -1,11 +1,14 @@
 import { useId, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
+import { t } from '../../i18n'
 import './modal.css'
 
 type ModalProps = {
   title: string
   /** For a modal that needs another width. */
   className?: string
+  /** For a modal to be read, which may be long: the button to close stays beside the title. */
+  isReading?: boolean
   onClose: () => void
   children: ReactNode
 }
@@ -15,7 +18,7 @@ type ModalProps = {
  * control when it opens and gives the focus back when it closes. Mount it to
  * open and unmount it to close.
  */
-export default function Modal({ title, className, onClose, children }: ModalProps) {
+export default function Modal({ title, className, isReading = false, onClose, children }: ModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -36,7 +39,12 @@ export default function Modal({ title, className, onClose, children }: ModalProp
         onClose()
       }}
     >
-      <h3 id={titleId}>{title}</h3>
+      {isReading ? (
+        <header className="modal-head">
+          <h3 id={titleId}>{title}</h3>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.close')}</button>
+        </header>
+      ) : <h3 id={titleId}>{title}</h3>}
       {children}
     </dialog>
   )
