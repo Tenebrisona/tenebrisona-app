@@ -140,6 +140,9 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
 - O pacote v4 passou nos três filtros do validador. 8 sons mudaram depois de ouvidos (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
 - No celular de um jogador e no Foundry, o surto toca um sting do app ou a gravação do slot, cortada e com o fim suave. Os cinco sons mandados à mão também são gravações (`native/phone/`). O som sintetizado só toca sem os arquivos.
+- A música de um surto (`src/audio/BoutMusic.ts`) toca no lugar da trilha, sem a deformação do surto; os efeitos sonoros continuam deformados. As músicas e os ambientes da mesa seguem em silêncio, também os que o Guardião inicia durante o surto, e voltam de onde estiverem. O volume e o silêncio do canal Música, o Modo Diálogo, a Sanidade do grupo e o Vácuo valem para ela.
+- Com vários surtos, toca a música do mais novo que tem uma; quando ele acaba, a do outro continua de onde parou. Um arquivo que não abre dá lugar a outro do mesmo surto ou, sem outro, à trilha. "Parar a música do surto" vale só para os surtos daquele momento.
+- A música do surto toca sempre na mesa, nunca no celular. Ela não entra no pacote de efeitos exportado: costuma ser uma música comercial, e o pacote é feito para passar a outras pessoas.
 
 ## Cópias de segurança e registro de falhas
 

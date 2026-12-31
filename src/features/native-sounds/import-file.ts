@@ -22,11 +22,14 @@ async function assertFits(file: File): Promise<void> {
   }
 }
 
-/** Brings a file for the sounds of the app alone, unless it is already in the library, and returns its id. The original is not changed. */
+/**
+ * Brings a file for the sounds of the app alone, unless it is already in the library, and returns its id. The original
+ * is not changed. A music has no limit of length: it is not decoded into memory.
+ */
 export async function importFile(type: AssetType, file: File): Promise<number> {
   const extension = /\.[^.]+$/.exec(file.name)?.[0].toLowerCase() ?? ''
   if (!Object.hasOwn(AUDIO_MIME_TYPES, extension)) throw new ImportError(t('nativeSounds.fileType', { types: ACCEPT.replaceAll(',', ', ') }))
-  await assertFits(file)
+  if (type !== 'music') await assertFits(file)
   const { asset, isNew } = await window.api.importAsset({
     title: file.name.replace(/\.[^.]+$/, ''),
     type,

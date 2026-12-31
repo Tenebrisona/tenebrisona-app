@@ -1,8 +1,8 @@
 import Database from 'better-sqlite3'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { runMigrations } from '../../services/db/migrations/index.js'
-import { defaultBoutEffect, MAX_STINGERS_PER_POOL } from '../../../src/shared/psychological.js'
-import type { PsychologicalConfig, Stinger } from '../../../src/shared/psychological.js'
+import { defaultBoutEffect, MAX_STINGERS_PER_POOL, MAX_TRACKS_PER_BOUT } from '../../../src/shared/psychological.js'
+import type { BoutTrack, PsychologicalConfig, Stinger } from '../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 
 type Handler = (event: unknown, ...args: unknown[]) => unknown
@@ -22,7 +22,7 @@ const invoke = (name: string, ...args: unknown[]) => handlers.get(`psychological
 const getAll = () => invoke('getAll') as PsychologicalConfig
 const add = (pool: unknown, asset: unknown) => invoke('addStinger', pool, asset) as Stinger
 const newAsset = () => AssetRepo.create({ title: 'Grito', type: 'sfx', file_path: null }).id
-const DEFAULTS = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [] }
+const DEFAULTS = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [], music: [] }
 
 beforeEach(() => {
   connection.db = new Database(':memory:')
@@ -99,4 +99,47 @@ it('ignores what is stored and is no longer valid', () => {
   newAsset()
   connection.db.exec("INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('old', 1)")
   expect(getAll()).toEqual({ ...DEFAULTS, bouts: DEFAULTS.bouts.map((bout) => (bout.kind === 'phobia' ? { ...bout, min_interval_s: 60, max_interval_s: 60 } : bout)) })
+})
+
+describe('the musics of a bout', () => {
+  const addTrack = (kind: unknown, asset: unknown) => invoke('addTrack', kind, asset) as BoutTrack
+
+  it('keeps several in each bout, each one once, with a volume of its own', () => {
+    const [a, b] = [newAsset(), newAsset()]
+    const first = addTrack('amnesia', a)
+    expect(first).toEqual({ id: first.id, kind: 'amnesia', asset_id: a, enabled: true, volume: 1 })
+    expect(addTrack('amnesia', a)).toEqual(first)
+    addTrack('amnesia', b)
+    addTrack('mania', a)
+    expect(invoke('updateTrack', first.id, { volume: 0.5 })).toEqual({ ...first, volume: 0.5 })
+    expect(invoke('updateTrack', first.id, { enabled: false })).toEqual({ ...first, volume: 0.5, enabled: false })
+    expect(getAll().music.map(({ kind, asset_id }) => [kind, asset_id])).toEqual([['amnesia', a], ['amnesia', b], ['mania', a]])
+    // A file that leaves the library leaves the bouts
+    AssetRepo.remove(a)
+    expect(getAll().music.map(({ asset_id }) => asset_id)).toEqual([b])
+    invoke('removeTrack', getAll().music[0].id)
+    expect(getAll()).toEqual(DEFAULTS)
+  })
+
+  it('goes away with the reset of its bout, and the file stays', () => {
+    const asset = newAsset()
+    for (const kind of ['amnesia', 'mania']) addTrack(kind, asset)
+    expect((invoke('reset', 'amnesia') as PsychologicalConfig).music.map(({ kind }) => kind)).toEqual(['mania'])
+    expect(invoke('reset', 'all')).toEqual(DEFAULTS)
+    expect(AssetRepo.getAll()).toHaveLength(1)
+  })
+
+  it('refuses what is unknown, out of range or too much', () => {
+    const asset = newAsset()
+    for (const kind of ['loss_minor', 'x', null]) expect(() => addTrack(kind, asset)).toThrow('kind')
+    expect(() => addTrack('mania', 99)).toThrow('not found')
+    expect(() => addTrack('mania', '1')).toThrow('asset_id')
+    const { id } = addTrack('mania', asset)
+    for (const data of [{ volume: 2.1 }, { enabled: 1 }, [], null]) expect(() => invoke('updateTrack', id, data)).toThrow()
+    expect(() => invoke('updateTrack', 99, {})).toThrow('not found')
+    for (let i = 1; i < MAX_TRACKS_PER_BOUT; i++) addTrack('mania', newAsset())
+    expect(() => addTrack('mania', newAsset())).toThrow(String(MAX_TRACKS_PER_BOUT))
+    connection.db.exec(`INSERT INTO bout_music (kind, asset_id) VALUES ('of another version', ${asset})`)
+    expect(getAll().music).toHaveLength(MAX_TRACKS_PER_BOUT)
+  })
 })

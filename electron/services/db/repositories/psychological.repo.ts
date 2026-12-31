@@ -1,17 +1,20 @@
 import { getDb } from '../connection.js'
 import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, defaultBoutEffect, STING_MOMENTS, STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
 import type {
-  BoutEffect, BoutEffectUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate
+  BoutEffect, BoutEffectUpdate, BoutTrack, BoutTrackUpdate, PsychologicalConfig, Stinger, StingerPoolId, StingerUpdate
 } from '../../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../../src/shared/types/sanity.types.js'
 import type { BoutKind } from '../../../../src/shared/types/sanity.types.js'
 
+type BoutTrackRow = Omit<BoutTrack, 'enabled'> & { enabled: 0 | 1 }
 type StingerRow = Omit<Stinger, 'enabled'> & { enabled: 0 | 1 }
 
 const SELECT_STINGER = 'SELECT id, pool_id, asset_id, enabled, volume, moment FROM psychological_stingers'
 const toStinger = (row: StingerRow): Stinger => ({
   ...row, enabled: row.enabled === 1, moment: STING_MOMENTS.includes(row.moment) ? row.moment : 'any'
 })
+const SELECT_TRACK = 'SELECT id, kind, asset_id, enabled, volume FROM bout_music'
+const toTrack = (row: BoutTrackRow): BoutTrack => ({ ...row, enabled: row.enabled === 1 })
 const NUMBERS = Object.keys(BOUT_EFFECT_RANGES) as (keyof typeof BOUT_EFFECT_RANGES)[]
 
 /** A stored number that is no longer valid, as after a change of range, falls back to the default. */
@@ -31,10 +34,12 @@ function toEffect(kind: BoutKind, row: BoutEffect | undefined): BoutEffect {
 export const PsychologicalRepo = {
   getAll(): PsychologicalConfig {
     const stingers = getDb().prepare(`${SELECT_STINGER} ORDER BY id`).all() as StingerRow[]
+    const music = getDb().prepare(`${SELECT_TRACK} ORDER BY id`).all() as BoutTrackRow[]
     return {
       bouts: BOUT_KINDS.map((kind) => PsychologicalRepo.getBout(kind)),
       // A database of a newer version may have pools that this one does not know
-      stingers: stingers.filter(({ pool_id }) => STINGER_POOL_IDS.includes(pool_id)).map(toStinger)
+      stingers: stingers.filter(({ pool_id }) => STINGER_POOL_IDS.includes(pool_id)).map(toStinger),
+      music: music.filter(({ kind }) => BOUT_KINDS.includes(kind)).map(toTrack)
     }
   },
 
@@ -56,6 +61,7 @@ export const PsychologicalRepo = {
     db.transaction(() => {
       db.prepare('DELETE FROM bout_effect_configs WHERE kind = ?').run(poolId)
       db.prepare('DELETE FROM psychological_stingers WHERE pool_id = ?').run(poolId)
+      db.prepare('DELETE FROM bout_music WHERE kind = ?').run(poolId)
     })()
   },
 
@@ -94,5 +100,36 @@ export const PsychologicalRepo = {
 
   removeStinger(id: number): void {
     getDb().prepare('DELETE FROM psychological_stingers WHERE id = ?').run(id)
+  },
+
+  getTrack(id: number): BoutTrack | undefined {
+    const row = getDb().prepare(`${SELECT_TRACK} WHERE id = ?`).get(id) as BoutTrackRow | undefined
+    return row && toTrack(row)
+  },
+
+  countTracks(kind: BoutKind): number {
+    return getDb().prepare('SELECT COUNT(*) FROM bout_music WHERE kind = ?').pluck().get(kind) as number
+  },
+
+  findTrack(kind: BoutKind, assetId: number): BoutTrack | undefined {
+    const row = getDb().prepare(`${SELECT_TRACK} WHERE kind = ? AND asset_id = ?`).get(kind, assetId) as BoutTrackRow | undefined
+    return row && toTrack(row)
+  },
+
+  addTrack(kind: BoutKind, assetId: number): BoutTrack {
+    const { lastInsertRowid } = getDb().prepare('INSERT INTO bout_music (kind, asset_id) VALUES (?, ?)').run(kind, assetId)
+    return PsychologicalRepo.getTrack(lastInsertRowid as number)!
+  },
+
+  /** Omitted fields keep their value. */
+  updateTrack(id: number, { enabled, volume }: BoutTrackUpdate): BoutTrack {
+    const { changes } = getDb().prepare('UPDATE bout_music SET enabled = COALESCE(?, enabled), volume = COALESCE(?, volume) WHERE id = ?')
+      .run(enabled === undefined ? null : Number(enabled), volume ?? null, id)
+    if (changes === 0) throw new Error(`track ${id} not found`)
+    return PsychologicalRepo.getTrack(id)!
+  },
+
+  removeTrack(id: number): void {
+    getDb().prepare('DELETE FROM bout_music WHERE id = ?').run(id)
   }
 }

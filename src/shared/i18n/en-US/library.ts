@@ -147,6 +147,7 @@ export const library = {
   'row.usageScene': 'Scene “{name}”, in {investigation}',
   'row.usageSlot': 'Native effect: {name}',
   'row.usagePool': 'Stings of {name}',
+  'row.usageBoutMusic': 'Music of the bout {name}',
   'row.lossSound': 'the sound shaping',
   'row.lossCover': 'the cover you chose',
   'row.lossNotes': 'the notes',

@@ -12,6 +12,8 @@ export const live = {
   atmosphere_one: '{name}, {count} layer',
   atmosphere_other: '{name}, {count} layers',
   track: '{name}: {title}',
+  boutMusic: 'Bout: {title}',
+  stopBoutMusic: 'Stop the music of the bout and go back to the soundtrack',
   go: 'GO: carry on with the scene',
   goIdle: 'GO: carries on with the scene when it waits for a cue',
   goNext: 'GO: {next}',

@@ -54,10 +54,17 @@ afterEach(() => {
 })
 
 describe('the graph', () => {
-  it('puts each channel before its bus, and nothing else between the two', () => {
-    for (const [channel, bus] of [['music', 'ambientBus'], ['ambience', 'ambientBus'], ['sfx', 'sfxBus']] as const) {
-      expect(pathsBetween(input(channel), audio.bus[bus])).toEqual([[input(channel), audio.bus[bus]]])
-    }
+  it('puts each channel before its bus, with only the cover of the soundtrack between the two', () => {
+    expect(pathsBetween(input('sfx'), audio.bus.sfxBus)).toEqual([[input('sfx'), audio.bus.sfxBus]])
+    const covers = (['music', 'ambience'] as const).map((channel) => {
+      const ways = pathsBetween(input(channel), audio.bus.ambientBus)
+      expect(ways).toHaveLength(1)
+      expect(ways[0]).toHaveLength(3)
+      return ways[0][1]
+    })
+    expect(covers[0]).toBe(covers[1])
+    const bout = submix.boutInput as unknown as FakeNode
+    expect(pathsBetween(bout, audio.bus.ambientBus)).toEqual([[bout, audio.bus.ambientBus]])
     expect(pathsBetween(input('sfx'), audio.bus.ambientBus)).toEqual([])
   })
 
@@ -258,7 +265,7 @@ describe('the effects of the session, after the buses', () => {
     for (const channel of ['music', 'ambience'] as const) {
       const ways = pathsBetween(input(channel), audio.bus.masterOutput)
       expect(ways.length).toBeGreaterThan(0)
-      for (const way of ways) expect(way[1]).toBe(audio.bus.ambientBus)
+      for (const way of ways) expect(way[2]).toBe(audio.bus.ambientBus)
     }
     expect(audio.cutoff('ambientBus')).toBe(20_000)
     SanityDistortion.applyThreshold('abyss')

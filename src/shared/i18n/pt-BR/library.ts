@@ -144,6 +144,7 @@ export const library = {
   'row.usageScene': 'Cena “{name}”, em {investigation}',
   'row.usageSlot': 'Efeito nativo: {name}',
   'row.usagePool': 'Stings de {name}',
+  'row.usageBoutMusic': 'Música do surto {name}',
   'row.lossSound': 'o ajuste de som',
   'row.lossCover': 'a capa que você escolheu',
   'row.lossNotes': 'as notas',

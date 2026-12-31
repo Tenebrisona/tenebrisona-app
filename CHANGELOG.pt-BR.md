@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.3.0] - 2026-12-31
+
+### Música dos surtos
+- Cada um dos dez surtos pode ter as suas músicas, até 10. Em Liber Azathoth > Efeitos Psicológicos, abra o surto e use "Adicionar música", com um arquivo do computador ou um som da biblioteca. Cada música tem volume próprio e pode ser desligada sem sair da lista.
+- Quando o surto começa, a música dele entra no lugar da trilha e se repete até você encerrar o surto. A trilha continua em silêncio e volta de onde estiver. Com várias músicas ligadas, o app sorteia uma por surto, sem repetir a última.
+- No Ao Vivo, o nome da música aparece em "Em cena agora", com um botão para calar só ela e voltar à trilha.
+
 ## [1.1.0] - 2026-12-31
 
 ### Fones da Mesa
