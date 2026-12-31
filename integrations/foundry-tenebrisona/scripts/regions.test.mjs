@@ -93,4 +93,8 @@ it('shows only the fields of the action, with the names of the session', () => {
   action.fire('change')
   expect(shown()).toEqual(['whisper', 'bout'])
   expect(form.querySelectorAll('datalist').map((list) => list.options.map(({ value }) => value))).toEqual([['Porão', 'Rua'], ['Grito', 'Sino'], ['Grito', 'Sino', 'Chuva']])
+  // Drawn again after another investigation opened
+  arrangeFields(form, session({ scenes: [{ id: 9, name: 'Farol' }] }))
+  expect(form.querySelectorAll('datalist')).toHaveLength(3)
+  expect(form.querySelector('datalist').options.map(({ value }) => value)).toEqual(['Farol'])
 })

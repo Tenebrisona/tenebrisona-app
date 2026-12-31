@@ -52,7 +52,7 @@ describe('the stage', () => {
     press('Chuva')
     press('2Sino')
     expect(sent).toEqual([
-      { type: 'scene.play', nameOrId: 1 }, { type: 'scene.stop' }, { type: 'scene.sting' }, { type: 'playlist.toggle', id: 3 },
+      { type: 'scene.play', nameOrId: 1 }, { type: 'scene.stop', id: 1 }, { type: 'scene.sting' }, { type: 'playlist.toggle', id: 3 },
       { type: 'loop.toggle', id: 4 }, { type: 'effect.fire', id: 6 }
     ])
   })

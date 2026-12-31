@@ -100,7 +100,7 @@ for (const [width, height] of SIZES) {
 
 test('the name of the investigation opens it, and a title goes to its section', async () => {
   await setSize(800, 600)
-  await app.click(`Dossiê de ${TITLE}`)
+  await app.click(`${TITLE}: Dossiê`)
   await opens()
   await app.click('O final', '.notes-index')
   assert.ok(await app.evaluate(() => {
