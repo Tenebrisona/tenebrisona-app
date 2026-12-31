@@ -58,6 +58,19 @@
   min-height: 2.5rem;
 }
 
+/* A live region has to be in the page before its text. Hidden with `display`, it would not be */
+.feature-settings .message:empty {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .settings-radios {
   display: grid;
   gap: var(--space-1);

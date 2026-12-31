@@ -82,6 +82,12 @@ export const settings = {
   databaseBackup: 'Não abriu: falta a cópia de segurança',
   databaseMigration: 'Não abriu: a atualização falhou',
   technical: 'Detalhes técnicos',
+  logHint: 'As falhas ficam num arquivo neste computador, e nada é enviado. Para relatar um problema, copie o diagnóstico e cole no relato. Ele pode ter títulos de sons e endereços: leia antes de compartilhar.',
+  copyDiagnostics: 'Copiar diagnóstico',
+  diagnosticsCopied: 'Diagnóstico copiado.',
+  diagnosticsNotCopied: 'Não foi possível copiar o diagnóstico. Tente de novo.',
+  openLogFolder: 'Abrir a pasta de registros',
+  folderNotOpened: 'Não foi possível abrir a pasta. Tente de novo.',
   gpu: 'Placa de vídeo: {name}',
 
   shortcuts: 'Atalhos do teclado',

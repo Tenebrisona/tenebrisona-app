@@ -12,6 +12,10 @@ const api: TenebrisonaAPI = {
   // --- Database ---
   checkDatabase: () => ipcRenderer.invoke('database:check'),
 
+  // --- Diagnostics ---
+  copyDiagnostics: () => ipcRenderer.invoke('diagnostics:copy'),
+  openLogFolder: () => ipcRenderer.invoke('diagnostics:openFolder'),
+
   // --- Settings ---
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (data) => ipcRenderer.invoke('settings:update', data),

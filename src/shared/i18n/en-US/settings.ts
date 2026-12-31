@@ -85,6 +85,12 @@ export const settings = {
   databaseBackup: 'Did not open: the backup is missing',
   databaseMigration: 'Did not open: the update failed',
   technical: 'Technical details',
+  logHint: 'Failures are kept in a file on this computer, and nothing is sent. To report a problem, copy the diagnostics and paste them in the report. They may have titles of sounds and addresses: read them before you share.',
+  copyDiagnostics: 'Copy diagnostics',
+  diagnosticsCopied: 'Diagnostics copied.',
+  diagnosticsNotCopied: 'Could not copy the diagnostics. Try again.',
+  openLogFolder: 'Open the log folder',
+  folderNotOpened: 'Could not open the folder. Try again.',
   gpu: 'Graphics card: {name}',
 
   shortcuts: 'Keyboard shortcuts',

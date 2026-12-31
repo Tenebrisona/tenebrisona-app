@@ -7,6 +7,7 @@ const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
+import { keepFailures, keepPageFailures } from './failure-log.js';
 import { lookForUpdate } from './ipc/app.ipc.js';
 import { registerIpcHandlers } from './ipc/register.js';
 import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
@@ -70,6 +71,9 @@ function bringLegacyData(): boolean {
 // After the lock, so that two copies never migrate together, and before Chromium and SQLite open the folder
 const canStart = isFirstInstance && (!usesOwnFolder || bringLegacyData());
 
+// After the folder of the data is chosen, and the old data arrived in it
+if (canStart) keepFailures();
+
 // The Keeper reads a PDF over the app, or minimizes it. After about a minute hidden and
 // silent, Chromium fires timers once a minute, at the lowest priority: the next step of a scene would come late.
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -119,6 +123,7 @@ function createWindow(): void {
 
   guardWindowClose(window);
   guardPageCrash(window);
+  keepPageFailures(window.webContents);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });

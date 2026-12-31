@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatNumber, t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { DatabaseFailure } from '../../shared/types/ipc'
@@ -18,6 +19,18 @@ export default function Diagnostics({ databaseFailure }: { databaseFailure: Data
   const fps = useMotionStore((s) => s.fps)
   const isReduced = useMotionStore(selectIsReduced)
   const isReducedBySystem = useMotionStore((s) => s.preference === 'auto' && s.systemReduced)
+  const [notice, setNotice] = useState<'copied' | 'copyFailed' | 'folderFailed' | null>(null)
+  const run = async (action: () => Promise<void>, done: 'copied' | null, failed: 'copyFailed' | 'folderFailed') => {
+    // A second copy must be announced too
+    setNotice(null)
+    try {
+      await action()
+      setNotice(done)
+    } catch (cause) {
+      console.error('[Settings]', cause)
+      setNotice(failed)
+    }
+  }
   const isWebgl = engine === 'webgl'
   const paused = [t('settings.backgroundPaused'), fps !== null && t('settings.backgroundFps', { fps: formatNumber(fps) })]
 
@@ -47,6 +60,15 @@ export default function Diagnostics({ databaseFailure }: { databaseFailure: Data
           <dd>{databaseFailure ? t(DATABASE_LABELS[databaseFailure.reason]) : t('settings.databaseOpen')}</dd>
         </div>
       </dl>
+      <p className="hint">{t('settings.logHint')}</p>
+      <div className="settings-actions">
+        <button type="button" onClick={() => void run(window.api.copyDiagnostics, 'copied', 'copyFailed')}>{t('settings.copyDiagnostics')}</button>
+        <button type="button" onClick={() => void run(window.api.openLogFolder, null, 'folderFailed')}>{t('settings.openLogFolder')}</button>
+      </div>
+      <p className="message" role="status">{notice === 'copied' && t('settings.diagnosticsCopied')}</p>
+      {(notice === 'copyFailed' || notice === 'folderFailed') && (
+        <p className="message is-error" role="alert">{t(notice === 'copyFailed' ? 'settings.diagnosticsNotCopied' : 'settings.folderNotOpened')}</p>
+      )}
       {isWebgl && (
         <details>
           <summary>{t('settings.technical')}</summary>

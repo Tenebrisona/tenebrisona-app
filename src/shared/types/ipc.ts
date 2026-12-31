@@ -221,6 +221,12 @@ export interface TenebrisonaAPI {
   /** Null when it is ready. After a failure, checking again tries to open it again. */
   checkDatabase: () => Promise<DatabaseFailure | null>
 
+  // Diagnostics
+  /** Puts in the clipboard the versions and the last failures, without the name of the user. Nothing goes to the internet. */
+  copyDiagnostics: () => Promise<void>
+  /** Shows the folder of the log in the file manager. */
+  openLogFolder: () => Promise<void>
+
   // Settings
   getSettings: () => Promise<AppSettings>
   updateSettings: (data: Partial<AppSettings>) => Promise<void>
