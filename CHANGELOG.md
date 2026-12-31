@@ -4,6 +4,15 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.5.0] - 2026-12-31
+
+### Table headphones
+- In Whisper, "Choose another sound" searches all the effects and voices of the Liber, with no need to make them favorites first. The window has no preview, because the table would hear it.
+
+### Epilogue
+- Beside each name, a sign shows who has an indefinite insanity and who already did something in this epilogue.
+- When nobody survives, the Epilogue says so and invites to end the chapter, instead of opening empty.
+
 ## [1.4.3] - 2026-12-31
 
 ### Fixed

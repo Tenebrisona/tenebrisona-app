@@ -1,4 +1,5 @@
 export const picker = {
+  secretHint: 'Sem prévia aqui: ela tocaria para a mesa inteira.',
   search: 'Buscar por nome, tag, anotação, BPM…',
   favorites: 'Só favoritos',
   isFavorite: 'favorito',

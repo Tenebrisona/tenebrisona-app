@@ -2,6 +2,8 @@ export const epilogue = {
   title: 'Epilogue',
   readFailed: 'Could not read what happened in this chapter. The epilogue works anyway.',
   people: 'Investigators',
+  noSurvivors: 'Nobody survived this chapter.',
+  noSurvivorsHint: 'End it to leave the mark in the Timeline, with the name that it deserves.',
   chapterSoFar: 'In this chapter: {facts}.',
   quiet: 'In this chapter, nothing shook {name}.',
   lost_one: 'lost {count} point',

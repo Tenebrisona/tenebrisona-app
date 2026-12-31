@@ -25,6 +25,11 @@
   white-space: nowrap;
 }
 
+.epilogue-mark {
+  display: inline-flex;
+  flex: none;
+}
+
 .epilogue-life {
   display: grid;
   grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.2fr);
@@ -205,7 +210,7 @@
   margin: 0;
 }
 
-@media (width < 44rem) {
+@media (max-width: 44rem) {
   .epilogue-life {
     grid-template-columns: minmax(0, 1fr);
   }

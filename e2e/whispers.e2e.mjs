@@ -61,6 +61,7 @@ before(async () => {
   vite = await startVite()
   const file = join(dir, 'Grito do porão.wav')
   writeTone(file, { seconds: 3, frequency: 500 })
+  writeTone(join(dir, 'Choro na parede.wav'), { seconds: 3, frequency: 600 })
   const native = join(dir, 'native')
   mkdirSync(join(native, 'stingers'), { recursive: true })
   writeTone(join(native, 'stingers', 'mania_01.ogg'), { seconds: 2, frequency: 700 })
@@ -70,6 +71,7 @@ before(async () => {
   await app.evaluate(async (file) => {
     const { asset } = await window.api.importAsset({ file_path: file, title: 'Grito do porão', type: 'sfx' })
     await window.api.updateAsset(asset.id, { favorite: 1 })
+    await window.api.importAsset({ file_path: file.replace('Grito do porão', 'Choro na parede'), title: 'Choro na parede', type: 'sfx' })
     const { id: investigation_id } = await window.api.createInvestigation({ title: 'A Casa Corbitt', type: 'oneshot', notes: 'O morto no porão. Carta do Guardião.' })
     const mind = { sanity: 60, mythos: 0, dayStart: 60, dayLoss: 0, phase: { name: 'sane' } }
     for (const character_name of ['Harvey Walters', 'Irene Castro']) {
@@ -296,6 +298,19 @@ test('a file of the Liber goes by a ticket that works once', async () => {
   for (const secret of ['Grito', '.wav', dir]) assert.ok(!decodeURIComponent(media[0]).includes(secret))
   const token = new URL(link).pathname.split('/')[2]
   assert.equal((await fetch(media[0], { headers: { Authorization: `Bearer ${token}` } })).status, 404)
+
+  // Any other sound of the Liber, without a preview that the table would hear
+  await app.click('Parar o sussurro')
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to stop')
+  await app.click('Escolher outro som')
+  await app.waitForText('Sem prévia aqui')
+  await shot('other-sound')
+  assert.equal(await app.evaluate(() => document.querySelector('.sound-row .is-icon')), null)
+  assert.ok(await app.evaluate(() => document.querySelector('.sound-row-pick').offsetWidth > 300), 'the name of the sound has no room')
+  await app.pickSound('Choro na parede')
+  await app.waitForText('Tocando em particular: Choro na parede')
+  await phoneIsHeard()
+  assert.equal(await listenAtTable(), 0)
   await app.press('Escape', 'Escape', 27)
   await waitFor(() => app.evaluate(() => document.querySelector('dialog[open]') === null), 'the menu to close')
   await waitFor(async () => !(await app.evaluate(() => document.body.innerText.includes('Parar tudo'))), 'the button to leave with the sound', 8000)

@@ -46,6 +46,11 @@
   gap: var(--space-1);
 }
 
+/* Sem o botão de ouvir, o som ocupa a linha inteira */
+.sound-row-pick:only-child {
+  grid-column: 1 / -1;
+}
+
 /* Fora do painel do módulo, um modal ainda usa os mesmos botões */
 .sound-row-pick {
   display: grid;

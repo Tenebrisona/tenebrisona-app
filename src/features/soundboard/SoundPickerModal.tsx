@@ -30,12 +30,14 @@ export type SoundPickerModalProps = {
   isMany?: boolean
   /** How many fit; the others can only be taken out. */
   limit?: number
+  /** For a sound that is a secret: a preview is heard by the whole table. */
+  isSecret?: boolean
   onPick: (asset: Asset) => void
   onClose: () => void
 }
 
 /** SoundPickerModal — finds a sound of the Liber by everything written about it, and lets it be heard before it is chosen. */
-export default function SoundPickerModal({ title, sounds, chosen, isMany = false, limit = Infinity, onPick, onClose }: SoundPickerModalProps) {
+export default function SoundPickerModal({ title, sounds, chosen, isMany = false, limit = Infinity, isSecret = false, onPick, onClose }: SoundPickerModalProps) {
   useLocale()
   const collections = useCollectionsStore((s) => s.collections)
   const loadCollections = useCollectionsStore((s) => s.load)
@@ -129,13 +131,14 @@ export default function SoundPickerModal({ title, sounds, chosen, isMany = false
             {sounds.find(({ id }) => id === failed.id)?.missing_flag === 1 ? missingFileMessage(failed.title) : t('sounds.playFailed', { title: failed.title })}
           </p>
         )}
+        {isSecret && <p className="hint">{t('picker.secretHint')}</p>}
         <p className="hint" role="status">
           {found.length > SHOWN ? t('picker.shown', { shown: SHOWN, count: found.length }) : countSounds(found.length)}
         </p>
         <ul ref={list} className="sound-rows">
           {found.slice(0, SHOWN).map((asset) => (
             <li key={asset.id} className="sound-row">
-              <button
+              {!isSecret && <button
                 type="button"
                 className="is-icon"
                 aria-label={t(playingId === asset.id ? 'picker.stop' : 'picker.listen', { title: asset.title })}
@@ -146,7 +149,7 @@ export default function SoundPickerModal({ title, sounds, chosen, isMany = false
                 }}
               >
                 {playingId === asset.id ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
-              </button>
+              </button>}
               <button type="button" className="sound-row-pick" aria-pressed={chosen.has(asset.id)} disabled={chosen.size >= limit && !chosen.has(asset.id)} onClick={() => pick(asset)}>
                 <SoundIcon type={asset.type} />
                 <SoundFacts asset={asset} />

@@ -2,6 +2,8 @@ export const epilogue = {
   title: 'Epílogo',
   readFailed: 'Não foi possível ler o que houve neste capítulo. O epílogo funciona assim mesmo.',
   people: 'Investigadores',
+  noSurvivors: 'Ninguém sobreviveu a este capítulo.',
+  noSurvivorsHint: 'Encerre-o para deixar o fim marcado na Linha do tempo, com o nome que ele merece.',
   chapterSoFar: 'Neste capítulo: {facts}.',
   quiet: 'Neste capítulo, nada abalou {name}.',
   lost_one: 'perdeu {count} ponto',
