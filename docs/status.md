@@ -17,6 +17,7 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
 | Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
 | At death's door | Done, in the app and on the phone; the heart was only measured, it still has to be heard in a session |
+| Epilogue (development phase) | Done, checked against the Keeper Rulebook; it still has to be used at the end of a real chapter |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
 | Chase | Done; each terrain has its own recordings |

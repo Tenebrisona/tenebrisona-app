@@ -80,6 +80,15 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - There is only one heart for the table: the one of who has held the longest. If someone dies while another is still dying, the silence comes before the next heart.
 - The heart is synthesized and has no slot in the sounds of the app: its rhythm is the rule. "Stop everything" silences it until another falls, and the Vacuum suspends it.
 
+## Epilogue
+
+- The rules are in `src/state/epilogue-rules.ts`. The app shows only what is of use to the chosen investigator, rolls the dice that are missing or takes the ones of the table, and nothing counts before **Apply**.
+- A loss in the epilogue never brings a bout: it goes in as a correction by the Keeper. If Sanity reaches 0, the insanity is permanent.
+- The app does not count the months, and does not stop a treatment from being repeated. The line "No progress in the next month either" is a reminder.
+- When the indefinite insanity ends, the Sonic Scar is gone.
+- Ending the chapter counts for everyone alive, also who is away: it closes the day, ends the temporary insanity and the pending bout, and takes them away from death's door. The indefinite insanity goes on.
+- The chapter goes from one `chapter_closed` of the Timeline to the next. The summary and the "done" marks come from there. An epilogue cannot be undone; the sheet still corrects the Sanity.
+
 ## Headphones, VTT and Discord
 
 - Details of the bridge and of the room: [ADR 0005](../adr/0005-local-network-services.md). Of the two outputs: [ADR 0001](../adr/0001-audio-engine-singleton.md).

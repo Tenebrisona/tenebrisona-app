@@ -20,14 +20,14 @@ const [locale, texts = ''] = process.argv.slice(2)
 const LABELS = {
   'pt-BR': {
     investigations: 'Investigações', open: 'Abrir', edit: 'Editar', whole: 'Usar o áudio inteiro', importAs: 'Importar como',
-    prep: 'Preparo', live: 'Ao Vivo', vacuum: 'Vácuo', loading: 'Lendo', phone: 'Tomo de', loops: 'Loops',
+    prep: 'Preparo', live: 'Ao Vivo', vacuum: 'Vácuo', loading: 'Lendo', phone: 'Tomo de', epilogue: 'Epílogo', care: 'Cuidado particular', loops: 'Loops',
     investigators: 'Investigadores', sounds: 'Sons', playlists: 'Playlists', scenes: 'Cenas', tension: 'Tensão', voice: 'Voz', timeline: 'Linha do tempo',
     chaseOn: 'Perseguição ativa', settings: 'Configurações', devices: 'Dispositivos de áudio', exportAll: 'Exportar tudo',
     speakers: 'Alto-falantes', headset: 'Fone de ouvido USB', mic: 'Microfone USB'
   },
   'en-US': {
     investigations: 'Investigations', open: 'Open', edit: 'Edit', whole: null, importAs: 'Import as',
-    prep: 'Prep', live: 'Live', vacuum: 'Vacuum', loading: 'Reading', phone: 'Tome of', loops: 'Loops',
+    prep: 'Prep', live: 'Live', vacuum: 'Vacuum', loading: 'Reading', phone: 'Tome of', epilogue: 'Epilogue', care: 'Private care', loops: 'Loops',
     investigators: 'Investigators', sounds: 'Sounds', playlists: 'Playlists', scenes: 'Scenes', tension: 'Tension', voice: 'Voice', timeline: 'Timeline',
     chaseOn: 'Chase under way', settings: 'Settings', devices: 'Audio devices', exportAll: 'Export all',
     speakers: 'Speakers', headset: 'USB headphones', mic: 'USB microphone'
@@ -308,6 +308,34 @@ try {
     await openLive(HARBOR)
     await app.click('Joana Prado')
     await key('w')
+  })
+  await shot('live-dying', async () => {
+    await openLive(HOUSE)
+    await app.evaluate(async () => {
+      const { useInvestigatorsStore, chosenInvestigator } = await import('/src/state/investigators.store.ts')
+      const { id } = chosenInvestigator(useInvestigatorsStore.getState())
+      for (const type of ['fell', 'con_passed', 'con_passed']) useInvestigatorsStore.getState().dispatchVital(id, { type })
+    })
+    await sleep(1000)
+  })
+  await shot('epilogue', async () => {
+    await openSession(HARBOR, L.investigators)
+    await app.evaluate(async () => {
+      const { useInvestigatorsStore } = await import('/src/state/investigators.store.ts')
+      const { investigators, dispatchSanity } = useInvestigatorsStore.getState()
+      dispatchSanity(investigators[0].id, [{ type: 'indefinite_insanity_set' }])
+    })
+    await app.click(L.epilogue)
+    await app.click(L.care)
+    await app.evaluate(async () => {
+      for (const [index, value] of [[0, 40], [1, 3], [2, 12]]) {
+        const input = document.querySelectorAll('.epilogue-die input')[index]
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, String(value))
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        await new Promise((resolve) => setTimeout(resolve, 100))
+      }
+    })
+    await sleep(500)
   })
   await shot('live-vacuum', async () => {
     await openLive(HOUSE)

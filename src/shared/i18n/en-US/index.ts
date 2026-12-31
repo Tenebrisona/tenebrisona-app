@@ -32,6 +32,7 @@ import { whispers } from './whispers.js'
 import { seat } from './seat.js'
 import { tome } from './tome.js'
 import { vital } from './vital.js'
+import { epilogue } from './epilogue.js'
 import { submix } from './submix.js'
 import { discord } from './discord.js'
 import { backup } from './backup.js'
@@ -40,5 +41,5 @@ import type { Messages } from '../types.js'
 export const enUS: Messages = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
   sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire,
-  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, tome, vital, chase, submix, discord, backup
+  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, tome, vital, epilogue, chase, submix, discord, backup
 }

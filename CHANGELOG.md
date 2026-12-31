@@ -4,6 +4,14 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.10.0] - 2026-12-31
+
+### Epilogue: the development phase
+- In Prep, the Epilogue shows what each investigator lost in the chapter and what they can do until the next: reward, skill at 90%, private care, institution, psychotherapy and self-help.
+- The app rolls the dice or takes the ones of the table, and shows the new Sanity before it counts.
+- When the indefinite insanity ends, the whisper of the Sonic Scar is gone.
+- Ending the chapter closes the game day, ends the temporary insanities and leaves a mark in the Timeline, with the name of the chapter.
+
 ## [0.9.0] - 2026-12-31
 
 ### At death's door

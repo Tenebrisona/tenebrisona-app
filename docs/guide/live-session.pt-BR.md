@@ -54,6 +54,8 @@ O app também conta as perdas do dia. Um quinto da Sanidade atual em um dia traz
 
 Zero pontos de vida e um ferimento grave? Escolha a pessoa e aperte o **coração**, embaixo do teclado de perdas. A música recua, e a mesa passa a ouvir um coração.
 
+![Ao Vivo, com os testes de quem está morrendo no lugar dos números da perda](../assets/screens/pt-BR/live-dying.webp)
+
 1. Ao fim de cada rodada, role CON. **CON passou** dá uma batida forte, e depois o coração fica mais lento e mais fraco. Todo mundo entende sem você explicar.
 2. **Primeiros Socorros deu certo** estabiliza, e a música volta. Daí em diante, **Medicina deu certo** tira a pessoa de perigo.
 3. **CON falhou** pede uma confirmação. Depois dela, o coração para no meio da batida, e a sala fica muda por três segundos e meio. Não fale nesse tempo.

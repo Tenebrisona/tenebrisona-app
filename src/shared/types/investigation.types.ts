@@ -299,7 +299,9 @@ export const SESSION_EVENT_TYPES = [
   'note_jotted',
   'letter_sent',
   'letter_received',
-  'vital_change'
+  'vital_change',
+  'epilogue_step',
+  'chapter_closed'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]

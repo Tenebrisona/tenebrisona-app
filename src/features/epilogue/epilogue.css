@@ -1,0 +1,212 @@
+/* A página que se vira entre um capítulo e outro: quem, o que faz, os dados, e só então o que muda */
+.epilogue {
+  width: min(56rem, calc(100vw - 2rem));
+}
+
+.epilogue-people {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.epilogue-people button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: 16rem;
+}
+
+.epilogue-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.epilogue-life {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 2.2fr);
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-3);
+}
+
+.epilogue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  grid-column: 1 / -1;
+}
+
+.epilogue-heading h4 {
+  margin: 0;
+  color: var(--color-bone-bright);
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: normal;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.epilogue-heading h4:focus {
+  outline: none;
+}
+
+.epilogue-heading p,
+.epilogue-form p {
+  margin: 0;
+}
+
+.epilogue-none {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.epilogue-practices {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.epilogue-practices button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+}
+
+.epilogue-done {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--color-bone-dim);
+  font-size: var(--text-s);
+}
+
+.epilogue-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  /* A mais longa cabe aqui: escolher outra não faz a janela pular */
+  min-height: 21.5rem;
+}
+
+.epilogue-choices,
+.epilogue-dice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.epilogue-choices input {
+  width: 6rem;
+}
+
+.epilogue-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+}
+
+.epilogue-dice {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line-soft);
+}
+
+.epilogue-dice-heading {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.epilogue-die {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.epilogue-die input {
+  width: 5rem;
+}
+
+.epilogue-wrong {
+  color: var(--danger-text);
+  font-size: var(--text-s);
+}
+
+.epilogue-outcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
+}
+
+.epilogue-numbers {
+  min-width: 5.5rem;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-3);
+  color: var(--color-bone-dim);
+  font-size: var(--text-xl);
+  line-height: 1;
+}
+
+/* O número de antes fica riscado, como numa ficha de papel */
+.epilogue-numbers > :first-child:not(:last-child) {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+
+.epilogue-numbers > :last-child {
+  min-width: 2ch;
+  color: var(--color-bone-bright);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+}
+
+.epilogue-numbers > .is-unknown {
+  color: var(--color-bone-dim);
+}
+
+.epilogue-numbers > .is-loss {
+  color: var(--danger-text);
+}
+
+.epilogue-applied {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1lh;
+  margin: var(--space-2) 0;
+  color: var(--success);
+}
+
+.epilogue-closing {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.epilogue-closing p {
+  margin: 0;
+}
+
+@media (width < 44rem) {
+  .epilogue-life {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

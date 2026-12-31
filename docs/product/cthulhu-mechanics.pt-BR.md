@@ -98,6 +98,17 @@ Resumo conferido no Livro do Guardião, p. 155 a 157. Vale mais que o texto acim
 - **Insanidade permanente:** Sanidade 0. O investigador deixa de ser personagem jogador.
 - **Insanidade latente:** depois do acesso e até a recuperação, qualquer nova perda traz outro acesso, sem teste de INT.
 - **Acesso de loucura:** é a primeira fase dos dois casos e dura 1D10 rodadas em tempo real. Durante o acesso, o investigador não perde mais Sanidade.
+- **À beira da morte** (p. 120 a 122): com 0 pontos de vida e um ferimento grave, teste de CON ao fim de cada rodada, e uma falha mata. Só Primeiros Socorros estabiliza. Estabilizado, o teste é a cada hora, uma falha traz a morte de volta para perto, e a Medicina encerra o risco.
+- **Fase de desenvolvimento** (p. 94, 95 e 164 a 169), por mês de jogo:
+
+| O que se faz | Rolagem | Resultado |
+|---|---|---|
+| Recompensa | Dados do Guardião | Soma na Sanidade |
+| Perícia em 90% | 2D6 | Soma na Sanidade |
+| Cuidado particular | 1D100: até 95, progresso | +1D3 e teste de Sanidade, que encerra a insanidade indefinida. De 96 a 100, −1D6 |
+| Internação | 1D100: até 50, ou de 5 a 95 como o Guardião decidir | Igual ao cuidado particular. Acima do progresso e até 95, nada |
+| Psicoterapia | Psicanálise de quem trata | +1D3. Num desastre, −1D6 |
+| Autoajuda | Sanidade, com dado de bônus na conexão-chave | +1D6, ou −1. Com a conexão-chave, passar encerra a insanidade indefinida, e falhar perde a conexão |
 
 Decisões do app, onde o livro não define:
 

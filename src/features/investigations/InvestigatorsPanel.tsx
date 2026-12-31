@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PiHeartbeatFill, PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
+import { PiBookOpenTextFill, PiHeartbeatFill, PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
 import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
 import { useVttStore } from '../../state/vtt.store'
 import { strangersOf } from '../../state/vtt-rules'
@@ -16,6 +16,7 @@ import UndoLoss from '../sanity/UndoLoss'
 import SeatRow from '../whispers/SeatRow'
 import { VitalRolls, VitalToggle } from '../vital'
 import WhisperRoom from '../whispers/WhisperRoom'
+import EpilogueModal from '../epilogue'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import ImportPartyModal from './ImportPartyModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
@@ -23,7 +24,7 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './investigators.css'
 
-type OpenModal = { kind: 'create' | 'end-day' | 'import' } | { kind: 'edit' | 'delete'; investigator: Investigator }
+type OpenModal = { kind: 'create' | 'end-day' | 'import' | 'epilogue' } | { kind: 'edit' | 'delete'; investigator: Investigator }
 
 /** InvestigatorsPanel — as fichas do grupo, no modo Preparo. */
 export default function InvestigatorsPanel({ investigationId }: { investigationId: number }) {
@@ -81,6 +82,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           </label>
           <UndoLoss mode="prep" />
           <button type="button" className="end-day" onClick={() => setModal({ kind: 'end-day' })}>{t('investigations.endDay')}</button>
+          <button type="button" data-ui-sound="small" onClick={() => setModal({ kind: 'epilogue' })}><PiBookOpenTextFill aria-hidden="true" />{t('epilogue.title')}</button>
           <WhisperRoom investigationId={investigationId} />
         </div>
       )}
@@ -110,6 +112,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
 
       {modal?.kind === 'create' && <InvestigatorFormModal onCreate={create} onClose={close} />}
       {modal?.kind === 'import' && <ImportPartyModal strangers={strangers} onCreate={create} onClose={close} />}
+      {modal?.kind === 'epilogue' && <EpilogueModal investigationId={investigationId} onClose={close} />}
       {modal?.kind === 'end-day' && (
         <Modal title={t('investigations.endDayTitle')} onClose={close}>
           <p>{t('investigations.endDayText')}</p>

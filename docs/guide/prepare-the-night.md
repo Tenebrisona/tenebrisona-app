@@ -73,6 +73,19 @@ If you have the separate layers of a piece (stems), choose **Music layers** and 
 
 ![Timeline with the events of a session](../assets/screens/en-US/timeline.webp)
 
+## When the chapter ends
+
+The case is closed, and whoever is left has to live with what they saw. In the **Investigators** tab, open the **Epilogue**.
+
+![Epilogue, with the investigators, what each one can do and the result before it counts](../assets/screens/en-US/epilogue.webp)
+
+1. Choose the person and what they do. The **Reward of the Keeper** uses the same dice for the whole table. Private care and the institution only show for who has an indefinite insanity.
+2. Type the dice that the player rolled, or press **Roll**. You see the new Sanity before it counts.
+3. **Apply**. If the indefinite insanity ends, the whisper of the Sonic Scar goes with it. It is beautiful, as far as these things go.
+4. **End the chapter** closes the game day, ends the temporary insanities and leaves a mark in the Timeline.
+
+You can close it halfway and come back later: what was applied stays marked as **done** until the chapter ends.
+
 ## Before the players arrive
 
 - [ ] The right people are marked **In the session**.

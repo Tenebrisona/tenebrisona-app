@@ -80,6 +80,15 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Há um coração só para a mesa: o de quem resistiu mais. Se alguém morre com outro ainda morrendo, o silêncio vem antes do coração seguinte.
 - O coração é sintetizado e não tem slot nos sons do app: o ritmo dele é a regra. "Parar tudo" o cala até outro cair, e o Vácuo o suspende.
 
+## Epílogo
+
+- As regras ficam em `src/state/epilogue-rules.ts`. O app mostra só o que serve ao investigador escolhido, rola os dados que faltam ou aceita os da mesa, e nada vale antes de **Aplicar**.
+- Uma perda no epílogo nunca traz surto: ela entra como correção do Guardião. Se a Sanidade chegar a 0, a insanidade é permanente.
+- O app não conta os meses nem impede repetir um tratamento. A linha "Sem progresso também no mês seguinte" é um lembrete.
+- Quando a insanidade indefinida termina, a Cicatriz Sonora some.
+- Encerrar o capítulo vale para todos os vivos, também os ausentes: fecha o dia, termina a insanidade temporária e o surto pendente, e tira da beira da morte. A insanidade indefinida continua.
+- O capítulo vai de um `chapter_closed` da Linha do tempo ao seguinte. É dali que saem o resumo e as marcas de "feito". Não dá para desfazer um epílogo; a ficha ainda corrige a Sanidade.
+
 ## Fones, VTT e Discord
 
 - Detalhes da ponte e da sala: [ADR 0005](../adr/0005-local-network-services.pt-BR.md). Das duas saídas: [ADR 0001](../adr/0001-audio-engine-singleton.pt-BR.md).

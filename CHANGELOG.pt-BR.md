@@ -4,6 +4,14 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.10.0] - 2026-12-31
+
+### Epílogo: a fase de desenvolvimento
+- No Preparo, o Epílogo mostra o que cada investigador perdeu no capítulo e o que pode fazer até o próximo: recompensa, perícia em 90%, cuidado particular, internação, psicoterapia e autoajuda.
+- O app rola os dados ou aceita os da mesa, e mostra a Sanidade nova antes de ela valer.
+- Quando a insanidade indefinida termina, o sussurro da Cicatriz Sonora some.
+- Encerrar o capítulo fecha o dia de jogo, termina as insanidades temporárias e deixa um marco na Linha do tempo, com o nome do capítulo.
+
 ## [0.9.0] - 2026-12-31
 
 ### À beira da morte

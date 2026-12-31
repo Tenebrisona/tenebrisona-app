@@ -54,6 +54,8 @@ The app also counts the losses of the day. A fifth of the current Sanity in one 
 
 Zero hit points and a major wound? Choose the person and press the **heart**, under the keypad of losses. The music steps back, and the table starts to hear a heart.
 
+![Live, with the rolls of who is dying in the place of the numbers of the loss](../assets/screens/en-US/live-dying.webp)
+
 1. At the end of each round, roll CON. **CON passed** gives one strong beat, and then the heart is slower and weaker. Everyone understands without you explaining.
 2. **First Aid worked** stabilizes, and the music returns. From then on, **Medicine worked** takes the person out of danger.
 3. **CON failed** asks for a confirmation. After it, the heart stops in the middle of a beat, and the room is mute for three and a half seconds. Do not speak during them.

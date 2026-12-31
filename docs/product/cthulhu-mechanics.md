@@ -98,6 +98,17 @@ A summary checked against the Keeper Rulebook, p. 155 to 157 of the Portuguese e
 - **Permanent insanity:** Sanity 0. The investigator stops being a player character.
 - **Underlying insanity:** after the bout and until recovery, any new loss brings another bout, with no INT roll.
 - **Bout of madness:** it is the first phase of both cases and lasts 1D10 rounds in real time. During the bout, the investigator loses no more Sanity.
+- **At death's door** (p. 120 to 122): with 0 hit points and a major wound, a CON roll at the end of each round, and a failure kills. Only First Aid stabilizes. Once stabilized, the roll is every hour, a failure brings death close again, and Medicine ends the risk.
+- **Development phase** (p. 94, 95 and 164 to 169), for each month of the game:
+
+| What is done | Roll | Result |
+|---|---|---|
+| Reward | Dice of the Keeper | Added to Sanity |
+| Skill at 90% | 2D6 | Added to Sanity |
+| Private care | 1D100: up to 95, progress | +1D3 and a Sanity roll, which ends the indefinite insanity. From 96 to 100, −1D6 |
+| Institution | 1D100: up to 50, or from 5 to 95 as the Keeper decides | The same as private care. Above the progress and up to 95, nothing |
+| Psychotherapy | Psychoanalysis of who treats | +1D3. On a fumble, −1D6 |
+| Self-help | Sanity, with a bonus die on the key connection | +1D6, or −1. With the key connection, a success ends the indefinite insanity, and a failure loses the connection |
 
 Decisions of the app, where the book does not say:
 

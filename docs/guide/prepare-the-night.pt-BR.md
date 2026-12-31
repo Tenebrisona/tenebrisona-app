@@ -73,6 +73,19 @@ Se você tem as camadas separadas de uma música (stems), escolha **Camadas musi
 
 ![Linha do tempo com os eventos de uma sessão](../assets/screens/pt-BR/timeline.webp)
 
+## Quando o capítulo termina
+
+O caso acabou, e quem sobrou precisa viver com o que viu. Na aba **Investigadores**, abra o **Epílogo**.
+
+![Epílogo, com os investigadores, o que cada um pode fazer e o resultado antes de valer](../assets/screens/pt-BR/epilogue.webp)
+
+1. Escolha a pessoa e o que ela faz. A **Recompensa do Guardião** usa os mesmos dados para a mesa inteira. Cuidado particular e internação só aparecem para quem tem insanidade indefinida.
+2. Digite os dados que o jogador rolou, ou aperte **Rolar**. Você vê a Sanidade nova antes de ela valer.
+3. **Aplicar**. Se a insanidade indefinida terminar, o sussurro da Cicatriz Sonora some junto. É bonito, na medida do possível.
+4. **Encerrar o capítulo** fecha o dia de jogo, termina as insanidades temporárias e deixa um marco na Linha do tempo.
+
+Pode fechar no meio e voltar depois: o que foi aplicado fica marcado como **feito** até o capítulo se encerrar.
+
 ## Antes de os jogadores chegarem
 
 - [ ] As pessoas certas estão marcadas como **Presente na sessão**.
