@@ -93,6 +93,18 @@
   line-height: 1;
 }
 
+/* Devolve a trilha durante o surto. Com 24 px, cabe em uma das duas linhas */
+.now-end {
+  display: grid;
+  flex: none;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-block: -0.125rem;
+  padding: 0;
+  place-content: center;
+  color: inherit;
+}
+
 /* Estreito: até duas linhas de uma coisa, ou duas de duas */
 @media (max-width: 100rem) {
   .now-items {

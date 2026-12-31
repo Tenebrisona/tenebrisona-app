@@ -118,6 +118,7 @@ Decisions of the app, where the book does not say:
 - The dead and the permanently insane do not count in the value of the group.
 - A correction of the value by the Keeper causes no bout and restarts the count of the day.
 - The sound of a bout lasts until the Keeper ends it, and not for 1D10 rounds: it opens with a strike, deforms the music and goes on with other short sounds, with a wait drawn between the two limits of the bout. What opens a bout, such as the fall of a faint, does not repeat in it. With several bouts, the newest one decides the music, and the table never hears more than two strikes at the same time.
+- Each bout can have musics of the Keeper, which take the place of the soundtrack and repeat until it ends. Without one, the bout deforms the soundtrack that is playing.
 - Entering the session in the middle of a bout, or clearing "Dead", brings back the deformation and the following strikes, without the opening one.
 - "Stop everything" silences the bouts and the tension of that moment until there is a new one, also when it is a step of a scene. Leaving the session and coming back restores them.
 - The Vacuum holds the strikes; pausing the session does not change the sound.

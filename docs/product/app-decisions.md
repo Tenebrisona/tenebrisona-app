@@ -140,6 +140,9 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
 - Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.
 - On a player's phone and in Foundry, the bout plays a sting of the app or the recording of the slot, cut and with a soft end. The five sounds sent by hand are recordings too (`native/phone/`). The synthesized sound only plays without the files.
+- The music of a bout (`src/audio/BoutMusic.ts`) plays in the place of the soundtrack, without what the bout does to it; the sound effects are still deformed. The musics and the ambiences of the table go on in silence, also the ones that the Keeper starts during the bout, and come back wherever they are. The volume and the mute of the Music channel, the Dialogue Mode, the Sanity of the group and the Vacuum apply to it.
+- With several bouts, the music of the newest one that has one plays; when it ends, the one of the other goes on from where it was. A file that does not open gives its place to another of the same bout or, without another, to the soundtrack. "Stop the music of the bout" is only for the bouts of that moment.
+- The music of a bout always plays at the table, never on a phone. It does not go into the exported pack of effects: it is usually a commercial music, and a pack is made to be handed to other people.
 
 ## Backups and the log of failures
 

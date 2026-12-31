@@ -48,6 +48,8 @@ Apertou 6 em vez de 1? `Ctrl+Z` desfaz a última perda, e os investigadores não
 3. Aperte **Iniciar surto**. A música se deforma, e golpes vêm e vão.
 4. Quando o surto acabar na história, aperte **Encerrar o surto**. O app não adivinha quando é isso.
 
+Quer uma música para cada surto? Antes da sessão, abra **Liber Azathoth > Efeitos Psicológicos**, abra o surto e aperte **Adicionar música**. Ela entra no lugar da trilha quando o surto começa e se repete até ele acabar. Com várias, o app sorteia uma por surto. Para calar só a música, aperte o **X** ao lado do nome dela, em cena.
+
 O app também conta as perdas do dia. Um quinto da Sanidade atual em um dia traz a insanidade indefinida, sem rolar INT, e deixa uma **Cicatriz Sonora**: um sussurro quase inaudível por baixo de tudo. Os jogadores raramente o identificam. Mas ficam inquietos.
 
 ## À beira da morte

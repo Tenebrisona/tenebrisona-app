@@ -46,13 +46,14 @@ function useMissingInEffects(): Asset[] {
   const assets = useAudioStore((s) => s.assets)
   const configs = useNativeSoundsStore((s) => s.configs)
   const stingers = usePsychologicalStore((s) => s.stingers)
+  const music = usePsychologicalStore((s) => s.music)
   return useMemo(() => {
     const used = new Set([
       ...configs.flatMap(({ mode, custom_asset_id }) => (mode === 'custom' ? [custom_asset_id] : [])),
-      ...stingers.map(({ asset_id }) => asset_id)
+      ...[...stingers, ...music].map(({ asset_id }) => asset_id)
     ])
     return assets.filter(({ id, missing_flag }) => missing_flag === 1 && used.has(id))
-  }, [assets, configs, stingers])
+  }, [assets, configs, stingers, music])
 }
 
 /** Liber Azathoth — every sound of the app: the ones that the Keeper brings, the ones that it makes, and the voices. */
@@ -73,11 +74,12 @@ export default function LiberAzathoth({ showsMissing }: { showsMissing: boolean 
   const { Page } = TABS.find(({ id }) => id === tab)!
   const isEffectsTab = tab === 'psychological' || tab === 'native'
 
+  const isBoutMusicMissing = usePsychologicalStore(({ music }) => missing.some(({ id }) => music.some(({ asset_id }) => asset_id === id)))
   const isLibrarySoundMissing = useAudioStore((s) => selectLibrary(s.assets).some(({ missing_flag }) => missing_flag === 1))
 
   const hasProblem: Partial<Record<TabId, boolean>> = {
     library: isLibrarySoundMissing,
-    psychological: stingerProblems.size > 0 || PSYCHOLOGICAL_TAB_SLOTS.some((id) => nativeProblems.has(id)),
+    psychological: stingerProblems.size > 0 || isBoutMusicMissing || PSYCHOLOGICAL_TAB_SLOTS.some((id) => nativeProblems.has(id)),
     native: NATIVE_TAB_SLOTS.some((id) => nativeProblems.has(id))
   }
 

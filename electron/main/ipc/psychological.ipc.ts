@@ -2,8 +2,8 @@ import { ipcMain } from 'electron'
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
 import { PsychologicalRepo } from '../../services/db/repositories/psychological.repo.js'
 import { MAX_NATIVE_VOLUME } from '../../../src/shared/native-sounds.js'
-import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, MAX_STINGERS_PER_POOL, STING_MOMENTS, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
-import type { BoutEffectUpdate, StingerPoolId, StingerUpdate } from '../../../src/shared/psychological.js'
+import { BOUT_EFFECT_RANGES, BOUT_RHYTHMS, BOUT_SPATIAL_PATHS, MAX_STINGERS_PER_POOL, MAX_TRACKS_PER_BOUT, STING_MOMENTS, STINGER_POOL_IDS } from '../../../src/shared/psychological.js'
+import type { BoutEffectUpdate, BoutTrackUpdate, StingerPoolId, StingerUpdate } from '../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { asBoolean, asId, asNumber, asOneOf, asRecord } from './validate.js'
 
@@ -38,6 +38,14 @@ export function parseStingerUpdate(value: unknown): StingerUpdate {
   return update
 }
 
+function parseTrackUpdate(value: unknown): BoutTrackUpdate {
+  const data = asRecord(value, 'track')
+  const update: BoutTrackUpdate = {}
+  if (data.enabled !== undefined) update.enabled = asBoolean(data.enabled, 'enabled')
+  if (data.volume !== undefined) update.volume = asNumber(data.volume, 'volume', 0, MAX_NATIVE_VOLUME)
+  return update
+}
+
 export function registerPsychologicalHandlers(): void {
   ipcMain.handle('psychological:getAll', () => PsychologicalRepo.getAll())
 
@@ -64,4 +72,19 @@ export function registerPsychologicalHandlers(): void {
     PsychologicalRepo.updateStinger(asId(id), parseStingerUpdate(data)))
 
   ipcMain.handle('psychological:removeStinger', (_event, id: unknown) => PsychologicalRepo.removeStinger(asId(id)))
+
+  ipcMain.handle('psychological:addTrack', (_event, kind: unknown, assetId: unknown) => {
+    const bout = asOneOf(kind, 'kind', BOUT_KINDS)
+    const id = asId(assetId, 'asset_id')
+    if (!AssetRepo.getById(id)) throw new Error(`asset ${id} not found`)
+    const existing = PsychologicalRepo.findTrack(bout, id)
+    if (existing) return existing
+    if (PsychologicalRepo.countTracks(bout) >= MAX_TRACKS_PER_BOUT) throw new Error(`a bout has up to ${MAX_TRACKS_PER_BOUT} tracks`)
+    return PsychologicalRepo.addTrack(bout, id)
+  })
+
+  ipcMain.handle('psychological:updateTrack', (_event, id: unknown, data: unknown) =>
+    PsychologicalRepo.updateTrack(asId(id), parseTrackUpdate(data)))
+
+  ipcMain.handle('psychological:removeTrack', (_event, id: unknown) => PsychologicalRepo.removeTrack(asId(id)))
 }

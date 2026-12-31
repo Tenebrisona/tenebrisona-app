@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
-import { PiMagnifyingGlassBold, PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill, PiXBold } from 'react-icons/pi'
+import { PiMagnifyingGlassBold, PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill } from 'react-icons/pi'
 import type { FileProblem } from '../../audio/NativeSounds'
-import { t, tn } from '../../shared/i18n'
+import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import { MAX_NATIVE_VOLUME } from '../../shared/native-sounds'
 import { MAX_STINGERS_PER_POOL, SHOCK_KINDS, STING_MOMENTS } from '../../shared/psychological'
@@ -15,10 +15,8 @@ import FileProblemNote from '../native-sounds/FileProblemNote'
 import { ACCEPT } from '../native-sounds/import-file'
 import { fileProblemText } from '../native-sounds/labels'
 import SoundPickerModal from '../soundboard/SoundPickerModal'
+import ImportResult from './ImportResult'
 import { useStingerImportStore } from './stinger-import.store'
-
-/** More than this, and the reasons are no longer read. */
-const SHOWN_PROBLEMS = 4
 
 /** What every pool of the page needs. */
 export interface PoolContext {
@@ -47,13 +45,11 @@ export default function StingerPool({ poolId, name, stingers, context }: Stinger
   useLocale()
   const { files, fileActions, isLocked, attempt } = context
   const { addStinger } = usePsychologicalStore()
-  const { progress, report, addFiles, dismiss } = useStingerImportStore()
+  const { progress, addFiles } = useStingerImportStore()
   const [isPicking, setIsPicking] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
 
-  const here = progress?.poolId === poolId ? progress : null
-  const result = report?.poolId === poolId ? report : null
   const isFull = stingers.length >= MAX_STINGERS_PER_POOL
   const canImport = progress === null && !isLocked && !isFull
   const taken = new Set(stingers.map(({ asset_id }) => asset_id))
@@ -128,31 +124,7 @@ export default function StingerPool({ poolId, name, stingers, context }: Stinger
         />
       )}
 
-      {/* Always in the page, or a screen reader misses the first message */}
-      <p className="hint numeric stinger-status" role="status">
-        {here && t('psychological.importing', { current: here.current, total: here.total })}
-        {result && result.added > 0 && `${tn('psychological.added', result.added)} `}
-        {result && result.repeated > 0 && tn('psychological.repeated', result.repeated)}
-      </p>
-      {result && result.problems.length > 0 && (
-        <div className="message is-error stinger-errors" role="alert">
-          <ul>
-            {result.problems.slice(0, SHOWN_PROBLEMS).map((problem) => <li key={problem}>{problem}</li>)}
-            {result.problems.length > SHOWN_PROBLEMS && <li>{tn('psychological.moreProblems', result.problems.length - SHOWN_PROBLEMS)}</li>}
-          </ul>
-          <button
-            type="button"
-            className="is-quiet is-icon"
-            aria-label={t('library.closeNotice')}
-            onClick={() => {
-              dismiss()
-              input.current?.focus()
-            }}
-          >
-            <PiXBold aria-hidden="true" />
-          </button>
-        </div>
-      )}
+      <ImportResult place={poolId} focusBack={() => input.current?.focus()} />
     </section>
   )
 }

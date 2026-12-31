@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 1.2.1, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 1.4.1, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -15,7 +15,7 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Investigações, investigadores e Linha do tempo | Pronto, com exportação em Markdown e JSON |
 | Liber Azathoth | Pronto: importação, corte, volume, tags, coleções, capas, BPM e tom |
 | Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas (com mixer ao vivo) e Sequenciais (com GO), Submix, Dossiê sobre o Palco |
-| Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda; cada surto tem golpe, sequência e ritmo próprios, ainda não ouvidos numa sessão |
+| Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda; cada surto tem golpe, sequência e ritmo próprios, ainda não ouvidos numa sessão, e pode ter as músicas do Guardião |
 | À beira da morte | Pronto, no app e no celular; o coração só foi medido, falta ouvir numa sessão |
 | Epílogo (fase de desenvolvimento) | Pronto, conferido com o Livro do Guardião; falta usar num fim de capítulo real |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
@@ -84,7 +84,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 1. `npm run dist:win`: instalar `dist/Tenebrisona Setup 0.1.0.exe`, de preferência por cima da 0.0.0, conferir se os dados vieram, abrir, importar um som, fechar, reabrir e desinstalar. Sem assinatura digital, o Windows pode avisar que o editor é desconhecido.
 2. Exportar a linha do tempo pela janela de salvar do Windows, em Markdown e JSON.
 3. Arrastar arquivos do Explorador para o Liber Azathoth.
-4. Ouvir: os 10 surtos (em 31/12/2026, 18 sons mudaram e 5 do celular são novos, só medidos) e os choques de Sanidade (caráter, e se a tensão cansa depois de minutos), sons com filtro e outro tom, faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
+4. Ouvir: a música de um surto, com um MP3 longo, ao entrar, ao encerrar e com "Parar tudo"; os 10 surtos (em 31/12/2026, 18 sons mudaram e 5 do celular são novos, só medidos) e os choques de Sanidade (caráter, e se a tensão cansa depois de minutos), sons com filtro e outro tom, faixas de Sanidade, Vácuo (com fala gravada e com microfone), os níveis I a III, Forçar a Rolagem duas vezes seguidas e a emenda dos loops.
 5. Microfone real: as cinco vozes, altas e sem microfonia com o volume da voz em 100%; fechar no meio de uma fala, sem estalo; desconectar o aparelho com ele aberto. Falar com música tocando nas caixas e com fones, também com o app minimizado.
 6. Escala do Windows em 125% e 150%, na placa de vídeo da mesa: textos, animação do menu e Ao Vivo sem corte.
 7. Deixar uma cena rodando com o app minimizado por mais de 2 minutos.

@@ -256,7 +256,7 @@ describe('where a sound is used', () => {
   it('names each place once, and leaves out an effect that went back to the sound of the app', () => {
     const { id } = AssetRepo.create({ title: 'A', type: 'music', file_path: '/a.mp3' })
     const spare = AssetRepo.create({ title: 'B', type: 'music', file_path: '/b.mp3' }).id
-    const none = { investigations: [], playlists: [], scenes: [], soundboards: [], chases: [], nativeSlots: [], psychologicalPools: [] }
+    const none = { investigations: [], playlists: [], scenes: [], soundboards: [], chases: [], nativeSlots: [], psychologicalPools: [], boutMusic: [] }
     expect(invoke('asset:getUsage', id)).toEqual(none)
     const { id: investigation_id } = invoke('investigation:create', { title: 'Arkham', type: 'oneshot', notes: '' }) as { id: number }
     const { id: playlist_id } = invoke('playlist:create', { investigation_id, name: 'Noite', mode: 'loop' }) as Playlist
@@ -265,13 +265,14 @@ describe('where a sound is used', () => {
       INSERT INTO scenes (id, investigation_id, name) VALUES (5, ${investigation_id}, 'Porão');
       INSERT INTO scene_steps (scene_id, position, kind, asset_id) VALUES (5, 0, 'loop_start', ${id}), (5, 1, 'loop_stop', ${id});
       INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('phobia', ${id}), ('pool of another version', ${id});
+      INSERT INTO bout_music (kind, asset_id) VALUES ('faint', ${id}), ('bout of another version', ${id});
       INSERT INTO native_sound_configs (slot_id, mode, custom_asset_id, volume) VALUES
         ('mythos.level2_drone', 'custom', ${id}, 1), ('mythos.vacuum_hum', 'synthetic', ${id}, 1), ('slot.of_another_version', 'custom', ${id}, 1);
     `)
     const place = { investigation_id, investigation: 'Arkham' }
     expect(invoke('asset:getUsage', id)).toEqual({
       investigations: [{ id: investigation_id, title: 'Arkham' }], playlists: [{ id: playlist_id, name: 'Noite', ...place }],
-      scenes: [{ id: 5, name: 'Porão', ...place }], soundboards: [], chases: [], nativeSlots: ['mythos.level2_drone'], psychologicalPools: ['phobia']
+      scenes: [{ id: 5, name: 'Porão', ...place }], soundboards: [], chases: [], nativeSlots: ['mythos.level2_drone'], psychologicalPools: ['phobia'], boutMusic: ['faint']
     })
     expect(invoke('asset:getUsage', spare)).toEqual(none)
     expect(invoke('asset:getUsedIds')).toEqual([id])
