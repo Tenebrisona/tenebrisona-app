@@ -85,16 +85,16 @@ export default function SessionHeader({ title, onClose, onExit, onOpenTension, i
               className="session-dossier is-quiet"
               aria-expanded={isDossierOpen}
               aria-controls={isDossierOpen ? LIVE_DOSSIER_ID : undefined}
-              aria-label={t('dossier.openLabel', { title })}
+              aria-label={t(isVacuum ? 'dossier.openVacuumLabel' : 'dossier.openLabel', { title })}
               aria-keyshortcuts={dossierKey}
-              title={t('dossier.openLabel', { title })}
+              title={t(isVacuum ? 'dossier.openVacuumLabel' : 'dossier.openLabel', { title })}
               onClick={onToggleDossier}
             >
               <PiNotebookFill aria-hidden="true" />
               {isVacuum
                 ? <span className="session-vacuum"><PiSpeakerSlashFill aria-hidden="true" />{t('session.vacuumOn')}</span>
                 : <span className="session-dossier-name">{title}</span>}
-              {dossierKey && <kbd>{dossierKey}</kbd>}
+              {dossierKey && <kbd aria-hidden="true">{dossierKey}</kbd>}
             </button>
           </h2>
         ) : <h2 title={title}>{title}</h2>}

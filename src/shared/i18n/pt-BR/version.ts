@@ -1,8 +1,8 @@
 export const version = {
-  badge: 'Versão {version}: ver novidades',
+  badge: 'v{version}: ver novidades',
   updateBadge: 'Versão {version} disponível: ver e atualizar',
   downloadingBadge: 'Baixando a versão {version}: {percent}%',
-  readyBadge: 'Versão {version} pronta: reinicie para usar',
+  readyBadge: 'Versão {version} pronta: reiniciar para usar',
   update: 'Atualizar',
   restart: 'Reiniciar',
   title: 'Versão e novidades',

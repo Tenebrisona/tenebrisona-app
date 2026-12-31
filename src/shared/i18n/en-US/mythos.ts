@@ -4,7 +4,7 @@ import type { mythos as base } from '../pt-BR/mythos.js'
 export const mythos = {
   meter: 'Mythos Meter',
   levels: 'Tension level',
-  levelLabel: 'Level {level}: {name}',
+  levelLabel: 'Level {numeral}: {name}, {sound}',
   sound1: 'ambience only',
   sound2: 'low drone',
   sound3: 'heartbeat and blows',

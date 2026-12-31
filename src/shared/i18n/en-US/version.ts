@@ -2,7 +2,7 @@ import type { MessagesLike } from '../types.js'
 import type { version as base } from '../pt-BR/version.js'
 
 export const version = {
-  badge: 'Version {version}: see what is new',
+  badge: 'v{version}: see what is new',
   updateBadge: 'Version {version} is available: see and update',
   downloadingBadge: 'Downloading version {version}: {percent}%',
   readyBadge: 'Version {version} is ready: restart to use it',

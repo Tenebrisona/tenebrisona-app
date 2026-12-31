@@ -839,7 +839,7 @@ async function captureLive() {
   })
 
   await liveStep('calm', CALM, undefined)
-  await liveStep('level-3', CALM, () => app.click('Nível 3'))
+  await liveStep('level-3', CALM, () => app.click('Nível III:'))
   await liveStep('vacuum', CALM, async () => {
     await app.click('Vácuo')
     await app.waitForText('aperte para voltar')

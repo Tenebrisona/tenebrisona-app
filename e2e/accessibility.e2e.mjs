@@ -8,11 +8,11 @@ import { createDataDir, launchApp, removeDir, startVite, waitFor, writeTone } fr
 
 const SIZES = [[800, 600], [1280, 720]]
 const AXE = readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8')
-/**
- * A visible text that the accessible name does not have: who speaks to the computer cannot call it by what they read.
- * The output lists the ones there are, and they fail nothing yet, because each needs a choice of words.
- */
-const ONLY_LISTED = 'label-content-name-mismatch'
+/** Who speaks to the computer calls a control by the start of its name. The rest of these is longer in the name than on the screen. */
+const SAID_IN_FULL = [
+  '.chase-round', // "Rod." is "Rodada"
+  '.sanity-pick' // "Em surto" also tells which bout, and for how long
+]
 const TITLE = 'A Casa Corbitt'
 
 let dir, vite, app
@@ -29,10 +29,24 @@ async function check(state) {
       Promise.allSettled(document.getAnimations().filter(({ effect }) => Number.isFinite(effect?.getComputedTiming().endTime)).map(({ finished }) => finished)),
       new Promise((resolve) => setTimeout(resolve, 1500))
     ]).then(() => null))
-    found.push(...await app.evaluate(async (at) => {
+    found.push(...await app.evaluate(async (at, saidInFull) => {
+      const plain = (text) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+      /** Axe also reads the key of the shortcut, which `aria-keyshortcuts` tells. */
+      const isNamedAsSeen = (node) => {
+        const texts = document.createTreeWalker(node, NodeFilter.SHOW_TEXT)
+        let seen = ''
+        while (texts.nextNode()) {
+          const { parentElement, data } = texts.currentNode
+          if (!parentElement.closest('kbd') && parentElement.checkVisibility({ visibilityProperty: true })) seen += ` ${data}`
+        }
+        return plain(node.getAttribute('aria-label') ?? '').includes(plain(seen))
+      }
       const { violations } = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'], resultTypes: ['violations'] })
-      return violations.flatMap(({ id, nodes }) => nodes.map(({ target, failureSummary }) => `${at} ${id}: ${target.join(' ')}\n    ${failureSummary.split('\n').slice(1).join(' ').trim()}`))
-    }, `${state}, ${width}x${height}:`))
+      return violations.flatMap(({ id, nodes }) => nodes.filter(({ target }) => {
+        const node = document.querySelector(target.at(-1))
+        return id !== 'label-content-name-mismatch' || !(node.matches(saidInFull) || isNamedAsSeen(node))
+      }).map(({ target, failureSummary }) => `${at} ${id}: ${target.join(' ')}\n    ${failureSummary.split('\n').slice(1).join(' ').trim()}`))
+    }, `${state}, ${width}x${height}:`, SAID_IN_FULL.join()))
   }
 }
 
@@ -69,6 +83,11 @@ before(async () => {
     const playlist = await window.api.createPlaylist({ investigation_id, name: 'Viagem', mode: 'loop' })
     await window.api.addPlaylistItem({ playlist_id: playlist.id, asset_id: ids[0], position: 0 })
     await window.api.createScene({ investigation_id, name: 'O porão', steps: [{ kind: 'effect', asset_id: ids[2], delay_ms: 60_000 }] })
+    const layer = (asset_id) => ({ asset_id, volume: 0.5, enabled: 1, levels_mask: 7 })
+    await window.api.createScene({
+      investigation_id, kind: 'continuous', name: 'Temporal', music_mode: 'keep', playlist_id: null, music_asset_id: null, music_volume: 0.7, mythos_level: null, use_music_stems: 0, music_stems: [],
+      replaces_mythos_layers: 0, sting_mythos_scale: 0, ambience_layers: [layer(ids[1])], stings: [layer(ids[2])], sting_min_interval_s: 45, sting_max_interval_s: 90, crossfade_ms: 500
+    })
   }, TITLE, sounds)
 })
 after(async () => {
@@ -78,12 +97,7 @@ after(async () => {
 })
 
 beforeEach(() => { found = [] })
-afterEach((t) => {
-  const listed = found.filter((problem) => problem.includes(ONLY_LISTED))
-  for (const element of new Set(listed.map((problem) => problem.split('\n')[0].split(`${ONLY_LISTED}: `)[1]))) console.log(`${ONLY_LISTED} (${t.name}): ${element}`)
-  const problems = found.filter((problem) => !listed.includes(problem))
-  assert.equal(problems.length, 0, `\n${problems.join('\n')}`)
-})
+afterEach(() => assert.equal(found.length, 0, `\n${found.join('\n')}`))
 
 test('the home screen', async () => {
   await reload()
@@ -112,6 +126,11 @@ test('the library, and the editor of a sound', async () => {
   await app.click('Liber Azathoth')
   await app.waitForText('Violoncelo')
   await check('library')
+  for (const tab of ['Efeitos Psicológicos', 'Efeitos Nativos', 'Criador de Vozes']) {
+    await app.click(tab, '[role=tablist]')
+    await check(tab)
+  }
+  await app.click('Biblioteca', '[role=tablist]')
   await app.click('Editar Violoncelo')
   await app.waitForText('Usar o áudio inteiro')
   await check('editor')
@@ -120,14 +139,28 @@ test('the library, and the editor of a sound', async () => {
 test('Prep', async () => {
   await openSession('Preparo', 'Harvey')
   for (const tab of ['Dossiê', 'Investigadores', 'Sons', 'Playlists', 'Cenas', 'Tensão', 'Voz']) {
-    await app.click(tab, '.prep-tabs, [role=tablist]')
+    await app.click(tab, '[role=tablist]')
     await check(`Prep, ${tab}`)
   }
+  await app.click('Tensão', '[role=tablist]')
+  await app.click('Nível II:')
+  await app.press('p', 'KeyP', 80)
+  await app.waitForText('Perseguição ativa')
+  await app.click('Voz', '[role=tablist]')
+  await app.click('Abrir o microfone')
+  await app.waitForText('Microfone aberto')
+  await check('Prep, signals')
 })
 
 test('Live: calm, with everything on, and with the panels open', async () => {
   await openSession('Ao Vivo', 'Harvey')
   await check('Live')
+  await app.click('Temporal', '.scene-strip')
+  await app.waitForText('Ativa, 1 camada')
+  await app.click('Atmosfera', '.now-playing')
+  await waitFor(() => app.evaluate(() => document.querySelector('#atmosphere-mix:popover-open') !== null), 'the panel of the Atmosphere')
+  await check('Live, Atmosphere')
+  await app.press('Escape', 'Escape', 27)
   await app.click('Abrir o microfone')
   await app.waitForText('Microfone aberto')
   await app.click('Viagem')
