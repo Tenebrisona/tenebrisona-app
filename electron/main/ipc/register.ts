@@ -6,6 +6,7 @@ import { registerDatabaseHandlers } from './database.ipc.js'
 import { registerGlobalShortcutHandlers } from './global-shortcuts.ipc.js'
 import { registerInvestigationHandlers } from './investigation.ipc.js'
 import { registerInvestigatorHandlers } from './investigator.ipc.js'
+import { registerKeepAwakeHandlers } from './keep-awake.ipc.js'
 import { registerLibraryHandlers } from './library.ipc.js'
 import { registerLibraryFileHandlers } from './library-files.ipc.js'
 import { registerNativeSoundHandlers } from './native-sound.ipc.js'
@@ -35,6 +36,7 @@ export function registerIpcHandlers(): void {
   registerSceneHandlers()
   registerAudioHandlers()
   registerSessionLogHandlers()
+  registerKeepAwakeHandlers()
   registerSettingsHandlers()
   registerGlobalShortcutHandlers()
   registerVoicePresetHandlers()

@@ -237,6 +237,13 @@ function App() {
 
   useEffect(() => window.api.onBeforeClose(saveEverything), []);
 
+  // Também com o menu na tela: a sessão continua até o Guardião encerrar
+  const sessionMode = useAudioStore((s) => s.sessionMode);
+  useEffect(() => {
+    window.api.keepAwake(sessionMode === 'live')
+      .catch((error: unknown) => console.error('Could not keep the screen on', error));
+  }, [sessionMode]);
+
   const loadData = useCallback(async () => {
     const failure = await window.api.checkDatabase();
     setDatabaseFailure(failure);

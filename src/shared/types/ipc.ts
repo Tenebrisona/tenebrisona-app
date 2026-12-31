@@ -457,6 +457,10 @@ export interface TenebrisonaAPI {
   /** Runs `save` before the window closes. False means that something was not saved. */
   onBeforeClose: (save: () => Promise<boolean>) => () => void
 
+  // Session
+  /** While it is true, the system neither turns off the screen nor sleeps. A page that reloads has to ask again. */
+  keepAwake: (isWanted: boolean) => Promise<void>
+
   // Session Log
   logEvent: (batch: SessionLogInput[]) => Promise<void>
   getSessionLog: (investigationId: number) => Promise<SessionLog[]>

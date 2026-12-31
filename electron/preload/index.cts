@@ -177,6 +177,7 @@ const api: TenebrisonaAPI = {
   openExternalUrl: (url) => ipcRenderer.invoke('app:openExternalUrl', url),
 
   // --- Lifecycle ---
+  keepAwake: (isWanted) => ipcRenderer.invoke('session:keepAwake', isWanted),
   quitApp: () => ipcRenderer.invoke('app:quit'),
   onBeforeClose: (save) => {
     const listener = () => {
