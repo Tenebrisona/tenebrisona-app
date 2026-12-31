@@ -4,6 +4,16 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.2] - 2026-12-31
+
+### Cópias de segurança
+- Se você pede para restaurar uma cópia e desiste na hora de fechar, a restauração não acontece mais tarde.
+
+### Quando algo falha
+- Se a página para enquanto o app fecha, a pergunta sobre reabrir espera a sua resposta.
+- Os detalhes de uma falha, na tela e no registro, não mostram o seu nome de usuário do Windows.
+- Na tela de falha, "Voltar ao app" aparece em destaque.
+
 ## [0.7.0] - 2026-12-31
 
 ### Cópias de segurança

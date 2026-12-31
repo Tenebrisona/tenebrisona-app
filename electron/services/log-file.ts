@@ -19,9 +19,11 @@ export interface LogFile {
 
 /** The name of the user is in the path of the folder, and the file is made to be sent to someone. */
 export function hideHome(text: string, home = homedir()): string {
+  // Windows takes any case, and a stack may bring "c:" where the system says "C:"
+  const flags = /^[a-z]:/i.test(home) ? 'gi' : 'g'
   // In a file: URL of a stack the bars are the other ones, and in JSON they are doubled
   return [home, home.replaceAll('\\', '/'), home.replaceAll('\\', '\\\\'), encodeURI(home.replaceAll('\\', '/'))]
-    .reduce((clean, path) => (path.length > 1 ? clean.replaceAll(path, '~') : clean), text)
+    .reduce((clean, path) => (path.length > 1 ? clean.replace(new RegExp(path.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), flags), '~') : clean), text)
 }
 
 /** Never throws: a log that fails must not bring down what it tells about. */

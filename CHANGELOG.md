@@ -4,6 +4,16 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.2] - 2026-12-31
+
+### Backups
+- If you ask to restore a backup and give up when the app is about to close, the restore does not happen later.
+
+### When something fails
+- If the page stops while the app closes, the question about opening it again waits for your answer.
+- The details of a failure, on the screen and in the log, do not show your Windows user name.
+- On the failure screen, "Back to the app" stands out.
+
 ## [0.7.0] - 2026-12-31
 
 ### Backups
