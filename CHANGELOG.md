@@ -4,29 +4,36 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
-## [1.2.3] - 2026-12-31
+## [1.4.3] - 2026-12-31
 
 ### Fixed
 - On the phone, who is away today no longer changes their Sanity nor makes INT and CON rolls. They still read the sheet and write letters.
 - The INT and CON rolls that a player makes on the phone now tell the Keeper, with the name of the investigator.
 - In Prep, the sheet of who is dying stands out, as it already did in Live.
 
-## [1.2.2] - 2026-12-31
+## [1.4.2] - 2026-12-31
 
 ### Finish
 - With a screen reader, the buttons to listen in the effects and in the Voice Creator only say "Listen" or "Stop", without "pressed".
 - With the screen enlarged, the title of the failure screen is not cut, and an error in a playlist or in an investigator does not cover the field to fix.
 - In the Timeline, changing the filter goes back to the most recent events.
 
-## [1.2.1] - 2026-12-31
+## [1.4.1] - 2026-12-31
 
 ### Voice Creator
 - The C key switches between the clean and the modulated voice also while you change the controls of the voice.
 
-## [1.2.0] - 2026-12-31
+## [1.4.0] - 2026-12-31
 
 ### Liber Azathoth
-- In Psychological Effects and Native Effects, choosing a sound of the app opens a window with search, filters and a preview, in the place of a list with the whole library. The background music for testing too.
+- In Psychological Effects and Native Effects, choosing a sound of the app opens a window with search, filters and a preview, in the place of a list with the whole library. The background music for testing and the musics of each bout too.
+
+## [1.3.0] - 2026-12-31
+
+### Music of the bouts
+- Each of the ten bouts can have its own musics, up to 10. In Liber Azathoth > Psychological Effects, open the bout and use "Add music", with a file of the computer or a sound of the library. Each music has a volume of its own and can be turned off without leaving the list.
+- When the bout starts, its music takes the place of the soundtrack and repeats until you end the bout. The soundtrack goes on in silence, and comes back wherever it is. With several musics on, the app draws one for each bout, never the last one again.
+- In Live, the name of the music is in "On stage now", with a button that silences only it and brings the soundtrack back.
 
 ## [1.1.0] - 2026-12-31
 

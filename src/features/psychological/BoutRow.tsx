@@ -25,6 +25,10 @@ type BoutRowProps = {
   onToggle: () => void
   onChange: (change: BoutEffectUpdate) => void
   onReset: () => void
+  /** The musics that take the place of the soundtrack. */
+  music: ReactNode
+  /** One of them is on, and the soundtrack is not heard. */
+  hasMusic: boolean
   /** The stings of the bout. */
   pool: ReactNode
   /** The row of its native sound. */
@@ -32,7 +36,7 @@ type BoutRowProps = {
 }
 
 /** One line for each result of the table. Everything about the bout opens under it. */
-export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen, isLocked, canReset, onListen, onToggle, onChange, onReset, pool, appSound }: BoutRowProps) {
+export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen, isLocked, canReset, onListen, onToggle, onChange, onReset, music, hasMusic, pool, appSound }: BoutRowProps) {
   useLocale()
   const { kind } = bout
   const id = `bout-${kind}`
@@ -67,6 +71,7 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
       </div>
       {isOpen && (
         <BoutDetails id={id} label={t('nativeSounds.settingsOf', { name })}>
+          {music}
           {pool}
           <div className="bout-path">
             <label htmlFor={`${id}-path`}>{t('psychological.spatialPath')}</label>
@@ -87,6 +92,7 @@ export default function BoutRow({ number, name, bout, summary, isPlaying, isOpen
           </div>
           <section aria-labelledby={`${id}-mix`}>
             <h4 id={`${id}-mix`}>{t('psychological.mix')}</h4>
+            {hasMusic && <p className="hint">{t('psychological.mixUnderMusic')}</p>}
             <div className="native-params">
               <ParamSlider
                 label={t('psychological.level')}

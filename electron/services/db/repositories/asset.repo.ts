@@ -8,6 +8,7 @@ import type { AssetBatchPatch, AssetCover, AssetUpdate, AssetUsage } from '../..
 import { normalizeTags, MAX_TAGS, tagKey } from '../../../../src/shared/tags.js'
 import { isNativeSoundId } from '../../../../src/shared/native-sounds.js'
 import { STINGER_POOL_IDS } from '../../../../src/shared/psychological.js'
+import { BOUT_KINDS } from '../../../../src/shared/types/sanity.types.js'
 import { CollectionRepo } from './collection.repo.js'
 
 type AssetRow = Omit<Asset, 'tags' | 'credit' | 'cover_credit'> & { tags: string; credit: string | null; cover_credit_json: string | null }
@@ -33,7 +34,8 @@ const USED_IDS = `
   UNION SELECT asset_id FROM investigation_soundboard
   UNION SELECT chase_music_asset_id FROM investigations WHERE chase_music_asset_id IS NOT NULL
   UNION SELECT custom_asset_id FROM native_sound_configs WHERE custom_asset_id IS NOT NULL AND mode = 'custom'
-  UNION SELECT asset_id FROM psychological_stingers`
+  UNION SELECT asset_id FROM psychological_stingers
+  UNION SELECT asset_id FROM bout_music`
 
 const SELECT_ASSET = `
   SELECT a.*, (SELECT json_group_array(t.tag ORDER BY t.id) FROM asset_tags t WHERE t.asset_id = a.id) AS tags,
@@ -224,6 +226,7 @@ export const AssetRepo = {
     const chases = db.prepare('SELECT id, title FROM investigations WHERE chase_music_asset_id = ? ORDER BY title, id').all(id) as AssetUsage['chases']
     const slots = db.prepare("SELECT slot_id FROM native_sound_configs WHERE custom_asset_id = ? AND mode = 'custom' ORDER BY slot_id").pluck().all(id)
     const pools = db.prepare('SELECT pool_id FROM psychological_stingers WHERE asset_id = ?').pluck().all(id)
+    const bouts = db.prepare('SELECT kind FROM bout_music WHERE asset_id = ?').pluck().all(id)
     const investigations = new Map([
       ...[...playlists, ...scenes].map((place) => [place.investigation_id, place.investigation] as const),
       ...[...soundboards, ...chases].map((place) => [place.id, place.title] as const)
@@ -235,7 +238,8 @@ export const AssetRepo = {
       soundboards,
       chases,
       nativeSlots: slots.filter(isNativeSoundId),
-      psychologicalPools: STINGER_POOL_IDS.filter((pool) => pools.includes(pool))
+      psychologicalPools: STINGER_POOL_IDS.filter((pool) => pools.includes(pool)),
+      boutMusic: BOUT_KINDS.filter((kind) => bouts.includes(kind))
     }
   },
 

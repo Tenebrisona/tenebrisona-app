@@ -30,7 +30,7 @@ it('adds many files at once, and tells what repeated and what did not enter', as
   expect(importFile).toHaveBeenLastCalledWith('sfx', { name: 'bb' })
   expect(store()).toMatchObject({
     progress: null,
-    report: { poolId: 'phobia', added: 1, repeated: 1, problems: ['“longo.wav” passa de 10 minutos.', expect.stringContaining('disco.wav')] }
+    report: { place: 'phobia', added: 1, repeated: 1, problems: ['“longo.wav” passa de 10 minutos.', expect.stringContaining('disco.wav')] }
   })
   expect(usePsychologicalStore.getState().stingers.map(({ id }) => id)).toEqual([1, 2])
 })
@@ -44,8 +44,19 @@ it('does not import what would not fit in the pool', async () => {
 
 it('takes one batch at a time', async () => {
   const first = store().addFiles('phobia', files('a', 'bb'))
-  expect(store().progress).toEqual({ poolId: 'phobia', current: 1, total: 2 })
+  expect(store().progress).toEqual({ place: 'phobia', current: 1, total: 2 })
   await store().addFiles('mania', files('ccc'))
   await first
   expect(importFile).toHaveBeenCalledTimes(2)
+})
+
+it('brings a music for a bout, which goes to its own list', async () => {
+  const addBoutTrack = vi.fn(async (kind: string, id: number) => ({ id, kind, asset_id: id, enabled: true, volume: 1 }))
+  vi.stubGlobal('window', { api: { addStinger, addBoutTrack } })
+  usePsychologicalStore.setState({ stingers: [stinger(1)], music: [] })
+  await store().addFiles('music:phobia', files('a', 'a', 'bb'))
+  expect(importFile).toHaveBeenLastCalledWith('music', { name: 'bb' })
+  expect(store().report).toMatchObject({ place: 'music:phobia', added: 2, repeated: 1, problems: [] })
+  expect(usePsychologicalStore.getState().music.map(({ id }) => id)).toEqual([1, 2])
+  expect(addStinger).not.toHaveBeenCalled()
 })

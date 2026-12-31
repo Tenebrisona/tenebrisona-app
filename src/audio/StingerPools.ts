@@ -16,7 +16,7 @@ import { appStingerUrl, assetUrl } from '../shared/local-audio'
 import { MAX_NATIVE_VOLUME } from '../shared/native-sounds'
 import type { NativeSoundId } from '../shared/native-sounds'
 import { BOUT_SLOT_MOMENTS, boutMotion, defaultBoutEffect, MAX_STING_SECONDS, playsAt, POOL_SLOTS, STINGER_POOL_IDS } from '../shared/psychological'
-import type { BoutEffect, BoutMoment, PsychologicalConfig, Stinger, StingerPoolId } from '../shared/psychological'
+import type { BoutEffect, BoutMoment, BoutTrack, PsychologicalConfig, Stinger, StingerPoolId } from '../shared/psychological'
 import { NO_MOTION } from '../shared/spatial'
 import type { SpatialMotion } from '../shared/spatial'
 import { resolveTrim } from '../shared/trim'
@@ -42,12 +42,18 @@ export interface DrawnStinger {
   draw: Draw
 }
 
+/** A music of a bout that is on, and its file. */
+export interface PlayableTrack {
+  track: BoutTrack
+  asset: Asset
+}
+
 /** StingerPools — the files that the Keeper gave to each bout and to each loss, the ones of the app, and what a bout does to the music. */
 class StingerPoolsClass {
   private static instance: StingerPoolsClass
   /** Every draw of the bouts and of the losses comes from here, so that a test can choose them. */
   random: () => number = Math.random
-  private config: PsychologicalConfig = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [] }
+  private config: PsychologicalConfig = { bouts: BOUT_KINDS.map(defaultBoutEffect), stingers: [], music: [] }
   private assets: ReadonlyMap<number, Asset> = new Map()
   private library: readonly Asset[] = []
   /** The stings that came with this copy of the app, and their files. */
@@ -100,6 +106,14 @@ class StingerPoolsClass {
 
   effectOf(kind: BoutKind): BoutEffect {
     return this.config.bouts.find((bout) => bout.kind === kind) ?? defaultBoutEffect(kind)
+  }
+
+  /** The musics of a bout that are on and whose file is there. */
+  tracksOf(kind: BoutKind): PlayableTrack[] {
+    return this.config.music.flatMap((track) => {
+      const asset = this.assets.get(track.asset_id)
+      return track.kind === kind && track.enabled && asset?.missing_flag === 0 ? [{ track, asset }] : []
+    })
   }
 
   /** The volume of the stinger over the one that its file has in the library. A sting of the app follows the volume of its slot. */

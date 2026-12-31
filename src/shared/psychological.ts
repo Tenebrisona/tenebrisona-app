@@ -179,9 +179,25 @@ const DEFAULT_PACE: Record<BoutKind, Pace> = {
 export const defaultBoutEffect = (kind: BoutKind): BoutEffect =>
   ({ kind, ...DEFAULT_MIX[kind], ...DEFAULT_PACE[kind], spatial_path: 'auto' })
 
+/** A bout lasts for minutes, and one night has few of them. */
+export const MAX_TRACKS_PER_BOUT = 10
+
+/** One music of a bout. With several, each bout draws one of those that are on. */
+export interface BoutTrack {
+  id: number
+  kind: BoutKind
+  asset_id: number
+  enabled: boolean
+  /** Over the volume that the file has in the library. */
+  volume: number
+}
+export type BoutTrackUpdate = Partial<Pick<BoutTrack, 'enabled' | 'volume'>>
+
 export interface PsychologicalConfig {
   /** Every bout, in the order of the table, with the defaults filled in. */
   bouts: BoutEffect[]
   /** Oldest first. */
   stingers: Stinger[]
+  /** Oldest first. */
+  music: BoutTrack[]
 }

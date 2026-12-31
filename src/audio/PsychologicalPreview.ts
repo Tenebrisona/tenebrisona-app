@@ -2,6 +2,7 @@ import { AssetPlayer } from './AssetPlayer'
 import { AssetPreview } from './AssetPreview'
 import { AudioEngine } from './AudioEngine'
 import { BoutMix } from './BoutMix'
+import { BoutMusic, trackVolume } from './BoutMusic'
 import { MusicWobble } from './MusicWobble'
 import { NativeSoundPreview } from './NativeSoundPreview'
 import { SanityDistortion } from './SanityDistortion'
@@ -10,7 +11,7 @@ import { startOldRecord } from './sounds'
 import type { SoundHandle } from './sounds'
 import { playSting, playStinger } from './sting'
 import { StingerPools } from './StingerPools'
-import type { BoutMoment, ShockKind } from '../shared/psychological'
+import type { BoutMoment, BoutTrack, ShockKind } from '../shared/psychological'
 import type { SanityThreshold } from '../shared/types/audio.types'
 import type { Asset } from '../shared/types/investigation.types'
 import type { BoutKind } from '../shared/types/sanity.types'
@@ -22,6 +23,8 @@ export type PsychologicalPreviewTarget =
   | { type: 'shock'; kind: ShockKind }
   /** What the Sanity of the group does to the music, with its whispers. */
   | { type: 'threshold'; threshold: Exclude<SanityThreshold, 'normal'> }
+  /** One music of a bout, alone and until it is stopped. */
+  | { type: 'track'; id: number; track: BoutTrack; asset: Asset }
   /** One file of a pool. */
   | { type: 'stinger'; id: number }
 
@@ -88,7 +91,14 @@ class PsychologicalPreviewClass {
     this.set(target)
     await AudioEngine.resume()
     if (turn !== this.turn) return
+    if (target.type === 'track') {
+      const { asset } = target
+      await this.startTrack({ ...asset, volume: trackVolume(target) }, turn)
+      return
+    }
     if (target.type !== 'stinger') {
+      // The music of the bout takes the place of any other
+      if (target.type === 'bout' && BoutMusic.has(target.kind)) return this.deform(target)
       if (track && !(await this.startTrack(track, turn))) return
       if (!track && AssetPlayer.getPlayingIds().size === 0) this.sounds.push(startOldRecord(AudioEngine.ctx, AudioEngine.bus.ambientBus))
       this.deform(target)
@@ -109,6 +119,7 @@ class PsychologicalPreviewClass {
     if (this.hasTrack) AssetPreview.stop()
     this.hasTrack = false
     BoutMix.release('preview', STOP_SECONDS)
+    BoutMusic.release('preview', STOP_SECONDS, STOP_SECONDS)
     if (this.current?.type === 'shock') MusicWobble.stop(STOP_SECONDS)
     if (this.isDistorting) SanityDistortion.suspend(STOP_SECONDS)
     this.isDistorting = false
@@ -129,7 +140,7 @@ class PsychologicalPreviewClass {
     return turn === this.turn
   }
 
-  private deform(target: Exclude<PsychologicalPreviewTarget, { type: 'stinger' }>): void {
+  private deform(target: Exclude<PsychologicalPreviewTarget, { type: 'stinger' | 'track' }>): void {
     if (target.type === 'threshold') {
       this.isDistorting = true
       SanityDistortion.applyThreshold(target.threshold)
@@ -156,6 +167,7 @@ class PsychologicalPreviewClass {
 
   private playBout(kind: BoutKind): void {
     BoutMix.hold('preview', kind, STING_AFTER_SECONDS / 2)
+    BoutMusic.hold('preview', kind)
     const play = (moment: BoutMoment, seconds: number, onEnded: () => void) => {
       const sting = playSting(kind, AudioEngine.bus.madnessBus, { seconds, moment, evenIfOff: true, onEnded })
       if (sting) this.sounds.push(sting)

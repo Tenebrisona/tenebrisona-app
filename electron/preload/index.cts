@@ -101,6 +101,9 @@ const api: TenebrisonaAPI = {
   addStinger: (poolId, assetId) => ipcRenderer.invoke('psychological:addStinger', poolId, assetId),
   updateStinger: (id, data) => ipcRenderer.invoke('psychological:updateStinger', id, data),
   removeStinger: (id) => ipcRenderer.invoke('psychological:removeStinger', id),
+  addBoutTrack: (kind, assetId) => ipcRenderer.invoke('psychological:addTrack', kind, assetId),
+  updateBoutTrack: (id, data) => ipcRenderer.invoke('psychological:updateTrack', id, data),
+  removeBoutTrack: (id) => ipcRenderer.invoke('psychological:removeTrack', id),
 
   // --- Voice presets ---
   getVoicePresets: () => ipcRenderer.invoke('voicePreset:getAll'),

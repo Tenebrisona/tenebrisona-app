@@ -1,5 +1,7 @@
-import { PiLightningFill, PiListNumbersBold, PiPlayFill, PiPlaylistFill, PiSkipForwardFill, PiStopFill, PiWavesBold } from 'react-icons/pi'
+import { useSyncExternalStore } from 'react'
+import { PiLightningFill, PiListNumbersBold, PiMusicNotesFill, PiPlayFill, PiPlaylistFill, PiSkipForwardFill, PiStopFill, PiWavesBold, PiXBold } from 'react-icons/pi'
 import type { ReactNode } from 'react'
+import { BoutMusic } from '../../audio/BoutMusic'
 import { PlaylistPlayer } from '../../audio/PlaylistPlayer'
 import { usePlayingIds } from '../../audio/usePlayingIds'
 import { activeStings } from '../../state/continuous-scene'
@@ -43,6 +45,7 @@ export default function NowPlaying({ loopsOn, scenes }: { loopsOn: number; scene
   const isVacuum = useMythosStore((s) => s.isVacuum)
   const level = useMythosStore((s) => s.level)
   const { playback } = usePlaylistState()
+  const boutMusic = useSyncExternalStore(BoutMusic.subscribe, BoutMusic.getPlaying)
   const shortcuts = useShortcutsStore((s) => s.mode)
   const nextKey = keyLabel(NEXT_HOTKEY, shortcuts)
   const goKey = keyLabel(GO_HOTKEY, shortcuts)
@@ -59,22 +62,29 @@ export default function NowPlaying({ loopsOn, scenes }: { loopsOn: number; scene
   const stopLabel = newest ? t('scenes.stopNamed', { name: newest.name }) : t('live.stopScene')
   const playlist = playlists.find(({ id }) => id === playback?.playlistId)
 
-  const items: { id: string; icon: ReactNode; text: string; /** In a narrow box. */ short?: string }[] = [
+  const items: { id: string; icon: ReactNode; text: string; /** In a narrow box. */ short?: string; onStop?: () => void }[] = [
+    ...(boutMusic ? [{ id: 'bout', icon: <PiMusicNotesFill aria-hidden="true" />, text: t('live.boutMusic', { title: boutMusic.asset.title }), onStop: () => BoutMusic.stop() }] : []),
     ...(running ? [{ id: 'sequence', icon: <PiListNumbersBold aria-hidden="true" />, text: t(isWaiting ? 'live.sequenceWaiting' : 'live.sequence', { name: running.scene.name, step: running.run.next + 1, total: running.run.steps.length }) }] : []),
     ...(scene ? [{ id: 'atmosphere', icon: <PiWavesBold aria-hidden="true" />, text: tn('live.atmosphere', layers, { name: scene.name }) }] : []),
     ...(playback ? [{ id: 'track', icon: <PiPlaylistFill aria-hidden="true" />, text: playlist ? t('live.track', { name: playlist.name, title: playback.asset.title }) : playback.asset.title }] : []),
-    ...(loopsOn > 0 ? [{ id: 'loops', icon: <PiPlayFill aria-hidden="true" />, text: tn('sounds.loopsOn', loopsOn), short: String(loopsOn) }] : [])
+    // Under the music of a bout, the loops are not heard
+    ...(loopsOn > 0 && !boutMusic ? [{ id: 'loops', icon: <PiPlayFill aria-hidden="true" />, text: tn('sounds.loopsOn', loopsOn), short: String(loopsOn) }] : [])
   ]
 
   return (
     <section className={`now-playing ${items.length > 0 ? 'is-on' : ''} ${hasGo ? 'has-go' : ''}`} aria-label={t('live.now')}>
       <ul className="now-items" data-count={items.length}>
         {items.length === 0 && <li className="now-rest">{t('live.nothingOn')}</li>}
-        {items.map(({ id, icon, text, short }) => (
+        {items.map(({ id, icon, text, short, onStop }) => (
           <li key={id} title={text}>
             {icon}
             <span className={short && 'now-long'}>{text}</span>
             {short && <span className="now-short numeric" aria-hidden="true">{short}</span>}
+            {onStop && (
+              <button type="button" className="is-quiet now-end" aria-label={t('live.stopBoutMusic')} title={t('live.stopBoutMusic')} onClick={onStop}>
+                <PiXBold aria-hidden="true" />
+              </button>
+            )}
           </li>
         ))}
       </ul>
