@@ -26,7 +26,7 @@ export const whispers = {
   copy: 'Copiar link',
   copied: 'Link copiado.',
   renew: 'Gerar novo link',
-  renewHint: 'O link antigo para de funcionar.',
+  renewHint: 'Com um link novo, o antigo para de funcionar.',
   renewed: 'Novo link pronto. O antigo não funciona mais.',
   test: 'Testar fone',
   testSent: 'O fone tocou o teste.',
