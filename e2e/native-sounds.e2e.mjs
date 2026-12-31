@@ -321,6 +321,11 @@ test('many stings enter a bout at once, and each one is changed and removed with
 test('the music of the tests is found with the search, and can be taken out', async () => {
   const track = 'Música de fundo para teste'
   await app.click(`${track}: Nenhuma`, '.test-track')
+  await waitFor(() => app.evaluate(() => document.querySelector('dialog[open] .sound-row') !== null), 'the window')
+  await shots('psychological-track-picker')
+  // The rules of the page do not reach the window, which opens from inside of it
+  const count = await app.evaluate(() => document.querySelector('dialog[open] .hint').getBoundingClientRect().height)
+  assert.ok(count < 40, `the count is ${count} px high`)
   await app.pickSound('Gerador')
   await waitFor(async () => (await focused()) === `${track}: Gerador`, 'the music')
   await shots('psychological-track')
