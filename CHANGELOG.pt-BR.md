@@ -11,11 +11,17 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 
 ### Loucura no celular
 - Os efeitos dos surtos entram e saem aos poucos, junto com as cores da página, e um dá lugar ao outro sem corte.
-- No desmaio, a vista embaça, dobra e escurece, com luzes fora de foco, no lugar da pálpebra.
+- No desmaio, a vista se fecha a cada batida do coração, a pessoa cai e tudo se apaga. O que volta é uma faixa borrada e torta, como de quem está no chão. Tocar na página acorda por alguns segundos.
 - Na paranoia, mais olhos se abrem em volta do campo enquanto o jogador escreve ao Guardião, e todos olham para o texto.
 - Na pessoa significativa, alguém está de corpo inteiro na porta iluminada, com a sombra no chão. A cada escuridão, é outra pessoa, e mais perto.
 - Na violência, o sangue parece mais real, com névoa de gotas finas e o rastro do golpe.
 - Nas dez telas, os textos, os botões e o número ficam mais fáceis de ler sobre o efeito. A amnésia ficou só com a névoa, sem a mão no vidro.
+
+### Sons dos surtos
+- O celular toca gravações nos surtos e nos cinco sons que o Guardião manda à mão, no lugar dos sons sintéticos. O Foundry também.
+- Violência, histeria e fobia têm sons novos: um homem fazendo força, pancadas cegas, um choro que vira grito, tábuas que rangem cada vez mais perto e um susto de piano sem arranhões.
+- O violino da pessoa significativa e o da fobia duram mais, e a escrita da mania termina aos poucos.
+- Tremor, móveis quebrando, sussurros, passos, queda e fuga estão mais baixos. Saiu um estalo da corrida em pânico.
 
 ## [1.0.0] - 2026-12-31
 

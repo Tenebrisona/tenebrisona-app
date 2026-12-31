@@ -11,9 +11,9 @@ import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
 import { codeOf } from './whisper-protocol.js'
 import type { PhoneFile, PhoneShape } from './whisper-protocol.js'
 
-/** A cue that is a file of this computer. */
-export type FileCue = Extract<WhisperCue, { kind: 'asset' | 'app_stinger' }>
-const isFileCue = (cue: WhisperCue): cue is FileCue => cue.kind === 'asset' || cue.kind === 'app_stinger'
+/** A cue that can be a file of this computer. Only the test of the headphones never is. */
+export type FileCue = Exclude<WhisperCue, { kind: 'test' }>
+const isFileCue = (cue: WhisperCue): cue is FileCue => cue.kind !== 'test'
 
 /** What another device needs to play a file as the app does. */
 export interface WhisperSound {
@@ -36,12 +36,12 @@ function trajectoryOf({ spatial_path, spatial_depth, spatial_speed, way }: Retur
 
 /** The numbers of one playback. With the draw of the cue, they are the ones that the table hears. */
 export function shapeOf({ volume, sound: saved }: WhisperSound, cue: FileCue): PhoneShape {
-  const draw = cue.draw ?? drawShot(Math.random)
-  const sound = moved(saved, cue.motion)
+  const { draw = drawShot(Math.random), motion, volume: chosen } = { volume: undefined, motion: undefined, draw: undefined, ...cue }
+  const sound = moved(saved, motion)
   const shape = placed(sound, draw)
   const { filter_type, filter_hz, pan, fade_in_ms, fade_out_ms, room_mix, vintage, spatial_path } = shape
   const { volume_jitter_db } = sound
-  const level = cue.volume === undefined ? volumeOf({ volume, volume_jitter_db }, draw) : cue.volume * volumeOf({ volume: 1, volume_jitter_db }, draw)
+  const level = chosen === undefined ? volumeOf({ volume, volume_jitter_db }, draw) : chosen * volumeOf({ volume: 1, volume_jitter_db }, draw)
   return {
     volume: level * levelOf({ filter_type, pan, spatial_path }), playbackRate: speedOf(sound, draw),
     filterType: filter_type, filterHz: filter_hz, filterQs: filterStages(filter_type), pan,
@@ -62,7 +62,7 @@ function burstTrajectory({ motion, draw = NO_DRAW }: Extract<WhisperCue, { kind:
 
 export interface PreparedCue {
   file: { cue: FileCue; bytes: number; playback: Omit<PhoneFile, 'ticket'> } | null
-  /** Also what is played in the place of a sting that could not be read. */
+  /** Also what is played in the place of a file that could not be read. */
   code: { code: string; seconds?: number; trajectory?: TrajectoryPoint[] } | null
 }
 
@@ -70,7 +70,7 @@ export interface PreparedCue {
 function playbackOf(sound: WhisperSound, cue: FileCue): Omit<PhoneFile, 'ticket'> {
   const { startMs, endMs } = sound
   const shape = shapeOf(sound, cue)
-  const isCut = cue.draw !== undefined && shape.trajectory !== null
+  const isCut = 'draw' in cue && cue.draw !== undefined && shape.trajectory !== null
   return { startMs, endMs: isCut ? Math.min(endMs ?? Infinity, startMs + MAX_STING_SECONDS * 1000) : endMs, ...shape }
 }
 

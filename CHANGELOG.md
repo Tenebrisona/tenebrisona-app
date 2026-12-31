@@ -11,11 +11,17 @@
 
 ### Madness on the phone
 - The effects of the bouts come and go slowly, together with the colors of the page, and one gives its place to another without a cut.
-- In the faint, the sight blurs, doubles and goes dark, with lights out of focus, in place of the eyelid.
+- In the faint, the sight closes with each beat of the heart, the person falls and everything goes dark. What comes back is a blurred and tilted band, as seen from the floor. Touching the page wakes them for some seconds.
 - In paranoia, more eyes open around the field while the player writes to the Keeper, and all of them look at the text.
 - In the significant person, somebody stands whole in a lit door, with the shadow on the floor. Each time it goes dark, it is somebody else, and closer.
 - In violence, the blood looks more real, with a mist of fine drops and the trail of the blow.
 - In all ten screens, the texts, the buttons and the number are easier to read over the effect. Amnesia keeps only the mist, without the hand on the glass.
+
+### Sounds of the bouts
+- The phone plays recordings in the bouts and in the five sounds that the Keeper sends by hand, in place of the synthetic ones. So does Foundry.
+- Violence, hysteria and phobia have new sounds: a man straining, blind blows, crying that turns into a scream, floorboards that creak ever closer and a piano scare without scratches.
+- The violins of the significant person and of the phobia last longer, and the writing of the mania ends slowly.
+- Trembling, breaking furniture, whispers, footsteps, the fall and the flight are quieter. A click is gone from the panicked run.
 
 ## [1.0.0] - 2026-12-31
 
