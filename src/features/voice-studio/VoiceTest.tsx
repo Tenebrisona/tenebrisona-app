@@ -56,7 +56,6 @@ export default function VoiceTest() {
         <button
           type="button"
           className={isLive ? 'is-live-mic' : ''}
-          aria-pressed={isLive}
           aria-disabled={!canTalk}
           onClick={() => canTalk && (isLive ? VoiceModulator.stop() : void VoiceModulator.start())}
         >
@@ -74,7 +73,7 @@ export default function VoiceTest() {
         </button>
         <button
           type="button"
-          aria-pressed={isPlaying}
+          className={isPlaying ? 'is-sounding' : ''}
           aria-disabled={!canPlay}
           onClick={() => canPlay && (isPlaying ? VoiceModulator.stopTake() : VoiceModulator.playTake())}
         >

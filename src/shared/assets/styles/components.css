@@ -34,8 +34,8 @@
   cursor: default;
 }
 
-/* Escolhido, ligado ou tocando */
-:where(.module-panel) :where(button):where([aria-pressed='true'], [aria-selected='true']) {
+/* Escolhido, ligado ou tocando. `is-sounding`: o nome do botão já muda para "Parar", e "pressionado" diria o contrário */
+:where(.module-panel) :where(button):where([aria-pressed='true'], [aria-selected='true'], .is-sounding) {
   border-color: var(--color-brass);
   background: var(--surface-selected);
   color: var(--color-bone-bright);

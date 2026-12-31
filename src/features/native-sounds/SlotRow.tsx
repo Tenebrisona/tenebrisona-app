@@ -48,9 +48,8 @@ export default memo(function SlotRow(props: SlotRowProps) {
       <div className="native-row">
         <button
           type="button"
-          className="is-icon"
+          className={`is-icon ${isPlaying ? 'is-sounding' : ''}`}
           aria-label={isPlaying ? t('nativeSounds.stopOf', { name }) : t('nativeSounds.listenOf', { name })}
-          aria-pressed={isPlaying}
           onClick={() => onListen(id)}
         >
           {isPlaying ? <PiStopFill aria-hidden="true" /> : <PiPlayFill aria-hidden="true" />}
