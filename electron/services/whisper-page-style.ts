@@ -99,8 +99,7 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 [data-omen="3"]{--page:#ece2d0;--edge:#a89a86;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--stain:0}
 [data-omen="3"] .page :is(.write :is(label,small),.hint){width:fit-content;padding:.05rem .3rem;border-radius:.5rem;background:var(--page);box-shadow:0 0 .6rem .35rem var(--page)}
 [data-omen="4"] #note{color:var(--text)}
-[data-omen="6"] .page{animation:sway 8s ease-in-out infinite}
-@keyframes sway{0%,100%{transform:none}30%{transform:rotate(-2.6deg) translate(-9px,12px) scale(1.03)}62%{transform:rotate(3deg) translate(8px,-9px) scale(1.05)}}
+[data-omen="6"] .page{transform-origin:50% 62%}
 [data-omen="7"] .mind{animation:rush .64s ease-in-out infinite alternate}
 @keyframes rush{from{transform:translateY(-2px) skewX(-7deg)}to{transform:translateY(4px) skewX(-9deg)}}
 [data-omen="8"] .page h1 i{animation:giggle .74s ease-in-out infinite}

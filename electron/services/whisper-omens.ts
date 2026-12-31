@@ -31,6 +31,11 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   /** Where each blow lands and how big it is, in parts of the page, and how long after the one before. The second and the third are one fit. */
   const BLOWS = [[0.98, 0.25, 1.45, 0], [0.04, 0.7, 1.5, 2.4], [0.82, 0.93, 1.35, 0.4], [0.06, 0.1, 1.2, 3.2]] as const
   const LAP_S = 17
+  /** What is seen of the page until the fall, and then on the floor, round after round: how much, at each second. */
+  const FALL_S = 4.6
+  const LYING_S = 17
+  const SINKING: [number, number][] = [[0, 1], [0.9, 0.62], [1.5, 0.84], [2.3, 0.44], [2.9, 0.6], [3.8, 0.2], [4.4, 0.05], [FALL_S, 0]]
+  const LYING: [number, number][] = [[0, 0], [3, 0], [4.6, 0.24], [5.4, 0.16], [6.6, 0.3], [7.8, 0], [9.6, 0], [11.4, 0.34], [12.2, 0.26], [13.6, 0.42], [15.2, 0.08], [16, 0], [LYING_S, 0]]
   const STILL_AT = [12, 11, 8.6, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
@@ -83,6 +88,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   /** For the sight, how much of it is left. For the eyes, how many more came to see who writes. For the figure, where its feet are. For the body, its height. */
   let open = 1
   let awake = -9
+  let lean = 0
   let stroke: Point | null = null
   let nib: Point | null = null
   /** Which letter of the name is in each place, and how many times they changed. */
@@ -625,18 +631,28 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       const count = Math.floor((t + 0.2) / 6.5)
       if (count !== visit) visitor(visit = count)
     } else if (omen === 6) {
-      // Seconds of the round, and how much is seen then
-      const round: [number, number][] = [[0, 1], [1.7, 0.5], [2.6, 0.72], [4.4, 0.26], [5.4, 0.36], [6.8, 0], [7.8, 0], [9.4, 0.34], [10.3, 0.24], [12.4, 0.82], [14, 1]]
-      const at = t % 14
-      const i = Math.max(1, round.findIndex(([when]) => when > at))
-      const [[from, a], [to, b]] = [round[i - 1], round[i]]
-      const isAwake = t - awake < 3
-      const wish = isStill ? 0.6 : isAwake ? 1 : a + (b - a) * ease((at - from) / (to - from))
-      open += (wish - open) * clamp(dt * (isAwake ? 5 : 4))
-      // Out of focus, and in two: the shadow of each letter is the letter again
+      // It happens once: the legs go, and the head meets the floor. After that they only come to, and are lost again
+      const down = t - FALL_S
+      const [at, plan] = down < 0 ? [t, SINKING] : [down % LYING_S, LYING]
+      const i = Math.max(1, plan.findIndex(([when]) => when > at))
+      const [[from, a], [to, b]] = [plan[i - 1], plan[i]]
+      const isAwake = isStill || document.activeElement === field || t - awake < 5
+      const wish = isStill ? 0.82 : isAwake ? 1 : a + (b - a) * ease((at - from) / (to - from))
+      open += (wish - open) * clamp(dt * (isAwake ? 3.2 : 6))
+      // The heart: it runs before the fall, and is slow on the floor
+      const pulse = t * (down < 0 ? 1.9 : 0.85) % 1
+      const beat = isStill ? 0 : Math.exp(-pulse * 7) + 0.6 * Math.exp(-Math.abs(pulse - 0.3) * 14)
+      const drop = clamp(1 + down / 0.75) ** 2
+      const lying = isAwake ? 0.12 : drop
+      lean += (lying - lean) * clamp(dt * (isAwake ? 2.4 : down < 0.4 ? 14 : 1.6))
+      const adrift = isStill ? 0 : 1 - lean * 0.6
+      const roll = lean * 17 + adrift * (1 - open * 0.4) * 4 * Math.sin(t * 1.3)
+      const thud = down > 0 && down < 0.5 && !isAwake ? 16 * Math.exp(-down * 9) * Math.sin(down * 60) : 0
+      marks = [[-roll / 180 * Math.PI, beat, isStill || isAwake ? 0 : clamp(1 - Math.abs(down + 0.6) / 1.7), Math.max(0, mind.offsetHeight / 2 - 24)]]
       const lost = 1 - open
-      const apart = lost * 15 * Math.sin(t * 0.9)
-      page.style.filter = lost < 0.05 ? '' : `blur(${(lost * 4.5).toFixed(1)}px) drop-shadow(${apart.toFixed(1)}px ${(lost * 5 * Math.cos(t * 0.7)).toFixed(1)}px ${(lost * 2).toFixed(1)}px color-mix(in srgb,var(--text) 55%,transparent))`
+      const apart = lost * 8 * Math.sin(t * 0.8)
+      page.style.transform = isStill ? '' : `translate(${(adrift * 7 * Math.sin(t * 0.9)).toFixed(1)}px,${(lean * 26 + thud).toFixed(1)}px) rotate(${roll.toFixed(2)}deg) scale(${(1 + lean * 0.1 + beat * lost * 0.012).toFixed(3)})`
+      page.style.filter = lost < 0.04 ? '' : `blur(${(lost * 3.7).toFixed(1)}px) grayscale(${clamp(lost * 1.3).toFixed(2)}) drop-shadow(${apart.toFixed(1)}px ${(lost * 4 * Math.cos(t * 0.7)).toFixed(1)}px ${(lost * 2).toFixed(1)}px color-mix(in srgb,var(--text) 50%,transparent))`
     } else if (omen === 10) {
       const at = Math.floor(t / LAYER_S)
       const [far, wide, turns, petals, color] = LAYERS[at % LAYERS.length]
@@ -730,7 +746,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     cancelAnimationFrame(request)
     clearTimeout(ending)
     isRunning = false
-    page.style.filter = ''
+    page.style.filter = page.style.transform = ''
     // The picture leaves with the memory that it took
     canvas.width = canvas.height = 1
   }
@@ -754,6 +770,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     first = Math.floor(random(0, people.length))
     open = omen === 4 ? 0 : 1
     awake = -9
+    lean = 0
     const share = 1 / (DRAWN[omen] ?? 64)
     sheet.width = Math.round(width * share)
     sheet.height = Math.round(height * share)
@@ -796,7 +813,15 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     touch = { ...at, at: performance.now() }
   }
   let isTouching = false
+  // In the dark, a finger only wakes them up: it does not press the button that nobody sees
+  let isBlind = false
+  leaf.addEventListener('click', (e) => {
+    if (!isBlind || e.detail === 0) return
+    e.preventDefault()
+    e.stopPropagation()
+  }, { capture: true })
   leaf.addEventListener('pointerdown', (e) => {
+    isBlind = current === 6 && open < 0.6
     isTouching = e.pointerType === 'touch'
     feel(e.clientX, e.clientY)
   })
@@ -826,7 +851,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   /** The page comes back from where it was, and does not jump. */
   const settle = () => {
     const { transform, filter } = getComputedStyle(page)
-    page.style.filter = ''
+    page.style.filter = page.style.transform = ''
     if (!isStill && (transform !== 'none' || filter !== 'none')) page.animate([{ transform, filter }, { transform: 'none', filter: 'none' }], { duration: SWAP_MS, easing: 'ease-out' })
   }
 

@@ -226,20 +226,28 @@ c*=1.-.62*inBox(p,W,30.);c*=1.-.6*inBox(p,N+vec4(0,0,0,24),24.);
 c*=1.-.36*smoothstep(H.z*1.05,H.z*.25,length(p-H.xy))*(1.-man);
 return vec4(c,1.)*smoothstep(0.,.6,T);}`
 
-/** The sight leaves: a dark without edges closes in from all sides, with lights out of focus in it. The style sheet blurs the words. `A` is how much is still seen. */
+/**
+ * Passing out: the sight drains from the edges with each beat, and then there is nothing. What comes back is a low smear of the room, seen from the floor.
+ * P[0]: how much the head leans, the beat, the sparks before the dark, and how far up the words the sight stays. `A`: how much is seen.
+ */
 const DAZE = `
 vec4 omen(vec2 p){
-float gone=1.-A;vec2 z=p/R.x,sway=vec2(sin(T*.6),cos(T*.43))*R.x*.05*gone;
-vec2 w=vec2(fbm3(z*1.7+T*.06),fbm3(z*1.7+vec2(5.,-T*.05)))-.5;
-vec2 q=(p-vec2(R.x*.5,W.y-10.)-sway)/vec2(R.x*(.42+.95*A),R.y*(.24+.75*A));
-float d=length(q+w*.9),dark=smoothstep(.35,1.25,d);
-dark=1.-(1.-dark*(.55+.45*smoothstep(0.,.5,gone)))*(1.-.95*smoothstep(.62,1.,gone));
-vec3 c=cNight*.3;
-float smear=fbm(vec2(z.x*1.1+w.y*.8,z.y*4.2+w.x)+vec2(T*.05,0));
-vec3 light=vec3(0);for(int i=0;i<11;i++){vec2 h=h2(vec2(float(i),6.));vec2 at=(h+.09*vec2(sin(T*.31+h.y*9.),cos(T*.26+h.x*9.)))*R;float r=R.x*(.1+.13*h.x),l=length(p-at);
-float glow=smoothstep(r,r*.45,l)*(.55+.45*smoothstep(r*.3,r*.85,l))*(.5+.5*sin(T*.7+h.x*20.));light+=mix(cLamp,mix(cRose,cBone,.3),h.y*.7)*glow*.46*(.7+.3*smoothstep(0.,.4,gone))*(1.-smoothstep(.7,.98,gone));}
-light+=mix(cBrass,cBone,.4)*.34*smoothstep(.38,.8,smear)*(.6+.4*smoothstep(0.,.4,gone))*(1.-smoothstep(.7,1.,gone));
-return vec4(c*dark+light*(1.-.35*words(p)),max(dark,max(light.r,light.g)*.9));}`
+float lean=P[0].x,beat=P[0].y,snow=P[0].z,low=1.-smoothstep(.3,.75,A);
+vec2 z=p/R.x,w=vec2(fbm3(z*1.5+T*.07),fbm3(z*1.5+vec2(5.,-T*.06)))-.5;
+vec2 q=rot(lean)*(p-(W.xy+W.zw)*.5);q.y+=P[0].w*low;q+=w*R.x*mix(.5,.09,low);
+float wide=R.x*mix(1.25,.6,low)*(1.+.5*A),tall=mix(R.y*(.12+1.25*A*A),R.y*(.015+.2*A),low)*(1.-.1*beat);
+vec2 e=abs(q)/vec2(wide,tall);
+float sight=exp(-pow(e.y,1.7)*1.5)*exp(-pow(e.x,2.6)*1.5)*smoothstep(.0,.16,A);
+sight=mix(sight*(.62+.5*A),1.,smoothstep(.86,1.,A));
+float dark=1.-clamp(sight,0.,1.);
+float smear=fbm(vec2(q.x*.0045+w.y,q.y*.05+w.x*2.));
+vec3 room=mix(cBrass,cBone,.35)*smoothstep(.36,.8,smear)*.2*low*sight;
+float rim=dark*(1.-dark)*4.;
+vec3 c=cBlood*.13*rim*(.35+.65*beat)*(1.-low*.6);
+vec2 g=floor(p/1.5),h=h2(g);float at=T*(.5+h.x)+h.y*6.;
+float grain=step(.93,h1(g+floor(at)*7.))*sin(3.14159*fract(at));
+c+=cBone*grain*snow*.1*smoothstep(.1,.7,dark);
+return vec4(c+room,clamp(max(dark,snow*grain*.1*dark),0.,1.));}`
 
 /** A hotel corridor with no end. The lamps fail one by one, some doors are open, and the finger only turns the head. */
 const HALL = `
