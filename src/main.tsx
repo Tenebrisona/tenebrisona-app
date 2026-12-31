@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './shared/assets/styles/global.css'
 import App from './App.tsx'
+import CrashBoundary from './CrashScreen.tsx'
 import { loadLocale } from './state/locale.store.ts'
 import { useMenuStore } from './state/menu.store.ts'
 import { initMotion } from './state/motion.store.ts'
@@ -12,6 +13,8 @@ await Promise.all([initMotion(), initVolume(), loadLocale(), useMenuStore.getSta
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <CrashBoundary>
+      <App />
+    </CrashBoundary>
   </StrictMode>,
 )

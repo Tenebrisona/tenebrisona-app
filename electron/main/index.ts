@@ -12,7 +12,7 @@ import { registerIpcHandlers } from './ipc/register.js';
 import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
 import { closeDb } from '../services/db/connection.js';
-import { guardWindowClose } from './ipc/lifecycle.ipc.js';
+import { guardPageCrash, guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 import {
@@ -118,6 +118,7 @@ function createWindow(): void {
   window.webContents.once('did-fail-load', () => window.show());
 
   guardWindowClose(window);
+  guardPageCrash(window);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
