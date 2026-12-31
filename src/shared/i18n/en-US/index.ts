@@ -32,10 +32,11 @@ import { whispers } from './whispers.js'
 import { seat } from './seat.js'
 import { submix } from './submix.js'
 import { discord } from './discord.js'
+import { backup } from './backup.js'
 import type { Messages } from '../types.js'
 
 export const enUS: Messages = {
   common, home, settings, credits, version, game, shortcuts, investigations, session, sounds,
   sanity, mythos, voice, timeline, system, library, editor, nativeSounds, psychological, voiceStudio, grimoire,
-  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, chase, submix, discord
+  picker, scenes, loadout, live, ready, dossier, devices, vtt, whispers, seat, chase, submix, discord, backup
 }

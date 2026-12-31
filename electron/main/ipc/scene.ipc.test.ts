@@ -13,6 +13,7 @@ vi.mock('electron', () => ({
   app: { getPath: () => '/no-user-data' },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
+vi.mock('./backup.ipc.js', () => ({ backUpBeforeDeleting: vi.fn() }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 
 const { registerSceneHandlers } = await import('./scene.ipc.js')

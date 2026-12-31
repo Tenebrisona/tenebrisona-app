@@ -8,6 +8,7 @@ import { ERAS, MAX_BATCH } from '../../../src/shared/asset-metadata.js'
 import { CHASE_MUSIC_MODES, CHASE_STYLES } from '../../../src/shared/types/chase.types.js'
 import type { InvestigationInput } from '../../../src/shared/types/ipc.js'
 import { NOTES_MAX_LENGTH, SOUNDBOARD_SCOPES, TITLE_MAX_LENGTH } from '../../../src/shared/types/investigation.types.js'
+import { backUpBeforeDeleting } from './backup.ipc.js'
 import { asBoolean, asFlag, asId, asIds, asOneOf, asOptionalText, asRecord, asText } from './validate.js'
 
 const INVESTIGATION_TYPES = ['oneshot', 'campaign'] as const
@@ -85,7 +86,11 @@ export function registerInvestigationHandlers(): void {
   })
 
   ipcMain.handle('investigation:delete', (_event, id: unknown) => {
-    InvestigationRepo.remove(asId(id))
+    const investigationId = asId(id)
+    if (!InvestigationRepo.getById(investigationId)) throw new Error(`investigation ${investigationId} not found`)
+    // Nothing else brings it back
+    backUpBeforeDeleting()
+    InvestigationRepo.remove(investigationId)
     // Its investigators went with it, and so do their links
     syncWhisperSeats()
   })

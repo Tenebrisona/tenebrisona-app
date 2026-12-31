@@ -3,6 +3,7 @@
  * implements it and the IPC handlers use its data types.
  */
 import type { AppVersionInfo, UpdateState } from './app.types.js'
+import type { BackupStatus, RestoreResult } from './backup.types.js'
 import type { ContinuousScene, Investigation, InvestigationLoadout, InvestigationSummary, Investigator, Asset, AssetType, CoverCredit, Playlist, PlaylistItem, Scene, SequentialScene, SessionLog } from './investigation.types.js'
 import type { AppSettings, GlobalShortcutMode } from './settings.types.js'
 import type { GlobalShortcutId } from '../global-shortcuts.js'
@@ -224,6 +225,18 @@ export interface TenebrisonaAPI {
   // Database
   /** Null when it is ready. After a failure, checking again tries to open it again. */
   checkDatabase: () => Promise<DatabaseFailure | null>
+
+  // Backups
+  getBackupStatus: () => Promise<BackupStatus>
+  /** Rejects when it cannot be made. */
+  createBackup: () => Promise<BackupStatus>
+  /** Asks for a folder, which gets a copy of each backup from here on. Null if the Keeper gave up. */
+  chooseBackupMirror: () => Promise<BackupStatus | null>
+  /** What is already there stays. */
+  removeBackupMirror: () => Promise<BackupStatus>
+  openBackupFolder: () => Promise<void>
+  /** By its name or, with null, asks for the file. Closes the app as its own button does, and opens it again with the copy. */
+  restoreBackup: (name: string | null) => Promise<RestoreResult>
 
   // Diagnostics
   /** Puts in the clipboard the versions and the last failures, without the name of the user. Nothing goes to the internet. */

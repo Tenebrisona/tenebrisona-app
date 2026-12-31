@@ -1,4 +1,5 @@
 import { registerAppHandlers } from './app.ipc.js'
+import { registerBackupHandlers } from './backup.ipc.js'
 import { registerCollectionHandlers } from './collection.ipc.js'
 import { registerCoverHandlers } from './cover.ipc.js'
 import { registerDiscordHandlers } from './discord.ipc.js'
@@ -25,6 +26,7 @@ import { registerWhisperHandlers } from './whisper.ipc.js'
 export function registerIpcHandlers(): void {
   registerAppHandlers()
   registerDatabaseHandlers()
+  registerBackupHandlers()
   registerDiagnosticsHandlers()
   registerInvestigationHandlers()
   registerInvestigatorHandlers()

@@ -12,6 +12,14 @@ const api: TenebrisonaAPI = {
   // --- Database ---
   checkDatabase: () => ipcRenderer.invoke('database:check'),
 
+  // --- Backups ---
+  getBackupStatus: () => ipcRenderer.invoke('backup:getStatus'),
+  createBackup: () => ipcRenderer.invoke('backup:create'),
+  chooseBackupMirror: () => ipcRenderer.invoke('backup:chooseMirror'),
+  removeBackupMirror: () => ipcRenderer.invoke('backup:removeMirror'),
+  openBackupFolder: () => ipcRenderer.invoke('backup:openFolder'),
+  restoreBackup: (name) => ipcRenderer.invoke('backup:restore', name),
+
   // --- Diagnostics ---
   copyDiagnostics: () => ipcRenderer.invoke('diagnostics:copy'),
   openLogFolder: () => ipcRenderer.invoke('diagnostics:openFolder'),

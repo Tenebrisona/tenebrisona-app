@@ -45,7 +45,7 @@ export const system = {
   dbFile: 'Arquivo',
   dbBackup: 'Cópia de segurança',
   dbError: 'Erro',
-  dbUnreadable: 'O arquivo em que o app guarda tudo está danificado ou em uso por outro programa. Ele não foi alterado. Feche os outros programas e tente de novo. Se não resolver, feche o Tenebrisona, abra a pasta do arquivo e ponha no lugar dele uma cópia terminada em ".bak", com o mesmo nome. Sem cópia, renomeie o arquivo para começar do zero.',
+  dbUnreadable: 'O arquivo em que o app guarda tudo está danificado ou em uso por outro programa. Ele não foi alterado. Feche os outros programas e tente de novo. Se não resolver, restaure uma cópia em Configurações > Sistema & Sobre. Sem cópia, feche o app e renomeie o arquivo para começar do zero.',
   dbBackupFailed: 'O arquivo precisa ser atualizado, mas não foi possível criar a cópia de segurança antes. Nada foi alterado. Libere espaço no disco e tente de novo.',
   dbMigrationFailed: 'A atualização do arquivo falhou no meio, e o app não vai usá-lo assim. Tente de novo.',
   imageFilter: 'Imagem',

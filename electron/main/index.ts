@@ -9,10 +9,10 @@ import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
 import { keepFailures, keepPageFailures } from './failure-log.js';
 import { lookForUpdate } from './ipc/app.ipc.js';
+import { backUpAndClose } from './ipc/backup.ipc.js';
 import { registerIpcHandlers } from './ipc/register.js';
 import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
-import { closeDb } from '../services/db/connection.js';
 import { guardPageCrash, guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
@@ -181,8 +181,8 @@ if (canStart) app.whenReady().then(() => {
 
 // O editor aberto não foi salvo: a capa volta ao que era, antes de o banco fechar
 app.on('will-quit', cancelCoverEdits);
-// Junta o log de escrita ao arquivo do banco
-app.on('will-quit', closeDb);
+// Copia o que mudou hoje e junta o log de escrita ao arquivo do banco
+app.on('will-quit', backUpAndClose);
 
 // Encerra o processo do Node.js quando todas as janelas forem fechadas (exceto no macOS)
 app.on('window-all-closed', () => {
