@@ -9,6 +9,32 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ### Liber Azathoth
 - No editor de um som, a busca de imagem agora usa o título que você acabou de escrever, mesmo antes de salvar. Se você mudar o texto da busca, ele fica como você deixou.
 
+## [0.6.4] - 2026-12-30
+
+### Linha do tempo
+- A Anotação rápida do Dossiê, no Ao Vivo, agora também aparece na Linha do tempo, na hora em que foi escrita, entre os sons e as perdas de Sanidade. Ela vai junto no arquivo exportado: tire os segredos antes de compartilhar.
+
+## [0.6.3] - 2026-12-30
+
+### Ao Vivo
+- O botão de encerrar a cena, no topo do Palco sonoro, agora também encerra uma Cena Sequencial, inclusive a que começou no Foundry. Com as duas tocando, ele faz o mesmo que Esc: encerra primeiro a Sequencial e deixa a Contínua. O nome dele diz qual cena vai acabar.
+- Em inglês, dois textos chamavam o Vácuo de "Void"; agora dizem "Vacuum".
+
+## [0.6.2] - 2026-12-30
+
+### Acessibilidade
+- Quem controla o computador por voz pode chamar pelo texto que vê o selo da versão, os níveis do Mythos, o botão do Dossiê, "Analisar BPM e tom" e os botões ½ e ×2 do andamento.
+- Com o Vácuo ligado, o leitor de tela também ouve "Vácuo ativo" no botão do Dossiê.
+
+## [0.6.1] - 2026-12-30
+
+### Foundry VTT
+O módulo passou para a versão 2.0.1. Exporte-o de novo e reinicie o Foundry.
+- Parar uma Cena pelo console do Guardião não derruba mais a outra que toca junto: a Cena Contínua continua quando a Sequencial para, e o contrário também.
+- No menu do Tenebrisona na ficha, Esc fecha só o menu, e não a ficha inteira. Um clique fora dele também o fecha.
+- Os sons sugeridos numa Região acompanham a investigação aberta.
+- O que está ligado no console tem uma borda dobrada, e os números não mudam de largura.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

@@ -18,7 +18,7 @@ const { useMythosStore } = await import('../../state/mythos.store')
 const { useSessionLogStore } = await import('../investigations/session-log.store')
 const { ContinuousScenePlayer } = await import('../../audio/ContinuousScenePlayer')
 const { useScenesStore } = await import('../../state/scenes.store')
-const { cancelNewestScene, goScene, refreshAtmosphere, sceneError, strikeSting, toggleScene, useScenePlayer } = await import('./scene-player')
+const { cancelNewestScene, goScene, refreshAtmosphere, sceneError, stopScene, strikeSting, toggleScene, useScenePlayer } = await import('./scene-player')
 
 const scene: SequentialScene = {
   id: 1, investigation_id: 1, name: 'Porão', notes: '', show_in_live: 1, position: 0, kind: 'sequential',
@@ -85,6 +85,21 @@ describe('an atmosphere', () => {
     cancelNewestScene()
     expect(active()).toBeNull()
     expect(logged()).toEqual(['continuous_scene_started', 'scene_started', 'scene_canceled', 'continuous_scene_stopped'])
+  })
+
+  it('stops only the scene that was asked for, or both', () => {
+    const start = () => { toggleScene(harbor); toggleScene(steps('effect')) }
+    start()
+    stopScene(99)
+    expect([active(), running()]).toEqual([2, 3])
+    stopScene(3)
+    expect([active(), running()]).toEqual([2, null])
+    toggleScene(steps('effect'))
+    stopScene(2)
+    expect([active(), running()]).toEqual([null, 3])
+    toggleScene(harbor)
+    stopScene()
+    expect([active(), running()]).toEqual([null, null])
   })
 
   it('ends with the step that stops everything, and the sequence goes on', async () => {

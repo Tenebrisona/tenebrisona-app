@@ -177,14 +177,14 @@ test('a scene shows its progress, and a cancel leaves the other steps out', asyn
   assert.equal(await runningScene(), null)
   await sleep(4500)
   assert.deepEqual(await tension(), { level: 3, isVacuum: false })
-  await app.click('Nível 1')
+  await app.click('Nível I:')
 })
 
 test('a scene runs to the end by its key', async () => {
   await app.press('F1', 'F1', 112)
   await waitFor(async () => (await tension()).isVacuum, 'the last step')
   assert.equal(await runningScene(), null)
-  await app.click('Nível 1')
+  await app.click('Nível I:')
 })
 
 test('leaving the session, changing the mode and stopping every sound cancel the scene', async () => {

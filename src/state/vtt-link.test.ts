@@ -307,6 +307,7 @@ describe('the stage', () => {
 
   it('takes each command to the button that does it, and nothing that is not in the library', () => {
     send({ type: 'scene.stop' })
+    send({ type: 'scene.stop', id: 4 })
     send({ type: 'scene.sting', assetId: 6 })
     send({ type: 'playlist.toggle', id: 2 })
     send({ type: 'playlist.toggle', id: 3 })
@@ -317,7 +318,7 @@ describe('the stage', () => {
     send({ type: 'party.import_strangers' })
     send({ type: 'investigation.open', id: 1 })
     expect(Object.fromEntries(Object.entries(stage).map(([name, { mock }]) => [name, mock.calls]))).toEqual({
-      stopScene: [[]], strikeSting: [[6]], togglePlaylist: [[2]], nextTrack: [[]], toggleLoop: [[rain]], setLoopVolume: [[rain, 0.2]], fireEffect: [[scream]],
+      stopScene: [[undefined], [4]], strikeSting: [[6]], togglePlaylist: [[2]], nextTrack: [[]], toggleLoop: [[rain]], setLoopVolume: [[rain, 0.2]], fireEffect: [[scream]],
       whisper: [], importStrangers: [[]]
     })
   })

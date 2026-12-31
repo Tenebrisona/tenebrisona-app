@@ -203,6 +203,20 @@ for (const [width, height] of [[800, 600], [1280, 720], [1920, 1080]]) {
     await app.click('Golpear um sting da cena agora')
     await waitFor(async () => (await playing()).includes('Sino'), 'the sting')
     await shot(`${width}-both`)
+    // The button ends the same scene as Escape: the sequence first, and then the atmosphere
+    const stopButton = () => app.evaluate(() => {
+      const { ariaLabel, disabled } = document.querySelector('.now-button[aria-keyshortcuts="Escape"]')
+      return [ariaLabel, disabled]
+    })
+    assert.deepEqual(await stopButton(), ['Encerrar Porta arrombada', false])
+    await app.click('Encerrar Porta arrombada', '.now-playing')
+    // The second click of a double one
+    await app.evaluate(() => void document.querySelector('.now-button[aria-keyshortcuts="Escape"]').dispatchEvent(new MouseEvent('click', { bubbles: true, detail: 2 })))
+    await waitFor(async () => (await stopButton())[0] !== 'Encerrar Porta arrombada', 'the button to name the atmosphere')
+    assert.ok((await playing()).includes('Chuva'))
+    await assertStill('sequence ended by the button')
+    await app.press('F1', 'F1', 112)
+    await app.waitForText('Porta arrombada, passo 2 de 2')
     // The first Escape ends the sequence, and the second the atmosphere
     await app.press('Escape', 'Escape', 27)
     await waitFor(async () => !(await texts('.now-items')).join().includes('passo'), 'the sequence to end')
@@ -211,7 +225,13 @@ for (const [width, height] of [[800, 600], [1280, 720], [1920, 1080]]) {
     await app.press('Escape', 'Escape', 27)
     await waitFor(async () => !(await playing()).some((title) => LOOPS.includes(title)), 'the atmosphere to fade')
     await app.waitForText('Nada em cena')
+    assert.deepEqual(await stopButton(), ['Encerrar a cena em andamento', true])
     await assertStill('nothing')
+    // A sequence alone, with no atmosphere under it
+    await app.press('F1', 'F1', 112)
+    await app.waitForText('Porta arrombada, passo 2 de 2')
+    await app.click('Encerrar Porta arrombada', '.now-playing')
+    await app.waitForText('Nada em cena')
   })
 }
 

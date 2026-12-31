@@ -26,8 +26,8 @@ let calmLevel: MythosLevel | null = null
 export interface VttLinkOptions {
   /** What the button of the scene does when it is not running. */
   playScene: (scene: Scene) => void
-  /** What the button of the scene that is on does: the sequence, and the atmosphere. */
-  stopScene: () => void
+  /** Stops the scene with this id, if it is on. Without one, the sequence and the atmosphere. */
+  stopScene: (id?: number) => void
   /** What the button of the sting does. */
   strikeSting: (assetId?: number) => void
   togglePlaylist: (id: number) => void
@@ -181,7 +181,7 @@ export function createVttLink({
         return
       }
       case 'scene.stop':
-        return stopScene()
+        return stopScene(event.id)
       case 'scene.sting':
         return strikeSting(event.assetId)
       case 'playlist.toggle':

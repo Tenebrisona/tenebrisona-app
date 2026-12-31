@@ -100,7 +100,7 @@ Abra a aba **Perseguição**, escolha **Fuga** ou **Caçada** e o terreno, e ape
 
 Aperte `J`, ou clique no nome da investigação, no alto da tela. O **Dossiê** abre sobre o Palco sonoro, com as notas da cena em curso no topo. Sanidade, tensão e atalhos continuam funcionando.
 
-Para guardar algo que os jogadores acabaram de inventar, escreva em **Anotação rápida** e aperte `Enter`: ela vai para o fim do Dossiê, com a data e a hora. **Editar** abre o texto inteiro. `J` ou `Esc` fecha.
+Para guardar algo que os jogadores acabaram de inventar, escreva em **Anotação rápida** e aperte `Enter`: ela vai para o fim do Dossiê, com a data e a hora. Ela também aparece na Linha do tempo e no arquivo exportado dela: tire os segredos antes de compartilhar esse arquivo. **Editar** abre o texto inteiro. `J` ou `Esc` fecha.
 
 ## Três hábitos de um Guardião calmo
 

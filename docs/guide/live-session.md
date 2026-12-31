@@ -100,7 +100,7 @@ Open the **Chase** tab, choose **Escape** or **Hunt** and the terrain, and press
 
 Press `J`, or click the name of the investigation at the top of the screen. The **Dossier** opens over the Sound stage, with the notes of the running scene at the top. Sanity, tension and shortcuts keep working.
 
-To keep something the players just made up, write it in **Quick note** and press `Enter`: it goes to the end of the Dossier, with the date and time. **Edit** opens the whole text. `J` or `Esc` closes it.
+To keep something the players just made up, write it in **Quick note** and press `Enter`: it goes to the end of the Dossier, with the date and time. It also shows up in the Timeline, and in the file you export from it: remove any secret before you share that file. **Edit** opens the whole text. `J` or `Esc` closes it.
 
 ## Three habits of a calm Keeper
 

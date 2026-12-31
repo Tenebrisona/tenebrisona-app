@@ -145,6 +145,8 @@ export function parseVttEvent(value: unknown): VttIncomingEvent {
           ? asInteger(data.nameOrId, 'nameOrId', 1, Number.MAX_SAFE_INTEGER)
           : asText(data.nameOrId, 'nameOrId', TITLE_MAX_LENGTH)
       }
+    case 'scene.stop':
+      return { type, ...(!isAbsent(data.id) && { id: asId(data.id) }) }
     case 'scene.sting':
       return { type, ...(!isAbsent(data.assetId) && { assetId: asId(data.assetId, 'assetId') }) }
     case 'loop.volume':

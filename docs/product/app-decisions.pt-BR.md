@@ -18,7 +18,7 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Uma investigação nova sem coleção mostra a biblioteca inteira no Ao Vivo. Ligar uma coleção passa a mostrar só ela, a não ser que já haja um repertório escolhido.
 - Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
-- O Dossiê do Ao Vivo abre em leitura: um campo de texto com o foco engoliria as teclas da sessão. Depois de uma anotação rápida, o foco volta para a leitura pelo mesmo motivo. Uma anotação que não cabe é recusada, nunca cortada.
+- O Dossiê do Ao Vivo abre em leitura: um campo de texto com o foco engoliria as teclas da sessão. Depois de uma anotação rápida, o foco volta para a leitura pelo mesmo motivo. Uma anotação que não cabe é recusada, nunca cortada. Ela também vai para a linha do tempo, e portanto para o arquivo exportado, como foi escrita: editar o Dossiê depois não a muda.
 
 ## Submix e Modo Diálogo
 
