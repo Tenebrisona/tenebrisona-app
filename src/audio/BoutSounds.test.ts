@@ -184,6 +184,8 @@ describe('the stings', () => {
 
   it('come closer together in a bout that speeds up', async () => {
     pools.add('mania', 1, 1)
+    // Otherwise a few long draws at the end hide the rhythm
+    stingers.random = () => 0.5
     await pools.setBout('mania', { min_interval_s: 5, max_interval_s: 25, first_wait_s: 5, rhythm: 'rising' })
     bouts.start(1, 'mania')
     const { stings } = record(240)
