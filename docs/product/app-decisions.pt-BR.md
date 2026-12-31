@@ -100,7 +100,7 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Um sussurro pedido pelo Foundry só toca se o jogador estiver ouvindo; nunca vai para a mesa.
 - Os atalhos do módulo usam as teclas dos atalhos fora do app, para cada uma fazer o mesmo, responda quem responder.
 - O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
-- O jogador só muda o próprio investigador, e só com a sessão na tela. A mudança passa pelos mesmos stores dos botões do Guardião, que decide se ela é permitida (`whisper_players_edit`, ligado de fábrica).
+- O jogador só muda o próprio investigador, e só com a sessão na tela. A mudança passa pelos mesmos stores dos botões do Guardião, que decide se ela é permitida (`whisper_players_edit`, ligado de fábrica). Quem está ausente hoje só lê e escreve cartas. Cada teste de INT ou CON feito no celular avisa o Guardião por alguns segundos.
 - O celular mostra só o que o jogador já sabe na ficha dele, e o nome do surto que ele vai interpretar. Nunca o nome de um som, de outro investigador ou do que vem depois.
 - Cada surto tem um efeito só dele na página do jogador, que passa quando o surto termina. O código da página numera os efeitos e não traz os nomes: quem o abre não descobre o que ainda pode acontecer.
 - Uma carta do Guardião fica na página até a próxima, também para um celular que volta. Um link novo a apaga: quem tinha o antigo não é o destinatário.

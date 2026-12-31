@@ -34,7 +34,7 @@ Com a sessão aberta, a página do tomo também serve para:
 - **Responder ao teste de INT**, quando uma perda de 5 ou mais o pede.
 - **Trocar cartas:** em **Sussurrar**, escreva na página do jogador, e a frase aparece em tinta no celular dele. Ele responde por **Escrever ao Guardião**, e só você lê.
 
-Prefere mudar a Sanidade você mesmo? Desmarque **Jogadores mudam a própria Sanidade pelo celular**, na sala dos fones. As cartas continuam.
+Prefere mudar a Sanidade você mesmo? Desmarque **Jogadores mudam a própria Sanidade pelo celular**, na sala dos fones. As cartas continuam. Quem está ausente hoje também só lê e escreve cartas.
 
 Bom saber:
 

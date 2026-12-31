@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.1.3] - 2026-12-31
+
+### Corrigido
+- No celular, quem está ausente hoje não muda mais a Sanidade nem faz testes de INT e CON. A ficha e as cartas continuam.
+- Os testes de INT e CON que um jogador faz no celular agora avisam o Guardião, com o nome do investigador.
+- No Preparo, a ficha de quem está morrendo se destaca, como já acontecia no Ao Vivo.
+
 ## [1.1.2] - 2026-12-31
 
 ### Acabamento

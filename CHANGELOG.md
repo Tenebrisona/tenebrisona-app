@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.1.3] - 2026-12-31
+
+### Fixed
+- On the phone, who is away today no longer changes their Sanity nor makes INT and CON rolls. They still read the sheet and write letters.
+- The INT and CON rolls that a player makes on the phone now tell the Keeper, with the name of the investigator.
+- In Prep, the sheet of who is dying stands out, as it already did in Live.
+
 ## [1.1.2] - 2026-12-31
 
 ### Finish
