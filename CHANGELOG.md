@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.3] - 2026-12-31
+
+### Prep
+- The warning about missing files, at the foot of Prep and in the Dossier, opens Liber Azathoth with only those sounds. The Dossier also says their names.
+
 ## [0.7.2] - 2026-12-31
 
 ### Backups

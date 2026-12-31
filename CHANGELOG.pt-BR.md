@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.3] - 2026-12-31
+
+### Preparo
+- O aviso de arquivos ausentes, no pé do Preparo e no Dossiê, abre o Liber Azathoth só com esses sons. O Dossiê também diz os nomes deles.
+
 ## [0.7.2] - 2026-12-31
 
 ### Cópias de segurança

@@ -177,7 +177,7 @@ A cor vem do estado calculado em `src/state/`; a tela nunca compara pontos de sa
 - **Preparo:** abas, um assunto por vez. A partir de `78rem`, o cabeçalho tem uma linha e os sinais ficam no fim da linha das abas; abaixo disso, na segunda linha do cabeçalho. **Ao Vivo:** três estações, "Mesa e Sanidade", "Palco sonoro" e a da tensão, cada uma com moldura inteira (`.station`). As duas primeiras têm um título enxuto; a terceira tem no lugar dele as abas "Tensão" e "Perseguição", sem rolagem da página, de 800×600 para cima. Um conjunto sem nada para hoje (cenas, playlists, loops, voz) não ocupa lugar. Nada muda de lugar quando o estado muda. As saídas da investigação só existem no Preparo, longe dos botões de modo: um clique perdido não encerra a sessão.
 - Alvos: 40 px no mínimo; 44 px ou mais no Ao Vivo; os de disparo, maiores.
 - Quebra em `60rem`. O Ao Vivo passa ao modo compacto antes, com menos de `75rem` de largura ou `43rem` de altura: cenas, playlists e loops dividem um painel. O tamanho das estações não depende do estado do jogo.
-- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba. Em janela pequena, só no Dossiê.
+- **Pé do Preparo** (`Readiness`): uma linha diz o que o Ao Vivo vai ter, e cada item leva à sua aba; arquivos ausentes levam ao Liber Azathoth, já filtrado. Em janela pequena, só no Dossiê.
 
 ## Elevation & Depth
 

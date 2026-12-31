@@ -177,7 +177,7 @@ The color comes from the state worked out in `src/state/`; the screen never comp
 - **Prep:** tabs, one subject at a time. From `78rem` on, the header has one row and the signals sit at the end of the row of tabs; below that, on the second row of the header. **Live:** three stations, "Table and Sanity", "Sound stage" and the tension one, each with a full frame (`.station`). The first two have a compact title; the third has in its place the tabs "Tension" and "Chase", with no page scrolling, from 800×600 up. A set with nothing for today (scenes, playlists, loops, voice) takes no space. Nothing changes place when the state changes. The exits of the investigation only exist in Prep, away from the mode buttons: a stray click does not end the session.
 - Targets: 40 px at least; 44 px or more in Live; the trigger ones, larger.
 - Breakpoint at `60rem`. Live goes to compact mode earlier, with less than `75rem` of width or `43rem` of height: scenes, playlists and loops share one panel. The size of the stations does not depend on the state of the game.
-- **Foot of Prep** (`Readiness`): one line says what Live is going to have, and each item leads to its tab. In a small window, only in the Dossier.
+- **Foot of Prep** (`Readiness`): one line says what Live is going to have, and each item leads to its tab; missing files lead to Liber Azathoth, already filtered. In a small window, only in the Dossier.
 
 ## Elevation & Depth
 

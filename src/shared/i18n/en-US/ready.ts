@@ -11,5 +11,8 @@ export const ready = {
   voices_one: '{count} voice of yours',
   voices_other: '{count} voices of yours',
   allVoices: 'All voices',
-  noVoice: 'No voice'
+  noVoice: 'No voice',
+  missing_one: '{count} missing file ({names}): locate in Liber Azathoth',
+  missing_other: '{count} missing files ({names}): locate in Liber Azathoth',
+  missingHint: '{missing}: {names}. Locate in Liber Azathoth'
 } satisfies MessagesLike<typeof base>
