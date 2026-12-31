@@ -425,14 +425,28 @@ test('a voice is created, renamed, edited and saved while a recording repeats wi
     assert.equal(await top(), before, `the choice moves the controls in ${width}x${height}`)
     await app.click('Voz limpa')
   }
-  // The focus is on the choice, so its key works; on a control of the voice, it does not
+  // From the choice, and from a control of the voice, which is where the Keeper is while it changes
   await pressKey()
   await waitForTone(880, 25, 'the modulated voice, by the key')
   assert.equal(await pressed(), 'Modulada')
   await app.evaluate(() => document.querySelector('[data-param="pitch_semitones"]').focus())
   await pressKey()
-  await sleep(300)
+  await waitFor(async () => (await pressed()) === 'Voz limpa', 'the key on a control of the voice')
+  await pressKey()
+  await waitFor(async () => (await pressed()) === 'Modulada', 'the key to switch back')
+  // In a field it is only a letter
+  const name = () => app.evaluate(() => {
+    const field = document.querySelector('.studio-scroll input[type="text"]')
+    field.focus()
+    field.setSelectionRange(field.value.length, field.value.length)
+    return field.value
+  })
+  const before = await name()
+  await pressKey()
+  assert.equal(await name(), `${before}c`)
   assert.equal(await pressed(), 'Modulada')
+  await app.press('Backspace', 'Backspace', 8)
+  assert.equal(await name(), before)
   // Turned off in the settings, the letter does nothing and the screen does not show it
   const setMode = (mode) => app.evaluate(async (mode) => (await import('/src/state/shortcuts.store.ts')).useShortcutsStore.getState().setMode(mode), mode)
   const keyHint = () => app.evaluate(() => document.querySelector('.studio-compare-key')?.textContent ?? null)

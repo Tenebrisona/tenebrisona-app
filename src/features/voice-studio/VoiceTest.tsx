@@ -1,12 +1,12 @@
 import { useEffect, useSyncExternalStore } from 'react'
-import type { KeyboardEvent } from 'react'
 import { PiMicrophoneFill, PiMicrophoneSlashFill, PiPlayFill, PiRecordFill, PiStopFill } from 'react-icons/pi'
 import { VoiceModulator } from '../../audio/VoiceModulator'
 import type { VoiceState } from '../../audio/VoiceModulator'
 import { TAKE_SECONDS } from '../../audio/voice-take'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
-import { COMPARE_KEY, isShortcutPress, keyLabel } from '../../shared/shortcuts'
+import { COMPARE_KEY, keyLabel } from '../../shared/shortcuts'
+import { useHotkeys } from '../../shared/ui/use-hotkeys'
 import { useShortcutsStore } from '../../state/shortcuts.store'
 import Meter from './Meter'
 
@@ -47,13 +47,11 @@ export default function VoiceTest() {
   const { mode, load } = useShortcutsStore()
   const compareKey = keyLabel(COMPARE_KEY, mode)
   useEffect(() => void load(), [load])
-  const compareByKey = (event: KeyboardEvent) => {
-    if (event.key.toUpperCase() !== COMPARE_KEY || event.repeat || !isShortcutPress(event, mode)) return
-    if (canPlay) VoiceModulator.setTakeClean(!isTakeClean)
-  }
+  // In the whole page: what changes the voice is outside of this section
+  useHotkeys(canPlay ? { [COMPARE_KEY.toLowerCase()]: () => VoiceModulator.setTakeClean(!isTakeClean) } : {}, mode)
 
   return (
-    <section className="studio-test" aria-label={t('voiceStudio.test')} onKeyDown={compareByKey}>
+    <section className="studio-test" aria-label={t('voiceStudio.test')}>
       <div className="studio-test-buttons">
         <button
           type="button"

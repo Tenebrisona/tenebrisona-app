@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.1.1] - 2026-12-31
+
+### Criador de Vozes
+- A tecla C troca entre a voz limpa e a modulada também enquanto você ajusta os controles da voz.
+
 ## [1.1.0] - 2026-12-31
 
 ### Liber Azathoth

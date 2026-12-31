@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.1.1] - 2026-12-31
+
+### Voice Creator
+- The C key switches between the clean and the modulated voice also while you change the controls of the voice.
+
 ## [1.1.0] - 2026-12-31
 
 ### Liber Azathoth
