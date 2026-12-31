@@ -16,6 +16,9 @@ const type = (index, value) => app.evaluate((index, value) => {
   input.dispatchEvent(new Event('input', { bubbles: true }))
 }, index, value)
 const outcome = () => app.evaluate(() => document.querySelector('.epilogue-outcome').innerText.replace(/\s+/g, ' '))
+/** The signs beside each name. */
+const marks = () => app.evaluate(() => [...document.querySelectorAll('.epilogue-people li')].map((node) =>
+  [...node.querySelectorAll('.epilogue-mark')].map(({ title }) => title).join(', ')))
 const layout = () => app.evaluate(() => {
   const modal = document.querySelector('.epilogue')
   const { left, right, top, bottom } = modal.getBoundingClientRect()
@@ -61,6 +64,7 @@ for (const [width, height] of [[800, 600], [1280, 720]]) {
     await app.waitForText('Neste capítulo: perdeu 12 pontos, 1 surto.')
     await sleep(300)
     await shot(`reward-${width}`)
+    assert.deepEqual(await marks(), ['Insanidade indefinida', '', ''])
     for (const practice of ['Internação', 'Autoajuda', 'Cuidado particular']) {
       await app.click(practice)
       assert.deepEqual(await layout(), { isInside: true, overflows: false, small: [] }, practice)
@@ -86,6 +90,7 @@ test('applies what the dice said, and closes the chapter', async () => {
   await waitFor(async () => Number((await minds())[0].split(' ')[0]) > 48, 'the reward')
   const rewarded = Number((await minds())[0].split(' ')[0])
   await app.waitForText('feito')
+  assert.deepEqual(await marks(), ['Insanidade indefinida, feito', '', ''])
   await app.click('Cuidado particular')
   await type(0, 40)
   await type(1, 1)
@@ -108,5 +113,23 @@ test('applies what the dice said, and closes the chapter', async () => {
   await app.click('Investigadores', '.session-tabs')
   await app.click('Epílogo')
   await app.waitForText('Neste capítulo, nada abalou Harvey Walters.')
+  assert.deepEqual(await marks(), ['', '', ''])
+  await app.click('Continuar depois')
+})
+
+test('when nobody survives, the chapter can still be closed', async () => {
+  await app.evaluate(async () => {
+    const { investigators, setDead } = (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState()
+    for (const { id } of investigators) setDead(id, true)
+  })
+  await app.click('Epílogo')
+  await app.waitForText('Ninguém sobreviveu a este capítulo.')
+  assert.equal(await app.evaluate(() => document.querySelector('.epilogue-people')), null)
+  await sleep(300)
+  await shot('nobody')
+  await app.click('Encerrar o capítulo')
+  await app.waitForText('Não dá para desfazer')
+  await app.click('Encerrar', '.epilogue-closing')
+  await waitFor(() => app.evaluate(() => document.querySelector('dialog[open]') === null), 'the window to close')
   assert.deepEqual(app.problems, [])
 })

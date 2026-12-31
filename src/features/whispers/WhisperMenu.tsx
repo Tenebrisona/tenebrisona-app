@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { PiStopFill, PiWarningFill } from 'react-icons/pi'
+import { PiMagnifyingGlassBold, PiStopFill, PiWarningFill } from 'react-icons/pi'
 import { listenerOf, onWhisperLost, sendWhisper, stopWhisper, useWhisperStore } from '../../state/whisper.store'
 import { useAudioStore } from '../../state/audio.store'
 import { t } from '../../shared/i18n'
@@ -9,6 +9,7 @@ import type { Investigator } from '../../shared/types/investigation.types'
 import { LETTER_MAX_LENGTH, WHISPER_SYNTHS } from '../../shared/types/whisper.types'
 import type { WhisperCue } from '../../shared/types/whisper.types'
 import Modal from '../../shared/ui/modal/modal'
+import SoundPickerModal from '../soundboard/SoundPickerModal'
 import { useSessionLogStore } from '../investigations/session-log.store'
 import './whispers.css'
 
@@ -28,7 +29,9 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
   const { id, character_name: name, investigation_id: investigationId } = investigator
   const isConnected = useWhisperStore((state) => listenerOf(state, id) !== undefined)
   const assets = useAudioStore((s) => s.assets)
-  const favorites = assets.filter((asset) => asset.favorite === 1 && !asset.missing_flag && (asset.type === 'sfx' || asset.type === 'voice'))
+  const sounds = assets.filter((asset) => !asset.missing_flag && (asset.type === 'sfx' || asset.type === 'voice'))
+  const favorites = sounds.filter((asset) => asset.favorite === 1)
+  const [isPicking, setIsPicking] = useState(false)
   const [sent, setSent] = useState<Sent | null>(null)
   const isSending = useRef(false)
   const hasRoom = useWhisperStore(({ status }) => status.seats.some((seat) => seat.investigatorId === id))
@@ -80,44 +83,59 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
     : ''
 
   return (
-    <Modal title={t('whispers.whisperTo', { name })} className="whisper-menu" onClose={onClose}>
-      {hasRoom && (
-        <form className="whisper-letter" onSubmit={(e) => void write(e)}>
-          <h4 id="whisper-letter">{t('whispers.letter', { name })}</h4>
-          <input
-            type="text"
-            maxLength={LETTER_MAX_LENGTH}
-            aria-labelledby="whisper-letter"
-            aria-describedby="whisper-letter-note"
-            value={letter}
-            onChange={(e) => setLetter(e.target.value)}
-          />
-          <button type="submit" disabled={letter.trim() === ''}>{t('whispers.letterSend')}</button>
-          <p id="whisper-letter-note" className="hint" role="status">{t(`whispers.${letterState}`)}</p>
-        </form>
-      )}
-      <h4 id="whisper-synths">{t('whispers.synths')}</h4>
-      <div className="whisper-synths" role="group" aria-labelledby="whisper-synths">
-        {WHISPER_SYNTHS.map((synth) => cueButton(synth, { kind: 'synth', synth }, t(`whispers.synth_${synth}`)))}
-      </div>
-      <h4 id="whisper-favorites">{t('whispers.favorites')}</h4>
-      {favorites.length === 0 ? (
-        <p className="hint">{t('whispers.noFavorites')}</p>
-      ) : (
-        <div className="whisper-favorites" role="group" aria-labelledby="whisper-favorites">
-          {favorites.map((asset) => cueButton(asset.id, { kind: 'asset', assetId: asset.id }, asset.title))}
+    <>
+      <Modal title={t('whispers.whisperTo', { name })} className="whisper-menu" onClose={onClose}>
+        {hasRoom && (
+          <form className="whisper-letter" onSubmit={(e) => void write(e)}>
+            <h4 id="whisper-letter">{t('whispers.letter', { name })}</h4>
+            <input
+              type="text"
+              maxLength={LETTER_MAX_LENGTH}
+              aria-labelledby="whisper-letter"
+              aria-describedby="whisper-letter-note"
+              value={letter}
+              onChange={(e) => setLetter(e.target.value)}
+            />
+            <button type="submit" disabled={letter.trim() === ''}>{t('whispers.letterSend')}</button>
+            <p id="whisper-letter-note" className="hint" role="status">{t(`whispers.${letterState}`)}</p>
+          </form>
+        )}
+        <h4 id="whisper-synths">{t('whispers.synths')}</h4>
+        <div className="whisper-synths" role="group" aria-labelledby="whisper-synths">
+          {WHISPER_SYNTHS.map((synth) => cueButton(synth, { kind: 'synth', synth }, t(`whispers.synth_${synth}`)))}
         </div>
-      )}
-      <p className={`whisper-status ${isProblem ? 'is-problem' : ''}`} role="status">
-        {isProblem && <PiWarningFill aria-hidden="true" />}
-        <span>{status}</span>
-      </p>
-      <div className="actions">
-        <button type="button" disabled={!isConnected} onClick={() => stopWhisper(id)}>
-          <PiStopFill aria-hidden="true" />{t('whispers.stop')}
+        <h4 id="whisper-favorites">{t('whispers.favorites')}</h4>
+        {favorites.length === 0 ? (
+          <p className="hint">{t('whispers.noFavorites')}</p>
+        ) : (
+          <div className="whisper-favorites" role="group" aria-labelledby="whisper-favorites">
+            {favorites.map((asset) => cueButton(asset.id, { kind: 'asset', assetId: asset.id }, asset.title))}
+          </div>
+        )}
+        <button type="button" className="whisper-other" aria-haspopup="dialog" disabled={!isConnected || sounds.length === 0} onClick={() => setIsPicking(true)}>
+          <PiMagnifyingGlassBold aria-hidden="true" />{t('whispers.chooseOther')}
         </button>
-        <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.close')}</button>
-      </div>
-    </Modal>
+        <p className={`whisper-status ${isProblem ? 'is-problem' : ''}`} role="status">
+          {isProblem && <PiWarningFill aria-hidden="true" />}
+          <span>{status}</span>
+        </p>
+        <div className="actions">
+          <button type="button" disabled={!isConnected} onClick={() => stopWhisper(id)}>
+            <PiStopFill aria-hidden="true" />{t('whispers.stop')}
+          </button>
+          <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.close')}</button>
+        </div>
+      </Modal>
+      {isPicking && (
+        <SoundPickerModal
+          title={t('whispers.chooseFor', { name })}
+          sounds={sounds}
+          chosen={new Set()}
+          isSecret
+          onPick={({ id: assetId, title }) => void send({ kind: 'asset', assetId }, title)}
+          onClose={() => setIsPicking(false)}
+        />
+      )}
+    </>
   )
 }

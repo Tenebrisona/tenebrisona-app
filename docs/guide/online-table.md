@@ -24,7 +24,7 @@ Only one person hears footsteps behind them. The others see their face. It is th
 1. In Prep, on the **Investigators** tab, press **Open table phones**. If Windows Firewall asks, allow private networks.
 2. On the card of the investigator, open **QR and link**. The player scans the code with the camera, puts on headphones and taps **Open the tome**: the cover opens on the page of their investigator.
 3. Press **Test phone**. The player should hear it.
-4. Use **Whisper** to send a sound, in Prep or in Live. Bouts can also play only on the phone: **Settings > Connected Table > Table headphones (LAN)** says how each investigator starts.
+4. Use **Whisper** to send a sound, in Prep or in Live. The favorites are at hand, and **Choose another sound** searches all your effects and voices. Bouts can also play only on the phone: **Settings > Connected Table > Table headphones (LAN)** says how each investigator starts.
 
 With the session open, the page of the tome is also where the player can:
 

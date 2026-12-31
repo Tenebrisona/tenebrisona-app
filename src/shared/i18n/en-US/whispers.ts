@@ -46,6 +46,8 @@ export const whispers = {
   synth_heartbeat: 'Heartbeat',
   synth_abyss: 'Drone',
   favorites: 'Liber favorites',
+  chooseOther: 'Choose another sound',
+  chooseFor: 'Sound of the Liber for {name}',
   noFavorites: 'Mark effects or voices as favorites in the Liber Azathoth.',
   sending: 'Sending: {title}',
   sent: 'Playing in private: {title}',

@@ -10,6 +10,15 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 - **Pessoa significativa:** a sala é nova, com duas portas abertas, uma janela com cortina e a sombra de quem está ali no chão. A figura não sai mais do lugar quando a página rola, nem troca de pessoa quando o teclado abre.
 - **Fuga em pânico:** o corredor é novo, e a porta no fim chega perto e se afasta.
 
+## [1.5.0] - 2026-12-31
+
+### Fones da Mesa
+- Em Sussurrar, "Escolher outro som" busca em todos os efeitos e vozes do Liber, sem precisar favoritar antes. A janela não tem prévia, porque a mesa ouviria.
+
+### Epílogo
+- Ao lado de cada nome aparece quem tem insanidade indefinida e quem já fez algo neste epílogo.
+- Quando ninguém sobrevive, o Epílogo diz isso e convida a encerrar o capítulo, em vez de abrir vazio.
+
 ## [1.4.3] - 2026-12-31
 
 ### Corrigido

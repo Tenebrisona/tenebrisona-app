@@ -24,7 +24,7 @@ Só uma pessoa ouve os passos atrás dela. As outras veem a cara que ela faz. É
 1. No Preparo, na aba **Investigadores**, aperte **Abrir Fones da Mesa**. Se o Firewall do Windows perguntar, permita redes privadas.
 2. No cartão do investigador, abra **QR e link**. O jogador lê o código com a câmera, põe o fone e toca em **Abrir o tomo**: a capa se abre na página do investigador dele.
 3. Aperte **Testar fone**. O jogador deve ouvir.
-4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os surtos também podem tocar só no celular: **Configurações > Mesa Conectada > Fones da Mesa (LAN)** diz como cada investigador começa.
+4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os favoritos ficam à mão, e **Escolher outro som** busca em todos os seus efeitos e vozes. Os surtos também podem tocar só no celular: **Configurações > Mesa Conectada > Fones da Mesa (LAN)** diz como cada investigador começa.
 
 Com a sessão aberta, a página do tomo também serve para:
 

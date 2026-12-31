@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { PiCheckBold, PiDiceFiveFill } from 'react-icons/pi'
+import type { FormEvent, ReactNode } from 'react'
+import { PiBrainFill, PiCheckBold, PiDiceFiveFill } from 'react-icons/pi'
 import { useInvestigatorsStore } from '../../state/investigators.store'
 import {
   ANALYST_SKILL, DEFAULT_OPTIONS, INSTITUTION_ODDS, REWARD_BONUS, REWARD_COUNT, REWARD_SIDES, canPractice, closingEvents, isRolled, outcomeOf, rollMissing, rollsFor
 } from '../../state/epilogue-rules'
 import type { Dice, DiceRoll, Outcome, PracticeOptions } from '../../state/epilogue-rules'
+import { hasSonicScar } from '../../state/sanity-rules'
 import { describePhase } from '../../shared/game-labels'
 import { readTimeline } from '../../shared/timeline'
 import type { TimelineEvent } from '../../shared/timeline'
@@ -76,8 +77,14 @@ export default function EpilogueModal({ investigationId, onClose }: { investigat
   return (
     <Modal key="epilogue" title={t('epilogue.title')} className="epilogue" onClose={onClose}>
       {hasFailed && <p className="message is-error" role="alert">{t('epilogue.readFailed')}</p>}
-      <ul className="epilogue-people" aria-label={t('epilogue.people')}>
-        {people.map(({ id, character_name: name, sanity }) => (
+      {people.length === 0 && (
+        <div className="empty-state">
+          <p>{t('epilogue.noSurvivors')}</p>
+          <p className="hint">{t('epilogue.noSurvivorsHint')}</p>
+        </div>
+      )}
+      {people.length > 0 && <ul className="epilogue-people" aria-label={t('epilogue.people')}>
+        {people.map(({ id, character_name: name, sanity, mind }) => (
           <li key={id}>
             <button
               type="button"
@@ -90,10 +97,12 @@ export default function EpilogueModal({ investigationId, onClose }: { investigat
             >
               <span className="epilogue-name">{name}</span>{' '}
               <span className="numeric">{sanity}</span>
+              {hasSonicScar(mind) && <Mark text={t('game.indefinite')}><PiBrainFill aria-hidden="true" /></Mark>}
+              {events && recordOf(events, id).practices.length > 0 && <Mark text={t('epilogue.done')}><PiCheckBold aria-hidden="true" /></Mark>}
             </button>
           </li>
         ))}
-      </ul>
+      </ul>}
       {chosen && (
         <Life key={chosen.id} investigator={chosen} record={events && recordOf(events, chosen.id)} options={options} onOptions={setOptions} onApply={(...step) => apply(chosen, ...step)} />
       )}
@@ -103,6 +112,16 @@ export default function EpilogueModal({ investigationId, onClose }: { investigat
         <button type="button" data-ui-sound="small" className="is-primary" onClick={() => setIsClosing(true)}>{t('epilogue.close')}</button>
       </div>
     </Modal>
+  )
+}
+
+/** A sign beside a name, with its words for the mouse and for a screen reader. */
+function Mark({ text, children }: { text: string; children: ReactNode }) {
+  return (
+    <span className="epilogue-mark" title={text}>
+      {children}
+      <span className="visually-hidden"> {text}</span>
+    </span>
   )
 }
 

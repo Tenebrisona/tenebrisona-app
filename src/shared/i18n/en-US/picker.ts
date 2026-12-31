@@ -2,6 +2,7 @@ import type { MessagesLike } from '../types.js'
 import type { picker as base } from '../pt-BR/picker.js'
 
 export const picker = {
+  secretHint: 'No preview here: the whole table would hear it.',
   search: 'Search by name, tag, note, BPM…',
   favorites: 'Favorites only',
   isFavorite: 'favorite',
