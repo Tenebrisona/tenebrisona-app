@@ -40,7 +40,8 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   chase_started: 'tension',
   chase_obstacle: 'tension',
   chase_escaped: 'tension',
-  chase_caught: 'tension'
+  chase_caught: 'tension',
+  note_jotted: 'session'
 }
 
 const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
@@ -161,6 +162,8 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return t(payload.role === 'pursue' ? 'timeline.chasePreyEscaped' : 'timeline.chaseEscaped')
     case 'chase_caught':
       return t(payload.role === 'pursue' ? 'timeline.chasePreyCaught' : 'timeline.chaseCaught')
+    case 'note_jotted':
+      return typeof payload.text === 'string' && payload.text !== '' ? t('timeline.noteText', { text: payload.text }) : t('timeline.note')
   }
 }
 

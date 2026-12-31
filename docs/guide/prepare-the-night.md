@@ -69,7 +69,7 @@ If you have the separate layers of a piece (stems), choose **Music layers** and 
 - **Tension** tries the levels and prepares the terrain and music of a chase.
 - **Voice** tries the voices and marks the ones that go to Live. See [Voices and outputs](voices-and-outputs.md).
 - **Dossier** gathers what the investigation has and keeps your notes. Start a line with `#` to create a section: it becomes a button that goes straight there. In Live, `J` opens the same notes.
-- **Timeline** keeps what happened: losses, bouts, tension and sounds. Export it to Markdown or JSON and let it write half of your recap.
+- **Timeline** keeps what happened: losses, bouts, tension, sounds and your quick notes. Export it to Markdown or JSON and let it write half of your recap.
 
 ![Timeline with the events of a session](../assets/screens/en-US/timeline.webp)
 

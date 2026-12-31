@@ -4,6 +4,7 @@ import { PiPencilSimpleFill, PiXBold } from 'react-icons/pi'
 import type { Investigation } from '../../shared/types/investigation.types'
 import { notesSections, withJot } from '../investigations/notes-text'
 import { useNotesStore } from '../investigations/notes.store'
+import { useSessionLogStore } from '../investigations/session-log.store'
 import Notices from '../soundboard/Notices'
 import type { Notice } from '../soundboard/Notices'
 import { useAtmosphere, useScenePlayer } from '../soundboard/scene-player'
@@ -71,12 +72,15 @@ export default function LiveDossier({ investigation, notices, jot, onJot, onClos
     event.preventDefault()
     const line = jot.trim()
     if (!line) return
-    const time = formatDate(new Date(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    const now = new Date()
+    const time = formatDate(now, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
     const next = withJot(text, `[${time}] ${line}`, t('dossier.jots'))
     setIsFull(next === null)
     if (next === null) return
     useNotesStore.getState().write(id, next)
     void useNotesStore.getState().flush()
+    // The timeline tells it too, among what was heard and lost at that moment
+    useSessionLogStore.getState().addEntry(id, 'note_jotted', { text: line }, now)
     onJot('')
     // Out of the field, so that the next key is of the session again
     reader.current?.focus()
