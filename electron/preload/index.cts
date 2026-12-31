@@ -168,6 +168,7 @@ const api: TenebrisonaAPI = {
 
   // --- Audio ---
   downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
+  cancelDownload: () => ipcRenderer.invoke('audio:cancelDownload'),
 
   hasMenuMusic: () => ipcRenderer.invoke('audio:hasMenuMusic'),
 

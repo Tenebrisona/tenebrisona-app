@@ -3,7 +3,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough } from 'node:stream'
-import { afterAll, beforeEach, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }))
 vi.mock('child_process', () => ({ spawn }))
@@ -15,11 +15,11 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }))
 const path = join(dir, 'Órgão da igreja [abc-123].mp3')
 writeFileSync(path, 'x')
 
-let child: EventEmitter & { stdout: PassThrough }
+let child: EventEmitter & { stdout: PassThrough; pid: number; kill: ReturnType<typeof vi.fn> }
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {})
   spawn.mockReset().mockImplementation(() => {
-    child = Object.assign(new EventEmitter(), { stdout: new PassThrough() })
+    child = Object.assign(new EventEmitter(), { stdout: new PassThrough(), pid: 42, kill: vi.fn() })
     return child
   })
 })
@@ -85,4 +85,50 @@ it('tells a download that failed from a yt-dlp that is not installed', async () 
   const broken = DownloaderService.download('https://example.com/som')
   child.emit('error', Object.assign(new Error('spawn yt-dlp EACCES'), { code: 'EACCES' }))
   expect(await broken).toEqual({ status: 'failed' })
+})
+
+describe('a download that has to stop', () => {
+  const { platform } = process
+  const on = (value: string) => Object.defineProperty(process, 'platform', { value })
+  afterEach(() => {
+    on(platform)
+    vi.useRealTimers()
+  })
+
+  it('answers at once when the Keeper gives up, and does not import what comes late', async () => {
+    on('linux')
+    const download = DownloaderService.download('https://example.com/som')
+    DownloaderService.cancel()
+    expect(await download).toEqual({ status: 'canceled' })
+    expect(child.kill).toHaveBeenCalledTimes(1)
+    finish([], 1)
+    await new Promise((resolve) => child.once('close', resolve))
+    expect(console.error).not.toHaveBeenCalled()
+    DownloaderService.cancel()
+    expect(child.kill).toHaveBeenCalledTimes(1)
+  })
+
+  it('ends on Windows what yt-dlp started too', async () => {
+    on('win32')
+    const download = DownloaderService.download('https://example.com/som')
+    const ytDlp = child
+    DownloaderService.cancel()
+    await download
+    expect(spawn.mock.lastCall!.slice(0, 2)).toEqual(['taskkill', ['/pid', '42', '/t', '/f']])
+    child.emit('error', new Error('ENOENT'))
+    expect(ytDlp.kill).toHaveBeenCalled()
+  })
+
+  it('does not wait forever, and leaves nothing waiting after one that ended', async () => {
+    on('linux')
+    vi.useFakeTimers()
+    const download = DownloaderService.download('https://example.com/som')
+    vi.advanceTimersByTime(30 * 60 * 1000)
+    expect(await download).toEqual({ status: 'timed_out' })
+    expect(child.kill).toHaveBeenCalledTimes(1)
+    const other = DownloaderService.download('https://example.com/som')
+    child.emit('error', new Error('x'))
+    await other
+    expect(vi.getTimerCount()).toBe(0)
+  })
 })

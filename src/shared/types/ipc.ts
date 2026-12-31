@@ -52,6 +52,10 @@ export type DownloadResult =
   | { status: 'downloaded'; filePath: string; title: string; duration_ms: number | null }
   /** yt-dlp is not installed. */
   | { status: 'missing_tool' }
+  /** The Keeper gave up. */
+  | { status: 'canceled' }
+  /** It went on for longer than any sound needs. */
+  | { status: 'timed_out' }
   | { status: 'failed' }
 export type RelinkResult =
   | { status: 'relinked'; asset: Asset }
@@ -440,6 +444,8 @@ export interface TenebrisonaAPI {
   // Audio
   /** Downloads with the yt-dlp of the computer, without importing. The image of the page goes beside the file. */
   downloadAudio: (uri: string) => Promise<DownloadResult>
+  /** The download answers `canceled`. Without one, nothing happens. */
+  cancelDownload: () => Promise<void>
 
   /** If the music of the menu came with this copy of the app: it is not in the repository. Its URL is MENU_MUSIC_URL. */
   hasMenuMusic: () => Promise<boolean>

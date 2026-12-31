@@ -130,6 +130,8 @@ export const library = {
   'import.linkHint': 'Usa o yt-dlp instalado neste computador. Baixe só o que você tem direito de usar.',
   'import.download': 'Baixar e importar',
   'import.downloading': 'Baixando…',
+  'import.cancelDownload': 'Cancelar o download',
+  'import.linkTimedOut': 'O download passou de 30 minutos e foi interrompido. Confira a internet e baixe de novo: ele continua de onde parou, se o site permitir.',
   'import.missingTool': 'O yt-dlp não foi encontrado neste computador. Instale-o, junto com o ffmpeg, deixe-o no PATH e abra o app de novo.',
   'import.linkFailed': 'Não foi possível baixar deste endereço. Confira o link e a internet e tente de novo.',
   'row.usageTitle': 'Onde está em uso',

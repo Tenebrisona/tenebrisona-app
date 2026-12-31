@@ -99,6 +99,15 @@ describe('a link', () => {
     expect(importAsset.mock.calls.map(([{ title }]) => title)).toEqual(['a', 'bb', 'ccc'])
   })
 
+  it('goes back to the start, without a warning, when the Keeper cancels', async () => {
+    downloadAudio.mockResolvedValueOnce({ status: 'canceled' })
+    expect(await link()).toBe(false)
+    expect(useImportStore.getState().link).toBe('idle')
+    downloadAudio.mockResolvedValueOnce({ status: 'timed_out' })
+    await link()
+    expect(useImportStore.getState().link).toBe('timed_out')
+  })
+
   it('tells why there is nothing to import', async () => {
     downloadAudio.mockResolvedValueOnce({ status: 'missing_tool' })
     expect(await link()).toBe(false)
