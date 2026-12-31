@@ -19,6 +19,8 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - One continuous scene at a time; a sequence runs on top of it, and `Esc` ends the sequence first.
 - The microphone closes 50 ms after the click, so that the voice goes away without a pop.
 - The Dossier of Live opens for reading: a focused text field would swallow the keys of the session. After a quick note, the focus goes back to the reading for the same reason. A note that does not fit is refused, never cut. It also goes to the timeline, and so to the exported file, as it was written: editing the Dossier later does not change it.
+- When the screen fails, the sound goes on until the Keeper stops it: a sudden silence would be worse for the table. Going back to the app leads to the home screen, and "Continue" opens the investigation again, still in Live.
+- The timeline is saved within 2 s, and not at each event, so that the ones of the same moment go together.
 
 ## Submix and Dialogue Mode
 

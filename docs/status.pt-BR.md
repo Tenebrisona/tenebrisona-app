@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.6.5, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 0.6.6, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 

@@ -4,6 +4,13 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.6] - 2026-12-31
+
+### When something fails
+- If the screen of the app fails, the window no longer stays empty with the sound playing: a notice offers to go back to the app without stopping the sound, to stop everything or to reload.
+- If the app stops suddenly, a window says what happened and opens it again.
+- A power cut no longer takes the last events of the Timeline: each one is saved within 2 seconds. Before, up to nine could wait for one more to be saved.
+
 ## [0.6.5] - 2026-12-30
 
 ### Liber Azathoth

@@ -19,6 +19,8 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
 - O Dossiê do Ao Vivo abre em leitura: um campo de texto com o foco engoliria as teclas da sessão. Depois de uma anotação rápida, o foco volta para a leitura pelo mesmo motivo. Uma anotação que não cabe é recusada, nunca cortada. Ela também vai para a linha do tempo, e portanto para o arquivo exportado, como foi escrita: editar o Dossiê depois não a muda.
+- Quando a tela falha, o som continua até o Guardião parar: um silêncio repentino seria pior para a mesa. Voltar ao app leva à tela inicial, e "Continuar" reabre a investigação, ainda no Ao Vivo.
+- A linha do tempo é salva em até 2 s, e não a cada evento, para os de um mesmo momento irem juntos.
 
 ## Submix e Modo Diálogo
 

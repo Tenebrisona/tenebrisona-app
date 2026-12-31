@@ -4,6 +4,13 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.6] - 2026-12-31
+
+### Quando algo falha
+- Se a tela do app falhar, a janela não fica mais vazia com o som tocando: um aviso oferece voltar ao app sem parar o som, parar tudo ou recarregar.
+- Se o app parar de repente, uma janela diz o que houve e o abre de novo.
+- Uma queda de energia não leva mais os últimos acontecimentos da Linha do tempo: cada um é salvo em até 2 segundos. Antes, até nove podiam esperar por mais um para serem salvos.
+
 ## [0.6.5] - 2026-12-30
 
 ### Liber Azathoth
