@@ -1,7 +1,8 @@
 import { create } from 'zustand'
-import { boutLabel } from '../shared/game-labels'
+import { boutLabel, boutOmen } from '../shared/game-labels'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { PhoneAct, PhoneActMessage, PhoneSheet } from '../shared/types/whisper.types'
+import { BOUT_KINDS } from '../shared/types/sanity.types'
 import { rollD10 } from './bout-table'
 import { thresholdFromSanity } from './group-sanity'
 import { useInvestigatorsStore } from './investigators.store'
@@ -28,7 +29,7 @@ export function toPhoneSheet({ id, player_name, mind, status }: Investigator, { 
     threshold: thresholdFromSanity(mind.sanity),
     phase: phase.name,
     insanity: 'insanity' in phase ? phase.insanity.type : null,
-    bout: phase.name === 'bout' ? { label: boutLabel(phase.bout.kind), rounds: phase.bout.rounds } : null,
+    bout: phase.name === 'bout' ? { label: boutLabel(phase.bout.kind), line: boutOmen(phase.bout.kind), rounds: phase.bout.rounds, omen: BOUT_KINDS.indexOf(phase.bout.kind) + 1 } : null,
     isDead,
     canLose: !isDead && canLoseSanity(mind),
     canGain: !isDead && canGainSanity(mind),

@@ -5,6 +5,7 @@
  * Order of the sound: the player of the cues, the volume of the phone.
  */
 import type { createAcoustics as CreateAcoustics } from '../../src/shared/acoustics.js'
+import type { createOmens as CreateOmens } from './whisper-omens.js'
 import type { TomeTexts, createTomePage as CreateTomePage } from './whisper-tome.js'
 import type { createWhisperPlayer as CreateWhisperPlayer, WhisperPlayer } from './whisper-player.js'
 import type { ToPhone } from './whisper-protocol.js'
@@ -32,7 +33,8 @@ export interface WhisperClientConfig {
 
 export function runWhisperClient(
   config: WhisperClientConfig, createPlayer: typeof CreateWhisperPlayer, createSynth: typeof CreateSynth, createAcoustics: typeof CreateAcoustics,
-  createTomePage: typeof CreateTomePage
+  createTomePage: typeof CreateTomePage,
+  createOmens: typeof CreateOmens
 ): void {
   const VOLUME_KEY = 'tenebrisona.volume'
   const FILE_TIMEOUT_MS = 3800
@@ -77,7 +79,7 @@ export function runWhisperClient(
     socket.send(JSON.stringify(message))
     return true
   }
-  const tome = createTomePage(config.tome, say)
+  const tome = createTomePage(config.tome, say, createOmens)
 
   const readVolume = () => {
     try {

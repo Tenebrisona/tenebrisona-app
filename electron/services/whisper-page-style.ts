@@ -11,7 +11,7 @@ const HIDE = grain('0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1.5 -.55', 260, '.55')
 export const WHISPER_PAGE_STYLE = `
 :root{--backdrop:#04090a;--ink:#0a1416;--sunken:#100d0b;--leather:#15110e;--bone-bright:#ece2d0;--bone:#d8cbb8;--bone-dim:#a89a86;
 --line:#4a3b2c;--line-control:#806a52;--brass:#c0a080;--brass-bright:#d3b594;--brass-dim:#6b5842;--lamp:#e6bd7d;--success:#8fbcae;--danger:#f0c4b4;
---page:#b8a27a;--edge:#6e5836;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--cover:#2c1710;--deep:#140a07;--stain:0;
+--page:#b8a27a;--edge:#6e5836;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--wound:#5e120d;--cover:#2c1710;--deep:#140a07;--stain:0;
 --display:'IM Fell English',Georgia,serif;--ease:cubic-bezier(.2,.7,.2,1);color-scheme:dark}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
@@ -62,6 +62,31 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 [data-tone=bout] .mind{font-size:1.875rem;animation:tremble 5s linear infinite}
 [data-tone=over] .mind{font-style:italic}
 @keyframes tremble{0%,91%,100%{transform:none}92%{transform:translate(1px,-1px) skewX(-2deg)}94%{transform:translate(-2px,0)}96%{transform:translate(1px,1px) skewX(3deg)}98%{transform:translate(-1px,0)}}
+
+/* Um para cada entrada da tabela de surtos, pelo número: o jogador lê esta página, e os nomes não podem estar nela */
+.omen{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s}
+.omen.is-over{z-index:2}
+[data-omen] .omen{opacity:1}
+[data-omen] :is(.page h1,.player,.mind,.reading){text-shadow:0 0 .5rem var(--page),0 0 .25rem var(--page)}
+[data-omen] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 82%,transparent)}
+[data-omen] .page :is(button,textarea):disabled{opacity:.6}
+.page h1 span{display:inline-block}
+.page h1 i{display:inline-block;font-style:normal}
+[data-omen]{--faded:#d8cbb8}
+[data-omen="1"]{--page:#d8cbb8;--edge:#a89a86;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--stain:0}
+[data-omen="1"] .page h1 i{animation:lost 9s ease-in-out infinite}
+@keyframes lost{0%,34%,100%{opacity:1;filter:none}46%,86%{opacity:0;filter:blur(6px)}}
+[data-omen="2"] .reading strong{animation:numb 6s ease-in-out infinite}
+@keyframes numb{0%,40%,100%{filter:none;transform:none}58%,72%{filter:blur(5px);transform:skewX(-9deg)}}
+[data-omen="3"] .leaf::after{box-shadow:inset 1.6rem 0 1.4rem -1rem var(--deep),inset 0 0 4rem .5rem var(--wound)}
+[data-omen="6"] .page{animation:sway 8s ease-in-out infinite}
+@keyframes sway{0%,100%{transform:none}30%{transform:rotate(-2.6deg) translate(-9px,12px) scale(1.03)}62%{transform:rotate(3deg) translate(8px,-9px) scale(1.05)}}
+[data-omen="7"] .mind{animation:rush .64s ease-in-out infinite alternate}
+@keyframes rush{from{transform:translateY(-2px) skewX(-7deg)}to{transform:translateY(4px) skewX(-9deg)}}
+[data-omen="8"] .page h1 i{animation:giggle .74s ease-in-out infinite}
+[data-omen="8"] .dial{animation:giggle .52s ease-in-out infinite}
+@keyframes giggle{0%,100%{transform:none}25%{transform:translateY(-4px) rotate(-5deg)}70%{transform:translateY(3px) rotate(6deg)}}
+[data-omen="10"] .dial svg{animation:turn 9s linear infinite}
 
 .deed{display:grid;grid-template-columns:1fr 1fr;gap:.625rem}
 .deed p{grid-column:1/-1}
