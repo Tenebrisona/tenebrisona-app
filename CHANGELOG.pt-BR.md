@@ -7,7 +7,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ## [1.0.0] - 2026-12-31
 
 ### Loucura no celular
-- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, as letras do nome trocam de lugar na névoa, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, os nervos do corpo se acendem na página, e um membro depois do outro se apaga. Na violência, surge o retrato de uma pessoa, e alguém risca o rosto dela até sumir. Na paranoia, o mostrador é um olho, há outros no escuro, e a página já não garante que só o Guardião lê. Na pessoa significativa, a cada vez que a luz falha, a silhueta é outra e está mais perto.
+- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, as letras do nome trocam de lugar na névoa, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, os nervos do corpo se acendem na página, e um membro depois do outro se apaga. Na violência, o sangue espirra no papel limpo, escorre e seca. Na paranoia, o mostrador é um olho, há outros no escuro, e a página já não garante que só o Guardião lê. Na pessoa significativa, a cada vez que a luz falha, a silhueta é outra e está mais perto.
 - No desmaio, quase tudo se apaga. Na fuga em pânico, o corredor não tem fim. Na histeria, alguém rabiscou um riso na página toda. Na fobia, algo que não dá para ver empurra o pano do outro lado. Na mania, a página é um quadro negro, com a mesma figura e a contagem em giz.
 - Quase todos respondem ao dedo, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
 

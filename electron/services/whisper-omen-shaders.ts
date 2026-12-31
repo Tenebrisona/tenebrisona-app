@@ -107,31 +107,41 @@ c=back+c*hush*smoothstep(.1,1.6,T-way*1.3);
 c*=.97+.03*sin(p.y*1.6);
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
 
-/** An old photo of somebody, and a hand that scratches the face out. In M: red for who is in it, green for the scratches. */
-const PORTRAIT = `
-float who(vec2 p){return texture2D(M,p/R).r;}
-float torn(vec2 p){return texture2D(M,p/R).g;}
+/** Clean paper, and what splashes on it: it shines while it is wet, runs down and dries. In M: red for how much of it there is. `A`: how much of it the paper still keeps. P: drops in the air (x, y, size, where they go). */
+const SPLASH = `
+float wet(vec2 p){return texture2D(M,p/R).r;}
 vec4 omen(vec2 p){
-float age=T-P[0].z,wild=P[0].x,beat=mod(T*1.7,1.),pump=exp(-beat*7.)+.6*exp(-abs(beat-.24)*14.);
-vec2 z=(p-H.xy)*(1.-.02*pump-.035*smoothstep(0.,2.6,age))+H.xy;
-float soft=0.;for(int i=0;i<10;i++){float a=float(i)*2.4,l=3.+float(i)*1.7;soft+=who(z+l*vec2(cos(a),sin(a)));}soft/=10.;
-float m=who(z),far=length((p-H.xy)/vec2(R.x*.5,R.x*.62));
-float mist=fbm(p/85.+vec2(T*.05,-T*.12)),grain=noise(p/1.15+floor(T*12.)*7.)-.5,old=fbm(p/40.+9.);
-vec3 glow=mix(cRose*1.15,cBlood*1.35,smoothstep(.1,.9,far));
-vec3 c=glow*(1.25*exp(-far*far*.75)+.12)*(.5+.8*mist)*(.82+.3*pump);
-c+=cLamp*.32*exp(-far*far*2.6)*(.7+.5*mist);
-c=mix(c,cNight*.18,m);
-c+=cRose*.75*(1.-m)*soft*.35;c+=cRose*.55*m*(1.-smoothstep(.45,1.,soft));
-c*=.86+.3*old;c+=grain*.05;
-float spot=smoothstep(.72,.74,noise(p/9.+31.))*smoothstep(.5,.7,noise(p/60.));c=mix(c,c*1.5+.03,spot*.4);
-float g=torn(p),fibre=noise(p*vec2(.9,.35))*.6+noise(p/1.3)*.4,cut=smoothstep(.24,.46,g+(fibre-.5)*.34);
-float lift=torn(p-vec2(1.6,2.));c*=1.-.6*smoothstep(.2,.6,lift)*(1.-cut);
-float edge=smoothstep(.0,.35,cut)*(1.-smoothstep(.55,.95,g));
-vec3 bare=mix(vec3(.93,.87,.76),vec3(.66,.55,.44),fibre*.8);bare=mix(bare,cBlood*1.2,smoothstep(.6,1.05,.55*noise(p/17.+3.)+.5*g)*.8);
-c=mix(c,bare*(.86+.3*edge),cut*(1.-.5*words(p)));
-c*=1.-.9*smoothstep(.95,1.9,length((p-vec2(R.x*.5,R.y*.42))/vec2(R.x*.52,R.y*.42)));
-c*=1.-.72*words(p);c*=1.-.35*smoothstep(.62,.25,length((p-H.xy)*vec2(.85,1.))/H.z);
-return vec4(c,1.)*smoothstep(0.,.4,T);}`
+float grain=fbm(p/2.6),old=fbm(p/120.+3.),fibre=noise(p*vec2(.22,1.1)+old*4.);
+vec3 paper=cPage*(.93+.1*old+.05*(grain-.5)+.03*(fibre-.5));
+vec2 v=(p-R*.5)/R;paper*=1.-.5*pow(clamp(dot(v,v)*2.,0.,1.),1.6);paper=mix(paper,paper*vec3(1.,.93,.8),smoothstep(.45,.75,old)*.5);
+float quiet=max(max(inBox(p,N+vec4(1,0,-1,0)*R.x*.1,44.),inBox(p,W+vec4(8,0,-8,0),44.)),smoothstep(H.z*.98,H.z*.5,length(p-H.xy)));
+float ragged=.6*noise(p/5.)+.4*noise(p/17.),keep=smoothstep(.0,.16,quiet-ragged*.85);
+float mid=wet(p),near=0.,wide=0.;vec2 fall=vec2(0),lean=vec2(0);
+for(int i=0;i<8;i++){float a=float(i)*.7854;vec2 d=vec2(cos(a),sin(a));float s=wet(p+d*1.7),l=wet(p+d*5.5);near+=s;wide+=l;fall+=d*s;lean+=d*l;}
+near=(near+mid)/9.;wide/=8.;
+float in1=smoothstep(.3,.42,mid),deep=clamp(.25*near+.75*wide,0.,1.);
+vec2 q=p/19.+vec2(0,-T*.1);vec2 wave=vec2(noise(q),noise(q+9.))-.5;
+vec3 n=normalize(vec3(-(fall*.17+lean*.2)+wave*.55*wide,1.));
+vec3 red=mix(vec3(.7,.035,.03),vec3(.4,.008,.016),smoothstep(.2,.98,deep));
+red*=.86+.3*fbm3(p/30.+7.);
+float rim=1.-smoothstep(.3,.75,near);red=mix(red,red*.62,rim*.6);
+vec3 sun=normalize(vec3(-.45,-.75,.62));float fresh=A*A;
+red*=.72+.42*max(dot(n,sun),0.)/.62;
+red+=vec3(1.,.9,.84)*pow(max(dot(n,normalize(sun+vec3(0,0,1))),0.),60.)*.8*fresh*smoothstep(.35,.7,near);
+red+=vec3(.5,.08,.06)*pow(clamp(1.-n.z,0.,1.),1.5)*.5*fresh;
+vec3 brown=mix(paper*vec3(.72,.5,.38),vec3(.36,.17,.1),deep*.8);red=mix(brown,red,smoothstep(.35,.95,A));
+float shade=wet(p-vec2(1.3,2.4));vec3 c=paper*(1.-.3*smoothstep(.2,.6,shade)*fresh*(1.-keep));
+float seep=smoothstep(.02,.45,wide)*(1.-in1)*(1.-keep);c=mix(c,c*vec3(.93,.66,.6),seep*.45*smoothstep(0.,.7,A));
+float held=smoothstep(0.,.5,A);
+c=mix(c,red,in1*held*(1.-keep));c=mix(c,c*vec3(.95,.76,.7),smoothstep(.1,.8,wide)*keep*.3*held);
+for(int i=0;i<6;i++){vec4 d=P[i];if(d.z<.5)continue;
+vec2 way=vec2(cos(d.w),sin(d.w)),tail=d.xy-way*d.z*3.4;
+c*=1.-.3*smoothstep(d.z*.9,-d.z*.6,limb(p-vec2(d.z*.9,d.z*1.6),tail,d.xy,.4,d.z));
+float body=limb(p+(noise(p/6.+T*3.)-.5)*d.z*.5,tail,d.xy,.3,d.z),there=smoothstep(.8,-.6,body);
+vec3 b=mix(vec3(.6,.03,.03),vec3(.3,.004,.01),smoothstep(0.,-d.z,body));
+b+=vec3(1.,.88,.82)*smoothstep(d.z*.34,0.,length(p-d.xy+d.z*vec2(.3,.38)))*.9;
+c=mix(c,b,there*(1.-.7*words(p)));}
+return vec4(c,1.)*smoothstep(0.,.25,T);}`
 
 /** One eye takes the whole dial, and others look from the dark, two by two. They follow the finger; the ones under it shut. */
 const EYES = `
@@ -362,4 +372,4 @@ vec3 plank=mix(cDeep*1.6,cBrass*.5,wood)*(.55+.6*smoothstep(0.,4.,edge)*smoothst
 c=mix(c,plank,smoothstep(10.6,9.6,edge));c*=1.-.6*smoothstep(3.5,0.,abs(edge-11.5));
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
 
-export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, PORTRAIT, EYES, SHADE, LIDS, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)
+export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, SPLASH, EYES, SHADE, LIDS, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)

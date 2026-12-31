@@ -9,15 +9,16 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and the photo of an eye in WebP. */
+/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and in WebP the photo of an eye and four splashes. */
 export interface Outlines {
   people: readonly string[]
   body: string
   nerves: string
   eye: string
+  splashes: string
 }
 
-export function createOmens(shaders: readonly string[], { people, body, nerves, eye: photo }: Outlines, buzz: (pattern: number[]) => void): Omens {
+export function createOmens(shaders: readonly string[], { people, body, nerves, eye: photo, splashes }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -25,10 +26,13 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const FRAME_MS = 1000 / 30
   const FADE_MS = 900
   /** The moment of each one that a still page shows, when the phone asks for less motion. */
-  const STILL_AT = [12, 11, 5.4, 9, 16, 3, 8, 9, 7, 19]
+  /** Where each blow lands and how big it is, in parts of the page, and how long after the one before. They come in two fits. */
+  const BLOWS = [[0.96, 0.26, 1.2, 0], [0.05, 0.68, 1, 1.7], [0.72, 0.88, 1.25, 0.45], [0.03, 0.1, 0.95, 2.6], [0.98, 0.6, 1.05, 0.35], [0.36, 0.99, 0.95, 0.4]] as const
+  const LAP_S = 17
+  const STILL_AT = [12, 11, 8.6, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
-  const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 1, 5: 1.5, 8: 1.3, 10: 1 }
+  const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 0.75, 5: 1.5, 8: 1.3, 10: 1 }
   /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and how hard the chalk presses. */
   const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(190 0 0)'], [1.2, 0.245, 5, 38, 'rgb(200 0 0)'], [0.96, 0.47, 11, -41, 'rgb(150 0 0)'], [1.32, 0.12, 13, 97, 'rgb(190 0 0)']] as const
   const LAYER_S = 5
@@ -79,10 +83,14 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   let order: number[] = []
   let shuffles = 0
   let visit = 0
-  /** What the hand still has to scratch in the portrait, and when it starts. */
-  let strokes: Point[][] = []
-  let snap = 0
+  /** The four splashes, each one in red and with its shape in numbers, once they are ready. */
+  let stains: { picture: HTMLCanvasElement; shape: Uint8ClampedArray }[] = []
+  let splats: { stain: number; at: Point; size: number; side: number; age: number }[] = []
+  let drops: { from: Point; to: Point; size: number; age: number; long: number }[] = []
+  let drips: { at: Point; size: number; left: number; speed: number; rest: number }[] = []
   let lines: { points: Point[]; size: number; take: number | null; isRed: boolean; born: number }[] = []
+  /** When the paper was clean. */
+  let lap = 0
   let laughs = 0
   let hung: WebGLTexture | null = null
   let first = 0
@@ -166,16 +174,16 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, 1, 1, 0, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4))
     })
     try {
-      const ready = await develop()
+      const ready = await develop(photo)
       if (hung !== place) return
       put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, ready))
     } catch {
       // Without the photo, the rest of the picture is still there
     }
   }
-  const develop = async () => {
+  const develop = async (picture: string) => {
     const image = new Image()
-    image.src = `data:image/webp;base64,${photo}`
+    image.src = `data:image/webp;base64,${picture}`
     await image.decode()
     return image
   }
@@ -215,42 +223,108 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     }
   }
 
-  /** Somebody in an old photo, and the fit that scratches that face out. */
-  const portrait = (count: number) => {
-    const { x, y, r } = heartOfPage()
-    const who = (first + count) % people.length
-    const tall = height * 1.12
-    const side = count % 2 ? -1 : 1
-    const top = y - r * 0.98 - (who === UMBRELLA ? 95 * tall / 400 : 0)
-    pen.clearRect(0, 0, width, height)
-    pen.save()
-    pen.translate(x - HEADS[who] * side * tall / 400, top)
-    pen.scale(side * tall / 400, tall / 400)
-    pen.fillStyle = 'rgb(255 0 0)'
-    pen.fill(new Path2D(people[who]), 'evenodd')
-    pen.restore()
-    marks = [[0, 0, now, 0.5]]
-    snap = now + 1.5
-    const face = { x, y: y - r * 0.42 }
-    // First the eyes, then the whole head, and then anything
-    strokes = times(17, (i) => {
-      const wild = i / 17
-      const at = { x: face.x + random(-0.12, 0.12) * r * (1 + 3 * wild), y: face.y + random(-0.12, 0.12) * r + wild * wild * r * random(0, 1.5) }
-      return scratch(at, r * (0.32 + 1.05 * wild) * random(0.7, 1.35), r * random(0.2, 0.6) * (1 + wild))
+  /** The splashes come white on black, two by two: here each one becomes red, on nothing. */
+  const soak = async () => {
+    if (stains.length) return
+    const image = await develop(splashes)
+    const side = image.width / 2
+    stains = times(4, (i) => {
+      const picture = document.createElement('canvas')
+      picture.width = picture.height = side
+      const ink = picture.getContext('2d', { willReadFrequently: true })!
+      ink.drawImage(image, -(i % 2) * side, -Math.floor(i / 2) * side)
+      const dots = ink.getImageData(0, 0, side, side)
+      const shape = new Uint8ClampedArray(side * side)
+      for (let k = 0; k < shape.length; k++) {
+        shape[k] = dots.data[4 * k]
+        dots.data.set([255, 0, 0, shape[k]], 4 * k)
+      }
+      ink.putImageData(dots, 0, 0)
+      return { picture, shape }
     })
   }
-  /** From one side to the other and back, by a hand that does not think. */
-  const scratch = (at: Point, long: number, high: number) => {
-    const angle = random(-0.5, 0.5) + (Math.random() < 0.5 ? -0.75 : 0.7)
-    const turns = random(5, 13)
-    const bend = random(-0.5, 0.5)
-    let reach = 1
-    return times(Math.round(turns * 12), (k) => {
-      const phase = k / 12
-      if (k % 12 === 0) reach = random(0.45, 1.15)
-      const swing = Math.sin(phase * Math.PI) * reach
-      const [px, py] = [swing * long, (phase / turns - 0.5 + 0.09 * Math.sin(phase * 2.3)) * high + bend * swing * swing * long * 0.4]
-      return { x: at.x + px * Math.cos(angle) - py * Math.sin(angle), y: at.y + px * Math.sin(angle) + py * Math.cos(angle) }
+  /** It hits the page here. What is thick runs down after. */
+  const splash = (at: Point, size: number, power: number) => {
+    if (!stains.length) return
+    const stain = Math.floor(random(0, stains.length))
+    const side = Math.random() < 0.5 ? -1 : 1
+    splats.push({ stain, at, size, side, age: 0 })
+    const { shape } = stains[stain]
+    const wide = Math.sqrt(shape.length)
+    for (let i = 0; i < power * 7; i++) {
+      const px = Math.round(wide * random(0.24, 0.76))
+      let low = 0
+      // The lowest place of the thick part, in this column
+      for (let py = Math.round(wide * 0.3); py < wide * 0.9; py++) if (shape[py * wide + px] > 128 && shape[(py - 9) * wide + px] > 128) low = py
+      if (low) drips.push({ at: { x: at.x + (px / wide - 0.5) * size * side, y: at.y + (low / wide - 0.5) * size - 3 }, size: random(1.5, 4.6), left: random(0.15, 1) ** 2 * height * 0.55 * power, speed: random(30, 130), rest: random(0.15, 0.9) })
+    }
+    // Some of it is still in the air
+    for (let i = 0; i < 3 * power; i++) {
+      const angle = random(0, TAU)
+      const far = size * random(0.4, 0.85)
+      drops.push({ from: at, to: { x: at.x + Math.cos(angle) * far, y: at.y + Math.sin(angle) * far + far * 0.2 }, size: random(2.5, 6.5), age: 0, long: random(0.16, 0.36) })
+    }
+    jolt(4 + power * 7)
+    buzz([Math.round(30 + 50 * power)])
+  }
+  const spill = (dt: number) => {
+    pen.globalCompositeOperation = 'lighter'
+    for (const splat of splats) {
+      const { stain, at, size, side } = splat
+      splat.age += dt
+      // From the middle to the edges, in some pictures
+      pen.save()
+      pen.beginPath()
+      pen.arc(at.x, at.y, size * 0.75 * clamp(0.3 + splat.age / 0.13), 0, TAU)
+      pen.clip()
+      pen.translate(at.x, at.y)
+      pen.scale(side, 1)
+      pen.globalAlpha = 0.6
+      pen.drawImage(stains[stain].picture, -size / 2, -size / 2, size, size)
+      pen.restore()
+    }
+    splats = splats.filter(({ age }) => age < 0.13)
+    for (const drop of drops) {
+      drop.age += dt
+      if (drop.age < drop.long) continue
+      const angle = Math.atan2(drop.to.y - drop.from.y, drop.to.x - drop.from.x)
+      pen.fillStyle = 'rgb(230 0 0)'
+      pen.beginPath()
+      pen.ellipse(drop.to.x, drop.to.y, drop.size * 1.7, drop.size, angle, 0, TAU)
+      pen.fill()
+      // The tail says where it came from, and a small one goes on
+      for (let i = 1; i < 4; i++) {
+        pen.beginPath()
+        pen.arc(drop.to.x + Math.cos(angle) * drop.size * (1.3 + i * 1.3), drop.to.y + Math.sin(angle) * drop.size * (1.3 + i * 1.3), drop.size * 0.5 / i, 0, TAU)
+        pen.fill()
+      }
+      if (drop.size > 4.5) drips.push({ at: { ...drop.to }, size: drop.size * 0.4, left: random(20, 150), speed: random(25, 70), rest: 0.3 })
+    }
+    drops = drops.filter(({ age, long }) => age < long)
+    for (const drip of drips) {
+      drip.rest -= dt
+      if (drip.rest > 0) continue
+      const from = { ...drip.at }
+      const step = drip.speed * dt * (0.25 + Math.min(1, drip.left / 90))
+      drip.at.y += step
+      drip.at.x += random(-0.25, 0.25)
+      drip.left -= step
+      trace(from, drip.at, 'rgb(210 0 0)', drip.size)
+      // It stops to gather, and goes on
+      if (Math.random() < dt * 0.9) drip.rest = random(0.1, 0.8)
+      if (drip.left > 1) continue
+      drip.left = 0
+      pen.fillStyle = 'rgb(230 0 0)'
+      pen.beginPath()
+      pen.ellipse(drip.at.x, drip.at.y, drip.size * 0.85, drip.size * 1.5, 0, 0, TAU)
+      pen.fill()
+    }
+    drips = drips.filter(({ left, at }) => left > 0 && at.y < height + 9)
+    pen.globalCompositeOperation = 'source-over'
+    marks = drops.slice(0, 6).map(({ from, to, size, age, long }) => {
+      const k = age / long
+      // Nearer to who looks in the middle of the way
+      return [from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k - 26 * Math.sin(k * Math.PI), size * (1 + 1.3 * Math.sin(k * Math.PI)), Math.atan2(to.y - from.y, to.x - from.x)]
     })
   }
   /** The whole body, with the brain at the top of the dial. It is as big as the page lets it be. */
@@ -473,26 +547,28 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       wipe({ x: x + Math.sin(t * 0.43) * r * 0.9, y: y + Math.sin(t * 0.61 + 1) * r * 0.9 }, 46, 0.05)
       if (t > next) next = t + shuffle()
     } else if (omen === 3) {
-      if (t > next) {
-        portrait(visit++)
-        next = t + 5.6
+      if (!stains.length) {
+        next = t + 0.35
+        lap = t
+        return
       }
-      if (t < snap || !strokes.length) return
-      const [stroke] = strokes
-      // One line for all that the hand did since the last picture, so that it does not cross itself in dots
-      const piece = stroke.splice(0, Math.ceil(dt * 1000))
-      pen.globalCompositeOperation = 'lighter'
-      pen.strokeStyle = 'rgb(0 170 0)'
-      pen.lineCap = pen.lineJoin = 'round'
-      pen.lineWidth = 0.9 + (strokes.length * 7 % 5) * 0.45
-      pen.beginPath()
-      for (const point of stroke.length ? [...piece, stroke[0]] : piece) pen.lineTo(point.x, point.y)
-      pen.stroke()
-      pen.globalCompositeOperation = 'source-over'
-      if (stroke.length) return
-      strokes.shift()
-      jolt(random(4, 9))
-      if (strokes.length % 3 === 0) buzz([30])
+      const at = t - lap
+      const isMirrored = first % 2 === 1
+      if (at > LAP_S) {
+        // It dried, and the paper is clean again
+        pen.clearRect(0, 0, width, height)
+        lap = t
+        visit = 0
+        drips = []
+        next = t + 0.6
+      }
+      open = 1 - ease((at - LAP_S + 3.2) / 3)
+      if (visit < BLOWS.length && t > next) {
+        const [px, py, size] = BLOWS[visit++]
+        splash({ x: (isMirrored ? 1 - px : px) * width, y: (py + random(-0.04, 0.04)) * height }, size * width, Math.min(1, size))
+        next = visit < BLOWS.length ? t + BLOWS[visit][3] : Infinity
+      }
+      spill(dt)
     } else if (omen === 8) {
       // It comes in fits, with a pause between them
       const fit = ease(Math.sin(t * 1.15) * 1.6 + 0.4)
@@ -542,10 +618,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const onTouch = (at: Point) => {
     if (current === 1) wipe(at, 58, 0.95)
     else if (current === 3) {
-      // The finger helps, and does not have to wait
-      strokes.unshift(scratch(at, random(40, 80), random(20, 50)))
-      snap = Math.min(snap, now)
-      next = Math.max(next, now + 1.6)
+      splash(at, width * random(0.45, 0.7), 0.4)
     }
     else if (current === 6) awake = now
     else if (current === 8) {
@@ -624,8 +697,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     now = slow = 0
     next = 0.25
     shuffles = visit = laughs = 0
-    strokes = []
-    snap = 0
+    splats = []
+    drops = []
+    drips = []
+    lap = 0
     first = Math.floor(random(0, people.length))
     open = 1
     awake = -9
@@ -644,6 +719,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     isRunning = true
     if (isStill) {
       if (omen === 4) await hang()
+      if (omen === 3) await soak()
       if (current !== omen) return
       while (now < STILL_AT[omen - 1]) {
         now += 1 / 30
@@ -653,6 +729,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       return
     }
     if (omen === 4) void hang()
+    if (omen === 3) void soak()
     last = performance.now()
     request = requestAnimationFrame(turn)
   }
@@ -670,7 +747,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     feel(e.clientX, e.clientY)
   })
   leaf.addEventListener('pointermove', (e) => {
-    // A wound or a grin takes a new touch
+    // A splash or a grin takes a new touch
     if (!isTouching && current !== 3 && current !== 8) feel(e.clientX, e.clientY)
   })
   // The pointer is gone when the page scrolls, and the finger is not

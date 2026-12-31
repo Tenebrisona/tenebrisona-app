@@ -82,7 +82,10 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 @keyframes lost{0%,34%,100%{opacity:1;filter:none}50%,72%{opacity:.3;filter:blur(3px)}}
 [data-omen="2"] .reading strong{animation:numb 6s ease-in-out infinite}
 @keyframes numb{0%,40%,100%{filter:none;transform:none}58%,72%{filter:blur(5px);transform:skewX(-9deg)}}
-[data-omen="3"] .leaf::after{box-shadow:inset 1.6rem 0 1.4rem -1rem var(--deep),inset 0 0 4rem .5rem var(--wound)}
+[data-omen="3"]{--page:#ece2d0;--edge:#a89a86;--text:#1c1009;--faded:#3d2a17;--blood:#5e120d;--stain:0}
+[data-omen="3"] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 92%,transparent)}
+[data-omen="3"] .page button:disabled{opacity:1;color:color-mix(in srgb,var(--text) 68%,var(--page))}
+[data-omen="3"] .page :is(.write :is(label,small),.hint){width:fit-content;padding:.1rem .45rem;border-radius:2px;background:color-mix(in srgb,var(--page) 88%,transparent)}
 [data-omen="4"] #note{color:var(--text)}
 [data-omen="6"] .page{animation:sway 8s ease-in-out infinite}
 @keyframes sway{0%,100%{transform:none}30%{transform:rotate(-2.6deg) translate(-9px,12px) scale(1.03)}62%{transform:rotate(3deg) translate(8px,-9px) scale(1.05)}}
