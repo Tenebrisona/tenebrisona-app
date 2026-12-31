@@ -20,7 +20,7 @@ export const game = {
   boutOmen_faint: 'Do not close your eyes. Touch the page to wake up.',
   boutOmen_flee: 'Run. The door is right there. Always right there.',
   boutOmen_hysteria: 'Nothing here is funny. And you cannot stop.',
-  boutOmen_phobia: 'The light is going out. They are waiting for the dark.',
+  boutOmen_phobia: 'There is no reason for it. But your whole body knows: do not go near.',
   boutOmen_mania: 'Again. One more time. Just one more. Again.',
   boutShort_amnesia: 'Amnesia',
   boutShort_psychosomatic_disability: 'Psychosomatic',

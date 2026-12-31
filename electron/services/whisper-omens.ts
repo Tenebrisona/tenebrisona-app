@@ -9,15 +9,15 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and a fist in WebP. */
+/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and photos in WebP. */
 export interface Outlines {
   people: readonly string[]
   body: string
   nerves: string
-  fist: string
+  photos: { fist: string; pane: string; eye: string }
 }
 
-export function createOmens(shaders: readonly string[], { people, body, nerves, fist }: Outlines, buzz: (pattern: number[]) => void): Omens {
+export function createOmens(shaders: readonly string[], { people, body, nerves, photos }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -25,15 +25,15 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const FRAME_MS = 1000 / 30
   const FADE_MS = 900
   /** The moment of each one that a still page shows, when the phone asks for less motion. */
-  const STILL_AT = [12, 11, 9, 9, 16, 3, 8, 9, 9, 19]
+  const STILL_AT = [12, 11, 9, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
-  const DRAWN: Record<number, number> = { 1: 4, 2: 1, 3: 1.5, 5: 1.5, 8: 1.3, 10: 1 }
+  const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 1, 5: 1.5, 8: 1.3, 10: 1 }
   /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and how hard the chalk presses. */
   const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(190 0 0)'], [1.2, 0.245, 5, 38, 'rgb(200 0 0)'], [0.96, 0.47, 11, -41, 'rgb(150 0 0)'], [1.32, 0.12, 13, 97, 'rgb(190 0 0)']] as const
   const LAYER_S = 5
-  /** The one that nobody can touch: the light is not in the hand of who is afraid. */
-  const LAMP = 9
+  /** The one that does not answer to who touches it. */
+  const VEIL = 9
   /** How many times the face that laughs is drawn, to change one for the other. */
   const TAKES = 5
   /** How far from the middle each person has the head. */
@@ -52,7 +52,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const isStill = matchMedia('(prefers-reduced-motion: reduce)').matches
 
   let gl: WebGLRenderingContext | null = null
-  let programs: (Program | undefined)[] = []
+  let programs: (Program | null | undefined)[] = []
   let current: number | null = null
   let isRunning = false
   let request = 0
@@ -78,16 +78,18 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   /** Which letter of the name is in each place, and how many times they changed. */
   let order: number[] = []
   let shuffles = 0
-  /** The blows that are left before a pause, and who came last. */
-  let blows = 0
+  let visit = 0
   /** The ones that are on the way, and whose hand is next. */
   let coming: (Point & { at: number })[] = []
   let isLeft = false
-  /** Seconds that a fist takes to arrive. */
-  const REACH_S = 0.26
-  let visit = 0
+  /** Seconds that a fist takes to arrive: by itself, or when the finger asks for it. And the least between two of them. */
+  const REACH_S = 0.75
+  const ASKED_S = 0.24
+  const REST_S = 1.3
   let lines: { points: Point[]; size: number; take: number | null; isRed: boolean; born: number }[] = []
   let laughs = 0
+  let hung: WebGLTexture | null = null
+  let pane: HTMLCanvasElement | null = null
   let first = 0
 
   const random = (min: number, max: number) => min + Math.random() * (max - min)
@@ -112,7 +114,8 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const compile = (omen: number): Program | null => {
     if (!gl) return null
     const made = programs[omen]
-    if (made) return made
+    // One that this phone cannot run is not tried again in each frame
+    if (made !== undefined) return made
     const context = gl
     const program = context.createProgram()
     const parts: [number, string][] = [[context.VERTEX_SHADER, 'attribute vec2 at;void main(){gl_Position=vec4(at,0,1);}'], [context.FRAGMENT_SHADER, shaders[omen - 1]]]
@@ -126,7 +129,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     context.linkProgram(program)
     if (!context.getProgramParameter(program, context.LINK_STATUS)) {
       if (!context.isContextLost()) console.error('[Tome]', omen, ...(context.getAttachedShaders(program) ?? []).map((shader) => context.getShaderInfoLog(shader)))
-      return null
+      return (programs[omen] = null)
     }
     const places = new Map<string, WebGLUniformLocation | null>()
     const at = (name: string) => {
@@ -148,10 +151,11 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
-    void hang(gl)
   }
-  /** The picture of the fist stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
-  const hang = async (context: WebGLRenderingContext) => {
+  /** The photo of each one stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
+  const hang = async (omen: number) => {
+    if (!gl) return
+    const context = gl
     const place = context.createTexture()
     const put = (load: () => void) => {
       context.activeTexture(context.TEXTURE1)
@@ -159,19 +163,39 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       load()
       context.activeTexture(context.TEXTURE0)
     }
+    context.deleteTexture(hung)
+    hung = place
     put(() => {
       for (const side of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T]) context.texParameteri(context.TEXTURE_2D, side, context.CLAMP_TO_EDGE)
       context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR)
       context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, 1, 1, 0, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4))
     })
-    const picture = new Image()
-    picture.src = `data:image/webp;base64,${fist}`
     try {
-      await picture.decode()
-      put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, picture))
+      const photo = await develop(omen === 3 ? photos.fist : photos.eye)
+      if (hung !== place) return
+      put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, photo))
+      if (omen === 3 && !pane) {
+        // Only its red is used, so that the blood can have the green
+        const broken = await develop(photos.pane)
+        const plate = document.createElement('canvas')
+        plate.width = broken.width
+        plate.height = broken.height
+        const brush = plate.getContext('2d')!
+        brush.drawImage(broken, 0, 0)
+        brush.globalCompositeOperation = 'multiply'
+        brush.fillStyle = 'rgb(255 0 0)'
+        brush.fillRect(0, 0, plate.width, plate.height)
+        pane = plate
+      }
     } catch {
-      // The blows still break the page
+      // Without the photo, the rest of the picture is still there
     }
+  }
+  const develop = async (photo: string) => {
+    const image = new Image()
+    image.src = `data:image/webp;base64,${photo}`
+    await image.decode()
+    return image
   }
   const fit = () => {
     canvas.width = Math.round(width * scale)
@@ -209,45 +233,30 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     }
   }
 
-  /** What a blow leaves in the page: cracks in red, and in green the blood of the knuckles. */
+  /** What a blow leaves in the page: in red the pane that broke, never twice in the same way, and in green the blood of the knuckles. */
   const smash = (at: Point) => {
-    const count = Math.round(random(9, 13))
-    const turned = random(0, TAU)
     pen.globalCompositeOperation = 'lighter'
-    pen.lineJoin = 'round'
-    const rays = times(count, (i) => {
-      let angle = turned + (i + random(-0.3, 0.3)) / count * TAU
-      const pieces = Math.round(random(3, 8))
-      const points: Point[] = [{ x: at.x + Math.cos(angle) * 9, y: at.y + Math.sin(angle) * 9 }]
-      for (let k = 0; k < pieces; k++) {
-        const { x, y } = points[k]
-        const far = random(13, 28)
-        points.push({ x: x + Math.cos(angle) * far, y: y + Math.sin(angle) * far })
-        trace(points[k], points[k + 1], 'rgb(255 0 0)', 3.6 * (1 - k / pieces) + 0.7)
-        if (Math.random() < 0.3) {
-          const side = angle + (Math.random() < 0.5 ? 0.8 : -0.8)
-          trace(points[k + 1], { x: points[k + 1].x + Math.cos(side) * far, y: points[k + 1].y + Math.sin(side) * far }, 'rgb(255 0 0)', 1)
-        }
-        angle += random(-0.35, 0.35)
-      }
-      return points
-    })
-    for (const ring of [1, 2]) rays.forEach((ray, i) => {
-      const other = rays[(i + 1) % count]
-      if (Math.random() < 0.72) trace(ray[ring], other[ring], 'rgb(255 0 0)', 1.5)
-    })
+    if (pane) {
+      const size = width * random(1.05, 1.5)
+      pen.save()
+      pen.translate(at.x, at.y)
+      pen.rotate(random(0, TAU))
+      pen.scale(Math.random() < 0.5 ? -1 : 1, random(0.85, 1.1))
+      pen.drawImage(pane, -size / 2, -size / 2, size, size)
+      pen.restore()
+    }
     const drop = (x: number, y: number, r: number) => {
       pen.fillStyle = 'rgb(0 255 0)'
       pen.beginPath()
       pen.arc(x, y, r, 0, TAU)
       pen.fill()
     }
-    const tilt = random(-0.6, 0.6)
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (let i = 0; i < 3; i++) drop(at.x + Math.cos(tilt) * k * 21 + random(-4, 4), at.y + Math.sin(tilt) * k * 21 + random(-5, 5), random(3, 8))
-    for (let i = 0; i < 34; i++) {
+    const tilt = random(-0.3, 0.3)
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (let i = 0; i < 3; i++) drop(at.x + Math.cos(tilt) * k * 34 + random(-6, 6), at.y - 26 + Math.sin(tilt) * k * 34 + random(-6, 6), random(2, 6))
+    for (let i = 0; i < 30; i++) {
       const angle = random(0, TAU)
-      const far = 24 + 120 * Math.random() ** 1.8
-      drop(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far, random(0.8, 4.6) * (1.25 - far / 160))
+      const far = 30 + 150 * Math.random() ** 1.6
+      drop(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far, random(0.6, 3.4) * (1.25 - far / 200))
     }
     pen.globalCompositeOperation = 'source-over'
   }
@@ -391,10 +400,11 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     pen.fill(new Path2D(people[who]), 'evenodd')
     pen.restore()
   }
-  const strike = (x: number, y: number) => {
+  const strike = (x: number, y: number, wait: number) => {
+    if (coming.length || marks.some(([, , at]) => now + wait - at < REST_S)) return
     isLeft = !isLeft
-    marks = [...marks.slice(-5), [x, y, now + REACH_S, (isLeft ? 0 : 0.5) + random(0.02, 0.48)]]
-    coming.push({ x, y, at: now + REACH_S })
+    marks = [...marks.slice(-5), [x, y, now + wait, (isLeft ? 0 : 0.5) + random(0.02, 0.48)]]
+    coming.push({ x, y, at: now + wait })
   }
   /** The page breaks only when the fist arrives. */
   const land = () => {
@@ -486,19 +496,18 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       if (t > next) next = t + shuffle()
     } else if (omen === 3) {
       pen.globalCompositeOperation = 'destination-out'
-      pen.fillStyle = 'rgb(0 0 0/.045)'
+      pen.fillStyle = 'rgb(0 0 0/.02)'
       if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) pen.fillRect(0, 0, width, height)
       pen.globalCompositeOperation = 'source-over'
       land()
       if (t <= next) return
-      const places = times(5, () => ({ x: random(0.18, 0.82) * width, y: random(0.12, 0.86) * height }))
+      const places = times(5, () => ({ x: random(0.3, 0.7) * width, y: random(0.2, 0.68) * height }))
       // Where the page is still whole
       const room = (at: Point) => Math.min(...marks.map(([mx, my]) => Math.hypot(mx - at.x, my - at.y)))
       const { x: sx, y: sy } = places.reduce((best, place) => (room(place) > room(best) ? place : best))
-      strike(sx, sy)
-      // In bursts, but never so fast that the light of the page could harm who looks at it
-      blows = blows > 0 ? blows - 1 : Math.round(random(3, 5))
-      next = t + (blows > 0 ? random(0.36, 0.5) : random(1.5, 2.3))
+      strike(sx, sy, REACH_S)
+      // Few of them. The wait for the next one is what frightens
+      next = t + random(3.6, 6.2)
     } else if (omen === 8) {
       // It comes in fits, with a pause between them
       const fit = ease(Math.sin(t * 1.15) * 1.6 + 0.4)
@@ -547,7 +556,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   }
   const onTouch = (at: Point) => {
     if (current === 1) wipe(at, 58, 0.95)
-    else if (current === 3) strike(at.x, at.y)
+    else if (current === 3) strike(at.x, at.y, ASKED_S)
     else if (current === 6) awake = now
     else if (current === 8) {
       laugh(at)
@@ -612,7 +621,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     // The picture leaves with the memory that it took
     canvas.width = canvas.height = 1
   }
-  const begin = (omen: number) => {
+  const begin = async (omen: number) => {
     width = leaf.clientWidth
     height = leaf.clientHeight
     if (!gl) prepare()
@@ -624,7 +633,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     marks = []
     now = slow = 0
     next = 0.25
-    shuffles = blows = visit = laughs = 0
+    shuffles = visit = laughs = 0
     coming = []
     first = Math.floor(random(0, people.length))
     open = 1
@@ -643,6 +652,8 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     dye(omen)
     isRunning = true
     if (isStill) {
+      if (omen === 3 || omen === 4) await hang(omen)
+      if (current !== omen) return
       while (now < STILL_AT[omen - 1]) {
         now += 1 / 30
         live(omen, 1 / 30)
@@ -650,12 +661,13 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       paint(omen)
       return
     }
+    if (omen === 3 || omen === 4) void hang(omen)
     last = performance.now()
     request = requestAnimationFrame(turn)
   }
 
   const feel = (x: number, y: number) => {
-    if (!isRunning || current === null || current === LAMP || isStill) return
+    if (!isRunning || current === null || current === VEIL || isStill) return
     const from = leaf.getBoundingClientRect()
     const at = { x: x - from.left, y: y - from.top }
     onTouch(at)

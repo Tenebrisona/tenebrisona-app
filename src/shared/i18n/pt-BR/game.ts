@@ -17,7 +17,7 @@ export const game = {
   boutOmen_faint: 'Não feche os olhos. Toque na página para acordar.',
   boutOmen_flee: 'Corra. A porta está logo ali. Sempre logo ali.',
   boutOmen_hysteria: 'Não tem graça nenhuma. E você não consegue parar.',
-  boutOmen_phobia: 'A luz está diminuindo. Elas esperam o escuro.',
+  boutOmen_phobia: 'Não tem explicação. Mas seu corpo inteiro sabe: não chegue perto.',
   boutOmen_mania: 'De novo. Mais uma vez. Só mais uma. De novo.',
   boutShort_amnesia: 'Amnésia',
   boutShort_psychosomatic_disability: 'Deficiência psicossomática',
