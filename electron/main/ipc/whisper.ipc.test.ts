@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import Database from 'better-sqlite3'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { WhisperServerStatus } from '../../../src/shared/types/whisper.types.js'
@@ -9,7 +12,7 @@ const { handlers, connection, clipboard, sent, electronApp } = vi.hoisted(() => 
   connection: {} as { db: Database.Database },
   clipboard: { text: '' },
   sent: [] as unknown[][],
-  electronApp: { isPackaged: false, once: () => {} }
+  electronApp: { isPackaged: false, once: () => {}, getAppPath: () => 'app' }
 }))
 vi.mock('electron', () => ({
   app: electronApp,
@@ -20,7 +23,7 @@ vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }
 vi.mock('../broadcast.js', () => ({ broadcast: (...args: unknown[]) => sent.push(args) }))
 
 const { registerWhisperHandlers, syncWhisperSeats } = await import('./whisper.ipc.js')
-const { parseWhisperCue } = await import('./whisper-cue.js')
+const { findWhisperSound, parseWhisperCue } = await import('./whisper-cue.js')
 const { parsePhoneSheets } = await import('./whisper-sheet.js')
 registerWhisperHandlers()
 const invoke = async (channel: string, ...args: unknown[]) => await handlers.get(channel)!({}, ...args) as WhisperServerStatus
@@ -69,6 +72,38 @@ describe('the room', () => {
     expect((await invoke('whisper:setRouting', 1, 'table')).seats[0].routingMode).toBe('table')
     expect((await invoke('whisper:renewSeat', 1)).seats[0].joinUrl).not.toBe(before.joinUrl)
     expect(await invoke('whisper:send', 1, { kind: 'test' })).toEqual({ cueId: null })
+  })
+})
+
+describe('the recordings for a phone', () => {
+  let folder: string
+  beforeEach(() => {
+    folder = mkdtempSync(join(tmpdir(), 'tenebrisona-native-'))
+    vi.stubEnv('TENEBRISONA_NATIVE_SOUNDS', folder)
+  })
+  afterEach(() => rmSync(folder, { recursive: true }))
+
+  it('cuts the loop of a bout to the burst, with an end that fades', () => {
+    writeFileSync(join(folder, 'madness.paranoia_steps.ogg'), 'x')
+    expect(findWhisperSound({ kind: 'bout', bout: 'paranoia', seconds: 8 })).toMatchObject({
+      filePath: join(folder, 'madness.paranoia_steps.ogg'), startMs: 0, endMs: 8000, volume: 0.88, sound: { fade_out_ms: 1400 }
+    })
+  })
+
+  it('keeps the ringing low against the ear', () => {
+    writeFileSync(join(folder, 'madness.sensory_tinnitus.ogg'), 'x')
+    expect(findWhisperSound({ kind: 'bout', bout: 'psychosomatic_disability', seconds: 8 })?.volume).toBeLessThanOrEqual(0.7)
+  })
+
+  it('plays whole what the Keeper sends by hand', () => {
+    mkdirSync(join(folder, 'phone'))
+    writeFileSync(join(folder, 'phone', 'steps.ogg'), 'x')
+    expect(findWhisperSound({ kind: 'synth', synth: 'steps' })).toMatchObject({ filePath: join(folder, 'phone', 'steps.ogg'), endMs: null, sound: { fade_out_ms: 0 } })
+  })
+
+  it('has none in a copy without them, and the phone makes the sound', () => {
+    expect(findWhisperSound({ kind: 'bout', bout: 'mania', seconds: 8 })).toBeNull()
+    expect(findWhisperSound({ kind: 'synth', synth: 'abyss' })).toBeNull()
   })
 })
 

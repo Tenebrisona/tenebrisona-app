@@ -24,11 +24,18 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
 
   const TAU = Math.PI * 2
   const FRAME_MS = 1000 / 30
-  const FADE_MS = 900
+  /** How long a picture takes to leave, and to give its place to another one. The style sheet has the same times. */
+  const FADE_MS = 1300
+  const SWAP_MS = 700
   /** The moment of each one that a still page shows, when the phone asks for less motion. */
-  /** Where each blow lands and how big it is, in parts of the page, and how long after the one before. They come in two fits. */
-  const BLOWS = [[0.96, 0.26, 1.2, 0], [0.05, 0.68, 1, 1.7], [0.72, 0.88, 1.25, 0.45], [0.03, 0.1, 0.95, 2.6], [0.98, 0.6, 1.05, 0.35], [0.36, 0.99, 0.95, 0.4]] as const
+  /** Where each blow lands and how big it is, in parts of the page, and how long after the one before. The second and the third are one fit. */
+  const BLOWS = [[0.98, 0.25, 1.45, 0], [0.04, 0.7, 1.5, 2.4], [0.82, 0.93, 1.35, 0.4], [0.06, 0.1, 1.2, 3.2]] as const
   const LAP_S = 17
+  /** What is seen of the page until the fall, and then on the floor, round after round: how much, at each second. */
+  const FALL_S = 4.6
+  const LYING_S = 17
+  const SINKING: [number, number][] = [[0, 1], [0.9, 0.62], [1.5, 0.84], [2.3, 0.44], [2.9, 0.6], [3.8, 0.2], [4.4, 0.05], [FALL_S, 0]]
+  const LYING: [number, number][] = [[0, 0], [3, 0], [4.6, 0.24], [5.4, 0.16], [6.6, 0.3], [7.8, 0], [9.6, 0], [11.4, 0.34], [12.2, 0.26], [13.6, 0.42], [15.2, 0.08], [16, 0], [LYING_S, 0]]
   const STILL_AT = [12, 11, 8.6, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
@@ -50,6 +57,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const title = document.getElementById('name')!
   const dial = document.getElementById('dial')!
   const mind = document.getElementById('mind')!
+  const field = document.getElementById('message')!
   const canvas = document.getElementById('omen') as HTMLCanvasElement
   const sheet = document.createElement('canvas')
   const pen = sheet.getContext('2d')!
@@ -61,6 +69,9 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   let isRunning = false
   let request = 0
   let ending = 0
+  /** The one that is coming, while the one before leaves. */
+  let wanted: number | null = null
+  let swapping = 0
   /** Seconds since it began. */
   let now = 0
   let last = 0
@@ -74,9 +85,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const eye = { x: 0, y: 0, presence: 0 }
   let marks: [number, number, number, number][] = []
   let next = 0
-  /** For the eyes, how open they are. For the figure, where its feet are. For the body, its height. */
+  /** For the sight, how much of it is left. For the eyes, how many more came to see who writes. For the figure, where its feet are. For the body, its height. */
   let open = 1
   let awake = -9
+  let lean = 0
   let stroke: Point | null = null
   let nib: Point | null = null
   /** Which letter of the name is in each place, and how many times they changed. */
@@ -218,8 +230,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     gl.useProgram(made.program)
     const style = getComputedStyle(root)
     for (const [name, token] of Object.entries(COLORS)) {
-      const hex = parseInt(style.getPropertyValue(`--${token}`).trim().slice(1), 16)
-      gl.uniform3f(made.at(name), (hex >> 16) / 255, (hex >> 8 & 255) / 255, (hex & 255) / 255)
+      const color = style.getPropertyValue(`--${token}`).trim()
+      // The ones that change slowly come as rgb(), and the others as they were written
+      const parts = color.startsWith('#') ? [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) : (color.match(/[\d.]+/g) ?? []).map(Number)
+      gl.uniform3f(made.at(name), parts[0] / 255, parts[1] / 255, parts[2] / 255)
     }
   }
 
@@ -258,6 +272,27 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       for (let py = Math.round(wide * 0.3); py < wide * 0.9; py++) if (shape[py * wide + px] > 128 && shape[(py - 9) * wide + px] > 128) low = py
       if (low) drips.push({ at: { x: at.x + (px / wide - 0.5) * size * side, y: at.y + (low / wide - 0.5) * size - 3 }, size: random(1.5, 4.6), left: random(0.15, 1) ** 2 * height * 0.55 * power, speed: random(30, 130), rest: random(0.15, 0.9) })
     }
+    // The finest of it is a mist around the place, and a line of drops says how the arm went
+    pen.globalCompositeOperation = 'lighter'
+    const dot = (x: number, y: number, r: number, long: number, angle: number) => {
+      pen.beginPath()
+      pen.ellipse(x, y, r * long, r, angle, 0, TAU)
+      pen.fill()
+    }
+    pen.fillStyle = 'rgb(190 0 0)'
+    for (let i = 0; i < 190 * power; i++) {
+      const angle = random(0, TAU)
+      const far = size * (0.12 + 0.55 * Math.sqrt(-Math.log(random(0.02, 1))) * 0.7)
+      dot(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far, random(0.35, 1.25) * (Math.random() < 0.08 ? 2.2 : 1), random(1, 2.4), angle)
+    }
+    const swing = random(-2.4, -0.7)
+    const curl = random(-0.9, 0.9)
+    for (let i = 3; i < 24 * power; i++) {
+      const k = i / 24
+      const angle = swing + curl * k
+      dot(at.x + Math.cos(angle) * size * k * 1.05 + random(-4, 4), at.y + Math.sin(angle) * size * k * 1.05 + random(-4, 4), random(0.8, 4.2) * (1.15 - k), random(1.3, 3), angle)
+    }
+    pen.globalCompositeOperation = 'source-over'
     // Some of it is still in the air
     for (let i = 0; i < 3 * power; i++) {
       const angle = random(0, TAU)
@@ -309,7 +344,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       drip.at.y += step
       drip.at.x += random(-0.25, 0.25)
       drip.left -= step
-      trace(from, drip.at, 'rgb(210 0 0)', drip.size)
+      trace(from, drip.at, 'rgb(210 210 0)', drip.size)
       // It stops to gather, and goes on
       if (Math.random() < dt * 0.9) drip.rest = random(0.1, 0.8)
       if (drip.left > 1) continue
@@ -382,10 +417,12 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     }
     laughs = 0
   }
+  /** Every line and button that must stay readable. */
+  const written = () => [title, mind, ...page.querySelectorAll('.deed button,.write :is(label,small,button)')].map(boxOf)
   /** One laugh in chalk, where nothing else is written. */
   const laugh = (place?: Point) => {
     const size = place ? random(26, 40) : random(11, 25)
-    const boxes = [boxOf(title), boxOf(mind)]
+    const boxes = written()
     const { x, y, r } = heartOfPage()
     const spots = place ? [place] : times(12, () => ({ x: random(0.05, 0.95) * width, y: random(0.02, 0.98) * height })).filter((spot) =>
       Math.hypot(spot.x - x, spot.y - y) > r * 1.12 && !boxes.some(([left, top, right, bottom]) => spot.x > left - 34 && spot.x < right + 34 && spot.y > top - 16 && spot.y < bottom + 16))
@@ -414,7 +451,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   /** One more line of the count, in fives, where nothing is written. */
   const count = () => {
     const { x, y, r } = heartOfPage()
-    const boxes = [boxOf(title), boxOf(mind)]
+    const boxes = written()
     const across = Math.floor((width - 24) / 38)
     for (let tries = 0; tries < 400; tries++) {
       const place = laughs++
@@ -431,13 +468,16 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     return 0.09
   }
   /** Drawn again some times each second, by a hand that shakes. */
-  const scrawl = (now: number) => {
+  const scrawl = (shown: number) => {
     pen.clearRect(0, 0, width, height)
     pen.globalCompositeOperation = 'lighter'
     pen.lineCap = pen.lineJoin = 'round'
-    for (const { points, size, take, isRed } of lines) {
-      if (take !== null && take !== now) continue
+    let left = lines.filter(({ take }) => take === null).length
+    for (const { points, size, take, isRed, born } of lines) {
+      if (take !== null && take !== shown) continue
       const shake = isRed ? 1.1 : 0.7
+      // Each laugh comes up slowly, and the oldest ones go the same way
+      pen.globalAlpha = take === null ? Math.min(ease((now - born) / 0.5), clamp((230 - left--) / 40 + 0.05)) : 1
       pen.beginPath()
       points.forEach(({ x, y }) => {
         pen.lineTo(x + random(-shake, shake), y + random(-shake, shake))
@@ -446,22 +486,25 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       pen.lineWidth = size * random(0.8, 1.15)
       pen.stroke()
     }
+    pen.globalAlpha = 1
     pen.globalCompositeOperation = 'source-over'
   }
-  /** Somebody else each time, and closer. The last ones are too close to be seen whole. */
+  /** Somebody else each time, and closer: from the door until there is no more room, and then the door again. */
   const visitor = (count: number) => {
     const { x, y, r } = heartOfPage()
-    const tall = height * [0.5, 0.62, 0.8, 1.08, 1.5][Math.min(count, 4)]
+    const above = boxOf(title)[3] + 4
+    const foot = y + r * 1.2
+    const eyes = above + (foot - above) * 0.13
     const who = (first + count) % people.length
-    // Near, it is the head that has to be before the light
-    const near = Math.min(1, count / 2)
-    const top = y - r * [0.75, 0.85, 0.95, 1, 0.95][Math.min(count, 4)] - (who === UMBRELLA ? 95 * near * tall / 400 : 0)
+    // The umbrella is above the head, and the feet are on the floor all the same
+    const tall = (foot - eyes) * [0.98, 1.3, 1.85, 2.7][count % 4] * (who === UMBRELLA ? 400 / 305 : 1)
+    const top = eyes - (who === UMBRELLA ? 95 * tall / 400 : 0)
     open = top + tall
+    marks = [[x, eyes, 0, 0]]
     pen.clearRect(0, 0, width, height)
     pen.save()
     const side = count % 2 ? -1 : 1
-    const head = HEADS[who] * side * tall / 400
-    pen.translate(x - head * near, top)
+    pen.translate(x - HEADS[who] * side * tall / 400 * 0.75, top)
     pen.scale(side * tall / 400, tall / 400)
     pen.fillStyle = 'rgb(255 255 255)'
     pen.fill(new Path2D(people[who]), 'evenodd')
@@ -527,7 +570,9 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const live = (omen: number, dt: number) => {
     const t = now
     const { x, y, r } = heartOfPage()
-    const isHere = touch !== null && performance.now() - touch.at < (omen === 4 || omen === 7 ? 3000 : 700)
+    // Whoever writes is not alone: all of them look at the letter
+    const isWriting = omen === 4 && document.activeElement === field
+    const isHere = !isWriting && touch !== null && performance.now() - touch.at < (omen === 4 || omen === 7 ? 3000 : 700)
     eye.presence += ((isHere ? 1 : 0) - eye.presence) * clamp(dt * (isHere ? 9 : 2.5))
     // Without a finger, each one has its own way to wander
     const idle: Partial<Record<number, Point>> = {
@@ -535,12 +580,16 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       4: { x: x + Math.sin(Math.floor(t * 0.7) * 2.4) * width * 0.6, y: height * (0.5 + 0.45 * Math.sin(Math.floor(t * 0.7) * 1.7)) },
       7: { x: x + Math.sin(t * 1.1) * width * 0.05, y }
     }
-    const goal = isHere && touch ? touch : idle[omen] ?? { x, y }
+    const [from, above, to, below] = omen === 4 ? boxOf(field) : [0, 0, 0, 0]
+    const goal = isWriting ? { x: (from + to) / 2, y: (above + below) / 2 } : isHere && touch ? touch : idle[omen] ?? { x, y }
     const pace = clamp(dt * (omen === 4 ? 16 : omen === 7 ? 3 : 7))
     eye.x += (goal.x - eye.x) * pace
     eye.y += (goal.y - eye.y) * pace
 
-    if (omen === 1) {
+    if (omen === 4) {
+      open += ((isWriting ? 1 : 0) - open) * clamp(dt * (isWriting ? 1.6 : 2.4))
+      marks = [[from, above, to, below]]
+    } else if (omen === 1) {
       pen.fillStyle = 'rgb(255 255 255/.03)'
       if (Math.floor(t * 10) !== Math.floor((t - dt) * 10)) pen.fillRect(0, 0, width, height)
       // A memory comes by itself, and does not stay
@@ -578,19 +627,32 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
         laughs = t + (fit > 0.4 ? 0.16 : 0.7)
       }
     } else if (omen === 5) {
-      // In the last flash before the dark, the next one is already there
-      const count = Math.floor((t + 0.34) / 6.5)
+      // It changes while the lamp is out
+      const count = Math.floor((t + 0.2) / 6.5)
       if (count !== visit) visitor(visit = count)
     } else if (omen === 6) {
-      // Seconds of the round, and how open the eyes are then
-      const round: [number, number][] = [[0, 1], [1.1, 0.4], [1.5, 0.62], [2.6, 0.16], [5.2, 0.1], [5.8, 0], [6.6, 0], [7.4, 0.2], [8.2, 0.12], [9, 0.55], [9.7, 0.6], [10.4, 1]]
-      const at = t % 10.4
-      const i = Math.max(1, round.findIndex(([when]) => when > at))
-      const [[from, a], [to, b]] = [round[i - 1], round[i]]
-      const isAwake = t - awake < 3
-      const wish = isStill ? 0.6 : isAwake ? 1 : a + (b - a) * ease((at - from) / (to - from))
-      open += (wish - open) * clamp(dt * (isAwake ? 14 : 9))
-      page.style.filter = open > 0.93 ? '' : `blur(${((1 - open) * 3.2).toFixed(1)}px)`
+      // It happens once: the legs go, and the head meets the floor. After that they only come to, and are lost again
+      const down = t - FALL_S
+      const [at, plan] = down < 0 ? [t, SINKING] : [down % LYING_S, LYING]
+      const i = Math.max(1, plan.findIndex(([when]) => when > at))
+      const [[from, a], [to, b]] = [plan[i - 1], plan[i]]
+      const isAwake = isStill || document.activeElement === field || t - awake < 5
+      const wish = isStill ? 0.82 : isAwake ? 1 : a + (b - a) * ease((at - from) / (to - from))
+      open += (wish - open) * clamp(dt * (isAwake ? 3.2 : 6))
+      // The heart: it runs before the fall, and is slow on the floor
+      const pulse = t * (down < 0 ? 1.9 : 0.85) % 1
+      const beat = isStill ? 0 : Math.exp(-pulse * 7) + 0.6 * Math.exp(-Math.abs(pulse - 0.3) * 14)
+      const drop = clamp(1 + down / 0.75) ** 2
+      const lying = isAwake ? 0.12 : drop
+      lean += (lying - lean) * clamp(dt * (isAwake ? 2.4 : down < 0.4 ? 14 : 1.6))
+      const adrift = isStill ? 0 : 1 - lean * 0.6
+      const roll = lean * 17 + adrift * (1 - open * 0.4) * 4 * Math.sin(t * 1.3)
+      const thud = down > 0 && down < 0.5 && !isAwake ? 16 * Math.exp(-down * 9) * Math.sin(down * 60) : 0
+      marks = [[-roll / 180 * Math.PI, beat, isStill || isAwake ? 0 : clamp(1 - Math.abs(down + 0.6) / 1.7), Math.max(0, mind.offsetHeight / 2 - 24)]]
+      const lost = 1 - open
+      const apart = lost * 8 * Math.sin(t * 0.8)
+      page.style.transform = isStill ? '' : `translate(${(adrift * 7 * Math.sin(t * 0.9)).toFixed(1)}px,${(lean * 26 + thud).toFixed(1)}px) rotate(${roll.toFixed(2)}deg) scale(${(1 + lean * 0.1 + beat * lost * 0.012).toFixed(3)})`
+      page.style.filter = lost < 0.04 ? '' : `blur(${(lost * 3.7).toFixed(1)}px) grayscale(${clamp(lost * 1.3).toFixed(2)}) drop-shadow(${apart.toFixed(1)}px ${(lost * 4 * Math.cos(t * 0.7)).toFixed(1)}px ${(lost * 2).toFixed(1)}px color-mix(in srgb,var(--text) 50%,transparent))`
     } else if (omen === 10) {
       const at = Math.floor(t / LAYER_S)
       const [far, wide, turns, petals, color] = LAYERS[at % LAYERS.length]
@@ -598,8 +660,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       if (at !== visit) {
         visit = at
         nib = null
+      }
+      if (t % LAYER_S < 1.4 && Math.floor(t * 5) !== Math.floor((t - dt) * 5)) {
         pen.globalCompositeOperation = 'destination-out'
-        pen.fillStyle = 'rgb(0 0 0/.3)'
+        pen.fillStyle = 'rgb(0 0 0/.05)'
         pen.fillRect(0, 0, width, height)
       }
       pen.globalCompositeOperation = 'lighter'
@@ -674,13 +738,15 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       fit()
     }
     live(current, dt)
+    // The colors of the page change slowly, and the picture goes with them
+    if (now < 2) dye(current)
     paint(current)
   }
   const stop = () => {
     cancelAnimationFrame(request)
     clearTimeout(ending)
     isRunning = false
-    page.style.filter = ''
+    page.style.filter = page.style.transform = ''
     // The picture leaves with the memory that it took
     canvas.width = canvas.height = 1
   }
@@ -702,8 +768,9 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     drips = []
     lap = 0
     first = Math.floor(random(0, people.length))
-    open = 1
+    open = omen === 4 ? 0 : 1
     awake = -9
+    lean = 0
     const share = 1 / (DRAWN[omen] ?? 64)
     sheet.width = Math.round(width * share)
     sheet.height = Math.round(height * share)
@@ -718,6 +785,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     dye(omen)
     isRunning = true
     if (isStill) {
+      // The colors of the page need a moment, even without motion
+      await new Promise((done) => setTimeout(done, 60))
+      if (current !== omen) return
+      dye(omen)
       if (omen === 4) await hang()
       if (omen === 3) await soak()
       if (current !== omen) return
@@ -742,7 +813,15 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     touch = { ...at, at: performance.now() }
   }
   let isTouching = false
+  // In the dark, a finger only wakes them up: it does not press the button that nobody sees
+  let isBlind = false
+  leaf.addEventListener('click', (e) => {
+    if (!isBlind || e.detail === 0) return
+    e.preventDefault()
+    e.stopPropagation()
+  }, { capture: true })
   leaf.addEventListener('pointerdown', (e) => {
+    isBlind = current === 6 && open < 0.6
     isTouching = e.pointerType === 'touch'
     feel(e.clientX, e.clientY)
   })
@@ -769,23 +848,45 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     begin(current)
   }).observe(leaf)
 
+  /** The page comes back from where it was, and does not jump. */
+  const settle = () => {
+    const { transform, filter } = getComputedStyle(page)
+    page.style.filter = page.style.transform = ''
+    if (!isStill && (transform !== 'none' || filter !== 'none')) page.animate([{ transform, filter }, { transform: 'none', filter: 'none' }], { duration: SWAP_MS, easing: 'ease-out' })
+  }
+
   return {
     show: (next) => {
-      if (next === current) return
-      const before = current
-      current = next
-      if (before === 1 || before === 8) dress(false)
+      if (next === wanted) return
+      wanted = next
+      clearTimeout(swapping)
       if (next === null) {
+        settle()
+        const before = current
+        current = null
+        if (before === 1 || before === 8) dress(false)
         delete root.dataset.omen
-        page.style.filter = ''
+        delete root.dataset.fading
+        clearTimeout(ending)
         ending = window.setTimeout(stop, FADE_MS)
         return
       }
-      stop()
-      root.dataset.omen = String(next)
-      if (next === 1 || next === 8) dress(true)
-      begin(next)
-      buzz(PULSES[next - 1])
+      const start = () => {
+        const before = current
+        settle()
+        if (before === 1 || before === 8) dress(false)
+        stop()
+        delete root.dataset.fading
+        current = next
+        root.dataset.omen = String(next)
+        if (next === 1 || next === 8) dress(true)
+        begin(next)
+        buzz(PULSES[next - 1])
+      }
+      if (current === null || isStill) return start()
+      // One leaves before the other comes
+      root.dataset.fading = ''
+      swapping = window.setTimeout(start, SWAP_MS)
     }
   }
 }
