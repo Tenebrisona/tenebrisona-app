@@ -27,7 +27,6 @@ describe('session log store', () => {
       store().addEntry(1, 'sfx_fired', { i })
       vi.advanceTimersByTime(60_000)
     }
-    expect(saved).toEqual([])
     await store().flush()
     expect(saved.map((entry) => entry.timestamp)).toEqual(
       Array.from({ length: 8 }, (_, i) => `2026-12-22T20:0${i}:00.000Z`)
@@ -40,6 +39,20 @@ describe('session log store', () => {
     store().addEntry(1, 'track_played', {}, askedAt)
     await store().flush()
     expect(saved[0].timestamp).toBe('2026-12-22T20:00:00.000Z')
+  })
+
+  it('saves by itself soon after an event, and the ones of the same moment go together', async () => {
+    store().addEntry(1, 'sanity_change')
+    await vi.advanceTimersByTimeAsync(1000)
+    store().addEntry(1, 'madness_triggered')
+    expect(logEvent).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(saved.map((entry) => entry.event_type)).toEqual(['sanity_change', 'madness_triggered'])
+    expect(logEvent).toHaveBeenCalledTimes(1)
+
+    store().addEntry(1, 'session_end')
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(saved).toHaveLength(3)
   })
 
   it('saves by itself at 10 events, without repeating any', async () => {
