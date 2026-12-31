@@ -154,6 +154,9 @@ test('a scene is written in Preparo', async () => {
       return bottom <= innerHeight && seen?.closest(at) !== null
     }, at), `${at} is out of sight at 800x600`)
   }
+  await app.click('Criar')
+  const [field, message] = await app.evaluate(() => [document.activeElement, document.querySelector('dialog .message.is-error')].map((one) => one.getBoundingClientRect().toJSON()))
+  assert.ok(field.bottom <= message.top, `the field with the focus ends at ${field.bottom}, behind the message at ${message.top}`)
   await setSize(1280, 720)
   await app.click('Som do passo 1')
   await app.pickSound('Porta rangendo')

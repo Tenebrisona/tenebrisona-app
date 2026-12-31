@@ -61,7 +61,8 @@ export default function SceneFormModal({ scene, onSave, onClose }: SceneFormModa
 
   const stepId = (index: number, field: string) => `${id}-step-${index}-${field}`
   const refuse = (next: Problem) => {
-    setProblem(next)
+    // The message takes its place first, so the field does not stop behind it
+    flushSync(() => setProblem(next))
     const field = next.isName ? `${id}-name` : next.field ? `${id}-${next.field}` : next.at && stepId(next.at.step, next.at.field)
     if (field) document.getElementById(field)?.focus()
   }
