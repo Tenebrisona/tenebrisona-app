@@ -7,9 +7,9 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ## [1.0.0] - 2026-12-31
 
 ### Loucura no celular
-- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, as letras do nome trocam de lugar na névoa, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, a página vira pele, e uma mão a empurra por baixo. Na violência, socos a racham. Na paranoia, o mostrador é um olho, há outros no escuro, e a página já não garante que só o Guardião lê. Na pessoa significativa, a cada vez que a luz falha, a silhueta é outra e está mais perto.
-- No desmaio, quase tudo se apaga. Na fuga em pânico, o corredor não tem fim. Na histeria, alguém rabiscou um riso na página toda. Na fobia, mãos de sombra cercam a lamparina. Na mania, a mesma figura é desenhada em volta do mostrador, sem parar.
-- O efeito responde ao dedo, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
+- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, as letras do nome trocam de lugar na névoa, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, os nervos do corpo se acendem na página, e um membro depois do outro se apaga. Na violência, socos a racham. Na paranoia, o mostrador é um olho, há outros no escuro, e a página já não garante que só o Guardião lê. Na pessoa significativa, a cada vez que a luz falha, a silhueta é outra e está mais perto.
+- No desmaio, quase tudo se apaga. Na fuga em pânico, o corredor não tem fim. Na histeria, alguém rabiscou um riso na página toda. Na fobia, mãos de sombra cercam a lamparina. Na mania, a página é um quadro negro, com a mesma figura e a contagem em giz.
+- Quase todos respondem ao dedo, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
 
 ### Fones da Mesa
 - O celular do jogador agora abre um tomo. Atrás da capa está a página do investigador: a Sanidade em um mostrador, o limite do Mythos, a insanidade e o surto do momento. A página se estraga conforme a mente cede.

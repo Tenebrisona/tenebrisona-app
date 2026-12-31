@@ -9,13 +9,15 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-/** Drawings of one line, 400 high, that go inside the page. */
+/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and a fist in WebP. */
 export interface Outlines {
   people: readonly string[]
-  hand: string
+  body: string
+  nerves: string
+  fist: string
 }
 
-export function createOmens(shaders: readonly string[], { people, hand }: Outlines, buzz: (pattern: number[]) => void): Omens {
+export function createOmens(shaders: readonly string[], { people, body, nerves, fist }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -26,10 +28,14 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
   const STILL_AT = [12, 11, 9, 9, 16, 3, 8, 9, 9, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
-  const DRAWN: Record<number, number> = { 1: 4, 2: 1.5, 3: 1.5, 5: 1.5, 8: 1.3, 10: 1 }
-  /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and its color in the drawing. */
-  const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(150 0 0)'], [1.2, 0.245, 5, 38, 'rgb(0 130 0)'], [0.96, 0.47, 11, -41, 'rgb(120 20 0)'], [1.32, 0.12, 13, 97, 'rgb(150 60 0)']] as const
+  const DRAWN: Record<number, number> = { 1: 4, 2: 1, 3: 1.5, 5: 1.5, 8: 1.3, 10: 1 }
+  /** Each figure: how far it goes, how wide it swings, turns and petals until it closes, and how hard the chalk presses. */
+  const LAYERS = [[0.74, 0.25, 7, -24, 'rgb(190 0 0)'], [1.2, 0.245, 5, 38, 'rgb(200 0 0)'], [0.96, 0.47, 11, -41, 'rgb(150 0 0)'], [1.32, 0.12, 13, 97, 'rgb(190 0 0)']] as const
   const LAYER_S = 5
+  /** The one that nobody can touch: the light is not in the hand of who is afraid. */
+  const LAMP = 9
+  /** How many times the face that laughs is drawn, to change one for the other. */
+  const TAKES = 5
   /** How far from the middle each person has the head. */
   const HEADS = [1, -36, 4, -53, 21, 5]
   /** The one whose head is far below the top. */
@@ -64,7 +70,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
   const eye = { x: 0, y: 0, presence: 0 }
   let marks: [number, number, number, number][] = []
   let next = 0
-  /** For the eyes, how open they are. For the figure, where its feet are. */
+  /** For the eyes, how open they are. For the figure, where its feet are. For the body, its height. */
   let open = 1
   let awake = -9
   let stroke: Point | null = null
@@ -74,8 +80,13 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
   let shuffles = 0
   /** The blows that are left before a pause, and who came last. */
   let blows = 0
+  /** The ones that are on the way, and whose hand is next. */
+  let coming: (Point & { at: number })[] = []
+  let isLeft = false
+  /** Seconds that a fist takes to arrive. */
+  const REACH_S = 0.26
   let visit = 0
-  let lines: { points: Point[]; size: number; isJaw: number; isRed: boolean; born: number }[] = []
+  let lines: { points: Point[]; size: number; take: number | null; isRed: boolean; born: number }[] = []
   let laughs = 0
   let first = 0
 
@@ -93,9 +104,9 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     const [left, top, right, bottom] = boxOf(dial)
     return { x: (left + right) / 2, y: (top + bottom) / 2, r: (right - left) / 2 }
   }
-  const jolt = (power: number) => {
+  const jolt = (power: number, near = 1) => {
     if (isStill) return
-    page.animate(times(6, (i) => ({ transform: i === 5 ? 'none' : `translate(${random(-power, power)}px,${random(-power, power)}px) rotate(${random(-power, power) / 9}deg)` })), 320)
+    page.animate(times(6, (i) => ({ transform: i === 5 ? 'none' : `translate(${random(-power, power) * (1 - i / 6)}px,${random(-power, power) * (1 - i / 6)}px) rotate(${random(-power, power) / 9 * (1 - i / 6)}deg) scale(${1 + (near - 1) * (1 - i / 5)})` })), 320)
   }
 
   const compile = (omen: number): Program | null => {
@@ -137,6 +148,30 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+    void hang(gl)
+  }
+  /** The picture of the fist stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
+  const hang = async (context: WebGLRenderingContext) => {
+    const place = context.createTexture()
+    const put = (load: () => void) => {
+      context.activeTexture(context.TEXTURE1)
+      context.bindTexture(context.TEXTURE_2D, place)
+      load()
+      context.activeTexture(context.TEXTURE0)
+    }
+    put(() => {
+      for (const side of [context.TEXTURE_WRAP_S, context.TEXTURE_WRAP_T]) context.texParameteri(context.TEXTURE_2D, side, context.CLAMP_TO_EDGE)
+      context.texParameteri(context.TEXTURE_2D, context.TEXTURE_MIN_FILTER, context.LINEAR)
+      context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, 1, 1, 0, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4))
+    })
+    const picture = new Image()
+    picture.src = `data:image/webp;base64,${fist}`
+    try {
+      await picture.decode()
+      put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, picture))
+    } catch {
+      // The blows still break the page
+    }
   }
   const fit = () => {
     canvas.width = Math.round(width * scale)
@@ -153,6 +188,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     gl.uniform1f(at('T'), now)
     gl.uniform1f(at('S'), scale)
     gl.uniform1f(at('A'), open)
+    gl.uniform1i(at('I'), 1)
     gl.uniform2f(at('R'), width, height)
     gl.uniform3f(at('F'), eye.x, eye.y, eye.presence)
     gl.uniform3f(at('H'), x, y, r)
@@ -173,9 +209,6 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     }
   }
 
-  const leave = (x: number, y: number) => {
-    marks = [...marks.slice(-5), [x, y, now, random(0.05, 1)]]
-  }
   /** What a blow leaves in the page: cracks in red, and in green the blood of the knuckles. */
   const smash = (at: Point) => {
     const count = Math.round(random(9, 13))
@@ -218,26 +251,19 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     }
     pen.globalCompositeOperation = 'source-over'
   }
-  /** Two open hands, one in red and one in green, soft as what pushes a skin from below. */
-  const press = () => {
+  /** The whole body, with the brain at the top of the dial. It is as big as the page lets it be. */
+  const dissect = () => {
     const { x, y, r } = heartOfPage()
-    const share = sheet.width / width
-    const tall = r * 1.95
+    const top = y - r * 1.02
+    open = Math.min((height - top) * 1.04, width * 1.86)
     pen.save()
     pen.globalCompositeOperation = 'lighter'
-    for (const [side, color] of [[1, '255 0 0'], [-1, '0 255 0']] as const) for (const blur of [30, 17, 9, 4]) {
-      pen.setTransform(share, 0, 0, share, 0, 0)
-      // Only the shadow falls in the drawing: the hand that casts it is out of it
-      pen.translate(x - side * r * 0.08 - 2 * width, y)
-      pen.rotate(side * -0.13)
-      pen.scale(side * tall / 400, tall / 400)
-      pen.translate(0, -195)
-      pen.shadowColor = `rgb(${color}/.25)`
-      pen.shadowBlur = blur * share
-      pen.shadowOffsetX = 2 * width * share
-      pen.fillStyle = 'rgb(0 0 0)'
-      pen.fill(new Path2D(hand))
-    }
+    pen.translate(x, top)
+    pen.scale(open / 700, open / 700)
+    pen.fillStyle = 'rgb(0 255 0)'
+    pen.fill(new Path2D(body))
+    pen.fillStyle = 'rgb(255 0 0)'
+    pen.fill(new Path2D(nerves), 'evenodd')
     pen.restore()
   }
   /** Lines that a hand which laughs draws: the grin, the eyes, and more laughter each moment. */
@@ -249,30 +275,34 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       return { x: (1 - k) ** 2 * from.x + 2 * k * (1 - k) * bend.x + k * k * to.x, y: (1 - k) ** 2 * from.y + 2 * k * (1 - k) * bend.y + k * k * to.y }
     })
     lines = []
-    const add = (points: Point[], size: number, isJaw = 0) => lines.push({ points, size, isJaw, isRed: true, born: 0 })
-    // The lips, over and over, and never in the same place
-    for (let i = 0; i < 4; i++) {
-      const off = () => random(-0.045, 0.045)
-      add(curve(at(-1.4 + off(), -0.5 + off()), at(off(), 1.76 + off()), at(1.4 + off(), -0.54 + off())), random(2.4, 5.4))
-      add(curve(at(-1.33 + off(), -0.36 + off()), at(off(), 2.7 + off()), at(1.33 + off(), -0.38 + off())), random(2.6, 6), 1)
-    }
-    // The corners are cut too far
-    for (const side of [-1, 1]) for (let i = 0; i < 3; i++) add([at(side * (1.2 + 0.08 * i), -0.2 - 0.12 * i), at(side * (1.43 + 0.03 * i), -0.62 - random(0, 0.2))], random(2, 4))
-    // Teeth are scratches from one lip to the other
-    for (let i = -8; i <= 8; i++) {
-      const k = i / 8.6 + random(-0.02, 0.02)
-      const high = 0.62 - 1.06 * k * k
-      const low = 1.12 - 1.48 * k * k
-      add([at(k * 1.34, high - 0.03), at(k * 1.34 + random(-0.05, 0.05), low + 0.05)], random(1.4, 2.8), 0.5)
-    }
-    for (const side of [-1, 1]) {
-      const [ex, ey] = [side * 0.72, -0.6]
-      // Round and round, until the eye is a hole
-      add(times(64, (i) => { const turned = i * 0.62; const far = 0.05 + 0.2 * Math.abs(Math.sin(i * 0.21)) + random(-0.03, 0.03); return at(ex + Math.cos(turned) * far * 1.15, ey + Math.sin(turned) * far) }), 2.6)
-      add([at(ex - 0.3, ey - 0.33), at(ex + 0.26, ey + 0.34)], 4.6)
-      add([at(ex + 0.3, ey - 0.3), at(ex - 0.28, ey + 0.32)], 4.2)
-      add([at(ex + side * 0.4, ey - 0.56), at(ex, ey - 0.4), at(ex - side * 0.34, ey - 0.26)], 4)
-      for (let i = 0; i < 3; i++) add([at(ex + random(-0.16, 0.16), ey + 0.2), at(ex + random(-0.16, 0.16), ey + random(0.42, 0.75))], random(1.2, 2.4))
+    let take = 0
+    const add = (points: Point[], size: number) => lines.push({ points, size, take, isRed: true, born: 0 })
+    // The same face, drawn again some times. It does not move: what moves is the hand that goes over it
+    for (; take < TAKES; take++) {
+      // The lips, over and over, and never in the same place
+      for (let i = 0; i < 4; i++) {
+        const off = () => random(-0.045, 0.045)
+        add(curve(at(-1.4 + off(), -0.5 + off()), at(off(), 1.76 + off()), at(1.4 + off(), -0.54 + off())), random(2.4, 5.4))
+        add(curve(at(-1.33 + off(), -0.36 + off()), at(off(), 2.7 + off()), at(1.33 + off(), -0.38 + off())), random(2.6, 6))
+      }
+      // The corners are cut too far
+      for (const side of [-1, 1]) for (let i = 0; i < 3; i++) add([at(side * (1.2 + 0.08 * i), -0.2 - 0.12 * i), at(side * (1.43 + 0.03 * i), -0.62 - random(0, 0.2))], random(2, 4))
+      // Teeth are scratches from one lip to the other
+      for (let i = -8; i <= 8; i++) {
+        const k = i / 8.6 + random(-0.02, 0.02)
+        const high = 0.62 - 1.06 * k * k
+        const low = 1.12 - 1.48 * k * k
+        add([at(k * 1.34, high - 0.03), at(k * 1.34 + random(-0.05, 0.05), low + 0.05)], random(1.4, 2.8))
+      }
+      for (const side of [-1, 1]) {
+        const [ex, ey] = [side * 0.72, -0.6]
+        // Round and round, until the eye is a hole
+        add(times(64, (i) => { const turned = i * 0.62; const far = 0.05 + 0.2 * Math.abs(Math.sin(i * 0.21)) + random(-0.03, 0.03); return at(ex + Math.cos(turned) * far * 1.15, ey + Math.sin(turned) * far) }), 2.6)
+        add([at(ex - 0.3, ey - 0.33), at(ex + 0.26, ey + 0.34)], 4.6)
+        add([at(ex + 0.3, ey - 0.3), at(ex - 0.28, ey + 0.32)], 4.2)
+        add([at(ex + side * 0.4, ey - 0.56), at(ex, ey - 0.4), at(ex - side * 0.34, ey - 0.26)], 4)
+        for (let i = 0; i < 3; i++) add([at(ex + random(-0.16, 0.16), ey + 0.2), at(ex + random(-0.16, 0.16), ey + random(0.42, 0.75))], random(1.2, 2.4))
+      }
     }
     laughs = 0
   }
@@ -299,7 +329,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
         [[from - 0.05, wild()], [from + 0.66, wild()]],
         [[from + 0.8, 0.5 + wild()], [from + 1.12 + wild(), -0.52 + wild()], [from + 1.44, 0.52 + wild()]], [[from + 0.88, 0.16 + wild()], [from + 1.42, 0.12 + wild()]]
       ]
-      for (const points of strokes) lines.push({ points: put(points), size: size / 11 + 0.8, isJaw: 0, isRed: Boolean(place), born: now })
+      for (const points of strokes) lines.push({ points: put(points), size: size / 11 + 0.8, take: null, isRed: Boolean(place), born: now })
     }
     // The oldest ones make room for the new
     const chalk = lines.filter(({ born }) => born > 0)
@@ -315,28 +345,26 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       const group = Math.floor(place / 5)
       const [gx, gy] = [16 + group % across * 38, 12 + Math.floor(group / across) * 32]
       if (gy > height) return 99
-      if (Math.hypot(gx + 13 - x, gy + 10 - y) < r * 1.62 || boxes.some(([left, top, right, bottom]) => gx > left - 34 && gx < right && gy > top - 22 && gy < bottom)) continue
+      if (Math.hypot(gx + 13 - x, gy + 10 - y) < r * 1.56 || boxes.some(([left, top, right, bottom]) => gx > left - 34 && gx < right && gy > top - 22 && gy < bottom)) continue
       const wild = () => random(-1.4, 1.4)
       const at = gx + place % 5 * 6
-      if (place % 5 < 4) trace({ x: at + wild(), y: gy + wild() }, { x: at + wild(), y: gy + 20 + wild() }, 'rgb(0 0 255)', 1.5)
-      else trace({ x: gx - 4 + wild(), y: gy + 16 + wild() }, { x: gx + 23 + wild(), y: gy + 3 + wild() }, 'rgb(0 0 255)', 1.5)
+      if (place % 5 < 4) trace({ x: at + wild(), y: gy + wild() }, { x: at + wild(), y: gy + 20 + wild() }, 'rgb(0 0 255)', 2)
+      else trace({ x: gx - 4 + wild(), y: gy + 16 + wild() }, { x: gx + 23 + wild(), y: gy + 3 + wild() }, 'rgb(0 0 255)', 2)
       return 0.09
     }
     return 0.09
   }
   /** Drawn again some times each second, by a hand that shakes. */
-  const scrawl = (gape: number) => {
-    const { r } = heartOfPage()
+  const scrawl = (now: number) => {
     pen.clearRect(0, 0, width, height)
     pen.globalCompositeOperation = 'lighter'
     pen.lineCap = pen.lineJoin = 'round'
-    for (const { points, size, isJaw, isRed } of lines) {
-      const shake = isRed ? 1.5 : 0.8
+    for (const { points, size, take, isRed } of lines) {
+      if (take !== null && take !== now) continue
+      const shake = isRed ? 1.1 : 0.7
       pen.beginPath()
-      points.forEach(({ x, y }, i) => {
-        // The jaw falls in the middle, and the corners stay
-        const fall = isJaw && (isJaw === 1 || i > 0) ? gape * r * 0.17 * Math.max(0, 1 - ((x - width / 2) / (r * 1.4)) ** 2) : 0
-        pen.lineTo(x + random(-shake, shake), y + fall + random(-shake, shake))
+      points.forEach(({ x, y }) => {
+        pen.lineTo(x + random(-shake, shake), y + random(-shake, shake))
       })
       pen.strokeStyle = isRed ? 'rgb(255 0 0)' : 'rgb(0 255 0)'
       pen.lineWidth = size * random(0.8, 1.15)
@@ -364,10 +392,18 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     pen.restore()
   }
   const strike = (x: number, y: number) => {
-    leave(x, y)
-    smash({ x, y })
-    jolt(9)
-    buzz([70])
+    isLeft = !isLeft
+    marks = [...marks.slice(-5), [x, y, now + REACH_S, (isLeft ? 0 : 0.5) + random(0.02, 0.48)]]
+    coming.push({ x, y, at: now + REACH_S })
+  }
+  /** The page breaks only when the fist arrives. */
+  const land = () => {
+    for (const blow of coming) if (now >= blow.at) {
+      smash(blow)
+      jolt(14, 1.045)
+      buzz([90])
+    }
+    coming = coming.filter(({ at }) => now < at)
   }
   const wipe = ({ x, y }: Point, r: number, power: number) => {
     const shade = pen.createRadialGradient(x, y, 0, x, y, r)
@@ -377,12 +413,11 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     pen.fillStyle = shade
     pen.fillRect(x - r, y - r, 2 * r, 2 * r)
   }
-  /** The same place, some way around the dial. The drawing turns by itself, and this follows it. */
+  /** The same place, some way around the dial. */
   const turned = (at: Point, angle: number): Point => {
     const heart = heartOfPage()
-    const all = angle - now * 0.045
     const [px, py] = [at.x - heart.x, at.y - heart.y]
-    return { x: heart.x + px * Math.cos(all) - py * Math.sin(all), y: heart.y + px * Math.sin(all) + py * Math.cos(all) }
+    return { x: heart.x + px * Math.cos(angle) - py * Math.sin(angle), y: heart.y + px * Math.sin(angle) + py * Math.cos(angle) }
   }
   const trace = (from: Point, to: Point, style: string, size: number) => {
     pen.strokeStyle = style
@@ -436,7 +471,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     const idle: Partial<Record<number, Point>> = {
       2: { x: width * (0.5 + 0.4 * Math.sin(t * 0.4)), y: height * (0.5 + 0.4 * Math.sin(t * 0.27)) },
       4: { x: x + Math.sin(Math.floor(t * 0.7) * 2.4) * width * 0.6, y: height * (0.5 + 0.45 * Math.sin(Math.floor(t * 0.7) * 1.7)) },
-      7: { x: x + Math.sin(t * 0.7) * width * 0.03, y }
+      7: { x: x + Math.sin(t * 1.1) * width * 0.05, y }
     }
     const goal = isHere && touch ? touch : idle[omen] ?? { x, y }
     const pace = clamp(dt * (omen === 4 ? 16 : omen === 7 ? 3 : 7))
@@ -454,6 +489,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       pen.fillStyle = 'rgb(0 0 0/.045)'
       if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) pen.fillRect(0, 0, width, height)
       pen.globalCompositeOperation = 'source-over'
+      land()
       if (t <= next) return
       const places = times(5, () => ({ x: random(0.18, 0.82) * width, y: random(0.12, 0.86) * height }))
       // Where the page is still whole
@@ -466,7 +502,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     } else if (omen === 8) {
       // It comes in fits, with a pause between them
       const fit = ease(Math.sin(t * 1.15) * 1.6 + 0.4)
-      if (Math.floor(t * 9) !== Math.floor((t - dt) * 9) || t < 0.1) scrawl(Math.abs(Math.sin(t * 9.2)) * fit)
+      if (Math.floor(t * 9) !== Math.floor((t - dt) * 9) || t < 0.1) scrawl(Math.floor(t * 9) % TAKES)
       if (t > laughs) {
         laugh()
         laughs = t + (fit > 0.4 ? 0.16 : 0.7)
@@ -501,7 +537,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       for (let i = 1; i <= pieces; i++) {
         const k = (t - dt + dt * i / pieces) / LAYER_S % 1 * TAU
         const place = { x: x + r * (far * Math.cos(k * turns) + wide * Math.cos(k * petals)), y: y + r * (far * Math.sin(k * turns) + wide * Math.sin(k * petals)) }
-        if (nib) trace(nib, place, color, 0.85)
+        if (nib) trace(nib, place, color, 1.15)
         nib = place
       }
       marks = nib ? [[nib.x, nib.y, 0, isStill ? 0 : 1]] : []
@@ -517,7 +553,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       laugh(at)
       buzz([20, 40, 20, 40, 20])
     } else if (current === 10) {
-      if (stroke && touch && performance.now() - touch.at < 250) for (let i = 0; i < 12; i++) trace(turned(stroke, i / 12 * TAU), turned(at, i / 12 * TAU), 'rgb(0 200 0)', 1.6)
+      if (stroke && touch && performance.now() - touch.at < 250) for (let i = 0; i < 12; i++) trace(turned(stroke, i / 12 * TAU), turned(at, i / 12 * TAU), 'rgb(255 0 0)', 1.8)
       stroke = at
     }
   }
@@ -589,6 +625,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
     now = slow = 0
     next = 0.25
     shuffles = blows = visit = laughs = 0
+    coming = []
     first = Math.floor(random(0, people.length))
     open = 1
     awake = -9
@@ -600,7 +637,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
       pen.fillStyle = 'rgb(255 255 255)'
       pen.fillRect(0, 0, width, height)
     }
-    if (omen === 2) press()
+    if (omen === 2) dissect()
     if (omen === 5) visitor(0)
     if (omen === 8) sketch()
     dye(omen)
@@ -618,7 +655,7 @@ export function createOmens(shaders: readonly string[], { people, hand }: Outlin
   }
 
   const feel = (x: number, y: number) => {
-    if (!isRunning || current === null || isStill) return
+    if (!isRunning || current === null || current === LAMP || isStill) return
     const from = leaf.getBoundingClientRect()
     const at = { x: x - from.left, y: y - from.top }
     onTouch(at)

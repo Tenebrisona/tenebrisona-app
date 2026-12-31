@@ -89,7 +89,6 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 [data-omen="7"] .mind{animation:rush .64s ease-in-out infinite alternate}
 @keyframes rush{from{transform:translateY(-2px) skewX(-7deg)}to{transform:translateY(4px) skewX(-9deg)}}
 [data-omen="8"] .page h1 i{animation:giggle .74s ease-in-out infinite}
-[data-omen="8"] .dial{animation:giggle .52s ease-in-out infinite}
 @keyframes giggle{0%,100%{transform:none}25%{transform:translateY(-4px) rotate(-5deg)}70%{transform:translateY(3px) rotate(6deg)}}
 [data-omen="10"] .dial svg{animation:turn 9s linear infinite}
 
