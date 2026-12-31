@@ -242,7 +242,7 @@ Classes in `components.css`, with zero specificity (`:where`).
 - **QR code** (`SeatModal`): the first leaf of the tome of the player, with "This tome belongs to", the name and the code in ink over `--tome-page` (7.5:1, because the camera needs the contrast). It is the only light area of the app, with the cards that come from the phones. It has a margin of 4 modules and the link written beside it.
 - **News from a phone** (`PhoneNews`): a card of the same leaf, over the stage and never over the Sanity, the tension or the microphone. A change of Sanity leaves by itself in 8 s; a letter waits for "Put away" or "Reply" and goes first. It pushes nothing.
 - **Whisper in Live**: a button with an ear, 44x44, beside the actions of the bout. Its place exists while the room or the VTT bridge is open, with or without a listener: whoever enters or leaves moves nothing.
-- **Bouts on the phone** (`whisper-omens.ts`, `whisper-omen-shaders.ts`): one effect for each bout, drawn in WebGL behind the text; only the mist and the eyelids go in front. The dial is part of each scene: it is the pupil, the throat, the face, the door at the end of the corridor. The drawing darkens behind the name and the words, and nothing of it takes a touch from the buttons. The colors come from the tokens. On a slow phone, the drawing loses resolution before it loses frames; with reduced motion, it is a still picture; without WebGL, only the color of the page and the sentence remain. They only show during the bout; at death's door, the heart goes first.
+- **Bouts on the phone** (`whisper-omens.ts`, `whisper-omen-shaders.ts`): one effect for each bout, drawn in WebGL behind the text; only the mist and the dark of the faint go in front; in that dark, the first touch only wakes, without pressing a button. The dial is part of each scene: it is the pupil, the throat, the face, the door at the end of the corridor. The drawing darkens behind the name and the words, and nothing of it takes a touch from the buttons. The colors come from the tokens. On a slow phone, the drawing loses resolution before it loses frames; with reduced motion, it is a still picture; without WebGL, only the color of the page and the sentence remain. They only show during the bout; at death's door, the heart goes first.
 - **Phone page** (`whisper-page.ts`, `whisper-page-style.ts`, `whisper-tome.ts`): a tome. Closed, the leather cover with the emblem of 99 marks and a single button; the touch opens it in 1.5 s. Open, the same emblem becomes the dial: one mark for each point of Sanity, full, lost or taken by the Mythos, and in blood the ones about to be lost. The page decays with the range of Sanity (`data-mood`) and turns to night in a bout, in the abyss and at the end. The state of the connection and the volume stay at the foot, outside of the book. The colors repeat `tokens.css`, with a test that compares the two. With reduced motion, everything changes without animation. It never says which sound is playing.
 
 ### Cover backdrop on trigger buttons
@@ -279,6 +279,16 @@ From 150 to 250 ms, with `--ease-out`, only to show a change of state. Nothing e
 - **Opening:** the first frame comes out with the console, the corners and the title invisible. The opacity comes from the clock of the scene (`intro-vars.ts`), never from an effect after the paint.
 - **Console:** from the menu to the bar and back, each seal travels in 440 ms from where it is (`console-morph.tsx`), also if the trip is interrupted. The texts vanish before it shrinks and return after it grows. With reduced motion, the change is direct.
 - **A still cursor does not point:** after the change, a seal that arrived under the cursor only lights up when the cursor moves (`data-still`, in `use-last-input.ts`). The focus ring only appears for whoever used the keyboard.
+
+## The tome on the phone
+
+The page of the player is an object, not a panel. Texture, light and ornament are allowed here; the rules of reading do not change.
+
+- **Matter:** leather, brass and paper come from photos in the public domain. The light is a candle, high and to the left, in all the scenes.
+- **One bout, one image:** each one can be told in a sentence, uses the whole page and does not repeat the idea of another.
+- **Transition:** the colors of the page change in 1.5 s. The effect comes in 1.6 s, leaves in 1.3 s and, when another one follows, is gone in 0.7 s before it.
+- **Reading:** the picture makes room for the name, the Sanity and the text of the bout, with no visible cut. Buttons and fields have a ground of their own.
+- **No physical shock:** nothing flashes more than 3 times per second. With reduced motion, there is one still picture.
 
 ## Do's and Don'ts
 
