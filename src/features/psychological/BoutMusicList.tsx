@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill } from 'react-icons/pi'
+import { PiMagnifyingGlassBold, PiPencilSimpleFill, PiPlayFill, PiPlusBold, PiStopFill, PiTrashFill } from 'react-icons/pi'
 import { isLooped } from '../../audio/AssetSource'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
@@ -13,6 +13,7 @@ import { usePsychologicalStore } from '../../state/psychological.store'
 import { isLastUse } from '../native-sounds/file-actions'
 import FileProblemNote from '../native-sounds/FileProblemNote'
 import { ACCEPT } from '../native-sounds/import-file'
+import SoundPickerModal from '../soundboard/SoundPickerModal'
 import ImportResult from './ImportResult'
 import type { PoolContext } from './StingerPool'
 import { useStingerImportStore } from './stinger-import.store'
@@ -33,19 +34,18 @@ type BoutMusicListProps = {
 /** BoutMusicList — the musics that take the place of the soundtrack for as long as one bout lasts. */
 export default function BoutMusicList({ kind, name, tracks, context }: BoutMusicListProps) {
   useLocale()
-  const { files, isLocked, attempt } = context
+  const { files, fileActions, isLocked, attempt } = context
   const { addTrack } = usePsychologicalStore()
   const { progress, addFiles } = useStingerImportStore()
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLUListElement>(null)
-  const [chosen, setChosen] = useState('')
+  const [isPicking, setIsPicking] = useState(false)
 
   const isFull = tracks.length >= MAX_TRACKS_PER_BOUT
   const canImport = progress === null && !isLocked && !isFull
   const taken = new Set(tracks.map(({ asset_id }) => asset_id))
   const offered = files.filter(({ id, type }) => isLooped(type) && !taken.has(id))
-  const choice = offered.some(({ id }) => String(id) === chosen) ? chosen : ''
-  const canAdd = choice !== '' && !isLocked && !isFull
+  const canPick = offered.length > 0 && !isLocked && !isFull
   const on = tracks.filter(({ enabled }) => enabled).length
 
   /** The row takes its button away, and the focus goes to the one of its neighbour. */
@@ -88,28 +88,31 @@ export default function BoutMusicList({ kind, name, tracks, context }: BoutMusic
             }}
           />
         </label>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (canAdd) void attempt(addTrack(kind, Number(choice)))
+        {/* Not disabled: the focus comes back to it from the window, even with the last one that fits */}
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-disabled={!canPick}
+          aria-label={t('psychological.chooseMusicFor', { name })}
+          onClick={() => {
+            if (!canPick) return
+            fileActions.stopPreviews()
+            setIsPicking(true)
           }}
         >
-          <select aria-label={t('psychological.libraryMusicFor', { name })} value={choice} disabled={isLocked} onChange={(e) => setChosen(e.target.value)}>
-            <option value="">{t(offered.length > 0 ? 'psychological.chooseMusic' : 'psychological.noMusicToChoose')}</option>
-            {(['music', 'ambience'] as const).map((type) => {
-              const group = offered.filter((asset) => asset.type === type)
-              return group.length > 0 && (
-                <optgroup key={type} label={t(type === 'music' ? 'psychological.trackMusic' : 'psychological.trackAmbience')}>
-                  {group.map(({ id, title, missing_flag }) => (
-                    <option key={id} value={id}>{missing_flag === 1 ? t('nativeSounds.notFoundSuffix', { title }) : title}</option>
-                  ))}
-                </optgroup>
-              )
-            })}
-          </select>
-          <button type="submit" aria-disabled={!canAdd} aria-label={t('psychological.addMusicChosenTo', { name })}>{t('psychological.addMusicChosen')}</button>
-        </form>
+          <PiMagnifyingGlassBold aria-hidden="true" />{t('psychological.chooseMusic')}
+        </button>
+        {offered.length === 0 && <p className="hint">{t('psychological.noMusicToChoose')}</p>}
       </div>
+      {isPicking && (
+        <SoundPickerModal
+          title={t('psychological.libraryMusicFor', { name })}
+          sounds={offered}
+          chosen={new Set()}
+          onPick={({ id }) => void attempt(addTrack(kind, id))}
+          onClose={() => setIsPicking(false)}
+        />
+      )}
       <ImportResult place={`music:${kind}`} focusBack={() => input.current?.focus()} />
     </section>
   )

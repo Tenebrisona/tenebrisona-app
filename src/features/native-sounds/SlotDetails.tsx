@@ -7,8 +7,9 @@ import type { Asset } from '../../shared/types/investigation.types'
 import { t } from '../../shared/i18n'
 import { useNativeSoundsStore } from '../../state/native-sounds.store'
 import { useLocale } from '../../shared/i18n/use-locale'
+// The same window finds a sound in the whole app
+import SoundField from '../soundboard/SoundField'
 import Credit from './Credit'
-import FileOptions from './FileOptions'
 import ParamSlider from './ParamSlider'
 import type { SlotRowProps } from './SlotRow'
 import { isLastUse } from './file-actions'
@@ -112,15 +113,15 @@ export default function SlotDetails({ slot, config, files, file, fileActions, is
         </div>
         {isCustom && (
           <>
-            <select
-              aria-label={t('nativeSounds.fileOf', { name })}
-              value={config.mode === 'custom' ? String(config.custom_asset_id) : ''}
-              disabled={isLocked || importing}
-              onChange={(e) => void choose(Number(e.target.value))}
-            >
-              {config.mode !== 'custom' && <option value="" disabled>{files.length > 0 ? t('nativeSounds.chooseFile') : t('nativeSounds.noFiles')}</option>}
-              <FileOptions files={files} />
-            </select>
+            <SoundField
+              label={t('nativeSounds.fileOf', { name })}
+              sounds={files}
+              value={config.mode === 'custom' ? file ?? null : null}
+              placeholder={t(files.length > 0 ? 'nativeSounds.chooseFile' : 'nativeSounds.noFiles')}
+              isDisabled={isLocked || importing || files.length === 0}
+              onOpen={fileActions.stopPreviews}
+              onChange={(asset) => void choose(asset.id)}
+            />
             <label className={`library-file ${importing ? 'is-busy' : ''}`}>
               <PiFolderOpenFill aria-hidden="true" />
               {importing ? t('nativeSounds.importing') : t('nativeSounds.importFile')}

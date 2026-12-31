@@ -158,6 +158,30 @@ test('a file is imported in the slot, and no layer is left behind with it', asyn
   }
 })
 
+test('another file is found with the search, and heard before it is chosen', async () => {
+  writeTone(join(dir, 'Gerador.wav'), { seconds: 2, frequency: 90, amplitude: 0.2 })
+  await app.evaluate(async (file_path) => {
+    await window.api.importAsset({ title: 'Gerador', type: 'ambience', file_path })
+    await (await import('/src/state/audio.store.ts')).useAudioStore.getState().loadAssets()
+  }, join(dir, 'Gerador.wav'))
+  const file = await saved(DRONE)
+  const field = (title) => `Arquivo de Drone do Presságio (nível II): ${title}`
+  const choose = async (from, to) => {
+    await app.click(field(from), row(DRONE))
+    await app.fill('dialog[open] input[type=search]', to)
+    await waitFor(() => app.evaluate(() => document.querySelectorAll('dialog[open] .sound-row').length === 1), 'the search')
+    await app.pickSound(to)
+    await waitFor(async () => (await focused()) === field(to), 'the focus on the field')
+  }
+  // What was being heard stops when the window opens
+  await app.click('Ouvir Drone do Presságio (nível II)', row(DRONE))
+  await choose('Zumbido', 'Gerador')
+  assert.equal(await app.evaluate(async () => (await import('/src/audio/NativeSoundPreview.ts')).NativeSoundPreview.getPlaying()), null)
+  await waitFor(async () => (await saved(DRONE)).custom_asset_id !== file.custom_asset_id, 'the other file')
+  await choose('Gerador', 'Zumbido')
+  await waitFor(async () => (await saved(DRONE)).custom_asset_id === file.custom_asset_id, 'the first file')
+})
+
 test('changing the source at level 2 leaves only the new one', async () => {
   await lab('set', { level: 2 })
   await lab('peaks', 3)
@@ -276,19 +300,37 @@ test('many stings enter a bout at once, and each one is changed and removed with
 
   // From the ones that the app already has. In two places, leaving one needs no question
   await app.click('Ajustes de Trauma', row('psych.loss_major'))
-  await app.evaluate((row) => {
-    const select = document.querySelector(`${row} select[aria-label="Sons do app para Trauma"]`)
-    const { value } = [...select.options].find(({ text }) => text === 'Unhas')
-    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(select, value)
-    select.dispatchEvent(new Event('change', { bubbles: true }))
-  }, row('psych.loss_major'))
-  await app.click('Usar este som em Trauma', row('psych.loss_major'))
+  await app.click('Escolher um som do app para Trauma', row('psych.loss_major'))
+  await waitForIn('dialog[open]', 'Sons do app para Trauma')
+  await shots('sound-picker')
+  await app.fill('dialog[open] input[type=search]', 'unh')
+  await waitFor(() => app.evaluate(() => document.querySelectorAll('dialog[open] .sound-row').length === 1), 'the search')
+  await app.click('Ouvir Unhas', 'dialog[open]')
+  await waitFor(() => app.evaluate(() => document.querySelector('dialog[open] [aria-label="Parar Unhas"]') !== null), 'the preview')
+  await app.pickSound('Unhas')
   await waitFor(async () => (await stingersOf('loss_major')).length === 1, 'the sting of the trauma')
+  assert.equal(await app.evaluate(async () => (await import('/src/audio/AssetPreview.ts')).AssetPreview.position()), null)
+  await waitFor(async () => (await focused()) === 'Escolher um som do app para Trauma', 'the focus back on the button')
   await shots('psychological-shock')
   await app.click('Remover Unhas', row('psych.loss_major'))
   await waitFor(async () => (await stingersOf('loss_major')).length === 0, 'it to leave the trauma')
   await waitFor(async () => (await focused()) === 'Adicionar sting a Trauma', 'the focus on what is left')
   assert.equal((await stingersOf('phobia')).length, 2)
+})
+
+test('the music of the tests is found with the search, and can be taken out', async () => {
+  const track = 'Música de fundo para teste'
+  await app.click(`${track}: Nenhuma`, '.test-track')
+  await waitFor(() => app.evaluate(() => document.querySelector('dialog[open] .sound-row') !== null), 'the window')
+  await shots('psychological-track-picker')
+  // The rules of the page do not reach the window, which opens from inside of it
+  const count = await app.evaluate(() => document.querySelector('dialog[open] .hint').getBoundingClientRect().height)
+  assert.ok(count < 40, `the count is ${count} px high`)
+  await app.pickSound('Gerador')
+  await waitFor(async () => (await focused()) === `${track}: Gerador`, 'the music')
+  await shots('psychological-track')
+  await app.click('Testar sem música', '.test-track')
+  await waitFor(async () => (await focused()) === `${track}: Nenhuma`, 'the focus on the empty field')
 })
 
 test('the soundtrack of a bout is saved, and the interval never crosses', async () => {

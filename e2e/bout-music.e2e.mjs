@@ -28,12 +28,12 @@ before(async () => {
     const meter = new AnalyserNode(ctx, { fftSize: 4096, smoothingTimeConstant: 0 })
     bus.masterOutput.connect(meter)
     const bins = new Float32Array(meter.frequencyBinCount)
-    /** The level of each note now, in dB. */
+    /** The level of each note now, in dB. Full silence is -Infinity, which would arrive here as null. */
     window.levels = () => {
       meter.getFloatFrequencyData(bins)
       return Object.fromEntries(notes.map((note) => {
         const bin = Math.round((note * 4096) / ctx.sampleRate)
-        return [note, Math.max(...bins.subarray(bin - 2, bin + 3))]
+        return [note, Math.max(-200, ...bins.subarray(bin - 2, bin + 3))]
       }))
     }
   }, [TRACK, OWN, LIBRARY])
@@ -72,8 +72,8 @@ test('the Keeper gives a bout a music of the computer and another of the library
   await app.chooseFiles('.bout-music input[type=file]', [join(dir, `${OWN}.wav`)])
   await app.waitForText('1 música adicionada.')
   assert.deepEqual((await music()).map(({ kind, enabled, volume }) => [kind, enabled, volume]), [['mania', true, 1]])
-  await app.choose('.bout-music select', `Nota ${LIBRARY}`)
-  await app.click('Usar esta música em Mania')
+  await app.click('Escolher na biblioteca uma música para Mania')
+  await app.pickSound(`Nota ${LIBRARY}`)
   await waitFor(async () => (await music()).length === 2, 'the second music')
   // Only the first one stays on
   await app.evaluate((title) => document.querySelector(`.bout-music [data-track] input[type=checkbox][aria-label*="${title}"]`).click(), `Nota ${LIBRARY}`)
