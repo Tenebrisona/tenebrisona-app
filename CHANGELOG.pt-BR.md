@@ -8,7 +8,7 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 
 ### No celular
 - **Pessoa significativa:** a sala é nova, com duas portas abertas, uma janela com cortina e a sombra de quem está ali no chão. A figura não sai mais do lugar quando a página rola, nem troca de pessoa quando o teclado abre.
-- **Fuga em pânico:** o corredor é novo, e a porta no fim chega perto e se afasta. De vez em quando, quem corre olha para trás.
+- **Fuga em pânico:** o corredor é novo, e a porta no fim chega perto e se afasta.
 
 ## [1.4.3] - 2026-12-31
 

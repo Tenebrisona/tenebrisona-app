@@ -60,8 +60,6 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const HEADS = [1, -36, 4, -53, 21, 5]
   /** The one whose head is far below the top. */
   const UMBRELLA = 3
-  /** The one that is behind who runs. */
-  const PURSUER = 0
   const root = document.documentElement
   const leaf = document.querySelector<HTMLElement>('.leaf')!
   const page = document.getElementById('page')!
@@ -232,7 +230,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     gl.uniform4f(at('N'), ...boxOf(title))
     gl.uniform4f(at('W'), ...boxOf(mind))
     gl.uniform4fv(at('P'), new Float32Array(times(6, (i) => marks[i] ?? [0, 0, 0, 0]).flat()))
-    if (DRAWN[omen] || HUNG[omen]) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet)
+    if (DRAWN[omen] || omen === 5) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sheet)
     gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
   const dye = (omen: number) => {
@@ -502,8 +500,10 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   }
   /** Where the floor of the room begins. It is not where the dial is seen, but its place in the page: who scrolls does not move the room. */
   const threshold = () => dial.offsetTop + dial.offsetHeight * 1.1
-  /** One person, as big as the sheet. */
-  const portray = (who: number, side: number) => {
+  /** Somebody else each time, and closer: from the doors until there is no more room, and then the doors again. */
+  const visitor = (count: number) => {
+    const who = (first + count) % people.length
+    const side = count % 2 ? -1 : 1
     const { width: wide, height: high } = PORTRAIT
     const size = (high * 0.98) / 400
     // The umbrella is above the head, and the feet are on the floor all the same
@@ -515,12 +515,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     pen.fillStyle = 'rgb(255 255 255)'
     pen.fill(new Path2D(people[who]), 'evenodd')
     pen.restore()
-    marks = [[0.5 + HEADS[who] * side * size * 0.75 / wide, 0.99, metre / wide, metre / high]]
-  }
-  /** Somebody else each time, and closer: from the doors until there is no more room, and then the doors again. */
-  const visitor = (count: number) => {
-    portray((first + count) % people.length, count % 2 ? -1 : 1)
-    marks.push([DISTANCES[count % DISTANCES.length], 0, 0, 0])
+    marks = [[0.5 + HEADS[who] * side * size * 0.75 / wide, 0.99, metre / wide, metre / high], [DISTANCES[count % DISTANCES.length], 0, 0, 0]]
   }
   const wipe = ({ x, y }: Point, r: number, power: number) => {
     const shade = pen.createRadialGradient(x, y, 0, x, y, r)
@@ -788,7 +783,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     sheet.width = Math.round(width * share)
     sheet.height = Math.round(height * share)
     pen.setTransform(share, 0, 0, share, 0, 0)
-    if (omen === 5 || omen === 7) Object.assign(sheet, PORTRAIT)
+    if (omen === 5) Object.assign(sheet, PORTRAIT)
     if (omen === 1) {
       pen.fillStyle = 'rgb(255 255 255)'
       pen.fillRect(0, 0, width, height)
@@ -798,7 +793,6 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       open = threshold()
       visitor(0)
     }
-    if (omen === 7) portray(PURSUER, 1)
     if (omen === 8) sketch()
     dye(omen)
     isRunning = true

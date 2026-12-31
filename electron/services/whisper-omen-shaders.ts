@@ -184,17 +184,14 @@ o=lay(o,vec4(e*smoothstep(1.,.5,d),smoothstep(1.,.66,d)));
 o.rgb*=1.-.45*words(p);
 return o*smoothstep(0.,.8,T);}`
 
-/** Who is drawn in M, asked in metres from their feet. P[0]: where the feet are in M, and how much of it is a metre. */
-const PERSON = `
-float who(vec2 m){vec2 u=P[0].xy+m*P[0].zw*vec2(1,-1);return u.x<0.||u.y<0.||u.x>1.||u.y>1.?0.:texture2D(M,u).a;}
-float soft(vec2 m,float r){float v=0.,all=0.;for(int i=0;i<16;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/16.),w=1.2-l;v+=w*who(m+r*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}`
-
 /**
  * Two doors are open to a passage with a window, and somebody stands before it, against the light. The light fails, and it is somebody else, and closer.
  * In I: the room, 1.16 pages wide. Everything here is in metres: the eye is 5 from the doors and 1.6 high, so the heads stay at one height.
- * `A`: where the floor meets the doors. P[1]: how far they are.
+ * `A`: where the floor meets the doors. P[0]: where the feet are in M, and how much of it is a metre. P[1]: how far they are.
  */
-const SHADE = `${PERSON}
+const SHADE = `
+float who(vec2 m){vec2 u=P[0].xy+m*P[0].zw*vec2(1,-1);return u.x<0.||u.y<0.||u.x>1.||u.y>1.?0.:texture2D(M,u).a;}
+float soft(vec2 m,float r){float v=0.,all=0.;for(int i=0;i<16;i++){float k=float(i)+.5,a=k*2.4,l=sqrt(k/16.),w=1.2-l;v+=w*who(m+r*l*vec2(cos(a),sin(a)));all+=w;}return v/all;}
 float U;vec2 C;
 vec4 omen(vec2 p){
 U=min(R.x,372.)/2.77;C=vec2(R.x*.5+3.*sin(T*.31),A-1.6*U+2.*sin(T*.43));
@@ -248,49 +245,42 @@ c+=cBone*grain*snow*.1*smoothstep(.1,.7,dark);
 return vec4(c+room,clamp(max(dark,snow*grain*.1*dark),0.,1.));}`
 
 /**
- * A hotel passage, and the door at its end: almost there, and then it is far again. Now and then who runs looks back. The finger only turns the head.
+ * A hotel passage, and the door at its end: almost there, and then it is far again. The finger only turns the head.
  * In I, two by two: a wall with a door, one with an open door, the floor and the ceiling, each one with half of a lamp at each end.
- * One unit is half the width of the passage, 1.1 m. In M: who stands there.
+ * One unit is half the width of the passage, 1.1 m.
  */
-const HALL = `${PERSON}
+const HALL = `
 const float LAP=2.6,FLOOR=1.41,TOP=1.136,TALL=2.546;
 vec3 tile(vec2 at,vec2 u){return texture2D(I,(at+clamp(u,.003,.997))*.5).rgb;}
 float lit(float k){float dies=h1(vec2(mod(k,89.),2.));return step(.2,dies)*(dies>.74?.25+.75*step(.4,fract(sin(floor(T*11.)+k)*43.7)):1.);}
 vec4 omen(vec2 p){
-float beat=T*2.9,look=mod(T+1.,13.)-10.6,turn1=smoothstep(0.,.34,look)*(1.-smoothstep(1.7,2.02,look)),back=step(.5,turn1),whip=turn1<.5?turn1:turn1-1.;
+float beat=T*2.9;
 float gone=T*4.6+.07*sin(beat*TAU*.5),k0=mod(T,7.),end=mix(8.5,2.7,pow(k0/6.2,.8))*step(k0,6.2)+step(6.2,k0)*mix(2.7,8.5,smoothstep(6.2,6.95,k0)),pull=smoothstep(6.2,6.5,k0)*smoothstep(7.,6.6,k0);
 float step1=beat*3.14159;
-vec2 v=mix(F.xy,H.xy,back)+vec2(sin(step1)*11.,-abs(sin(step1))*17.+7.)+(vec2(noise(vec2(T*3.,1.)),noise(vec2(T*3.,9.)))-.5)*16.;v.x-=whip*R.x*2.6;
-vec2 r=rot(sin(step1)*.03+.07*sin(T*.9)+back*.09)*(p-v)/(R.x*(.5-.16*pull+.02*abs(sin(step1))));
+vec2 v=F.xy+vec2(sin(step1)*11.,-abs(sin(step1))*17.+7.)+(vec2(noise(vec2(T*3.,1.)),noise(vec2(T*3.,9.)))-.5)*16.;
+vec2 r=rot(sin(step1)*.03+.07*sin(T*.9))*(p-v)/(R.x*(.5-.16*pull+.02*abs(sin(step1))));
 r*=1.+.05*sin(T*.8+length(r)*2.);
-float zw=1./max(abs(r.x),.0001),zf=(r.y<0.?TOP:FLOOR)/max(abs(r.y),.0001),z=min(zw,zf),way=1.-2.*back;
-float isEnd=step(end,z)*(1.-back);z=mix(z,end,isEnd);
-float Z=gone+way*z,grain=h1(p+fract(T)*61.);
+float zw=1./max(abs(r.x),.0001),zf=(r.y<0.?TOP:FLOOR)/max(abs(r.y),.0001),z=min(zw,zf);
+float isEnd=step(end,z);z=mix(z,end,isEnd);
+float Z=gone+z,grain=h1(p+fract(T)*61.);
 vec3 c=vec3(0);
 if(isEnd>.5){vec2 e=r*end;c=tile(vec2(0),vec2(.5+e.x*.3846,(e.y+TOP)/TALL))*.75;}
-else{for(int j=0;j<6;j++){float s=Z+way*(float(j)+grain-3.)*.018*(1.+z*.35),k=floor(s/LAP),u=s/LAP-k;
+else{for(int j=0;j<6;j++){float s=Z+(float(j)+grain-3.)*.018*(1.+z*.35),k=floor(s/LAP),u=s/LAP-k;
 if(zw<zf){float side=r.x>0.?1.:0.;float open=step(.6,h1(vec2(mod(k,97.),4.+side*5.)));c+=tile(vec2(open,0),vec2(side>.5?u:1.-u,(r.y*z+TOP)/TALL));}
 else c+=tile(vec2(r.y>0.?0.:1.,1),vec2(r.x*z*.5+.5,1.-u));}c/=6.;}
 float k=floor(Z/LAP),u=Z/LAP-k,on=mix(lit(k),lit(k+1.),smoothstep(.25,.75,u));
-float third=clamp((look-.2)/.5,0.,2.99),near=third<1.?4.8:third<2.?2.9:1.65,pulse=back>.5?smoothstep(.0,.16,fract(third))*smoothstep(1.,.86,fract(third)+.12*step(2.,third)):1.;
-if(back>.5)on=(.35+.65*on)*pulse;
 c*=1.05+.75*(1.-max(c.r,max(c.g,c.b)));c*=mix(vec3(.11,.115,.13),vec3(1.12),on);
 if(r.y>0.&&zf<zw){float X=abs(r.x*z);c+=cLamp*on*.12*smoothstep(.56,.62,X)*smoothstep(1.,.8,X)*pow(abs(2.*u-1.),3.)*(.6+.4*noise(vec2(X*60.,3.)));}
 /* light around the door that is never reached */
 vec2 e=r*end;float slit=max(abs(e.x)-.41,-.5-e.y),seam=exp(-abs(slit)*mix(30.,12.,smoothstep(4.,9.,end)))*step(e.y,FLOOR);
 vec3 warm=mix(cLamp,cBone,.45);
-if(back<.5){float glim=.8+.2*sin(T*9.)*sin(T*5.3);
+float glim=.8+.2*sin(T*9.)*sin(T*5.3);
 c+=isEnd*warm*glim*(seam*1.1+.9*smoothstep(.05,.0,abs(e.y-FLOOR+.02))*step(abs(e.x),.41));
 if(isEnd<.5&&zf<zw&&r.y>0.){float ahead=end-z;c+=warm*glim*.75*exp(-ahead*1.5)*smoothstep(.62,.2,abs(r.x*z));}
-c+=warm*glim*.1*exp(-dot(e*vec2(1.,.8),e*vec2(1.,.8))*.7);}
+c+=warm*glim*.1*exp(-dot(e*vec2(1.,.8),e*vec2(1.,.8))*.7);
 c*=mix(1.,exp(-max(z-1.,0.)*.12),1.-isEnd);
 c=mix(c,cBlood*.05,smoothstep(5.,16.,z)*(1.-isEnd));
-/* what is behind does not run: it only stands, too tall, and is closer each time that the lamps fail */
-if(back>.5){vec2 m=vec2(r.x*near,FLOOR-r.y*near)*1.1/vec2(1.12,1.32);float man=smoothstep(.1,.85,soft(m,.012+.012*near)),halo=soft(m,.16);
-c+=(cBlood*.8+cLamp*.16)*exp(-dot(r*near*vec2(.9,.5),r*near*vec2(.9,.5)))*(.2+.8*fbm3(p/90.+vec2(T*.6,-T*.4)))*.8*pulse;
-c=mix(c,vec3(.005,.004,.004)+cBlood*.12*smoothstep(1.,.5,halo),man);}
 float out1=length((p-H.xy)/R.x);c*=1.-(.3+.14*sin(T*7.))*smoothstep(.6,1.4,out1);
-c*=1.-smoothstep(.12,.42,abs(whip));
 c=min(c,1.);c*=mix(1.,.48,words(p));c*=1.-.3*smoothstep(H.z*.8,H.z*.2,length(p-H.xy));
 return vec4(c,1.)*smoothstep(0.,.7,T);}`
 
