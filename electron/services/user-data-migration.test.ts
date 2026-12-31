@@ -87,6 +87,7 @@ function createLegacyData(): void {
     INSERT INTO asset_credits (asset_id, pack_name, license, source_url, author)
       VALUES (1, 'Pacote', 'CC0', 'https://example.com', 'A');
     INSERT INTO psychological_stingers (pool_id, asset_id) VALUES ('phobia', 1);
+    INSERT INTO bout_music (kind, asset_id) VALUES ('phobia', 1);
     INSERT INTO bout_effect_configs (kind, level, cutoff_hz, distortion, min_interval_s, max_interval_s) VALUES ('phobia', 0.3, 900, 0, 10, 20);
     INSERT INTO voice_presets VALUES
       (1, 'Coro', 0, -5, 0, 0, 0, 0.2, 120, 0.3, 0.5, 0.4, 0, 0, 0, -18, 1, '["pitch_semitones","reverb_mix"]', '2026-12-23', '2026-12-23', 'padre', 'Arkham', 'devagar', 0.4);

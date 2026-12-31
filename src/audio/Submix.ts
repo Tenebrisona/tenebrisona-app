@@ -10,8 +10,12 @@ const BUS_OF = { music: 'ambientBus', ambience: 'ambientBus', sfx: 'sfxBus' } as
  * Submix — the volume of the music, of the ambiences and of the effects of the Keeper, each before its bus:
  *
  *   musicInput ───┐
- *   ambienceInput ┴→ ambientBus → inserted effects
+ *   ambienceInput ┴→ soundtrack ┬→ ambientBus → inserted effects
+ *   boutInput ──────────────────┘
  *   sfxInput ──────→ sfxBus     → inserted effects
+ *
+ * `soundtrack` is only closed while the music of a bout is heard, which comes in by an input of its own and follows
+ * the volume of the music.
  *
  * The layers of the Mythos Meter and the sounds of the interface go straight to the sfxBus, and the previews of
  * the editor to the bus of their type: none of them belongs to the table's mix.
@@ -19,6 +23,9 @@ const BUS_OF = { music: 'ambientBus', ambience: 'ambientBus', sfx: 'sfxBus' } as
 class SubmixClass {
   private static instance: SubmixClass
   private readonly inputs: Record<SubmixChannel, GainNode>
+  /** For the music of a bout, which plays in the place of the soundtrack. */
+  readonly boutInput: GainNode
+  private readonly soundtrack: GainNode
   /** Null until the first state, which is taken at once. Before it, everything is heard. */
   private state: SubmixState | null = null
   /** When the last ramp of each channel is over. */
@@ -29,13 +36,15 @@ class SubmixClass {
     const { ctx, bus } = AudioEngine
     // Between two sounds an input has no source, and Chromium would lose its ramps: see AudioEngine
     const awake = new ConstantSourceNode(ctx, { offset: 0 })
-    const make = (channel: SubmixChannel) => {
+    const make = (to: AudioNode) => {
       const input = new GainNode(ctx)
-      input.connect(bus[BUS_OF[channel]])
+      input.connect(to)
       awake.connect(input)
       return input
     }
-    this.inputs = { music: make('music'), ambience: make('ambience'), sfx: make('sfx') }
+    this.soundtrack = make(bus[BUS_OF.music])
+    this.boutInput = make(bus[BUS_OF.music])
+    this.inputs = { music: make(this.soundtrack), ambience: make(this.soundtrack), sfx: make(bus[BUS_OF.sfx]) }
     awake.start()
   }
 
@@ -48,6 +57,11 @@ class SubmixClass {
 
   inputFor(channel: SubmixChannel): GainNode {
     return this.inputs[channel]
+  }
+
+  /** The musics and the ambiences of the table go on in silence, or are heard again. */
+  cover(isCovered: boolean, seconds: number): void {
+    rampTo(this.soundtrack.gain, isCovered ? 0 : 1, seconds)
   }
 
   /** False when the Keeper took the channel to silence. */
@@ -71,10 +85,10 @@ class SubmixClass {
   }
 
   private move(channel: SubmixChannel, before: SubmixState | null, now: SubmixState): void {
-    const { gain } = this.inputs[channel]
+    const gains = [this.inputs[channel], ...(channel === 'music' ? [this.boutInput] : [])].map(({ gain }) => gain)
     const value = effectiveSubmixGain(channel, now)
     if (!before) {
-      gain.value = value
+      for (const gain of gains) gain.value = value
       return
     }
     // A channel that did not change keeps the ramp that it is in
@@ -84,7 +98,7 @@ class SubmixClass {
     // A slider moved in the middle of a fade does not cut it short. A mute does: it always takes its own time
     const seconds = ramp === SUBMIX_RAMPS.slider ? Math.max(ramp, this.settledAt[channel] - time) : ramp
     this.settledAt[channel] = time + seconds
-    rampTo(gain, value, seconds)
+    for (const gain of gains) rampTo(gain, value, seconds)
   }
 }
 

@@ -12,8 +12,9 @@ import { boutLabel } from '../../shared/game-labels'
 import { t, tn } from '../../shared/i18n'
 import type { NativeSoundConfig, NativeSoundId } from '../../shared/native-sounds'
 import { BOUT_SLOTS, SHOCK_KINDS, SHOCK_SLOTS } from '../../shared/psychological'
-import type { BoutEffectUpdate, ShockKind, Stinger, StingerPoolId } from '../../shared/psychological'
+import type { BoutEffectUpdate, BoutTrack, ShockKind, Stinger, StingerPoolId } from '../../shared/psychological'
 import { BOUT_KINDS } from '../../shared/types/sanity.types'
+import type { Asset } from '../../shared/types/investigation.types'
 import type { BoutKind } from '../../shared/types/sanity.types'
 import type { SanityThreshold } from '../../shared/types/audio.types'
 import { selectLibrary, useAudioStore } from '../../state/audio.store'
@@ -25,6 +26,7 @@ import ResetModal from '../native-sounds/ResetModal'
 import SlotRow from '../native-sounds/SlotRow'
 import { useSlots } from '../native-sounds/useSlots'
 import SoundField from '../soundboard/SoundField'
+import BoutMusicList from './BoutMusicList'
 import BoutRow from './BoutRow'
 import StingerPool from './StingerPool'
 import type { PoolContext } from './StingerPool'
@@ -60,7 +62,7 @@ const isBout = (poolId: StingerPoolId | null): poolId is BoutKind => (BOUT_KINDS
 export default function PsychologicalPage({ status: statusPlace, notice, fileActions }: EffectsPageProps) {
   const slots = useSlots()
   const { configs, files, setError } = slots
-  const { bouts, stingers, status, load, updateBout, reset } = usePsychologicalStore()
+  const { bouts, stingers, music, status, load, updateBout, reset } = usePsychologicalStore()
   const problems = useSyncExternalStore(StingerPools.subscribeProblems, StingerPools.getProblems)
   const playing = useSyncExternalStore(PsychologicalPreview.subscribe, PsychologicalPreview.getPlaying)
   const [open, setOpen] = useState<NativeSoundId | null>(null)
@@ -120,9 +122,10 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
   const plain = (['psych.loss_tension', ...THRESHOLD_SLOTS] as const).map((slotId): Item => ({ slotId, poolId: null, name: slotOf(slotId).name }))
   const items: Item[] = [...shocks, ...plain, ...tableItems]
 
+  const musicOf = (poolId: StingerPoolId | null): BoutTrack[] => music.filter(({ kind }) => kind === poolId)
   const boutOf = (kind: BoutKind) => bouts.find((bout) => bout.kind === kind)!
   const isChanged = ({ slotId, poolId }: Item) =>
-    !isDefault(configOf(slotId)) || poolOf(poolId).length > 0 || (isBout(poolId) && !isDefaultBout(boutOf(poolId)))
+    !isDefault(configOf(slotId)) || poolOf(poolId).length > 0 || musicOf(poolId).length > 0 || (isBout(poolId) && !isDefaultBout(boutOf(poolId)))
 
   const resetItem = async ({ slotId, poolId }: Item) => {
     stopPreviews()
@@ -136,9 +139,9 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
     await slots.reset(PSYCHOLOGICAL_TAB_SLOTS)
     setError(null)
   }
-  /** Only a list of stings is worth a question: the rest is a few numbers. */
+  /** Only a list of files is worth a question: the rest is a few numbers. */
   const askReset = async (item: Item) => {
-    if (poolOf(item.poolId).length > 0) return setResetting(item)
+    if (poolOf(item.poolId).length + musicOf(item.poolId).length > 0) return setResetting(item)
     try {
       await resetItem(item)
     } catch (cause) {
@@ -153,6 +156,12 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
     onListen: (id) => listen({ type: 'stinger', id }, playing?.type === 'stinger' && playing.id === id)
   }
 
+  const musicContext = {
+    files, fileActions, isLocked, attempt,
+    playing: playing?.type === 'track' ? playing.id : null,
+    onListen: (chosen: BoutTrack, asset: Asset) => listen({ type: 'track', id: chosen.id, track: chosen, asset }, playing?.type === 'track' && playing.id === chosen.id)
+  }
+
   const describePool = (pool: Stinger[]): string | undefined => {
     const on = pool.filter(({ enabled }) => enabled).length
     if (on === 0) return undefined
@@ -164,12 +173,22 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
     : text)
   const hasPoolProblem = (pool: Stinger[]) => pool.some(({ id }) => problems.has(id))
 
+  const isMissing = ({ asset_id }: BoutTrack) => files.find(({ id }) => id === asset_id)?.missing_flag === 1
+  const describeMusic = (tracks: BoutTrack[]): string | undefined => {
+    const on = tracks.filter(({ enabled }) => enabled)
+    if (on.length === 0) return undefined
+    const title = files.find(({ id }) => id === on[0].asset_id)?.title
+    return on.length === 1 && title ? t('psychological.musicNamed', { title }) : tn('psychological.musics', on.length)
+  }
+
   const describeBout = ({ slotId, poolId }: Item): ReactNode => {
     const pool = poolOf(poolId)
     const config = configOf(slotId)
     const file = config.mode === 'custom' && !slots.problems.has(slotId) ? files.find(({ id }) => id === config.custom_asset_id) : undefined
     const appSound = file ? t('nativeSounds.usingFile', { title: file.title }) : t('nativeSounds.appSound')
-    return withProblem(describePool(pool) ?? (config.enabled ? appSound : t('psychological.appSoundOff')), hasPoolProblem(pool) || slots.problems.has(slotId))
+    const tracks = musicOf(poolId)
+    const stings = describePool(pool) ?? (config.enabled ? appSound : t('psychological.appSoundOff'))
+    return withProblem([describeMusic(tracks), stings].filter(Boolean).join('. '), hasPoolProblem(pool) || tracks.some(isMissing) || slots.problems.has(slotId))
   }
 
   const slotRow = (item: Item, isInBout = false) => {
@@ -211,6 +230,7 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
   const changed = items.filter(isChanged).length
   const canReset = changed > 0 && !isLocked
   const lost = resetting === null ? 0 : resetting === 'all' ? stingers.length : poolOf(resetting.poolId).length
+  const lostMusic = resetting === null ? 0 : resetting === 'all' ? music.length : musicOf(resetting.poolId).length
 
   return (
     <div className="native-sounds">
@@ -318,6 +338,8 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
                   onToggle={() => setOpenBout(openBout === kind ? null : kind)}
                   onChange={(change: BoutEffectUpdate) => void attempt(updateBout(kind, change))}
                   onReset={() => void askReset(item)}
+                  hasMusic={musicOf(kind).some(({ enabled }) => enabled)}
+                  music={<BoutMusicList kind={kind} name={name} tracks={musicOf(kind)} context={musicContext} />}
                   pool={<StingerPool poolId={kind} name={name} stingers={poolOf(kind)} context={context} />}
                   appSound={slotRow(item, true)}
                 />
@@ -336,6 +358,7 @@ export default function PsychologicalPage({ status: statusPlace, notice, fileAct
         >
           <p>{t(resetting === 'all' ? 'psychological.resetAllBody' : 'psychological.resetOneBody')}</p>
           {lost > 0 && <p>{tn('psychological.stingsLost', lost)}</p>}
+          {lostMusic > 0 && <p>{tn('psychological.musicLost', lostMusic)}</p>}
         </ResetModal>
       )}
     </div>

@@ -4,22 +4,29 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
-## [1.2.2] - 2026-12-31
+## [1.4.2] - 2026-12-31
 
 ### Acabamento
 - No leitor de tela, os botões de ouvir dos efeitos e do Criador de Vozes dizem só "Ouvir" ou "Parar", sem "pressionado".
 - Com a tela ampliada, o título da tela de falha não é cortado, e um erro na playlist ou no investigador não cobre o campo a corrigir.
 - Na Linha do tempo, trocar o filtro volta aos eventos mais recentes.
 
-## [1.2.1] - 2026-12-31
+## [1.4.1] - 2026-12-31
 
 ### Criador de Vozes
 - A tecla C troca entre a voz limpa e a modulada também enquanto você ajusta os controles da voz.
 
-## [1.2.0] - 2026-12-31
+## [1.4.0] - 2026-12-31
 
 ### Liber Azathoth
-- Em Efeitos Psicológicos e Efeitos Nativos, escolher um som do app abre uma janela com busca, filtros e prévia, no lugar de uma lista com a biblioteca inteira. A música de fundo para teste também.
+- Em Efeitos Psicológicos e Efeitos Nativos, escolher um som do app abre uma janela com busca, filtros e prévia, no lugar de uma lista com a biblioteca inteira. A música de fundo para teste e as músicas de cada surto também.
+
+## [1.3.0] - 2026-12-31
+
+### Música dos surtos
+- Cada um dos dez surtos pode ter as suas músicas, até 10. Em Liber Azathoth > Efeitos Psicológicos, abra o surto e use "Adicionar música", com um arquivo do computador ou um som da biblioteca. Cada música tem volume próprio e pode ser desligada sem sair da lista.
+- Quando o surto começa, a música dele entra no lugar da trilha e se repete até você encerrar o surto. A trilha continua em silêncio e volta de onde estiver. Com várias músicas ligadas, o app sorteia uma por surto, sem repetir a última.
+- No Ao Vivo, o nome da música aparece em "Em cena agora", com um botão para calar só ela e voltar à trilha.
 
 ## [1.1.0] - 2026-12-31
 

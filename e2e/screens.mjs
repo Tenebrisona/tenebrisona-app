@@ -633,6 +633,13 @@ async function captureLibrary() {
       for (const id of ids) await usePsychologicalStore.getState().addStinger('phobia', id)
     }, [soundIds[8], soundIds[11]])
     await app.click('Ajustes de Fobia')
+    await app.evaluate(async (ids) => {
+      const { usePsychologicalStore } = await import('/src/state/psychological.store.ts')
+      const { useAudioStore } = await import('/src/state/audio.store.ts')
+      const music = useAudioStore.getState().assets.filter(({ id, type }) => ids.includes(id) && type === 'music').slice(0, 2)
+      for (const { id } of music) await usePsychologicalStore.getState().addTrack('phobia', id)
+    }, soundIds)
+    await shot('library', 'psychological-music', { enter: () => find('Adicionar música a Fobia') })
     await shot('library', 'psychological-bout', { enter: () => find('Adicionar sting a Fobia') })
     await shot('library', 'psychological-path', { enter: () => find('Trajetória 3D dos golpes') })
     await shot('library', 'psychological-mix', { enter: () => find('No máximo') })

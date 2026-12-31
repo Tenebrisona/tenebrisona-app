@@ -9,6 +9,8 @@ export const live = {
   atmosphere_one: '{name}, {count} camada',
   atmosphere_other: '{name}, {count} camadas',
   track: '{name}: {title}',
+  boutMusic: 'Surto: {title}',
+  stopBoutMusic: 'Parar a música do surto e voltar à trilha',
   go: 'GO: seguir com a cena',
   goIdle: 'GO: segue com a cena quando ela aguarda uma deixa',
   goNext: 'GO: {next}',
