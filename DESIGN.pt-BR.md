@@ -281,6 +281,16 @@ De 150 a 250 ms, com `--ease-out`, só para mostrar mudança de estado. Nada ent
 - **Console:** do menu para a barra e de volta, cada selo viaja em 440 ms de onde está (`console-morph.tsx`), também se a viagem for interrompida. Os textos somem antes de ele encolher e voltam depois de ele crescer. Com movimento reduzido, a troca é direta.
 - **Cursor parado não aponta:** depois da troca, um selo que chegou debaixo do cursor só acende quando o cursor se move (`data-still`, em `use-last-input.ts`). O anel de foco só aparece para quem usou o teclado.
 
+## O tomo no celular
+
+A página do jogador é um objeto, e não um painel. Aqui a textura, a luz e o ornamento são permitidos; as regras de leitura não mudam.
+
+- **Matéria:** couro, latão e papel vêm de fotos em domínio público. A luz é uma vela, no alto e à esquerda, em todas as cenas.
+- **Um surto, uma imagem:** cada um se diz em uma frase, usa a página inteira e não repete a ideia de outro.
+- **Transição:** as cores da página mudam em 1,5 s. O efeito entra em 1,6 s, sai em 1,3 s e, quando outro vem em seguida, some em 0,7 s antes dele.
+- **Leitura:** a imagem abre espaço para o nome, a Sanidade e o texto do surto, sem recorte visível. Botões e campos têm fundo próprio.
+- **Sem susto físico:** nada pisca mais de 3 vezes por segundo. Com o movimento reduzido, fica uma imagem parada.
+
 ## Do's and Don'ts
 
 - **Faça** o estado que muda o som aparecer sem procurar.

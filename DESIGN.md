@@ -280,6 +280,16 @@ From 150 to 250 ms, with `--ease-out`, only to show a change of state. Nothing e
 - **Console:** from the menu to the bar and back, each seal travels in 440 ms from where it is (`console-morph.tsx`), also if the trip is interrupted. The texts vanish before it shrinks and return after it grows. With reduced motion, the change is direct.
 - **A still cursor does not point:** after the change, a seal that arrived under the cursor only lights up when the cursor moves (`data-still`, in `use-last-input.ts`). The focus ring only appears for whoever used the keyboard.
 
+## The tome on the phone
+
+The page of the player is an object, not a panel. Texture, light and ornament are allowed here; the rules of reading do not change.
+
+- **Matter:** leather, brass and paper come from photos in the public domain. The light is a candle, high and to the left, in all the scenes.
+- **One bout, one image:** each one can be told in a sentence, uses the whole page and does not repeat the idea of another.
+- **Transition:** the colors of the page change in 1.5 s. The effect comes in 1.6 s, leaves in 1.3 s and, when another one follows, is gone in 0.7 s before it.
+- **Reading:** the picture makes room for the name, the Sanity and the text of the bout, with no visible cut. Buttons and fields have a ground of their own.
+- **No physical shock:** nothing flashes more than 3 times per second. With reduced motion, there is one still picture.
+
 ## Do's and Don'ts
 
 - **Do** make the state that changes the sound appear without searching.
