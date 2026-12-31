@@ -24,10 +24,34 @@ function createSeal({ text, perform, readState, isConnected, openCast }, sheetAc
   const readTarget = () => resolveTarget(actor)
   const words = make('span')
   const menu = make('div', { class: 'tenebrisona-menu tenebrisona-panel', hidden: true })
-  const node = button([icon('fa-masks-theater'), words], () => {
-    menu.hidden = !menu.hidden
-    node.setAttribute('aria-expanded', String(!menu.hidden))
-  }, { class: 'header-control tenebrisona-seal', 'aria-expanded': 'false' })
+  let listeners = null
+  const close = () => {
+    listeners?.abort()
+    listeners = null
+    menu.hidden = true
+    node.setAttribute('aria-expanded', 'false')
+  }
+  const open = () => {
+    menu.hidden = false
+    node.setAttribute('aria-expanded', 'true')
+    listeners = new AbortController()
+    // Before Foundry, which closes the whole sheet with Escape
+    const options = { capture: true, signal: listeners.signal }
+    document.addEventListener('pointerdown', ({ target }) => {
+      if (!menu.contains(target) && !node.contains(target)) close()
+    }, options)
+    document.addEventListener('keydown', (event) => {
+      // The sheet was closed with the menu open
+      if (!menu.isConnected) return close()
+      if (event.key !== 'Escape') return
+      event.preventDefault()
+      event.stopPropagation()
+      close()
+      node.focus()
+    }, options)
+    ;[...menu.querySelectorAll('button, select')].find((control) => !control.disabled && !control.closest('[hidden]'))?.focus()
+  }
+  const node = button([icon('fa-masks-theater'), words], () => (menu.hidden ? open() : close()), { class: 'header-control tenebrisona-seal', 'aria-expanded': 'false' })
   const whisper = createWhisperPicker({ text, perform, readTarget })
   const bout = createBoutControl({ text, perform, readTarget })
   const sync = button([icon('fa-rotate'), text('Sheet.sync')], () => {
@@ -37,13 +61,6 @@ function createSeal({ text, perform, readState, isConnected, openCast }, sheetAc
   const cast = button([icon('fa-users'), text('Hud.openCast')], () => void openCast())
   const note = make('p', { class: 'tenebrisona-note' })
   menu.append(note, whisper.node, bout.node, sync, cast)
-  menu.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || menu.hidden) return
-    // It closes the menu, and not the sheet
-    event.stopPropagation()
-    node.click()
-    node.focus()
-  })
   return {
     node,
     menu,

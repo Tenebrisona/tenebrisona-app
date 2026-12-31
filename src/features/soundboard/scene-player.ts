@@ -171,6 +171,12 @@ export function toggleScene(scene: Scene): void {
   playScene(scene)
 }
 
+/** Stops one scene and leaves the other going, or both without an id. A scene that is not on stops nothing. */
+export function stopScene(id?: number): void {
+  if (id === undefined || useScenePlayer.getState().running?.scene.id === id) cancelScene()
+  if (id === undefined || ContinuousScenePlayer.getState().scene?.id === id) stopAtmosphere()
+}
+
 /** What is heard follows a scene that was saved. A scene that became a sequence, or was deleted, stops. */
 export function refreshAtmosphere(id: number, saved: Scene | null): void {
   if (ContinuousScenePlayer.getState().scene?.id !== id) return

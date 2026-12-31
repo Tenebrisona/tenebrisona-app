@@ -10,6 +10,15 @@
 - Who controls the computer by voice can call by the text on the screen the seal of the version, the levels of the Mythos, the button of the Dossier, "Analyze BPM and key" and the ½ and ×2 buttons of the tempo.
 - With the Vacuum on, a screen reader also hears "Vacuum on" in the button of the Dossier.
 
+## [0.6.1] - 2026-12-30
+
+### Foundry VTT
+The module is now version 2.0.1. Export it again and restart Foundry.
+- Stopping a Scene in the Keeper's console no longer takes down the other one that plays with it: the Continuous Scene goes on when the Sequential one stops, and the other way around.
+- In the Tenebrisona menu of a sheet, Esc closes only the menu, and not the whole sheet. A click outside closes it too.
+- The sounds suggested in a Region follow the open investigation.
+- What is on in the console has a double border, and the numbers keep their width.
+
 ## [0.6.0] - 2026-12-29
 
 ### Foundry VTT

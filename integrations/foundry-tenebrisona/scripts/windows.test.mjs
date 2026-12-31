@@ -1,4 +1,5 @@
 /** What the module puts in the windows of Foundry: the settings, the playlists, the sheets and the cards. */
+import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createConfigPanel } from './config-app.mjs'
 import { make } from './dom.mjs'
@@ -22,6 +23,11 @@ beforeEach(() => {
   state = session()
 })
 afterEach(() => vi.unstubAllGlobals())
+
+it('takes every colour from a token, and draws no strip on a single side', () => {
+  const [, ...rules] = readFileSync(new URL('../styles/tenebrisona.css', import.meta.url), 'utf8').split('}')
+  expect(rules.join('}')).not.toMatch(/#[\da-f]{3,8}\s*[;,)]|border-(?:left|right|top):|inset 0 -?[1-9]\d*px 0 /i)
+})
 
 describe('the settings', () => {
   const users = [{ id: 'gm', name: 'GM', isGM: true, active: true }, { id: 'ana', name: 'Ana', isGM: false, active: true }]
@@ -136,6 +142,31 @@ describe('the sheets and the cards', () => {
     state = null
     refresh()
     expect(seal.textContent).toBe('Sheet.noSession')
+  })
+
+  it('closes the menu with Escape or a click outside, and leaves the sheet and its keys alone', () => {
+    const root = sheet()
+    parts().addToSheet({ document: actor }, root)
+    const seal = root.querySelector('.tenebrisona-seal')
+    const menu = root.querySelector('.tenebrisona-menu')
+    const escape = { key: 'Escape', preventDefault: vi.fn(), stopPropagation: vi.fn() }
+    seal.click()
+    expect(menu.contains(page.activeElement)).toBe(true)
+    page.listeners.get('pointerdown')({ target: menu.querySelector('button') })
+    expect(menu.hidden).toBe(false)
+    page.listeners.get('keydown')(escape)
+    expect([menu.hidden, seal.getAttribute('aria-expanded'), page.activeElement]).toEqual([true, 'false', seal])
+    expect(escape.stopPropagation).toHaveBeenCalledOnce()
+    seal.click()
+    page.listeners.get('pointerdown')({ target: root })
+    expect(menu.hidden).toBe(true)
+    expect(page.listeners.size).toBe(0)
+    // A sheet that was closed with the menu open does not hold the key
+    seal.click()
+    root.remove()
+    page.listeners.get('keydown')(escape)
+    expect(escape.stopPropagation).toHaveBeenCalledOnce()
+    expect(page.listeners.size).toBe(0)
   })
 
   it('leaves the sheets of others alone', () => {
