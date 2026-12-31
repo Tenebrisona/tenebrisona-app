@@ -7,9 +7,9 @@ Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [ver
 ## [1.0.0] - 2026-12-31
 
 ### Loucura no celular
-- Cada um dos dez surtos de loucura tem o seu efeito na página do jogador. A névoa apaga o nome na amnésia, veias correm por baixo da pele na deficiência psicossomática, garras rasgam a página na violência e olhos seguem o dedo na paranoia.
-- Também há uma silhueta de poeira na pessoa significativa, pálpebras que se fecham no desmaio, um corredor sem fim na fuga em pânico, sorrisos na histeria, sombras em volta da lamparina na fobia e um desenho que se repete na mania.
-- O efeito responde ao toque, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
+- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, uma névoa cobre o nome, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, a página vira pele e pulsa. Na violência, garras a rasgam. Na paranoia, o mostrador é um olho, e há outros. Na pessoa significativa, uma silhueta chega mais perto a cada vez que a luz falha.
+- No desmaio, as pálpebras se fecham. Na fuga em pânico, o corredor não tem fim. Na histeria, a página ri, com dentes. Na fobia, mãos de sombra cercam a lamparina. Na mania, uma linha de sinais nunca termina.
+- O efeito responde ao dedo, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
 
 ### Fones da Mesa
 - O celular do jogador agora abre um tomo. Atrás da capa está a página do investigador: a Sanidade em um mostrador, o limite do Mythos, a insanidade e o surto do momento. A página se estraga conforme a mente cede.

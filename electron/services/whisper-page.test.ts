@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { OMEN_SHADERS } from './whisper-omen-shaders.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
 import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
@@ -18,6 +19,7 @@ it('uses only the colors of the app', () => {
 })
 
 it('has a script that stands alone, and knows every sound', () => {
+  const script = page.slice(page.indexOf('>', page.indexOf('<script')) + 1, page.lastIndexOf('</script>'))
   expect(() => new Function(script)).not.toThrow()
   const cues: Exclude<WhisperCue, { kind: 'asset' | 'app_stinger' }>[] = [
     ...WHISPER_SYNTHS.map((synth) => ({ kind: 'synth' as const, synth })),
@@ -50,7 +52,6 @@ it('takes only the acts that a player can do', () => {
 })
 
 it('has one way to go mad for each entry of the table', () => {
-  const omens = /OMENS = \[([^\]]*)\]/.exec(page)![1].split(',').map((name) => name.trim()).filter(Boolean)
-  expect(omens).toHaveLength(BOUT_KINDS.length)
-  expect(new Set(omens).size).toBe(BOUT_KINDS.length)
+  expect(OMEN_SHADERS).toHaveLength(BOUT_KINDS.length)
+  expect(new Set(OMEN_SHADERS).size).toBe(BOUT_KINDS.length)
 })

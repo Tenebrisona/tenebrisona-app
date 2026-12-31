@@ -29,6 +29,8 @@ export interface WhisperClientConfig {
   tome: TomeTexts
   /** Close code of a link that is over. */
   revokedCode: number
+  /** The picture of each bout, for `createOmens`. */
+  omens: readonly string[]
 }
 
 export function runWhisperClient(
@@ -79,7 +81,7 @@ export function runWhisperClient(
     socket.send(JSON.stringify(message))
     return true
   }
-  const tome = createTomePage(config.tome, say, createOmens)
+  const tome = createTomePage(config.tome, say, createOmens, config.omens)
 
   const readVolume = () => {
     try {

@@ -69,9 +69,9 @@ display:flex;flex-direction:column;align-items:center;gap:.875rem;padding:1.75re
 
 /* Um para cada entrada da tabela de surtos, pelo número: o jogador lê esta página, e os nomes não podem estar nela */
 .omen{position:absolute;inset:0;width:100%;height:100%;opacity:0;pointer-events:none;transition:opacity .9s}
-.omen.is-over{z-index:2}
+:is([data-omen="1"],[data-omen="6"]) .omen{z-index:2}
 [data-omen] .omen{opacity:1}
-[data-omen] :is(.page h1,.player,.mind,.reading){text-shadow:0 0 .5rem var(--page),0 0 .25rem var(--page)}
+[data-omen] :is(.page h1,.player,.mind,.reading,.word,.hint,.letter,.write :is(label,small)){text-shadow:0 0 .5rem var(--page),0 0 .25rem var(--page)}
 [data-omen] .page :is(button,textarea){background:color-mix(in srgb,var(--page) 82%,transparent)}
 [data-omen] .page :is(button,textarea):disabled{opacity:.6}
 .page h1 span{display:inline-block}

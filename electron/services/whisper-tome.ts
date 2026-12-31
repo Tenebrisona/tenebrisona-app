@@ -21,7 +21,7 @@ export interface TomePage {
   drop: () => void
 }
 
-export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens): TomePage {
+export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens, shaders: readonly string[]): TomePage {
   const ERASED_KEY = 'tenebrisona.erased'
   const TICKS = 99
   const SVG = 'http://www.w3.org/2000/svg'
@@ -52,7 +52,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   const buzz = (pattern: number[]) => {
     if ('vibrate' in navigator) navigator.vibrate(pattern)
   }
-  const omens = createOmens(buzz)
+  const omens = createOmens(shaders, buzz)
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, text: string, className = '') => {
     const element = document.createElement(tag)
     element.textContent = text
