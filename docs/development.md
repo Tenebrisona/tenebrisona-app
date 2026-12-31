@@ -76,5 +76,5 @@ Nothing here is needed to use what already works.
 | `'npm-run-all' is not recognized` | `npm ci` did not finish. Solve its error first |
 | The download of Electron fails | Check the connection or the proxy and run `npm run dev` again |
 | `dist:win` fails when creating a symbolic link | Turn on Windows Developer Mode or use an administrator terminal |
-| The app says that it could not open the database | Close the app and follow the message. The copies `tenebrisona.db.vN.bak`, made before each update of the database, are in the same folder |
+| The app says that it could not open the database | Follow the message: Settings > System & About restores the ones in `backups/`. The copies `tenebrisona.db.vN.bak`, made before each update of the database, are in the same folder |
 | The app does not open a second window | That is expected: only one copy runs at a time, and the second brings the first to the front |

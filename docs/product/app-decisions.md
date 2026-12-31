@@ -118,3 +118,14 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - Level III of the Mythos: only a heart and a cave ambience, without industrial beats. The ambience can be turned off in Native Effects.
 - Pack v4 passed the three filters of the validator. 8 sounds changed after it was listened to (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` and `mania_02`) and were only checked by measurement.
 - On a player's phone and in Foundry, the bout plays a sting of the app. Without the recordings, the synthesized sound plays.
+
+## Backups and the log of failures
+
+- Each backup is the whole database in one file, in `backups/`, in the data folder. It has investigations, library, settings and the pasted keys, which Windows encrypts for its user. Sounds, covers and recordings are not in it: restoring does not bring back a deleted file, and a sound without its file shows as missing.
+- There is one for each day of use. The first is made when the app opens; when it closes, one with what was done takes its place. The ones of the last 10 days of use stay, with 5 from before deleting an investigation and 3 from before restoring. The app never deletes the ones that the Keeper asks for.
+- Without the backup, an investigation is not deleted. A daily backup that fails does not stop the app from opening: Settings tells.
+- The folder on another disk is in `backups.json`, outside the database, so that it holds even with a broken database. The app creates a folder of its own inside it, and does not create it again if it disappears: it would be a disk that is not connected. It is brought up to date the next time.
+- Restoring replaces everything, and not only one investigation. The app checks the backup, closes in the usual way and makes the change in the next opening, before the database opens. The database from before becomes a backup or, if it is damaged, stays beside with `damaged` in its name.
+- The log of failures is in `logs/`, in two files of up to about 1 MB, without the name of the user in the path of the folder. Nothing is sent: the Keeper copies and pastes.
+- The screen stays on while Live is on, also when paused and with the menu on the screen.
+- The download of a link stops after 30 minutes or when the Keeper cancels. What already came stays in `downloads/`, for `yt-dlp` to go on from there.

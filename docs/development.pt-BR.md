@@ -76,5 +76,5 @@ Nada aqui é necessário para usar o que já funciona.
 | `'npm-run-all' não é reconhecido` | O `npm ci` não terminou. Resolva o erro dele primeiro |
 | O download do Electron falha | Confira a conexão ou o proxy e rode `npm run dev` de novo |
 | `dist:win` falha ao criar link simbólico | Ative o Modo de Desenvolvedor do Windows ou use um terminal de administrador |
-| O app diz que não conseguiu abrir o banco de dados | Feche o app e siga a mensagem. As cópias `tenebrisona.db.vN.bak`, feitas antes de cada atualização do banco, ficam na mesma pasta |
+| O app diz que não conseguiu abrir o banco de dados | Siga a mensagem: Configurações > Sistema & Sobre restaura as cópias de `backups/`. As cópias `tenebrisona.db.vN.bak`, feitas antes de cada atualização do banco, ficam na mesma pasta |
 | O app não abre uma segunda janela | É esperado: só uma cópia roda por vez, e a segunda traz a primeira para a frente |
