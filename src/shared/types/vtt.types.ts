@@ -105,8 +105,8 @@ export type VttIncomingEvent =
   | ({ type: 'chase.obstacle'; result: 'failed' | 'cleared'; movesDistance?: boolean } & FromTracker)
   | ({ type: 'chase.end'; outcome: ChaseOutcome } & FromTracker)
   | { type: 'scene.play'; nameOrId: string | number }
-  /** The sequence and the atmosphere. */
-  | { type: 'scene.stop' }
+  /** Only that scene, if it is on. Without an id, the sequence and the atmosphere. */
+  | { type: 'scene.stop'; id?: number }
   /** Without a sound, the atmosphere draws one of its own. */
   | { type: 'scene.sting'; assetId?: number }
   | { type: 'playlist.toggle'; id: number }

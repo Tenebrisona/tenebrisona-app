@@ -102,7 +102,7 @@ export function createPanel({ text, perform, openCast }) {
     const sign = icon('fa-play')
     const name = make('span', { class: 'tenebrisona-name' })
     let isActive = false
-    const toggle = act([sign, name], () => (isActive ? { type: 'scene.stop' } : { type: 'scene.play', nameOrId: id }), { class: 'tenebrisona-item' })
+    const toggle = act([sign, name], () => (isActive ? { type: 'scene.stop', id } : { type: 'scene.play', nameOrId: id }), { class: 'tenebrisona-item' })
     const sting = act([icon('fa-bolt'), text('Hud.sting')], { type: 'scene.sting' })
     makeDraggable(toggle, drag('scene', 'scenes', id))
     return {

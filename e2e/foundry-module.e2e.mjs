@@ -155,7 +155,7 @@ test('the settings diagnose the bridge and show who is who', async () => {
   const read = () => keeper.evaluate(() => document.getElementById('tenebrisona-config').textContent)
   assert.equal(await keeper.evaluate(() => window.menus.config.restricted), true)
   await keeper.evaluate(() => void new window.menus.config.type().render({ force: true }))
-  await waitFor(async () => /Conectado.*módulo 2\.0\.0.*A Casa Corbitt/.test(await read()), 'the diagnosis')
+  await waitFor(async () => /Conectado.*módulo 2\.0\.1.*A Casa Corbitt/.test(await read()), 'the diagnosis')
   assert.match(await read(), /Harvey Waltersligado à investigação.*Irene Castrofora da investigação/)
   assert.equal(await keeper.evaluate(() => document.getElementById('tenebrisona-config-token').type), 'password')
   await keeper.evaluate(() => document.querySelector('#tenebrisona-config .tenebrisona-cast').scrollIntoView())
@@ -236,6 +236,25 @@ test('a region, a key, the hotbar, the playlists and a sheet reach the app', asy
   await keeper.evaluate(() => document.querySelector('.tenebrisona-seal').click())
   assert.match(await keeper.evaluate(() => document.querySelector('.tenebrisona-seal').textContent), /✓ Tenebrisona/)
   await shoot('foundry-sheet')
+  assert.deepEqual(await keeper.evaluate(() => {
+    const menu = document.querySelector('.tenebrisona-menu')
+    const seal = document.querySelector('.tenebrisona-seal')
+    // Foundry closes the sheet with the key that reaches the window
+    let reached = 0
+    const count = () => reached++
+    window.addEventListener('keydown', count)
+    const press = () => document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }))
+    const steps = [menu.contains(document.activeElement)]
+    press()
+    steps.push(menu.hidden, document.activeElement === seal, reached)
+    press()
+    steps.push(reached)
+    seal.click()
+    document.querySelector('#sheet h1').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }))
+    steps.push(menu.hidden)
+    window.removeEventListener('keydown', count)
+    return steps
+  }), [true, true, true, 0, 1, true])
   await keeper.evaluate(() => document.getElementById('foundry').remove())
   await keeper.evaluate(() => game.tenebrisona.setMythosLevel(1))
   await until(({ level }) => level === 1, 'the level as it was')
@@ -361,7 +380,7 @@ test('Foundry pauses the clock of the session only when asked, and an old module
 
   await app.click('Configurações')
   await app.click('Mesa Conectada', '.settings-tabs')
-  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v2.0.0')
+  await app.waitForText('Conectado — Foundry VTT 13 (CoC7 9.2) · v2.0.1')
   const isWarned = () => app.evaluate(() => document.body.textContent.includes('O módulo do Foundry é de uma versão antiga.'))
   assert.equal(await isWarned(), false)
   await keeper.kill()

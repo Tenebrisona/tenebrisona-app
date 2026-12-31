@@ -52,6 +52,7 @@ describe('parseVttEvent', () => {
     { type: 'sanity.temporary_start', ...who },
     { type: 'sanity.indefinite_start', ...who },
     { type: 'scene.stop' },
+    { type: 'scene.stop', id: 4 },
     { type: 'scene.sting' },
     { type: 'scene.sting', assetId: 9 },
     { type: 'playlist.toggle', id: 2 },
