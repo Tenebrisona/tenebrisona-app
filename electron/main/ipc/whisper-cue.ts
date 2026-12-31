@@ -1,12 +1,14 @@
 import { AssetRepo } from '../../services/db/repositories/asset.repo.js'
-import { findAppStinger } from '../../services/native-recordings.js'
+import { findAppStinger, findNativeRecording, findPhoneRecording } from '../../services/native-recordings.js'
 import type { FileCue, WhisperSound } from '../../services/whisper-sound.js'
 import { APP_STINGER_IDS, APP_STINGERS } from '../../../src/shared/app-stingers.js'
 import type { Draw } from '../../../src/shared/asset-shape.js'
 import { DEFAULT_ASSET_SOUND } from '../../../src/shared/asset-sound.js'
 import { SPATIAL_PATHS, SPATIAL_RANGES } from '../../../src/shared/spatial.js'
 import type { SpatialMotion } from '../../../src/shared/spatial.js'
+import { NATIVE_RECORDINGS, PHONE_RECORDINGS } from '../../../src/shared/native-recordings.js'
 import { MAX_NATIVE_VOLUME } from '../../../src/shared/native-sounds.js'
+import { BOUT_SLOTS } from '../../../src/shared/psychological.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
 import { MAX_WHISPER_SECONDS, WHISPER_SYNTHS } from '../../../src/shared/types/whisper.types.js'
 import type { WhisperCue } from '../../../src/shared/types/whisper.types.js'
@@ -56,12 +58,31 @@ export function parseWhisperCue(value: unknown): WhisperCue {
   }
 }
 
-/** Only the short sounds: a music in one ear is not a hallucination. */
-export function findWhisperSound(cue: FileCue): WhisperSound | null {
-  if (cue.kind === 'app_stinger') {
-    const filePath = findAppStinger(cue.stingerId)
-    return filePath === null ? null : { filePath, startMs: 0, endMs: null, volume: 1, sound: DEFAULT_ASSET_SOUND }
+/** The loop of a bout is cut to the length of the burst, and leaves as softly as a breath. */
+const BURST_FADE_MS = 1400
+
+/** The ringing is a pure high tone, and here it is against the ear: under the ceiling that it has at the table. */
+const RINGING_VOLUME = 0.7
+
+/** The recording that the app has for a cue. A copy of the app without it lets the phone make the sound. */
+function recordingOf(cue: Exclude<FileCue, { kind: 'asset' }>): WhisperSound | null {
+  const as = (filePath: string | null, volume = 1, endMs: number | null = null): WhisperSound | null =>
+    filePath === null ? null : { filePath, startMs: 0, endMs, volume, sound: { ...DEFAULT_ASSET_SOUND, ...(endMs !== null && { fade_out_ms: BURST_FADE_MS }) } }
+  switch (cue.kind) {
+    case 'app_stinger':
+      return as(findAppStinger(cue.stingerId))
+    case 'synth':
+      return as(findPhoneRecording(cue.synth), PHONE_RECORDINGS[cue.synth].volume)
+    case 'bout': {
+      const slot = BOUT_SLOTS[cue.bout]
+      return as(findNativeRecording(slot), slot === 'madness.sensory_tinnitus' ? RINGING_VOLUME : NATIVE_RECORDINGS[slot]?.volume, cue.seconds * 1000)
+    }
   }
+}
+
+/** Only the short sounds of the library: a music in one ear is not a hallucination. */
+export function findWhisperSound(cue: FileCue): WhisperSound | null {
+  if (cue.kind !== 'asset') return recordingOf(cue)
   const asset = AssetRepo.getById(cue.assetId)
   if (!asset?.file_path || !['sfx', 'voice'].includes(asset.type)) return null
   return { filePath: asset.file_path, startMs: asset.start_ms ?? 0, endMs: asset.end_ms, volume: asset.volume, sound: asset }

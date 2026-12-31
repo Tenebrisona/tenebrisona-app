@@ -2,6 +2,7 @@
  * The page of the investigator, in the phone. Like the client, it goes as source: it uses nothing from
  * outside itself but the browser, and knows no rule. What the app allows comes with the sheet.
  */
+import type { Book } from './whisper-book.js'
 import type { createOmens as CreateOmens, Outlines } from './whisper-omens.js'
 import type { PhoneAct, PhoneSheet } from '../../src/shared/types/whisper.types.js'
 import type { tome as Tome } from '../../src/shared/i18n/pt-BR/tome.js'
@@ -21,7 +22,7 @@ export interface TomePage {
   drop: () => void
 }
 
-export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens, shaders: readonly string[], figures: Outlines): TomePage {
+export function createTomePage(texts: TomeTexts, say: (message: object) => boolean, createOmens: typeof CreateOmens, shaders: readonly string[], figures: Outlines, book: Book): TomePage {
   const ERASED_KEY = 'tenebrisona.erased'
   const TICKS = 99
   const SVG = 'http://www.w3.org/2000/svg'
@@ -143,7 +144,7 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
   }
 
   /** While they look at the page, the promise that nobody else reads is not so sure. */
-  const promise = () => (root.dataset.omen === '4' ? texts.writeDoubt : texts.writeHint)
+  const promise = () => (sheet?.phase === 'bout' && sheet.bout?.omen === 4 ? texts.writeDoubt : texts.writeHint)
 
   const act = (value: PhoneAct) => {
     if (waiting) return
@@ -280,8 +281,16 @@ export function createTomePage(texts: TomeTexts, say: (message: object) => boole
 
   draw()
   return {
-    open: () => { root.dataset.opened = '' },
-    close: () => { delete root.dataset.opened },
+    open: () => {
+      if (root.dataset.opened !== undefined) return
+      root.dataset.opened = ''
+      book.open()
+    },
+    close: () => {
+      if (root.dataset.opened === undefined) return
+      delete root.dataset.opened
+      book.close()
+    },
     showSheet: (next) => {
       const before = sheet
       sheet = next

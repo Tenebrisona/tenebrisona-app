@@ -28,6 +28,8 @@ let time: number
 const BEAT_MS = 100
 const losses: WhisperLoss[] = []
 const statuses: WhisperRoomStatus[] = []
+/** The app finds the file of a cue by one of these. */
+const keyOf = (cue: FileCue) => cue.kind === 'asset' ? cue.assetId : cue.kind === 'app_stinger' ? cue.stingerId : cue.kind === 'bout' ? cue.bout : cue.synth
 const acts: PhoneActMessage[] = []
 
 beforeEach(async () => {
@@ -39,7 +41,7 @@ beforeEach(async () => {
   addresses = [{ address: '127.0.0.1', name: 'Wi-Fi' }, { address: '127.0.0.2', name: 'Ethernet' }]
   sounds = new Map([[7, { filePath, startMs: 100, endMs: 900, volume: 0.5, sound: DEFAULT_ASSET_SOUND }]])
   room = createWhisperLan({
-    readInvestigators: () => people, findSound: (cue: FileCue) => sounds.get(cue.kind === 'asset' ? cue.assetId : cue.stingerId) ?? null, defaultRouting: () => 'private',
+    readInvestigators: () => people, findSound: (cue) => sounds.get(keyOf(cue)) ?? null, defaultRouting: () => 'private',
     onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), onAct: (message) => acts.push(message), listAddresses: () => addresses, now: () => time, beatMs: BEAT_MS
   })
   await room.open(5, 0)
@@ -269,6 +271,16 @@ describe('cues', () => {
     await room.send(1, { kind: 'synth', synth: 'steps' })
     expect((await harvey.cue()).code).toBe('a1')
     expect(other.messages.map(({ type }) => type)).toEqual(['name', 'sheet'])
+  })
+
+  it('plays the recordings of the app, and keeps the code for a copy without them', async () => {
+    const recording = { filePath, startMs: 0, endMs: 8000, volume: 0.88, sound: { ...DEFAULT_ASSET_SOUND, fade_out_ms: 1400 } }
+    sounds = new Map<string | number, WhisperSound>([['paranoia', recording], ['steps', { ...recording, endMs: null }]])
+    const { cue } = await connectPhone(1, { answer: 'ack' })
+    await room.send(1, { kind: 'bout', bout: 'paranoia', seconds: 8 })
+    expect(await cue()).toMatchObject({ code: 'b4', seconds: 8, file: { ticket: expect.any(String) as string, startMs: 0, endMs: 8000, volume: 0.88, fadeOutMs: 1400 } })
+    await room.send(1, { kind: 'synth', synth: 'steps' })
+    expect(await cue()).toMatchObject({ code: 'a1', file: { endMs: null } })
   })
 
   it('go back to the table when nobody confirms in time', async () => {
