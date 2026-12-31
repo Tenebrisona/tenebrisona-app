@@ -4,6 +4,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.3] - 2026-12-30
+
+### Live
+- The button that ends the scene, at the top of the Sound stage, now also ends a Sequential Scene, even one that started in Foundry. With both on, it does the same as Esc: it ends the Sequential one first and leaves the Continuous one. Its name tells which scene will end.
+- In English, two texts called the Vacuum "Void".
+
 ## [0.6.2] - 2026-12-30
 
 ### Accessibility

@@ -85,7 +85,7 @@ export const scenes = {
   stemCount_one: '{count} music layer',
   stemCount_other: '{count} music layers',
   replacesMythos: 'Replace the drone and the heartbeat of the Mythos with this scene',
-  replacesMythosHint: 'The Void goes on as always.',
+  replacesMythosHint: 'The Vacuum goes on as always.',
   levelsOf: 'Levels of {title}',
   playAtLevel: 'Play {title} at Level {numeral}, {name}',
   lastLevel: 'Last level. To turn the sound off, clear its checkbox.',
