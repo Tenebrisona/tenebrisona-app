@@ -242,6 +242,11 @@
   white-space: nowrap;
 }
 
+/* Abaixo dos favoritos, com a folga que a rolagem deles toma de volta */
+.whisper-other {
+  margin-top: var(--space-3);
+}
+
 /* O lugar do recado existe desde o começo: nada anda quando ele chega */
 .whisper-status {
   display: flex;
