@@ -6,6 +6,7 @@ import type { DatabaseFailure } from '../../shared/types/ipc'
 import IndexTabs from '../../shared/ui/index-tabs/index-tabs'
 import { useDiscordStore } from '../../state/discord.store'
 import { useVttStore } from '../../state/vtt.store'
+import BackupSettings from './BackupSettings'
 import CoverKeySettings from './CoverKeySettings'
 import CreditsSettings from './CreditsSettings'
 import DeviceSettings from './DeviceSettings'
@@ -102,6 +103,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
               <Diagnostics databaseFailure={databaseFailure} />
             </div>
             <div className="settings-choices">
+              <BackupSettings />
               <CreditsSettings />
             </div>
           </>

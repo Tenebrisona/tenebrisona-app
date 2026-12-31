@@ -52,8 +52,8 @@ In **Settings > Library & Shortcuts > Shortcuts outside the app**, choose **Alt+
 
 ## Your data
 
-Everything is in `%APPDATA%\Tenebrisona`, on your computer. To make a backup, close the app and copy the folder. The imported audio stays where it was, unless you turned on the copy in Settings.
+Everything is in `%APPDATA%\Tenebrisona`, on your computer. The app keeps a copy of the investigations, the library and the settings for each day of use. To go back to one of them, or to send the copies to another disk too, open **Settings > System & About > Backups**. The sounds are not in these copies: to keep everything, close the app and copy the whole folder. The imported audio stays where it was, unless you turned on the copy in Settings.
 
 ## Still stuck?
 
-Ask in [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions), or open an [issue](https://github.com/Tenebrisona/tenebrisona-app/issues) with the version (in **Settings**), what you did and what happened. "It does not work" is a fine first line and a terrible last one.
+Ask in [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions), or open an [issue](https://github.com/Tenebrisona/tenebrisona-app/issues) with the version and the diagnostics (**Settings > System & About > Copy diagnostics**), what you did and what happened. "It does not work" is a fine first line and a terrible last one.

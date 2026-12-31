@@ -52,8 +52,8 @@ Em **Configurações > Biblioteca & Atalhos > Atalhos fora do app**, escolha **A
 
 ## Os seus dados
 
-Tudo fica em `%APPDATA%\Tenebrisona`, no seu computador. Para fazer backup, feche o app e copie a pasta. Os áudios importados continuam onde estavam, a não ser que você tenha ligado a cópia nas Configurações.
+Tudo fica em `%APPDATA%\Tenebrisona`, no seu computador. O app guarda uma cópia das investigações, da biblioteca e das configurações em cada dia de uso. Para voltar a uma delas, ou para levar as cópias também a outro disco, abra **Configurações > Sistema & Sobre > Cópias de segurança**. Os sons não vão nessas cópias: para guardar tudo, feche o app e copie a pasta inteira. Os áudios importados continuam onde estavam, a não ser que você tenha ligado a cópia nas Configurações.
 
 ## Ainda sem solução?
 
-Pergunte nas [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions), ou abra uma [issue](https://github.com/Tenebrisona/tenebrisona-app/issues) com a versão (em **Configurações**), o que você fez e o que aconteceu. "Não funciona" é uma ótima primeira linha e uma péssima última.
+Pergunte nas [Discussions](https://github.com/Tenebrisona/tenebrisona-app/discussions), ou abra uma [issue](https://github.com/Tenebrisona/tenebrisona-app/issues) com a versão e o diagnóstico (**Configurações > Sistema & Sobre > Copiar diagnóstico**), o que você fez e o que aconteceu. "Não funciona" é uma ótima primeira linha e uma péssima última.

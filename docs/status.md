@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.6.5, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.7.0, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -26,6 +26,8 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Discord | Done; still to be checked in a real channel |
 | Community bot ([Archivist](../integrations/discord-archivist/README.md)) | On the real server since 2026-12-27, where it could not write in `#github-feed`, and the announcements of 0.3.0 and 0.3.1 failed for lack of permission. The self-check and the autopilot answer that; tested only with a fake Discord, still to be turned on there |
 | Update inside the app | Done. On Windows, a test copy of the installer updated itself and opened again with its data; still to be checked with a real release, and with the AppImage on Linux |
+| Backups | Done: one for each day of use, before deleting an investigation and in another folder, with restoration. Tested on Linux; still to check on Windows, with OneDrive and a USB drive |
+| Log of failures | Done, in `logs/`, with a button to copy the diagnostics |
 | Spotify | Does not exist yet ([ADR 0003](adr/0003-spotify-and-local-audio.md)) |
 
 ## Next task
@@ -54,7 +56,10 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 - Commons has no adult filter: the app refuses images with a list of words, which may let something through. The first image of an ambiguous title may have nothing to do with the sound.
 - The cover sources were tested with simulated answers; no real search was made on the internet. The `User-Agent` carries the public address of the repository.
 - The stone echo, the old machine and the 3D movement were only checked by measurement. They still have to be heard. The movement is only convincing with headphones: on speakers, what remains is the passage from one side to the other.
-- The real `yt-dlp` was not tested, only a simulated one.
+- The real `yt-dlp` was not tested, only a simulated one. On Windows, cancelling a download uses `taskkill`, also only simulated.
+- Restoring a backup closes the app and opens it again: the automatic reopening was not checked in the packages, above all in the portable one.
+- The screen that stays on during Live was only checked by the request that the app makes to the system, and not with a real monitor.
+- The dependencies of the packaging changed (`glob`, `minimatch` and `tar`): the AppImage was built; on Windows, so were the contents of the package, but the whole installer still has to be built and installed.
 
 ### Discord, phones and Foundry
 
@@ -68,6 +73,7 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 - Accessibility: the suite `accessibility` runs axe-core over the home screen, Settings, the Liber, Prep and Live, at 800x600 and 1280x720, and fails with any WCAG 2.2 AA problem that it finds. Two exceptions have more in the name than fits on the screen: the round of the chase and the investigator in Sanity. Axe does not see everything: the test with a screen reader is still missing.
 - E2E on Linux: on December 26, 2026, in a container without a graphics card and with 4 CPUs, all 41 suites passed, 38 of them three at a time. On the same day they passed again with the 3D movement, 40 of them three at a time. The `e2e-linux` job stays out of the CI until several green runs in the project's container, which was not tested after receiving `ffmpeg`. `menu-music` and `sound-shaping` used to fail now and then with a busy processor; they did not fail in this round, nor did `menu-music` with four processes keeping the CPUs busy, so the cause was not found. Everything still has to run on Windows. Docker, CI and release: [devops.md](devops.md).
+- With three suites at the same time on 4 CPUs, two tests of `home` (the ones of "Continue") fail now and then, and they already failed in 0.6.5. Alone, the suite passes. The cause was not found.
 
 ## Manual test on Windows
 

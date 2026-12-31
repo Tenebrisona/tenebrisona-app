@@ -24,11 +24,12 @@ export interface ImportReport {
 interface ImportStore {
   progress: { current: number; total: number } | null
   report: ImportReport
-  link: 'idle' | 'downloading' | 'missing_tool' | 'failed'
+  link: 'idle' | 'downloading' | 'missing_tool' | 'timed_out' | 'failed'
   /** One file at a time. It goes on when the library closes, and the report waits for the Keeper. */
   importFiles: (files: File[], type: ImportType) => Promise<void>
   /** Downloads, and then imports as any other file. False when nothing was downloaded. */
   importLink: (uri: string, type: ImportType) => Promise<boolean>
+  cancelLink: () => Promise<void>
   dismiss: (part: keyof ImportReport) => void
 }
 
@@ -138,7 +139,7 @@ export const useImportStore = create<ImportStore>((set, get) => {
         return { status: 'failed' } as const
       })
       if (result.status !== 'downloaded') {
-        set({ link: result.status })
+        set({ link: result.status === 'canceled' ? 'idle' : result.status })
         return false
       }
       const { filePath, title, duration_ms } = result
@@ -155,6 +156,8 @@ export const useImportStore = create<ImportStore>((set, get) => {
       }], type)
       return true
     },
+
+    cancelLink: () => window.api.cancelDownload(),
 
     dismiss: (part) => set(({ report }) => ({ report: { ...report, [part]: [] } }))
   }

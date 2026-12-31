@@ -12,6 +12,18 @@ const api: TenebrisonaAPI = {
   // --- Database ---
   checkDatabase: () => ipcRenderer.invoke('database:check'),
 
+  // --- Backups ---
+  getBackupStatus: () => ipcRenderer.invoke('backup:getStatus'),
+  createBackup: () => ipcRenderer.invoke('backup:create'),
+  chooseBackupMirror: () => ipcRenderer.invoke('backup:chooseMirror'),
+  removeBackupMirror: () => ipcRenderer.invoke('backup:removeMirror'),
+  openBackupFolder: () => ipcRenderer.invoke('backup:openFolder'),
+  restoreBackup: (name) => ipcRenderer.invoke('backup:restore', name),
+
+  // --- Diagnostics ---
+  copyDiagnostics: () => ipcRenderer.invoke('diagnostics:copy'),
+  openLogFolder: () => ipcRenderer.invoke('diagnostics:openFolder'),
+
   // --- Settings ---
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (data) => ipcRenderer.invoke('settings:update', data),
@@ -164,6 +176,7 @@ const api: TenebrisonaAPI = {
 
   // --- Audio ---
   downloadAudio: (uri) => ipcRenderer.invoke('audio:download', uri),
+  cancelDownload: () => ipcRenderer.invoke('audio:cancelDownload'),
 
   hasMenuMusic: () => ipcRenderer.invoke('audio:hasMenuMusic'),
 
@@ -177,6 +190,7 @@ const api: TenebrisonaAPI = {
   openExternalUrl: (url) => ipcRenderer.invoke('app:openExternalUrl', url),
 
   // --- Lifecycle ---
+  keepAwake: (isWanted) => ipcRenderer.invoke('session:keepAwake', isWanted),
   quitApp: () => ipcRenderer.invoke('app:quit'),
   onBeforeClose: (save) => {
     const listener = () => {

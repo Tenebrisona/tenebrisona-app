@@ -1,0 +1,42 @@
+.crash-screen {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-4);
+  height: 100vh;
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: var(--space-6);
+  overflow-y: auto;
+}
+
+.crash-screen :is(h1, p) {
+  margin: 0;
+}
+
+.crash-screen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.crash-screen-actions button {
+  min-height: 2.75rem;
+}
+
+.crash-screen summary {
+  width: fit-content;
+  color: var(--color-bone-dim);
+  line-height: 2rem;
+  cursor: pointer;
+}
+
+.crash-screen pre {
+  max-height: 30vh;
+  margin: 0;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}

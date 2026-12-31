@@ -1,11 +1,14 @@
 import { registerAppHandlers } from './app.ipc.js'
+import { registerBackupHandlers } from './backup.ipc.js'
 import { registerCollectionHandlers } from './collection.ipc.js'
 import { registerCoverHandlers } from './cover.ipc.js'
 import { registerDiscordHandlers } from './discord.ipc.js'
 import { registerDatabaseHandlers } from './database.ipc.js'
+import { registerDiagnosticsHandlers } from './diagnostics.ipc.js'
 import { registerGlobalShortcutHandlers } from './global-shortcuts.ipc.js'
 import { registerInvestigationHandlers } from './investigation.ipc.js'
 import { registerInvestigatorHandlers } from './investigator.ipc.js'
+import { registerKeepAwakeHandlers } from './keep-awake.ipc.js'
 import { registerLibraryHandlers } from './library.ipc.js'
 import { registerLibraryFileHandlers } from './library-files.ipc.js'
 import { registerNativeSoundHandlers } from './native-sound.ipc.js'
@@ -23,6 +26,8 @@ import { registerWhisperHandlers } from './whisper.ipc.js'
 export function registerIpcHandlers(): void {
   registerAppHandlers()
   registerDatabaseHandlers()
+  registerBackupHandlers()
+  registerDiagnosticsHandlers()
   registerInvestigationHandlers()
   registerInvestigatorHandlers()
   registerLibraryHandlers()
@@ -35,6 +40,7 @@ export function registerIpcHandlers(): void {
   registerSceneHandlers()
   registerAudioHandlers()
   registerSessionLogHandlers()
+  registerKeepAwakeHandlers()
   registerSettingsHandlers()
   registerGlobalShortcutHandlers()
   registerVoicePresetHandlers()

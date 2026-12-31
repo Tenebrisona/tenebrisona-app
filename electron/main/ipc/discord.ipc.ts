@@ -1,4 +1,4 @@
-import { app, clipboard, ipcMain } from 'electron'
+import { clipboard, ipcMain } from 'electron'
 import { PermissionFlagsBits } from 'discord-api-types/v10'
 import { openGateway, testApi } from '../../services/discord/discord-gateway.js'
 import { readDiscordToken, writeDiscordToken } from '../../services/discord/discord-token.js'
@@ -9,6 +9,7 @@ import { requestWithoutRedirect } from '../../services/web-request.js'
 import { DISCORD_TOKEN_MAX_LENGTH, isSnowflake, OPUS_PACKET_MAX_BYTES } from '../../../src/shared/types/discord.types.js'
 import type { DiscordStatus } from '../../../src/shared/types/discord.types.js'
 import { broadcast } from '../broadcast.js'
+import { finishBeforeQuit } from '../quit-tasks.js'
 import { readSettings, saveSettings } from './settings.ipc.js'
 import { asText } from './validate.js'
 
@@ -72,21 +73,9 @@ export async function resumeDiscord(): Promise<void> {
   else await discord.connect()
 }
 
-/** The bot leaves the call before the app closes, or it would stay there, silent, until Discord noticed. */
-function leaveBeforeQuit(): void {
-  let hasLeft = false
-  // Not `before-quit`: the Keeper may still give up on closing there, when something is not saved
-  app.on('will-quit', (event) => {
-    if (hasLeft || discord.isOff()) return
-    hasLeft = true
-    event.preventDefault()
-    const late = new Promise((resolve) => setTimeout(resolve, GOODBYE_MS))
-    void Promise.race([discord.disconnect().catch(() => {}), late]).then(() => app.quit())
-  })
-}
-
 export function registerDiscordHandlers(): void {
-  leaveBeforeQuit()
+  // The bot leaves the call first, or it would stay there, silent, until Discord noticed
+  finishBeforeQuit(() => (discord.isOff() ? null : discord.disconnect()), GOODBYE_MS)
 
   ipcMain.handle('discord:getStatus', () => discord.status())
   ipcMain.handle('discord:setToken', (_event, value: unknown) =>

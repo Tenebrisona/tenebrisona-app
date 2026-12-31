@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.6.5, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 0.7.0, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -26,6 +26,8 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Discord | Pronto; falta conferir num canal real |
 | Bot da comunidade ([Archivist](../integrations/discord-archivist/README.pt-BR.md)) | No servidor real desde 27/12/2026, onde não conseguia escrever em `#github-feed`, e os anúncios da 0.3.0 e da 0.3.1 falharam por falta de permissão. A autoconferência e o piloto automático respondem a isso; testados só com um Discord falso, falta ligá-los lá |
 | Atualização dentro do app | Pronta. No Windows, uma cópia de teste do instalador se atualizou e reabriu com os dados; falta conferir com uma release real, e com o AppImage no Linux |
+| Cópias de segurança | Prontas: uma por dia de uso, antes de excluir uma investigação e em outra pasta, com restauração. Testadas no Linux; falta conferir no Windows, com OneDrive e um pendrive |
+| Registro de falhas | Pronto, em `logs/`, com botão para copiar o diagnóstico |
 | Spotify | Não existe ainda ([ADR 0003](adr/0003-spotify-and-local-audio.pt-BR.md)) |
 
 ## Próxima tarefa
@@ -54,7 +56,10 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 - O Commons não tem filtro adulto: o app recusa imagens por uma lista de palavras, que pode deixar passar algo. A primeira imagem de um título ambíguo pode não ter relação com o som.
 - As fontes de capas foram testadas com respostas simuladas; nenhuma busca real foi feita na internet. O `User-Agent` leva o endereço público do repositório.
 - O eco de pedra, o aparelho antigo e o movimento 3D só foram conferidos por medição. Falta ouvir. O movimento só convence com fones: em caixas de som, resta a passagem de um lado ao outro.
-- O `yt-dlp` real não foi testado, só um simulado.
+- O `yt-dlp` real não foi testado, só um simulado. No Windows, cancelar um download usa o `taskkill`, também só simulado.
+- Restaurar uma cópia fecha o app e o abre de novo: a reabertura automática não foi conferida nos pacotes, sobretudo na versão portátil.
+- A tela ligada no Ao Vivo só foi conferida pelo pedido que o app faz ao sistema, e não com um monitor de verdade.
+- As dependências do empacotamento mudaram (`glob`, `minimatch` e `tar`): o AppImage foi gerado; no Windows, o conteúdo do pacote também, mas falta gerar e instalar o instalador inteiro.
 
 ### Discord, celulares e Foundry
 
@@ -68,6 +73,7 @@ A escolher. A próxima versão sai sozinha, como em [devops.pt-BR.md](devops.pt-
 
 - Acessibilidade: a suíte `accessibility` passa o axe-core pela tela inicial, por Configurações, pelo Liber, pelo Preparo e pelo Ao Vivo, em 800x600 e 1280x720, e falha com qualquer problema de WCAG 2.2 AA que ele encontre. Duas exceções têm no nome mais do que cabe na tela: a rodada da perseguição e o investigador na Sanidade. O axe não vê tudo: falta o teste com um leitor de tela.
 - E2E em Linux: em 26/12/2026, num contêiner sem placa de vídeo e com 4 CPUs, as 41 suítes passaram, 38 delas com três ao mesmo tempo. No mesmo dia passaram de novo com o som em movimento 3D, 40 delas com três ao mesmo tempo. O job `e2e-linux` continua fora do CI até várias execuções verdes no contêiner do projeto, que não foi testado depois de receber o `ffmpeg`. `menu-music` e `sound-shaping` falhavam de vez em quando com o processador ocupado; não falharam nesta rodada, nem `menu-music` com quatro processos ocupando as CPUs, então a causa não foi achada. Falta rodar tudo no Windows. Docker, CI e release: [devops.pt-BR.md](devops.pt-BR.md).
+- Com três suítes ao mesmo tempo em 4 CPUs, dois testes de `home` (os do "Continuar") falham de vez em quando, e já falhavam na 0.6.5. Sozinha, a suíte passa. A causa não foi achada.
 
 ## Teste manual no Windows
 

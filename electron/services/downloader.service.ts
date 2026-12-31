@@ -1,4 +1,5 @@
 import { spawn } from 'child_process'
+import type { ChildProcess } from 'child_process'
 import { basename, extname, join } from 'path'
 import { app } from 'electron'
 import { resolveAudioFile } from './audio-file.service.js'
@@ -6,6 +7,25 @@ import type { DownloadResult } from '../../src/shared/types/ipc.js'
 
 /** So that the file of a video is never taken for the one of another video with the same title. */
 const ID_SUFFIX = / \[[^[\]]+\]$/
+
+/** From the start of yt-dlp to the file ready. Hours of ambience in a slow connection fit, and what hangs ends one day. */
+const MAX_DOWNLOAD_MS = 30 * 60 * 1000
+
+/** How to stop each one that is running. */
+const running = new Set<(status: 'canceled' | 'timed_out') => void>()
+
+/** yt-dlp starts other programs, such as ffmpeg. On Windows its own executable is also two processes, and ending only the first leaves the download going. */
+function endTree(child: ChildProcess): void {
+  if (process.platform !== 'win32' || child.pid === undefined) {
+    child.kill()
+    return
+  }
+  spawn('taskkill', ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true })
+    .on('error', (error) => {
+      console.error('Could not run taskkill', error)
+      child.kill()
+    })
+}
 
 /** The two lines that yt-dlp writes at the end. Null when there is no sound at the path. */
 async function readOutput(output: string): Promise<DownloadResult | null> {
@@ -19,6 +39,11 @@ async function readOutput(output: string): Promise<DownloadResult | null> {
 }
 
 export const DownloaderService = {
+  /** Every one that is running. What already came stays in the folder, and yt-dlp goes on from there if asked again. */
+  cancel(): void {
+    for (const stop of running) stop('canceled')
+  },
+
   /** Rejects only for what is not an address of the web. */
   async download(uri: string): Promise<DownloadResult> {
     // Only web addresses: anything else could be read by yt-dlp as an option.
@@ -52,20 +77,34 @@ export const DownloaderService = {
 
       // A pipe that nobody reads can fill up and hold yt-dlp forever
       const child = spawn('yt-dlp', args, { stdio: ['ignore', 'pipe', 'ignore'] })
+      const finish = (result: DownloadResult) => {
+        clearTimeout(timer)
+        running.delete(stop)
+        resolve(result)
+      }
+      // Answers now: the end of the process can take a while, or never come
+      const stop = (status: 'canceled' | 'timed_out') => {
+        endTree(child)
+        finish({ status })
+      }
+      const timer = setTimeout(stop, MAX_DOWNLOAD_MS, 'timed_out')
+      running.add(stop)
+
       let output = ''
       // The text arrives in pieces, cut anywhere: decoding joins a character split in two
       child.stdout.setEncoding('utf8')
       child.stdout.on('data', (text: string) => { output += text })
       // The code is not zero for a cover that failed too, so what tells is the file
       child.on('close', (code) => {
+        if (!running.has(stop)) return
         void readOutput(output).then((result) => {
           if (!result) console.error(`yt-dlp exited with code ${code} and no sound`)
-          resolve(result ?? { status: 'failed' })
+          finish(result ?? { status: 'failed' })
         })
       })
       child.on('error', (error: NodeJS.ErrnoException) => {
         console.error('Could not run yt-dlp', error)
-        resolve({ status: error.code === 'ENOENT' ? 'missing_tool' : 'failed' })
+        finish({ status: error.code === 'ENOENT' ? 'missing_tool' : 'failed' })
       })
     })
   }

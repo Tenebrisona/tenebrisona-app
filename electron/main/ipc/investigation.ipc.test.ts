@@ -14,6 +14,8 @@ vi.mock('electron', () => ({
   app: { getPath: () => '/no-user-data' },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
+const { backUpBeforeDeleting } = vi.hoisted(() => ({ backUpBeforeDeleting: vi.fn() }))
+vi.mock('./backup.ipc.js', () => ({ backUpBeforeDeleting }))
 vi.mock('../../services/db/connection.js', () => ({ getDb: () => connection.db }))
 
 const { registerInvestigationHandlers } = await import('./investigation.ipc.js')
@@ -109,7 +111,12 @@ describe('investigation channels', () => {
     const { id } = create('Sai')
     addInvestigator(id, 50)
     invoke('session:log', [{ investigation_id: id, event_type: 'session_start', payload_json: null, timestamp: '2026-12-22T20:00:00.000Z' }])
+    // Without a copy, nothing is deleted
+    backUpBeforeDeleting.mockImplementationOnce(() => { throw new Error('disk full') })
+    expect(() => invoke('investigation:delete', id)).toThrow('disk full')
+    expect(getAll()).toHaveLength(2)
     invoke('investigation:delete', id)
+    expect(backUpBeforeDeleting).toHaveBeenCalledTimes(2)
     expect(getAll().map((item) => item.id)).toEqual([kept.id])
     expect(invoke('investigator:getByInvestigation', id)).toEqual([])
     expect(invoke('session:getLog', id)).toEqual([])

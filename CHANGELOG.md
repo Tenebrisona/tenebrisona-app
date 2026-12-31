@@ -4,6 +4,26 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.0] - 2026-12-31
+
+### Backups
+- The app now keeps a copy of the investigations, the library and the settings for each day of use, and the ones of the last 10 days stay. The files of the sounds and the images are not included.
+- Deleting an investigation makes a backup first.
+- In Settings > System & About, you can make a backup at once, restore any of them or open one from another computer. Before it restores, the app keeps how things were.
+- Choose a folder on another disk or in a cloud, and the backups also go there.
+
+### Live
+- The screen does not turn off and the computer does not sleep during Live.
+
+### Liber Azathoth
+- The download of a link can be cancelled, and stops by itself after 30 minutes.
+
+### When something fails
+- Failures are kept in a file on your computer. In Settings > System & About, "Copy diagnostics" puts the last ones in the clipboard for you to report a problem. Nothing is sent.
+- If the screen of the app fails, the window no longer stays empty with the sound playing: a notice offers to go back to the app without stopping the sound, to stop everything or to reload.
+- If the app stops suddenly, a window says what happened and opens it again.
+- A power cut no longer takes the last events of the Timeline: each one is saved within 2 seconds. Before, up to nine could wait for one more to be saved.
+
 ## [0.6.5] - 2026-12-30
 
 ### Liber Azathoth

@@ -4,6 +4,26 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.0] - 2026-12-31
+
+### Cópias de segurança
+- O app agora guarda uma cópia das investigações, da biblioteca e das configurações em cada dia de uso, e ficam as dos últimos 10 dias. Os arquivos de som e as imagens não vão junto.
+- Excluir uma investigação faz uma cópia antes.
+- Em Configurações > Sistema & Sobre, dá para fazer uma cópia na hora, restaurar qualquer uma delas ou abrir uma de outro computador. Antes de restaurar, o app guarda como estava.
+- Escolha uma pasta em outro disco ou numa nuvem, e as cópias também vão para lá.
+
+### Ao Vivo
+- A tela não apaga e o computador não dorme durante o Ao Vivo.
+
+### Liber Azathoth
+- O download de um link pode ser cancelado, e para sozinho depois de 30 minutos.
+
+### Quando algo falha
+- As falhas ficam num arquivo no seu computador. Em Configurações > Sistema & Sobre, "Copiar diagnóstico" põe as últimas na área de transferência para você relatar um problema. Nada é enviado.
+- Se a tela do app falhar, a janela não fica mais vazia com o som tocando: um aviso oferece voltar ao app sem parar o som, parar tudo ou recarregar.
+- Se o app parar de repente, uma janela diz o que houve e o abre de novo.
+- Uma queda de energia não leva mais os últimos acontecimentos da Linha do tempo: cada um é salvo em até 2 segundos. Antes, até nove podiam esperar por mais um para serem salvos.
+
 ## [0.6.5] - 2026-12-30
 
 ### Liber Azathoth

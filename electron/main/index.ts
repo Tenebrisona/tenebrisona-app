@@ -7,12 +7,13 @@ const __dirname = dirname(__filename);
 import { isDev } from './util.js';
 import { electronApp, optimizer } from '@electron-toolkit/utils';
 import { isPermissionAllowed } from './permissions.js';
+import { keepFailures, keepPageFailures } from './failure-log.js';
 import { lookForUpdate } from './ipc/app.ipc.js';
+import { backUpAndClose } from './ipc/backup.ipc.js';
 import { registerIpcHandlers } from './ipc/register.js';
 import { CLOSING_COPY_WAITS_MS, retryBriefly } from '../services/brief-retry.js';
 import { cancelCoverEdits } from '../services/cover-art.service.js';
-import { closeDb } from '../services/db/connection.js';
-import { guardWindowClose } from './ipc/lifecycle.ipc.js';
+import { guardPageCrash, guardWindowClose } from './ipc/lifecycle.ipc.js';
 import { ASSET_SCHEME } from '../../src/shared/local-audio.js';
 import { handleAssetProtocol, registerAssetScheme } from './asset-protocol.js';
 import {
@@ -70,6 +71,9 @@ function bringLegacyData(): boolean {
 // After the lock, so that two copies never migrate together, and before Chromium and SQLite open the folder
 const canStart = isFirstInstance && (!usesOwnFolder || bringLegacyData());
 
+// After the folder of the data is chosen, and the old data arrived in it
+if (canStart) keepFailures();
+
 // The Keeper reads a PDF over the app, or minimizes it. After about a minute hidden and
 // silent, Chromium fires timers once a minute, at the lowest priority: the next step of a scene would come late.
 app.commandLine.appendSwitch('disable-background-timer-throttling');
@@ -118,6 +122,8 @@ function createWindow(): void {
   window.webContents.once('did-fail-load', () => window.show());
 
   guardWindowClose(window);
+  guardPageCrash(window);
+  keepPageFailures(window.webContents);
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
@@ -175,8 +181,8 @@ if (canStart) app.whenReady().then(() => {
 
 // O editor aberto não foi salvo: a capa volta ao que era, antes de o banco fechar
 app.on('will-quit', cancelCoverEdits);
-// Junta o log de escrita ao arquivo do banco
-app.on('will-quit', closeDb);
+// Copia o que mudou hoje e junta o log de escrita ao arquivo do banco
+app.on('will-quit', backUpAndClose);
 
 // Encerra o processo do Node.js quando todas as janelas forem fechadas (exceto no macOS)
 app.on('window-all-closed', () => {

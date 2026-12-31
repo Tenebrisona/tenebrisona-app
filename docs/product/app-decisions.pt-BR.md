@@ -19,6 +19,8 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Uma cena de tipo contínuo por vez; uma sequência roda por cima dela, e `Esc` encerra a sequência primeiro.
 - O microfone fecha 50 ms depois do clique, para a voz sumir sem estalo.
 - O Dossiê do Ao Vivo abre em leitura: um campo de texto com o foco engoliria as teclas da sessão. Depois de uma anotação rápida, o foco volta para a leitura pelo mesmo motivo. Uma anotação que não cabe é recusada, nunca cortada. Ela também vai para a linha do tempo, e portanto para o arquivo exportado, como foi escrita: editar o Dossiê depois não a muda.
+- Quando a tela falha, o som continua até o Guardião parar: um silêncio repentino seria pior para a mesa. Voltar ao app leva à tela inicial, e "Continuar" reabre a investigação, ainda no Ao Vivo.
+- A linha do tempo é salva em até 2 s, e não a cada evento, para os de um mesmo momento irem juntos.
 
 ## Submix e Modo Diálogo
 
@@ -116,3 +118,14 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Nível III do Mito: só coração e uma ambiência de caverna, sem batidas industriais. A ambiência pode ser desligada em Efeitos Nativos.
 - O pacote v4 passou nos três filtros do validador. 8 sons mudaram depois de ouvidos (`sanity.whispers_mid`, `madness.sensory_tinnitus`, `psychosomatic_disability_02`, `violence_02`, `flee_02`, `flee_03`, `hysteria_02` e `mania_02`) e só foram conferidos por medição.
 - No celular de um jogador e no Foundry, o surto toca um sting do app. Sem as gravações, toca o som sintetizado.
+
+## Cópias de segurança e registro de falhas
+
+- Cada cópia é o banco inteiro num arquivo só, em `backups/`, na pasta de dados. Leva investigações, biblioteca, configurações e as chaves coladas, que o Windows cifra para o usuário dele. Sons, capas e gravações não vão: restaurar não traz de volta um arquivo apagado, e um som sem arquivo aparece como sumido.
+- Há uma por dia de uso. A primeira é feita ao abrir; ao fechar, a do que foi feito toma o lugar dela. Ficam as dos últimos 10 dias de uso, 5 de antes de excluir uma investigação e 3 de antes de restaurar. As que o Guardião pede nunca são apagadas pelo app.
+- Sem a cópia, a exclusão de uma investigação não acontece. Já a cópia do dia que falha não impede o app de abrir: Configurações avisa.
+- A pasta em outro disco fica em `backups.json`, fora do banco, para valer mesmo com o banco quebrado. O app cria nela uma pasta própria, e não a recria se sumir: seria um disco desconectado. Ela se atualiza na próxima vez.
+- Restaurar troca tudo, e não uma investigação só. O app confere a cópia, fecha pelo caminho de sempre e faz a troca na abertura seguinte, antes de o banco abrir. O banco de antes vira uma cópia ou, se estiver danificado, fica ao lado com `damaged` no nome.
+- O registro de falhas fica em `logs/`, em dois arquivos de até cerca de 1 MB, sem o nome do usuário no caminho da pasta. Nada é enviado: o Guardião copia e cola.
+- A tela fica ligada enquanto o Ao Vivo está ligado, também em pausa e com o menu na tela.
+- Um download de link para depois de 30 minutos ou quando o Guardião cancela. O que já veio fica em `downloads/`, para o `yt-dlp` continuar dali.

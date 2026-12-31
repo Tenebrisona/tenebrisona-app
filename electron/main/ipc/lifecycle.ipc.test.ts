@@ -9,12 +9,13 @@ vi.mock('electron', () => ({
   get ipcMain() { return electron.ipcMain },
   dialog: { showMessageBox: electron.showMessageBox }
 }))
-const { guardWindowClose } = await import('./lifecycle.ipc.js')
+const { guardPageCrash, guardWindowClose } = await import('./lifecycle.ipc.js')
 
 function openWindow() {
-  const webContents = { send: vi.fn() }
-  const window = Object.assign(new EventEmitter(), { webContents, destroy: vi.fn(() => window.emit('closed')) })
+  const webContents = Object.assign(new EventEmitter(), { send: vi.fn(), reload: vi.fn(), isCrashed: vi.fn(() => false) })
+  const window = Object.assign(new EventEmitter(), { webContents, isDestroyed: vi.fn(() => false), destroy: vi.fn(() => window.emit('closed')) })
   guardWindowClose(window as unknown as BrowserWindow)
+  guardPageCrash(window as unknown as BrowserWindow)
   const close = () => {
     const preventDefault = vi.fn()
     window.emit('close', { preventDefault })
@@ -65,6 +66,39 @@ describe('guardWindowClose', () => {
     close()
     answer(false)
     await vi.advanceTimersByTimeAsync(0)
+    expect(window.destroy).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('guardPageCrash', () => {
+  const crash = async ({ webContents }: ReturnType<typeof openWindow>, reason = 'crashed') => {
+    webContents.emit('render-process-gone', {}, { reason, exitCode: 5 })
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  beforeEach(() => void vi.spyOn(console, 'error').mockImplementation(() => {}))
+  afterEach(() => void vi.restoreAllMocks())
+
+  it('opens the page again, or closes the app, as the user says', async () => {
+    const opened = openWindow()
+    electron.showMessageBox.mockResolvedValueOnce({ response: 0 }).mockResolvedValueOnce({ response: 1 })
+    await crash(opened)
+    expect(opened.webContents.reload).toHaveBeenCalledTimes(1)
+    expect(opened.window.destroy).not.toHaveBeenCalled()
+    await crash(opened, 'oom')
+    expect(opened.webContents.reload).toHaveBeenCalledTimes(1)
+    expect(opened.window.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('says nothing when the page only closed', async () => {
+    await crash(openWindow(), 'clean-exit')
+    expect(electron.showMessageBox).not.toHaveBeenCalled()
+  })
+
+  it('does not wait for a page that is gone', () => {
+    const { window, webContents, close } = openWindow()
+    webContents.isCrashed.mockReturnValue(true)
+    close()
+    expect(webContents.send).not.toHaveBeenCalled()
     expect(window.destroy).toHaveBeenCalledTimes(1)
   })
 })

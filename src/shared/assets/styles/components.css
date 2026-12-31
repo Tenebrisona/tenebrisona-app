@@ -4,7 +4,7 @@
  */
 
 /* Botões. O texto diz a ação; a classe diz o peso dela */
-:where(.module-panel, .app, .database-alert) :where(button:not(.console-item), select) {
+:where(.module-panel, .app, .database-alert, .crash-screen) :where(button:not(.console-item), select) {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: var(--space-2) var(--space-4);
@@ -19,17 +19,17 @@
   transition: border-color var(--time-fast) ease-out, background-color var(--time-fast) ease-out;
 }
 
-:where(.module-panel, .app, .database-alert) :where(button:not(.console-item), select):where(:hover:not(:disabled)) {
+:where(.module-panel, .app, .database-alert, .crash-screen) :where(button:not(.console-item), select):where(:hover:not(:disabled)) {
   border-color: var(--color-brass);
   color: var(--color-bone-bright);
 }
 
-:where(.module-panel, .app, .database-alert) :where(button:not(.console-item)):where(:active:not(:disabled)) {
+:where(.module-panel, .app, .database-alert, .crash-screen) :where(button:not(.console-item)):where(:active:not(:disabled)) {
   background: var(--surface-selected);
   box-shadow: var(--key-sunk);
 }
 
-:where(.module-panel, .app, .database-alert) :where(button):where(:disabled, [aria-disabled='true']) {
+:where(.module-panel, .app, .database-alert, .crash-screen) :where(button):where(:disabled, [aria-disabled='true']) {
   opacity: 0.5;
   cursor: default;
 }

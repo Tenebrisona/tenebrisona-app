@@ -18,8 +18,6 @@ import { pickInvestigation } from './features/home/resume.ts';
 import { useAppInfo } from './features/home/useAppInfo.ts';
 import Investigations from './features/investigations/index.tsx';
 import { useInvestigationStore } from './features/investigations/investigation.store.ts';
-import { useNotesStore } from './features/investigations/notes.store.ts';
-import { useSessionLogStore } from './features/investigations/session-log.store.ts';
 import { openInvestigation } from './features/investigations/open-investigation.ts';
 import Library from './features/liber-azathoth/index.tsx';
 import DatabaseAlert from './shared/ui/database-alert/database-alert.tsx';
@@ -54,7 +52,6 @@ import { loadLocale } from './state/locale.store.ts';
 import { useMenuStore } from './state/menu.store.ts';
 import { recoverVolume, resetSubmixSession, useVolumeStore } from './state/volume.store.ts';
 import type { VolumeState } from './state/volume.store.ts';
-import { useVoicesStore } from './state/voices.store.ts';
 import { loadMotionPreference, selectIsReduced, useMotionStore } from './state/motion.store.ts';
 import {
   GiEclipse,
@@ -64,6 +61,7 @@ import {
   GiPlainSquare,
   GiPortal
 } from 'react-icons/gi';
+import { saveEverything } from './save-everything.ts';
 import './App.css';
 
 type ModuleId = 'investigations' | 'library' | 'settings';
@@ -237,16 +235,14 @@ function App() {
   useEffect(followAudioDevices, []);
   useEffect(followDiscord, []);
 
-  useEffect(() => window.api.onBeforeClose(async () => {
-    changeSessionMode('prep');
-    const results = await Promise.all([
-      useSessionLogStore.getState().flush(),
-      flushInvestigators(),
-      useNotesStore.getState().flush(),
-      useVoicesStore.getState().flush().then(() => !useVoicesStore.getState().hasSaveError)
-    ]);
-    return results.every(Boolean);
-  }), []);
+  useEffect(() => window.api.onBeforeClose(saveEverything), []);
+
+  // Também com o menu na tela: a sessão continua até o Guardião encerrar
+  const sessionMode = useAudioStore((s) => s.sessionMode);
+  useEffect(() => {
+    window.api.keepAwake(sessionMode === 'live')
+      .catch((error: unknown) => console.error('Could not keep the screen on', error));
+  }, [sessionMode]);
 
   const loadData = useCallback(async () => {
     const failure = await window.api.checkDatabase();

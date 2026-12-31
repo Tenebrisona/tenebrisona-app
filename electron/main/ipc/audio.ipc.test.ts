@@ -4,6 +4,7 @@ type Handler = (event: unknown, ...args: unknown[]) => Promise<unknown>
 const { handlers, download } = vi.hoisted(() => ({ handlers: new Map<string, Handler>(), download: vi.fn() }))
 
 vi.mock('electron', () => ({
+  app: { on: () => {} },
   ipcMain: { handle: (channel: string, handler: Handler) => handlers.set(channel, handler) }
 }))
 vi.mock('../../services/downloader.service.js', () => ({ DownloaderService: { download } }))

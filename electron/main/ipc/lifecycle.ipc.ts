@@ -66,10 +66,32 @@ export function guardWindowClose(window: BrowserWindow): void {
   ipcMain.on('app:closeReady', onAnswer)
   window.on('close', (event) => {
     event.preventDefault()
-    if (!isAsking) ask()
+    // Nobody is there to save, or to answer
+    if (window.webContents.isCrashed()) window.destroy()
+    else if (!isAsking) ask()
   })
   window.on('closed', () => {
     clearTimeout(timeout)
     ipcMain.off('app:closeReady', onAnswer)
+  })
+}
+
+/** The page can die alone, as when memory runs out. Without this, the window stays empty and says nothing. */
+export function guardPageCrash(window: BrowserWindow): void {
+  window.webContents.on('render-process-gone', async (_event, { reason, exitCode }) => {
+    if (reason === 'clean-exit' || window.isDestroyed()) return
+    console.error(`The page is gone: ${reason} (${exitCode})`)
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'error',
+      message: t('system.goneMessage'),
+      detail: t('system.goneDetail'),
+      buttons: [t('system.goneReopen'), t('system.goneClose')],
+      defaultId: 0,
+      cancelId: 0,
+      noLink: true
+    })
+    if (window.isDestroyed()) return
+    if (response === 0) window.webContents.reload()
+    else window.destroy()
   })
 }

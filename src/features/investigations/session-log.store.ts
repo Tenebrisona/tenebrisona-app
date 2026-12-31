@@ -4,6 +4,8 @@ import type { SessionLogInput } from '../../shared/types/ipc'
 import type { SessionEventType } from '../../shared/types/investigation.types'
 
 const BATCH_SIZE = 10
+/** A crash or a power cut never takes more than this from the timeline. Events of one moment still go together. */
+const SAVE_WITHIN_MS = 2000
 /** The main process refuses larger batches. */
 const MAX_BATCH = 200
 const RETRY_DELAYS_MS = [1000, 5000, 15000, 30000]
@@ -26,6 +28,7 @@ const notSaved = () => t('investigations.eventsNotSaved')
 
 let inFlight: Promise<boolean> | null = null
 let retryTimer: ReturnType<typeof setTimeout> | null = null
+let saveTimer: ReturnType<typeof setTimeout> | null = null
 let failures = 0
 
 export const useSessionLogStore = create<SessionLogState>((set, get) => {
@@ -64,13 +67,17 @@ export const useSessionLogStore = create<SessionLogState>((set, get) => {
       }
       set((state) => ({ pending: [...state.pending, entry] }))
       // While a save keeps failing, the retry timer sets the pace
-      if (get().pending.length >= BATCH_SIZE && retryTimer === null) void get().flush()
+      if (retryTimer !== null) return
+      if (get().pending.length >= BATCH_SIZE) void get().flush()
+      else saveTimer ??= setTimeout(() => void get().flush(), SAVE_WITHIN_MS)
     },
 
     forget: (investigationId) =>
       set((state) => ({ pending: state.pending.filter((entry) => entry.investigation_id !== investigationId) })),
 
     flush: () => {
+      if (saveTimer !== null) clearTimeout(saveTimer)
+      saveTimer = null
       if (inFlight) return inFlight
       if (retryTimer !== null) clearTimeout(retryTimer)
       retryTimer = null
