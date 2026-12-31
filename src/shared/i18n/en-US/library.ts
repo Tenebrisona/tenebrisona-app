@@ -70,7 +70,7 @@ export const library = {
   'analysis.too-long': 'Over 10 minutes: fill in BPM and key in Edit',
   'analysis.failed': 'The analysis failed',
   noPulseNoKey: 'No clear pulse or key',
-  analyzeOf: 'Analyze {title}',
+  analyzeOf: 'Analyze BPM and key of {title}',
   analyze: 'Analyze BPM and key',
   unsure: 'unsure',
   noPulse: 'no pulse',

@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.6.4, with module 2.0.0 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 0.6.4, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -58,7 +58,7 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Discord, phones and Foundry
 
-- The Foundry module has to be exported and installed again (2.0.0). The new module needs app 0.6.0: with an older one, only the earlier commands work. The app warns when the connected one is older.
+- The Foundry module has to be exported and installed again (2.0.1). The new module needs app 0.6.0: with an older one, only the earlier commands work. The app warns when the connected one is older.
 - Discord: only a fake Discord was tested, and it does not speak end-to-end encryption (DAVE). The library loads and the Windows package carries the right binary, but a real voice channel is missing.
 - Chrome denies the bridge to a Foundry page opened at `http://192.168…`. The bridge already answers with `Access-Control-Allow-Private-Network`, but current Chrome only asks for permission on secure pages, and no header changes that. The module warns; use `http://localhost:30000` or HTTPS.
 - The formats of the CoC7 cards were read in the code of the system, and in a real Foundry only the sync of the cast was tested. Before Foundry 13, private sound depends on the server respecting `recipients`, which is not in the documentation: without that, the packet reaches the other browsers, which discard it without playing.
@@ -66,6 +66,7 @@ To be chosen. The next version comes out by itself, as in [devops.md](devops.md#
 
 ### Tests
 
+- Accessibility: the suite `accessibility` runs axe-core over the home screen, Settings, the Liber, Prep and Live, at 800x600 and 1280x720, and fails with any WCAG 2.2 AA problem that it finds. Two exceptions have more in the name than fits on the screen: the round of the chase and the investigator in Sanity. Axe does not see everything: the test with a screen reader is still missing.
 - E2E on Linux: on December 26, 2026, in a container without a graphics card and with 4 CPUs, all 41 suites passed, 38 of them three at a time. On the same day they passed again with the 3D movement, 40 of them three at a time. The `e2e-linux` job stays out of the CI until several green runs in the project's container, which was not tested after receiving `ffmpeg`. `menu-music` and `sound-shaping` used to fail now and then with a busy processor; they did not fail in this round, nor did `menu-music` with four processes keeping the CPUs busy, so the cause was not found. Everything still has to run on Windows. Docker, CI and release: [devops.md](devops.md).
 
 ## Manual test on Windows

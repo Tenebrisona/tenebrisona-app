@@ -14,7 +14,7 @@ import { useSessionLogStore } from '../investigations/session-log.store'
 import { chaseEvents, groupEvents, tensionEvents } from './recorder'
 import { importStrangers } from '../investigations/import-party'
 import { togglePlaylist } from '../soundboard/playlist-playback'
-import { cancelScene, playScene, stopAtmosphere, strikeSting } from '../soundboard/scene-player'
+import { playScene, stopScene, strikeSting } from '../soundboard/scene-player'
 import { changeSoundVolume, fireEffect, fromAfar, toggleLoop } from '../soundboard/sound-control'
 import { whisperTo } from '../whispers/whisper-control'
 import { stopEverything } from './stop-everything'
@@ -67,10 +67,7 @@ export function useSession(investigationId: number): void {
       }),
       window.api.onVttEvent(createVttLink({
         playScene,
-        stopScene: () => {
-          cancelScene()
-          stopAtmosphere()
-        },
+        stopScene,
         strikeSting,
         togglePlaylist,
         nextTrack: () => PlaylistPlayer.next(),

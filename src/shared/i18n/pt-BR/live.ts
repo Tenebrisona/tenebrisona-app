@@ -34,7 +34,7 @@ export const live = {
   mixRestore: 'Voltar ao preparado',
   strike: 'Golpear um sting da cena agora',
   strikeVacuum: 'No Vácuo, os stings esperam',
-  stopScene: 'Encerrar a cena contínua',
+  stopScene: 'Encerrar a cena em andamento',
   active_one: 'Ativa, {count} camada',
   active_other: 'Ativa, {count} camadas',
   stopRunning: 'Encerrar {name}, {detail}',

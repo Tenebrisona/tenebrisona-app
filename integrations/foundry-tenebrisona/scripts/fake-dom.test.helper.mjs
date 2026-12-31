@@ -137,7 +137,10 @@ export function createPage() {
   page.body = new FakeElement('body', page)
   page.activeElement = page.body
   page.querySelector = (selector) => page.body.querySelector(selector)
-  page.addEventListener = (name, listener) => page.listeners.set(name, listener)
+  page.addEventListener = (name, listener, { signal } = {}) => {
+    page.listeners.set(name, listener)
+    signal?.addEventListener('abort', () => page.listeners.delete(name))
+  }
   return page
 }
 

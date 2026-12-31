@@ -2,6 +2,7 @@
 .tenebrisona-cue,
 .tenebrisona-hud,
 .tenebrisona-seal,
+.tenebrisona-live,
 .tenebrisona-panel {
   --tn-leather: #15110e;
   --tn-raised: #26201a;
@@ -47,7 +48,8 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-cue.is-broken { border-style: dashed; color: var(--tn-bone); }
 
 .tenebrisona-hud .window-content { padding: 0; background: var(--tn-leather); color: var(--tn-bone); }
-.tenebrisona-panel { display: grid; gap: 10px; padding: 12px; }
+/* Its numbers change while they are read: each figure keeps its width */
+.tenebrisona-panel { display: grid; gap: 10px; padding: 12px; font-variant-numeric: tabular-nums lining-nums; }
 .tenebrisona-panel [hidden] { display: none; }
 .tenebrisona-panel .tenebrisona-status { margin: 0; font-size: 13px; }
 .tenebrisona-panel .tenebrisona-body { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; }
@@ -55,8 +57,8 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-row { display: grid; grid-template-columns: 88px minmax(0, 1fr); align-items: center; gap: 8px; }
 .tenebrisona-label { color: var(--tn-brass); font-size: 13px; }
 .tenebrisona-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
-.tenebrisona-controls strong { color: var(--tn-bone-bright); font-size: 20px; font-variant-numeric: tabular-nums; }
-.tenebrisona-distance { min-width: 2.5em; color: var(--tn-bone-bright); text-align: center; font-variant-numeric: tabular-nums; }
+.tenebrisona-controls strong { color: var(--tn-bone-bright); font-size: 20px; }
+.tenebrisona-distance { min-width: 2.5em; color: var(--tn-bone-bright); text-align: center; }
 
 .tenebrisona-panel :is(button, select) {
   width: auto;
@@ -84,7 +86,7 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 
 .tenebrisona-panel select { flex: 1 1 110px; min-width: 0; }
 .tenebrisona-panel button:hover:enabled { border-color: var(--tn-lamp); }
-.tenebrisona-panel button[aria-pressed='true'] { border-color: var(--tn-lamp); background: var(--tn-level); box-shadow: inset 0 -3px 0 var(--tn-lamp); }
+.tenebrisona-panel button[aria-pressed='true'] { border-color: var(--tn-lamp); background: var(--tn-level); box-shadow: inset 0 0 0 1px var(--tn-lamp); }
 .tenebrisona-panel .tenebrisona-stop { min-height: 40px; background: var(--tn-danger); }
 
 .tenebrisona-cue:focus-visible,
@@ -100,7 +102,7 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-page { gap: 14px; }
 .tenebrisona-tabs { display: flex; border-bottom: 1px solid var(--tn-line); }
 .tenebrisona-panel .tenebrisona-tabs button { flex: 1 1 0; min-width: 0; border-color: transparent; border-radius: 3px 3px 0 0; background: none; color: var(--tn-bone); }
-.tenebrisona-panel .tenebrisona-tabs button[aria-selected='true'] { border-color: var(--tn-line) var(--tn-line) transparent; background: var(--tn-raised); color: var(--tn-bone-bright); box-shadow: inset 0 3px 0 var(--tn-lamp); }
+.tenebrisona-panel .tenebrisona-tabs button[aria-selected='true'] { border-color: var(--tn-brass); background: var(--tn-level); color: var(--tn-bone-bright); }
 .tenebrisona-panel .tenebrisona-mute[aria-pressed='true'] { text-decoration: line-through; }
 .tenebrisona-panel button:disabled { opacity: 0.5; }
 
@@ -115,11 +117,11 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-panel .tenebrisona-effects { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); }
 .tenebrisona-effects button { justify-content: flex-start; width: 100%; min-height: 40px; }
 .tenebrisona-effects kbd { flex: none; min-width: 1.6em; padding: 0 4px; border: 1px solid var(--tn-line); border-radius: 3px; background: var(--tn-leather); color: var(--tn-brass); font: inherit; font-size: 12px; text-align: center; }
-.tenebrisona-effects button.is-playing { border-color: var(--tn-lamp); background: var(--tn-level); }
+.tenebrisona-effects button.is-playing { border-color: var(--tn-lamp); background: var(--tn-level); box-shadow: inset 0 0 0 1px var(--tn-lamp); }
 
 .tenebrisona-person { display: grid; gap: 6px; padding: 8px; border: 1px solid var(--tn-line); border-radius: 3px; }
 .tenebrisona-person > .tenebrisona-controls:first-child .tenebrisona-name { flex: 1 1 120px; font-size: 16px; }
-.tenebrisona-points { color: var(--tn-bone-bright); font-variant-numeric: tabular-nums; }
+.tenebrisona-points { color: var(--tn-bone-bright); }
 .tenebrisona-phase { flex: 1 1 160px; font-size: 13px; }
 .tenebrisona-ear { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
 .tenebrisona-ear.is-ready { color: var(--tn-lamp); }
@@ -128,7 +130,7 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-sign.is-live { color: var(--tn-lamp); }
 .tenebrisona-sign.is-live::before { content: '● '; }
 .tenebrisona-sign.is-waiting::before { content: '◐ '; }
-.tenebrisona-warning { display: flex; gap: 6px; padding: 6px 8px; border-left: 3px solid var(--tn-lamp); background: var(--tn-raised); font-size: 13px; line-height: 1.4; }
+.tenebrisona-warning { display: flex; gap: 6px; padding: 6px 8px; border: 1px solid var(--tn-lamp); border-radius: 3px; background: var(--tn-raised); font-size: 13px; line-height: 1.4; }
 
 /* The settings */
 .tenebrisona-config fieldset { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 10px 12px; border: 1px solid var(--tn-line); border-radius: 3px; }
@@ -147,5 +149,5 @@ button.tenebrisona-cue:hover { border-color: var(--tn-lamp); background: var(--t
 .tenebrisona-menu[hidden] { display: none; }
 button.tenebrisona-seal { display: inline-flex; flex: none; align-items: center; gap: 6px; width: auto; max-width: 45%; padding: 0 8px; overflow: hidden; font-size: 12px; white-space: nowrap; }
 button.tenebrisona-seal.is-live { color: var(--tn-lamp); }
-#scene-controls .tenebrisona-live { border-color: #e6bd7d; color: #e6bd7d; box-shadow: inset 0 -3px 0 #e6bd7d; }
+#scene-controls .tenebrisona-live { border-color: var(--tn-lamp); color: var(--tn-lamp); box-shadow: inset 0 0 0 1px var(--tn-lamp); }
 #scene-controls .tenebrisona-waiting { border-style: dashed; }
