@@ -7,7 +7,7 @@ import type { WhisperClientConfig } from './whisper-client.js'
 import { CLOSE_REVOKED } from './whisper-protocol.js'
 import { createWhisperPlayer } from './whisper-player.js'
 import { WHISPER_PAGE_STYLE } from './whisper-page-style.js'
-import { FIGURES, NERVES, PHOTOS } from './whisper-figures.js'
+import { EYE, FIGURES, NERVES } from './whisper-figures.js'
 import { OMEN_SHADERS } from './whisper-omen-shaders.js'
 import { createOmens } from './whisper-omens.js'
 import { createSynth } from './whisper-synth.js'
@@ -32,7 +32,7 @@ export interface WhisperPageOptions {
 export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPageOptions): string {
   const { hint, volume, needsScript, ...texts } = MESSAGES[locale].seat
   const { tome } = MESSAGES[locale]
-  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, photos: PHOTOS } }
+  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, eye: EYE } }
   const font = titleFont ? `@font-face{font-family:'IM Fell English';src:url(data:font/woff2;base64,${titleFont}) format('woff2')}` : ''
   return `<!doctype html>
 <html lang="${locale}" data-state="loading" data-mood="normal">

@@ -9,15 +9,15 @@ export interface Omens {
   show: (omen: number | null) => void
 }
 
-/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and photos in WebP. */
+/** Drawings that go inside the page: people 400 high, a body 700 high with its nerves, and the photo of an eye in WebP. */
 export interface Outlines {
   people: readonly string[]
   body: string
   nerves: string
-  photos: { fist: string; pane: string; eye: string }
+  eye: string
 }
 
-export function createOmens(shaders: readonly string[], { people, body, nerves, photos }: Outlines, buzz: (pattern: number[]) => void): Omens {
+export function createOmens(shaders: readonly string[], { people, body, nerves, eye: photo }: Outlines, buzz: (pattern: number[]) => void): Omens {
   type Point = { x: number; y: number }
   type Program = { program: WebGLProgram; at: (name: string) => WebGLUniformLocation | null }
 
@@ -25,7 +25,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   const FRAME_MS = 1000 / 30
   const FADE_MS = 900
   /** The moment of each one that a still page shows, when the phone asks for less motion. */
-  const STILL_AT = [12, 11, 9, 9, 16, 3, 8, 9, 7, 19]
+  const STILL_AT = [12, 11, 5.4, 9, 16, 3, 8, 9, 7, 19]
   const COLORS = { cPage: 'page', cBone: 'bone', cLamp: 'lamp', cRose: 'danger', cBlood: 'wound', cDeep: 'deep', cNight: 'backdrop', cBrass: 'brass' }
   /** The ones that change with what the finger drew, and how much smaller than the page the drawing is. */
   const DRAWN: Record<number, number> = { 1: 4, 2: 0.75, 3: 1, 5: 1.5, 8: 1.3, 10: 1 }
@@ -79,17 +79,12 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   let order: number[] = []
   let shuffles = 0
   let visit = 0
-  /** The ones that are on the way, and whose hand is next. */
-  let coming: (Point & { at: number })[] = []
-  let isLeft = false
-  /** Seconds that a fist takes to arrive: by itself, or when the finger asks for it. And the least between two of them. */
-  const REACH_S = 0.75
-  const ASKED_S = 0.24
-  const REST_S = 1.3
+  /** What the hand still has to scratch in the portrait, and when it starts. */
+  let strokes: Point[][] = []
+  let snap = 0
   let lines: { points: Point[]; size: number; take: number | null; isRed: boolean; born: number }[] = []
   let laughs = 0
   let hung: WebGLTexture | null = null
-  let pane: HTMLCanvasElement | null = null
   let first = 0
 
   const random = (min: number, max: number) => min + Math.random() * (max - min)
@@ -106,9 +101,9 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     const [left, top, right, bottom] = boxOf(dial)
     return { x: (left + right) / 2, y: (top + bottom) / 2, r: (right - left) / 2 }
   }
-  const jolt = (power: number, near = 1) => {
+  const jolt = (power: number) => {
     if (isStill) return
-    page.animate(times(6, (i) => ({ transform: i === 5 ? 'none' : `translate(${random(-power, power) * (1 - i / 6)}px,${random(-power, power) * (1 - i / 6)}px) rotate(${random(-power, power) / 9 * (1 - i / 6)}deg) scale(${1 + (near - 1) * (1 - i / 5)})` })), 320)
+    page.animate(times(6, (i) => ({ transform: i === 5 ? 'none' : `translate(${random(-power, power) * (1 - i / 6)}px,${random(-power, power) * (1 - i / 6)}px) rotate(${random(-power, power) / 9 * (1 - i / 6)}deg)` })), 320)
   }
 
   const compile = (omen: number): Program | null => {
@@ -152,8 +147,8 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   }
-  /** The photo of each one stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
-  const hang = async (omen: number) => {
+  /** The photo of the eye stays in its own place of the graphics chip. Until it is ready, and if it never is, nothing is there. */
+  const hang = async () => {
     if (!gl) return
     const context = gl
     const place = context.createTexture()
@@ -171,27 +166,14 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, 1, 1, 0, context.RGBA, context.UNSIGNED_BYTE, new Uint8Array(4))
     })
     try {
-      const photo = await develop(omen === 3 ? photos.fist : photos.eye)
+      const ready = await develop()
       if (hung !== place) return
-      put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, photo))
-      if (omen === 3 && !pane) {
-        // Only its red is used, so that the blood can have the green
-        const broken = await develop(photos.pane)
-        const plate = document.createElement('canvas')
-        plate.width = broken.width
-        plate.height = broken.height
-        const brush = plate.getContext('2d')!
-        brush.drawImage(broken, 0, 0)
-        brush.globalCompositeOperation = 'multiply'
-        brush.fillStyle = 'rgb(255 0 0)'
-        brush.fillRect(0, 0, plate.width, plate.height)
-        pane = plate
-      }
+      put(() => context.texImage2D(context.TEXTURE_2D, 0, context.RGBA, context.RGBA, context.UNSIGNED_BYTE, ready))
     } catch {
       // Without the photo, the rest of the picture is still there
     }
   }
-  const develop = async (photo: string) => {
+  const develop = async () => {
     const image = new Image()
     image.src = `data:image/webp;base64,${photo}`
     await image.decode()
@@ -233,32 +215,43 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     }
   }
 
-  /** What a blow leaves in the page: in red the pane that broke, never twice in the same way, and in green the blood of the knuckles. */
-  const smash = (at: Point) => {
-    pen.globalCompositeOperation = 'lighter'
-    if (pane) {
-      const size = width * random(1.05, 1.5)
-      pen.save()
-      pen.translate(at.x, at.y)
-      pen.rotate(random(0, TAU))
-      pen.scale(Math.random() < 0.5 ? -1 : 1, random(0.85, 1.1))
-      pen.drawImage(pane, -size / 2, -size / 2, size, size)
-      pen.restore()
-    }
-    const drop = (x: number, y: number, r: number) => {
-      pen.fillStyle = 'rgb(0 255 0)'
-      pen.beginPath()
-      pen.arc(x, y, r, 0, TAU)
-      pen.fill()
-    }
-    const tilt = random(-0.3, 0.3)
-    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (let i = 0; i < 3; i++) drop(at.x + Math.cos(tilt) * k * 34 + random(-6, 6), at.y - 26 + Math.sin(tilt) * k * 34 + random(-6, 6), random(2, 6))
-    for (let i = 0; i < 30; i++) {
-      const angle = random(0, TAU)
-      const far = 30 + 150 * Math.random() ** 1.6
-      drop(at.x + Math.cos(angle) * far, at.y + Math.sin(angle) * far, random(0.6, 3.4) * (1.25 - far / 200))
-    }
-    pen.globalCompositeOperation = 'source-over'
+  /** Somebody in an old photo, and the fit that scratches that face out. */
+  const portrait = (count: number) => {
+    const { x, y, r } = heartOfPage()
+    const who = (first + count) % people.length
+    const tall = height * 1.12
+    const side = count % 2 ? -1 : 1
+    const top = y - r * 0.98 - (who === UMBRELLA ? 95 * tall / 400 : 0)
+    pen.clearRect(0, 0, width, height)
+    pen.save()
+    pen.translate(x - HEADS[who] * side * tall / 400, top)
+    pen.scale(side * tall / 400, tall / 400)
+    pen.fillStyle = 'rgb(255 0 0)'
+    pen.fill(new Path2D(people[who]), 'evenodd')
+    pen.restore()
+    marks = [[0, 0, now, 0.5]]
+    snap = now + 1.5
+    const face = { x, y: y - r * 0.42 }
+    // First the eyes, then the whole head, and then anything
+    strokes = times(17, (i) => {
+      const wild = i / 17
+      const at = { x: face.x + random(-0.12, 0.12) * r * (1 + 3 * wild), y: face.y + random(-0.12, 0.12) * r + wild * wild * r * random(0, 1.5) }
+      return scratch(at, r * (0.32 + 1.05 * wild) * random(0.7, 1.35), r * random(0.2, 0.6) * (1 + wild))
+    })
+  }
+  /** From one side to the other and back, by a hand that does not think. */
+  const scratch = (at: Point, long: number, high: number) => {
+    const angle = random(-0.5, 0.5) + (Math.random() < 0.5 ? -0.75 : 0.7)
+    const turns = random(5, 13)
+    const bend = random(-0.5, 0.5)
+    let reach = 1
+    return times(Math.round(turns * 12), (k) => {
+      const phase = k / 12
+      if (k % 12 === 0) reach = random(0.45, 1.15)
+      const swing = Math.sin(phase * Math.PI) * reach
+      const [px, py] = [swing * long, (phase / turns - 0.5 + 0.09 * Math.sin(phase * 2.3)) * high + bend * swing * swing * long * 0.4]
+      return { x: at.x + px * Math.cos(angle) - py * Math.sin(angle), y: at.y + px * Math.sin(angle) + py * Math.cos(angle) }
+    })
   }
   /** The whole body, with the brain at the top of the dial. It is as big as the page lets it be. */
   const dissect = () => {
@@ -400,21 +393,6 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     pen.fill(new Path2D(people[who]), 'evenodd')
     pen.restore()
   }
-  const strike = (x: number, y: number, wait: number) => {
-    if (coming.length || marks.some(([, , at]) => now + wait - at < REST_S)) return
-    isLeft = !isLeft
-    marks = [...marks.slice(-5), [x, y, now + wait, (isLeft ? 0 : 0.5) + random(0.02, 0.48)]]
-    coming.push({ x, y, at: now + wait })
-  }
-  /** The page breaks only when the fist arrives. */
-  const land = () => {
-    for (const blow of coming) if (now >= blow.at) {
-      smash(blow)
-      jolt(14, 1.045)
-      buzz([90])
-    }
-    coming = coming.filter(({ at }) => now < at)
-  }
   const wipe = ({ x, y }: Point, r: number, power: number) => {
     const shade = pen.createRadialGradient(x, y, 0, x, y, r)
     shade.addColorStop(0, `rgb(0 0 0/${power})`)
@@ -495,19 +473,26 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       wipe({ x: x + Math.sin(t * 0.43) * r * 0.9, y: y + Math.sin(t * 0.61 + 1) * r * 0.9 }, 46, 0.05)
       if (t > next) next = t + shuffle()
     } else if (omen === 3) {
-      pen.globalCompositeOperation = 'destination-out'
-      pen.fillStyle = 'rgb(0 0 0/.02)'
-      if (Math.floor(t * 2) !== Math.floor((t - dt) * 2)) pen.fillRect(0, 0, width, height)
+      if (t > next) {
+        portrait(visit++)
+        next = t + 5.6
+      }
+      if (t < snap || !strokes.length) return
+      const [stroke] = strokes
+      // One line for all that the hand did since the last picture, so that it does not cross itself in dots
+      const piece = stroke.splice(0, Math.ceil(dt * 1000))
+      pen.globalCompositeOperation = 'lighter'
+      pen.strokeStyle = 'rgb(0 170 0)'
+      pen.lineCap = pen.lineJoin = 'round'
+      pen.lineWidth = 0.9 + (strokes.length * 7 % 5) * 0.45
+      pen.beginPath()
+      for (const point of stroke.length ? [...piece, stroke[0]] : piece) pen.lineTo(point.x, point.y)
+      pen.stroke()
       pen.globalCompositeOperation = 'source-over'
-      land()
-      if (t <= next) return
-      const places = times(5, () => ({ x: random(0.3, 0.7) * width, y: random(0.2, 0.68) * height }))
-      // Where the page is still whole
-      const room = (at: Point) => Math.min(...marks.map(([mx, my]) => Math.hypot(mx - at.x, my - at.y)))
-      const { x: sx, y: sy } = places.reduce((best, place) => (room(place) > room(best) ? place : best))
-      strike(sx, sy, REACH_S)
-      // Few of them. The wait for the next one is what frightens
-      next = t + random(3.6, 6.2)
+      if (stroke.length) return
+      strokes.shift()
+      jolt(random(4, 9))
+      if (strokes.length % 3 === 0) buzz([30])
     } else if (omen === 8) {
       // It comes in fits, with a pause between them
       const fit = ease(Math.sin(t * 1.15) * 1.6 + 0.4)
@@ -556,7 +541,12 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
   }
   const onTouch = (at: Point) => {
     if (current === 1) wipe(at, 58, 0.95)
-    else if (current === 3) strike(at.x, at.y, ASKED_S)
+    else if (current === 3) {
+      // The finger helps, and does not have to wait
+      strokes.unshift(scratch(at, random(40, 80), random(20, 50)))
+      snap = Math.min(snap, now)
+      next = Math.max(next, now + 1.6)
+    }
     else if (current === 6) awake = now
     else if (current === 8) {
       laugh(at)
@@ -634,7 +624,8 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     now = slow = 0
     next = 0.25
     shuffles = visit = laughs = 0
-    coming = []
+    strokes = []
+    snap = 0
     first = Math.floor(random(0, people.length))
     open = 1
     awake = -9
@@ -652,7 +643,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
     dye(omen)
     isRunning = true
     if (isStill) {
-      if (omen === 3 || omen === 4) await hang(omen)
+      if (omen === 4) await hang()
       if (current !== omen) return
       while (now < STILL_AT[omen - 1]) {
         now += 1 / 30
@@ -661,7 +652,7 @@ export function createOmens(shaders: readonly string[], { people, body, nerves, 
       paint(omen)
       return
     }
-    if (omen === 3 || omen === 4) void hang(omen)
+    if (omen === 4) void hang()
     last = performance.now()
     request = requestAnimationFrame(turn)
   }

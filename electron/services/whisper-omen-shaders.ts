@@ -107,51 +107,31 @@ c=back+c*hush*smoothstep(.1,1.6,T-way*1.3);
 c*=.97+.03*sin(p.y*1.6);
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
 
-/** Somebody beats the page: a fist lands, what it hits cracks, and the blood of the knuckles runs. In M: red cracks, green blood. */
-const BLOWS = `
-vec4 glove(vec2 q){vec2 u=q*.5+.5;if(min(u.x,u.y)<0.||max(u.x,u.y)>1.)return vec4(0);return texture2D(I,u);}
-float pane(vec2 p){return texture2D(M,p/R).r;}
+/** An old photo of somebody, and a hand that scratches the face out. In M: red for who is in it, green for the scratches. */
+const PORTRAIT = `
+float who(vec2 p){return texture2D(M,p/R).r;}
+float torn(vec2 p){return texture2D(M,p/R).g;}
 vec4 omen(vec2 p){
-vec2 shove=vec2(0);float hot=0.,dark=0.;vec4 hand=vec4(0);
-for(int g=0;g<6;g++){vec4 s=P[g];if(s.w<=0.)continue;float age=T-s.z;if(age>1.4)continue;
-vec2 far=p-s.xy;float l=length(far),side=s.w<.5?-1.:1.,seed=fract(s.w*2.);
-if(age>0.){float ring=age*700.;shove+=far/max(l,1.)*exp(-pow((l-ring)/38.,2.))*15.*exp(-age*4.);hot=max(hot,exp(-age*3.)*exp(-l/150.));}
-dark=max(dark,smoothstep(-.7,-.05,age)*(1.-smoothstep(.15,1.1,age)));
-if(age>.75)continue;
-vec4 sum=vec4(0);
-for(int i=0;i<9;i++){float a=age-float(i)*(age<.01?.0065:.0012),k=clamp(1.+a/.24,0.,1.),back=smoothstep(.16,.75,a);k*=k;
-float size=R.x*.64*(mix(.2,1.,k)*(1.-.42*back)+(a>0.?.07*exp(-a*16.)*cos(a*46.):0.));
-vec2 from=vec2(side*R.x*.5,R.y*.16),at=s.xy+from*((1.-k)+.62*back);
-vec2 q=rot(side*(.5*(1.-k)+.24*back)+(seed-.5)*.34)*(p-at)/size;q.x*=side;
-sum+=glove(q)*smoothstep(0.,.3,k);}
-sum/=9.;
-float up=sum.r/max(sum.a,.01),lit=smoothstep(.06,.62,up);
-vec2 q=rot((seed-.5)*.34+side*.24*smoothstep(.16,.75,age))*far/(R.x*.64);
-float raw=smoothstep(.5,.72,fbm3(q*vec2(9.,7.)+seed*30.)+.3*exp(-pow((q.y+.27)*6.,2.))-.1);
-vec3 c=mix(cNight*.12,vec3(.8,.58,.46),pow(lit,1.6)*1.12);c*=mix(1.1,.62,smoothstep(-.3,.4,q.y));
-c=mix(c,cBlood*(.2+1.5*lit*lit),raw*.75);c+=vec3(.34,.2,.17)*raw*smoothstep(.6,.9,up)*smoothstep(.5,.8,noise(q*34.))*.6;
-c*=mix(.3,1.,smoothstep(-.16,.0,age))*(1.-.6*smoothstep(.16,.7,age));
-hand=lay(hand,vec4(c,1.)*sum.a*(1.-smoothstep(.42,.75,age)));}
-p-=shove;vec2 e=min(p,R-p);
-float gx=pane(p+vec2(1.4,0))-pane(p-vec2(1.4,0)),gy=pane(p+vec2(0,1.4))-pane(p-vec2(0,1.4)),crack=pane(p);
-vec2 w=p-vec2(gx,gy)*26.;
-float wet=texture2D(M,p/R).g,lane=floor(p.x/5.),run=h1(vec2(lane,3.)),mid=1.-abs(fract(p.x/5.)*2.-1.),drip=0.;
-if(run>.6)for(int i=1;i<6;i++)drip=max(drip,texture2D(M,(p-vec2(0,float(i)*21.*run))/R).g*(1.-float(i)*.13));
-wet=max(wet,drip*smoothstep(.15,.6,mid));
-float mist=fbm(w/105.+vec2(T*.05,-T*.09)),beat=pow(.5+.5*sin(T*5.2),3.);
-vec2 out1=w-H.xy;float far=length(out1/vec2(1.,1.35))/R.x;
-vec3 c=mix(cBlood*.95,cNight*.25,smoothstep(.05,.95,far+.55*(mist-.5)))*(.45+.75*mist);
-c+=cBlood*.3*beat*smoothstep(.75,.2,far);
-c*=1.-.62*dark*smoothstep(.1,.8,far);c+=cBlood*hot*.9;
-float gore=smoothstep(.34,.52,wet+(noise(p/4.)-.5)*.2);
-c=mix(c,cBlood*(.75-.3*wet)+cRose*.35*smoothstep(.12,0.,abs(wet-.5))*noise(p/9.),gore*.95);
-float shine=.62+.38*sin(p.x*.021+p.y*.013+1.5*sin(T*.4));
-c*=1.-.55*smoothstep(.02,.3,pane(p-vec2(2.,2.6)));
-c=mix(c,mix(vec3(.94,.9,.86),cRose,.18+.5*gore),smoothstep(.06,.75,crack)*shine*.95);
-c+=vec3(.9,.8,.76)*smoothstep(.75,1.,crack)*.3;
-c*=smoothstep(-.05,.3,min(e.x,e.y)/(R.x*.5))*.5+.5;
-c*=1.-.62*words(p);
-return lay(vec4(c,1.)*smoothstep(0.,.5,T),hand*(1.-.24*words(p)));}`
+float age=T-P[0].z,wild=P[0].x,beat=mod(T*1.7,1.),pump=exp(-beat*7.)+.6*exp(-abs(beat-.24)*14.);
+vec2 z=(p-H.xy)*(1.-.02*pump-.035*smoothstep(0.,2.6,age))+H.xy;
+float soft=0.;for(int i=0;i<10;i++){float a=float(i)*2.4,l=3.+float(i)*1.7;soft+=who(z+l*vec2(cos(a),sin(a)));}soft/=10.;
+float m=who(z),far=length((p-H.xy)/vec2(R.x*.5,R.x*.62));
+float mist=fbm(p/85.+vec2(T*.05,-T*.12)),grain=noise(p/1.15+floor(T*12.)*7.)-.5,old=fbm(p/40.+9.);
+vec3 glow=mix(cRose*1.15,cBlood*1.35,smoothstep(.1,.9,far));
+vec3 c=glow*(1.25*exp(-far*far*.75)+.12)*(.5+.8*mist)*(.82+.3*pump);
+c+=cLamp*.32*exp(-far*far*2.6)*(.7+.5*mist);
+c=mix(c,cNight*.18,m);
+c+=cRose*.75*(1.-m)*soft*.35;c+=cRose*.55*m*(1.-smoothstep(.45,1.,soft));
+c*=.86+.3*old;c+=grain*.05;
+float spot=smoothstep(.72,.74,noise(p/9.+31.))*smoothstep(.5,.7,noise(p/60.));c=mix(c,c*1.5+.03,spot*.4);
+float g=torn(p),fibre=noise(p*vec2(.9,.35))*.6+noise(p/1.3)*.4,cut=smoothstep(.24,.46,g+(fibre-.5)*.34);
+float lift=torn(p-vec2(1.6,2.));c*=1.-.6*smoothstep(.2,.6,lift)*(1.-cut);
+float edge=smoothstep(.0,.35,cut)*(1.-smoothstep(.55,.95,g));
+vec3 bare=mix(vec3(.93,.87,.76),vec3(.66,.55,.44),fibre*.8);bare=mix(bare,cBlood*1.2,smoothstep(.6,1.05,.55*noise(p/17.+3.)+.5*g)*.8);
+c=mix(c,bare*(.86+.3*edge),cut*(1.-.5*words(p)));
+c*=1.-.9*smoothstep(.95,1.9,length((p-vec2(R.x*.5,R.y*.42))/vec2(R.x*.52,R.y*.42)));
+c*=1.-.72*words(p);c*=1.-.35*smoothstep(.62,.25,length((p-H.xy)*vec2(.85,1.))/H.z);
+return vec4(c,1.)*smoothstep(0.,.4,T);}`
 
 /** One eye takes the whole dial, and others look from the dark, two by two. They follow the finger; the ones under it shut. */
 const EYES = `
@@ -191,7 +171,6 @@ e*=1.-.5*hush;
 o=lay(o,vec4(e*smoothstep(1.,.5,d),smoothstep(1.,.66,d)));
 o.rgb*=1.-.45*words(p);
 return o*smoothstep(0.,.8,T);}`
-
 
 /** Somebody stands before the light. The lamp fails, and it is somebody else, and closer. In M: who it is. `A`: where the feet are. */
 const SHADE = `
@@ -313,7 +292,6 @@ rc+=cRose*.35*smoothstep(.62,.8,grain)*m.r*dry;
 o=lay(o,vec4(rc,1.)*red*.97*(1.-.6*words(p)));
 return o*smoothstep(0.,.5,T);}`
 
-
 /** A sheet that hangs before the page, and something behind it. Nobody sees what it is: each one is afraid of another thing. */
 const VEIL = `
 float amount(){float k=mod(T+2.5,11.);return .5*smoothstep(0.,4.,k)+.62*smoothstep(6.6,8.6,k)*(1.+.05*sin(T*31.))-1.12*smoothstep(9.7,9.82,k);}
@@ -384,4 +362,4 @@ vec3 plank=mix(cDeep*1.6,cBrass*.5,wood)*(.55+.6*smoothstep(0.,4.,edge)*smoothst
 c=mix(c,plank,smoothstep(10.6,9.6,edge));c*=1.-.6*smoothstep(3.5,0.,abs(edge-11.5));
 return vec4(c,1.)*smoothstep(0.,.5,T);}`
 
-export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, BLOWS, EYES, SHADE, LIDS, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)
+export const OMEN_SHADERS: readonly string[] = [FOG, NERVES, PORTRAIT, EYES, SHADE, LIDS, HALL, GRIN, VEIL, BOARD].map((source) => COMMON + source)
