@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.6.5] - 2026-12-30
+
+### Liber Azathoth
+- No editor de um som, a busca de imagem agora usa o título que você acabou de escrever, mesmo antes de salvar. Se você mudar o texto da busca, ele fica como você deixou.
+
 ## [0.6.4] - 2026-12-30
 
 ### Linha do tempo

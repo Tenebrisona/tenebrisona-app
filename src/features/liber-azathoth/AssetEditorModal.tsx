@@ -393,7 +393,7 @@ export default function AssetEditorModal({ asset, onClose }: AssetEditorModalPro
           </div>
         </div>
 
-        <CoverEditor asset={asset} onChanged={() => setIsCoverChanged(true)} onBusy={setIsCoverBusy} />
+        <CoverEditor asset={asset} title={card.title} onChanged={() => setIsCoverChanged(true)} onBusy={setIsCoverBusy} />
         <SoundShaping
           sound={sound}
           isEffect={!loops}

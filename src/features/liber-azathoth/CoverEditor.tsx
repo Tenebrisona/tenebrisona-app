@@ -34,6 +34,8 @@ type Notice = { text: string; isError?: boolean }
 
 type CoverEditorProps = {
   asset: Asset
+  /** As it is in the editor, maybe not saved yet. */
+  title: string
   /** The Keeper changed the image; it is only kept when the editor is saved. */
   onChanged: () => void
   /** While an image is on its way the editor cannot be left, or it would arrive after. */
@@ -41,13 +43,15 @@ type CoverEditorProps = {
 }
 
 /** The image of a sound. Each change shows at once, and leaving the editor without saving takes it back. */
-export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverEditorProps) {
+export default function CoverEditor({ asset: opened, title, onChanged, onBusy }: CoverEditorProps) {
   useLocale()
   // A cover may be found while the editor is open
   const asset = useAudioStore((s) => s.assets.find(({ id }) => id === opened.id)) ?? opened
   const updateAsset = useAudioStore((s) => s.updateAsset)
   const [isOpen, setIsOpen] = useState(false)
-  const [query, setQuery] = useState(() => coverQuery(opened.title))
+  /** Null until the Keeper writes in the field: until then it follows the title. */
+  const [typedQuery, setTypedQuery] = useState<string | null>(null)
+  const query = typedQuery ?? coverQuery(title)
   const [style, setStyle] = useState<CoverStyle>('all')
   const [hasMood, setHasMood] = useState(false)
   const [search, setSearch] = useState<Search>({ status: 'idle' })
@@ -226,7 +230,7 @@ export default function CoverEditor({ asset: opened, onChanged, onBusy }: CoverE
                 maxLength={COVER_QUERY_MAX_LENGTH}
                 autoComplete="off"
                 aria-describedby={`${id}-hint`}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => setTypedQuery(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key !== 'Enter') return
                   // Enter would save the editor

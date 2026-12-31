@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.6.5] - 2026-12-30
+
+### Liber Azathoth
+- In the editor of a sound, the image search now uses the title you have just written, even before saving. If you change the text of the search, it stays as you left it.
+
 ## [0.6.4] - 2026-12-30
 
 ### Timeline
