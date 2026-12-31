@@ -4,6 +4,21 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.1] - 2026-12-31
+
+### Prep
+- In the windows that scroll, such as the one of a scene or of an investigation, the buttons to save and cancel are always in sight, with what is missing right above them.
+
+### Live
+- Level III of the Mythos Meter now says "heartbeat and ambience", which is what it plays. It used to speak of blows, which had left it.
+- In full screen, the volume of each loop is wider and easier to hit.
+
+### Liber Azathoth
+- The panel of filters fits whole in a 1280x720 window, without scrolling.
+
+### Investigations and Settings
+- Buttons and checkboxes that were out of line are now aligned.
+
 ## [0.7.0] - 2026-12-31
 
 ### Backups

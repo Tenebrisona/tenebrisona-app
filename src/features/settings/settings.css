@@ -115,6 +115,10 @@
   border: 0;
 }
 
+.hint + .settings-radios {
+  margin-top: var(--space-2);
+}
+
 .settings-radios label {
   display: flex;
   gap: var(--space-3);
@@ -147,7 +151,7 @@
 .settings-toggle {
   display: flex;
   gap: var(--space-3);
-  padding: var(--space-1) var(--space-3);
+  padding-block: var(--space-1);
   cursor: pointer;
 }
 
@@ -256,7 +260,7 @@
 
 .settings-group .volume-slider {
   flex-wrap: wrap;
-  padding-left: calc(var(--space-3) * 2 + 1.125rem);
+  padding-left: calc(var(--space-3) + 1.125rem);
 }
 
 /* Na coluna estreita, a trilha desce para a linha de baixo em vez de encolher */
@@ -393,7 +397,6 @@
   align-items: center;
   gap: var(--space-2);
   margin: 0;
-  padding-inline: var(--space-3);
   overflow-wrap: anywhere;
 }
 

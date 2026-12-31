@@ -204,7 +204,7 @@ Classes em `components.css`, com especificidade zero (`:where`).
 - **Badge**: `.badge`, para fatos curtos (tipo, BPM, tom, investigadores insanos ou mortos), com ícone quando ele ajuda a distinguir.
 - **Recado**: `.message`, `.is-error` (com `role="alert"`), `.is-success`.
 - **Vazio**: `.empty-state`: o que vai aparecer aqui e o botão para começar.
-- **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação.
+- **Modal**: `src/shared/ui/modal` (`<dialog>` nativo: `Esc`, foco preso e devolvido), com `.actions` no fim: Cancelar, depois a ação. Quando o conteúdo rola, as ações e o erro logo acima delas ficam presos embaixo, sempre à vista.
 - **Volume**: `src/shared/ui/volume-slider`.
 - **Modo Diálogo e Submix** (`SubmixControls`), entre a Sanidade e o volume geral no Ao Vivo e no Preparo largo; no Preparo estreito, no fim da primeira linha, em cima do volume. São dois botões de 44 px de altura e largura fixa. Até `100rem` são só o ícone, com a tecla `L` embaixo no do Diálogo; o nome dele volta no Ao Vivo a partir de `75rem`, e o do Submix acima de `100rem`. O selo do Submix fica por cima do canto e não muda a largura.
 - **Painel do Submix**: placa de couro (`--color-leather`, `--frame-line`) ancorada no botão, na camada de cima (`popover`), sem mover nada. Uma linha por canal, com botão de silenciar, nome e volume; a segunda linha do nome existe sempre, para "Silenciado" ou "Diálogo: reduzida". `Esc` fecha só o painel e devolve o foco, sem cancelar a cena. Um clique fora fecha e ainda faz o que faria: ao vivo, ninguém clica duas vezes. "Restaurar equilíbrio" fica `aria-disabled` quando não há o que restaurar, para o foco não se perder.

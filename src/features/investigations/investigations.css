@@ -191,7 +191,8 @@
     column-gap: var(--space-4);
   }
 
-  .inv-support {
+  .inv-support,
+  .feature-investigations .inv-open {
     align-self: start;
   }
 

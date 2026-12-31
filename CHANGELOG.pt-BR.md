@@ -4,6 +4,21 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.1] - 2026-12-31
+
+### Preparo
+- Nas janelas que rolam, como a de uma cena ou de uma investigação, os botões de salvar e cancelar ficam sempre à vista, com o aviso do que falta logo acima deles.
+
+### Ao Vivo
+- O nível III do Mythos Meter agora diz "batimentos e ambiência", que é o que ele toca. Antes falava em golpes, que saíram dele.
+- Em tela cheia, o volume de cada loop ficou mais largo e fácil de acertar.
+
+### Liber Azathoth
+- O painel de filtros cabe inteiro numa janela de 1280x720, sem rolar.
+
+### Investigações e Configurações
+- Botões e caixas de marcar que ficavam fora de alinhamento foram acertados.
+
 ## [0.7.0] - 2026-12-31
 
 ### Cópias de segurança

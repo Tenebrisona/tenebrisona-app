@@ -382,6 +382,13 @@
   }
 }
 
+/* Em tela cheia sobra largura: o volume de cada loop ganha curso */
+@media (min-width: 100rem) {
+  .is-live .loop-row {
+    grid-template-columns: minmax(0, 1fr) 8rem;
+  }
+}
+
 @media (max-width: 75rem), (max-height: 43rem) {
   .is-live .soundboard-loops {
     grid-template-columns: repeat(2, minmax(0, 1fr));
