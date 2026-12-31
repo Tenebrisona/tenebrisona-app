@@ -9,7 +9,7 @@ vi.mock('electron', () => ({
   get ipcMain() { return electron.ipcMain },
   dialog: { showMessageBox: electron.showMessageBox }
 }))
-const { guardPageCrash, guardWindowClose } = await import('./lifecycle.ipc.js')
+const { closeAndThen, guardPageCrash, guardWindowClose } = await import('./lifecycle.ipc.js')
 
 function openWindow() {
   const webContents = Object.assign(new EventEmitter(), { send: vi.fn(), reload: vi.fn(), isCrashed: vi.fn(() => false) })
@@ -22,7 +22,8 @@ function openWindow() {
     return preventDefault
   }
   const answer = (isSaved: boolean) => electron.ipcMain.emit('app:closeReady', { sender: webContents }, isSaved)
-  return { window, webContents, close, answer }
+  const closeFor = (action: () => void) => closeAndThen(Object.assign(window, { close }) as unknown as BrowserWindow, action)
+  return { window, webContents, close, closeFor, answer }
 }
 
 beforeEach(() => {
@@ -87,6 +88,43 @@ describe('guardPageCrash', () => {
     await crash(opened, 'oom')
     expect(opened.webContents.reload).toHaveBeenCalledTimes(1)
     expect(opened.window.destroy).toHaveBeenCalledTimes(1)
+  })
+
+  it('drops what was going to run after a close that the Keeper gave up on', async () => {
+    const restore = vi.fn()
+    const opened = openWindow()
+    electron.showMessageBox.mockResolvedValueOnce({ response: 1 }).mockResolvedValueOnce({ response: 1 })
+    opened.closeFor(restore)
+    opened.answer(false)
+    await vi.advanceTimersByTimeAsync(0)
+    // The page dies later, and "Close the app" destroys the window without a close event
+    await crash(opened)
+    expect(opened.window.destroy).toHaveBeenCalledTimes(1)
+    expect(restore).not.toHaveBeenCalled()
+
+    const saved = openWindow()
+    saved.closeFor(restore)
+    saved.answer(true)
+    expect(restore).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves the question open when the page dies while it saves', async () => {
+    const restore = vi.fn()
+    const opened = openWindow()
+    let answerQuestion: (answer: { response: number }) => void = () => {}
+    electron.showMessageBox.mockReturnValueOnce(new Promise((resolve) => { answerQuestion = resolve }))
+    opened.closeFor(restore)
+    await crash(opened)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(opened.window.destroy).not.toHaveBeenCalled()
+    answerQuestion({ response: 0 })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(opened.webContents.reload).toHaveBeenCalledTimes(1)
+    // It closes as always after that, without what was asked before
+    opened.close()
+    opened.answer(true)
+    expect(opened.window.destroy).toHaveBeenCalledTimes(1)
+    expect(restore).not.toHaveBeenCalled()
   })
 
   it('says nothing when the page only closed', async () => {

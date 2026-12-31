@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { OMEN_SHADERS } from './whisper-omen-shaders.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
 import type { WhisperCue } from '../../src/shared/types/whisper.types.js'
@@ -18,7 +19,7 @@ it('uses only the colors of the app', () => {
 })
 
 it('has a script that stands alone, and knows every sound', () => {
-  const script = /<script[^>]*>([^]*)<\/script>/.exec(page)![1]
+  const script = page.slice(page.indexOf('>', page.indexOf('<script')) + 1, page.lastIndexOf('</script>'))
   expect(() => new Function(script)).not.toThrow()
   const cues: Exclude<WhisperCue, { kind: 'asset' | 'app_stinger' }>[] = [
     ...WHISPER_SYNTHS.map((synth) => ({ kind: 'synth' as const, synth })),
@@ -36,4 +37,21 @@ it('takes from the phone only what the page says', () => {
   for (const text of ['', 'null', '[]', '{}', '{"type":"ack"}', '{"type":"ack","id":1}', `{"type":"ended","id":"${'x'.repeat(65)}"}`, '{"type":"cue"}']) {
     expect(parseFromPhone(text)).toBeNull()
   }
+})
+
+it('takes only the acts that a player can do', () => {
+  const act = (value: unknown) => parseFromPhone(JSON.stringify({ type: 'act', id: 'a', act: value }))
+  for (const good of [{ kind: 'sanity', change: -99 }, { kind: 'int_check', passed: false }, { kind: 'letter', text: 'Olá' }]) {
+    expect(act(good)).toEqual({ type: 'act', id: 'a', act: good })
+  }
+  expect(act({ kind: 'letter', text: ' two\n\u202elines\u0000 ' })).toMatchObject({ act: { text: 'two lines' } })
+  for (const bad of [null, {}, { kind: 'sanity', change: 0 }, { kind: 'sanity', change: 1.5 }, { kind: 'sanity', change: 100 }, { kind: 'sanity', change: '1' },
+    { kind: 'int_check' }, { kind: 'letter', text: ' \n ' }, { kind: 'letter', text: 'x'.repeat(201) }, { kind: 'death' }]) {
+    expect(act(bad)).toBeNull()
+  }
+})
+
+it('has one way to go mad for each entry of the table', () => {
+  expect(OMEN_SHADERS).toHaveLength(BOUT_KINDS.length)
+  expect(new Set(OMEN_SHADERS).size).toBe(BOUT_KINDS.length)
 })

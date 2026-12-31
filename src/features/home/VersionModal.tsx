@@ -42,7 +42,7 @@ export default function VersionModal({ info, onClose }: { info: AppVersionInfo; 
   const sections = info.changelog[locale]
 
   return (
-    <Modal title={t('version.title')} onClose={onClose}>
+    <Modal title={t('version.title')} isReading onClose={onClose}>
       <div className="version-details">
         <p>{t('version.current', { version: info.version })} {info.channel === 'development' && t('version.development')}</p>
         <div className="version-check">
@@ -117,9 +117,6 @@ export default function VersionModal({ info, onClose }: { info: AppVersionInfo; 
             <dd>{engine === 'webgl' ? `${t('version.webgl')}: ${gpu}` : t('version.canvas2d')}</dd>
           </div>
         </dl>
-      </div>
-      <div className="actions">
-        <button type="button" data-ui-sound="small" onClick={onClose}>{t('common.close')}</button>
       </div>
     </Modal>
   )

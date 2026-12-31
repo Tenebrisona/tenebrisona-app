@@ -1,7 +1,8 @@
 import type { AppStingerId } from '../app-stingers.js'
 import type { Draw } from '../asset-shape.js'
 import type { SpatialMotion } from '../spatial.js'
-import type { BoutKind } from './sanity.types.js'
+import type { SanityThreshold } from './audio.types.js'
+import type { BoutKind, Insanity, MindPhase } from './sanity.types.js'
 
 /** Where the hallucinations of one investigator are heard, while a phone of theirs is connected. */
 export const WHISPER_ROUTINGS = ['private', 'both', 'table'] as const
@@ -37,6 +38,53 @@ export interface WhisperReceipt {
 export interface WhisperLoss {
   investigatorId: number
   cueId: string
+}
+
+/** What the page of a phone shows of its investigator. The rules are already applied: the phone knows none. */
+export interface PhoneSheet {
+  investigatorId: number
+  playerName: string
+  sanity: number
+  maxSanity: number
+  /** The Cthulhu Mythos skill. */
+  mythos: number
+  /** Of this investigator, and not of the group. */
+  threshold: SanityThreshold
+  phase: MindPhase['name']
+  insanity: Insanity['type'] | null
+  /**
+   * In the language of the app. Null without a bout. The omen is the number of the bout in its table: the page has one
+   * way to go mad for each, and no name of them before one comes.
+   */
+  bout: { label: string; line: string; rounds: number; omen: number } | null
+  isDead: boolean
+  /** At the edge of death, with the beats of the heart in a minute. Null for who is well. */
+  vital: { isDying: boolean; heldRounds: number; bpm: number } | null
+  canLose: boolean
+  canGain: boolean
+  /** The Keeper lets the players change their own sheets. */
+  canEdit: boolean
+  /** A letter would reach the Keeper now. */
+  canWrite: boolean
+}
+
+/** Of a letter, from the Keeper or to them. */
+export const LETTER_MAX_LENGTH = 200
+
+/** What a player does in the page of their phone. */
+export type PhoneAct =
+  /** Lost when negative, and never 0. */
+  | { kind: 'sanity'; change: number }
+  | { kind: 'int_check'; passed: boolean }
+  /** Failed while dying, it is the end. */
+  | { kind: 'con_check'; passed: boolean }
+  | { kind: 'letter'; text: string }
+
+export interface PhoneActMessage {
+  investigatorId: number
+  /** To answer it. */
+  actId: string
+  act: PhoneAct
 }
 
 /** The place of one investigator. */

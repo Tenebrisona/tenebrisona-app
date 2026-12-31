@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { InvestigatorRepo } from '../../services/db/repositories/investigator.repo.js'
+import { MAX_HELD_ROUNDS, VITAL_STATES } from '../../../src/shared/types/vital.types.js'
 import type { InvestigatorData } from '../../../src/shared/types/ipc.js'
 import { EXTERNAL_ID_MAX_LENGTH, INVESTIGATOR_STATUSES } from '../../../src/shared/types/investigation.types.js'
 import { BOUT_KINDS } from '../../../src/shared/types/sanity.types.js'
@@ -62,6 +63,8 @@ export function parseInvestigatorData(value: unknown): InvestigatorData {
     status: asOneOf(data.status, 'status', INVESTIGATOR_STATUSES),
     mind: asMind(data.mind),
     ...(data.in_session !== undefined && { in_session: asFlag(data.in_session, 'in_session') }),
+    ...(data.vital !== undefined && { vital: asOneOf(data.vital, 'vital', VITAL_STATES) }),
+    ...(data.held_rounds !== undefined && { held_rounds: asInteger(data.held_rounds, 'held_rounds', 0, MAX_HELD_ROUNDS) }),
     ...(data.external_id !== undefined && {
       external_id: data.external_id === null ? null : asText(data.external_id, 'external_id', EXTERNAL_ID_MAX_LENGTH)
     })

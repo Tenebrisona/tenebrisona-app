@@ -32,7 +32,7 @@ it('follows the system until the user chooses', () => {
     vttBridgeEnabled: false, vttBridgePort: 6768, vttAutoCombatMythos: false, vttAutoChase: true,
     discordStreamVolume: 1, discordIncludeLiveVoice: false, discordMuteLocalTable: false, discordAutoConnect: false,
     discordLastGuildId: '', discordLastChannelId: '',
-    whisperLanPort: 0, whisperDefaultRouting: 'private'
+    whisperLanPort: 0, whisperDefaultRouting: 'private', whisperPlayersEdit: true
   })
 })
 

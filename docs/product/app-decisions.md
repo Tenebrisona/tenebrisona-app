@@ -72,6 +72,24 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - With movement, "Side" only chooses which side the sound comes from; in the center, the side is drawn at each shot.
 - In a slot that must stay low, such as the hum, movement lowers the sound by 6 dB, because one ear may raise the highs.
 
+## At death's door
+
+- The app does not count hit points: it only knows who is at death's door, for how many rounds they have held on and whether they were stabilized (`src/state/vital-rules.ts`). The rolls stay at the table.
+- Failing CON while dying kills at once, and so it asks for a confirmation. Failing once stabilized brings death's door back. Medicine only counts after First Aid.
+- Whoever is dying is unconscious and loses no Sanity, in the app and on the phone. Once stabilized, they can lose it again: the rolls stay in the place of the ten numbers, because the risk of death comes first, and the loss goes through the "Other" field.
+- Taking the **Dead** mark away brings the investigator back to where they were, with the rounds that they held.
+- There is only one heart for the table: the one of who has held the longest. If someone dies while another is still dying, the silence comes before the next heart.
+- The heart is synthesized and has no slot in the sounds of the app: its rhythm is the rule. "Stop everything" silences it until another falls, and the Vacuum suspends it.
+
+## Epilogue
+
+- The rules are in `src/state/epilogue-rules.ts`. The app shows only what is of use to the chosen investigator, rolls the dice that are missing or takes the ones of the table, and nothing counts before **Apply**.
+- A loss in the epilogue never brings a bout: it goes in as a correction by the Keeper. If Sanity reaches 0, the insanity is permanent.
+- The app does not count the months, and does not stop a treatment from being repeated. The line "No progress in the next month either" is a reminder.
+- When the indefinite insanity ends, the Sonic Scar is gone.
+- Ending the chapter counts for everyone alive, also who is away: it closes the day, ends the temporary insanity and the pending bout, and takes them away from death's door. The indefinite insanity goes on.
+- The chapter goes from one `chapter_closed` of the Timeline to the next. The summary and the "done" marks come from there. An epilogue cannot be undone; the sheet still corrects the Sanity.
+
 ## Headphones, VTT and Discord
 
 - Details of the bridge and of the room: [ADR 0005](../adr/0005-local-network-services.md). Of the two outputs: [ADR 0001](../adr/0001-audio-engine-singleton.md).
@@ -82,6 +100,10 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 - A whisper that Foundry asks for only plays if the player is listening; it never goes to the table.
 - The keys of the module are the ones of the shortcuts outside the app, so that each one does the same whoever answers it.
 - Combat in the VTT only changes the Meter if the Keeper turns the option on, and it respects the Vacuum.
+- A player only changes their own investigator, and only with the session on screen. The change goes through the same stores as the buttons of the Keeper, who decides whether it is allowed (`whisper_players_edit`, on by default).
+- The phone only shows what the player already knows from their own sheet, and the name of the bout that they will act out. Never the name of a sound, of another investigator or of what comes next.
+- Each bout has an effect of its own in the page of the player, which passes when the bout ends. The code of the page numbers the effects and does not bring their names: whoever opens it does not find out what may still happen.
+- A letter of the Keeper stays in the page until the next one, also for a phone that comes back. A new link erases it: whoever had the old one is not who it was for.
 - Leaving the investigation closes the headphones room, and the old links stop working.
 - The stream volume does not depend on the main volume. Previews, menu music and interface sounds go to the call, as they go to the table.
 - With "Silence the table" on, the table hears again while the bot reconnects or while Discord has it muted: silence everywhere would look like a defect.

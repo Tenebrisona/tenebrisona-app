@@ -142,6 +142,10 @@ const api: TenebrisonaAPI = {
   copyWhisperLink: (investigatorId) => ipcRenderer.invoke('whisper:copyLink', investigatorId),
   sendWhisper: (investigatorId, cue) => ipcRenderer.invoke('whisper:send', investigatorId, cue),
   stopWhisper: (investigatorId, cueId) => ipcRenderer.invoke('whisper:stop', investigatorId, cueId),
+  publishWhisperSheets: (sheets) => ipcRenderer.invoke('whisper:publishSheets', sheets),
+  sendWhisperLetter: (investigatorId, text) => ipcRenderer.invoke('whisper:letter', investigatorId, text),
+  onWhisperAct: (listener) => listenTo('whisper:act', listener),
+  answerWhisperAct: (investigatorId, actId, isAccepted) => ipcRenderer.invoke('whisper:answerAct', investigatorId, actId, isAccepted),
   onWhisperStatus: (listener) => listenTo('whisper:status', listener),
   onWhisperLost: (listener) => listenTo('whisper:lost', listener),
 

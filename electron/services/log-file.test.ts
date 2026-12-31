@@ -23,10 +23,12 @@ it('writes each failure with its time and its stack, without the name of the use
 
 it('hides the folder of the user however the bars are written', () => {
   const home = 'C:\\Users\\Ana Maria'
-  for (const path of ['C:\\Users\\Ana Maria\\a', 'file:///C:/Users/Ana%20Maria/a', 'C:/Users/Ana Maria/a', '"C:\\\\Users\\\\Ana Maria\\\\a"']) {
+  for (const path of ['C:\\Users\\Ana Maria\\a', 'file:///C:/Users/Ana%20Maria/a', 'C:/Users/Ana Maria/a', '"C:\\\\Users\\\\Ana Maria\\\\a"', 'file:///c:/users/Ana%20Maria/a', 'c:\\Users\\Ana Maria\\a']) {
     expect(hideHome(path, home)).not.toMatch(/Ana/)
   }
   expect(hideHome('/a/b', '/')).toBe('/a/b')
+  // Outside Windows the case is another folder, and a dot is only a dot
+  expect(hideHome('/home/ana.b/x /home/ANA.b/x /home/ana-b/x', '/home/ana.b')).toBe('~/x /home/ANA.b/x /home/ana-b/x')
 })
 
 it('counts what repeats instead of writing it again', () => {

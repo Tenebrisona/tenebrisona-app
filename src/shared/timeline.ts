@@ -1,3 +1,5 @@
+import { PRACTICES } from './types/epilogue.types.js'
+import type { Practice } from './types/epilogue.types.js'
 import { BOUT_KINDS } from './types/sanity.types.js'
 import type { BoutKind } from './types/sanity.types.js'
 import { CHASE_ROLES, CHASE_STYLES } from './types/chase.types.js'
@@ -41,10 +43,19 @@ const GROUP_OF: Record<SessionEventType, EventGroup> = {
   chase_obstacle: 'tension',
   chase_escaped: 'tension',
   chase_caught: 'tension',
-  note_jotted: 'session'
+  note_jotted: 'session',
+  letter_sent: 'session',
+  letter_received: 'session',
+  vital_change: 'session',
+  epilogue_step: 'session',
+  chapter_closed: 'session'
 }
 
 const SANITY_THRESHOLDS: SanityThreshold[] = ['normal', 'stressed', 'broken', 'abyss']
+
+/** What the timeline tells of who was dying. */
+export const VITAL_CHANGES = ['fell', 'held', 'died', 'stabilized', 'recovered'] as const
+export type VitalChange = (typeof VITAL_CHANGES)[number]
 
 /** Levels of the Mythos Meter, by number. */
 export const LEVEL_NUMERALS = ['', 'I', 'II', 'III']
@@ -164,6 +175,21 @@ function describe(type: SessionEventType, payload: Record<string, unknown>): str
       return t(payload.role === 'pursue' ? 'timeline.chasePreyCaught' : 'timeline.chaseCaught')
     case 'note_jotted':
       return typeof payload.text === 'string' && payload.text !== '' ? t('timeline.noteText', { text: payload.text }) : t('timeline.note')
+    case 'letter_sent':
+      return t('timeline.letterSent', { name, text: text(payload.text, '') })
+    case 'letter_received':
+      return t('timeline.letterReceived', { name, text: text(payload.text, '') })
+    case 'vital_change': {
+      const { change, rounds } = payload
+      return t(`timeline.vital_${VITAL_CHANGES.includes(change as VitalChange) ? (change as VitalChange) : 'fell'}`, { name, rounds: typeof rounds === 'number' ? rounds : 1 })
+    }
+    case 'epilogue_step': {
+      const practice = PRACTICES.includes(payload.practice as Practice) ? t(`epilogue.practice_${payload.practice as Practice}`) : t('timeline.epilogueUnknown')
+      const key = payload.isCured === true ? 'timeline.epilogueCured' : payload.hasLostConnection === true ? 'timeline.epilogueConnection' : 'timeline.epilogueStep'
+      return t(key, { name, practice: practice.toLocaleLowerCase() })
+    }
+    case 'chapter_closed':
+      return typeof payload.name === 'string' && payload.name !== '' ? t('timeline.chapterClosedNamed', { name: payload.name }) : t('timeline.chapterClosed')
   }
 }
 

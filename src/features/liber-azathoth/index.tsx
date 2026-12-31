@@ -33,7 +33,7 @@ type TabId = 'library' | 'psychological' | 'native' | 'voices'
 const TABS: {
   id: TabId
   label: 'library.tabs' | 'psychological.title' | 'library.tabNative' | 'library.tabVoices'
-  Page: ComponentType<EffectsPageProps>
+  Page: ComponentType<EffectsPageProps & { showsMissing: boolean }>
 }[] = [
   { id: 'library', label: 'library.tabs', Page: LibraryPage },
   { id: 'psychological', label: 'psychological.title', Page: PsychologicalPage },
@@ -56,9 +56,11 @@ function useMissingInEffects(): Asset[] {
 }
 
 /** Liber Azathoth — every sound of the app: the ones that the Keeper brings, the ones that it makes, and the voices. */
-export default function LiberAzathoth() {
+export default function LiberAzathoth({ showsMissing }: { showsMissing: boolean }) {
   useLocale()
   const [tab, setTab] = useState<TabId>('library')
+  /** Only for the first look: after another tab, the library opens as usual. */
+  const [startsAtMissing, setStartsAtMissing] = useState(showsMissing)
   /** Where the open page says its count, beside the tabs. */
   const [status, setStatus] = useState<HTMLElement | null>(null)
   const nativeProblems = useSyncExternalStore(NativeSounds.subscribeProblems, NativeSounds.getProblems)
@@ -116,6 +118,7 @@ export default function LiberAzathoth() {
   const openTab = (next: TabId) => {
     // What went wrong with a file in one tab says nothing in another
     dismissError()
+    setStartsAtMissing(false)
     setTab(next)
   }
 
@@ -138,6 +141,7 @@ export default function LiberAzathoth() {
       <div id="liber-tabpanel" className="liber-page" role="tabpanel" aria-labelledby={`liber-tab-${tab}`} tabIndex={-1}>
         <Page
           status={status}
+          showsMissing={startsAtMissing}
           fileActions={fileActions}
           notice={isEffectsTab && (
             <MissingEffectFiles

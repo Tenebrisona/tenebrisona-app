@@ -72,6 +72,24 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Com movimento, "Lado" escolhe só de que lado o som vem; no centro, o lado é sorteado a cada disparo.
 - Num slot que precisa ficar baixo, como o zumbido, o movimento baixa o som em 6 dB, porque um ouvido pode levantar os agudos.
 
+## À beira da morte
+
+- O app não conta pontos de vida: só sabe quem está à beira da morte, há quantas rodadas resiste e se foi estabilizado (`src/state/vital-rules.ts`). As rolagens continuam na mesa.
+- Falhar em CON morrendo mata na hora, e por isso pede uma confirmação. Falhar já estabilizado traz a beira da morte de volta. Medicina só vale depois de Primeiros Socorros.
+- Quem está morrendo está inconsciente e não perde Sanidade, no app e no celular. Estabilizado, volta a poder perder: os testes continuam no lugar dos dez números, porque o risco de morte vem antes, e a perda vai pelo campo "Outro".
+- Tirar a marca **Morto** devolve o investigador ao ponto em que estava, com as rodadas que resistiu.
+- Há um coração só para a mesa: o de quem resistiu mais. Se alguém morre com outro ainda morrendo, o silêncio vem antes do coração seguinte.
+- O coração é sintetizado e não tem slot nos sons do app: o ritmo dele é a regra. "Parar tudo" o cala até outro cair, e o Vácuo o suspende.
+
+## Epílogo
+
+- As regras ficam em `src/state/epilogue-rules.ts`. O app mostra só o que serve ao investigador escolhido, rola os dados que faltam ou aceita os da mesa, e nada vale antes de **Aplicar**.
+- Uma perda no epílogo nunca traz surto: ela entra como correção do Guardião. Se a Sanidade chegar a 0, a insanidade é permanente.
+- O app não conta os meses nem impede repetir um tratamento. A linha "Sem progresso também no mês seguinte" é um lembrete.
+- Quando a insanidade indefinida termina, a Cicatriz Sonora some.
+- Encerrar o capítulo vale para todos os vivos, também os ausentes: fecha o dia, termina a insanidade temporária e o surto pendente, e tira da beira da morte. A insanidade indefinida continua.
+- O capítulo vai de um `chapter_closed` da Linha do tempo ao seguinte. É dali que saem o resumo e as marcas de "feito". Não dá para desfazer um epílogo; a ficha ainda corrige a Sanidade.
+
 ## Fones, VTT e Discord
 
 - Detalhes da ponte e da sala: [ADR 0005](../adr/0005-local-network-services.pt-BR.md). Das duas saídas: [ADR 0001](../adr/0001-audio-engine-singleton.pt-BR.md).
@@ -82,6 +100,10 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 - Um sussurro pedido pelo Foundry só toca se o jogador estiver ouvindo; nunca vai para a mesa.
 - Os atalhos do módulo usam as teclas dos atalhos fora do app, para cada uma fazer o mesmo, responda quem responder.
 - O combate no VTT só mexe no Medidor se o Guardião ligar a opção, e respeita o Vácuo.
+- O jogador só muda o próprio investigador, e só com a sessão na tela. A mudança passa pelos mesmos stores dos botões do Guardião, que decide se ela é permitida (`whisper_players_edit`, ligado de fábrica).
+- O celular mostra só o que o jogador já sabe na ficha dele, e o nome do surto que ele vai interpretar. Nunca o nome de um som, de outro investigador ou do que vem depois.
+- Cada surto tem um efeito só dele na página do jogador, que passa quando o surto termina. O código da página numera os efeitos e não traz os nomes: quem o abre não descobre o que ainda pode acontecer.
+- Uma carta do Guardião fica na página até a próxima, também para um celular que volta. Um link novo a apaga: quem tinha o antigo não é o destinatário.
 - Sair da investigação fecha a sala dos fones, e os links antigos deixam de valer.
 - O volume da transmissão não depende do volume geral. Prévias, música do menu e sons da interface vão para a chamada, como vão para a mesa.
 - Com "Silenciar a mesa" ligado, a mesa volta a ouvir enquanto o bot reconecta ou enquanto o Discord o deixa mudo: silêncio em todo lugar pareceria defeito.

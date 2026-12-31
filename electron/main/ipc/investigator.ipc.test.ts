@@ -40,7 +40,7 @@ afterEach(() => {
 describe('investigator channels', () => {
   it('keeps the changes after the app is opened again, until the investigator is deleted', () => {
     const { id } = create()
-    expect(list()).toEqual([{ id, investigation_id: 1, in_session: 1, sanity: 80, external_id: null, ...data() }])
+    expect(list()).toEqual([{ id, investigation_id: 1, in_session: 1, sanity: 80, external_id: null, vital: 'well', held_rounds: 0, ...data() }])
 
     invoke('investigator:update', id, data({ mind: mind({ sanity: 70, dayLoss: 10 }) }))
     closeDb()
@@ -51,6 +51,17 @@ describe('investigator channels', () => {
     expect(list()).toEqual([])
     expect(() => invoke('investigator:update', id, data())).toThrow(`investigator ${id} not found`)
     expect(() => invoke('investigator:delete', id)).toThrow('not found')
+  })
+
+  it('keeps who is dying until it is told otherwise', () => {
+    const { id } = create()
+    invoke('investigator:update', id, data({ vital: 'dying', held_rounds: 3 }))
+    invoke('investigator:update', id, data())
+    closeDb()
+    expect(list()).toMatchObject([{ vital: 'dying', held_rounds: 3 }])
+    for (const wrong of [{ vital: 'undead' }, { held_rounds: -1 }, { held_rounds: 1.5 }, { held_rounds: 100 }]) {
+      expect(() => invoke('investigator:update', id, { ...data(), ...wrong })).toThrow(TypeError)
+    }
   })
 
   it('keeps the actor of the virtual tabletop until it is told another one', () => {

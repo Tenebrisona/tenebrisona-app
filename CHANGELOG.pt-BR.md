@@ -4,6 +4,58 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [1.0.0] - 2026-12-31
+
+### Loucura no celular
+- Cada um dos dez surtos de loucura toma a página do jogador de um jeito, com luz, textura e profundidade. Na amnésia, as letras do nome trocam de lugar na névoa, e uma mão se apoia do outro lado do vidro. Na deficiência psicossomática, os nervos do corpo se acendem na página, e um membro depois do outro se apaga. Na violência, o sangue espirra no papel limpo, escorre e seca. Na paranoia, o mostrador é um olho, há outros no escuro, e a página já não garante que só o Guardião lê. Na pessoa significativa, a cada vez que a luz falha, a silhueta é outra e está mais perto.
+- No desmaio, quase tudo se apaga. Na fuga em pânico, o corredor não tem fim. Na histeria, alguém rabiscou um riso na página toda. Na fobia, algo que não dá para ver empurra o pano do outro lado. Na mania, a página é um quadro negro, com a mesma figura e a contagem em giz.
+- Quase todos respondem ao dedo, o celular vibra de um jeito para cada surto, e tudo passa quando o surto termina. Com o movimento reduzido do celular, o efeito fica parado.
+
+### Fones da Mesa
+- O celular do jogador agora abre um tomo. Atrás da capa está a página do investigador: a Sanidade em um mostrador, o limite do Mythos, a insanidade e o surto do momento. A página se estraga conforme a mente cede.
+- O jogador muda a própria Sanidade pelo celular e responde ao teste de INT. Valem as mesmas regras dos botões do Guardião, um cartão avisa, e Ctrl+Z desfaz. Dá para desligar na sala dos fones.
+- Cartas: o Guardião escreve na página de um jogador, e a frase aparece em tinta. O jogador responde, e só o Guardião lê. As duas ficam na linha do tempo.
+- O QR Code virou a primeira folha do tomo, com o nome do investigador.
+
+### À beira da morte
+- Quando um investigador chega a 0 pontos de vida com um ferimento grave, o coração ao lado do nome o põe à beira da morte. No Ao Vivo, os testes ficam no lugar dos números da perda, e nada anda na tela.
+- A mesa ouve um coração sobre a música baixa. A cada rodada que o investigador resiste, uma batida forte, e depois ele fica mais lento e mais fraco.
+- Primeiros Socorros devolve a música. Uma falha em CON para o coração no meio da batida, com três segundos e meio de silêncio.
+- No celular, a página pulsa e vibra no ritmo do coração, e o jogador rola os próprios testes de CON.
+- A linha do tempo conta quem caiu, quanto resistiu e como terminou.
+
+### Epílogo: a fase de desenvolvimento
+- No Preparo, o Epílogo mostra o que cada investigador perdeu no capítulo e o que pode fazer até o próximo: recompensa, perícia em 90%, cuidado particular, internação, psicoterapia e autoajuda.
+- O app rola os dados ou aceita os da mesa, e mostra a Sanidade nova antes de ela valer.
+- Quando a insanidade indefinida termina, o sussurro da Cicatriz Sonora some.
+- Encerrar o capítulo fecha o dia de jogo, termina as insanidades temporárias e deixa um marco na Linha do tempo, com o nome do capítulo.
+
+### Preparo
+- Nas janelas que rolam, como a de uma cena ou de uma investigação, os botões de salvar e cancelar ficam sempre à vista, com o aviso do que falta logo acima deles.
+- O aviso de arquivos ausentes, no pé do Preparo e no Dossiê, abre o Liber Azathoth só com esses sons. O Dossiê também diz os nomes deles.
+
+### Ao Vivo
+- O nível III do Mythos Meter agora diz "batimentos e ambiência", que é o que ele toca. Antes falava em golpes, que saíram dele.
+- Em tela cheia, o volume de cada loop ficou mais largo e fácil de acertar.
+
+### Liber Azathoth
+- O painel de filtros cabe inteiro numa janela de 1280x720, sem rolar.
+
+### Investigações e Configurações
+- Botões e caixas de marcar que ficavam fora de alinhamento foram acertados.
+
+### Cópias de segurança
+- Quando uma cópia falha, ou não chega à sua outra pasta, a aba Sistema & Sobre mostra um aviso assim que Configurações abre.
+- Se você pede para restaurar uma cópia e desiste na hora de fechar, a restauração não acontece mais tarde.
+
+### Quando algo falha
+- Se a página para enquanto o app fecha, a pergunta sobre reabrir espera a sua resposta.
+- Os detalhes de uma falha, na tela e no registro, não mostram o seu nome de usuário do Windows.
+- Na tela de falha, "Voltar ao app" aparece em destaque.
+
+### Versão e novidades
+- O botão de fechar fica no início da janela, e continua à vista enquanto você lê.
+
 ## [0.7.0] - 2026-12-31
 
 ### Cópias de segurança

@@ -4,7 +4,7 @@
 
 This file says how the app is today. What each phase delivered, as noted at the time, is in the [phase log](archive/phase-log.md) (in Portuguese); the reason for each behavior is in [app-decisions.md](product/app-decisions.md).
 
-- **Version:** 0.7.0, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
+- **Version:** 1.0.0, with module 2.0.1 for Foundry (console, settings, Regions, keys and sheets). 0.3.0, of December 27, 2026, was the first that updates itself.
 - **Code:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), public, under Apache-2.0. `main` only receives PRs with a green CI.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), still without a published page on December 26, 2026.
 
@@ -16,6 +16,8 @@ This file says how the app is today. What each phase delivered, as noted at the 
 | Liber Azathoth | Done: import, cut, volume, tags, collections, covers, BPM and key |
 | Prep and Live | Done: effects, loops, playlists, Continuous Scenes (with a live mixer) and Sequential ones (with GO), Submix, Dossier over the stage |
 | Sanity, bouts and scar | Done, with undo for the last loss; each bout has its own blow, sequence and rhythm, not heard in a session yet |
+| At death's door | Done, in the app and on the phone; the heart was only measured, it still has to be heard in a session |
+| Epilogue (development phase) | Done, checked against the Keeper Rulebook; it still has to be used at the end of a real chapter |
 | Mythos Meter, Vacuum and Push the Roll | Done |
 | Shortcuts outside the app | Done, off by default; checked with system keys on Linux (X11), still to be checked on Windows |
 | Chase | Done; each terrain has its own recordings |
@@ -93,7 +95,7 @@ Nothing below was verified: the tests simulate the save window and the microphon
 12. Build a scene with real stems of the same music (same length and BPM), one per level: listen to the level changes, the Vacuum in the middle, and whether 15 minutes of decoded stems weigh on the computer of the table.
 13. Listen to the five acoustics, a loop with an introduction and two leveled sounds, one after the other.
 14. Outputs: the table on a virtual cable (VB-CABLE) and the Keeper's headphones on another device; speak live and check that the voice does not return in the headphones; unplug the headphones and plug them in again with music playing. Measure by ear the delay between the two outputs.
-15. Table headphones with an Android and an iPhone on the same network: accept the Windows Firewall warning, scan the QR code, hear a private bout and turn the Wi-Fi off in the middle of a bout. With the screen off: wait 15 minutes unplugged from power and whisper; pause and play from the lock screen; take a call; unplug the headphones.
+15. Table headphones with an Android and an iPhone on the same network: accept the Windows Firewall warning, scan the QR code (ink over parchment, also in low light), open the tome, lose Sanity by phone, trade letters, hear a private bout and turn the Wi-Fi off in the middle of a bout. With the screen off: wait 15 minutes unplugged from power and whisper; pause and play from the lock screen; take a call; unplug the headphones.
 16. Real Foundry with CoC7: save the module, paste the token, take Sanity on the sheet, push a roll (simple, combined and opposed) and start a combat. Import the party. A Sanity roll through to the end of the bout, raising Cthulhu Mythos, a chase of the system, activating a map with a Scene, a button in a Journal, the console, the setup window, a Region with each action, the keys, dragging to the macro bar and to a Journal, the menu of the editor, the plate of the Playlists, the seals of the sheet and of the Sanity card, and a token without a link, in Foundry 13 and 14, with and without Dice So Nice. With a player on another computer: a private bout and a whisper, which only they should hear.
 17. Listen to the acoustics "Muffled Crypt", "Submerged in R'lyeh" and "Gramophone 1925", the copy of the "1920 Radio" voice beside the original, and another voice with "Old radio". Close and reopen the app as fast as possible.
 18. Transitions: with two pieces of music whose BPM and key were checked, change in Live between keys that match and that do not, let a playlist go to its next track, and press "Stop everything" in the middle of the change.

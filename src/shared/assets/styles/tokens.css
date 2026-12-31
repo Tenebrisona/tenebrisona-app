@@ -82,6 +82,16 @@
   --aura-astral: #b3a9ee;
   --aura-dusk: #ea7a5c;
 
+  /* O tomo dos jogadores: a página no celular (electron/services/whisper-page-style.ts) e a folha do QR Code. Só para eles.
+     Sobre a página, a tinta tem 7.5:1; a desbotada e a de sangue, mais de 5:1 */
+  --tome-page: #b8a27a;
+  --tome-page-edge: #6e5836;
+  --tome-ink: #1c1009;
+  --tome-ink-faded: #3d2a17;
+  --tome-blood: #5e120d;
+  --tome-cover: #2c1710;
+  --tome-cover-deep: #140a07;
+
   /* A capa atrás do texto de um botão: o tom da imagem, quanto dela aparece e o véu, mais fechado do lado do texto.
      Juntos, mantêm 4.5:1 sobre uma imagem toda branca (e2e/button-covers.e2e.mjs) */
   --cover-tone: saturate(0.75) brightness(0.7);

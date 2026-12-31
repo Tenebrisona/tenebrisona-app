@@ -75,6 +75,11 @@ test('an error while drawing leaves the sound on, with a way to stop it and to g
     await breakScreen()
     await app.waitForText('A tela do Tenebrisona falhou')
     assert.equal(await app.evaluate(() => document.activeElement.textContent), 'Voltar ao app')
+    const details = await app.evaluate(() => {
+      document.querySelector('.crash-screen details').open = true
+      return document.querySelector('.crash-screen pre').textContent
+    })
+    assert.doesNotMatch(details, /[\\/](?:Users|home)[\\/](?!~)/i, 'the name of the user is on the screen')
     if (process.env.E2E_SHOTS) await app.screenshot(join(process.env.E2E_SHOTS, `crash-${size[0]}.png`))
     assert.equal(await playing(), 1)
     await sleep(200)

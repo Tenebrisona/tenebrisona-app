@@ -17,7 +17,7 @@ import type { BoutKind } from './sanity.types.js'
 import type { CustomVoiceData, CustomVoicePreset } from '../voice-presets.js'
 import type { VttBridgeChange, VttBridgeStatus, VttIncomingEvent, VttLobby, VttModuleExport, VttStateSnapshot } from './vtt.types.js'
 import type { DiscordStatus } from './discord.types.js'
-import type { WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
+import type { PhoneActMessage, PhoneSheet, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRouting, WhisperServerStatus } from './whisper.types.js'
 
 /** What is left out takes the default, or keeps its value in an update. */
 export type InvestigationInput = Pick<Investigation, 'title' | 'type' | 'notes'> &
@@ -29,7 +29,7 @@ export type NewInvestigation = InvestigationInput & {
 }
 export type InvestigatorData = Pick<Investigator, 'player_name' | 'character_name' | 'status' | 'mind'> &
   /** Omitted, it stays as it is. */
-  Partial<Pick<Investigator, 'external_id' | 'in_session'>>
+  Partial<Pick<Investigator, 'external_id' | 'in_session' | 'vital' | 'held_rounds'>>
 export type InvestigatorInput = InvestigatorData & Pick<Investigator, 'investigation_id'>
 export type AssetImport = Pick<Asset, 'title'> & {
   /** 'auto' lets the app say it, from the file. The answer has the type that it chose. */
@@ -416,6 +416,13 @@ export interface TenebrisonaAPI {
   sendWhisper: (investigatorId: number, cue: WhisperCue) => Promise<WhisperReceipt>
   /** Without a cue, everything that this investigator hears. */
   stopWhisper: (investigatorId: number, cueId?: string) => Promise<void>
+  /** What the phones show. They get it at once, and again when they come back. */
+  publishWhisperSheets: (sheets: PhoneSheet[]) => Promise<void>
+  /** Writes in the page of the investigator, in the place of the letter from before. Resolves to false while no phone shows it. */
+  sendWhisperLetter: (investigatorId: number, text: string) => Promise<boolean>
+  /** Something that a player did. Each one waits for an answer. */
+  onWhisperAct: (listener: (message: PhoneActMessage) => void) => () => void
+  answerWhisperAct: (investigatorId: number, actId: string, isAccepted: boolean) => Promise<void>
   onWhisperStatus: (listener: (status: WhisperServerStatus) => void) => () => void
   /** A confirmed cue that the phone stopped playing before its end. */
   onWhisperLost: (listener: (loss: WhisperLoss) => void) => () => void

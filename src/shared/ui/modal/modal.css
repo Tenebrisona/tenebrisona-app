@@ -4,6 +4,8 @@
   max-height: calc(100vh - 2rem);
   padding: 1.5rem;
   overflow-y: auto;
+  /* Um campo com o foco não para atrás do rodapé */
+  scroll-padding-block: 1.5rem 6rem;
   border: 1px solid var(--color-brass-dim);
   border-radius: var(--radius);
   background: var(--color-leather);
@@ -24,4 +26,70 @@
   font-size: var(--text-xl);
   font-weight: normal;
   line-height: 1.2;
+}
+
+/* O título e o botão de fechar ficam à vista enquanto o texto rola */
+.modal-head {
+  position: sticky;
+  top: -1.5rem;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: -1.5rem -1.5rem var(--space-3);
+  padding: 1.5rem 1.5rem var(--space-2);
+  background: var(--rule-brass) bottom center / calc(100% - 3rem) 1px no-repeat var(--color-leather);
+}
+
+.modal .modal-head > h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.modal-head > button {
+  flex: none;
+}
+
+.modal:has(> .modal-head) {
+  scroll-padding-block: 6rem 1.5rem;
+}
+
+/* Salvar e sair ficam à vista enquanto o resto rola */
+.modal > .actions,
+.modal > :is(form, div) > .actions:last-child {
+  position: sticky;
+  bottom: -1.5rem;
+  z-index: 1;
+  margin: 0 -1.5rem -1.5rem;
+  padding: var(--space-3) 1.5rem 1.5rem;
+  background: var(--color-leather);
+  container-type: scroll-state;
+}
+
+/* A linha só aparece quando há algo escondido embaixo */
+@container scroll-state(stuck: bottom) {
+  .actions > :first-child::before {
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    border-top: 1px solid var(--line-soft);
+    content: '';
+    pointer-events: none;
+  }
+}
+
+/* O que deu errado aparece junto dos botões, e não lá embaixo */
+.modal > .message.is-error:has(+ .actions),
+.modal > :is(form, div) > .message.is-error:has(+ .actions) {
+  position: sticky;
+  bottom: 3.25rem;
+  z-index: 1;
+}
+
+.modal:has(.message.is-error + .actions) {
+  scroll-padding-bottom: 10rem;
 }

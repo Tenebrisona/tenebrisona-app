@@ -197,6 +197,16 @@ test('the version comes from the app, and its window gives the focus back', asyn
   await hasText('dialog', `Você está usando a versão ${version}.`)
   await hasText('dialog', electron)
   await hasText('dialog', changelog['pt-BR'][0].groups[0].items[0])
+  // The way out is at the start, and stays there while the news scroll
+  await waitFor(() => app.evaluate(() => document.activeElement.textContent === 'Fechar'), 'the focus on the button to close')
+  const closeTop = await app.evaluate(() => {
+    const dialog = document.querySelector('dialog')
+    dialog.scrollTop = dialog.scrollHeight
+    return document.activeElement.getBoundingClientRect().top - dialog.getBoundingClientRect().top
+  })
+  assert.ok(closeTop >= 0 && closeTop < 60, `the button to close is at ${closeTop} px`)
+  await shot('version-end')
+  await app.evaluate(() => { document.querySelector('dialog').scrollTop = 0 })
   await shot('version')
   // It can be anything, as there may be no release yet and the computer may be offline: it only must answer
   await app.click('Verificar atualizações')

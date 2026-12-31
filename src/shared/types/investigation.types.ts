@@ -4,6 +4,7 @@ import type { AssetMeasures, AssetMetadata, Era } from '../asset-metadata.js'
 import type { AssetSound } from '../asset-sound.js'
 import type { MusicalKey } from '../harmony.js'
 import type { Mind } from './sanity.types.js'
+import type { Vital } from './vital.types.js'
 
 export const TITLE_MAX_LENGTH = 200
 /** The dossier of an investigation. */
@@ -66,7 +67,7 @@ export interface InvestigationLoadout {
 
 export const INVESTIGATOR_STATUSES = ['alive', 'dead', 'insane'] as const
 
-export interface Investigator {
+export interface Investigator extends Vital {
   id: number
   investigation_id: number
   player_name: string
@@ -295,7 +296,12 @@ export const SESSION_EVENT_TYPES = [
   'chase_obstacle',
   'chase_escaped',
   'chase_caught',
-  'note_jotted'
+  'note_jotted',
+  'letter_sent',
+  'letter_received',
+  'vital_change',
+  'epilogue_step',
+  'chapter_closed'
 ] as const
 
 export type SessionEventType = (typeof SESSION_EVENT_TYPES)[number]

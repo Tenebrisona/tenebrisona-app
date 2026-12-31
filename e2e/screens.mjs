@@ -878,7 +878,7 @@ async function captureLive() {
   })
   const play = async () => {
     await app.click(PLAYLISTS[0][0])
-    await app.waitForText('1 de 3:')
+    await app.waitForText('1 de 4:')
     await app.click(SCENES[0][0])
     await app.waitForText('2 de 4:')
   }
@@ -956,7 +956,7 @@ async function captureTabletop() {
     })
     useWhisperStore.setState({ status: {
       state: 'on', failure: null, investigationId: investigators[0].investigation_id, address: '192.168.0.104', port: 51234,
-      addresses: [{ address: '192.168.0.104', name: 'Wi-Fi' }, { address: '10.8.0.2', name: 'VPN' }], seats
+      addresses: [{ address: '192.168.0.104', name: 'Wi-Fi' }, { address: '10.8.0.2', name: 'VPN' }], seats, online: []
     } })
   })
   const { character_name: listener } = INVESTIGATIONS[0].people[0]

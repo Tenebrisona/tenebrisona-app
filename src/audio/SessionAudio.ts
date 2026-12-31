@@ -1,6 +1,7 @@
 import { BoutSounds } from './BoutSounds'
 import { ChaseAudio } from './ChaseAudio'
 import { ContinuousScenePlayer } from './ContinuousScenePlayer'
+import { DeathVigil } from './DeathVigil'
 import { MythosScheduler } from './MythosScheduler'
 import { PushSuspense } from './PushSuspense'
 import { SanityDistortion } from './SanityDistortion'
@@ -29,6 +30,9 @@ export interface SessionSoundState extends GroupBouts {
   away?: ReadonlySet<number>
   /** Who waits for a decision of the Keeper, by id. The tension lasts until it is made. */
   undecided?: ReadonlySet<number>
+  /** The rounds that each one who is dying held, by id. */
+  dying?: ReadonlyMap<number, number>
+  dead?: ReadonlySet<number>
   /** Left out, there is no chase. */
   chase?: ChaseState
 }
@@ -70,6 +74,7 @@ class SessionAudioClass {
     // The end of a chase also ends the vacuum, and its blow must not come in with the slow return
     MythosScheduler.apply(state, ChaseAudio.isEnding())
     PushSuspense.apply(state)
+    DeathVigil.apply({ dying: state.dying ?? new Map(), dead: state.dead ?? new Set() }, state.isVacuum)
 
     if (isUndo || state.isVacuum) ShockSounds.cut()
     const shock = newShock(this.last.losses ?? [], state.losses ?? [], state.away)
@@ -96,6 +101,7 @@ class SessionAudioClass {
     SanityDistortion.suspend()
     MythosScheduler.suspend()
     PushSuspense.suspend()
+    DeathVigil.suspend()
     ChaseAudio.suspend()
     BoutSounds.suspend()
     ShockSounds.suspend()

@@ -44,7 +44,9 @@ export default function SeatModal({ investigator: { id, character_name: name }, 
   return (
     <Modal title={t('whispers.phoneOf', { name })} className="seat-modal" onClose={onClose}>
       <div className="seat-modal-columns">
-        <figure>
+        <figure className="bookplate">
+          <i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" />
+          <p>{t('whispers.bookplate')} <strong>{name}</strong></p>
           <svg
             className="seat-qr"
             viewBox={`0 0 ${size} ${size}`}
@@ -52,10 +54,9 @@ export default function SeatModal({ investigator: { id, character_name: name }, 
             role="img"
             aria-label={t('whispers.qrLabel', { name })}
           >
-            <rect width={size} height={size} />
             <path d={qrPath(seat.qrSvgMatrix)} />
           </svg>
-          <figcaption className="hint">{t('whispers.scan')}</figcaption>
+          <figcaption>{t(seat.connectedCount > 0 ? 'whispers.plateOpen' : 'whispers.scan')}</figcaption>
         </figure>
         <div>
           <p className="seat-link">{seat.joinUrl}</p>

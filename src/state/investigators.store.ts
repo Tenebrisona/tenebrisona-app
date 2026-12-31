@@ -2,11 +2,13 @@ import { create } from 'zustand'
 import { sanityReducer, statusOf } from './sanity-rules'
 import { countsTonight, groupSanity, isInPlay } from './group-sanity'
 import { createInvestigatorSaver } from './investigator-saver'
+import { vitalReducer } from './vital-rules'
 import { forgetLosses, mindWithoutLoss, trackEvent } from './loss-history'
 import type { SanityLoss } from './loss-history'
 import { DEFAULT_SETTINGS } from '../shared/types/settings.types'
 import type { Investigator } from '../shared/types/investigation.types'
 import type { SanityThreshold } from '../shared/types/audio.types'
+import type { VitalEvent } from '../shared/types/vital.types'
 import type { GroupSanityMode, Mind, SanityEvent } from '../shared/types/sanity.types'
 
 export interface InvestigatorEdit {
@@ -52,6 +54,8 @@ interface InvestigatorsState {
   setInSession: (id: number, isPresent: boolean) => void
   /** Several events are a single change: nobody hears what is in between. */
   dispatchSanity: (id: number, event: SanityEvent | readonly SanityEvent[]) => void
+  /** Who fails the roll while dying is dead, and dying again if the Keeper brings them back. */
+  dispatchVital: (id: number, event: VitalEvent) => void
   /** The mind stays as it was, for when they come back. */
   setDead: (id: number, isDead: boolean) => void
   /** Pairs with an actor of the virtual tabletop. Whoever had it before loses it. */
@@ -61,8 +65,8 @@ interface InvestigatorsState {
 }
 
 const saver = createInvestigatorSaver({
-  save: ({ id, player_name, character_name, status, mind, in_session, external_id }) =>
-    window.api.updateInvestigator(id, { player_name, character_name, status, mind, in_session, external_id }),
+  save: ({ id, player_name, character_name, status, mind, in_session, external_id, vital, held_rounds }) =>
+    window.api.updateInvestigator(id, { player_name, character_name, status, mind, in_session, external_id, vital, held_rounds }),
   onError: (saveError) => {
     if (useInvestigatorsStore.getState().saveError !== saveError) useInvestigatorsStore.setState({ saveError })
   }
@@ -185,6 +189,15 @@ export const useInvestigatorsStore = create<InvestigatorsState>((set, get) => {
       if (!current || current.status === 'dead') return
       const { mind, losses } = applyEvents(current, 'type' in event ? [event] : event)
       if (mind !== current.mind) replace(withMind(current, mind, false), { losses })
+    },
+
+    dispatchVital: (id, event) => {
+      const current = get().investigators.find((i) => i.id === id)
+      if (!current || current.status === 'dead') return
+      const now = { vital: current.vital, held_rounds: current.held_rounds }
+      const next = vitalReducer(now, event)
+      if (next === null) replace(withMind(current, current.mind, true), {})
+      else if (next !== now) replace({ ...current, ...next }, {})
     },
 
     setDead: (id, isDead) => {

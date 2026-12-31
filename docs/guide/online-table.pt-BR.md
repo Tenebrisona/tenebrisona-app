@@ -22,9 +22,19 @@ Só uma pessoa ouve os passos atrás dela. As outras veem a cara que ela faz. É
 ![Aba Investigadores com a sala dos fones aberta e os celulares conectados](../assets/screens/pt-BR/headphones.webp)
 
 1. No Preparo, na aba **Investigadores**, aperte **Abrir Fones da Mesa**. Se o Firewall do Windows perguntar, permita redes privadas.
-2. No cartão do investigador, abra **QR e link**. O jogador lê o código, toca na página e põe o fone.
+2. No cartão do investigador, abra **QR e link**. O jogador lê o código com a câmera, põe o fone e toca em **Abrir o tomo**: a capa se abre na página do investigador dele.
 3. Aperte **Testar fone**. O jogador deve ouvir.
 4. Use **Sussurrar** para mandar um som, no Preparo ou no Ao Vivo. Os surtos também podem tocar só no celular: **Configurações > Mesa Conectada > Fones da Mesa (LAN)** diz como cada investigador começa.
+
+Com a sessão aberta, a página do tomo também serve para:
+
+- **Ver a própria mente:** a Sanidade em um mostrador de 99 traços, o limite que o Mythos já tomou, a insanidade e o surto do momento. Quanto menos Sanidade, mais a página se estraga.
+- **Sentir o surto:** durante um surto, a página muda de um jeito diferente para cada um dos dez, como névoa, socos, olhos ou um corredor sem fim. Vale tocar nela.
+- **Mudar a própria Sanidade:** **Perdi Sanidade** ou **Recuperei**, e quantos pontos. Vale a mesma regra dos seus botões, com choque, teste de INT e surto. Um cartão avisa você, e **Ctrl+Z** desfaz a perda.
+- **Responder ao teste de INT**, quando uma perda de 5 ou mais o pede.
+- **Trocar cartas:** em **Sussurrar**, escreva na página do jogador, e a frase aparece em tinta no celular dele. Ele responde por **Escrever ao Guardião**, e só você lê.
+
+Prefere mudar a Sanidade você mesmo? Desmarque **Jogadores mudam a própria Sanidade pelo celular**, na sala dos fones. As cartas continuam.
 
 Bom saber:
 

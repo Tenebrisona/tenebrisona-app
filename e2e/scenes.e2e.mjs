@@ -143,6 +143,21 @@ test('a scene is written in Preparo', async () => {
   await app.fill('dialog input', 'A porta')
   await app.click('Criar')
   await app.waitForText('Passo 1: escolha o som')
+  // In a small window the form scrolls, and what is wrong and the buttons stay in sight
+  await setSize(800, 600)
+  for (const at of ['.actions button[type="submit"]', '.message.is-error']) {
+    assert.ok(await app.evaluate((at) => {
+      const dialog = document.querySelector('dialog')
+      dialog.scrollTop = 0
+      const { top, bottom, left } = dialog.querySelector(at).getBoundingClientRect()
+      const seen = document.elementFromPoint(left + 5, (top + bottom) / 2)
+      return bottom <= innerHeight && seen?.closest(at) !== null
+    }, at), `${at} is out of sight at 800x600`)
+  }
+  await app.click('Criar')
+  const [field, message] = await app.evaluate(() => [document.activeElement, document.querySelector('dialog .message.is-error')].map((one) => one.getBoundingClientRect().toJSON()))
+  assert.ok(field.bottom <= message.top, `the field with the focus ends at ${field.bottom}, behind the message at ${message.top}`)
+  await setSize(1280, 720)
   await app.click('Som do passo 1')
   await app.pickSound('Porta rangendo')
   await app.click('Adicionar passo')

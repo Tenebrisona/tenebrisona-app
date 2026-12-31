@@ -9,7 +9,7 @@ import { setLocale } from '../../src/shared/i18n/index.js'
 import { DEFAULT_ASSET_SOUND } from '../../src/shared/asset-sound.js'
 import { BOUT_KINDS } from '../../src/shared/types/sanity.types.js'
 import { WHISPER_SYNTHS } from '../../src/shared/types/whisper.types.js'
-import type { LanAddress, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRoomStatus } from '../../src/shared/types/whisper.types.js'
+import type { LanAddress, PhoneActMessage, PhoneSheet, WhisperCue, WhisperLoss, WhisperReceipt, WhisperRoomStatus } from '../../src/shared/types/whisper.types.js'
 import { createWhisperLan } from './whisper-lan.service.js'
 import type { WhisperLan } from './whisper-lan.service.js'
 import type { PhoneFile } from './whisper-protocol.js'
@@ -28,9 +28,11 @@ let time: number
 const BEAT_MS = 100
 const losses: WhisperLoss[] = []
 const statuses: WhisperRoomStatus[] = []
+const acts: PhoneActMessage[] = []
 
 beforeEach(async () => {
   losses.length = 0
+  acts.length = 0
   statuses.length = 0
   time = 1_000_000
   people = [{ id: 1, character_name: 'Harvey <b>Walters</b>' }, { id: 2, character_name: 'Ærinne' }]
@@ -38,7 +40,7 @@ beforeEach(async () => {
   sounds = new Map([[7, { filePath, startMs: 100, endMs: 900, volume: 0.5, sound: DEFAULT_ASSET_SOUND }]])
   room = createWhisperLan({
     readInvestigators: () => people, findSound: (cue: FileCue) => sounds.get(cue.kind === 'asset' ? cue.assetId : cue.stingerId) ?? null, defaultRouting: () => 'private',
-    onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), listAddresses: () => addresses, now: () => time, beatMs: BEAT_MS
+    onStatus: (status) => statuses.push(status), onLost: (loss) => losses.push(loss), onAct: (message) => acts.push(message), listAddresses: () => addresses, now: () => time, beatMs: BEAT_MS
   })
   await room.open(5, 0)
 })
@@ -67,7 +69,7 @@ function get(path: string, headers: Record<string, string> = {}, method = 'GET')
   })
 }
 
-type Received = { type: string; id: string; code?: string; seconds?: number; name?: string; file?: PhoneFile; trajectory?: PhoneFile['trajectory'] }
+type Received = { type: string; id: string; text?: string; isAccepted?: boolean; sheet?: Partial<PhoneSheet> | null; code?: string; seconds?: number; name?: string; file?: PhoneFile; trajectory?: PhoneFile['trajectory'] }
 /** The client of Node takes no headers in its types, but accepts them. */
 function openSocket(url: string, origin = new URL(url).origin.replace('ws:', 'http:')): WebSocket {
   return new (WebSocket as unknown as new (url: string, options: object) => WebSocket)(url, { headers: { Origin: origin } })
@@ -175,13 +177,13 @@ describe('the page', () => {
       'referrer-policy': 'no-referrer', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-frame-options': 'DENY'
     })
     expect(body).toContain('Harvey &lt;b&gt;Walters&lt;/b&gt;')
-    expect(body).toContain('Conectar Fone à Mesa')
+    expect(body).toContain('Abrir o tomo')
     expect(body).not.toContain('Ærinne')
     expect(body).not.toContain(tokenOf(1))
     expect(body).not.toContain(tokenOf(2))
     // Names from the table of bouts would tell the player what is about to happen
-    // `whisper` is in the address of the files, which every sound shares
-    for (const word of [...BOUT_KINDS, ...WHISPER_SYNTHS.filter((synth) => synth !== 'whisper'), 'bout', 'surto', 'cellar']) expect(body.toLowerCase()).not.toContain(word)
+    // `abyss` is also a range of Sanity, which the page tells. `whisper` is in the address of the files, which every sound shares
+    for (const word of [...BOUT_KINDS, ...WHISPER_SYNTHS.filter((synth) => synth !== 'whisper' && synth !== 'abyss'), 'cellar']) expect(body.toLowerCase()).not.toContain(word)
     expect((await get(`/s/${tokenOf(1)}`)).headers['content-security-policy']).not.toBe(policy)
   })
 
@@ -189,7 +191,7 @@ describe('the page', () => {
     setLocale('en-US')
     const { body } = await get(`/s/${tokenOf(2)}`)
     expect(body).toContain('<html lang="en-US"')
-    expect(body).toContain('Connect Headphones to the Table')
+    expect(body).toContain('Open the tome')
   })
 
   it('gives the same answer to everything else', async () => {
@@ -224,7 +226,7 @@ describe('the page', () => {
 describe('cues', () => {
   it('counts a phone only while its sound is on', async () => {
     const { say, messages } = await connectPhone(1, { isReady: false })
-    await vi.waitFor(() => expect(messages).toEqual([{ type: 'name', name: 'Harvey <b>Walters</b>' }]))
+    await vi.waitFor(() => expect(messages).toEqual([{ type: 'name', name: 'Harvey <b>Walters</b>' }, { type: 'sheet', sheet: null }]))
     expect(await room.send(1, { kind: 'test' })).toEqual({ cueId: null })
     say({ type: 'ready' })
     await vi.waitFor(() => expect(seatOf(1).connectedCount).toBe(1))
@@ -266,7 +268,7 @@ describe('cues', () => {
     expect(await harvey.cue()).toEqual({ type: 'cue', id: cueId, code: 'b4', seconds: 8 })
     await room.send(1, { kind: 'synth', synth: 'steps' })
     expect((await harvey.cue()).code).toBe('a1')
-    expect(other.messages.map(({ type }) => type)).toEqual(['name'])
+    expect(other.messages.map(({ type }) => type)).toEqual(['name', 'sheet'])
   })
 
   it('go back to the table when nobody confirms in time', async () => {
@@ -492,7 +494,7 @@ describe('files', () => {
     writeFileSync(big, Buffer.alloc(30 * 1024 * 1024 + 1))
     sounds.set(99, { filePath: big, startMs: 0, endMs: null, volume: 1, sound: DEFAULT_ASSET_SOUND })
     expect(await room.send(1, { kind: 'asset', assetId: 99 })).toEqual({ cueId: null })
-    expect(messages.map(({ type }) => type)).toEqual(['name'])
+    expect(messages.map(({ type }) => type)).toEqual(['name', 'sheet'])
   })
 })
 
@@ -532,5 +534,49 @@ describe('seats', () => {
     const { say, closed } = await connectPhone(1)
     say({ type: 'cue' })
     expect(await closed).toBe(1008)
+  })
+})
+
+describe('the page of the tome', () => {
+  const sheet = (investigatorId: number, sanity: number): PhoneSheet => ({
+    investigatorId, playerName: 'Ana', sanity, maxSanity: 99, mythos: 0, threshold: 'normal', phase: 'sane', insanity: null, bout: null, vital: null,
+    isDead: false, canLose: true, canGain: true, canEdit: true, canWrite: true
+  })
+  const sheetsOf = (messages: Received[]) => messages.filter(({ type }) => type === 'sheet').map((message) => message.sheet?.sanity ?? null)
+
+  it('gets only its own sheet, when it changes, and again when it comes back', async () => {
+    const harvey = await connectPhone(1)
+    expect(sheetsOf(harvey.messages)).toEqual([null])
+    room.publishSheets([sheet(1, 60), sheet(2, 45)])
+    room.publishSheets([sheet(1, 60), sheet(2, 44)])
+    room.publishSheets([sheet(1, 57), sheet(2, 44)])
+    await vi.waitFor(() => expect(sheetsOf(harvey.messages)).toEqual([null, 60, 57]))
+    expect(harvey.messages.at(-1)!.sheet).not.toHaveProperty('investigatorId')
+    expect(sheetsOf((await connectPhone(1)).messages)).toEqual([57])
+    room.publishSheets([])
+    await vi.waitFor(() => expect(sheetsOf(harvey.messages)).toEqual([null, 60, 57, null]))
+  })
+
+  it('keeps the last letter for the phone that comes later, until the link is another', async () => {
+    expect(room.write(1, 'He is not your uncle')).toBe(false)
+    const { messages } = await connectPhone(1)
+    expect(messages.find(({ type }) => type === 'letter')?.text).toBe('He is not your uncle')
+    expect((await connectPhone(2)).messages.some(({ type }) => type === 'letter')).toBe(false)
+    expect(room.write(1, 'Run')).toBe(true)
+    room.renewSeat(1)
+    expect((await connectPhone(1)).messages.some(({ type }) => type === 'letter')).toBe(false)
+  })
+
+  it('takes one act at a time to the app, and brings the answer to who asked', async () => {
+    const harvey = await connectPhone(1)
+    const other = await connectPhone(1)
+    harvey.say({ type: 'act', id: 'x', act: { kind: 'sanity', change: -3 } })
+    harvey.say({ type: 'act', id: 'y', act: { kind: 'sanity', change: -3 } })
+    await vi.waitFor(() => expect(harvey.messages.at(-1)).toEqual({ type: 'answer', id: 'y', isAccepted: false }))
+    expect(acts).toEqual([{ investigatorId: 1, actId: 'x', act: { kind: 'sanity', change: -3 } }])
+    room.answer(1, 'x', true)
+    room.answer(1, 'x', true)
+    await vi.waitFor(() => expect(harvey.messages.filter(({ id }) => id === 'x')).toEqual([{ type: 'answer', id: 'x', isAccepted: true }]))
+    expect(other.messages.some(({ type }) => type === 'answer')).toBe(false)
   })
 })

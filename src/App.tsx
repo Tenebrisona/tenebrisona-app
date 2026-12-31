@@ -92,6 +92,8 @@ function App() {
   useLocale();
 // Guarda o estado global. null = Menu Principal
   const [activeModule, setActiveModule] = useState<ModuleId | null>(null);
+  /** O Liber abre já filtrado quando um aviso de arquivo ausente leva até ele. */
+  const [showsMissing, setShowsMissing] = useState(false);
   const activeInvestigation = useInvestigationStore((s) => s.activeInvestigation);
   const isInInvestigation = activeModule === 'investigations' && activeInvestigation !== null;
   const { version, hasMenuMusic } = useAppInfo();
@@ -169,6 +171,7 @@ function App() {
 
   const openModule = (id: ModuleId, opener = `console-${id}`) => {
     openerId.current = opener;
+    setShowsMissing(false);
     setActiveModule(id);
   };
 
@@ -447,11 +450,15 @@ function App() {
                   onClose={closeInvestigation}
                   onExit={() => setActiveModule(null)}
                   onOpenLibrary={() => openModule('library')}
+                  onFindMissing={() => {
+                    openModule('library');
+                    setShowsMissing(true);
+                  }}
                 />
               ) : (
                 <Investigations />
               ))}
-              {activeModule === 'library' && <Library />}
+              {activeModule === 'library' && <Library showsMissing={showsMissing} />}
               {activeModule === 'settings' && (
                 <Settings databaseFailure={databaseFailure} hasMenuMusic={hasMenuMusic} />
               )}

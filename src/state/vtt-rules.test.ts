@@ -132,7 +132,7 @@ it('tells the scenes without their notes or steps', () => {
     volume: { master: 1, volumes: FULL_VOLUMES, muted: NOTHING_MUTED, dialogueMode: false }
   })
   const investigator: Investigator = {
-    id: 1, investigation_id: 1, player_name: 'Ana', character_name: 'Lia', sanity: 48, status: 'insane', mind: take(indefinite, bout), external_id: 'a1', in_session: 1
+    id: 1, investigation_id: 1, player_name: 'Ana', character_name: 'Lia', sanity: 48, status: 'insane', mind: take(indefinite, bout), external_id: 'a1', in_session: 1, vital: 'well', held_rounds: 0
   }
   const snapshot = toSnapshot(
     { investigators: [investigator], groupSanity: 47.6, groupThreshold: 'normal' }, { level: 1, isVacuum: false, isPushing: false, lastPush: null }, NO_CHASE, stage, (id) => id === 1

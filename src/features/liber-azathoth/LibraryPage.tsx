@@ -45,7 +45,7 @@ const hasFiles = (e: DragEvent) => e.dataTransfer.types.includes('Files') && !(e
  * Imports local files and edits their metadata. The original files are never
  * changed or deleted. When one is moved, the Keeper points to where it is now.
  */
-export default function LibraryPage({ status }: { status: HTMLElement | null }) {
+export default function LibraryPage({ status, showsMissing }: { status: HTMLElement | null; showsMissing: boolean }) {
   const locale = useLocale()
   const { assets: allAssets, assetsStatus, loadAssets, checkFiles, removeAsset } = useAudioStore()
   const assets = useMemo(() => selectLibrary(allAssets), [allAssets])
@@ -56,7 +56,7 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
   const { progress, report, importFiles, dismiss } = useImportStore()
   const [importType, setImportType] = useState<ImportType>('music')
   const [isDragging, setIsDragging] = useState(false)
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const [filters, setFilters] = useState(() => ({ ...NO_FILTERS, missing: showsMissing }))
   const [sort, setSort] = useState<SoundSort>('relevance')
   const collections = useCollectionsStore((s) => s.collections)
   const [isManaging, setManaging] = useState(false)
@@ -255,7 +255,11 @@ export default function LibraryPage({ status }: { status: HTMLElement | null }) 
     // The button goes away with the mark, and the focus stays on the sound
     requestAnimationFrame(() => {
       if (document.activeElement !== document.body) return
-      listRef.current?.querySelector<HTMLElement>(`[data-sound="${id}"] [data-control="edit"]`)?.focus()
+      const edit = '[data-control="edit"]'
+      const list = listRef.current
+      // With the filter of missing files, the sound leaves the list along with the mark
+      const target = list?.querySelector<HTMLElement>(`[data-sound="${id}"] ${edit}`) ?? list?.querySelector<HTMLElement>(edit) ?? searchRef.current
+      target?.focus()
     })
   }, [relinkOne])
 

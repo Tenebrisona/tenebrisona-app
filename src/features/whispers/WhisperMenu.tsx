@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
 import { PiStopFill, PiWarningFill } from 'react-icons/pi'
 import { listenerOf, onWhisperLost, sendWhisper, stopWhisper, useWhisperStore } from '../../state/whisper.store'
 import { useAudioStore } from '../../state/audio.store'
 import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import type { Investigator } from '../../shared/types/investigation.types'
-import { WHISPER_SYNTHS } from '../../shared/types/whisper.types'
+import { LETTER_MAX_LENGTH, WHISPER_SYNTHS } from '../../shared/types/whisper.types'
 import type { WhisperCue } from '../../shared/types/whisper.types'
 import Modal from '../../shared/ui/modal/modal'
 import { useSessionLogStore } from '../investigations/session-log.store'
@@ -30,6 +31,9 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
   const favorites = assets.filter((asset) => asset.favorite === 1 && !asset.missing_flag && (asset.type === 'sfx' || asset.type === 'voice'))
   const [sent, setSent] = useState<Sent | null>(null)
   const isSending = useRef(false)
+  const hasRoom = useWhisperStore(({ status }) => status.seats.some((seat) => seat.investigatorId === id))
+  const [letter, setLetter] = useState('')
+  const [letterState, setLetterState] = useState<'letterHint' | 'letterSent' | 'letterWaits' | 'actionFailed'>('letterHint')
 
   useEffect(() => onWhisperLost(({ cueId }) =>
     setSent((now) => (now?.cueId === cueId ? { ...now, state: 'lost' } : now))), [])
@@ -47,6 +51,21 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
     setSent({ state: 'sent', title, cueId })
   }
 
+  const write = async (e: FormEvent) => {
+    e.preventDefault()
+    const text = letter.trim()
+    if (!text) return
+    try {
+      const isShown = await window.api.sendWhisperLetter(id, text)
+      useSessionLogStore.getState().addEntry(investigationId, 'letter_sent', { investigatorId: id, name, text })
+      setLetter('')
+      setLetterState(isShown ? 'letterSent' : 'letterWaits')
+    } catch (cause) {
+      console.error('[Whisper]', cause)
+      setLetterState('actionFailed')
+    }
+  }
+
   const cueButton = (key: string | number, cue: WhisperCue, title: string) => (
     <button key={key} type="button" title={title} disabled={!isConnected} onClick={() => void send(cue, title)}>
       <span>{title}</span>
@@ -62,6 +81,21 @@ export default function WhisperMenu({ investigator, onClose }: WhisperMenuProps)
 
   return (
     <Modal title={t('whispers.whisperTo', { name })} className="whisper-menu" onClose={onClose}>
+      {hasRoom && (
+        <form className="whisper-letter" onSubmit={(e) => void write(e)}>
+          <h4 id="whisper-letter">{t('whispers.letter', { name })}</h4>
+          <input
+            type="text"
+            maxLength={LETTER_MAX_LENGTH}
+            aria-labelledby="whisper-letter"
+            aria-describedby="whisper-letter-note"
+            value={letter}
+            onChange={(e) => setLetter(e.target.value)}
+          />
+          <button type="submit" disabled={letter.trim() === ''}>{t('whispers.letterSend')}</button>
+          <p id="whisper-letter-note" className="hint" role="status">{t(`whispers.${letterState}`)}</p>
+        </form>
+      )}
       <h4 id="whisper-synths">{t('whispers.synths')}</h4>
       <div className="whisper-synths" role="group" aria-labelledby="whisper-synths">
         {WHISPER_SYNTHS.map((synth) => cueButton(synth, { kind: 'synth', synth }, t(`whispers.synth_${synth}`)))}

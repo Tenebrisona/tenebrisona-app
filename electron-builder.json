@@ -4,6 +4,7 @@
     "files": [
         "dist-react",
         "dist-electron",
+        "src/shared/assets/fonts/im-fell-english-latin-400-normal.woff2",
         "CHANGELOG.md",
         "CHANGELOG.pt-BR.md"
     ],

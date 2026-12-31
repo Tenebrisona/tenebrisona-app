@@ -15,6 +15,13 @@
   margin: 0;
 }
 
+.crash-screen h1 {
+  padding-bottom: var(--space-2);
+  color: var(--color-bone-bright);
+  font-family: var(--font-display);
+  font-weight: normal;
+}
+
 .crash-screen-actions {
   display: flex;
   flex-wrap: wrap;
@@ -35,6 +42,10 @@
 .crash-screen pre {
   max-height: 30vh;
   margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-sunken);
   overflow: auto;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

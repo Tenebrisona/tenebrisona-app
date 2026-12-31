@@ -278,6 +278,13 @@
   font-size: var(--text-m);
 }
 
+/* Na janela pequena a tecla cairia sozinha para outra linha; ela continua na dica do botão */
+@media (max-width: 60rem) {
+  .chase-panel.is-prep .chase-actions kbd {
+    display: none;
+  }
+}
+
 .chase-check {
   display: flex;
   align-items: center;

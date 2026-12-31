@@ -103,7 +103,7 @@ test('the room opens only when asked, and the phone joins with one touch', async
   await app.click('Investigadores', '.session-tabs')
   await app.click('Abrir Fones da Mesa')
   await app.waitForText('Sem fone')
-  await app.click('Fone de Harvey Walters')
+  await app.click('Tomo de Harvey Walters')
   link = await app.evaluate(() => document.querySelector('.seat-link').textContent)
   assert.match(link, /^http:\/\/127\.0\.0\.1:\d+\/s\/[\w-]{32}$/)
   await shot('qr')
@@ -135,6 +135,64 @@ test('the phone knows the name of its investigator, and nothing else', async () 
   }
 })
 
+/** A touch on the button of the page with this text. */
+const tap = (text) => waitFor(() => phone.evaluate((text) => {
+  const button = [...document.querySelectorAll('.page button')].find((node) => node.textContent === text && !node.disabled && node.checkVisibility())
+  button?.click()
+  return button !== undefined
+}, text), `"${text}" in the phone`)
+const pageHas = (text) => waitFor(() => phone.evaluate((text) => document.getElementById('page').innerText.includes(text), text), `"${text}" in the page`)
+const sanityOf = (id) => app.evaluate(async (id) =>
+  (await import('/src/state/investigators.store.ts')).useInvestigatorsStore.getState().investigators.find((one) => one.id === id).sanity, id)
+
+test('the player changes the Sanity of their own investigator, and the Keeper sees it', async () => {
+  await pageHas('Ana')
+  await tap('Perdi Sanidade')
+  await tap('+')
+  await shot('phone-losing', phone)
+  await tap('Perder 2 pontos')
+  await waitFor(async () => (await sanityOf(1)) === 58, 'the loss')
+  assert.equal(await sanityOf(2), 60)
+  await app.waitForText('Harvey Walters: −2 de Sanidade, pelo celular')
+  await waitFor(() => phone.evaluate(() => document.getElementById('sanity').textContent === '58'), 'the new number in the page')
+  await tap('Recuperei')
+  await tap('+')
+  await tap('Recuperar 2 pontos')
+  await waitFor(async () => (await sanityOf(1)) === 60, 'the gain')
+
+  await app.evaluate(() => document.querySelector('.whisper-players-edit input').click())
+  await waitFor(() => phone.evaluate(() => document.getElementById('deed').hidden), 'the buttons to leave the page')
+  await app.evaluate(() => document.querySelector('.whisper-players-edit input').click())
+  await waitFor(() => phone.evaluate(() => !document.getElementById('deed').hidden), 'the buttons to come back')
+})
+
+test('letters go both ways', async () => {
+  await app.click('Sussurrar para Harvey Walters')
+  await app.evaluate(() => document.querySelector('.whisper-letter input').focus())
+  await app.send('Input.insertText', { text: 'O retrato piscou.' })
+  await app.click('Escrever', '.whisper-letter')
+  await app.waitForText('Está na página.')
+  await app.press('Escape', 'Escape', 27)
+  await pageHas('O retrato piscou.')
+  await sleep(1500)
+  await shot('phone-letter', phone)
+  await phone.evaluate(() => {
+    document.getElementById('message').value = 'Eu não conto aos outros.'
+    document.getElementById('write').requestSubmit()
+  })
+  await app.waitForText('Eu não conto aos outros.')
+  await pageHas('O Guardião recebeu.')
+  await shot('news')
+  // The cards of the Sanity leave by themselves, and the letter waits
+  await waitFor(() => app.evaluate(() => {
+    const button = [...document.querySelectorAll('.phone-news button')].find((node) => node.textContent === 'Guardar')
+    button?.click()
+    return button === undefined
+  }), 'the news to be put away')
+  await tap('Apagar a tinta')
+  await waitFor(() => phone.evaluate(() => document.getElementById('letter').hidden), 'the ink to fade')
+})
+
 test('a private bout is heard only in the headphones', async () => {
   await app.click('Ao Vivo', '.session-modes')
   await app.waitForText('Harvey Walters')
@@ -143,6 +201,24 @@ test('a private bout is heard only in the headphones', async () => {
   // At the same time, and not after it
   await phoneIsHeard()
   await endBout(1)
+  await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
+})
+
+test('each bout has its own effect in the page, and takes it away when it ends', async () => {
+  const { BOUT_KINDS } = await app.evaluate(() => import('/src/shared/types/sanity.types.ts').then(({ BOUT_KINDS }) => ({ BOUT_KINDS })))
+  const omen = () => phone.evaluate(() => document.querySelector('[data-omen]')?.dataset.omen ?? null)
+  const name = await phone.evaluate(() => document.querySelector('h1').textContent)
+  const seen = []
+  for (const kind of BOUT_KINDS) {
+    await sanity(1, { type: 'sanity_lost', amount: 5 }, { type: 'int_check_passed', hours: 5 }, { type: 'bout_started', kind, rounds: 5 })
+    seen.push(await waitFor(omen, `the effect of ${kind}`))
+    await sleep(250)
+    await endBout(1)
+    await waitFor(async () => (await omen()) === null, `the effect of ${kind} to leave`)
+  }
+  assert.equal(new Set(seen).size, 10)
+  await waitFor(() => phone.evaluate((name) => document.querySelector('h1').textContent === name, name), 'the name to come back whole')
+  assert.deepEqual(phone.problems, [])
   await waitFor(async () => (await phone.peak()) < 0.001, 'the phone to be quiet')
 })
 
@@ -291,6 +367,22 @@ for (const [width, height] of [[800, 600], [1280, 720]]) {
     await sleep(200)
     assert.deepEqual(await places(), alone)
     await shot(`live-${width}`)
+    await phone.evaluate(() => {
+      document.getElementById('message').value = 'Eu não conto aos outros.'
+      document.getElementById('write').requestSubmit()
+    })
+    await app.waitForText('Eu não conto aos outros.')
+    // Over the stage, and never over what the Keeper reaches for in a hurry
+    const covered = await app.evaluate(() => {
+      const card = document.querySelector('.phone-news').getBoundingClientRect()
+      return [...document.querySelectorAll('.loss-pad button, .session-tension button')].filter((node) => {
+        const { left, right, top, bottom } = node.getBoundingClientRect()
+        return left < card.right && right > card.left && top < card.bottom && bottom > card.top
+      }).map((node) => node.textContent)
+    })
+    assert.deepEqual(covered, [])
+    await shot(`letter-${width}`)
+    await app.click('Guardar')
     await phone.kill()
     phone = null
     await waitFor(async () => (await phones()) === 0, 'the phone to leave')

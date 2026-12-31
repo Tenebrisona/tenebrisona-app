@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
-import { PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
+import { PiBookOpenTextFill, PiHeartbeatFill, PiPlusBold, PiUserMinusFill, PiUsersThreeFill, PiWarningFill } from 'react-icons/pi'
 import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.store'
 import { useVttStore } from '../../state/vtt.store'
 import { strangersOf } from '../../state/vtt-rules'
 import { countsTonight } from '../../state/group-sanity'
-import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canGainSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canBeShaken } from '../../state/vital-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { InvestigatorData } from '../../shared/types/ipc'
@@ -14,7 +15,9 @@ import Modal from '../../shared/ui/modal/modal'
 import BoutControls from '../madness'
 import UndoLoss from '../sanity/UndoLoss'
 import SeatRow from '../whispers/SeatRow'
+import { VitalRolls, VitalToggle } from '../vital'
 import WhisperRoom from '../whispers/WhisperRoom'
+import EpilogueModal from '../epilogue'
 import DeleteInvestigatorModal from './DeleteInvestigatorModal'
 import ImportPartyModal from './ImportPartyModal'
 import InvestigatorFormModal from './InvestigatorFormModal'
@@ -22,7 +25,7 @@ import { t } from '../../shared/i18n'
 import { useLocale } from '../../shared/i18n/use-locale'
 import './investigators.css'
 
-type OpenModal = { kind: 'create' | 'end-day' | 'import' } | { kind: 'edit' | 'delete'; investigator: Investigator }
+type OpenModal = { kind: 'create' | 'end-day' | 'import' | 'epilogue' } | { kind: 'edit' | 'delete'; investigator: Investigator }
 
 /** InvestigatorsPanel — as fichas do grupo, no modo Preparo. */
 export default function InvestigatorsPanel({ investigationId }: { investigationId: number }) {
@@ -80,6 +83,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
           </label>
           <UndoLoss mode="prep" />
           <button type="button" className="end-day" onClick={() => setModal({ kind: 'end-day' })}>{t('investigations.endDay')}</button>
+          <button type="button" data-ui-sound="small" onClick={() => setModal({ kind: 'epilogue' })}><PiBookOpenTextFill aria-hidden="true" />{t('epilogue.title')}</button>
           <WhisperRoom investigationId={investigationId} />
         </div>
       )}
@@ -109,6 +113,7 @@ export default function InvestigatorsPanel({ investigationId }: { investigationI
 
       {modal?.kind === 'create' && <InvestigatorFormModal onCreate={create} onClose={close} />}
       {modal?.kind === 'import' && <ImportPartyModal strangers={strangers} onCreate={create} onClose={close} />}
+      {modal?.kind === 'epilogue' && <EpilogueModal investigationId={investigationId} onClose={close} />}
       {modal?.kind === 'end-day' && (
         <Modal title={t('investigations.endDayTitle')} onClose={close}>
           <p>{t('investigations.endDayText')}</p>
@@ -197,9 +202,10 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <div><dt>{t('investigations.dayLoss')}</dt><dd>{mind.dayLoss}</dd></div>
       </dl>
       <div className="sheet-buttons">
-        <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
-        <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canBeShaken(investigator)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canBeShaken(investigator)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
         <button type="button" aria-label={t('investigations.gains', { name, amount: 1 })} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
+        <VitalToggle investigator={investigator} isOff={isDead} />
         <button type="button" className="sheet-edit" aria-label={t('investigations.editNamed', { name })} onClick={onEdit}>{t('investigations.edit')}</button>
         <button type="button" className="is-quiet is-danger" aria-label={t('investigations.deleteNamed', { name })} onClick={onDelete}>{t('investigations.delete')}</button>
       </div>
@@ -208,7 +214,9 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
           {isUrgent && <PiWarningFill aria-hidden="true" />}
           {isAway && <span className="badge"><PiUserMinusFill aria-hidden="true" />{t('investigations.awayToday')}</span>}
           {isDead ? t('game.dead') : describePhase(mind.phase)}
+          {!isDead && investigator.vital !== 'well' && <span className="badge"><PiHeartbeatFill aria-hidden="true" />{t(investigator.vital === 'dying' ? 'vital.dying' : 'vital.stable')}</span>}
         </p>
+        {!isDead && <VitalRolls investigator={investigator} />}
         <BoutControls investigator={investigator} mode="prep" />
       </div>
       <SeatRow investigator={investigator} />

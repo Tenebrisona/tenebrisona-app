@@ -4,7 +4,7 @@ export const mythos = {
   levelLabel: 'Nível {numeral}: {name}, {sound}',
   sound1: 'só o ambiente',
   sound2: 'zumbido grave',
-  sound3: 'batimentos e golpes',
+  sound3: 'batimentos e ambiência',
   vacuumOn: 'Vácuo ativo',
   vacuum: 'Vácuo',
   vacuumBack: 'aperte para voltar',

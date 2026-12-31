@@ -167,7 +167,7 @@ test('with Alt, the keys ask for it, in every hint, and the choice holds at once
   await toSession()
 
   const { kbd, aria, titles } = await hints()
-  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+J', 'Alt+L', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'F1'])
+  assert.deepEqual([...aria].sort(), ['Alt+1', 'Alt+A', 'Alt+D', 'Alt+E', 'Alt+G', 'Alt+J', 'Alt+L', 'Alt+N', 'Alt+P', 'Alt+Q', 'Alt+R', 'Alt+T', 'Alt+V', 'Alt+W', 'Escape', 'F1'])
   for (const label of ['Alt+1', 'Alt+Q', 'Alt+R', 'Alt+V', 'Alt+N', 'S', 'F', 'F1']) assert.ok(kbd.includes(label), `${label} in ${kbd}`)
   assert.deepEqual(titles, ['Ou S, com R segurado', 'Ou F, com R segurado'])
 
@@ -282,7 +282,7 @@ test('off leaves no letter or number, and keeps F keys and Esc', async () => {
   await toSession()
 
   const { kbd, aria, titles } = await hints()
-  assert.deepEqual(aria, ['F1'])
+  assert.deepEqual(aria, ['Escape', 'F1'])
   assert.deepEqual(kbd, ['F1'])
   assert.deepEqual(titles, ['', ''])
   await shot('off-1280')

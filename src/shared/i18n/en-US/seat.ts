@@ -4,7 +4,7 @@ import type { seat as base } from '../pt-BR/seat.js'
 /** The page on the phone of a player. It never says what is heard, nor who else is at the table. */
 export const seat = {
   title: 'Investigator’s headphones',
-  connect: 'Connect Headphones to the Table',
+  connect: 'Open the tome',
   resume: 'Turn the sound back on',
   hint: 'Use headphones. Once connected, you can turn the screen off, but do not close this page. If the sound stops with the screen off, take the browser out of battery saving.',
   idle: 'Headphones off',

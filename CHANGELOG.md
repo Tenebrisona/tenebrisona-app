@@ -4,6 +4,58 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.0.0] - 2026-12-31
+
+### Madness on the phone
+- Each of the ten bouts of madness takes the page of the player in its own way, with light, texture and depth. In amnesia, the letters of the name change places in the mist, and a hand leans on the other side of the glass. In the psychosomatic disability, the nerves of the body light up in the page, and one limb after the other goes dark. In violence, blood splashes on the clean paper, runs down and dries. In paranoia, the dial is an eye, there are others in the dark, and the page no longer promises that only the Keeper reads. In the significant person, each time the light fails, the silhouette is another one, and closer.
+- In the faint, almost everything goes dark. In the flight in panic, the corridor has no end. In hysteria, somebody scribbled laughter all over the page. In the phobia, something that nobody can see pushes the cloth from the other side. In the mania, the page is a blackboard, with the same figure and the count in chalk.
+- Almost all of them answer to the finger, the phone vibrates in one way for each bout, and all of it passes when the bout ends. With the reduced motion of the phone, the effect stays still.
+
+### Table headphones
+- The phone of a player now opens a tome. Behind the cover is the page of the investigator: the Sanity in a dial, the limit of the Mythos, the insanity and the bout of the moment. The page decays as the mind gives way.
+- Players change their own Sanity by phone and answer the INT roll. The same rules as the buttons of the Keeper apply, a card gives notice, and Ctrl+Z undoes it. It can be turned off in the headphones room.
+- Letters: the Keeper writes in the page of a player, and the sentence shows up in ink. The player answers, and only the Keeper reads it. Both stay in the timeline.
+- The QR code became the first leaf of the tome, with the name of the investigator.
+
+### At death's door
+- When an investigator reaches 0 hit points with a major wound, the heart beside the name puts them at death's door. In Live, the rolls take the place of the numbers of the loss, and nothing moves on the screen.
+- The table hears a heart over the lowered music. At each round that the investigator holds on, one strong beat, and then it is slower and weaker.
+- First Aid gives the music back. A failed CON roll stops the heart in the middle of a beat, with three and a half seconds of silence.
+- On the phone, the page pulses and vibrates with the heart, and the player makes their own CON rolls.
+- The timeline tells who fell, how long they held on and how it ended.
+
+### Epilogue: the development phase
+- In Prep, the Epilogue shows what each investigator lost in the chapter and what they can do until the next: reward, skill at 90%, private care, institution, psychotherapy and self-help.
+- The app rolls the dice or takes the ones of the table, and shows the new Sanity before it counts.
+- When the indefinite insanity ends, the whisper of the Sonic Scar is gone.
+- Ending the chapter closes the game day, ends the temporary insanities and leaves a mark in the Timeline, with the name of the chapter.
+
+### Prep
+- In the windows that scroll, such as the one of a scene or of an investigation, the buttons to save and cancel are always in sight, with what is missing right above them.
+- The warning about missing files, at the foot of Prep and in the Dossier, opens Liber Azathoth with only those sounds. The Dossier also says their names.
+
+### Live
+- Level III of the Mythos Meter now says "heartbeat and ambience", which is what it plays. It used to speak of blows, which had left it.
+- In full screen, the volume of each loop is wider and easier to hit.
+
+### Liber Azathoth
+- The panel of filters fits whole in a 1280x720 window, without scrolling.
+
+### Investigations and Settings
+- Buttons and checkboxes that were out of line are now aligned.
+
+### Backups
+- When a backup fails, or does not reach your other folder, the System & About tab shows a warning as soon as Settings opens.
+- If you ask to restore a backup and give up when the app is about to close, the restore does not happen later.
+
+### When something fails
+- If the page stops while the app closes, the question about opening it again waits for your answer.
+- The details of a failure, on the screen and in the log, do not show your Windows user name.
+- On the failure screen, "Back to the app" stands out.
+
+### Version and news
+- The button to close is at the start of the window, and stays in sight while you read.
+
 ## [0.7.0] - 2026-12-31
 
 ### Backups

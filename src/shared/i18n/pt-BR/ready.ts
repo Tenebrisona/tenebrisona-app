@@ -8,5 +8,8 @@ export const ready = {
   voices_one: '{count} voz sua',
   voices_other: '{count} vozes suas',
   allVoices: 'Todas as vozes',
-  noVoice: 'Sem voz'
+  noVoice: 'Sem voz',
+  missing_one: '{count} arquivo não encontrado ({names}): localizar no Liber Azathoth',
+  missing_other: '{count} arquivos não encontrados ({names}): localizar no Liber Azathoth',
+  missingHint: '{missing}: {names}. Localizar no Liber Azathoth'
 } as const

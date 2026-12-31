@@ -4,7 +4,7 @@
 
 Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anotado na época, está no [diário das fases](archive/phase-log.md); o porquê de cada comportamento, em [app-decisions.pt-BR.md](product/app-decisions.pt-BR.md).
 
-- **Versão:** 0.7.0, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
+- **Versão:** 1.0.0, com o módulo 2.0.1 do Foundry (console, configurações, Regiões, atalhos e fichas). A 0.3.0, de 27/12/2026, foi a primeira que se atualiza sozinha.
 - **Código:** [Tenebrisona/tenebrisona-app](https://github.com/Tenebrisona/tenebrisona-app), público, sob Apache-2.0. A `main` só recebe PRs com o CI verde.
 - **Site:** [tenebrisona.com](https://tenebrisona.com), ainda sem página publicada em 26/12/2026.
 
@@ -16,6 +16,8 @@ Este arquivo diz como o app está hoje. O que cada fase entregou, como foi anota
 | Liber Azathoth | Pronto: importação, corte, volume, tags, coleções, capas, BPM e tom |
 | Preparo e Ao Vivo | Pronto: efeitos, loops, playlists, Cenas Contínuas (com mixer ao vivo) e Sequenciais (com GO), Submix, Dossiê sobre o Palco |
 | Sanidade, surtos e cicatriz | Pronto, com desfazer a última perda; cada surto tem golpe, sequência e ritmo próprios, ainda não ouvidos numa sessão |
+| À beira da morte | Pronto, no app e no celular; o coração só foi medido, falta ouvir numa sessão |
+| Epílogo (fase de desenvolvimento) | Pronto, conferido com o Livro do Guardião; falta usar num fim de capítulo real |
 | Mythos Meter, Vácuo e Forçar a Rolagem | Pronto |
 | Atalhos fora do app | Prontos, desligados de fábrica; conferidos com teclas do sistema no Linux (X11), falta no Windows |
 | Perseguição | Pronta; cada terreno tem as próprias gravações |
@@ -93,7 +95,7 @@ Nada abaixo foi verificado: os testes simulam a janela de salvar e o microfone, 
 12. Montar uma cena com stems de verdade da mesma música (mesmo tamanho e BPM), um por nível: ouvir as trocas de nível, o Vácuo no meio e se 15 min de stems decodificados pesam no computador da mesa.
 13. Ouvir as cinco acústicas, um loop com introdução e dois sons nivelados, um depois do outro.
 14. Saídas: a mesa num cabo virtual (VB-CABLE) e o fone do Guardião em outro aparelho; falar ao vivo e conferir que a voz não volta no fone; tirar o fone e recolocar com música tocando. Medir de ouvido o atraso entre as duas saídas.
-15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
+15. Fones da Mesa com um Android e um iPhone na mesma rede: aceitar o aviso do Firewall do Windows, ler o QR Code (tinta sobre pergaminho, também com pouca luz), abrir o tomo, perder Sanidade pelo celular, trocar cartas, ouvir um surto privado e desligar o Wi-Fi no meio de um surto. Com a tela apagada: esperar 15 minutos fora da tomada e sussurrar; pausar e tocar pela tela de bloqueio; receber uma ligação; tirar o fone.
 16. Foundry real com o CoC7: gravar o módulo, colar o token, tirar Sanidade na ficha, forçar uma rolagem (simples, combinada e oposta) e começar um combate. Importar o elenco. Um teste de Sanidade até o fim do surto, subir Mythos de Cthulhu, uma perseguição do sistema, ativar um mapa com Cena, um botão num Journal, o console, a janela de configuração, uma Região com cada ação, os atalhos, arrastar para a barra de macros e para um Journal, o menu do editor, a placa das Playlists, o selo da ficha e o da carta de Sanidade, e um token sem vínculo, no Foundry 13 e no 14, com e sem Dice So Nice. Com um jogador em outro computador: um surto privado e um sussurro, que só ele deve ouvir.
 17. Ouvir "Cripta Abafada", "Submerso em R'lyeh" e "Gramofone 1925", a cópia da voz "Rádio 1920" ao lado da original e outra voz com "Rádio antigo". Fechar e reabrir o app o mais rápido possível.
 18. Transições: com duas músicas de BPM e tom conferidos, trocar no Ao Vivo entre tons que combinam e que não combinam, deixar uma playlist passar de faixa e apertar "Parar tudo" no meio da troca.
