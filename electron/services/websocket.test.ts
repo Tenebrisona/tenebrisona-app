@@ -122,7 +122,8 @@ describe('messages', () => {
     const bytes = Buffer.concat([frame(0x01, 'ab'), frame(0x89, 'hi'), frame(0x00, ''), frame(0x80, 'cd'), frame(0x81, 'next')])
     for (const byte of bytes) socket.write(Buffer.from([byte]))
     await vi.waitFor(() => expect(onMessage.mock.calls).toEqual([['abcd'], ['next']]))
-    expect(body()).toEqual(Buffer.from([0x8a, 2, ...Buffer.from('hi')]))
+    // The answer to the ping crosses the network on its own, and may arrive after the messages were read
+    await vi.waitFor(() => expect(body()).toEqual(Buffer.from([0x8a, 2, ...Buffer.from('hi')])))
   })
 
   it('reads what came together with the handshake', async () => {
