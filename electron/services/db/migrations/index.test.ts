@@ -647,3 +647,18 @@ it('version 26 keeps the bouts and the stings, which may play at any moment', ()
     expect(() => db.exec(`UPDATE ${change}`), change).toThrow('CHECK')
   }
 })
+
+it('version 27 finds everyone well, and refuses what is not a state', () => {
+  const db = new Database(':memory:')
+  db.pragma('foreign_keys = ON')
+  runMigrations(db, 26)
+  db.exec(`
+    INSERT INTO investigations (id, title, type) VALUES (1, 'Arkham', 'campaign');
+    INSERT INTO investigators (id, investigation_id, character_name, player_name, sanity) VALUES (1, 1, 'Harvey Walters', 'Ana', 60);
+  `)
+  runMigrations(db)
+  expect(db.prepare('SELECT vital, held_rounds FROM investigators').get()).toEqual({ vital: 'well', held_rounds: 0 })
+  db.exec("UPDATE investigators SET vital = 'dying', held_rounds = 2")
+  expect(() => db.exec("UPDATE investigators SET vital = 'ghost'")).toThrow(/CHECK/)
+  expect(() => db.exec('UPDATE investigators SET held_rounds = -1')).toThrow(/CHECK/)
+})

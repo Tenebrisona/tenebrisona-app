@@ -76,6 +76,7 @@ How the app behaves in cases the requirements do not cover, and why. Architectur
 
 - The app does not count hit points: it only knows who is at death's door, for how many rounds they have held on and whether they were stabilized (`src/state/vital-rules.ts`). The rolls stay at the table.
 - Failing CON while dying kills at once, and so it asks for a confirmation. Failing once stabilized brings death's door back. Medicine only counts after First Aid.
+- Whoever is dying is unconscious and loses no Sanity, in the app and on the phone. Once stabilized, they can lose it again: the rolls stay in the place of the ten numbers, because the risk of death comes first, and the loss goes through the "Other" field.
 - Taking the **Dead** mark away brings the investigator back to where they were, with the rounds that they held.
 - There is only one heart for the table: the one of who has held the longest. If someone dies while another is still dying, the silence comes before the next heart.
 - The heart is synthesized and has no slot in the sounds of the app: its rhythm is the rule. "Stop everything" silences it until another falls, and the Vacuum suspends it.

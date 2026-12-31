@@ -46,6 +46,7 @@ export default function PhoneNews() {
               {item.kind === 'letter' && (
                 <button
                   type="button"
+                  data-ui-sound="small"
                   onClick={() => {
                     setReplyTo(item.investigatorId)
                     dismiss(item.id)

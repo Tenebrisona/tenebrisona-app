@@ -6,8 +6,8 @@ import { BOUT_KINDS } from '../shared/types/sanity.types'
 import { rollD10 } from './bout-table'
 import { thresholdFromSanity } from './group-sanity'
 import { useInvestigatorsStore } from './investigators.store'
-import { canGainSanity, canLoseSanity, maxSanity } from './sanity-rules'
-import { heartOf } from './vital-rules'
+import { canGainSanity, maxSanity } from './sanity-rules'
+import { canBeShaken, heartOf } from './vital-rules'
 import { useWhisperStore } from './whisper.store'
 
 /** What the page of the phone may do, besides being read. */
@@ -33,7 +33,7 @@ export function toPhoneSheet({ id, player_name, mind, status, vital, held_rounds
     bout: phase.name === 'bout' ? { label: boutLabel(phase.bout.kind), line: boutOmen(phase.bout.kind), rounds: phase.bout.rounds, omen: BOUT_KINDS.indexOf(phase.bout.kind) + 1 } : null,
     isDead,
     vital: isDead || vital === 'well' ? null : { isDying: vital === 'dying', heldRounds: held_rounds, bpm: heartOf(held_rounds).bpm },
-    canLose: !isDead && canLoseSanity(mind),
+    canLose: !isDead && canBeShaken({ mind, vital }),
     canGain: !isDead && canGainSanity(mind),
     canEdit: canEdit && isListening && !isDead,
     canWrite: isListening
@@ -71,6 +71,7 @@ export function applyPhoneAct({ investigatorId: id, actId, act }: PhoneActMessag
     if (after().status === 'dead') tell({ kind: 'death' })
     return after() !== before
   }
+  if (act.kind === 'sanity' && act.change < 0 && !canBeShaken(before)) return false
   dispatchSanity(id, act.kind === 'sanity'
     ? { type: act.change < 0 ? 'sanity_lost' : 'sanity_gained', amount: Math.abs(act.change) }
     : act.passed ? { type: 'int_check_passed', hours: rollD10() } : { type: 'int_check_failed' })

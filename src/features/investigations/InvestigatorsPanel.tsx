@@ -4,7 +4,8 @@ import { saveGroupMode, useInvestigatorsStore } from '../../state/investigators.
 import { useVttStore } from '../../state/vtt.store'
 import { strangersOf } from '../../state/vtt-rules'
 import { countsTonight } from '../../state/group-sanity'
-import { canGainSanity, canLoseSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canGainSanity, maxSanity, needsDecision } from '../../state/sanity-rules'
+import { canBeShaken } from '../../state/vital-rules'
 import { describePhase } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { InvestigatorData } from '../../shared/types/ipc'
@@ -201,8 +202,8 @@ function InvestigatorSheet({ investigator, onEdit, onDelete }: InvestigatorSheet
         <div><dt>{t('investigations.dayLoss')}</dt><dd>{mind.dayLoss}</dd></div>
       </dl>
       <div className="sheet-buttons">
-        <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
-        <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canLoseSanity(mind)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 1 })} disabled={isDead || !canBeShaken(investigator)} onClick={() => change({ type: 'sanity_lost', amount: 1 })}>−1</button>
+        <button type="button" aria-label={t('investigations.loses', { name, amount: 5 })} disabled={isDead || !canBeShaken(investigator)} onClick={() => change({ type: 'sanity_lost', amount: 5 })}>−5</button>
         <button type="button" aria-label={t('investigations.gains', { name, amount: 1 })} disabled={isDead || !canGainSanity(mind)} onClick={() => change({ type: 'sanity_gained', amount: 1 })}>+1</button>
         <VitalToggle investigator={investigator} isOff={isDead} />
         <button type="button" className="sheet-edit" aria-label={t('investigations.editNamed', { name })} onClick={onEdit}>{t('investigations.edit')}</button>

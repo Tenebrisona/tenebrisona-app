@@ -76,6 +76,7 @@ Como o app se comporta em casos que os requisitos não dizem, e por quê. As dec
 
 - O app não conta pontos de vida: só sabe quem está à beira da morte, há quantas rodadas resiste e se foi estabilizado (`src/state/vital-rules.ts`). As rolagens continuam na mesa.
 - Falhar em CON morrendo mata na hora, e por isso pede uma confirmação. Falhar já estabilizado traz a beira da morte de volta. Medicina só vale depois de Primeiros Socorros.
+- Quem está morrendo está inconsciente e não perde Sanidade, no app e no celular. Estabilizado, volta a poder perder: os testes continuam no lugar dos dez números, porque o risco de morte vem antes, e a perda vai pelo campo "Outro".
 - Tirar a marca **Morto** devolve o investigador ao ponto em que estava, com as rodadas que resistiu.
 - Há um coração só para a mesa: o de quem resistiu mais. Se alguém morre com outro ainda morrendo, o silêncio vem antes do coração seguinte.
 - O coração é sintetizado e não tem slot nos sons do app: o ritmo dele é a regra. "Parar tudo" o cala até outro cair, e o Vácuo o suspende.

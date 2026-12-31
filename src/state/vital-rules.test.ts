@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { VitalEvent } from '../shared/types/vital.types'
-import { heartOf, vitalReducer, WELL } from './vital-rules'
+import { createMind } from './sanity-rules'
+import { canBeShaken, heartOf, vitalReducer, WELL } from './vital-rules'
 
 const after = (...types: VitalEvent['type'][]) => types.reduce<ReturnType<typeof vitalReducer>>((now, type) => now && vitalReducer(now, { type }), WELL)
 
@@ -27,4 +28,9 @@ it('has a heart that only gets slower and weaker, and never stops by itself', ()
     expect(strength).toBeLessThanOrEqual(hearts[i].strength)
   })
   expect(hearts.at(-1)).toEqual({ bpm: 36, strength: 0.4 })
+})
+
+it('spares the mind of who is unconscious', () => {
+  const mind = createMind(50)
+  expect((['well', 'dying', 'stable'] as const).map((vital) => canBeShaken({ mind, vital }))).toEqual([true, false, true])
 })

@@ -1,5 +1,7 @@
 import { MAX_HELD_ROUNDS } from '../shared/types/vital.types'
+import type { Mind } from '../shared/types/sanity.types'
 import type { Vital, VitalEvent } from '../shared/types/vital.types'
+import { canLoseSanity } from './sanity-rules'
 
 export const WELL: Vital = { vital: 'well', held_rounds: 0 }
 
@@ -20,6 +22,11 @@ export function vitalReducer(now: Vital, event: VitalEvent): Vital | null {
     case 'cleared':
       return now.vital === 'well' ? now : WELL
   }
+}
+
+/** Who is dying is unconscious, and sees no horror. Once stabilized, they may wake up and lose Sanity again. */
+export function canBeShaken({ mind, vital }: { mind: Mind; vital: Vital['vital'] }): boolean {
+  return vital !== 'dying' && canLoseSanity(mind)
 }
 
 /** The heart of who is dying: it races at first, and each round held costs some of it. */

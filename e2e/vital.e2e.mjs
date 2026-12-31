@@ -67,6 +67,18 @@ for (const [width, height] of [[800, 600], [1280, 720]]) {
     await app.click('CON passou')
     await waitFor(async () => (await life()) === 'alive dying 1', 'the round')
     await shot(`dying-${width}`)
+    // Unconscious, they lose nothing by the other field either
+    assert.equal(await app.evaluate(() => {
+      const input = document.querySelector('.loss-other input')
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '3')
+      input.dispatchEvent(new Event('input', { bubbles: true }))
+      return new Promise((resolve) => requestAnimationFrame(() => {
+        const { disabled } = document.querySelector('.loss-other button[type=submit]')
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, '')
+        input.dispatchEvent(new Event('input', { bubbles: true }))
+        resolve(disabled)
+      }))
+    }), true)
     // The first touch only asks
     await app.click('CON falhou')
     assert.equal(await life(), 'alive dying 1')

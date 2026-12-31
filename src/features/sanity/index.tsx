@@ -3,7 +3,8 @@ import type { FormEvent } from 'react'
 import { PiBrainFill, PiHeartbeatFill, PiSkullFill, PiSpiralFill, PiTrendDownBold, PiUserFill, PiWarningFill } from 'react-icons/pi'
 import { chosenInvestigator, useInvestigatorsStore } from '../../state/investigators.store'
 import { isInPlay, presentOnes, worstOff } from '../../state/group-sanity'
-import { canLoseSanity, needsDecision } from '../../state/sanity-rules'
+import { needsDecision } from '../../state/sanity-rules'
+import { canBeShaken } from '../../state/vital-rules'
 import { describePhase, describePhaseBriefly } from '../../shared/game-labels'
 import type { Investigator } from '../../shared/types/investigation.types'
 import type { MindPhase } from '../../shared/types/sanity.types'
@@ -102,9 +103,9 @@ function LossPad({ investigator }: { investigator: Investigator }) {
   const choose = useInvestigatorsStore((s) => s.chooseInvestigator)
   const [text, setText] = useState('')
   const pad = useRef<HTMLDivElement>(null)
-  const { id, character_name: name, mind } = investigator
+  const { id, character_name: name } = investigator
   const isPlaying = isInPlay(investigator)
-  const canLose = isPlaying && canLoseSanity(mind)
+  const canLose = isPlaying && canBeShaken(investigator)
   const isAtEdge = isPlaying && investigator.vital !== 'well'
   const points = /^\d{1,2}$/.test(text) ? Number(text) : 0
 

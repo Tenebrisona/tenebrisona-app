@@ -18,7 +18,6 @@ it('uses only the colors of the app', () => {
 })
 
 it('has a script that stands alone, and knows every sound', () => {
-  const script = /<script[^>]*>([^]*)<\/script>/.exec(page)![1]
   expect(() => new Function(script)).not.toThrow()
   const cues: Exclude<WhisperCue, { kind: 'asset' | 'app_stinger' }>[] = [
     ...WHISPER_SYNTHS.map((synth) => ({ kind: 'synth' as const, synth })),
@@ -51,8 +50,7 @@ it('takes only the acts that a player can do', () => {
 })
 
 it('has one way to go mad for each entry of the table', () => {
-  const script = /<script[^>]*>([^]*)<\/script>/.exec(page)![1]
-  const omens = /OMENS = \[([^\]]*)\]/.exec(script)![1].split(',').map((name) => name.trim()).filter(Boolean)
+  const omens = /OMENS = \[([^\]]*)\]/.exec(page)![1].split(',').map((name) => name.trim()).filter(Boolean)
   expect(omens).toHaveLength(BOUT_KINDS.length)
   expect(new Set(omens).size).toBe(BOUT_KINDS.length)
 })

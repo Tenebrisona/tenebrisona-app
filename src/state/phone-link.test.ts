@@ -62,6 +62,8 @@ describe('an act of a player', () => {
     useInvestigatorsStore.getState().dispatchVital(1, { type: 'fell' })
     expect(applyPhoneAct(act({ kind: 'con_check', passed: true }), true)).toBe(true)
     expect(toPhoneSheet(first(), powers).vital).toEqual({ isDying: true, heldRounds: 1, bpm: 92 })
+    expect(toPhoneSheet(first(), powers).canLose).toBe(false)
+    expect(applyPhoneAct(act({ kind: 'sanity', change: -1 }), true)).toBe(false)
     expect(applyPhoneAct(act({ kind: 'con_check', passed: false }), true)).toBe(true)
     expect(first().status).toBe('dead')
     expect(usePhoneNewsStore.getState().news).toMatchObject([{ kind: 'death' }])
