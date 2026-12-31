@@ -22,6 +22,7 @@ import UpdateSettings from './UpdateSettings'
 import VoiceDuckingSettings from './VoiceDuckingSettings'
 import VttSettings from './VttSettings'
 import WhisperSettings from './WhisperSettings'
+import { haveBackupsFailed, useBackupStatus } from './useBackupStatus'
 import './settings.css'
 
 const TABS = ['audio', 'table', 'library', 'system'] as const
@@ -35,17 +36,18 @@ type SettingsProps = {
 }
 
 /** The tabs with something broken inside, which would be out of sight in the others. */
-function useProblems(databaseFailure: DatabaseFailure | null): Record<TabId, boolean> {
+function useProblems(hasSystemFailed: boolean): Record<TabId, boolean> {
   const isDeviceLost = useAudioDevicesStore((s) => s.isTableLost || s.isMonitorLost || s.isMicLost)
   const hasDiscordFailed = useDiscordStore((s) => s.status.state === 'error' || s.hasEncoderFailed || s.status.isMuted)
   const hasVttFailed = useVttStore((s) => s.status.state === 'failed' || s.status.hasOutdatedModule)
-  return { audio: isDeviceLost, table: hasDiscordFailed || hasVttFailed, library: false, system: databaseFailure !== null }
+  return { audio: isDeviceLost, table: hasDiscordFailed || hasVttFailed, library: false, system: hasSystemFailed }
 }
 
 export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProps) {
   useLocale()
   const [tab, setTab] = useState<TabId>('audio')
-  const problems = useProblems(databaseFailure)
+  const [backups, setBackups] = useBackupStatus()
+  const problems = useProblems(databaseFailure !== null || haveBackupsFailed(backups))
   return (
     <div className="feature-settings">
       <header className="has-rule">
@@ -103,7 +105,7 @@ export default function Settings({ databaseFailure, hasMenuMusic }: SettingsProp
               <Diagnostics databaseFailure={databaseFailure} />
             </div>
             <div className="settings-choices">
-              <BackupSettings />
+              <BackupSettings status={backups} onStatus={setBackups} />
               <CreditsSettings />
             </div>
           </>

@@ -4,6 +4,11 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [0.7.4] - 2026-12-31
+
+### Backups
+- When a backup fails, or does not reach your other folder, the System & About tab shows a warning as soon as Settings opens.
+
 ## [0.7.3] - 2026-12-31
 
 ### Prep

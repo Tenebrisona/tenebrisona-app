@@ -4,6 +4,11 @@
 
 Formato do [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), com [versões semânticas](https://semver.org/lang/pt-BR/).
 
+## [0.7.4] - 2026-12-31
+
+### Cópias de segurança
+- Quando uma cópia falha, ou não chega à sua outra pasta, a aba Sistema & Sobre mostra um aviso assim que Configurações abre.
+
 ## [0.7.3] - 2026-12-31
 
 ### Preparo
