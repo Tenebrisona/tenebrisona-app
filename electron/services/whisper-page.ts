@@ -10,6 +10,7 @@ import { WHISPER_PAGE_STYLE } from './whisper-page-style.js'
 import { EYE, FIGURES, NERVES, SPLASHES } from './whisper-figures.js'
 import { OMEN_SHADERS } from './whisper-omen-shaders.js'
 import { createOmens } from './whisper-omens.js'
+import { PASSAGE, ROOM } from './whisper-rooms.js'
 import { LEATHER, TOOLING } from './whisper-book-art.js'
 import { createBook } from './whisper-book.js'
 import { createSynth } from './whisper-synth.js'
@@ -34,7 +35,7 @@ export interface WhisperPageOptions {
 export function renderWhisperPage({ name, locale, nonce, titleFont }: WhisperPageOptions): string {
   const { hint, volume, needsScript, ...texts } = MESSAGES[locale].seat
   const { tome } = MESSAGES[locale]
-  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, eye: EYE, splashes: SPLASHES }, book: { leather: LEATHER, tooling: TOOLING } }
+  const config: WhisperClientConfig = { texts, tome, revokedCode: CLOSE_REVOKED, omens: OMEN_SHADERS, figures: { people: FIGURES, ...NERVES, eye: EYE, splashes: SPLASHES, room: ROOM, passage: PASSAGE }, book: { leather: LEATHER, tooling: TOOLING } }
   const font = titleFont ? `@font-face{font-family:'IM Fell English';src:url(data:font/woff2;base64,${titleFont}) format('woff2')}` : ''
   return `<!doctype html>
 <html lang="${locale}" data-state="loading" data-mood="normal">

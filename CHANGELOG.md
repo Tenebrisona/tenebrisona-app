@@ -4,6 +4,12 @@
 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format, with [semantic versions](https://semver.org/).
 
+## [1.5.1] - 2026-12-31
+
+### On the phone
+- **Significant Person:** the room is new, with two open doors, a window with a curtain, and the shadow of who stands there on the floor. The figure no longer leaves its place when the page scrolls, nor becomes somebody else when the keyboard opens.
+- **Flee in Panic:** the passage is new, and the door at its end comes near and goes away. Now and then, who runs looks back.
+
 ## [1.4.3] - 2026-12-31
 
 ### Fixed
